@@ -21,6 +21,28 @@ pub enum TweenValue {
 }
 
 impl TweenValue {
+    pub fn components(self) -> [f32; 4] {
+        match self {
+            Self::F32(v) => [v, 0.0, 0.0, 0.0],
+            Self::Vec2(v) => [v.x, v.y, 0.0, 0.0],
+            Self::Vec3(v) => [v.x, v.y, v.z, 0.0],
+            Self::Vec4(v) => v.to_array(),
+            Self::Quat(v) => v.to_array(),
+        }
+    }
+
+    pub fn interpolate(self, to: Self, progress: f32) -> Option<Self> {
+        let value = match (self, to) {
+            (Self::F32(a), Self::F32(b)) => Self::F32(a + (b - a) * progress),
+            (Self::Vec2(a), Self::Vec2(b)) => Self::Vec2(a.lerp(b, progress)),
+            (Self::Vec3(a), Self::Vec3(b)) => Self::Vec3(a.lerp(b, progress)),
+            (Self::Vec4(a), Self::Vec4(b)) => Self::Vec4(a.lerp(b, progress)),
+            (Self::Quat(a), Self::Quat(b)) => Self::Quat(a.slerp(b, progress)),
+            _ => return None,
+        };
+        value.validated()
+    }
+
     pub fn kind(self) -> TweenValueKind {
         match self {
             Self::F32(_) => TweenValueKind::Scalar,

@@ -1,0 +1,101 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
+namespace Acacia.Engine.Tweening;
+
+internal enum TweenTransformProperty : byte
+{
+    LocalPosition2D, LocalPosition3D, LocalRotation2D, LocalRotation3D,
+    LocalScale2D, LocalScale3D, WorldPosition2D, WorldPosition3D,
+    WorldRotation2D, WorldRotation3D, WorldScale2D, WorldScale3D,
+}
+
+internal sealed record TweenTargetBinding(
+    EntityRef Entity, TweenTransformProperty? Transform = null,
+    TweenBinding? Field = null, string? Name = null);
+
+/// <summary>A typed destination description. No property value is captured until playback.</summary>
+public readonly struct TweenTarget<T> where T : unmanaged
+{
+    internal TweenTargetBinding? Binding { get; }
+    internal TweenTarget(TweenTargetBinding binding)
+    {
+        _ = TweenTypedValue<T>.Kind;
+        Binding = binding;
+    }
+
+    public static TweenTarget<T> Named(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return new(new(default, Name: name));
+    }
+
+    public static TweenTarget<T> Field(EntityRef entity, TweenBinding field)
+    {
+        TweenTarget.RequireEntityIdentity(entity);
+        field.Validate(nameof(field));
+        return new(new(entity, Field: field));
+    }
+}
+
+public static class TweenTarget
+{
+    public static TweenTarget<Vector2> LocalPosition2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.LocalPosition2D);
+    public static TweenTarget<Vector3> LocalPosition3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.LocalPosition3D);
+    public static TweenTarget<float> LocalRotation2D(EntityRef entity) => Transform<float>(entity, TweenTransformProperty.LocalRotation2D);
+    public static TweenTarget<Quaternion> LocalRotation3D(EntityRef entity) => Transform<Quaternion>(entity, TweenTransformProperty.LocalRotation3D);
+    public static TweenTarget<Vector2> LocalScale2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.LocalScale2D);
+    public static TweenTarget<Vector3> LocalScale3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.LocalScale3D);
+    public static TweenTarget<Vector2> WorldPosition2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.WorldPosition2D);
+    public static TweenTarget<Vector3> WorldPosition3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.WorldPosition3D);
+    public static TweenTarget<float> WorldRotation2D(EntityRef entity) => Transform<float>(entity, TweenTransformProperty.WorldRotation2D);
+    public static TweenTarget<Quaternion> WorldRotation3D(EntityRef entity) => Transform<Quaternion>(entity, TweenTransformProperty.WorldRotation3D);
+    public static TweenTarget<Vector2> WorldScale2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.WorldScale2D);
+    public static TweenTarget<Vector3> WorldScale3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.WorldScale3D);
+
+    private static TweenTarget<T> Transform<T>(EntityRef entity, TweenTransformProperty property) where T : unmanaged
+    {
+        RequireEntityIdentity(entity);
+        return new(new(entity, Transform: property));
+    }
+
+    internal static void RequireEntityIdentity(EntityRef entity)
+    {
+        if ((entity.Inner.Bits >> 32) == 0)
+            throw new ArgumentException("A target must identify an entity.", nameof(entity));
+    }
+}
+
+internal static class TweenTypedValue<T> where T : unmanaged
+{
+    internal static TweenValueKind Kind => typeof(T) == typeof(float) ? TweenValueKind.Scalar
+        : typeof(T) == typeof(Vector2) ? TweenValueKind.Vector2
+        : typeof(T) == typeof(Vector3) ? TweenValueKind.Vector3
+        : typeof(T) == typeof(Vector4) ? TweenValueKind.Vector4
+        : typeof(T) == typeof(Quaternion) ? TweenValueKind.Quaternion
+        : throw new NotSupportedException($"{typeof(T).Name} is not a supported tween value type.");
+
+    internal static Vector4 Pack(T value)
+    {
+        Vector4 packed = Kind switch
+        {
+            TweenValueKind.Scalar => new(Unsafe.As<T, float>(ref value), 0, 0, 0),
+            TweenValueKind.Vector2 => new(Unsafe.As<T, Vector2>(ref value), 0, 0),
+            TweenValueKind.Vector3 => new(Unsafe.As<T, Vector3>(ref value), 0),
+            TweenValueKind.Vector4 => Unsafe.As<T, Vector4>(ref value),
+            TweenValueKind.Quaternion => PackQuaternion(Unsafe.As<T, Quaternion>(ref value)),
+            _ => throw new NotSupportedException(),
+        };
+        TweenGuards.RequireVector4(packed, nameof(value));
+        return packed;
+    }
+
+    private static Vector4 PackQuaternion(Quaternion value)
+    {
+        TweenGuards.RequireQuaternion(value, nameof(value));
+        var components = new Vector4(value.X, value.Y, value.Z, value.W);
+        float scale = Math.Max(Math.Max(Math.Abs(value.X), Math.Abs(value.Y)),
+            Math.Max(Math.Abs(value.Z), Math.Abs(value.W)));
+        return Vector4.Normalize(components / scale);
+    }
+}

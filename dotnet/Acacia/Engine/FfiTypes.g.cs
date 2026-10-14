@@ -2515,6 +2515,19 @@ internal struct FfiTweenDebugInfo
 
 #endif
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenSnapshot
+{
+    public double Elapsed;
+    public double Duration;
+    public double Progress;
+    public double TimeScale;
+    public ulong CompletedCycles;
+    public ulong Session;
+    public byte State;
+    public byte Outcome;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {
     public ulong Bits;

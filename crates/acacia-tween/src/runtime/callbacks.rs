@@ -1,0 +1,151 @@
+use crate::{bindings::ResolvedCallback, settings::TweenCycleMode};
+
+use super::playback::{NodeContent, Playback};
+
+pub(super) struct ScheduledCallback {
+    pub at: f64,
+    pub order: usize,
+    pub callback: ResolvedCallback,
+}
+
+impl Playback {
+    pub fn collect_callbacks(
+        &self,
+        from: f64,
+        to: f64,
+        include_from: bool,
+        output: &mut Vec<ScheduledCallback>,
+    ) {
+        if !self.nodes[0].has_callbacks {
+            return;
+        }
+        let span = to - from;
+        let factor = if span > 0.0 { 1.0 / span } else { 1.0 };
+        self.collect_node(0, from, to, include_from, factor, -from * factor, output);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn collect_node(
+        &self,
+        index: usize,
+        from: f64,
+        to: f64,
+        include_from: bool,
+        factor: f64,
+        offset: f64,
+        output: &mut Vec<ScheduledCallback>,
+    ) {
+        let node = &self.nodes[index];
+        if !node.has_callbacks {
+            return;
+        }
+        let scale = if node.parent.is_none() {
+            1.0
+        } else {
+            node.settings.time_scale
+        };
+        if scale == 0.0 {
+            return;
+        }
+        let factor = factor / scale;
+        let offset = offset + node.settings.delay * factor;
+        let from = from * scale - node.settings.delay;
+        let to = to * scale - node.settings.delay;
+        if from.max(to) < 0.0 {
+            return;
+        }
+        let forward = to >= from;
+        if node.duration == 0.0 {
+            let crossed = if forward {
+                (from < 0.0 || include_from && from == 0.0) && to >= 0.0
+            } else {
+                (from > 0.0 || include_from && from == 0.0) && to <= 0.0
+            };
+            if !crossed {
+                return;
+            }
+            for _ in 0..node.settings.cycles {
+                if let NodeContent::Callback(callback) = &node.content {
+                    output.push(ScheduledCallback {
+                        at: offset,
+                        order: output.len(),
+                        callback: callback.clone(),
+                    });
+                }
+                for &child in &node.children {
+                    self.collect_node(child, 0.0, 0.0, true, factor, offset, output);
+                }
+            }
+            return;
+        }
+        let max_leg = if node.settings.cycles == 0 {
+            u64::MAX
+        } else {
+            node.settings.cycles - 1
+        };
+        let total = if node.settings.cycles == 0 {
+            f64::INFINITY
+        } else {
+            node.duration * node.settings.cycles as f64
+        };
+        if from.min(to) > total {
+            return;
+        }
+        let first = ((from.max(0.0) / node.duration).floor() as u64).min(max_leg);
+        let last = ((to.max(0.0) / node.duration).floor() as u64).min(max_leg);
+        let mut leg = first;
+        loop {
+            let start = if leg == 0 {
+                0.0
+            } else {
+                node.duration * leg as f64
+            };
+            let end = start + node.duration;
+            let segment_from = from.clamp(start, end);
+            let segment_to = to.clamp(start, end);
+            let include = include_from || segment_from != from;
+            if segment_from != segment_to || include {
+                let reverse = leg % 2 == 1
+                    && matches!(
+                        node.settings.cycle_mode,
+                        TweenCycleMode::Yoyo | TweenCycleMode::Rewind
+                    );
+                let (local_from, local_to, child_factor, child_offset) = if reverse {
+                    (
+                        end - segment_from,
+                        end - segment_to,
+                        -factor,
+                        offset + end * factor,
+                    )
+                } else {
+                    (
+                        segment_from - start,
+                        segment_to - start,
+                        factor,
+                        offset + start * factor,
+                    )
+                };
+                for &child in &node.children {
+                    let at = self.nodes[child].at;
+                    self.collect_node(
+                        child,
+                        local_from - at,
+                        local_to - at,
+                        include,
+                        child_factor,
+                        child_offset + at * child_factor,
+                        output,
+                    );
+                }
+            }
+            if leg == last {
+                break;
+            }
+            if forward {
+                leg += 1;
+            } else {
+                leg -= 1;
+            }
+        }
+    }
+}

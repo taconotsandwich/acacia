@@ -1,24 +1,40 @@
 //! Rust-backed tweening for component property interpolation. See spec 7f.
 
+mod arena;
+pub mod bindings;
+pub mod clip;
 pub mod completion;
 pub mod ease;
+pub mod error;
 #[cfg(feature = "ffi")]
 pub mod ffi;
+pub mod handle;
 pub mod lifecycle;
 pub mod pool;
 pub mod property;
 pub mod registry;
+pub mod runtime;
+pub mod settings;
 pub mod system;
+pub mod target;
 mod time;
 pub mod value;
 
 // Re-exports (only types that exist so far; expanded as batches complete)
+pub use bindings::TweenBindings;
+pub use clip::TweenClip;
 pub use completion::{CompletionQueueFfi, CompletionTable, TweenCompleted, TweenCompletedFfiEntry};
+pub use error::TweenError;
+pub use handle::{TweenHandle, TweenPlaybackState, TweenResult, TweenSnapshot};
 pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
 pub use property::TweenProperty;
 pub use registry::TweenRegistry;
+pub use settings::{
+    TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase,
+};
 pub use system::{tween_system_exclusive, tween_system_tick};
+pub use target::{TweenTarget, TweenType};
 pub use value::TweenValueKind;
 
 use acacia_app::{App, Plugin};
@@ -39,6 +55,7 @@ impl TweenPlugin {
     /// Pool generations and capacities survive so old handles remain stale.
     pub fn reset(world: &mut acacia_ecs::world::World) {
         lifecycle::reset(world);
+        runtime::reset(world);
     }
 }
 

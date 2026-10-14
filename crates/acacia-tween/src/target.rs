@@ -1,0 +1,137 @@
+use core::marker::PhantomData;
+use std::sync::Arc;
+
+use acacia_core::{ComponentTypeId, Entity};
+use glam::{Quat, Vec2, Vec3, Vec4};
+
+use crate::{
+    error::TweenError,
+    value::{TweenValue, TweenValueKind},
+};
+
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for f32 {}
+    impl Sealed for glam::Vec2 {}
+    impl Sealed for glam::Vec3 {}
+    impl Sealed for glam::Vec4 {}
+    impl Sealed for glam::Quat {}
+}
+
+pub trait TweenType: sealed::Sealed + Copy + Send + Sync + 'static {
+    const KIND: TweenValueKind;
+    fn into_value(self) -> TweenValue;
+}
+
+macro_rules! tween_type {
+    ($ty:ty, $kind:ident, $value:ident) => {
+        impl TweenType for $ty {
+            const KIND: TweenValueKind = TweenValueKind::$kind;
+            fn into_value(self) -> TweenValue {
+                TweenValue::$value(self)
+            }
+        }
+    };
+}
+tween_type!(f32, Scalar, F32);
+tween_type!(Vec2, Vector2, Vec2);
+tween_type!(Vec3, Vector3, Vec3);
+tween_type!(Vec4, Vector4, Vec4);
+tween_type!(Quat, Quaternion, Quat);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransformProperty {
+    LocalPosition2D,
+    LocalPosition3D,
+    LocalRotation2D,
+    LocalRotation3D,
+    LocalScale2D,
+    LocalScale3D,
+    WorldPosition2D,
+    WorldPosition3D,
+    WorldRotation2D,
+    WorldRotation3D,
+    WorldScale2D,
+    WorldScale3D,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum TargetBinding {
+    Transform {
+        entity: Entity,
+        property: TransformProperty,
+    },
+    Field {
+        entity: Entity,
+        component: ComponentTypeId,
+        byte_offset: u32,
+    },
+    Named(Arc<str>),
+}
+
+/// A destination description. Creating one performs no world access and
+/// captures no property value; playback resolves it when the node activates.
+#[derive(Clone, Debug)]
+pub struct TweenTarget<T: TweenType> {
+    pub(crate) binding: TargetBinding,
+    marker: PhantomData<T>,
+}
+
+impl<T: TweenType> TweenTarget<T> {
+    pub fn named(name: impl Into<Arc<str>>) -> Result<Self, TweenError> {
+        let name = name.into();
+        if name.trim().is_empty() {
+            return Err(TweenError::MissingBinding);
+        }
+        Ok(Self {
+            binding: TargetBinding::Named(name),
+            marker: PhantomData,
+        })
+    }
+
+    pub fn field(
+        entity: Entity,
+        component: ComponentTypeId,
+        byte_offset: u32,
+    ) -> Result<Self, TweenError> {
+        if entity.generation() == 0 || component.0 == 0 {
+            return Err(TweenError::MissingBinding);
+        }
+        Ok(Self {
+            binding: TargetBinding::Field {
+                entity,
+                component,
+                byte_offset,
+            },
+            marker: PhantomData,
+        })
+    }
+
+    fn transform(entity: Entity, property: TransformProperty) -> Result<Self, TweenError> {
+        if entity.generation() == 0 {
+            return Err(TweenError::MissingBinding);
+        }
+        Ok(Self {
+            binding: TargetBinding::Transform { entity, property },
+            marker: PhantomData,
+        })
+    }
+}
+
+macro_rules! transform_targets {
+    ($ty:ty; $( $method:ident => $property:ident ),+ $(,)?) => {
+        impl TweenTarget<$ty> {
+            $( pub fn $method(entity: Entity) -> Result<Self, TweenError> {
+                Self::transform(entity, TransformProperty::$property)
+            } )+
+        }
+    };
+}
+transform_targets!(Vec2;
+    local_position_2d => LocalPosition2D, local_scale_2d => LocalScale2D,
+    world_position_2d => WorldPosition2D, world_scale_2d => WorldScale2D);
+transform_targets!(Vec3;
+    local_position_3d => LocalPosition3D, local_scale_3d => LocalScale3D,
+    world_position_3d => WorldPosition3D, world_scale_3d => WorldScale3D);
+transform_targets!(f32; local_rotation_2d => LocalRotation2D, world_rotation_2d => WorldRotation2D);
+transform_targets!(Quat; local_rotation_3d => LocalRotation3D, world_rotation_3d => WorldRotation3D);

@@ -1,0 +1,242 @@
+use std::sync::Arc;
+
+use acacia_core::{ComponentTypeId, Entity};
+use serde::Deserialize;
+
+use crate::{
+    clip::{ClipCallback, ClipContent, ClipNode, Placement, TweenClip},
+    error::{TweenError, validate_time},
+    settings::{TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase},
+    target::{TargetBinding, TransformProperty},
+    value::TweenValue,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireClip {
+    version: u32,
+    nodes: Vec<WireNode>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireNode {
+    parent: i32,
+    at: f64,
+    kind: u8,
+    duration: f64,
+    settings: WireSettings,
+    target: Option<WireTarget>,
+    value_kind: Option<u8>,
+    from: Option<[f32; 4]>,
+    to: Option<[f32; 4]>,
+    callback: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireTarget {
+    entity: u64,
+    transform: Option<u8>,
+    component: Option<u32>,
+    offset: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireSettings {
+    ease: u8,
+    cycles: u64,
+    cycle_mode: u8,
+    delay: f64,
+    time_scale: f64,
+    clock: u8,
+    update_phase: u8,
+    conflict: u8,
+}
+
+impl WireSettings {
+    fn decode(&self) -> Result<TweenSettings, TweenError> {
+        Ok(TweenSettings {
+            ease: super::ease_from_u8(self.ease).ok_or(TweenError::InvalidValue)?,
+            cycles: self.cycles,
+            cycle_mode: match self.cycle_mode {
+                0 => TweenCycleMode::Restart,
+                1 => TweenCycleMode::Yoyo,
+                2 => TweenCycleMode::Rewind,
+                3 => TweenCycleMode::Incremental,
+                _ => return Err(TweenError::InvalidValue),
+            },
+            delay: self.delay,
+            time_scale: self.time_scale,
+            clock: clock(self.clock)?,
+            update_phase: phase(self.update_phase)?,
+            conflict: match self.conflict {
+                0 => TweenConflictPolicy::Replace,
+                1 => TweenConflictPolicy::Reject,
+                2 => TweenConflictPolicy::Coexist,
+                _ => return Err(TweenError::InvalidValue),
+            },
+        })
+    }
+}
+
+pub(super) fn clock(value: u8) -> Result<TweenClock, TweenError> {
+    match value {
+        0 => Ok(TweenClock::Scaled),
+        1 => Ok(TweenClock::Unscaled),
+        2 => Ok(TweenClock::Manual),
+        _ => Err(TweenError::InvalidValue),
+    }
+}
+
+pub(super) fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
+    match value {
+        0 => Ok(TweenUpdatePhase::Update),
+        1 => Ok(TweenUpdatePhase::FixedUpdate),
+        2 => Ok(TweenUpdatePhase::LateUpdate),
+        _ => Err(TweenError::InvalidValue),
+    }
+}
+
+impl WireTarget {
+    fn decode(&self) -> Result<TargetBinding, TweenError> {
+        let entity = Entity::new(self.entity as u32, (self.entity >> 32) as u32);
+        if entity.generation() == 0 {
+            return Err(TweenError::MissingBinding);
+        }
+        if let Some(transform) = self.transform {
+            if self.component.is_some() || self.offset.is_some() {
+                return Err(TweenError::InvalidValue);
+            }
+            let property = match transform {
+                0 => TransformProperty::LocalPosition2D,
+                1 => TransformProperty::LocalPosition3D,
+                2 => TransformProperty::LocalRotation2D,
+                3 => TransformProperty::LocalRotation3D,
+                4 => TransformProperty::LocalScale2D,
+                5 => TransformProperty::LocalScale3D,
+                6 => TransformProperty::WorldPosition2D,
+                7 => TransformProperty::WorldPosition3D,
+                8 => TransformProperty::WorldRotation2D,
+                9 => TransformProperty::WorldRotation3D,
+                10 => TransformProperty::WorldScale2D,
+                11 => TransformProperty::WorldScale3D,
+                _ => return Err(TweenError::InvalidValue),
+            };
+            Ok(TargetBinding::Transform { entity, property })
+        } else {
+            let component = self
+                .component
+                .filter(|c| *c != 0)
+                .ok_or(TweenError::MissingBinding)?;
+            Ok(TargetBinding::Field {
+                entity,
+                component: ComponentTypeId(component as usize),
+                byte_offset: self.offset.ok_or(TweenError::MissingBinding)?,
+            })
+        }
+    }
+}
+
+pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenError> {
+    let wire: WireClip =
+        serde_json::from_slice(bytes).map_err(|_| TweenError::InvalidComposition)?;
+    if wire.version != 1 || wire.nodes.is_empty() || wire.nodes.len() > 65_536 {
+        return Err(TweenError::InvalidComposition);
+    }
+    let count = wire.nodes.len();
+    let mut children = vec![Vec::new(); count];
+    let mut depths = vec![0; count];
+    let mut callbacks = hashbrown::HashSet::new();
+    callbacks.insert(observer);
+    for (i, node) in wire.nodes.iter().enumerate() {
+        validate_time(node.at)?;
+        validate_time(node.duration)?;
+        if i == 0 {
+            if node.parent != -1 || node.at != 0.0 {
+                return Err(TweenError::InvalidComposition);
+            }
+        } else {
+            let parent =
+                usize::try_from(node.parent).map_err(|_| TweenError::InvalidComposition)?;
+            if parent >= i || wire.nodes[parent].kind != 3 {
+                return Err(TweenError::InvalidComposition);
+            }
+            depths[i] = depths[parent] + 1;
+            if depths[i] > 64 {
+                return Err(TweenError::InvalidComposition);
+            }
+            children[parent].push(i);
+        }
+        if let Some(id) = node.callback {
+            if id == 0 || !callbacks.insert(id) {
+                return Err(TweenError::InvalidValue);
+            }
+        }
+    }
+    let mut clips: Vec<Option<TweenClip>> = vec![None; count];
+    for i in (0..count).rev() {
+        let node = &wire.nodes[i];
+        let settings = node.settings.decode()?;
+        let content = match node.kind {
+            0 => {
+                let target = node
+                    .target
+                    .as_ref()
+                    .ok_or(TweenError::MissingBinding)?
+                    .decode()?;
+                let kind = node.value_kind.ok_or(TweenError::TypeMismatch)?;
+                let to =
+                    TweenValue::from_components(kind, node.to.ok_or(TweenError::InvalidValue)?)
+                        .and_then(TweenValue::validated)
+                        .ok_or(TweenError::InvalidValue)?;
+                let from = node
+                    .from
+                    .map(|v| {
+                        TweenValue::from_components(kind, v)
+                            .and_then(TweenValue::validated)
+                            .ok_or(TweenError::InvalidValue)
+                    })
+                    .transpose()?;
+                ClipContent::To {
+                    target,
+                    kind: to.kind(),
+                    from,
+                    to,
+                    duration: node.duration,
+                }
+            }
+            1 => ClipContent::Delay(node.duration),
+            2 => ClipContent::Callback(ClipCallback::Managed(
+                node.callback.ok_or(TweenError::MissingBinding)?,
+            )),
+            3 => {
+                let mut duration: f64 = 0.0;
+                let placements: Vec<_> = children[i]
+                    .iter()
+                    .map(|&child| {
+                        let clip = clips[child]
+                            .take()
+                            .expect("validated tree is built bottom up");
+                        let at = wire.nodes[child].at;
+                        duration = duration.max(at + clip.duration());
+                        Placement { at, clip }
+                    })
+                    .collect();
+                ClipContent::Sequence {
+                    children: placements.into(),
+                    duration,
+                    join_at: 0.0,
+                }
+            }
+            _ => return Err(TweenError::InvalidComposition),
+        };
+        let clip = TweenClip {
+            node: Arc::new(ClipNode { content, settings }),
+        };
+        clip.settings().validate(clip.content_duration())?;
+        clips[i] = Some(clip);
+    }
+    clips[0].take().ok_or(TweenError::InvalidComposition)
+}

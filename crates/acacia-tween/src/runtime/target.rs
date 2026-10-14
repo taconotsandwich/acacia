@@ -1,0 +1,208 @@
+use acacia_core::Entity;
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::transform2d::LocalTransform2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::world::World;
+
+use crate::{
+    lifecycle::TweenOutcome,
+    target::{TargetBinding, TransformProperty},
+    value::{TweenValue, TweenValueKind},
+};
+
+#[derive(Clone, Debug)]
+pub(crate) struct ResolvedTarget {
+    pub binding: TargetBinding,
+    pub kind: TweenValueKind,
+}
+
+impl ResolvedTarget {
+    pub fn entity(&self) -> Entity {
+        match &self.binding {
+            TargetBinding::Transform { entity, .. } | TargetBinding::Field { entity, .. } => {
+                *entity
+            }
+            TargetBinding::Named(_) => Entity::PLACEHOLDER,
+        }
+    }
+
+    pub fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+        if !world.is_alive(self.entity()) {
+            return Err(TweenOutcome::TargetDestroyed);
+        }
+        self.read_value(world)
+            .and_then(TweenValue::validated)
+            .ok_or(TweenOutcome::BindingInvalidated)
+    }
+
+    fn read_value(&self, world: &World) -> Option<TweenValue> {
+        match &self.binding {
+            TargetBinding::Field {
+                entity,
+                component,
+                byte_offset,
+            } => {
+                let bytes = world.get_component_bytes_by_id(*entity, *component)?;
+                let start = *byte_offset as usize;
+                let mut components = [0.0; 4];
+                for (part, bytes) in components.iter_mut().zip(
+                    bytes
+                        .get(start..start.checked_add(self.byte_count())?)?
+                        .as_chunks::<4>()
+                        .0,
+                ) {
+                    *part = f32::from_ne_bytes(*bytes);
+                }
+                TweenValue::from_components(self.kind as u8, components)
+            }
+            TargetBinding::Transform { entity, property } => match property {
+                #[cfg(feature = "dimension-2d")]
+                TransformProperty::LocalPosition2D => Some(TweenValue::Vec2(
+                    world.get_component::<LocalTransform2D>(*entity)?.position,
+                )),
+                #[cfg(feature = "dimension-2d")]
+                TransformProperty::LocalRotation2D => Some(TweenValue::F32(
+                    world.get_component::<LocalTransform2D>(*entity)?.rotation,
+                )),
+                #[cfg(feature = "dimension-2d")]
+                TransformProperty::LocalScale2D => Some(TweenValue::Vec2(
+                    world.get_component::<LocalTransform2D>(*entity)?.scale,
+                )),
+                #[cfg(feature = "dimension-3d")]
+                TransformProperty::LocalPosition3D => Some(TweenValue::Vec3(
+                    world.get_component::<LocalTransform3D>(*entity)?.position,
+                )),
+                #[cfg(feature = "dimension-3d")]
+                TransformProperty::LocalRotation3D => Some(TweenValue::Quat(
+                    world.get_component::<LocalTransform3D>(*entity)?.rotation,
+                )),
+                #[cfg(feature = "dimension-3d")]
+                TransformProperty::LocalScale3D => Some(TweenValue::Vec3(
+                    world.get_component::<LocalTransform3D>(*entity)?.scale,
+                )),
+                _ => None,
+            },
+            TargetBinding::Named(_) => None,
+        }
+    }
+
+    pub fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+        if !world.is_alive(self.entity()) {
+            return Err(TweenOutcome::TargetDestroyed);
+        }
+        if value.kind() != self.kind || self.write_value(world, value).is_none() {
+            return Err(TweenOutcome::BindingInvalidated);
+        }
+        Ok(())
+    }
+
+    fn write_value(&self, world: &mut World, value: TweenValue) -> Option<()> {
+        match &self.binding {
+            TargetBinding::Field {
+                entity,
+                component,
+                byte_offset,
+            } => {
+                let bytes = world.get_component_bytes_mut_by_id(*entity, *component)?;
+                let start = *byte_offset as usize;
+                for (bytes, part) in bytes
+                    .get_mut(start..start.checked_add(self.byte_count())?)?
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(value.components())
+                {
+                    bytes.copy_from_slice(&part.to_ne_bytes());
+                }
+            }
+            TargetBinding::Transform { entity, property } => match (*property, value) {
+                #[cfg(feature = "dimension-2d")]
+                (TransformProperty::LocalPosition2D, TweenValue::Vec2(v)) => {
+                    world
+                        .get_component_mut::<LocalTransform2D>(*entity)?
+                        .position = v
+                }
+                #[cfg(feature = "dimension-2d")]
+                (TransformProperty::LocalRotation2D, TweenValue::F32(v)) => {
+                    world
+                        .get_component_mut::<LocalTransform2D>(*entity)?
+                        .rotation = v
+                }
+                #[cfg(feature = "dimension-2d")]
+                (TransformProperty::LocalScale2D, TweenValue::Vec2(v)) => {
+                    world.get_component_mut::<LocalTransform2D>(*entity)?.scale = v
+                }
+                #[cfg(feature = "dimension-3d")]
+                (TransformProperty::LocalPosition3D, TweenValue::Vec3(v)) => {
+                    world
+                        .get_component_mut::<LocalTransform3D>(*entity)?
+                        .position = v
+                }
+                #[cfg(feature = "dimension-3d")]
+                (TransformProperty::LocalRotation3D, TweenValue::Quat(v)) => {
+                    world
+                        .get_component_mut::<LocalTransform3D>(*entity)?
+                        .rotation = v
+                }
+                #[cfg(feature = "dimension-3d")]
+                (TransformProperty::LocalScale3D, TweenValue::Vec3(v)) => {
+                    world.get_component_mut::<LocalTransform3D>(*entity)?.scale = v
+                }
+                _ => return None,
+            },
+            TargetBinding::Named(_) => return None,
+        }
+        Some(())
+    }
+
+    fn byte_count(&self) -> usize {
+        match self.kind {
+            TweenValueKind::Scalar => 4,
+            TweenValueKind::Vector2 => 8,
+            TweenValueKind::Vector3 => 12,
+            TweenValueKind::Vector4 | TweenValueKind::Quaternion => 16,
+        }
+    }
+
+    pub fn overlaps(&self, other: &Self) -> bool {
+        if self.entity() != other.entity() {
+            return false;
+        }
+        match (&self.binding, &other.binding) {
+            (
+                TargetBinding::Field {
+                    component: a,
+                    byte_offset: a_start,
+                    ..
+                },
+                TargetBinding::Field {
+                    component: b,
+                    byte_offset: b_start,
+                    ..
+                },
+            ) => {
+                a == b
+                    && u64::from(*a_start) < u64::from(*b_start) + other.byte_count() as u64
+                    && u64::from(*b_start) < u64::from(*a_start) + self.byte_count() as u64
+            }
+            (
+                TargetBinding::Transform { property: a, .. },
+                TargetBinding::Transform { property: b, .. },
+            ) => transform_field(*a) == transform_field(*b),
+            _ => false,
+        }
+    }
+}
+
+fn transform_field(property: TransformProperty) -> u8 {
+    use TransformProperty::*;
+    match property {
+        LocalPosition2D | WorldPosition2D => 0,
+        LocalPosition3D | WorldPosition3D => 1,
+        LocalRotation2D | WorldRotation2D => 2,
+        LocalRotation3D | WorldRotation3D => 3,
+        LocalScale2D | WorldScale2D => 4,
+        LocalScale3D | WorldScale3D => 5,
+    }
+}

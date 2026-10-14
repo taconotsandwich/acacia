@@ -107,6 +107,13 @@ fn entity_to_bits(entity: Entity) -> u64 {
     (entity.generation() as u64) << 32 | entity.index() as u64
 }
 
+mod playback;
+mod wire;
+pub use playback::{
+    TweenSnapshotFfi, acacia_tween_advance, acacia_tween_clip_play, acacia_tween_dispatch,
+    acacia_tween_lease_control, acacia_tween_lease_release, acacia_tween_lease_snapshot,
+};
+
 mod create;
 pub use create::{
     acacia_tween_create_color, acacia_tween_create_float, acacia_tween_create_position,
@@ -131,6 +138,12 @@ pub use completion::{acacia_tween_drain_completions, acacia_tween_set_on_complet
 acacia_scripting_core::domain_ffi_exports! {
     domain: "tween",
     exports: [
+        acacia_tween_clip_play,
+        acacia_tween_lease_release,
+        acacia_tween_lease_snapshot,
+        acacia_tween_lease_control,
+        acacia_tween_advance,
+        acacia_tween_dispatch,
         acacia_tween_active_count,
         acacia_tween_complete,
         acacia_tween_create_color,
@@ -166,6 +179,12 @@ pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
         return StatusCode::InvalidArgument;
     }
     let result = with_world_mut(|world| {
+        if world
+            .get_resource::<crate::runtime::TweenRuntime>()
+            .is_none()
+        {
+            world.insert_resource(crate::runtime::TweenRuntime::new(capacity));
+        }
         if world.get_resource::<TweenPool>().is_none() {
             world.insert_resource(TweenPool::new(capacity));
         }

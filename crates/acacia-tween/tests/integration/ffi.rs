@@ -32,6 +32,7 @@ use glam::Vec3;
 
 mod create;
 mod lifecycle;
+mod playback;
 mod session;
 mod validation;
 

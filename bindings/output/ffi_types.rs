@@ -2261,6 +2261,19 @@ pub struct FfiTweenDebugInfoFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenSnapshotFfi {
+    pub elapsed: f64,
+    pub duration: f64,
+    pub progress: f64,
+    pub time_scale: f64,
+    pub completed_cycles: u64,
+    pub session: u64,
+    pub state: u8,
+    pub outcome: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNodeSpawnOptions {
     pub parent: FfiEntity,
     pub placement: u8,

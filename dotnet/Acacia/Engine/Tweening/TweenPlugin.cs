@@ -35,10 +35,12 @@ public static class TweenPlugin
     /// </summary>
     public static void Reset()
     {
+        ulong endingCallbacks = TweenCallbackRegistry.LastIssued;
         StatusCode status = NativeMethods.acacia_tween_reset();
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("TweenPlugin.Reset failed", status));
 
+        TweenCallbackRegistry.SuppressThrough(endingCallbacks);
         try
         {
             DrainCompletions();
@@ -46,7 +48,6 @@ public static class TweenPlugin
         }
         finally
         {
-            TweenCallbackRegistry.ResetForPlayExit();
             TweenBindingCache.ResetForPlayExit();
         }
     }
@@ -75,6 +76,15 @@ public static class TweenPlugin
     /// once per frame after the engine's Update phase. Zero managed allocation
     /// when no completions are pending.
     /// </summary>
+    public static void Advance(double deltaSeconds, TweenClock clock = TweenClock.Manual, TweenUpdatePhase phase = TweenUpdatePhase.Update)
+    {
+        TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
+        EnumGuards.ThrowIfUndefined(clock, nameof(clock));
+        EnumGuards.ThrowIfUndefined(phase, nameof(phase));
+        TweenLease.Check(NativeMethods.acacia_tween_advance(deltaSeconds, (byte)clock, (byte)phase));
+        DrainCompletions();
+    }
+
     public static void DrainCompletions()
     {
         List<Exception>? failures = null;
@@ -84,6 +94,7 @@ public static class TweenPlugin
 
     private static unsafe void DrainCompletionsCore(ref List<Exception>? failures)
     {
+        if (!CheckDrainStatus(NativeMethods.acacia_tween_dispatch(), ref failures)) return;
         // Snapshot the dispatch epoch. User callbacks may enqueue more work;
         // those notifications belong to the next dispatch.
         uint remaining = 0;
@@ -113,11 +124,12 @@ public static class TweenPlugin
     {
         foreach (var record in records)
         {
-            Action? callback = TweenCallbackRegistry.Take(record.CallbackId);
+            Action? callback = record.Invoke == 2 ? TweenCallbackRegistry.Get(record.CallbackId)
+                : TweenCallbackRegistry.Take(record.CallbackId, record.Invoke == 3);
             if (record.Invoke == 0) continue;
             try
             {
-                if (record.Invoke != 1)
+                if (record.Invoke is < 1 or > 4)
                     throw new InvalidOperationException("Invalid tween notification disposition.");
                 callback?.Invoke();
             }

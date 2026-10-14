@@ -904,11 +904,18 @@
     <Compile Include="Tweening/Tween.cs" />
     <Compile Include="Tweening/TweenBinding.cs" />
     <Compile Include="Tweening/TweenCallbackRegistry.cs" />
+    <Compile Include="Tweening/TweenClip.cs" />
+    <Compile Include="Tweening/TweenBindings.cs" />
+    <Compile Include="Tweening/TweenClipBridge.cs" />
+    <Compile Include="Tweening/TweenPlayback.cs" />
+    <Compile Include="Tweening/TweenHandle.Playback.cs" />
     <Compile Include="Tweening/TweenGuards.cs" />
     <Compile Include="Tweening/TweenHandle.cs" />
     <Compile Include="Tweening/TweenMath.cs" />
     <Compile Include="Tweening/TweenPlugin.cs" />
     <Compile Include="Tweening/TweenSequence.cs" />
+    <Compile Include="Tweening/TweenSettings.cs" />
+    <Compile Include="Tweening/TweenTarget.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
     <Compile Include="UI/FontAsset.cs" />

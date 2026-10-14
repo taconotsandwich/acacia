@@ -1,0 +1,36 @@
+namespace Acacia.Engine.Tweening;
+
+public sealed class TweenBindings
+{
+    private readonly Dictionary<string, (TweenValueKind Kind, TweenTargetBinding Target)> _targets = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Action> _callbacks = new(StringComparer.Ordinal);
+
+    public TweenBindings BindTarget<T>(string name, TweenTarget<T> target) where T : unmanaged
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (target.Binding is null || target.Binding.Name is not null)
+            throw new ArgumentException("A binding must resolve to a concrete target.", nameof(target));
+        _targets[name] = (TweenTypedValue<T>.Kind, target.Binding);
+        return this;
+    }
+
+    public TweenBindings BindCallback(string name, Action callback)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(callback);
+        _callbacks[name] = callback;
+        return this;
+    }
+
+    internal TweenTargetBinding Resolve(TweenTargetBinding target, TweenValueKind kind)
+    {
+        if (target.Name is null) return target;
+        if (!_targets.TryGetValue(target.Name, out var binding))
+            throw new ArgumentException($"Tween target '{target.Name}' is not bound.");
+        if (binding.Kind != kind) throw new ArgumentException($"Tween target '{target.Name}' has a different value type.");
+        return binding.Target;
+    }
+
+    internal Action Resolve(string name) => _callbacks.TryGetValue(name, out var callback) ? callback
+        : throw new ArgumentException($"Tween callback '{name}' is not bound.");
+}

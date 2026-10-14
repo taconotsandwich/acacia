@@ -7,7 +7,8 @@ namespace Acacia.Engine.Tweening;
 /// </summary>
 internal static class TweenCallbackRegistry
 {
-    private static readonly Dictionary<ulong, Action> _callbacks = new();
+    private static readonly Dictionary<ulong, Entry> _callbacks = new();
+    private readonly record struct Entry(Action Callback, Action? Suppressed, ulong Session);
     private static ulong _next = 1;
 
     /// <summary>
@@ -15,21 +16,40 @@ internal static class TweenCallbackRegistry
     /// "no callback" so it is never returned. Wrap-around is not handled --
     /// a 64-bit counter at 1B registrations per second exhausts in 584 years.
     /// </summary>
-    internal static ulong Register(Action callback)
+    internal static ulong Register(Action callback, Action? suppressed = null)
     {
         ArgumentNullException.ThrowIfNull(callback);
         ulong id = _next++;
-        _callbacks[id] = callback;
+        _callbacks[id] = new(callback, suppressed, 0);
         return id;
     }
 
     /// <summary>Remove and return the callback for the given id, or null when unknown or zero.</summary>
-    internal static Action? Take(ulong id)
+    internal static Action? Take(ulong id, bool suppressed = false)
     {
         if (id == 0) return null;
         if (_callbacks.Remove(id, out var callback))
-            return callback;
+            return suppressed ? callback.Suppressed : callback.Callback;
         return null;
+    }
+
+    internal static Action? Get(ulong id) => _callbacks.TryGetValue(id, out var entry) ? entry.Callback : null;
+
+    internal static void SetSession(ulong id, ulong session)
+    {
+        if (_callbacks.TryGetValue(id, out var entry)) _callbacks[id] = entry with { Session = session };
+    }
+
+    internal static ulong LastIssued => _next - 1;
+
+    internal static void SuppressThrough(ulong lastIssued)
+    {
+        foreach (ulong id in _callbacks.Keys.Where(id => id <= lastIssued).ToArray())
+        {
+            var entry = _callbacks[id];
+            if (entry.Suppressed is null) _callbacks.Remove(id);
+            else _callbacks[id] = entry with { Callback = entry.Suppressed };
+        }
     }
 
     internal static int LiveCount => _callbacks.Count;

@@ -1,0 +1,153 @@
+using System.Numerics;
+using Acacia.Engine.Tweening;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed class TweenNativeTimelineTests
+{
+    private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
+
+    [Fact]
+    public void SequenceOwnsRealComponentWritesAndCapturesLaterStarts()
+    {
+        WithWorld(() =>
+        {
+            var a = Entity();
+            var b = Entity();
+            var clip = Move(a, 10).Append(TweenClip.Delay(0.5)).Append(Move(b, 20));
+            TweenPlugin.Advance(1);
+            Assert.Equal(0, X(a));
+            var handle = clip.With(Manual).Play();
+            TweenPlugin.Advance(0.5);
+            Assert.Equal(5, X(a));
+            Assert.Equal(0, X(b));
+            TweenPlugin.Advance(1);
+            Assert.Equal(10, X(a));
+            Assert.Equal(0, X(b));
+            TweenPlugin.Advance(0.5);
+            Assert.Equal(10, X(b));
+            TweenPlugin.Advance(0.5);
+            Assert.Equal(20, X(b));
+            Assert.Equal(TweenOutcome.Completed, handle.GetSnapshot().Result!.Value.Outcome);
+
+            Move(a, 20).Append(Move(a, 30)).With(Manual).Play();
+            TweenPlugin.Advance(1.5);
+            Assert.Equal(25, X(a));
+        });
+    }
+
+    [Fact]
+    public void RepeatedMarkersAndThrowingObserversReleaseEveryDelegate()
+    {
+        WithWorld(() =>
+        {
+            int calls = 0, terminated = 0;
+            var clip = TweenClip.Sequence();
+            for (int i = 0; i < 64; i++)
+            {
+                int index = i;
+                clip = clip.Append(TweenClip.Callback(() =>
+                {
+                    calls++;
+                    if (index == 0) throw new InvalidOperationException("marker");
+                }));
+            }
+            clip = clip.Append(TweenClip.Delay(0.5)).With(Manual with { Cycles = 2 });
+            var handle = clip.Play().OnComplete(() => throw new InvalidOperationException("complete"))
+                .OnTerminated(_ => terminated++);
+            var wait = handle.WaitAsync();
+            Assert.Throws<AggregateException>(() => TweenPlugin.Advance(1));
+            Assert.Equal(128, calls);
+            Assert.Equal(1, terminated);
+            Assert.True(wait.IsCompletedSuccessfully);
+            Assert.Equal(TweenOutcome.Completed, wait.Result.Outcome);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+            TweenPlugin.DrainCompletions();
+            Assert.Equal(128, calls);
+        });
+    }
+
+    [Fact]
+    public void ReplacementAtCapacityRetainsResultsAndCancellationReapsPausedRoots()
+    {
+        WithWorld(() =>
+        {
+            TweenPlugin.Initialize(1);
+            var entity = Entity();
+            var old = Move(entity, 10).With(Manual).Play();
+            var next = Move(entity, 20).With(Manual).Play();
+            Assert.Equal(TweenOutcome.Replaced, old.GetSnapshot().Result!.Value.Outcome);
+            old.Kill();
+            Assert.True(next.IsActive());
+            next.Pause();
+            using var cancellation = new CancellationTokenSource();
+            var wait = next.WaitAsync(cancellation.Token);
+            cancellation.Cancel();
+            TweenPlugin.Advance(0);
+            Assert.True(wait.IsCompletedSuccessfully);
+            Assert.Equal(TweenOutcome.Canceled, wait.Result.Outcome);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        });
+    }
+
+    [Fact]
+    public void ResetSettlesWaitersAndPreservesWorkCreatedByTerminationHandlers()
+    {
+        WithWorld(() =>
+        {
+            var entity = Entity();
+            TweenHandle fresh = default;
+            int completions = 0;
+            var old = Move(entity, 10).With(Manual).Play().OnComplete(() => completions++)
+                .OnTerminated(_ => fresh = Move(entity, 20).With(Manual).Play().OnComplete(() => completions++));
+            var wait = old.WaitAsync();
+            TweenPlugin.Reset();
+            Assert.Equal(TweenOutcome.SessionReset, wait.Result.Outcome);
+            Assert.True(fresh.IsActive());
+            TweenPlugin.Advance(1);
+            Assert.Equal(1, completions);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        });
+    }
+
+    [Fact]
+    public void NamedBindingsAndFailedPlayHaveExplicitOwnership()
+    {
+        WithWorld(() =>
+        {
+            var entity = Entity();
+            var target = TweenTarget<Vector3>.Named("actor");
+            var clip = TweenClip.To(target, Vector3.One, 1).Append(TweenClip.Callback("done")).With(Manual);
+            Assert.Throws<ArgumentException>(() => clip.Play());
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+            int calls = 0;
+            var bindings = new TweenBindings().BindTarget("actor", TweenTarget.LocalPosition3D(entity))
+                .BindCallback("done", () => calls++);
+            clip.Play(bindings);
+            TweenPlugin.Advance(1);
+            Assert.Equal(1, X(entity));
+            Assert.Equal(1, calls);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        });
+    }
+
+    private static TweenClip Move(EntityRef entity, float x) => TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * x, 1);
+    private static EntityRef Entity() => new(NativeMethods.acacia_node_create_with_dimension(2));
+    private static float X(EntityRef entity) => new Transform3D(entity).LocalPosition.X;
+
+    private static void WithWorld(Action test)
+    {
+        if (!NativeFfiFixture.IsAvailable("tween timeline", "acacia_tween_clip_play", "acacia_test_world_install")) return;
+        TweenCallbackRegistry.Clear();
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try { test(); }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
+    }
+}

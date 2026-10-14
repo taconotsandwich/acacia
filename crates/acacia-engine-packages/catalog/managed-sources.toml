@@ -1041,11 +1041,18 @@ files = [
   "Tweening/Tween.cs",
   "Tweening/TweenBinding.cs",
   "Tweening/TweenCallbackRegistry.cs",
+  "Tweening/TweenClip.cs",
+    "Tweening/TweenBindings.cs",
+    "Tweening/TweenClipBridge.cs",
+    "Tweening/TweenPlayback.cs",
+    "Tweening/TweenHandle.Playback.cs",
   "Tweening/TweenGuards.cs",
   "Tweening/TweenHandle.cs",
   "Tweening/TweenMath.cs",
   "Tweening/TweenPlugin.cs",
   "Tweening/TweenSequence.cs",
+  "Tweening/TweenSettings.cs",
+  "Tweening/TweenTarget.cs",
 ]
 
 [[projects.groups]]

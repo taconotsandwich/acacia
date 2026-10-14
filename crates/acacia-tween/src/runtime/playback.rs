@@ -1,0 +1,456 @@
+use std::sync::Arc;
+
+use acacia_ecs::world::World;
+
+use crate::{
+    bindings::{ResolvedCallback, TweenBindings},
+    clip::{ClipContent, TweenClip},
+    error::TweenError,
+    handle::{PlaybackLease, TweenPlaybackState},
+    lifecycle::TweenOutcome,
+    settings::{TweenCycleMode, TweenSettings},
+    time::sample_cycles,
+    value::TweenValue,
+};
+
+use super::target::ResolvedTarget;
+
+pub(super) enum NodeContent {
+    Leaf {
+        target: ResolvedTarget,
+        baseline: TweenValue,
+        from: Option<TweenValue>,
+        to: TweenValue,
+    },
+    Callback(ResolvedCallback),
+    Delay,
+    Sequence,
+}
+
+pub(super) struct Node {
+    pub parent: Option<usize>,
+    pub at: f64,
+    pub settings: TweenSettings,
+    pub duration: f64,
+    pub first_start: f64,
+    pub content: NodeContent,
+    pub children: Vec<usize>,
+    pub has_callbacks: bool,
+    depth: u8,
+}
+
+#[derive(Clone, Copy)]
+struct NodeTime {
+    content: f64,
+    fraction: f32,
+    mirror_ease: bool,
+    cycle: u64,
+}
+
+pub(super) struct Playback {
+    pub lease: Arc<PlaybackLease>,
+    pub nodes: Vec<Node>,
+    times: Vec<Option<NodeTime>>,
+    capture_order: Vec<usize>,
+    capture_cursor: usize,
+    pub elapsed: f64,
+    pub started: bool,
+    pub paused: bool,
+    pub time_scale: f64,
+    pub sequence: u64,
+}
+
+impl Playback {
+    pub fn compile(
+        world: &World,
+        clip: &TweenClip,
+        bindings: &TweenBindings,
+        lease: Arc<PlaybackLease>,
+        sequence: u64,
+    ) -> Result<Self, TweenError> {
+        let mut nodes = Vec::new();
+        compile_node(
+            world,
+            clip,
+            bindings,
+            &mut nodes,
+            CompilePlacement {
+                parent: None,
+                at: 0.0,
+                start: 0.0,
+                scale: 1.0,
+            },
+        )?;
+        let mut capture_order: Vec<_> = nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, node)| {
+                matches!(node.content, NodeContent::Leaf { from: None, .. }).then_some(i)
+            })
+            .collect();
+        capture_order.sort_unstable_by(|a, b| {
+            nodes[*a]
+                .first_start
+                .total_cmp(&nodes[*b].first_start)
+                .then_with(|| a.cmp(b))
+        });
+        let count = nodes.len();
+        Ok(Self {
+            lease,
+            nodes,
+            times: vec![None; count],
+            capture_order,
+            capture_cursor: 0,
+            elapsed: 0.0,
+            started: false,
+            paused: false,
+            time_scale: clip.settings().time_scale,
+            sequence,
+        })
+    }
+
+    pub fn validate_targets(&self, world: &World) -> Result<(), TweenOutcome> {
+        for node in &self.nodes {
+            if let NodeContent::Leaf { target, .. } = &node.content {
+                target.read(world)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn conflicts(&self, other: &Self) -> bool {
+        self.nodes.iter().any(|node| {
+            let NodeContent::Leaf { target, .. } = &node.content else {
+                return false;
+            };
+            other.nodes.iter().any(|other| {
+                matches!(&other.content,
+                NodeContent::Leaf { target: other, .. } if target.overlaps(other))
+            })
+        })
+    }
+
+    pub fn duration(&self) -> f64 {
+        let root = &self.nodes[0];
+        if root.settings.cycles == 0 {
+            f64::INFINITY
+        } else {
+            root.settings.delay + root.duration * root.settings.cycles as f64
+        }
+    }
+
+    pub fn restore_baseline(&self, world: &mut World) -> Result<(), TweenOutcome> {
+        for node in &self.nodes {
+            if let NodeContent::Leaf {
+                target, baseline, ..
+            } = &node.content
+            {
+                target.write(world, *baseline)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn evaluate(
+        &mut self,
+        world: &mut World,
+        elapsed: f64,
+        seek: bool,
+    ) -> Result<bool, TweenOutcome> {
+        self.validate_targets(world)?;
+        if seek {
+            self.restore_baseline(world)?;
+        }
+        // Establish lazy start values in chronological order. Existing writers
+        // reach each boundary before a new child reads its start value.
+        while let Some(&index) = self.capture_order.get(self.capture_cursor) {
+            let start = self.nodes[index].first_start;
+            if start > elapsed || !start.is_finite() {
+                break;
+            }
+            self.write_at(world, start)?;
+            if let NodeContent::Leaf { target, from, .. } = &mut self.nodes[index].content {
+                *from = Some(target.read(world)?);
+            }
+            self.capture_cursor += 1;
+        }
+        let old_cycle = root_cycle(&self.nodes[0], self.elapsed);
+        let new_cycle = root_cycle(&self.nodes[0], elapsed);
+        if new_cycle != old_cycle && self.nodes[0].settings.cycle_mode == TweenCycleMode::Restart {
+            self.restore_baseline(world)?;
+        }
+        self.write_at(world, elapsed)?;
+        self.elapsed = elapsed.min(self.duration());
+        self.started = true;
+        let complete = elapsed >= self.duration();
+        self.update_snapshot();
+        Ok(complete)
+    }
+
+    fn write_at(&mut self, world: &mut World, elapsed: f64) -> Result<(), TweenOutcome> {
+        for (index, node) in self.nodes.iter().enumerate() {
+            let (parent_time, inherited_mirror) = match node.parent {
+                None => (elapsed, false),
+                Some(parent) => match self.times[parent] {
+                    Some(time) => (time.content - node.at, time.mirror_ease),
+                    None => {
+                        self.times[index] = None;
+                        continue;
+                    }
+                },
+            };
+            let scale = if node.parent.is_none() {
+                1.0
+            } else {
+                node.settings.time_scale
+            };
+            if parent_time < 0.0 || scale == 0.0 {
+                self.times[index] = None;
+                continue;
+            }
+            let active_time = parent_time * scale - node.settings.delay;
+            if active_time < 0.0 {
+                self.times[index] = None;
+                continue;
+            }
+            let sample = sample_cycles(
+                active_time,
+                node.duration,
+                (node.settings.cycles != 0).then_some(node.settings.cycles),
+            );
+            let reverse = sample.leg % 2 == 1
+                && matches!(
+                    node.settings.cycle_mode,
+                    TweenCycleMode::Yoyo | TweenCycleMode::Rewind
+                );
+            let fraction = if reverse {
+                1.0 - sample.progress
+            } else {
+                sample.progress
+            };
+            let mirror_ease =
+                inherited_mirror ^ (reverse && node.settings.cycle_mode == TweenCycleMode::Yoyo);
+            let content = if sample.completed {
+                node.duration
+            } else {
+                active_time % node.duration
+            };
+            let time = NodeTime {
+                content: if reverse {
+                    node.duration - content
+                } else {
+                    content
+                },
+                fraction,
+                mirror_ease,
+                cycle: sample.leg,
+            };
+            self.times[index] = Some(time);
+            if let NodeContent::Leaf {
+                target,
+                from: Some(from),
+                to,
+                ..
+            } = &node.content
+            {
+                let ease = node.settings.ease.func();
+                let progress = if time.mirror_ease {
+                    1.0 - ease(1.0 - time.fraction)
+                } else {
+                    ease(time.fraction)
+                };
+                let mut value = from
+                    .interpolate(*to, progress)
+                    .ok_or(TweenOutcome::BindingInvalidated)?;
+                if node.settings.cycle_mode == TweenCycleMode::Incremental {
+                    value = incremental(value, *from, *to, time.cycle)
+                        .ok_or(TweenOutcome::BindingInvalidated)?;
+                }
+                target.write(world, value)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn update_snapshot(&self) {
+        let mut snapshot = self.lease.snapshot();
+        snapshot.elapsed = self.elapsed;
+        snapshot.duration = self.duration();
+        snapshot.progress = if snapshot.duration == 0.0 {
+            f64::from(self.started)
+        } else if snapshot.duration.is_finite() {
+            (self.elapsed / snapshot.duration).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        snapshot.state = if self.paused {
+            TweenPlaybackState::Paused
+        } else {
+            TweenPlaybackState::Playing
+        };
+        snapshot.time_scale = self.time_scale;
+        let root = &self.nodes[0];
+        snapshot.completed_cycles = if self.elapsed < root.settings.delay {
+            0
+        } else {
+            sample_cycles(
+                self.elapsed - root.settings.delay,
+                root.duration,
+                (root.settings.cycles != 0).then_some(root.settings.cycles),
+            )
+            .completed_legs
+        };
+        self.lease.store(snapshot);
+    }
+}
+
+impl Drop for Playback {
+    fn drop(&mut self) {
+        self.lease.terminate(TweenOutcome::SessionReset);
+    }
+}
+
+fn root_cycle(root: &Node, elapsed: f64) -> u64 {
+    if elapsed < root.settings.delay {
+        return 0;
+    }
+    sample_cycles(
+        elapsed - root.settings.delay,
+        root.duration,
+        (root.settings.cycles != 0).then_some(root.settings.cycles),
+    )
+    .leg
+}
+
+struct CompilePlacement {
+    parent: Option<usize>,
+    at: f64,
+    start: f64,
+    scale: f64,
+}
+
+fn compile_node(
+    world: &World,
+    clip: &TweenClip,
+    bindings: &TweenBindings,
+    nodes: &mut Vec<Node>,
+    placement: CompilePlacement,
+) -> Result<usize, TweenError> {
+    let CompilePlacement {
+        parent,
+        at,
+        start: parent_start,
+        scale: parent_scale,
+    } = placement;
+    let depth = parent.map_or(0, |p| nodes[p].depth + 1);
+    if depth > 64 || nodes.len() >= 65_536 {
+        return Err(TweenError::InvalidComposition);
+    }
+    let settings = clip.settings().clone();
+    let scale = parent_scale
+        * if parent.is_none() {
+            1.0
+        } else {
+            settings.time_scale
+        };
+    let start = if scale == 0.0 {
+        f64::INFINITY
+    } else {
+        parent_start + settings.delay / scale
+    };
+    let duration = clip.content_duration();
+    settings.validate(duration)?;
+    let content = match &clip.node.content {
+        ClipContent::To {
+            target,
+            kind,
+            from,
+            to,
+            ..
+        } => {
+            let target = ResolvedTarget {
+                binding: bindings.target(target, *kind)?,
+                kind: *kind,
+            };
+            let baseline = target.read(world).map_err(|_| TweenError::MissingBinding)?;
+            if baseline.kind() != *kind {
+                return Err(TweenError::TypeMismatch);
+            }
+            NodeContent::Leaf {
+                target,
+                baseline,
+                from: *from,
+                to: *to,
+            }
+        }
+        ClipContent::Delay(_) => NodeContent::Delay,
+        ClipContent::Callback(callback) => NodeContent::Callback(bindings.callback(callback)?),
+        ClipContent::Sequence { .. } => NodeContent::Sequence,
+    };
+    let has_callbacks = matches!(content, NodeContent::Callback(_));
+    let index = nodes.len();
+    nodes.push(Node {
+        parent,
+        at,
+        settings,
+        duration,
+        first_start: start,
+        content,
+        children: Vec::new(),
+        has_callbacks,
+        depth,
+    });
+    if let ClipContent::Sequence { children, .. } = &clip.node.content {
+        for placement in children.iter() {
+            let child_start = if scale == 0.0 {
+                f64::INFINITY
+            } else {
+                start + placement.at / scale
+            };
+            let child = compile_node(
+                world,
+                &placement.clip,
+                bindings,
+                nodes,
+                CompilePlacement {
+                    parent: Some(index),
+                    at: placement.at,
+                    start: child_start,
+                    scale,
+                },
+            )?;
+            nodes[index].children.push(child);
+            nodes[index].has_callbacks |= nodes[child].has_callbacks;
+        }
+    }
+    Ok(index)
+}
+
+fn incremental(
+    value: TweenValue,
+    from: TweenValue,
+    to: TweenValue,
+    cycle: u64,
+) -> Option<TweenValue> {
+    let count = cycle as f32;
+    let result = match (value, from, to) {
+        (TweenValue::F32(v), TweenValue::F32(a), TweenValue::F32(b)) => {
+            TweenValue::F32(v + (b - a) * count)
+        }
+        (TweenValue::Vec2(v), TweenValue::Vec2(a), TweenValue::Vec2(b)) => {
+            TweenValue::Vec2(v + (b - a) * count)
+        }
+        (TweenValue::Vec3(v), TweenValue::Vec3(a), TweenValue::Vec3(b)) => {
+            TweenValue::Vec3(v + (b - a) * count)
+        }
+        (TweenValue::Vec4(v), TweenValue::Vec4(a), TweenValue::Vec4(b)) => {
+            TweenValue::Vec4(v + (b - a) * count)
+        }
+        (TweenValue::Quat(v), TweenValue::Quat(a), TweenValue::Quat(b)) => {
+            let (axis, angle) = (a.inverse() * b).to_axis_angle();
+            TweenValue::Quat(v * glam::Quat::from_axis_angle(axis, angle * count))
+        }
+        _ => return None,
+    };
+    result.validated()
+}

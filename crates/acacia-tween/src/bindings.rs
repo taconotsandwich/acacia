@@ -1,0 +1,88 @@
+use std::sync::Arc;
+
+use acacia_ecs::world::World;
+use hashbrown::HashMap;
+
+use crate::{
+    clip::{ClipCallback, NativeCallback},
+    error::TweenError,
+    target::{TargetBinding, TweenTarget, TweenType},
+    value::TweenValueKind,
+};
+
+#[derive(Clone)]
+pub(crate) enum ResolvedCallback {
+    Native(NativeCallback),
+    #[cfg(feature = "ffi")]
+    Managed(u64),
+}
+
+#[derive(Clone, Default)]
+pub struct TweenBindings {
+    targets: HashMap<Arc<str>, (TweenValueKind, TargetBinding)>,
+    callbacks: HashMap<Arc<str>, NativeCallback>,
+}
+
+impl TweenBindings {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn bind_target<T: TweenType>(
+        &mut self,
+        name: impl Into<Arc<str>>,
+        target: TweenTarget<T>,
+    ) -> Result<&mut Self, TweenError> {
+        let name = name.into();
+        if name.trim().is_empty() || matches!(target.binding, TargetBinding::Named(_)) {
+            return Err(TweenError::MissingBinding);
+        }
+        self.targets.insert(name, (T::KIND, target.binding));
+        Ok(self)
+    }
+
+    pub fn bind_callback(
+        &mut self,
+        name: impl Into<Arc<str>>,
+        callback: impl Fn(&mut World) + Send + Sync + 'static,
+    ) -> Result<&mut Self, TweenError> {
+        let name = name.into();
+        if name.trim().is_empty() {
+            return Err(TweenError::MissingBinding);
+        }
+        self.callbacks.insert(name, Arc::new(callback));
+        Ok(self)
+    }
+
+    pub(crate) fn target(
+        &self,
+        target: &TargetBinding,
+        kind: TweenValueKind,
+    ) -> Result<TargetBinding, TweenError> {
+        match target {
+            TargetBinding::Named(name) => {
+                let (bound_kind, binding) =
+                    self.targets.get(name).ok_or(TweenError::MissingBinding)?;
+                if *bound_kind != kind {
+                    return Err(TweenError::TypeMismatch);
+                }
+                Ok(binding.clone())
+            }
+            binding => Ok(binding.clone()),
+        }
+    }
+
+    pub(crate) fn callback(&self, callback: &ClipCallback) -> Result<ResolvedCallback, TweenError> {
+        match callback {
+            ClipCallback::Native(callback) => Ok(ResolvedCallback::Native(callback.clone())),
+            #[cfg(feature = "ffi")]
+            ClipCallback::Managed(id) => Ok(ResolvedCallback::Managed(*id)),
+            ClipCallback::Named(name) => self
+                .callbacks
+                .get(name)
+                .cloned()
+                .map(ResolvedCallback::Native)
+                .ok_or(TweenError::MissingBinding),
+        }
+    }
+}

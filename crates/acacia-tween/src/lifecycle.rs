@@ -40,7 +40,7 @@ pub(crate) fn reset(world: &mut World) {
     // retired before reset. Keep their release records for the managed owner.
     if let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() {
         for record in &mut queue.pending {
-            record.invoke = 0;
+            record.invoke = if matches!(record.invoke, 3 | 4) { 3 } else { 0 };
         }
     }
 }

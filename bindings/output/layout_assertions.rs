@@ -1352,6 +1352,15 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, duration) == 24);
     assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, delay) == 28);
     assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, progress) == 32);
+    assert!(std::mem::size_of::<FfiTweenSnapshotFfi>() == 56);
+    assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, elapsed) == 0);
+    assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, duration) == 8);
+    assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, progress) == 16);
+    assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, time_scale) == 24);
+    assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, completed_cycles) == 32);
+    assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, session) == 40);
+    assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, state) == 48);
+    assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, outcome) == 49);
     assert!(std::mem::size_of::<FfiEntity>() == 8);
     assert!(std::mem::offset_of!(FfiEntity, bits) == 0);
     assert!(std::mem::size_of::<FfiVec2>() == 8);

@@ -3547,6 +3547,8 @@ dependencies = [
  "hashbrown 0.17.1",
  "insta",
  "proptest",
+ "serde",
+ "serde_json",
  "smallvec",
 ]
 

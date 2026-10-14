@@ -1,0 +1,124 @@
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine.Tweening;
+
+public enum TweenOutcome : byte { Completed, Killed, Canceled, Replaced, TargetDestroyed, BindingInvalidated, SessionReset }
+public enum TweenPlaybackState : byte { Playing, Paused, Terminated }
+public readonly record struct TweenResult(TweenOutcome Outcome, double Elapsed, ulong CompletedCycles);
+public readonly record struct TweenSnapshot(TweenPlaybackState State, double Elapsed, double Duration,
+    double Progress, ulong CompletedCycles, double TimeScale, TweenResult? Result);
+
+internal sealed class TweenLease : SafeHandle
+{
+    internal TweenLease(IntPtr pointer) : base(IntPtr.Zero, true) => SetHandle(pointer);
+    public override bool IsInvalid => handle == IntPtr.Zero;
+    protected override bool ReleaseHandle() => NativeMethods.acacia_tween_lease_release(handle) == StatusCode.Ok;
+
+    internal unsafe FfiTweenSnapshot Read()
+    {
+        bool retained = false;
+        try
+        {
+            DangerousAddRef(ref retained);
+            FfiTweenSnapshot snapshot = default;
+            Check(NativeMethods.acacia_tween_lease_snapshot(DangerousGetHandle(), (IntPtr)(&snapshot)));
+            return snapshot;
+        }
+        finally { if (retained) DangerousRelease(); }
+    }
+
+    internal void Control(byte operation, double value = 0)
+    {
+        bool retained = false;
+        try
+        {
+            DangerousAddRef(ref retained);
+            Check(NativeMethods.acacia_tween_lease_control(DangerousGetHandle(), operation, value));
+        }
+        finally { if (retained) DangerousRelease(); }
+    }
+
+    internal static void Check(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Tween playback operation failed", status));
+    }
+}
+
+internal sealed class TweenPlayback
+{
+    private readonly object _gate = new();
+    internal TweenLease Lease { get; private set; } = null!;
+    internal ulong Session { get; private set; }
+    private Action? _complete;
+    private Action<TweenResult>? _terminated;
+    private TaskCompletionSource<TweenResult>? _wait;
+    private List<CancellationTokenRegistration>? _cancellations;
+    private bool _delivered;
+
+    internal void Attach(IntPtr lease)
+    {
+        Lease = new(lease);
+        Session = Lease.Read().Session;
+    }
+
+    internal TweenSnapshot Snapshot()
+    {
+        var snapshot = Lease.Read();
+        TweenResult? result = snapshot.Outcome == byte.MaxValue ? null
+            : new((TweenOutcome)snapshot.Outcome, snapshot.Elapsed, snapshot.CompletedCycles);
+        return new((TweenPlaybackState)snapshot.State, snapshot.Elapsed, snapshot.Duration,
+            snapshot.Progress, snapshot.CompletedCycles, snapshot.TimeScale, result);
+    }
+
+    internal void OnComplete(Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        lock (_gate) { if (!_delivered) _complete = callback; }
+    }
+
+    internal void OnTerminated(Action<TweenResult> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        lock (_gate) { if (!_delivered) _terminated = callback; }
+    }
+
+    internal ValueTask<TweenResult> WaitAsync(CancellationToken token)
+    {
+        lock (_gate)
+        {
+            if (Snapshot().Result is { } result) return ValueTask.FromResult(result);
+            _wait ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (token.CanBeCanceled)
+                (_cancellations ??= []).Add(token.Register(static state => ((TweenLease)state!).Control(7), Lease));
+            return new(_wait.Task);
+        }
+    }
+
+    internal void Deliver(bool suppressCompletion)
+    {
+        Action? complete;
+        Action<TweenResult>? terminated;
+        List<CancellationTokenRegistration>? cancellations;
+        TweenResult result = Snapshot().Result ?? throw new InvalidOperationException("A terminal notification needs a result.");
+        lock (_gate)
+        {
+            if (_delivered) return;
+            _delivered = true;
+            complete = _complete;
+            terminated = _terminated;
+            _complete = null;
+            _terminated = null;
+            _wait?.TrySetResult(result);
+            cancellations = _cancellations;
+            _cancellations = null;
+        }
+        if (cancellations is not null) foreach (var registration in cancellations) registration.Dispose();
+        List<Exception>? failures = null;
+        try { if (!suppressCompletion && result.Outcome == TweenOutcome.Completed) complete?.Invoke(); }
+        catch (Exception error) { (failures ??= []).Add(error); }
+        try { terminated?.Invoke(result); }
+        catch (Exception error) { (failures ??= []).Add(error); }
+        if (failures is not null) throw new AggregateException("Tween observers failed.", failures);
+    }
+}

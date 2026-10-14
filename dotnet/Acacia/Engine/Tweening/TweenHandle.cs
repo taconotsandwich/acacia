@@ -7,8 +7,10 @@ namespace Acacia.Engine.Tweening;
 /// registers on all target platforms. A stale handle (generation mismatch)
 /// silently no-ops on all methods.
 /// </summary>
-public readonly struct TweenHandle : IEquatable<TweenHandle>
+public readonly partial struct TweenHandle : IEquatable<TweenHandle>
 {
+    private readonly TweenPlayback? _playback;
+    internal TweenHandle(TweenPlayback playback) { _playback = playback; Index = uint.MaxValue; Generation = 0; }
     internal readonly uint Index;
     internal readonly uint Generation;
 
@@ -22,6 +24,7 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
 
     public bool IsActive()
     {
+        if (_playback is not null) return _playback.Snapshot().Result is null;
         unsafe
         {
             byte active = 0;
@@ -95,6 +98,7 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
     public TweenHandle OnComplete(Action callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
+        if (_playback is not null) { _playback.OnComplete(callback); return this; }
         ulong callbackId = TweenCallbackRegistry.Register(callback);
         StatusCode status = NativeMethods.acacia_tween_set_on_complete(
             Index, Generation, callbackId);
@@ -109,18 +113,21 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
 
     public void Pause()
     {
+        if (_playback is not null) { _playback.Lease.Control(0); return; }
         StatusCode status = NativeMethods.acacia_tween_pause(Index, Generation);
         ThrowIfFatal(status, "Tween Pause failed");
     }
 
     public void Resume()
     {
+        if (_playback is not null) { _playback.Lease.Control(1); return; }
         StatusCode status = NativeMethods.acacia_tween_resume(Index, Generation);
         ThrowIfFatal(status, "Tween Resume failed");
     }
 
     public void Kill()
     {
+        if (_playback is not null) { _playback.Lease.Control(2); return; }
         StatusCode status = NativeMethods.acacia_tween_kill(Index, Generation);
         ThrowIfFatal(status, "Tween Kill failed");
     }
@@ -128,15 +135,16 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
     /// <summary>Jump to t=1.0 immediately and fire OnComplete if registered.</summary>
     public void Complete()
     {
+        if (_playback is not null) { _playback.Lease.Control(4); return; }
         StatusCode status = NativeMethods.acacia_tween_complete(Index, Generation);
         ThrowIfFatal(status, "Tween Complete failed");
     }
 
     public bool Equals(TweenHandle other)
-        => Index == other.Index && Generation == other.Generation;
+        => ReferenceEquals(_playback, other._playback) && Index == other.Index && Generation == other.Generation;
 
     public override bool Equals(object? obj) => obj is TweenHandle h && Equals(h);
-    public override int GetHashCode() => HashCode.Combine(Index, Generation);
+    public override int GetHashCode() => HashCode.Combine(_playback, Index, Generation);
     public static bool operator ==(TweenHandle a, TweenHandle b) => a.Equals(b);
     public static bool operator !=(TweenHandle a, TweenHandle b) => !a.Equals(b);
 

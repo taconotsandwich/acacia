@@ -24,6 +24,8 @@ acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 glam = { workspace = true }
 hashbrown = { workspace = true }
 smallvec = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
