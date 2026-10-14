@@ -40,6 +40,8 @@ impl AcaciaApp {
             web_frame_pump: None,
             #[cfg(target_arch = "wasm32")]
             web_frame_gate: Rc::new(Cell::new(false)),
+            #[cfg(target_arch = "wasm32")]
+            web_last_frame_start: None,
         }
     }
 
@@ -71,6 +73,7 @@ impl AcaciaApp {
             web_input_bridge: None,
             web_frame_pump: None,
             web_frame_gate: Rc::new(Cell::new(false)),
+            web_last_frame_start: None,
         }
     }
 
@@ -92,6 +95,35 @@ impl AcaciaApp {
     #[cfg(target_arch = "wasm32")]
     fn has_render_work(&self) -> bool {
         self.app.world.resource::<FrameDemand>().has_render_work()
+    }
+
+    /// Time until the next update-only frame of a hidden page, or `None` while
+    /// the primary canvas can be shown or there is nothing to update. A hidden
+    /// page gets no animation frames, so the event loop times these frames
+    /// itself: at the configured frame rate, or at the 60 Hz a vsynced native
+    /// window falls back to when the display rate is unknown.
+    #[cfg(target_arch = "wasm32")]
+    fn web_hidden_frame_delay(&self) -> Option<std::time::Duration> {
+        let hidden = self
+            .surface_work
+            .get(&PRIMARY_WINDOW_ID)
+            .is_some_and(|work| !work.available());
+        if !hidden || !self.app.world.resource::<FrameDemand>().has_update_work() {
+            return None;
+        }
+        let rate = self.player_config().target_frame_rate;
+        let interval = if rate > 0 {
+            1.0 / f64::from(rate)
+        } else {
+            1.0 / 60.0
+        };
+        let elapsed = self
+            .web_last_frame_start
+            .zip(surface_work::web_now())
+            .map_or(interval, |(start, now)| now - start);
+        Some(std::time::Duration::from_secs_f64(
+            (interval - elapsed).max(0.0),
+        ))
     }
 
     fn take_frame_execution(&mut self) -> Option<FrameExecution> {

@@ -65,6 +65,8 @@ pub enum ScriptReplicationError {
         previous: NonZeroU32,
         current: NonZeroU32,
     },
+    #[error("script snapshots are not in canonical order at index {index}")]
+    NonCanonicalSnapshotOrder { index: usize },
     #[error("invalid script snapshot magic")]
     InvalidSnapshotMagic,
     #[error("unsupported script snapshot version {version}; expected v1")]
@@ -106,12 +108,12 @@ pub enum ScriptReplicationError {
         actual: ScriptFieldStorage,
     },
     #[error(
-        "script field {field_id} prediction policy mismatch: expected {expected_predict}, got {actual_predict}"
+        "script field {field_id} replication policy mismatch: expected {expected:?}, got {actual:?}"
     )]
     FieldPolicyMismatch {
         field_id: NonZeroU32,
-        expected_predict: bool,
-        actual_predict: bool,
+        expected: acacia_scripting_core::ReplicationPolicy,
+        actual: acacia_scripting_core::ReplicationPolicy,
     },
     #[error("script fixed field {field_id} size mismatch: expected {expected}, got {actual}")]
     FixedFieldSizeMismatch {

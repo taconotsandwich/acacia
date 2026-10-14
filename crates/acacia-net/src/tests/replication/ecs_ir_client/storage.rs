@@ -95,6 +95,7 @@ fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
         .clear();
     let no_storage_change = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         Vec::new(),
         Vec::new(),
@@ -185,6 +186,7 @@ fn malformed_snapshot_is_atomic_and_peer_cleanup_despawns_replica() {
     let mut fixture = Fixture::new();
     let malformed = EcsIrSnapshotBatch::new(
         NonZeroU64::MIN,
+        Default::default(),
         vec![fixture.network_id],
         Vec::new(),
         Vec::new(),
@@ -243,6 +245,7 @@ fn script_removal_clears_native_storage_and_pending_attach_intent() {
         .unwrap();
     let removal = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         Vec::new(),
         vec![EcsIrScriptKey::new(fixture.network_id, SCRIPT_TYPE_ID).unwrap()],
@@ -290,7 +293,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
                 ScriptFieldRecord::try_new(
                     field.field_id().get(),
                     field.storage(),
-                    field.predict(),
+                    field.policy(),
                     bytes,
                 )
                 .unwrap()
@@ -305,7 +308,16 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
             None,
         )
         .unwrap();
-        encode_script_snapshot(&snapshot).unwrap()
+        let batch = EcsIrSnapshotBatch::new(
+            NonZeroU64::MIN,
+            Default::default(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            vec![encode_script_snapshot(&snapshot).unwrap()],
+        )
+        .unwrap();
+        catalog.encode_network_batch(&batch).unwrap().scripts()[0].clone()
     }
 
     let mut fixture = Fixture::new();
@@ -313,6 +325,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
     let updated_id = NetworkEntityId::new(despawned_id.get() + 1).unwrap();
     let initial = EcsIrSnapshotBatch::new(
         NonZeroU64::MIN,
+        Default::default(),
         vec![despawned_id, updated_id],
         Vec::new(),
         Vec::new(),
@@ -354,6 +367,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
 
     let update = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         vec![despawned_id],
         Vec::new(),

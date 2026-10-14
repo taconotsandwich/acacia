@@ -44,7 +44,7 @@ fn fixture() -> (ScriptRecordSchema, Arc<ReferenceSchema>) {
         8,
         vec![
             FieldEntry {
-                replication: ReplicationPolicy::replicated(true),
+                replication: ReplicationPolicy::replicated(true, false),
                 type_tag: FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Root".to_owned(),
@@ -57,7 +57,7 @@ fn fixture() -> (ScriptRecordSchema, Arc<ReferenceSchema>) {
             },
         ],
         vec![DynamicFieldEntry {
-            replication: ReplicationPolicy::replicated(false),
+            replication: ReplicationPolicy::replicated(false, false),
             kind: DynamicFieldKind::List,
             element_tag: FIELD_TAG_REFERENCE_RID,
             key_tag: 0,
@@ -194,7 +194,7 @@ fn source_fields(
             ScriptFieldRecord::try_new(
                 field.field_id().get(),
                 field.storage(),
-                field.predict(),
+                field.policy(),
                 bytes,
             )
             .unwrap()

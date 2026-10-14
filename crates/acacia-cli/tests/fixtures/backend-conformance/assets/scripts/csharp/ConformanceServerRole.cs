@@ -125,6 +125,9 @@ internal static class ConformanceServerRole
         string transport = Required("ACACIA_CONFORMANCE_TRANSPORT");
         string host = Optional("ACACIA_CONFORMANCE_GAME_HOST", "127.0.0.1");
 
+        string[] browserOrigins = (Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_BROWSER_ORIGINS") ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries);
+
         s_subscriptions.Add(Network.OnMessage<ConformancePing>(HandlePing));
         s_subscriptions.Add(Network.OnMessage<ConformanceReady>(HandleReady));
 
@@ -138,19 +141,25 @@ internal static class ConformanceServerRole
                     authenticator,
                     host));
                 break;
+            case "dual":
+                s_quicIdentity = QuicLocalDevelopmentIdentity.Generate("localhost");
+                Network.StartServer(NetworkServerOptions.Listen(
+                    authenticator,
+                    NetworkListener.Quic(port, s_quicIdentity.ServerIdentity, host),
+                    NetworkListener.WebSocket(port, host, "/acacia",
+                        WebSocketServerSecurity.Tls(s_quicIdentity.ServerIdentity), browserOrigins)));
+                break;
             case "websocket":
                 Network.StartServer(NetworkServerOptions.WebSocket(
                     port,
                     authenticator,
                     host,
                     "/acacia",
-                    secure: false,
-                    credentialTransportPolicy:
-                        NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment));
+                    security: WebSocketServerSecurity.LocalDevelopment(), allowedOrigins: browserOrigins));
                 break;
             default:
                 throw new InvalidOperationException(
-                    "ACACIA_CONFORMANCE_TRANSPORT must be 'quic' or 'websocket'.");
+                    "ACACIA_CONFORMANCE_TRANSPORT must be 'quic', 'websocket', or 'dual'.");
         }
     }
 
@@ -176,7 +185,9 @@ internal static class ConformanceServerRole
             Services = new ConformanceServiceProvider(service),
         };
 
-        ServerHttp.MapPost<TicketRequest, TicketResponse>("/ticket", IssueTicket);
+        ServerHttp.Map("OPTIONS", "/ticket", static context => TicketCors(HttpResults.Status(204), context));
+        ServerHttp.MapPost<TicketRequest>("/ticket",
+            static (request, context) => TicketCors(HttpResults.Json(IssueTicket(request, context)), context));
         ServerHttp.MapPost<EchoRequest, EchoResponse>(
             "/typed/echo",
             static (request, _) => new EchoResponse(request.Value));
@@ -216,6 +227,17 @@ internal static class ConformanceServerRole
 
         ServerHttp.Start(s_httpOptions);
         ServerHttp.SetReady(false);
+    }
+
+    private static HttpResult TicketCors(HttpResult result, HttpContext context)
+    {
+        string allowed = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_BROWSER_ORIGINS") ?? "";
+        if (!context.Request.TryGetHeader("Origin", out var origins) || origins is null || origins.Count != 1
+            || !allowed.Split(',').Contains(origins[0])) return result;
+        return result.WithHeader("Access-Control-Allow-Origin", origins[0])
+            .WithHeader("Vary", "Origin")
+            .WithHeader("Access-Control-Allow-Methods", "POST")
+            .WithHeader("Access-Control-Allow-Headers", "Content-Type");
     }
 
     private static TicketResponse IssueTicket(TicketRequest request, HttpContext context)

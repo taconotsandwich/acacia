@@ -53,9 +53,17 @@ namespace Acacia.SourceGenerator
                 context.AnalyzerConfigOptionsProvider.Select(
                     static (provider, _) => GeneratorNaming.ProjectNamespace(provider));
 
+            IncrementalValueProvider<bool> hasAudioApi = context.CompilationProvider.Select(
+                static (compilation, _) =>
+                    compilation.GetTypeByMetadataName("Acacia.Engine.AudioMixer") is not null);
+
             context.RegisterSourceOutput(
-                configurations.Collect().Combine(namespaceProvider),
-                static (production, input) => Emit(production, input.Left, input.Right));
+                configurations.Collect().Combine(namespaceProvider).Combine(hasAudioApi),
+                static (production, input) =>
+                {
+                    if (input.Right)
+                        Emit(production, input.Left.Left, input.Left.Right);
+                });
         }
 
         /// <summary>

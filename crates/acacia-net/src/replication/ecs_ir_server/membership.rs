@@ -28,6 +28,7 @@ pub(super) struct ServerEmitWork {
 
 #[derive(Default)]
 pub(super) struct ServerMembershipCache {
+    pub(super) node_groups: BTreeMap<NetworkEntityId, BTreeSet<NetworkEntityId>>,
     pub(super) revision: Option<NonZeroU64>,
     pub(super) entities: BTreeSet<NetworkEntityId>,
     pub(super) snapshot_order: Vec<EcsIrScriptKey>,
@@ -65,18 +66,17 @@ pub(super) struct DesiredPeerMembership {
 pub(super) fn peer_interest_source(world: &World, peer: ConnectionId) -> InterestSourceRevision {
     #[cfg(feature = "interest")]
     {
-        world
-            .get_resource::<InterestTracker>()
-            .filter(|tracker| tracker.has_client(peer))
-            .map_or(InterestSourceRevision::AllEntities, |tracker| {
-                let (tracker_instance, client_revision) = tracker
-                    .client_source_token(peer)
-                    .expect("registered interest client has a source token");
+        world.get_resource::<InterestTracker>().map_or(
+            InterestSourceRevision::AllEntities,
+            |tracker| {
+                let (tracker_instance, client_revision) =
+                    tracker.client_source_token(peer).unwrap_or((0, 0));
                 InterestSourceRevision::Tracked {
                     tracker_instance,
                     client_revision,
                 }
-            })
+            },
+        )
     }
     #[cfg(not(feature = "interest"))]
     {
@@ -110,11 +110,19 @@ pub(super) fn desired_peer_membership(
                 else {
                     continue;
                 };
-                entities.insert(network_entity);
-                if let Some(keys) = current.entity_scripts.get(&local_entity) {
-                    scripts.extend(keys.iter().copied());
+                if let Some(root) = current.group_roots.get(&network_entity) {
+                    entities.extend(current.node_groups[root].iter().copied());
+                } else {
+                    entities.insert(network_entity);
                 }
             }
+            scripts.extend(
+                current
+                    .scripts
+                    .keys()
+                    .filter(|key| entities.contains(&key.entity()))
+                    .copied(),
+            );
             DesiredPeerMembership { entities, scripts }
         }
     }
@@ -141,7 +149,7 @@ impl ServerMembershipCache {
                         current == cached
                     },
                 );
-            if entities_match && scripts_match {
+            if entities_match && scripts_match && self.node_groups == current.node_groups {
                 return Ok(revision);
             }
         }
@@ -168,6 +176,7 @@ impl ServerMembershipCache {
 
         self.revision = Some(revision);
         self.entities.clone_from(&current.entities);
+        self.node_groups.clone_from(&current.node_groups);
         self.snapshot_order = snapshot_order;
         self.snapshot_ranks = snapshot_ranks;
         work.membership_rebuilds += 1;

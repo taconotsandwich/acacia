@@ -148,6 +148,13 @@ internal struct FfiReplicationBridgeDisconnectLease
     public ulong Peer;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNetworkIdentity
+{
+    public ulong NetworkId;
+    public ulong Owner;
+}
+
 internal static partial class NativeMethods
 {
     // Network-FFI cdylib name. Produced by `cargo build --package
@@ -163,6 +170,43 @@ internal static partial class NativeMethods
 #else
     private const string WorldNetLibName = NetLibName;
 #endif
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_entity_identity(Entity entity, IntPtr out_identity);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_entity_set_owner(Entity entity, ulong owner);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_net_peer_ready(ulong peer);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_peer_disconnect(ulong peer);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_time(ulong peer, IntPtr out_time);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_acknowledge_input();
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_input_ack(Entity entity, ulong script_type, ulong attachment, IntPtr out_ack);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_entity_find(ulong id, out Entity entity);
+
+    [LibraryImport(WorldNetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_script_rpc_send(
+        IntPtr request, IntPtr payload, int length);
 
     // -----------------------------------------------------------------------
     // MessageTypeId
@@ -184,11 +228,11 @@ internal static partial class NativeMethods
 
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_ecs_ir_set_session(byte role, ulong generation);
+    internal static partial uint acacia_net_ecs_ir_set_session(byte role);
 
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_ecs_ir_peer_connected(ulong peer);
+    internal static partial uint acacia_net_ecs_ir_peer_connected(ulong peer, ulong localClient);
 
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -243,32 +287,6 @@ internal static partial class NativeMethods
     [LibraryImport(WorldNetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_session_stats(IntPtr out_stats);
-
-    [LibraryImport(NetLibName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_listen_authenticated_v1(
-        IntPtr addr_ptr,
-        int addr_len,
-        IntPtr certificates,
-        int certificate_count,
-        IntPtr private_key_ptr,
-        int private_key_len,
-        IntPtr validator,
-        IntPtr validator_context,
-        IntPtr out_validator_lease);
-
-    [LibraryImport(NetLibName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_quic_host_authenticated_v1(
-        IntPtr addr_ptr,
-        int addr_len,
-        IntPtr certificates,
-        int certificate_count,
-        IntPtr private_key_ptr,
-        int private_key_len,
-        IntPtr validator,
-        IntPtr validator_context,
-        IntPtr out_validator_lease);
 
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

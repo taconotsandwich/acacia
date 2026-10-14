@@ -23,6 +23,7 @@ pub(super) struct SessionIdentity {
 pub(super) struct CatalogSourceIdentity {
     pub(super) field_map_instance: u64,
     pub(super) registration_revision: u64,
+    pub(super) rpc_schema_digest: u128,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -128,6 +129,8 @@ impl PendingReplyQueues {
 
 #[derive(Default)]
 pub(super) struct EcsIrRuntimeState {
+    pub(super) pending_assets: super::pending_assets::PendingAssets,
+    pub(super) initial_state: super::readiness::InitialStateProgress,
     pub(super) session: Option<SessionIdentity>,
     pub(super) catalog_source: Option<CatalogSourceIdentity>,
     pub(super) catalog: Option<ScriptReplicationCatalog>,

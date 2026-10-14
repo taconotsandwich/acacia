@@ -1,27 +1,47 @@
 use std::collections::HashSet;
 use std::num::NonZeroU64;
 
+use super::ecs_ir_ownership::EcsIrEntityOwner;
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::replication::entity::NetworkEntityId;
 use crate::replication::schema::{ScriptSchemaAccept, ScriptSchemaOffer};
 use crate::replication::wire::MAX_STRUCTURAL_ENTITIES_PER_MESSAGE;
 
+mod snapshot;
+use snapshot::{decode_snapshot, encode_snapshot};
+mod input;
+pub use input::EcsIrInputAck;
+mod clock;
+pub use clock::{EcsIrClockSample, EcsIrSnapshotTime};
+mod node;
+pub use node::{EcsIrNode, EcsIrNodeSource};
+
 pub const MAX_SCRIPT_SNAPSHOTS_PER_BATCH: usize = 16_384;
 
 const MAGIC: [u8; 4] = *b"ACIR";
-const ECS_IR_WIRE_V1: u8 = 1;
+const ECS_IR_WIRE_VERSION: u8 = 7;
 const HEADER_BYTES: usize = 8;
 const KIND_SCHEMA_OFFER: u8 = 1;
 const KIND_SCHEMA_ACCEPT: u8 = 2;
 const KIND_SNAPSHOT: u8 = 3;
 const KIND_ACK: u8 = 4;
+const KIND_INITIAL_COMPLETE: u8 = 5;
+const KIND_INITIAL_READY: u8 = 6;
+const KIND_RPC: u8 = 7;
+const KIND_CLOCK_PROBE: u8 = 8;
+const KIND_CLOCK_SAMPLE: u8 = 9;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EcsIrMessage {
     SchemaOffer(ScriptSchemaOffer),
     SchemaAccept(ScriptSchemaAccept),
     Snapshot(EcsIrSnapshotBatch),
     Ack(EcsIrAck),
+    InitialStateComplete(Option<NonZeroU64>),
+    InitialStateReady(Option<NonZeroU64>),
+    Rpc(crate::rpc::ScriptRpcCall),
+    ClockProbe(NonZeroU64),
+    ClockSample(EcsIrClockSample),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -39,13 +59,17 @@ impl EcsIrAck {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct EcsIrSnapshotBatch {
     sequence: NonZeroU64,
+    time: EcsIrSnapshotTime,
     spawns: Vec<NetworkEntityId>,
     despawns: Vec<NetworkEntityId>,
     removed_scripts: Vec<EcsIrScriptKey>,
     scripts: Vec<Vec<u8>>,
+    owners: Vec<EcsIrEntityOwner>,
+    nodes: Vec<EcsIrNode>,
+    input_acks: Vec<EcsIrInputAck>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -76,6 +100,7 @@ impl EcsIrScriptKey {
 impl EcsIrSnapshotBatch {
     pub fn new(
         sequence: NonZeroU64,
+        time: EcsIrSnapshotTime,
         spawns: Vec<NetworkEntityId>,
         despawns: Vec<NetworkEntityId>,
         removed_scripts: Vec<EcsIrScriptKey>,
@@ -106,15 +131,80 @@ impl EcsIrSnapshotBatch {
         }
         Ok(Self {
             sequence,
+            time,
             spawns,
             despawns,
             removed_scripts,
             scripts,
+            owners: Vec::new(),
+            nodes: Vec::new(),
+            input_acks: Vec::new(),
         })
+    }
+
+    pub fn with_owners(mut self, owners: Vec<EcsIrEntityOwner>) -> Result<Self, EcsIrWireError> {
+        if owners.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE {
+            return Err(EcsIrWireError::StructuralLimit);
+        }
+        for (index, owner) in owners.iter().enumerate() {
+            if index > 0 && owners[index - 1].entity() >= owner.entity() {
+                return Err(EcsIrWireError::UnsortedStructuralIdentity {
+                    kind: "owner",
+                    index,
+                });
+            }
+            if self.despawns.binary_search(&owner.entity()).is_ok() {
+                return Err(EcsIrWireError::OwnerForDespawn);
+            }
+        }
+        self.owners = owners;
+        Ok(self)
+    }
+
+    pub fn with_input_acks(mut self, acks: Vec<EcsIrInputAck>) -> Result<Self, EcsIrWireError> {
+        input::validate(&self, &acks)?;
+        self.input_acks = acks;
+        Ok(self)
+    }
+
+    pub fn input_acks(&self) -> &[EcsIrInputAck] {
+        &self.input_acks
+    }
+
+    pub fn owners(&self) -> &[EcsIrEntityOwner] {
+        &self.owners
+    }
+
+    pub fn with_nodes(mut self, nodes: Vec<EcsIrNode>) -> Result<Self, EcsIrWireError> {
+        if nodes.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE {
+            return Err(EcsIrWireError::StructuralLimit);
+        }
+        for (index, node) in nodes.iter().enumerate() {
+            if index > 0 && nodes[index - 1].entity >= node.entity {
+                return Err(EcsIrWireError::UnsortedStructuralIdentity {
+                    kind: "node",
+                    index,
+                });
+            }
+            if self.spawns.binary_search(&node.entity).is_err() {
+                return Err(EcsIrWireError::NodeWithoutSpawn);
+            }
+        }
+        node::validate_nodes(&nodes, &self.despawns)?;
+        self.nodes = nodes;
+        Ok(self)
+    }
+
+    pub fn nodes(&self) -> &[EcsIrNode] {
+        &self.nodes
     }
 
     pub const fn sequence(&self) -> NonZeroU64 {
         self.sequence
+    }
+
+    pub const fn time(&self) -> EcsIrSnapshotTime {
+        self.time
     }
 
     pub fn spawns(&self) -> &[NetworkEntityId] {
@@ -136,11 +226,21 @@ impl EcsIrSnapshotBatch {
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum EcsIrWireError {
+    #[error("ECS IR input acknowledgment requires a matching script snapshot and nonzero owner")]
+    InvalidInputAck,
+    #[error("ECS IR clock nonce and step must be nonzero")]
+    InvalidClock,
+    #[error("ECS IR node source must identify a complete asset instance in the same batch")]
+    InvalidNodeSource,
+    #[error("ECS IR node pose is invalid or disagrees with its dimension")]
+    InvalidNodePose,
+    #[error("ECS IR node parent is invalid")]
+    InvalidNodeParent,
     #[error("ECS IR payload exceeds the transport limit")]
     PayloadLimit,
     #[error("ECS IR payload has an invalid header")]
     InvalidHeader,
-    #[error("ECS IR payload uses unsupported version {0}; expected v1")]
+    #[error("ECS IR payload uses unsupported version {0}")]
     UnsupportedVersion(u8),
     #[error("ECS IR payload uses unknown message kind {0}")]
     UnknownKind(u8),
@@ -162,6 +262,14 @@ pub enum EcsIrWireError {
     ConflictingStructuralIdentity,
     #[error("ECS IR script type identity must be nonzero")]
     ZeroScriptTypeIdentity,
+    #[error("ECS IR owner identity must be nonzero; use None for server ownership")]
+    ZeroOwnerIdentity,
+    #[error("ECS IR ownership update targets a despawned entity")]
+    OwnerForDespawn,
+    #[error("ECS IR node metadata requires a spawn in the same batch")]
+    NodeWithoutSpawn,
+    #[error("ECS IR node has an invalid dimension")]
+    InvalidNodeDimension,
     #[error("ECS IR script removals are not strictly sorted at index {index}")]
     UnsortedScriptRemoval { index: usize },
     #[error("ECS IR script removal conflicts with an entity structural change")]
@@ -170,17 +278,24 @@ pub enum EcsIrWireError {
     EmptyScriptSnapshot,
     #[error("ECS IR encoded length overflows its wire field")]
     LengthOverflow,
+    #[error("ECS IR entity RPC is invalid: {0}")]
+    InvalidRpc(String),
 }
 
 pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWireError> {
     let mut output = Vec::with_capacity(HEADER_BYTES + 64);
     output.extend_from_slice(&MAGIC);
-    output.push(ECS_IR_WIRE_V1);
+    output.push(ECS_IR_WIRE_VERSION);
     output.push(match message {
         EcsIrMessage::SchemaOffer(_) => KIND_SCHEMA_OFFER,
         EcsIrMessage::SchemaAccept(_) => KIND_SCHEMA_ACCEPT,
         EcsIrMessage::Snapshot(_) => KIND_SNAPSHOT,
         EcsIrMessage::Ack(_) => KIND_ACK,
+        EcsIrMessage::InitialStateComplete(_) => KIND_INITIAL_COMPLETE,
+        EcsIrMessage::InitialStateReady(_) => KIND_INITIAL_READY,
+        EcsIrMessage::Rpc(_) => KIND_RPC,
+        EcsIrMessage::ClockProbe(_) => KIND_CLOCK_PROBE,
+        EcsIrMessage::ClockSample(_) => KIND_CLOCK_SAMPLE,
     });
     output.extend_from_slice(&0_u16.to_le_bytes());
 
@@ -189,6 +304,13 @@ pub fn encode_ecs_ir_message(message: &EcsIrMessage) -> Result<Vec<u8>, EcsIrWir
         EcsIrMessage::SchemaAccept(accept) => encode_schema(&mut output, accept)?,
         EcsIrMessage::Snapshot(batch) => encode_snapshot(&mut output, batch)?,
         EcsIrMessage::Ack(ack) => output.extend_from_slice(&ack.sequence.get().to_le_bytes()),
+        EcsIrMessage::Rpc(call) => checked_extend(&mut output, &call.encode())?,
+        EcsIrMessage::ClockProbe(nonce) => output.extend_from_slice(&nonce.get().to_le_bytes()),
+        EcsIrMessage::ClockSample(sample) => sample.encode(&mut output),
+        EcsIrMessage::InitialStateComplete(sequence)
+        | EcsIrMessage::InitialStateReady(sequence) => {
+            output.extend_from_slice(&sequence.map_or(0, NonZeroU64::get).to_le_bytes())
+        }
     }
     if output.len() > MAX_APPLICATION_PAYLOAD_BYTES {
         return Err(EcsIrWireError::PayloadLimit);
@@ -204,11 +326,21 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
     if header[..4] != MAGIC || header[6..8] != [0, 0] {
         return Err(EcsIrWireError::InvalidHeader);
     }
-    if header[4] != ECS_IR_WIRE_V1 {
+    if header[4] != ECS_IR_WIRE_VERSION {
         return Err(EcsIrWireError::UnsupportedVersion(header[4]));
     }
     let body = &bytes[HEADER_BYTES..];
     match header[5] {
+        KIND_CLOCK_SAMPLE => EcsIrClockSample::decode(body).map(EcsIrMessage::ClockSample),
+        KIND_CLOCK_PROBE => {
+            let mut cursor = Cursor::new(body);
+            let nonce = NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidClock)?;
+            cursor.finish()?;
+            Ok(EcsIrMessage::ClockProbe(nonce))
+        }
+        KIND_RPC => crate::rpc::ScriptRpcCall::decode(body)
+            .map(EcsIrMessage::Rpc)
+            .map_err(|error| EcsIrWireError::InvalidRpc(error.to_string())),
         KIND_SCHEMA_OFFER => decode_schema(body).map(EcsIrMessage::SchemaOffer),
         KIND_SCHEMA_ACCEPT => decode_schema(body).map(EcsIrMessage::SchemaAccept),
         KIND_SNAPSHOT => decode_snapshot(body).map(EcsIrMessage::Snapshot),
@@ -218,6 +350,16 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
                 NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::ZeroSequence)?;
             cursor.finish()?;
             Ok(EcsIrMessage::Ack(EcsIrAck::new(sequence)))
+        }
+        KIND_INITIAL_COMPLETE | KIND_INITIAL_READY => {
+            let mut cursor = Cursor::new(body);
+            let sequence = NonZeroU64::new(cursor.read_u64()?);
+            cursor.finish()?;
+            Ok(if header[5] == KIND_INITIAL_COMPLETE {
+                EcsIrMessage::InitialStateComplete(sequence)
+            } else {
+                EcsIrMessage::InitialStateReady(sequence)
+            })
         }
         kind => Err(EcsIrWireError::UnknownKind(kind)),
     }
@@ -249,73 +391,6 @@ where
         )));
     }
     Ok(value)
-}
-
-fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) -> Result<(), EcsIrWireError> {
-    output.extend_from_slice(&batch.sequence.get().to_le_bytes());
-    write_count(output, batch.spawns.len())?;
-    for id in &batch.spawns {
-        output.extend_from_slice(&id.get().to_le_bytes());
-    }
-    write_count(output, batch.despawns.len())?;
-    for id in &batch.despawns {
-        output.extend_from_slice(&id.get().to_le_bytes());
-    }
-    write_count(output, batch.removed_scripts.len())?;
-    for removal in &batch.removed_scripts {
-        output.extend_from_slice(&removal.entity.get().to_le_bytes());
-        output.extend_from_slice(&removal.script_type_id.get().to_le_bytes());
-    }
-    write_count(output, batch.scripts.len())?;
-    for script in &batch.scripts {
-        write_count(output, script.len())?;
-        checked_extend(output, script)?;
-    }
-    Ok(())
-}
-
-fn decode_snapshot(bytes: &[u8]) -> Result<EcsIrSnapshotBatch, EcsIrWireError> {
-    let mut cursor = Cursor::new(bytes);
-    let sequence = NonZeroU64::new(cursor.read_u64()?).ok_or(EcsIrWireError::ZeroSequence)?;
-    let spawn_count = cursor.read_count(
-        MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-        EcsIrWireError::StructuralLimit,
-    )?;
-    let spawns = cursor.read_identities(spawn_count)?;
-    let remaining_structural = MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
-        .checked_sub(spawn_count)
-        .ok_or(EcsIrWireError::StructuralLimit)?;
-    let despawn_count = cursor.read_count(remaining_structural, EcsIrWireError::StructuralLimit)?;
-    let despawns = cursor.read_identities(despawn_count)?;
-    let removal_count =
-        cursor.read_count(MAX_SCRIPT_SNAPSHOTS_PER_BATCH, EcsIrWireError::ScriptLimit)?;
-    let required_removal_bytes = removal_count
-        .checked_mul(16)
-        .ok_or(EcsIrWireError::LengthOverflow)?;
-    if cursor.remaining() < required_removal_bytes {
-        return Err(EcsIrWireError::Truncated);
-    }
-    let mut removed_scripts = Vec::with_capacity(removal_count);
-    for _ in 0..removal_count {
-        let entity =
-            NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
-        removed_scripts.push(EcsIrScriptKey::new(entity, cursor.read_u64()?)?);
-    }
-    let remaining_scripts = MAX_SCRIPT_SNAPSHOTS_PER_BATCH
-        .checked_sub(removal_count)
-        .ok_or(EcsIrWireError::ScriptLimit)?;
-    let script_count = cursor.read_count(remaining_scripts, EcsIrWireError::ScriptLimit)?;
-    let mut scripts = Vec::with_capacity(script_count);
-    for _ in 0..script_count {
-        let length =
-            cursor.read_count(MAX_APPLICATION_PAYLOAD_BYTES, EcsIrWireError::PayloadLimit)?;
-        if length == 0 {
-            return Err(EcsIrWireError::EmptyScriptSnapshot);
-        }
-        scripts.push(cursor.read_bytes(length)?.to_vec());
-    }
-    cursor.finish()?;
-    EcsIrSnapshotBatch::new(sequence, spawns, despawns, removed_scripts, scripts)
 }
 
 fn validate_structural_ids(

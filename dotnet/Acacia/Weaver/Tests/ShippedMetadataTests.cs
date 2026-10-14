@@ -246,6 +246,7 @@ public sealed partial class ShippedMetadataTests
                 ["valueTag"] = 0,
                 ["replicated"] = false,
                 ["predict"] = false,
+                ["interpolate"] = false,
                 ["hasInitializer"] = true,
                 ["defaultValue"] = new JsonArray(),
                 ["memberPath"] = new JsonArray("Values"),
@@ -320,8 +321,12 @@ public sealed partial class ShippedMetadataTests
         CanonicalTypeMetadata baseline = Parse(false, false, false);
         CanonicalTypeMetadata predicted = Parse(true, false, false);
         CanonicalTypeMetadata selectedShapeChanged = Parse(false, true, false);
+        CanonicalTypeMetadata interpolated = Parse(false, true, false, true);
         CanonicalTypeMetadata localShapeAdded = Parse(false, false, true);
 
+        Assert.Equal(selectedShapeChanged.LayoutFingerprint, interpolated.LayoutFingerprint);
+        Assert.NotEqual(selectedShapeChanged.NetworkSchemaId, interpolated.NetworkSchemaId);
+        Assert.Throws<WeaverException>(() => Parse(false, false, false, true));
         Assert.NotEqual(0UL, baseline.NetworkSchemaId);
         Assert.Equal(baseline.LayoutFingerprint, predicted.LayoutFingerprint);
         Assert.NotEqual(baseline.NetworkSchemaId, predicted.NetworkSchemaId);
@@ -333,13 +338,15 @@ public sealed partial class ShippedMetadataTests
         static CanonicalTypeMetadata Parse(
             bool predict,
             bool selectedShapeChanged,
-            bool addLocalField)
+            bool addLocalField,
+            bool interpolate = false)
         {
             JsonObject selected = selectedShapeChanged
                 ? FixedFieldJson("Health", 0, "f32", 4, 4, null)
                 : FixedFieldJson("Health", 1, "i32", 4, 4, null);
             selected["replicated"] = true;
             selected["predict"] = predict;
+            selected["interpolate"] = interpolate;
             var fields = new JsonArray { selected };
             if (addLocalField)
                 fields.Add(FixedFieldJson("LocalOnly", 1, "i32", 4, 4, null));

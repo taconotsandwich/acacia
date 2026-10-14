@@ -45,6 +45,33 @@ fn test_add_component_by_id_overwrite() {
 }
 
 #[test]
+fn attachment_cursor_survives_updates_and_moves_but_changes_after_reattach() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let component = register_dynamic_u32(&mut world, "Tracked");
+    let sibling = register_dynamic_u32(&mut world, "Sibling");
+    world
+        .add_component_by_id(entity, component, &1u32.to_ne_bytes())
+        .unwrap();
+    let attached = world.component_added_at(entity, component).unwrap();
+    world
+        .add_component_by_id(entity, component, &2u32.to_ne_bytes())
+        .unwrap();
+    world
+        .add_component_by_id(entity, sibling, &3u32.to_ne_bytes())
+        .unwrap();
+    assert_eq!(world.component_added_at(entity, component), Some(attached));
+    world.remove_component_by_id(entity, component).unwrap();
+    assert_eq!(world.component_added_at(entity, component), None);
+    world
+        .add_component_by_id(entity, component, &4u32.to_ne_bytes())
+        .unwrap();
+    assert!(world.component_added_at(entity, component).unwrap() > attached);
+    world.despawn(entity);
+    assert_eq!(world.component_added_at(entity, component), None);
+}
+
+#[test]
 fn test_add_component_by_id_dead_entity() {
     let mut world = World::new();
     let type_id = register_dynamic_u32(&mut world, "Dynamic");

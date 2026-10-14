@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xC386_27A4;
+pub const SCRIPT_ABI_REVISION: u32 = 0xD151_56BA;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -139,6 +139,7 @@ pub enum FieldKind {
 /// borrows it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FieldMeta {
+    pub replication: acacia_scripting_core::ReplicationPolicy,
     /// The field's authored key (the struct member name).
     pub name: &'static str,
     /// The referenced asset type's catalog name, or `None` when this field is
@@ -257,6 +258,9 @@ pub struct ScriptRecord {
     pub on_application_focus_gained: OptCallbackThunk,
     /// `OnApplicationFocusLost` thunk, if implemented.
     pub on_application_focus_lost: OptCallbackThunk,
+    pub network_type_id: u64,
+    pub rpc_methods: &'static [crate::rpc::ScriptRpcMethod],
+    pub invoke_rpc: Option<crate::rpc::RpcThunk>,
     /// Components the script declares it reads.
     pub component_reads: AccessList,
     /// Components the script declares it writes.
@@ -272,6 +276,7 @@ pub struct ScriptRecord {
     /// The script's authored-field metadata, in `#[field]` declaration order
     /// (empty when the script declares none).
     pub fields: &'static [FieldMeta],
+    pub field_access: Option<crate::field_access::ScriptFieldAccess>,
     /// The script's authored-field *defaults*: a field-TLV V1 blob (the same
     /// wire format the deserialize thunk consumes) whose keys are the script's
     /// `#[field]` names and whose values render the type's `Default`. Empty
@@ -315,11 +320,11 @@ const _: () = {
     assert!(size_of::<CommandSeam>() == 7 * PTR);
     assert!(align_of::<CommandSeam>() == PTR);
 
-    // The asset seam, on the same terms: eleven function pointers, ordered by
+    // The asset seam, on the same terms: twelve function pointers, ordered by
     // `#[repr(C)]`, sized here. A plugin loading an asset must land in the
     // host's handle table, and a wrong-slot call there would hand a script a
     // handle that stands for nothing.
-    assert!(size_of::<AssetSeam>() == 11 * PTR);
+    assert!(size_of::<AssetSeam>() == 12 * PTR);
     assert!(align_of::<AssetSeam>() == PTR);
 };
 

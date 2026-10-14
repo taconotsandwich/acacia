@@ -31,7 +31,12 @@ include!("script_lifecycle/fields_and_collections.rs");
 include!("script_lifecycle/aggregates_and_lookup.rs");
 include!("script_lifecycle/controls_and_stress.rs");
 include!("script_lifecycle/reload.rs");
+include!("script_lifecycle/pending_nodes.rs");
 
 #[cfg(feature = "acacia-ui")]
 #[path = "script_lifecycle/ui_presentation.rs"]
 mod ui_presentation;
+
+#[cfg(feature = "acacia-networking")]
+#[path = "script_lifecycle/network.rs"]
+mod network;

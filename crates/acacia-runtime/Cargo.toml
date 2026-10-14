@@ -395,13 +395,12 @@ acacia-window = [
 scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
-    # The registration surface: the `#[script]` / `#[data]` record slices this
-    # runtime now installs from. Host and scripts are one cargo graph, so the
-    # slices are defined once in the shared rlib and read straight back here.
     "acacia-script-rs/plugin",
+    "acacia-script-rs/assets",
     "dep:acacia-scripting-core",
     "acacia-scripting-core/assets",
     "acacia-node/scripting",
+    "acacia-net?/native-script-replication",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -471,6 +470,8 @@ acacia-tweening = [
 acacia-networking = [
     "acacia-core",
     "dep:acacia-net",
+    "acacia-net/script-replication",
+    "acacia-net/interest",
     "acacia-script-cs?/acacia-networking",
 ]
 acacia-persistence = [
@@ -562,7 +563,7 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 # surface, so like the other unowned infra crates it is a plain edge rather
 # than an entry in the generated `scripting` feature.
 acacia-fs = { path = "../acacia-fs" }
-acacia-net = { path = "../acacia-net", default-features = false, features = ["quic"], optional = true }
+acacia-net = { path = "../acacia-net", default-features = false, features = ["quic", "websocket"], optional = true }
 # Native Rust-script host, opt-in behind the `scripting-rs` feature (the
 # `acacia-script-rs` engine package). Native-only: the record slices it installs
 # from are a native-target linker section, so it lives with the other

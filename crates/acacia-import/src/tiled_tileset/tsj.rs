@@ -1,11 +1,11 @@
 use serde_json::Value;
 
 use super::{
-    image_collection_error, normalize_grid, validate_v1_version, TileDef, TiledTileset,
-    TilesetImage,
+    image_collection_error, normalize_grid, validate_v1_version, TileAnimationFrame, TileDef,
+    TiledTileset, TilesetImage,
 };
 use crate::tiled_map::TiledParseError;
-use crate::tiled_object::json::{parse_object, parse_properties};
+use crate::tiled_object::json::{self, parse_object, parse_properties};
 
 pub(super) fn parse_value(
     value: &Value,
@@ -115,7 +115,27 @@ fn parse_tile(value: &Value) -> Result<TileDef, TiledParseError> {
         class,
         collision,
         properties: parse_properties(value.get("properties"))?,
+        animation: parse_animation(value)?,
     })
+}
+
+fn parse_animation(tile: &Value) -> Result<Vec<TileAnimationFrame>, TiledParseError> {
+    let Some(frames) = json::optional_array(tile, "animation", "tile.animation")? else {
+        return Ok(Vec::new());
+    };
+    frames
+        .iter()
+        .map(|frame| {
+            Ok(TileAnimationFrame {
+                tile_id: json::required_u32(frame, "tileid", "tile.animation.frame.tileid")?,
+                duration_ms: json::required_u32(
+                    frame,
+                    "duration",
+                    "tile.animation.frame.duration",
+                )?,
+            })
+        })
+        .collect()
 }
 
 fn required_u32(value: &Value, field: &str) -> Result<u32, TiledParseError> {

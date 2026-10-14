@@ -151,6 +151,7 @@ impl<'de> Visitor<'de> for ScriptSchemaRowsVisitor {
 pub struct ScriptReplicationSchema {
     rows: ScriptSchemaRows,
     reference_schema_digest: ReferenceSchemaDigest,
+    rpc_schema_digest: u128,
     digest: ScriptSchemaDigest,
 }
 
@@ -160,16 +161,22 @@ impl ScriptReplicationSchema {
         reference_schema_digest: ReferenceSchemaDigest,
     ) -> Result<Self, SchemaHandshakeError> {
         let rows = ScriptSchemaRows::try_from_rows(rows)?;
-        let digest = digest_schema(reference_schema_digest, rows.as_slice());
+        let digest = digest_schema(reference_schema_digest, 0, rows.as_slice());
         Ok(Self {
             rows,
             reference_schema_digest,
+            rpc_schema_digest: 0,
             digest,
         })
     }
 
     pub fn rows(&self) -> &[ScriptSchemaRow] {
         self.rows.as_slice()
+    }
+
+    pub(crate) fn set_rpc_schema_digest(&mut self, digest: u128) {
+        self.rpc_schema_digest = digest;
+        self.digest = digest_schema(self.reference_schema_digest, digest, self.rows.as_slice());
     }
 
     pub const fn digest(&self) -> ScriptSchemaDigest {
@@ -190,6 +197,7 @@ pub struct ScriptSchemaOffer {
     generation: SchemaGeneration,
     digest: ScriptSchemaDigest,
     reference_schema_digest: ReferenceSchemaDigest,
+    rpc_schema_digest: u128,
     rows: ScriptSchemaRows,
 }
 
@@ -199,6 +207,7 @@ impl ScriptSchemaOffer {
             generation,
             digest: schema.digest,
             reference_schema_digest: schema.reference_schema_digest,
+            rpc_schema_digest: schema.rpc_schema_digest,
             rows: schema.rows.clone(),
         }
     }
@@ -230,11 +239,16 @@ impl<'de> Deserialize<'de> for ScriptSchemaOffer {
             generation: SchemaGeneration,
             digest: ScriptSchemaDigest,
             reference_schema_digest: ReferenceSchemaDigest,
+            rpc_schema_digest: u128,
             rows: ScriptSchemaRows,
         }
 
         let wire = WireOffer::deserialize(deserializer)?;
-        let computed = digest_schema(wire.reference_schema_digest, wire.rows.as_slice());
+        let computed = digest_schema(
+            wire.reference_schema_digest,
+            wire.rpc_schema_digest,
+            wire.rows.as_slice(),
+        );
         if wire.digest != computed {
             return Err(D::Error::custom("script schema offer digest mismatch"));
         }
@@ -242,6 +256,7 @@ impl<'de> Deserialize<'de> for ScriptSchemaOffer {
             generation: wire.generation,
             digest: wire.digest,
             reference_schema_digest: wire.reference_schema_digest,
+            rpc_schema_digest: wire.rpc_schema_digest,
             rows: wire.rows,
         })
     }
@@ -523,11 +538,13 @@ fn validate_rows(rows: &[ScriptSchemaRow]) -> Result<(), SchemaHandshakeError> {
 
 fn digest_schema(
     reference_schema_digest: ReferenceSchemaDigest,
+    rpc_schema_digest: u128,
     rows: &[ScriptSchemaRow],
 ) -> ScriptSchemaDigest {
     let mut hasher = xxhash_rust::xxh3::Xxh3::new();
     hasher.update(SCHEMA_DIGEST_DOMAIN);
     hasher.update(&reference_schema_digest.get().to_le_bytes());
+    hasher.update(&rpc_schema_digest.to_le_bytes());
     hasher.update(&(rows.len() as u64).to_le_bytes());
     for row in rows {
         hasher.update(&row.script_type_id.to_le_bytes());

@@ -9,8 +9,8 @@ use acacia_line::TrailRendererData;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_world_commands, take_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
+    flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
@@ -31,8 +31,7 @@ fn create_entity_with_trail(world: &mut World) -> FfiEntity {
 fn reset_dispatch_state() {
     exit_deferred();
     end_script_overlay();
-    let _ = take_commands();
-    clear_world_commands();
+    clear_commands();
 }
 
 #[test]
@@ -170,7 +169,7 @@ fn deferred_emitting_flushes_without_immediate_world_write() {
 
     end_script_overlay();
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     assert!(
         !world

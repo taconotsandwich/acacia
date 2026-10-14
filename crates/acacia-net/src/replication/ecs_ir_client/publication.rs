@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use acacia_core::Entity;
-use acacia_ecs::World;
+use acacia_ecs::{ChangeCursor, World};
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::script_packet::OwnerKey;
 use acacia_scripting_core::script_teardown::ScriptTeardownObserverInstalled;
@@ -14,6 +14,8 @@ use acacia_scripting_core::{
 use crate::core::net::ConnectionId;
 
 use super::super::entity::{NetworkEntityId, NetworkEntityMappings};
+#[cfg(feature = "native-script-replication")]
+use super::super::script::NativeScriptReplication;
 use super::plan::{BatchPlan, EntityPlan, EntityTarget, TouchedScript};
 use super::{entity_bits, EcsIrClientApplyError};
 
@@ -27,6 +29,7 @@ struct ScriptOwnerResyncPlan {
 pub(super) struct StoragePublicationPlan {
     changed: bool,
     store_topology_revision: u64,
+    native_change_cursor: Option<ChangeCursor>,
     owner_resyncs: Vec<ScriptOwnerResyncPlan>,
 }
 
@@ -42,6 +45,14 @@ impl StoragePublicationPlan {
         if topology_revision != self.store_topology_revision {
             return Err(EcsIrClientApplyError::CommitInvariant(
                 "managed script topology changed after preparation",
+            ));
+        }
+        if self
+            .native_change_cursor
+            .is_some_and(|cursor| cursor != world.change_cursor())
+        {
+            return Err(EcsIrClientApplyError::CommitInvariant(
+                "native script state changed after preparation",
             ));
         }
         let publication = begin_script_storage_mutation_publication(world, self.changed)
@@ -184,6 +195,12 @@ pub(super) fn prepare_storage_publication<'a>(
     Ok(StoragePublicationPlan {
         changed,
         store_topology_revision,
+        #[cfg(feature = "native-script-replication")]
+        native_change_cursor: world
+            .get_resource::<NativeScriptReplication>()
+            .map(|_| world.change_cursor()),
+        #[cfg(not(feature = "native-script-replication"))]
+        native_change_cursor: None,
         owner_resyncs,
     })
 }
@@ -203,9 +220,7 @@ fn active_script_storage_on_entity(
     let Some(store) = world.get_resource::<ManagedScriptStore>() else {
         return Ok(Vec::new());
     };
-    let field_map = world
-        .get_resource::<FieldMapResource>()
-        .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
+    let field_map = world.get_resource::<FieldMapResource>();
     let mut active = Vec::new();
     for (script_type_id, entry) in store.scripts_for_entity(entity) {
         let attachment_identity = entry.attachment_identity();
@@ -213,6 +228,8 @@ fn active_script_storage_on_entity(
             continue;
         }
         let packet_layout_id = field_map
+            .as_ref()
+            .ok_or(EcsIrClientApplyError::MissingFieldMap)?
             .script_packet_layout_id(script_type_id.0)
             .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout {
                 script_type_id: script_type_id.0,
@@ -223,6 +240,26 @@ fn active_script_storage_on_entity(
             attachment_identity: Some(attachment_identity),
             removed: true,
         });
+    }
+    #[cfg(feature = "native-script-replication")]
+    if let Some(native) = world.get_resource::<NativeScriptReplication>() {
+        for entry in native.registry.iter() {
+            let component = entry.component_type_id().expect("registered native column");
+            let Some(attachment) = world.component_added_at(entity, component) else {
+                continue;
+            };
+            let script_type_id = entry.type_id().0;
+            let packet_layout_id = native
+                .field_map
+                .script_packet_layout_id(script_type_id)
+                .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout { script_type_id })?;
+            active.push(TouchedScript {
+                script_type_id,
+                packet_layout_id,
+                attachment_identity: Some(attachment.get()),
+                removed: true,
+            });
+        }
     }
     Ok(active)
 }

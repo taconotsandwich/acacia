@@ -90,6 +90,7 @@ public static partial class ScriptRuntime
                 }
             }
         }
+        RegisterNativeNetworkMetadata(typeId);
     }
 
     public static void RegisterScriptFactory(

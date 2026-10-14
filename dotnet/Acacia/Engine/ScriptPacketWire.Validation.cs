@@ -196,7 +196,8 @@ internal static partial class ScriptPacketWire
         bool emptyKind = record.Kind is ScriptDispatchControlKind.BeginFrame or
             ScriptDispatchControlKind.EndFrame or ScriptDispatchControlKind.PumpEvents;
         bool entityDestroyedKind = record.Kind == ScriptDispatchControlKind.EntityDestroyed;
-        bool lifecycleKind = record.Kind is ScriptDispatchControlKind.BindAttachment or
+        bool lifecycleKind = record.Kind is ScriptDispatchControlKind.InvokeMethod or
+            ScriptDispatchControlKind.BindAttachment or
             ScriptDispatchControlKind.Awake or
             ScriptDispatchControlKind.Enable or ScriptDispatchControlKind.Disable or
             ScriptDispatchControlKind.Destroy or

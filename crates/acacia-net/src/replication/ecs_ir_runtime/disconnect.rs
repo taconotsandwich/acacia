@@ -46,6 +46,8 @@ pub(super) fn terminal_disconnect_without_world(
     resources.runtime.offers_sent.remove(&peer);
     resources.runtime.accepted_generations.remove(&peer);
     resources.runtime.pending_replies.remove_peer(peer);
+    resources.runtime.pending_assets.remove_peer(peer);
+    resources.runtime.initial_state.remove_peer(peer);
     if resources.bridge.peers().contains(&peer) {
         resources.runtime.cleanup_pending_peers.insert(peer);
     } else {
@@ -86,7 +88,17 @@ pub(super) fn refresh_status(resources: &mut RuntimeResources) {
     resources.status.role = bridge.role;
     resources.status.bridge_generation = bridge.generation;
     resources.status.connected_peers = resources.runtime.peers.len();
-    resources.status.ready_peers = resources.runtime.ready_peers().len();
+    resources.status.ready_peers = resources
+        .runtime
+        .initial_state
+        .hydrated
+        .iter()
+        .copied()
+        .collect();
+    resources
+        .status
+        .ready_peers
+        .sort_unstable_by_key(|peer| peer.0);
     resources.status.catalog_revision = resources
         .runtime
         .catalog

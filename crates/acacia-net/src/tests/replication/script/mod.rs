@@ -38,7 +38,7 @@ fn composition_node(script_type_id: u64, required: Vec<u64>) -> RequiredComposit
 
 fn script_entry(type_id: u64, replicated: bool) -> FieldBlobEntry {
     let replication = if replicated {
-        ReplicationPolicy::replicated(true)
+        ReplicationPolicy::replicated(true, false)
     } else {
         ReplicationPolicy::NONE
     };
@@ -65,7 +65,7 @@ fn script_entry(type_id: u64, replicated: bool) -> FieldBlobEntry {
         dynamic_fields: if replicated {
             vec![DynamicFieldEntry {
                 kind: DynamicFieldKind::Scalar,
-                replication: ReplicationPolicy::replicated(false),
+                replication: ReplicationPolicy::replicated(false, false),
                 element_tag: 0,
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,

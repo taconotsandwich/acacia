@@ -234,6 +234,7 @@ fn batch_despawn_without_teardown_observer_fires_lifecycle_once() {
     let entity = fixture.install_managed_lifecycle();
     let despawn = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
+        Default::default(),
         Vec::new(),
         vec![fixture.network_id],
         Vec::new(),

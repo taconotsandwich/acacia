@@ -6,12 +6,12 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use super::common::{call_join_ticket_validator, status_invalid, status_ok};
 use super::FfiJoinTicketValidator;
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) struct ManagedValidatorLease {
     callback: Mutex<Option<(FfiJoinTicketValidator, usize)>>,
 }
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 impl ManagedValidatorLease {
     pub(super) fn new(callback: FfiJoinTicketValidator, context: usize) -> Self {
         Self {
@@ -30,7 +30,7 @@ impl ManagedValidatorLease {
     }
 }
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 impl crate::AuthHandler for ManagedValidatorLease {
     fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> crate::AuthResult {
         let accepted = {
@@ -62,18 +62,18 @@ impl crate::AuthHandler for ManagedValidatorLease {
     }
 }
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 static NEXT_MANAGED_VALIDATOR_LEASE: AtomicU64 = AtomicU64::new(1);
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 static MANAGED_VALIDATOR_LEASES: OnceLock<Mutex<HashMap<u64, Weak<ManagedValidatorLease>>>> =
     OnceLock::new();
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 fn managed_validator_leases() -> &'static Mutex<HashMap<u64, Weak<ManagedValidatorLease>>> {
     MANAGED_VALIDATOR_LEASES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) fn register_managed_validator_lease(lease: &Arc<ManagedValidatorLease>) -> u64 {
     let mut leases = managed_validator_leases()
         .lock()
@@ -88,7 +88,7 @@ pub(super) fn register_managed_validator_lease(lease: &Arc<ManagedValidatorLease
     }
 }
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) fn remove_managed_validator_lease(id: u64) -> Option<Weak<ManagedValidatorLease>> {
     managed_validator_leases()
         .lock()
@@ -97,7 +97,7 @@ pub(super) fn remove_managed_validator_lease(id: u64) -> Option<Weak<ManagedVali
 }
 /// Revoke a managed validator lease after a successful network stop. This
 /// synchronizes with any in-flight callback before returning.
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 #[no_mangle]
 pub extern "C" fn acacia_net_managed_validator_revoke_v1(lease_id: u64) -> u32 {
     if lease_id == 0 {

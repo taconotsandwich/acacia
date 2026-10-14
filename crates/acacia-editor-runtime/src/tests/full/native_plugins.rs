@@ -524,18 +524,21 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
 
     static FIELDS: [acacia_script_rs::FieldMeta; 3] = [
         acacia_script_rs::FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: DAMAGE_FIELD,
             asset_type: None,
             kind: acacia_script_rs::FieldKind::U32,
             list: false,
         },
         acacia_script_rs::FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: ICON_FIELD,
             asset_type: Some(ASSET_TYPE),
             kind: acacia_script_rs::FieldKind::AssetRef,
             list: false,
         },
         acacia_script_rs::FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: TEXTURES_FIELD,
             asset_type: Some(ASSET_TYPE),
             kind: acacia_script_rs::FieldKind::AssetRef,

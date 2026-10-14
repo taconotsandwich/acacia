@@ -14,6 +14,16 @@ use std::hash::Hash;
 use std::net::SocketAddr;
 use std::time::Duration;
 
+#[cfg(any(feature = "quic", feature = "websocket"))]
+fn next_connection_id() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+        value.checked_add(1)
+    })
+    .expect("transport connection identity space exhausted")
+}
+
 use bytes::Bytes;
 use thiserror::Error;
 
@@ -23,9 +33,17 @@ use crate::core::auth::{AuthHandler, ClientData};
 use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
 
+#[cfg(any(feature = "quic", feature = "websocket"))]
+mod auth;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+mod budget;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub mod listeners;
 pub mod loopback;
 #[cfg(feature = "quic")]
 pub mod quic;
+#[cfg(feature = "websocket")]
+pub mod websocket;
 
 /// Errors a `Transport` can emit on a send call.
 #[derive(Debug, Error)]
@@ -105,6 +123,13 @@ pub trait Transport: Send + 'static {
 /// Restartable endpoint configuration for a
 /// [`crate::core::net::NetworkSession`].
 pub enum TransportConfig {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    Listeners(listeners::ServerListeners),
+    #[cfg(feature = "websocket")]
+    WebSocket {
+        config: websocket::WebSocketServerConfig,
+        authenticator: std::sync::Arc<dyn AuthHandler>,
+    },
     /// Native QUIC with explicit server identity and/or verified client
     /// trust policy.
     #[cfg(feature = "quic")]
@@ -152,6 +177,13 @@ impl TransportConfig {
 /// endpoint. Endpoint construction is deferred until the session receives a
 /// start command.
 pub enum TransportChoice {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    Listeners(listeners::ServerListeners),
+    #[cfg(feature = "websocket")]
+    WebSocket {
+        config: websocket::WebSocketServerConfig,
+        authenticator: std::sync::Arc<dyn AuthHandler>,
+    },
     /// Native QUIC with explicit identity, trust, and application credentials.
     #[cfg(feature = "quic")]
     Quic(quic::QuicEndpointConfig),
@@ -172,6 +204,16 @@ pub enum TransportChoice {
 impl From<TransportConfig> for TransportChoice {
     fn from(config: TransportConfig) -> Self {
         match config {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            TransportConfig::Listeners(listeners) => Self::Listeners(listeners),
+            #[cfg(feature = "websocket")]
+            TransportConfig::WebSocket {
+                config,
+                authenticator,
+            } => Self::WebSocket {
+                config,
+                authenticator,
+            },
             #[cfg(feature = "quic")]
             TransportConfig::Quic(config) => Self::Quic(config),
             TransportConfig::Loopback { fabric, local } => Self::Loopback { fabric, local },
@@ -199,6 +241,10 @@ pub(crate) enum EndpointMode {
 /// opaque `u64` connection identifiers, so erasure does not add a lookup or
 /// allocation to send/poll operations.
 pub(crate) enum ActiveTransport {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    Listeners(listeners::ListenerTransport),
+    #[cfg(feature = "websocket")]
+    WebSocket(websocket::WebSocketTransport),
     #[cfg(feature = "quic")]
     Quic(quic::QuicTransport),
     Loopback(loopback::LoopbackTransport),
@@ -208,6 +254,10 @@ pub(crate) enum ActiveTransport {
 impl ActiveTransport {
     pub(crate) fn poll(&mut self, ctx: &mut TransportContext<u64>) {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => transport.poll(ctx),
+            #[cfg(feature = "websocket")]
+            Self::WebSocket(transport) => transport.poll(ctx),
             #[cfg(feature = "quic")]
             Self::Quic(transport) => transport.poll(ctx),
             Self::Loopback(transport) => transport.poll(ctx),
@@ -222,6 +272,10 @@ impl ActiveTransport {
         payload: Bytes,
     ) -> Result<(), TransportError> {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => transport.send(conn, channel, payload),
+            #[cfg(feature = "websocket")]
+            Self::WebSocket(transport) => transport.send(conn, channel, payload),
             #[cfg(feature = "quic")]
             Self::Quic(transport) => transport.send(conn, channel, payload),
             Self::Loopback(transport) => transport.send(conn, channel, payload),
@@ -231,6 +285,10 @@ impl ActiveTransport {
 
     pub(crate) fn disconnect(&mut self, conn: u64) {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => transport.disconnect(conn),
+            #[cfg(feature = "websocket")]
+            Self::WebSocket(transport) => transport.disconnect(conn),
             #[cfg(feature = "quic")]
             Self::Quic(transport) => transport.disconnect(conn),
             Self::Loopback(transport) => transport.disconnect(conn),
@@ -240,6 +298,12 @@ impl ActiveTransport {
 
     pub(crate) fn connect(&mut self, addr: SocketAddr) -> Result<u64, TransportError> {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(_) => Err(TransportError::Other(
+                "server listeners cannot initiate connections".into(),
+            )),
+            #[cfg(feature = "websocket")]
+            Self::WebSocket(transport) => transport.connect(addr),
             #[cfg(feature = "quic")]
             Self::Quic(transport) => transport.connect(addr),
             Self::Loopback(transport) => transport.connect(addr),
@@ -249,6 +313,10 @@ impl ActiveTransport {
 
     pub(crate) fn take_client_data(&mut self, _conn: u64) -> Option<ClientData> {
         match self {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Self::Listeners(transport) => transport.take_client_data(_conn),
+            #[cfg(feature = "websocket")]
+            Self::WebSocket(transport) => transport.take_client_data(_conn),
             #[cfg(feature = "quic")]
             Self::Quic(transport) => transport.take_client_data(_conn),
             Self::Loopback(_) | Self::FaultyLoopback(_) => None,
@@ -264,6 +332,13 @@ pub(crate) struct EndpointFactory {
 }
 
 enum EndpointChoice {
+    #[cfg(any(feature = "quic", feature = "websocket"))]
+    Listeners(listeners::ServerListeners),
+    #[cfg(feature = "websocket")]
+    WebSocket {
+        config: websocket::WebSocketServerConfig,
+        authenticator: std::sync::Arc<dyn AuthHandler>,
+    },
     #[cfg(feature = "quic")]
     Quic(Box<QuicEndpointChoice>),
     Loopback {
@@ -291,6 +366,16 @@ impl EndpointFactory {
         auth: Option<std::sync::Arc<dyn AuthHandler>>,
     ) -> Self {
         let choice = match choice {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            Some(TransportChoice::Listeners(listeners)) => EndpointChoice::Listeners(listeners),
+            #[cfg(feature = "websocket")]
+            Some(TransportChoice::WebSocket {
+                config,
+                authenticator,
+            }) => EndpointChoice::WebSocket {
+                config,
+                authenticator,
+            },
             None => EndpointChoice::Unconfigured,
             #[cfg(feature = "quic")]
             Some(TransportChoice::Quic(config)) => {
@@ -349,6 +434,29 @@ impl EndpointFactory {
         addr: SocketAddr,
     ) -> Result<ActiveTransport, TransportError> {
         match &mut self.choice {
+            #[cfg(any(feature = "quic", feature = "websocket"))]
+            EndpointChoice::Listeners(listeners) => match mode {
+                EndpointMode::Server => listeners.open().map(ActiveTransport::Listeners),
+                EndpointMode::Client => Err(TransportError::Other(
+                    "server listeners cannot start a client".into(),
+                )),
+            },
+            #[cfg(feature = "websocket")]
+            EndpointChoice::WebSocket {
+                config,
+                authenticator,
+            } => match mode {
+                EndpointMode::Server => Ok(ActiveTransport::WebSocket(
+                    websocket::WebSocketTransport::listen(
+                        addr,
+                        config.clone(),
+                        authenticator.clone(),
+                    )?,
+                )),
+                EndpointMode::Client => Err(TransportError::Other(
+                    "WebSocket listeners cannot start as clients".into(),
+                )),
+            },
             #[cfg(feature = "quic")]
             EndpointChoice::Quic(config) => match mode {
                 EndpointMode::Server => {

@@ -67,6 +67,37 @@ fn retain_managed_pinvoke_exports() {
         acacia_script_cs::ffi::transform3d::acacia_entity_set_position_3d
             as unsafe extern "C" fn(FfiEntity, *const FfiVec3) -> StatusCode,
     );
+    // `Node.Reparent` reads world poses and wires the parent edge through these.
+    std::hint::black_box(
+        acacia_script_cs::ffi::transform3d::acacia_entity_get_global_transform_3d
+            as unsafe extern "C" fn(FfiEntity, *mut FfiTransform3D) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_script_cs::ffi::hierarchy::acacia_entity_set_parent
+            as extern "C" fn(FfiEntity, FfiEntity) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_script_cs::ffi::hierarchy::acacia_entity_get_parent
+            as extern "C" fn(FfiEntity) -> FfiEntity,
+    );
+    // `Node.Clone` copies the subtree through this one.
+    std::hint::black_box(
+        acacia_script_cs::ffi::node::acacia_node_clone
+            as unsafe extern "C" fn(
+                FfiEntity,
+                FfiEntity,
+                u8,
+                f32,
+                f32,
+                f32,
+                f32,
+                f32,
+                f32,
+                f32,
+                u8,
+                *mut FfiEntity,
+            ) -> StatusCode,
+    );
     std::hint::black_box(
         acacia_script_cs::ffi::data_asset::acacia_data_load_ref
             as unsafe extern "C" fn(*const u8) -> StatusCode,
@@ -85,7 +116,7 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_instantiate
-            as extern "C" fn(u64, FfiTransform3D, u8) -> FfiEntity,
+            as extern "C" fn(u64, acacia_scripting_core::FfiNodeSpawnOptions) -> FfiEntity,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::asset::acacia_handle_state as extern "C" fn(u64) -> u8,
@@ -136,6 +167,16 @@ fn retain_managed_pinvoke_exports() {
                 *const u64,
                 i32,
             ) -> StatusCode,
+    );
+    // Generated registration for networked scripts declares their network
+    // contract and RPC methods through these exports.
+    std::hint::black_box(
+        acacia_script_cs::ffi::script::acacia_script_register_network_contract
+            as extern "C" fn(FfiScriptTypeId, u64) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_script_cs::ffi::script::acacia_script_register_rpc
+            as extern "C" fn(FfiScriptTypeId, u64, u64, u8, u8, u8) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::script::acacia_script_set_enabled

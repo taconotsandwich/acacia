@@ -1,8 +1,8 @@
 //! Tilemap rendering and collision for Acacia.
 //!
 //! Shipped on this branch:
-//! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`] (+ stored
-//!   siblings)
+//! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`],
+//!   [`TileAnimationFrame`] (+ stored siblings)
 //! - Baked `.acaciadata` loader: [`TilesetLoader`]
 //! - [`Tilemap2D`] component, [`TileData`] binary asset + [`TileDataLoader`]
 //! - Node-file descriptor for `Tilemap2D`
@@ -112,8 +112,8 @@ pub use tilemap_animation_loader::{
 pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 pub use tilemap_serde::register_tilemap_descriptor;
 pub use tileset::{
-    canonical_tileset_handle, StoredTileCollision, StoredTileDef, StoredTileset, TileCollision,
-    TileDef, Tileset,
+    canonical_tileset_handle, StoredTileCollision, StoredTileDef, StoredTileset,
+    TileAnimationFrame, TileCollision, TileDef, Tileset,
 };
 pub use visible_range::{visible_tile_range, TileRange};
 

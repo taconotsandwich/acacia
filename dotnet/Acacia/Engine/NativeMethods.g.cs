@@ -15424,21 +15424,21 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Instantiate a node asset. When has_transform is non-zero the 3D root transform places the root (a 3D-rooted-asset affordance); when zero no root placement is requested and the asset spawns at its authored transforms.</summary>
+    /// <summary>Spawn a loaded node asset through the host world-command queue. Placement: 0 authored, 1 world-space 2D, 2 world-space 3D. A zero parent means world root.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_asset_instantiate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial Entity acacia_node_asset_instantiate_native(ulong handle, FfiTransform3D transform, byte has_transform);
+    private static partial Entity acacia_node_asset_instantiate_native(ulong handle, FfiNodeSpawnOptions options);
 
-    internal static Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform, byte has_transform)
+    internal static Entity acacia_node_asset_instantiate(ulong handle, FfiNodeSpawnOptions options)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_node_asset_instantiate_native(handle, transform, has_transform);
+            return acacia_node_asset_instantiate_native(handle, options);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_node_asset_instantiate_native(handle, transform, has_transform);
+            return acacia_node_asset_instantiate_native(handle, options);
         }
         finally
         {
@@ -18058,6 +18058,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Register an RPC in the current transactional script registration set.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_rpc")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_register_rpc_native(ScriptTypeId script_type, ulong method, ulong signature, byte direction, byte require_owner, byte predict);
+
+    internal static StatusCode acacia_script_register_rpc(ScriptTypeId script_type, ulong method, ulong signature, byte direction, byte require_owner, byte predict)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_rpc_native(script_type, method, signature, direction, require_owner, predict);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_rpc_native(script_type, method, signature, direction, require_owner, predict);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_rpc", __ffiStart);
+        }
+    }
+
+    /// <summary>Assign the shared wire contract to a script in the transactional registration set.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_network_contract")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_register_network_contract_native(ScriptTypeId script_type, ulong network_type);
+
+    internal static StatusCode acacia_script_register_network_contract(ScriptTypeId script_type, ulong network_type)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_network_contract_native(script_type, network_type);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_network_contract_native(script_type, network_type);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_network_contract", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_sprite")]
@@ -18150,6 +18194,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_color", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the sprite's sRGB fill colour; alpha is the fill amount and each channel must be finite in 0..1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_fill")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render2d_sprite_renderer_set_fill_native(Entity entity, IntPtr fill);
+
+    internal static StatusCode acacia_render2d_sprite_renderer_set_fill(Entity entity, IntPtr fill)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render2d_sprite_renderer_set_fill_native(entity, fill);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render2d_sprite_renderer_set_fill_native(entity, fill);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_fill", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the sprite's sRGB fill colour and fill amount.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_fill")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render2d_sprite_renderer_get_fill_native(Entity entity, IntPtr out_fill);
+
+    internal static StatusCode acacia_render2d_sprite_renderer_get_fill(Entity entity, IntPtr out_fill)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render2d_sprite_renderer_get_fill_native(entity, out_fill);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render2d_sprite_renderer_get_fill_native(entity, out_fill);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_fill", __ffiStart);
         }
     }
 
@@ -19529,6 +19621,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_set_scale", __ffiStart);
+        }
+    }
+
+    /// <summary>Get elapsed fixed simulation time in seconds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_fixed_elapsed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial double acacia_time_get_fixed_elapsed_native();
+
+    internal static double acacia_time_get_fixed_elapsed()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_fixed_elapsed_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_fixed_elapsed_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_fixed_elapsed", __ffiStart);
         }
     }
 

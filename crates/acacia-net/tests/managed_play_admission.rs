@@ -1,4 +1,4 @@
-#![cfg(all(feature = "managed-replication", not(target_arch = "wasm32")))]
+#![cfg(all(feature = "script-replication", not(target_arch = "wasm32")))]
 
 use std::net::SocketAddr;
 use std::sync::Mutex;

@@ -1,6 +1,11 @@
+mod assets;
+mod authored;
 mod commit;
 mod entity;
 mod error;
+mod native;
+mod nodes;
+mod owner;
 mod plan;
 mod prepare;
 mod publication;
@@ -50,7 +55,7 @@ use std::collections::BTreeSet;
 
 use crate::core::net::ConnectionId;
 
-use super::ecs_ir_wire::{EcsIrAck, EcsIrSnapshotBatch};
+use super::ecs_ir_wire::{EcsIrAck, EcsIrSnapshotBatch, EcsIrSnapshotTime};
 use super::entity::{
     InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, MAX_NETWORK_ENTITY_PEERS,
 };
@@ -67,7 +72,9 @@ pub const MAX_ECS_IR_CLIENT_OWNED_SCRIPTS: usize = 262_144;
 
 #[derive(Default)]
 pub struct EcsIrClientReplication {
+    assets: assets::AssetLoads,
     last_applied: HashMap<ConnectionId, NonZeroU64>,
+    last_time: HashMap<ConnectionId, EcsIrSnapshotTime>,
     known_peers: HashSet<ConnectionId>,
     reference_mappings: HashMap<ConnectionId, BTreeMap<NetworkEntityId, NetworkReferenceMap>>,
     reference_mapping_count: usize,
@@ -86,6 +93,22 @@ impl EcsIrClientReplication {
     ) -> Result<EcsIrAck, EcsIrClientApplyError> {
         reject_managed_dispatch_reentry(world)?;
         self.validate_sequence(peer, batch.sequence())?;
+        if self.last_time.get(&peer).is_some_and(|previous| {
+            batch.time().tick < previous.tick || batch.time().elapsed_nanos < previous.elapsed_nanos
+        }) {
+            return Err(EcsIrClientApplyError::CommitInvariant(
+                "authority snapshot time moved backwards",
+            ));
+        }
+        let local_batch = catalog
+            .decode_network_batch(batch)
+            .map_err(|error| match error {
+                super::script::ScriptReplicationError::NonCanonicalSnapshotOrder { index } => {
+                    EcsIrClientApplyError::NonCanonicalScriptOrder { index }
+                }
+                error => error.into(),
+            })?;
+        let batch = &local_batch;
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
         if !self.known_peers.contains(&peer) && self.known_peers.len() >= MAX_NETWORK_ENTITY_PEERS {
@@ -109,35 +132,39 @@ impl EcsIrClientReplication {
         } else {
             None
         };
-        let schema = schema_candidate
-            .as_ref()
-            .or(self.schema.as_ref())
-            .expect("compiled client schema was installed");
-        let plan = prepare_batch(
-            world,
-            peer,
-            catalog,
-            &schema.metadata,
-            &schema.requirements,
-            batch,
-            ClientReplicationState {
-                references: ClientReferenceMappingState {
-                    peer: self.reference_mappings.get(&peer),
-                    total: self.reference_mapping_count,
-                },
-                ownership: ClientOwnershipState {
-                    peer: self.script_ownership.get(&peer),
-                    total: self.owned_script_count,
-                },
-            },
-        )?;
-        preflight_commit_batch(world, peer, &plan)?;
-        let storage_publication = prepare_storage_publication(world, [(peer, &plan)])?;
+        let instances = self.assets.prepare(world, peer, batch)?;
         let sequence = batch.sequence();
-        run_once_in_dispatch_scope(world, move |world| {
-            world.defer_component_hooks(move |world| {
-                let mut plan = plan;
+        world.try_defer_component_hooks(move |world| {
+            let mut staged = assets::StagedNodes::new(world, peer, instances)?;
+            let world = &mut *staged.world;
+            let schema = schema_candidate
+                .as_ref()
+                .or(self.schema.as_ref())
+                .expect("compiled client schema was installed");
+            let mut plan = prepare_batch(
+                world,
+                peer,
+                catalog,
+                schema,
+                batch,
+                &staged.entities,
+                ClientReplicationState {
+                    references: ClientReferenceMappingState {
+                        peer: self.reference_mappings.get(&peer),
+                        total: self.reference_mapping_count,
+                    },
+                    ownership: ClientOwnershipState {
+                        peer: self.script_ownership.get(&peer),
+                        total: self.owned_script_count,
+                    },
+                },
+            )?;
+            preflight_commit_batch(world, peer, &plan)?;
+            super::input_progress::validate_client(world, peer, catalog, batch)?;
+            let storage_publication = prepare_storage_publication(world, [(peer, &plan)])?;
+            let ack = run_once_in_dispatch_scope(world, move |world| {
                 preflight_commit_batch(world, peer, &plan)?;
+                super::input_progress::validate_client(world, peer, catalog, batch)?;
                 let storage_token = storage_publication.begin(world)?;
                 let committed = plan.take_client_commit();
                 self.publish_commit(peer, committed);
@@ -146,10 +173,22 @@ impl EcsIrClientReplication {
                 }
                 self.known_peers.insert(peer);
                 self.last_applied.insert(peer, sequence);
+                self.last_time.insert(peer, batch.time());
                 commit_batch(world, peer, plan);
                 storage_publication.finish(world, storage_token);
+                let generation = world
+                    .get_resource::<super::ReplicationBridgeSession>()
+                    .map_or(0, |bridge| bridge.status().generation);
+                if let Some(mut progress) = world.remove_resource::<super::ScriptInputProgress>() {
+                    progress.publish(world, generation, peer, batch);
+                    world.insert_resource(progress);
+                }
+                crate::rpc::prediction::applied_snapshot(world, peer, batch);
+                super::script_interpolation::applied_snapshot(world, peer, batch);
                 Ok(EcsIrAck::new(sequence))
-            })
+            })?;
+            staged.publish();
+            Ok(ack)
         })
     }
 
@@ -198,6 +237,7 @@ impl EcsIrClientReplication {
         peer: ConnectionId,
     ) -> Result<usize, EcsIrClientApplyError> {
         reject_managed_dispatch_reentry(world)?;
+        self.assets.clear_peer(peer);
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
         let plan = prepare_peer_cleanup(
@@ -224,6 +264,15 @@ impl EcsIrClientReplication {
                 let committed = plan.take_client_commit();
                 self.publish_commit(peer, committed);
                 self.last_applied.remove(&peer);
+                self.last_time.remove(&peer);
+                if let Some(interpolation) =
+                    world.get_resource_mut::<super::script_interpolation::ScriptInterpolation>()
+                {
+                    interpolation.clear_peer(peer);
+                }
+                if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
+                    progress.clear_peer(peer);
+                }
                 self.known_peers.remove(&peer);
                 commit_batch(world, peer, plan);
                 storage_publication.finish(world, storage_token);
@@ -234,6 +283,7 @@ impl EcsIrClientReplication {
 
     pub fn reset(&mut self, world: &mut World) -> Result<usize, EcsIrClientApplyError> {
         reject_managed_dispatch_reentry(world)?;
+        self.assets.clear();
         self.validate_reference_accounting()?;
         self.validate_ownership_accounting()?;
         let mappings = world
@@ -296,6 +346,15 @@ impl EcsIrClientReplication {
                 }
                 let storage_token = storage_publication.begin(world)?;
                 self.last_applied.clear();
+                self.last_time.clear();
+                if let Some(interpolation) =
+                    world.get_resource_mut::<super::script_interpolation::ScriptInterpolation>()
+                {
+                    interpolation.clear();
+                }
+                if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
+                    progress.clear();
+                }
                 self.known_peers.clear();
                 self.reference_mapping_count = 0;
                 self.reference_mappings.clear();

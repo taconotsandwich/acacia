@@ -348,6 +348,17 @@ impl NetworkEntityMappings {
             .and_then(|mappings| mappings.by_local.get(&entity).copied())
     }
 
+    pub fn inbound_identity(&self, entity: Entity) -> Option<(ConnectionId, NetworkEntityId)> {
+        self.owners_by_local
+            .get(&entity)?
+            .iter()
+            .find_map(|(peer, id)| {
+                let mapping = self.by_peer.get(peer)?.by_network.get(id)?;
+                matches!(mapping.ownership, MappingOwnership::Inbound { active, .. } if active != 0)
+                    .then_some((*peer, *id))
+            })
+    }
+
     pub fn pairs(&self, peer: ConnectionId) -> Vec<(NetworkEntityId, Entity)> {
         let mut pairs: Vec<(NetworkEntityId, Entity)> = self
             .by_peer

@@ -236,6 +236,12 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
                         )
                     })?;
                 validate_network_policy(&assignment.canonical_name, field.replication)?;
+                if field.replication.interpolate && !matches!(field.type_tag, 0 | 3 | 8..=11) {
+                    return Err(format!(
+                        "network field {} interpolation requires a float, vector, or quaternion",
+                        field.name
+                    ));
+                }
                 if !field.replication.replicated {
                     continue;
                 }
@@ -270,6 +276,12 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
                     continue;
                 }
                 signature.extend_from_slice(&assignment.id.to_le_bytes());
+                if field.replication.interpolate {
+                    return Err(format!(
+                        "network field {} interpolation requires fixed scalar storage",
+                        field.name
+                    ));
+                }
                 signature.push(1);
                 signature.push(field.replication.wire_bits());
                 signature.push(field.kind as u8);
@@ -340,9 +352,9 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
 }
 
 fn validate_network_policy(field_name: &str, policy: ReplicationPolicy) -> Result<(), String> {
-    if policy.predict && !policy.replicated {
+    if (policy.predict || policy.interpolate) && !policy.replicated {
         return Err(format!(
-            "network field {field_name} enables prediction without replication"
+            "network field {field_name} enables prediction or interpolation without replication"
         ));
     }
     Ok(())

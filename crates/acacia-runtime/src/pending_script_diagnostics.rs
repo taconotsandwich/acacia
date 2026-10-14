@@ -27,10 +27,8 @@ impl acacia_ecs::Resource for PendingScriptDiagnosticState {}
 
 pub fn install_pending_script_attach_pass(app: &mut App) {
     if app.schedule.insert_marker::<PendingScriptAttachPass>() {
-        app.add_exclusive_system(
-            acacia_ecs::Phase::PostRender,
-            run_pending_script_attach_pass,
-        );
+        app.schedule
+            .add_frame_end_system(run_pending_script_attach_pass);
     }
 }
 

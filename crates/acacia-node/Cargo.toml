@@ -62,6 +62,7 @@ console = ["std", "dep:acacia-console"]
 # managed scripts. Off: node files carrying script tables are rejected; the
 # runtime has no save/authoring surface.
 scripting = ["dep:acacia-scripting-core"]
+script-spawn = ["std", "scripting", "acacia-scripting-core/assets"]
 managed-scripting = ["std", "scripting", "acacia-scripting-core/managed"]
 
 [dependencies]
@@ -99,3 +100,8 @@ name = "node_component_diagnostics"
 path = "tests/node_component_diagnostics.rs"
 required-features = ["std"]
 test = false
+
+[[test]]
+name = "script_spawn"
+path = "tests/script_spawn.rs"
+required-features = ["script-spawn"]

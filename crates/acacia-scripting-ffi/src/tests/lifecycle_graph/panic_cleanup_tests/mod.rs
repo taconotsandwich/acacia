@@ -137,7 +137,6 @@ fn schedule_panic_discards_every_script_queue_before_the_next_run() {
     assert!(!CALLBACK_FAILED.load(Ordering::Acquire));
     assert!(!app.world.resource::<FixedTimestep>().in_fixed_update);
     assert!(script_commands::take_commands().is_empty());
-    assert!(script_commands::take_world_commands().is_empty());
     #[cfg(feature = "acacia-animation2d")]
     assert!(crate::domain_commands::take_domain_commands().is_empty());
 

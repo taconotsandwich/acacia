@@ -33,11 +33,19 @@ impl Schedule {
 
     /// Run only the update phases, render phases, or both for one frame.
     pub fn run_frame(&mut self, world: &mut World, execution: FrameExecution) {
-        let result = catch_unwind(AssertUnwindSafe(|| self.run_frame_inner(world, execution)));
-        if let Err(payload) = result {
-            panic_cleanup::run(world);
-            resume_unwind(payload);
-        }
+        run_with_panic_cleanup(world, |world| self.run_frame_inner(world, execution));
+    }
+
+    /// End a frame whose update phases ran and whose render phases will not:
+    /// run the frame-end systems that a frame which renders runs at
+    /// `PostRender`. A driver that runs the two halves of a frame separately
+    /// calls this in place of the render half when it does not render.
+    pub fn end_unrendered_frame(&self, world: &mut World) {
+        run_with_panic_cleanup(world, |world| {
+            for system in &self.frame_end {
+                system(world);
+            }
+        });
     }
 
     fn run_frame_inner(&mut self, world: &mut World, execution: FrameExecution) {
@@ -159,6 +167,16 @@ impl Schedule {
             world.resource_mut::<FixedTimestep>().accumulator = fixed_delta;
         }
         timings
+    }
+}
+
+/// Run schedule work, restoring the world's schedule state before a panic
+/// from any of its systems escapes.
+fn run_with_panic_cleanup(world: &mut World, work: impl FnOnce(&mut World)) {
+    let result = catch_unwind(AssertUnwindSafe(|| work(world)));
+    if let Err(payload) = result {
+        panic_cleanup::run(world);
+        resume_unwind(payload);
     }
 }
 

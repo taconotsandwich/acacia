@@ -1,0 +1,26 @@
+[package]
+name = "conformance-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["rlib"]
+
+[features]
+default = ["gameplay"]
+gameplay = ["acacia-net/interest"]
+
+[dependencies]
+acacia-ecs = { path = "../../../../../../../acacia-ecs" }
+acacia-app = { path = "../../../../../../../acacia-app" }
+acacia-script-rs = { path = "../../../../../../../acacia-script-rs", features = ["plugin", "replication"] }
+acacia-net = { path = "../../../../../../../acacia-net", default-features = false, features = ["quic", "websocket", "native-script-replication", "dimension-2d"] }
+acacia-http = { path = "../../../../../../../acacia-http" }
+base64 = "=0.23.1"
+serde_json = "=1.0.151"
+serde = { version = "=1.0.229", features = ["derive"] }
+uuid = { version = "=1.26.1", features = ["v4"] }
+ureq = { version = "=3.4.1", default-features = false }

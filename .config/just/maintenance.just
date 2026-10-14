@@ -216,9 +216,11 @@ warnings-runtime:
         --features acacia-navigation2d/ffi \
         --features acacia-net/authority \
         --features acacia-net/insecure-skip-verify \
+        --features acacia-net/native-script-replication \
         --features acacia-net/replication \
         --features acacia-node/authoring \
         --features acacia-node/dimension-2d \
+        --features acacia-node/script-spawn \
         --features acacia-node/scripting \
         --features acacia-node/std \
         --features acacia-physics2d/ffi \

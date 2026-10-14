@@ -59,11 +59,14 @@
 pub mod grid;
 pub mod plugin;
 pub mod relevancy;
+mod script;
 pub mod tracker;
+
+pub use script::NetworkInterestExt;
 
 pub use plugin::InterestPlugin;
 pub use relevancy::{NetworkRelevancy, TeamId};
 pub use tracker::{
-    DespawnMessage, InterestConfig, InterestTracker, InterestUpdatePlan, RelevancyRules,
-    ResolvedInterestUpdate, SpawnMessage,
+    DespawnMessage, InterestConfig, InterestError, InterestTracker, InterestUpdatePlan,
+    RelevancyRules, ResolvedInterestUpdate, SpawnMessage,
 };

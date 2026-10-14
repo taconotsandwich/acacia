@@ -79,12 +79,15 @@ pub mod ctx;
 #[cfg(feature = "std")]
 #[doc(hidden)]
 pub mod diagnostics;
+pub mod field_access;
 pub mod identity;
 pub mod lifecycle;
 pub mod mask;
 pub mod parallel;
 pub mod reference;
 pub mod registry;
+#[cfg(feature = "replication")]
+pub mod replication;
 pub mod runners;
 pub mod schedule;
 pub mod storage;
@@ -159,6 +162,8 @@ mod nostd_surface;
 #[path = "export.rs"]
 pub mod __private;
 
+pub mod rpc;
+
 // The author-facing macros. `#[script]` marks and registers a Rust script;
 // `#[data]` does the same for a data-asset type. All generated paths go through
 // `__private`.
@@ -183,8 +188,9 @@ pub use callbacks::{
 };
 pub use ctx::{
     AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, EventIds,
-    EventStream, ResourceIds, ScriptCtx, ScriptSeams,
+    EventStream, NodeAsset, ResourceIds, ScriptCtx, ScriptSeams, SpawnOptions, SpawnPlacement,
 };
+pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
 #[cfg(all(feature = "std", feature = "plugin"))]
@@ -225,7 +231,9 @@ pub use schedule::{
     NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE, NATIVE_SCRIPT_UPDATE_PHASE,
 };
 pub use storage::{register_script_components, ScriptStorageError};
-pub use teardown::{install_native_script_teardown_observer, run_native_despawn_teardown};
+pub use teardown::{
+    detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown,
+};
 
 // Re-exported so downstream scripts refer to the one shared identity type,
 // never a second copy.

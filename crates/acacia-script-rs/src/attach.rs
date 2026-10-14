@@ -90,6 +90,8 @@ pub enum NativeAttachError {
     /// the column exists, can attach it. Unreachable when boot orders the passes
     /// correctly; recorded rather than panicked so a mis-ordering is visible.
     ColumnNotRegistered,
+    #[cfg(feature = "replication")]
+    MissingExistingStorage,
 }
 
 /// A native script staged for attach, captured while the world was borrowed
@@ -100,6 +102,8 @@ struct Staged {
     id: ScriptTypeId,
     blob: Vec<u8>,
     enabled: bool,
+    #[cfg(feature = "replication")]
+    existing_storage: bool,
 }
 
 /// Run one native attach pass over `world`, attaching every authored Rust script
@@ -155,7 +159,25 @@ pub fn attach_pending_native_scripts(
             continue; // leave the name pending (retriable)
         };
 
-        match init_and_insert(scope.world(), item.entity, cid, entry, &item.blob) {
+        #[cfg(feature = "replication")]
+        if item.existing_storage && scope.world().component_added_at(item.entity, cid).is_none() {
+            consume_name(scope.world(), item.entity, pending_id, &item.name);
+            report.failures.push(NativeAttachFailure {
+                entity: item.entity,
+                script: item.name,
+                error: NativeAttachError::MissingExistingStorage,
+            });
+            continue;
+        }
+        #[cfg(feature = "replication")]
+        let outcome = if item.existing_storage {
+            InitOutcome::Attached
+        } else {
+            init_and_insert(scope.world(), item.entity, cid, entry, &item.blob)
+        };
+        #[cfg(not(feature = "replication"))]
+        let outcome = init_and_insert(scope.world(), item.entity, cid, entry, &item.blob);
+        match outcome {
             InitOutcome::Attached => {
                 consume_name(scope.world(), item.entity, pending_id, &item.name);
                 // Seed the lifecycle bookkeeping *before* the attach callbacks, so
@@ -228,6 +250,9 @@ fn collect_native(
                 id,
                 blob: blob.clone(),
                 enabled: pending.is_enabled(name).unwrap_or(true),
+                #[cfg(feature = "replication")]
+                existing_storage: pending.origin(name)
+                    == Some(acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage),
             });
         }
     }

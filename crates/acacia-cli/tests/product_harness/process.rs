@@ -152,6 +152,12 @@ impl ProcessGuard {
         self.child.id()
     }
 
+    pub(super) fn wait(&mut self) -> ExitStatus {
+        self.child
+            .wait()
+            .unwrap_or_else(|error| panic!("wait for process {}: {error}", self.pid()))
+    }
+
     pub(super) fn wait_timeout(&mut self, timeout: Duration) -> Option<ExitStatus> {
         self.child
             .wait_timeout(timeout)

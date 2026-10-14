@@ -76,6 +76,11 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
     install_base_nodes(app, &mut state);
     let groups = install_type_nodes(app, &mut state, desired);
     configure_update_order(app, &groups);
+    app.schedule.configure_set_order(
+        Phase::FixedUpdate,
+        acacia_scripting_core::time::SCRIPT_FIXED_TIME_SET,
+        PREPARE_FIXED,
+    );
     configure_tick_order(
         app,
         Phase::FixedUpdate,

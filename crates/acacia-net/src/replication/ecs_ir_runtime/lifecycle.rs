@@ -1,5 +1,4 @@
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::ScriptTypeMap;
 
 use super::super::bridge::ReplicationBridgeRole;
@@ -8,7 +7,8 @@ use super::super::ecs_ir_server::EcsIrServerReplication;
 use super::super::entity::{NetworkEntityRegistry, NetworkEntityRegistryDomain};
 use super::super::schema::ScriptSchemaHandshake;
 use super::super::script::{
-    discover_script_replication_catalog, ScriptReplicationCatalog, ScriptReplicationError,
+    discover_world_script_replication_catalog, script_field_map_identity,
+    script_registration_revision, ScriptReplicationCatalog, ScriptReplicationError,
 };
 use super::disconnect::disconnect_all;
 use super::state::{CatalogSourceIdentity, EcsIrRuntimeState, RuntimeResources, SessionIdentity};
@@ -58,21 +58,30 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
         return suspend_catalog(world, resources);
     }
 
+    if let Err(error) = crate::rpc::registration::synchronize_script_rpc_methods(world) {
+        suspend_catalog(world, resources);
+        disconnect_all(world, resources, error.to_string());
+        return false;
+    }
     let source = {
-        let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
-            return suspend_catalog(world, resources);
-        };
-        if script_types.registration_set_active() {
-            drop(script_types);
+        let registering = world
+            .get_resource::<ScriptTypeMap>()
+            .is_some_and(|types| types.registration_set_active());
+        if registering {
             return suspend_catalog(world, resources);
         }
-        let Some(field_map) = world.get_resource::<FieldMapResource>() else {
-            drop(script_types);
+        let Some(registration_revision) = script_registration_revision(world) else {
+            return suspend_catalog(world, resources);
+        };
+        let Some(field_map_instance) = script_field_map_identity(world) else {
             return suspend_catalog(world, resources);
         };
         CatalogSourceIdentity {
-            field_map_instance: field_map.instance_id(),
-            registration_revision: script_types.active_revision(),
+            field_map_instance,
+            registration_revision,
+            rpc_schema_digest: world
+                .get_resource::<crate::rpc::ScriptRpcInbox>()
+                .map_or(0, |inbox| inbox.schema_digest()),
         }
     };
     if resources.runtime.catalog_source == Some(source) {
@@ -92,17 +101,26 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
         }
         return true;
     }
-    let discovered = {
-        let script_types = world
-            .get_resource::<ScriptTypeMap>()
-            .expect("script type map disappeared during catalog synchronization");
-        let field_map = world
-            .get_resource::<FieldMapResource>()
-            .expect("field map disappeared during catalog synchronization");
-        discover_script_replication_catalog(&field_map, &script_types)
-    };
+    let discovered = discover_world_script_replication_catalog(world);
     match discovered {
-        Ok(catalog) => activate_catalog(world, resources, source, catalog),
+        Ok(mut catalog) => {
+            let digest = world
+                .get_resource::<crate::rpc::ScriptRpcInbox>()
+                .map_or(Ok(0), |inbox| inbox.network_schema_digest(&catalog));
+            let digest = match digest {
+                Ok(digest) => digest,
+                Err(error) => {
+                    return reject_local_catalog(
+                        world,
+                        resources,
+                        source,
+                        ScriptReplicationError::InvalidMetadata(error.to_string()),
+                    )
+                }
+            };
+            catalog.set_rpc_schema_digest(digest);
+            activate_catalog(world, resources, source, catalog)
+        }
         Err(error) => reject_local_catalog(world, resources, source, error),
     }
 }
@@ -238,6 +256,12 @@ pub(super) fn reset_protocol_state(
     client: &mut EcsIrClientReplication,
     server: &mut EcsIrServerReplication,
 ) -> Result<(), String> {
+    if let Some(inbox) = world.get_resource_mut::<crate::rpc::ScriptRpcInbox>() {
+        inbox.clear_pending();
+    }
+    if let Some(outbox) = world.get_resource_mut::<crate::rpc::entity_send::ScriptRpcOutbox>() {
+        outbox.clear_pending();
+    }
     let client_result = client
         .reset(world)
         .map_err(|error| format!("failed to reset ECS IR client state: {error}"));
@@ -246,6 +270,8 @@ pub(super) fn reset_protocol_state(
     runtime.offers_sent.clear();
     runtime.accepted_generations.clear();
     runtime.pending_replies.clear();
+    runtime.pending_assets.clear();
+    runtime.initial_state = Default::default();
     runtime.cleanup_pending_peers.clear();
     server.reset();
     client_result?;

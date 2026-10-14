@@ -207,9 +207,6 @@ pub(crate) fn net_sync_server(world: &mut World) {
         match world.get_resource::<crate::interest::InterestTracker>() {
             Some(tracker) => connections
                 .iter()
-                // Only include clients the tracker knows about (registered
-                // via `add_client`). Unregistered clients receive everything.
-                .filter(|conn| tracker.has_client(**conn))
                 .map(|conn| {
                     let set: std::collections::HashSet<Entity> =
                         tracker.client_set(*conn).collect();

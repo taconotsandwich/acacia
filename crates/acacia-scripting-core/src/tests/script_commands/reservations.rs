@@ -1,0 +1,149 @@
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
+
+use acacia_ecs::{Entity, World};
+
+use crate::script_commands::{
+    abort_core_commands, clear_commands, exit_deferred, flush_core_commands, is_deferred,
+    push_reserved_world_command, take_commands, take_leaked_reserved_roots, DeferredWorldScope,
+};
+use crate::StatusCode;
+
+fn setup() -> World {
+    while is_deferred() {
+        exit_deferred();
+    }
+    assert!(take_commands().is_empty());
+    assert!(take_leaked_reserved_roots().is_empty());
+    World::new()
+}
+
+fn reserve(scope: &mut DeferredWorldScope<'_>) -> Vec<Entity> {
+    (0..3).map(|_| scope.world().reserve_entity()).collect()
+}
+
+#[test]
+fn callback_panic_releases_every_uncommitted_asset_reservation() {
+    let mut world = setup();
+    let failure = catch_unwind(AssertUnwindSafe(|| {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let entities = reserve(&mut scope);
+        push_reserved_world_command(entities, |_| panic!("must not execute discarded spawn"));
+        panic!("script callback failed");
+    }));
+    assert_eq!(
+        failure.unwrap_err().downcast_ref::<&str>(),
+        Some(&"script callback failed")
+    );
+    assert_eq!(world.alive_count(), 0);
+    assert!(take_commands().is_empty());
+    assert!(take_leaked_reserved_roots().is_empty());
+    assert!(!is_deferred());
+}
+
+#[test]
+fn successful_mutation_keeps_materialized_entities_and_releases_unused_reservations() {
+    let mut world = setup();
+    let entities;
+    {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        entities = reserve(&mut scope);
+        let root = entities[0];
+        push_reserved_world_command(entities.clone(), move |world| {
+            world.flush_reserved_entity(root);
+            StatusCode::Ok
+        });
+        scope.commit();
+    }
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    assert!(world.is_alive(entities[0]));
+    assert!(!world.is_reserved_entity(entities[0]));
+    assert!(!world.is_alive(entities[1]));
+    assert!(!world.is_alive(entities[2]));
+    assert_eq!(world.alive_count(), 1);
+}
+
+#[test]
+fn failed_mutation_reports_status_and_releases_all_unused_reservations() {
+    let mut world = setup();
+    {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let entities = reserve(&mut scope);
+        push_reserved_world_command(entities, |_| StatusCode::InvalidHandle);
+        scope.commit();
+    }
+    assert_eq!(flush_core_commands(&mut world), StatusCode::InvalidHandle);
+    assert_eq!(world.alive_count(), 0);
+}
+
+#[test]
+fn flush_panic_releases_current_and_pending_mutation_reservations() {
+    let mut world = setup();
+    {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let first = reserve(&mut scope);
+        let second = reserve(&mut scope);
+        push_reserved_world_command(first, |_| panic!("spawn failed"));
+        push_reserved_world_command(second, |_| panic!("pending spawn must not run"));
+        scope.commit();
+    }
+    let failure = catch_unwind(AssertUnwindSafe(|| flush_core_commands(&mut world)));
+    assert_eq!(
+        failure.unwrap_err().downcast_ref::<&str>(),
+        Some(&"spawn failed")
+    );
+    assert_eq!(world.alive_count(), 0);
+    assert!(take_commands().is_empty());
+    assert!(!is_deferred());
+}
+
+#[test]
+fn clearing_or_aborting_commands_releases_reservations_inside_a_live_scope() {
+    for discard in [clear_commands, abort_core_commands] {
+        let mut world = setup();
+        {
+            let mut scope = DeferredWorldScope::enter(&mut world);
+            let entities = reserve(&mut scope);
+            push_reserved_world_command(entities, |_| panic!("discarded mutation"));
+            discard();
+            assert_eq!(scope.world().alive_count(), 0);
+        }
+        assert!(!is_deferred());
+        assert!(take_commands().is_empty());
+    }
+}
+
+#[test]
+fn stale_target_cancels_mutation_without_touching_a_reused_entity() {
+    let mut world = setup();
+    let replacement;
+    {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let entities = reserve(&mut scope);
+        assert!(scope.world().release_reserved_entity(entities[0]));
+        replacement = scope.world().spawn();
+        assert_eq!(replacement.index(), entities[0].index());
+        push_reserved_world_command(entities, |_| panic!("stale target mutation"));
+        scope.commit();
+    }
+    assert_eq!(flush_core_commands(&mut world), StatusCode::EntityDead);
+    assert!(world.is_alive(replacement));
+    assert_eq!(world.alive_count(), 1);
+}
+
+#[test]
+fn already_materialized_target_is_preserved_when_its_mutation_is_rejected() {
+    let mut world = setup();
+    let materialized;
+    {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let entities = reserve(&mut scope);
+        materialized = entities[0];
+        scope.world().flush_reserved_entity(materialized);
+        push_reserved_world_command(entities, |_| panic!("materialized target mutation"));
+        scope.commit();
+    }
+    assert_eq!(flush_core_commands(&mut world), StatusCode::InvalidArgument);
+    assert!(world.is_alive(materialized));
+    assert_eq!(world.alive_count(), 1);
+}

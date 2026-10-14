@@ -52,7 +52,7 @@ public sealed partial class NetSession {
         EnsureInactiveForStart();
         try
         {
-            UseBackend(options.Transport);
+            UseBackend(options.Transport, authority: true);
             PrepareEcsIrTransport();
             RebindBackendRegistrations();
             _backend.Listen(options);
@@ -84,7 +84,7 @@ public sealed partial class NetSession {
             UseBackend(options.Endpoint.Transport);
             PrepareEcsIrTransport();
             RebindBackendRegistrations();
-            SetCachedLocalClientId(-1);
+            SetCachedLocalClientId(0);
             ClientId upstream = _backend.Connect(options);
             lock (_stateLock)
             {
@@ -114,26 +114,13 @@ public sealed partial class NetSession {
         EnsureInactiveForStart();
         try
         {
-            UseBackend(options.Transport);
+            UseBackend(options.Transport, authority: true);
             PrepareEcsIrTransport();
             RebindBackendRegistrations();
-            if (options.Transport == NetworkTransportKind.Quic)
-            {
-                if (_backend is not NativeNetBackend nativeBackend)
-                    throw new InvalidOperationException("Native QUIC backend is unavailable.");
+            if (_backend is NativeNetBackend nativeBackend)
                 nativeBackend.Host(options);
-            }
-            else if (options.Transport == NetworkTransportKind.WebSocket)
-            {
-                // A host owns the server role locally. Dialing its public
-                // listener creates a fake peer and makes local delivery depend
-                // on a socket handshake, so managed WebSocket hosts listen only.
-                _backend.Listen(options);
-            }
             else
-            {
-                throw new NotSupportedException($"Network transport {options.Transport} does not support host mode.");
-            }
+                _backend.Listen(options);
             lock (_stateLock)
             {
                 _backendActive = true;
@@ -200,7 +187,7 @@ public sealed partial class NetSession {
         {
             DeactivateEcsIrBridge();
             ClearLocalDeliveries();
-            SetCachedLocalClientId(-1);
+            SetCachedLocalClientId(0);
             return;
         }
         foreach (var c in toClose)
@@ -219,7 +206,7 @@ public sealed partial class NetSession {
         _backend.Stop();
         lock (_stateLock)
         {
-            SetCachedLocalClientId(-1);
+            SetCachedLocalClientId(0);
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;
@@ -263,7 +250,7 @@ public sealed partial class NetSession {
         }
         lock (_stateLock)
         {
-            SetCachedLocalClientId(-1);
+            SetCachedLocalClientId(0);
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;

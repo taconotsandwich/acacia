@@ -48,6 +48,7 @@ use crate::callbacks::{
     OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
 use crate::ctx::ScriptCtx;
+pub use crate::field_access::{CaptureScriptFields, ScriptFieldAccess, ScriptFieldValues};
 use crate::mask::Callback;
 
 // Re-export the third-party crate and ABI types the generated code names, so a
@@ -67,6 +68,7 @@ pub use ::linkme;
 // field traits below are re-exported).
 pub use acacia_dylib::guard_entry_point;
 pub use acacia_scripting_core::field_tlv::{encode_fields, AuthoredValue};
+pub use acacia_scripting_core::ReplicationPolicy;
 
 // The authored-`#[field]` deserialization surface the derive emits paths into:
 // the per-type `DeserializeFields` impl it generates, the `FieldValue` bound it
@@ -179,12 +181,16 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         on_application_quit: slots[8],
         on_application_focus_gained: slots[9],
         on_application_focus_lost: slots[10],
+        network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).0,
+        rpc_methods: &[],
+        invoke_rpc: None,
         component_reads: access[0],
         component_writes: access[1],
         resource_reads: access[2],
         resource_writes: access[3],
         event_reads: access[4],
         fields,
+        field_access: None,
         field_defaults: &[],
         layout_claims: &[],
     }
@@ -261,8 +267,10 @@ pub const fn field_meta(
     kind: FieldKind,
     list: bool,
     asset_type: Option<&'static str>,
+    replication: ReplicationPolicy,
 ) -> FieldMeta {
     FieldMeta {
+        replication,
         name,
         asset_type,
         kind,
@@ -272,6 +280,16 @@ pub const fn field_meta(
 
 /// The empty authored-field metadata array (a script with no `#[field]`s).
 pub const EMPTY_FIELDS: &[FieldMeta] = &[];
+
+pub fn field_access<T>() -> ScriptFieldAccess
+where
+    T: CaptureScriptFields + DeserializeFields + Default + Clone + Send + Sync + 'static,
+{
+    ScriptFieldAccess {
+        capture: crate::field_access::capture::<T>,
+        prepare: crate::field_access::prepare::<T>,
+    }
+}
 
 /// Name one declared-access entry (the `const` the generated per-axis static
 /// arrays are built from). An identity on the name now that an [`AccessName`]
@@ -320,6 +338,61 @@ pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) ->
 /// the unconditional `…SlotFallback` impl otherwise.
 pub struct Probe<T>(pub PhantomData<T>);
 pub use crate::behavior::export::{behavior_thunk, BehaviorSlot, BehaviorSlotFallback};
+
+pub trait RpcSlot {
+    fn rpc_slot(
+        &self,
+    ) -> (
+        &'static [crate::rpc::ScriptRpcMethod],
+        Option<crate::rpc::RpcThunk>,
+    );
+}
+
+pub trait RpcSlotFallback {
+    fn rpc_slot(
+        &self,
+    ) -> (
+        &'static [crate::rpc::ScriptRpcMethod],
+        Option<crate::rpc::RpcThunk>,
+    );
+}
+
+impl<T: crate::rpc::ScriptRpcMethods + 'static> RpcSlot for Probe<T> {
+    fn rpc_slot(
+        &self,
+    ) -> (
+        &'static [crate::rpc::ScriptRpcMethod],
+        Option<crate::rpc::RpcThunk>,
+    ) {
+        (T::RPC_METHODS, Some(rpc_thunk::<T>))
+    }
+}
+
+impl<T> RpcSlotFallback for &Probe<T> {
+    fn rpc_slot(
+        &self,
+    ) -> (
+        &'static [crate::rpc::ScriptRpcMethod],
+        Option<crate::rpc::RpcThunk>,
+    ) {
+        (&[], None)
+    }
+}
+
+fn rpc_thunk<T: crate::rpc::ScriptRpcMethods + 'static>(
+    instance: &mut dyn Any,
+    ctx: &mut ScriptCtx<'_>,
+    method: u64,
+    arguments: &[u8],
+) -> CallbackStatus {
+    let Some(instance) = instance.downcast_mut::<T>() else {
+        return CallbackStatus::FAULT;
+    };
+    match guard_entry_point("script RPC", || instance.invoke_rpc(ctx, method, arguments)) {
+        Ok(Ok(())) => CallbackStatus::OK,
+        _ => CallbackStatus::FAULT,
+    }
+}
 
 /// Generate, for one callback trait, its dispatch thunk plus the autoref
 /// `…Slot` / `…SlotFallback` probe pair. All three items live in this module so

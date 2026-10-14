@@ -54,7 +54,7 @@ impl<I> InputBuffer<I> {
     pub fn with_capacity(capacity: usize) -> Self {
         assert!(capacity > 0, "InputBuffer capacity must be > 0");
         Self {
-            frames: VecDeque::with_capacity(capacity),
+            frames: VecDeque::new(),
             capacity,
             next: InputSeq::FIRST,
         }
@@ -108,6 +108,11 @@ impl<I> InputBuffer<I> {
     /// All buffered frames, oldest first.
     pub fn iter(&self) -> impl Iterator<Item = &InputFrame<I>> {
         self.frames.iter()
+    }
+
+    #[cfg(feature = "script-replication")]
+    pub(crate) fn iter_mut(&mut self) -> impl Iterator<Item = &mut InputFrame<I>> {
+        self.frames.iter_mut()
     }
 
     /// Number of buffered frames.

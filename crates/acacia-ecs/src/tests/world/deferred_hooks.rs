@@ -132,3 +132,38 @@ fn panicking_deferred_component_hook_scope_resets_deferral_state() {
     );
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn failed_nested_transaction_discards_only_its_own_component_hooks() {
+    use std::sync::Mutex;
+    let mut world = world_with_components();
+    let observed = Arc::new(Mutex::new(Vec::new()));
+    let hook_observed = Arc::clone(&observed);
+    world.on_add(
+        ComponentTypeId::of::<Health>(),
+        ComponentHook {
+            label: "transaction",
+            callback: Arc::new(move |world, entity| {
+                hook_observed
+                    .lock()
+                    .unwrap()
+                    .push(world.get_component::<Health>(entity).unwrap().hp);
+            }),
+        },
+    );
+    world.defer_component_hooks(|world| {
+        let first = world.spawn();
+        world.add_component(first, Health { hp: 1 });
+        let failed: Result<(), ()> = world.try_defer_component_hooks(|world| {
+            let unpublished = world.spawn();
+            world.add_component(unpublished, Health { hp: 99 });
+            world.despawn(unpublished);
+            Err(())
+        });
+        assert!(failed.is_err());
+        let last = world.spawn();
+        world.add_component(last, Health { hp: 2 });
+        assert!(observed.lock().unwrap().is_empty());
+    });
+    assert_eq!(*observed.lock().unwrap(), vec![1, 2]);
+}

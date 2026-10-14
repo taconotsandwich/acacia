@@ -14,9 +14,20 @@ use super::{
 pub(super) struct ScriptSnapshotFingerprint {
     pub(super) digest: u128,
     pub(super) encoded_len: u64,
+    pub(super) input_ack: Option<(crate::core::net::ConnectionId, crate::prediction::InputSeq)>,
 }
 
 impl ScriptSnapshotFingerprint {
+    pub(super) fn with_input_ack(
+        self,
+        ack: Option<super::super::ecs_ir_wire::EcsIrInputAck>,
+    ) -> Self {
+        Self {
+            input_ack: ack.map(|ack| (ack.owner(), ack.sequence())),
+            ..self
+        }
+    }
+
     pub(super) fn from_encoded(bytes: &[u8]) -> Self {
         let mut hasher = xxhash_rust::xxh3::Xxh3::new();
         hasher.update(SNAPSHOT_FINGERPRINT_DOMAIN);
@@ -25,6 +36,7 @@ impl ScriptSnapshotFingerprint {
         Self {
             digest: hasher.digest128(),
             encoded_len: bytes.len() as u64,
+            input_ack: None,
         }
     }
 }
@@ -75,6 +87,7 @@ pub(super) struct PeerBaseline {
     pub(super) fully_emitted_membership_revision: Option<NonZeroU64>,
     pub(super) fully_emitted_interest_source: Option<InterestSourceRevision>,
     pub(super) known_entities: BTreeSet<NetworkEntityId>,
+    pub(super) owners: BTreeMap<NetworkEntityId, Option<crate::core::net::ConnectionId>>,
     pub(super) script_fingerprints: BTreeMap<EcsIrScriptKey, ScriptSnapshotFingerprint>,
     pub(super) script_scan_cursor: Option<EcsIrScriptKey>,
     pub(super) next_sequence: Option<NonZeroU64>,
@@ -160,6 +173,7 @@ impl PeerBaseline {
         let despawned = batch.despawns().iter().copied().collect::<HashSet<_>>();
         for entity in batch.despawns() {
             self.known_entities.remove(entity);
+            self.owners.remove(entity);
         }
         self.script_fingerprints
             .retain(|key, _| !despawned.contains(&key.entity()));
@@ -168,6 +182,9 @@ impl PeerBaseline {
         }
         for entity in batch.spawns() {
             self.known_entities.insert(*entity);
+        }
+        for owner in batch.owners() {
+            self.owners.insert(owner.entity(), owner.owner());
         }
         for (key, fingerprint) in script_fingerprints {
             self.known_entities.insert(key.entity());

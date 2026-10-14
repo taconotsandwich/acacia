@@ -244,13 +244,11 @@ pub fn script_swap_events(world: &mut World) {
 pub(crate) fn flush_script_commands(world: &mut World) {
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
-    script_commands::flush_world_commands(world);
 }
 
 pub fn discard_script_commands() {
     script_commands::abort_core_commands();
     crate::domain_commands::clear_domain_commands();
-    script_commands::clear_world_commands();
 }
 
 pub(crate) fn run_script_dispatch_scope(
@@ -258,17 +256,25 @@ pub(crate) fn run_script_dispatch_scope(
     callback: impl FnOnce(&mut World),
 ) -> bool {
     let command_guard;
+    let owns_scope;
+    let domain_checkpoint;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             return false;
         };
         command_guard = ScriptCommandCommitGuard::enter();
+        owns_scope = !script_commands::is_deferred_for(world as *mut World);
+        domain_checkpoint = crate::domain_commands::checkpoint();
         let _deferred_guard = DeferredDispatchGuard::enter(world);
         bail_if_managed_dispatch_failed(world);
         callback(world);
         bail_if_managed_dispatch_failed(world);
     }
-    flush_script_commands(world);
+    if owns_scope {
+        flush_script_commands(world);
+    } else {
+        crate::domain_commands::defer_after(domain_checkpoint);
+    }
     bail_if_managed_dispatch_failed(world);
     command_guard.commit();
     true

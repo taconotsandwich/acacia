@@ -63,10 +63,14 @@ typedef struct acacia_nav_mesh_hit_ffi acacia_nav_mesh_hit_ffi;
 typedef struct acacia_off_mesh_link_data_ffi acacia_off_mesh_link_data_ffi;
 typedef struct acacia_nav_mesh_bake_settings_ffi acacia_nav_mesh_bake_settings_ffi;
 typedef struct acacia_nav_mesh_stats_ffi acacia_nav_mesh_stats_ffi;
+typedef struct acacia_ffi_network_identity acacia_ffi_network_identity;
 typedef struct acacia_ffi_session_status acacia_ffi_session_status;
 typedef struct acacia_ffi_net_stats acacia_ffi_net_stats;
 typedef struct acacia_ffi_replication_bridge_lease acacia_ffi_replication_bridge_lease;
 typedef struct acacia_ffi_replication_bridge_disconnect_lease acacia_ffi_replication_bridge_disconnect_lease;
+typedef struct acacia_ffi_script_rpc_request acacia_ffi_script_rpc_request;
+typedef struct acacia_ffi_network_time acacia_ffi_network_time;
+typedef struct acacia_ffi_network_input_ack acacia_ffi_network_input_ack;
 typedef struct acacia_particle_emitter acacia_particle_emitter;
 typedef struct acacia_physics_query_ffi acacia_physics_query_ffi;
 typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
@@ -89,6 +93,7 @@ typedef struct acacia_component_type_id acacia_component_type_id;
 typedef struct acacia_script_type_id acacia_script_type_id;
 typedef struct acacia_g_c_handle acacia_g_c_handle;
 typedef struct acacia_ffi_color acacia_ffi_color;
+typedef struct acacia_node_spawn_options acacia_node_spawn_options;
 typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
 typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
 typedef struct acacia_video_snapshot acacia_video_snapshot;
@@ -467,6 +472,11 @@ struct acacia_audio_play_options {
     uint32_t spatializer_length;
 };
 
+struct acacia_ffi_network_identity {
+    uint64_t network_id;
+    uint64_t owner;
+};
+
 struct acacia_ffi_session_status {
     uint8_t role;
     uint8_t state;
@@ -515,6 +525,32 @@ struct acacia_ffi_net_stats {
 struct acacia_ffi_replication_bridge_disconnect_lease {
     uint64_t request_id;
     uint64_t peer;
+};
+
+struct acacia_ffi_script_rpc_request {
+    uint64_t entity;
+    uint64_t script_type;
+    uint64_t attachment;
+    uint64_t method;
+    uint64_t recipient;
+    uint32_t input_tick;
+    uint32_t target;
+};
+
+struct acacia_ffi_network_time {
+    uint64_t server_tick;
+    double server_elapsed;
+    double fixed_delta_time;
+    double round_trip_time;
+    double sample_age;
+    uint64_t valid;
+};
+
+struct acacia_ffi_network_input_ack {
+    uint64_t snapshot_sequence;
+    uint64_t sequence;
+    uint64_t server_tick;
+    uint64_t valid;
 };
 
 struct acacia_particle_emitter {
@@ -895,6 +931,14 @@ struct acacia_ffi_color {
     float g;
     float b;
     float a;
+};
+
+struct acacia_node_spawn_options {
+    acacia_entity parent;
+    uint8_t placement;
+    uint8_t keep_world_pose;
+    acacia_transform2_d pose_2d;
+    acacia_transform3_d pose_3d;
 };
 
 typedef uint8_t acacia_ffi_render_mode;
@@ -1747,11 +1791,20 @@ acacia_status_code acacia_nav_debug_set_overlay_alpha(float alpha);
 acacia_status_code acacia_nav_debug_get_overlay_alpha(float* out_alpha);
 int32_t acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity);
 uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
+uint32_t acacia_net_interest_view(uint64_t peer, uint8_t spatial, float x, float y, float z, float radius);
+uint32_t acacia_net_interest_track(acacia_entity entity, float x, float y, float z, uint8_t visibility);
+uint32_t acacia_net_interest_untrack(acacia_entity entity);
+uint32_t acacia_net_interest_subscribe(uint64_t peer, acacia_entity entity, uint8_t subscribed);
+uint32_t acacia_net_entity_identity(acacia_entity entity, acacia_ffi_network_identity* out_identity);
+uint32_t acacia_net_entity_set_owner(acacia_entity entity, uint64_t owner);
+uint8_t acacia_net_peer_ready(uint64_t peer);
+uint32_t acacia_net_peer_disconnect(uint64_t peer);
+uint32_t acacia_net_entity_find(uint64_t id, acacia_entity* out_entity);
 uint32_t acacia_net_session_status(acacia_ffi_session_status* out_status);
 uint32_t acacia_net_session_stats(acacia_ffi_net_stats* out_stats);
 uint64_t acacia_net_ecs_ir_message_type_id(void);
-uint32_t acacia_net_ecs_ir_set_session(uint8_t role, uint64_t generation);
-uint32_t acacia_net_ecs_ir_peer_connected(uint64_t peer);
+uint32_t acacia_net_ecs_ir_set_session(uint8_t role);
+uint32_t acacia_net_ecs_ir_peer_connected(uint64_t peer, uint64_t local_client);
 uint32_t acacia_net_ecs_ir_peer_disconnected(uint64_t peer);
 uint32_t acacia_net_ecs_ir_disconnect_lease(acacia_ffi_replication_bridge_disconnect_lease* out_lease);
 uint32_t acacia_net_ecs_ir_disconnect_complete(uint64_t request_id, uint8_t accepted);
@@ -1759,6 +1812,10 @@ uint32_t acacia_net_ecs_ir_push_inbound(uint64_t peer, const uint8_t* payload_pt
 uint32_t acacia_net_ecs_ir_outbound_next_len(int32_t* out_len);
 uint32_t acacia_net_ecs_ir_outbound_lease(acacia_ffi_replication_bridge_lease* out_lease, uint8_t* payload_ptr, int32_t payload_capacity);
 uint32_t acacia_net_ecs_ir_outbound_complete(uint64_t lease_id, uint8_t accepted);
+uint32_t acacia_net_script_rpc_send(const acacia_ffi_script_rpc_request* request, const uint8_t* payload, int32_t length);
+uint32_t acacia_net_time(uint64_t peer, acacia_ffi_network_time* out_time);
+uint32_t acacia_net_acknowledge_input(void);
+uint32_t acacia_net_input_ack(acacia_entity entity, uint64_t script_type, uint64_t attachment, acacia_ffi_network_input_ack* out_ack);
 acacia_entity acacia_node_create_with_dimension(uint8_t dimension);
 acacia_status_code acacia_node_get_dimension(acacia_entity entity, uint8_t* out_dimension);
 uint8_t acacia_node_is_node(acacia_entity entity);
@@ -1794,7 +1851,7 @@ acacia_status_code acacia_node_find_tags_batch(const uint8_t* bytes, int32_t len
 uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
 acacia_status_code acacia_node_asset_root_dimension(uint64_t handle, uint8_t* out_dimension);
-acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_transform3_d transform, uint8_t has_transform);
+acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_node_spawn_options options);
 acacia_status_code acacia_particle_emitter_get(acacia_entity entity, acacia_particle_emitter* out);
 acacia_status_code acacia_particle_emitter_set(acacia_entity entity, const acacia_particle_emitter* data);
 acacia_status_code acacia_particle_emitter_play(acacia_entity entity);
@@ -1909,10 +1966,14 @@ acacia_status_code acacia_script_set_lifecycle_descriptor(acacia_script_type_id 
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_script_get_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t* out_enabled);
+acacia_status_code acacia_script_register_rpc(acacia_script_type_id script_type, uint64_t method, uint64_t signature, uint8_t direction, uint8_t require_owner, uint8_t predict);
+acacia_status_code acacia_script_register_network_contract(acacia_script_type_id script_type, uint64_t network_type);
 acacia_status_code acacia_render2d_sprite_renderer_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_set_color(acacia_entity entity, const acacia_ffi_color* color);
 acacia_status_code acacia_render2d_sprite_renderer_get_color(acacia_entity entity, acacia_ffi_color* out_color);
+acacia_status_code acacia_render2d_sprite_renderer_set_fill(acacia_entity entity, const acacia_ffi_color* fill);
+acacia_status_code acacia_render2d_sprite_renderer_get_fill(acacia_entity entity, acacia_ffi_color* out_fill);
 acacia_status_code acacia_render2d_sprite_renderer_add(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_render2d_sprite_renderer_remove(acacia_entity entity);
 acacia_status_code acacia_terrain_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
@@ -1971,6 +2032,7 @@ uint64_t acacia_time_get_fixed_tick_count(void);
 double acacia_time_get_elapsed(void);
 float acacia_time_get_scale(void);
 acacia_status_code acacia_time_set_scale(float scale);
+double acacia_time_get_fixed_elapsed(void);
 acacia_status_code acacia_trail_renderer3d_set_time(acacia_entity entity, float time);
 acacia_status_code acacia_trail_renderer3d_set_min_vertex_distance(acacia_entity entity, float distance);
 acacia_status_code acacia_trail_renderer3d_set_start_width(acacia_entity entity, float width);

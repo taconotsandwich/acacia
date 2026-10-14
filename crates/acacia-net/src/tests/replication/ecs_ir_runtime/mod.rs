@@ -1,5 +1,14 @@
 use std::collections::HashSet;
 
+mod assets;
+mod clock;
+mod readiness;
+mod rpc;
+#[cfg(feature = "ffi")]
+mod rpc_dispatch;
+#[cfg(feature = "ffi")]
+mod rpc_send;
+
 use acacia_app::App;
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::{ScriptMutationJournal, ScriptTypeMap};
@@ -161,7 +170,7 @@ fn host_excludes_the_local_zero_peer_from_runtime_state() {
 }
 
 #[test]
-fn server_handshake_becomes_ready_only_after_the_exact_acceptance() {
+fn schema_acceptance_does_not_mark_initial_state_ready() {
     let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
     ecs_ir_apply(&mut app.world);
 
@@ -182,7 +191,7 @@ fn server_handshake_becomes_ready_only_after_the_exact_acceptance() {
 
     let status = app.world.resource::<EcsIrReplicationStatus>();
     assert_eq!(status.connected_peers(), 1);
-    assert_eq!(status.ready_peers(), 1);
+    assert_eq!(status.ready_peers(), 0);
     assert_eq!(status.terminal_disconnects(), 0);
 }
 
@@ -529,4 +538,59 @@ fn pending_reply_per_peer_limit_preserves_capacity_for_other_peers() {
         MAX_PENDING_ECS_IR_REPLIES_PER_PEER + 1
     );
     resources.restore(&mut app.world);
+}
+
+#[test]
+fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() {
+    use acacia_core::Resource;
+    use acacia_ecs::Phase;
+    use acacia_scripting_core::time::{install_script_time, TimeResource};
+    use std::time::Duration;
+    #[derive(Default)]
+    struct Observed(Vec<(u64, f64)>);
+    impl Resource for Observed {}
+    for clock_first in [false, true] {
+        let mut app = App::new();
+        app.add_plugins(acacia_app::MinimalPlugins);
+        app.add_resource(Observed::default());
+        if clock_first {
+            install_script_time(&mut app);
+        }
+        app.add_plugin(EcsIrReplicationPlugin);
+        for set in ["net_drain", "script_network_pump", super::ECS_IR_APPLY_SET] {
+            app.add_exclusive_system_to_set(
+                Phase::EarlyUpdate,
+                set,
+                |world: &mut acacia_ecs::World| {
+                    let time = *world.resource::<TimeResource>();
+                    world
+                        .resource_mut::<Observed>()
+                        .0
+                        .push((time.frame_count, time.elapsed));
+                },
+            );
+        }
+        if !clock_first {
+            install_script_time(&mut app);
+        }
+        app.world
+            .resource_mut::<acacia_app::Time>()
+            .advance_before_schedule(Duration::from_millis(125));
+        app.update();
+        app.world
+            .resource_mut::<acacia_app::Time>()
+            .advance_before_schedule(Duration::from_millis(125));
+        app.update();
+        assert_eq!(
+            app.world.resource::<Observed>().0,
+            [
+                (1, 0.125),
+                (1, 0.125),
+                (1, 0.125),
+                (2, 0.25),
+                (2, 0.25),
+                (2, 0.25),
+            ]
+        );
+    }
 }

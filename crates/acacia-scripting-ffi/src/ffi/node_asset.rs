@@ -1,36 +1,16 @@
 use acacia_core::AssetId;
 use acacia_loader::handle::UntypedHandle;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiTransform3D, StatusCode};
+use acacia_scripting_core::script_commands::{
+    flush_core_commands, is_deferred, DeferredWorldScope,
+};
+use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
+use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode};
 
-fn loaded_node_asset(handle: u64) -> Result<acacia_node::NodeFile, String> {
-    let Some(asset) = acacia_scripting_core::assets::asset_handles().get(&handle) else {
-        return Err("invalid node asset handle".to_string());
-    };
-    let Some(typed) = asset.handle().typed::<acacia_node::NodeAsset>() else {
-        return Err("handle is not a NodeAsset".to_string());
-    };
-    match typed.state() {
-        HandleState::Loaded => {}
-        HandleState::Failed => {
-            return Err(typed
-                .error()
-                .map(|error| error.to_string())
-                .unwrap_or_else(|| "node asset load failed".to_string()));
-        }
-        state => {
-            return Err(format!("node asset is not loaded: {state:?}"));
-        }
-    }
-    typed
-        .get()
-        .map(|tree_asset| tree_asset.0.clone())
-        .ok_or_else(|| "node asset data is missing".to_string())
-}
-
+use acacia_node::script_spawn::{enqueue_node_asset, loaded_node_asset};
 /// Load a node asset by stable asset id. Returns a non-zero node asset handle
 /// on success, or 0 on error.
 ///
@@ -95,12 +75,9 @@ pub unsafe extern "C" fn acacia_node_asset_root_dimension(
         return StatusCode::InvalidArgument;
     }
 
-    let tree_file = match loaded_node_asset(handle) {
+    let (_, tree_file) = match loaded_node_asset(handle) {
         Ok(tree_file) => tree_file,
-        Err(err) => {
-            set_last_error(&err);
-            return StatusCode::InvalidHandle;
-        }
+        Err(status) => return status,
     };
 
     let dimension = match acacia_node::node_file_root_dimension(&tree_file) {
@@ -117,82 +94,79 @@ pub unsafe extern "C" fn acacia_node_asset_root_dimension(
     StatusCode::Ok
 }
 
-/// Instantiate a loaded node asset.
+/// Spawn a loaded asset now, or reserve its identity until the current callback flushes.
 ///
-/// When `has_transform` is non-zero, `transform` places the root as a 3D-root
-/// placement override (`root_transform` / `WorldPose`). When it is zero no root
-/// placement is requested and the asset spawns at its authored transforms; this
-/// is the only path under which a general- or 2D-rooted asset can instantiate,
-/// since root placement is rejected for those kinds.
-///
-/// Returns the root entity of the instantiated node asset, or a null entity
-/// (bits == 0) on failure.
+/// A reserved root is pending until that flush: writes to it queue behind the
+/// spawn, reads see it unspawned, and `acacia_node_get_id` and
+/// `acacia_node_clone` (as source or parent) return `NotReady`.
 #[no_mangle]
 pub extern "C" fn acacia_node_asset_instantiate(
     handle: u64,
-    _transform: FfiTransform3D,
-    has_transform: u8,
+    options: FfiNodeSpawnOptions,
 ) -> FfiEntity {
-    let tree_file = match loaded_node_asset(handle) {
-        Ok(tree_file) => tree_file,
-        Err(err) => {
-            set_last_error(&err);
+    let placement = match options.placement {
+        0 => None,
+        1 => Some(SpawnPlacement::D2 {
+            position: [options.pose_2d.position.x, options.pose_2d.position.y],
+            rotation: options.pose_2d.rotation,
+            scale: [options.pose_2d.scale.x, options.pose_2d.scale.y],
+        }),
+        2 => Some(SpawnPlacement::D3 {
+            position: [
+                options.pose_3d.position.x,
+                options.pose_3d.position.y,
+                options.pose_3d.position.z,
+            ],
+            rotation: [
+                options.pose_3d.rotation.x,
+                options.pose_3d.rotation.y,
+                options.pose_3d.rotation.z,
+                options.pose_3d.rotation.w,
+            ],
+            scale: [
+                options.pose_3d.scale.x,
+                options.pose_3d.scale.y,
+                options.pose_3d.scale.z,
+            ],
+        }),
+        _ => {
+            set_last_error("invalid node spawn placement");
             return FfiEntity(0);
         }
     };
-
-    let root_placement = if has_transform == 0 {
-        None
-    } else {
-        #[cfg(feature = "dimension-3d")]
-        {
-            Some(acacia_node::NodeRootPlacement::D3(_transform.into()))
-        }
-        #[cfg(not(feature = "dimension-3d"))]
-        {
-            set_last_error("3D root placement requires the 3D engine package");
-            return FfiEntity(0);
-        }
+    let options = SpawnOptions {
+        parent: (options.parent.0 != 0).then(|| options.parent.into()),
+        placement,
+        keep_world_pose: options.keep_world_pose != 0,
     };
-
-    match with_world_mut(|world| {
-        let registry = match world.remove_resource::<acacia_node::NodeComponentRegistry>() {
-            Some(r) => r,
-            None => {
-                set_last_error("NodeComponentRegistry not found");
-                return FfiEntity(0);
-            }
-        };
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_node::instantiate_node_file(world, &registry, &tree_file, root_placement)
-        }));
-        world.insert_resource(registry);
-        let result = match result {
-            Ok(result) => result,
-            Err(_) => {
-                set_last_error("node asset instantiation panicked");
-                return FfiEntity(0);
-            }
-        };
-        match result {
-            Ok(load_result) => {
-                if let Some(&root) = load_result.root_entities.first() {
-                    acacia_node::mark_node_entities(world, &load_result.all_entities);
-                    root.into()
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if is_deferred() {
+            acacia_scripting_core::ffi::access::read_world(|world| {
+                enqueue_node_asset(world, handle, options)
+            })
+        } else {
+            with_world_mut(|world| {
+                let mut scope = DeferredWorldScope::enter(world);
+                let root = enqueue_node_asset(scope.world(), handle, options)?;
+                scope.commit();
+                let status = flush_core_commands(world);
+                if status == StatusCode::Ok {
+                    Ok(root)
                 } else {
-                    set_last_error("node asset has no root entities");
-                    FfiEntity(0)
+                    Err(status)
                 }
-            }
-            Err(e) => {
-                set_last_error(&format!("node asset instantiation failed: {e}"));
-                FfiEntity(0)
-            }
+            })
         }
-    }) {
-        Some(entity) => entity,
-        None => {
+    }));
+    match result {
+        Ok(Some(Ok(root))) => root.into(),
+        Ok(Some(Err(_))) => FfiEntity(0),
+        Ok(None) => {
             set_last_error("no world pointer set");
+            FfiEntity(0)
+        }
+        Err(_) => {
+            set_last_error("node asset spawn panicked");
             FfiEntity(0)
         }
     }

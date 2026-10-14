@@ -42,6 +42,9 @@ pub struct ClaimedName {
 /// One authored `#[field]` member: the field name (the key its value is
 /// authored under) and its Rust type (the [`FieldValue`] impl to read it with).
 pub struct FieldSpec {
+    pub replicated: bool,
+    pub predict: bool,
+    pub interpolate: bool,
     /// The field identifier - also the TOML key the value is authored under.
     pub ident: syn::Ident,
     /// The field's declared type.
@@ -60,6 +63,7 @@ pub struct ScriptInput {
     /// earlier within a callback phase, negative allowed, ties broken by
     /// script type id.
     pub execution_order: i32,
+    pub network_contract: Option<syn::LitStr>,
     /// Members marked `#[field]`: the authored fields the attach router reads
     /// and assigns from node-file data at attach time.
     pub fields: Vec<FieldSpec>,
@@ -68,7 +72,7 @@ pub struct ScriptInput {
 impl ScriptInput {
     /// Parse the `#[script(<attr>)] <item>` application.
     pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
-        let (access, execution_order) = parse_args(attr)?;
+        let (access, execution_order, network_contract) = parse_args(attr)?;
         let parsed = parse_struct(
             item,
             "#[script]",
@@ -80,6 +84,7 @@ impl ScriptInput {
             item: parsed.item,
             access,
             execution_order,
+            network_contract,
             fields: parsed.fields,
         })
     }
@@ -111,6 +116,12 @@ impl DataInput {
             "#[data]",
             "a data type needs one concrete layout and a stable derived name",
         )?;
+        if let Some(field) = parsed.fields.iter().find(|field| field.replicated) {
+            return Err(syn::Error::new_spanned(
+                &field.ident,
+                "#[replicated] requires a #[script] field",
+            ));
+        }
         Ok(Self {
             ident: parsed.ident,
             item: parsed.item,
@@ -173,16 +184,36 @@ fn require_struct_and_strip_fields(
 }
 
 /// Parse `#[script(...)]` arguments.
-fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32)> {
+fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32, Option<syn::LitStr>)> {
     let mut access = AccessLists::default();
     let mut execution_order: Option<i32> = None;
+    let mut network_contract = None;
     if attr.is_empty() {
-        return Ok((access, 0));
+        return Ok((access, 0, None));
     }
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
         match meta {
+            Meta::NameValue(value) if value.path.is_ident("network_contract") => {
+                let syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(name),
+                    ..
+                }) = value.value
+                else {
+                    return Err(syn::Error::new_spanned(
+                        value,
+                        "network_contract requires a string",
+                    ));
+                };
+                if network_contract.is_some() || name.value().trim().is_empty() {
+                    return Err(syn::Error::new_spanned(
+                        name,
+                        "network_contract requires one nonempty wire name",
+                    ));
+                }
+                network_contract = Some(name);
+            }
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
@@ -204,7 +235,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<(AccessLists, i32)> {
             }
         }
     }
-    Ok((access, execution_order.unwrap_or(0)))
+    Ok((access, execution_order.unwrap_or(0), network_contract))
 }
 
 /// Parse `execution_order(<int>)`: a possibly-negated integer literal that fits
@@ -352,6 +383,9 @@ fn strip_field_markers<'a>(
     let mut marked = Vec::new();
     for field in fields {
         let mut is_field = false;
+        let mut replicated = false;
+        let mut predict = false;
+        let mut interpolate = false;
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
                 if !matches!(attr.meta, Meta::Path(_)) {
@@ -362,8 +396,40 @@ fn strip_field_markers<'a>(
                 }
                 is_field = true;
             }
+            if attr.path().is_ident("replicated") {
+                if replicated {
+                    return Err(syn::Error::new_spanned(attr, "duplicate #[replicated]"));
+                }
+                replicated = true;
+                is_field = true;
+                match &attr.meta {
+                    Meta::Path(_) => {}
+                    Meta::List(_) => attr.parse_nested_meta(|meta| {
+                        let selected = if meta.path.is_ident("predict") {
+                            &mut predict
+                        } else if meta.path.is_ident("interpolate") {
+                            &mut interpolate
+                        } else {
+                            return Err(meta.error("expected predict or interpolate"));
+                        };
+                        if *selected {
+                            return Err(meta.error("repeated replication option"));
+                        }
+                        *selected = true;
+                        Ok(())
+                    })?,
+                    _ => {
+                        return Err(syn::Error::new_spanned(
+                            attr,
+                            "expected #[replicated] with optional predict and interpolate flags",
+                        ))
+                    }
+                }
+            }
         }
-        field.attrs.retain(|attr| !attr.path().is_ident("field"));
+        field
+            .attrs
+            .retain(|attr| !attr.path().is_ident("field") && !attr.path().is_ident("replicated"));
         if is_field {
             // Authored field values are keyed by name, so a `#[field]` needs one.
             let ident = field.ident.clone().ok_or_else(|| {
@@ -379,6 +445,9 @@ fn strip_field_markers<'a>(
                 ));
             }
             marked.push(FieldSpec {
+                replicated,
+                predict,
+                interpolate,
                 ident,
                 ty: field.ty.clone(),
             });

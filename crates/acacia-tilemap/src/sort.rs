@@ -8,8 +8,11 @@
 //!
 //! `sort_layer` and `sort_order` are coherent across sprite and tilemap
 //! draws: an opaque sprite at `(layer=2, order=5)` and an opaque tilemap at
-//! `(layer=2, order=5)` produce the same upper 41 bits of the key and
-//! therefore tie at the layer/order level.
+//! `(layer=2, order=5)` produce the same upper 25 bits of the key (layer,
+//! order, translucency) and therefore tie at the layer/order level. A
+//! translucent sprite differs only in the translucency bit below the order,
+//! so it draws after tilemaps of its own order and never above a
+//! higher-order tilemap.
 //!
 //! The atlas index, by contrast, is **not** shared between the two paths.
 //! Sprite collect (`acacia_render2d::collect_sprites`) builds a dense

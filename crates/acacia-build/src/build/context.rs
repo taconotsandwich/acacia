@@ -154,7 +154,13 @@ impl BuildContext {
                 .map(|cwd| cwd.join(project_dir))
                 .unwrap_or_else(|_| project_dir.to_path_buf())
         });
-        let manifest = ProjectManifest::load(&project_dir)?;
+        let mut manifest = ProjectManifest::load(&project_dir)?;
+        if role == ImportRole::Server {
+            if let Some(startup) = manifest.build.server_startup_world.clone() {
+                super::runtime_manifest::validated_startup_world_path(&startup)?;
+                manifest.build.startup_world = Some(startup);
+            }
+        }
         let selection = manifest.build.host.select(host).map_err(CliError::Other)?;
         let resolved_target = ResolvedBuildTarget::resolve(target, &selection)?;
         let host_selection = OwnedHostSelection::from_borrowed(selection);

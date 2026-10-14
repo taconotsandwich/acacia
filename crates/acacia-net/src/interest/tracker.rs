@@ -282,6 +282,9 @@ pub struct InterestTracker {
     /// Per-connection view origins (the "camera" position used for radius
     /// queries).
     view_origins: HashMap<ConnectionId, Vec3>,
+    client_radii: HashMap<ConnectionId, Option<f32>>,
+    subscriptions: HashMap<ConnectionId, HashSet<Entity>>,
+    bridge_generation: Option<u64>,
     spawn_queue: Vec<SpawnMessage>,
     despawn_queue: Vec<DespawnMessage>,
 }
@@ -289,6 +292,9 @@ pub struct InterestTracker {
 impl Resource for InterestTracker {}
 
 mod implementation;
+mod scripting;
+
+pub use scripting::InterestError;
 
 // ---------------------------------------------------------------------------
 // Three-phase update plan / outcome types (W10 correctness #8)

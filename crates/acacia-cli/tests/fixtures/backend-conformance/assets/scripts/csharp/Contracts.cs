@@ -93,6 +93,11 @@ public sealed record RuntimeClientResult(
     bool Stopped,
     string? Error);
 
+public sealed record GameplayClientResult(bool Succeeded, bool Observer, int Phase,
+    bool Saw100, bool Saw12, bool SawTransfer, bool SawHidden, bool SawReentry, int Destroyed, string? Error);
+
+[JsonSerializable(typeof(GameplayClientResult))]
+[JsonSerializable(typeof(GameplayClientOptions))]
 [JsonSerializable(typeof(TicketRequest))]
 [JsonSerializable(typeof(TicketResponse))]
 [JsonSerializable(typeof(EchoRequest))]
@@ -107,3 +112,5 @@ public sealed record RuntimeClientResult(
 internal sealed partial class ConformanceJsonContext : JsonSerializerContext
 {
 }
+
+internal sealed record GameplayClientOptions(string TicketUrl, string SocketUrl, bool Observer);

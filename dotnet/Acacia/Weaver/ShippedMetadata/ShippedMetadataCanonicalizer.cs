@@ -220,7 +220,7 @@ internal static partial class ShippedMetadataCanonicalizer
             tag == ReferenceRidTag,
             $"fixed field '{owner}.{name}'",
             contracts);
-        ValidateReplicationPolicy(owner, name, source.Replicated, source.Predict);
+        ValidateReplicationPolicy(owner, name, source.Replicated, source.Predict, source.Interpolate, tag);
         return new CanonicalFixedField(
             name,
             rustType,
@@ -229,6 +229,7 @@ internal static partial class ShippedMetadataCanonicalizer
             tag,
             source.Replicated,
             source.Predict,
+            source.Interpolate,
             source.DefaultValue.Clone(),
             contract);
     }
@@ -293,7 +294,7 @@ internal static partial class ShippedMetadataCanonicalizer
             hasDirectReference,
             $"dynamic field '{owner}.{name}'",
             contracts);
-        ValidateReplicationPolicy(owner, name, source.Replicated, source.Predict);
+        ValidateReplicationPolicy(owner, name, source.Replicated, source.Predict, source.Interpolate, null);
         return new CanonicalDynamicField(
             name,
             kind,
@@ -302,6 +303,7 @@ internal static partial class ShippedMetadataCanonicalizer
             valueTag,
             source.Replicated,
             source.Predict,
+            source.Interpolate,
             source.DefaultValue.Clone(),
             contract,
             elementLayout,

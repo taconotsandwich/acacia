@@ -28,15 +28,11 @@ public sealed partial class NetworkingIntegrationTests
 {
 
     [Fact]
-    public void StateMachine_ClientRpcOwnerAndSingleDoNotCrossFfiUnresolved()
+    public void StateMachine_GeneratedRpcRequiresLiveScriptAttachment()
     {
-        Assert.Throws<InvalidOperationException>(() =>
-            global::Acacia.Engine.Generated.NetworkRegistration
-                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_OwnerNotice(1));
-
-        Assert.Throws<ArgumentException>(() =>
-            global::Acacia.Engine.Generated.NetworkRegistration
-                .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_SingleNotice(1));
+        var script = new RpcRoutingFixture();
+        Assert.Throws<InvalidOperationException>(() => script.SendOwnerNotice(1));
+        Assert.Throws<InvalidOperationException>(() => script.SendSingleNotice(1));
     }
 
     [Fact]
@@ -85,6 +81,7 @@ public sealed partial class NetworkingIntegrationTests
         Ack original = new Ack { Seq = 0xCAFEF00DU, Ok = 1 };
 
         byte[] bytes = global::Acacia.Engine.Generated.Ack_Net.Encode(in original);
+        Assert.Equal(new byte[] { 0x8D, 0xE0, 0xFB, 0xD7, 0x0C, 0x01 }, bytes);
         Ack decoded = global::Acacia.Engine.Generated.Ack_Net.Decode(bytes);
 
         Assert.Equal(original.Seq, decoded.Seq);
@@ -139,7 +136,7 @@ public sealed partial class NetworkingIntegrationTests
     public void OrdinarySession_RejectsNativeQuicWithoutAnOwnedWorld()
     {
         using NetSession session = NetSession.Create();
-        using QuicServerIdentity identity = QuicServerIdentity.FromDer(
+        using NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
             new[] { new byte[] { 1 } },
             new byte[] { 2 });
 
@@ -200,7 +197,7 @@ public sealed partial class NetworkingIntegrationTests
     public void ManagedHost_RawBackpressureMapsToStatusCode()
     {
         int port = PickFreePort();
-        using NetSession host = NetSession.Create();
+        using NetSession host = NetSession.CreateStandalone();
         host.StartHost(WebSocketServer((ushort)port));
         ReadOnlySpan<byte> payload = new byte[] { 1 };
 

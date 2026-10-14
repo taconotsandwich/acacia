@@ -138,20 +138,28 @@ public sealed partial class NetSession {
         }
     }
 
-    private void UseBackend(NetworkTransportKind transport)
+    private void UseBackend(NetworkTransportKind transport, bool authority = false)
     {
         if (transport == NetworkTransportKind.Unspecified)
             throw new ArgumentException("Network transport must be explicit.", nameof(transport));
-        if (transport == NetworkTransportKind.Quic && !_allowsNativeQuic)
+        if ((transport == NetworkTransportKind.Quic || authority) && !_allowsNativeQuic
+            && _backend is ManagedWebSocketNetBackend)
         {
             throw new InvalidOperationException(
-                "Native QUIC belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness.");
+                "Native networking belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness.");
         }
 #if ACACIA_BROWSER
         if (transport == NetworkTransportKind.Quic)
             throw new PlatformNotSupportedException($"Browser builds do not support {transport} networking.");
 #endif
-        if (_backend.Kind == transport)
+        if (_backend is NativeNetBackend native && (authority || transport == NetworkTransportKind.Quic))
+        {
+            native.Kind = transport;
+            return;
+        }
+        if (_backend.Kind == transport
+            && (!authority || _backend is not ManagedWebSocketNetBackend)
+            && (_backend is not NativeNetBackend || authority || transport == NetworkTransportKind.Quic))
             return;
 
         lock (_stateLock)
@@ -166,7 +174,10 @@ public sealed partial class NetSession {
         _backend = transport switch
         {
             NetworkTransportKind.Quic => new NativeNetBackend(),
-            NetworkTransportKind.WebSocket => new ManagedWebSocketNetBackend(),
+            NetworkTransportKind.MultipleListeners when authority => new NativeNetBackend { Kind = transport },
+            NetworkTransportKind.WebSocket => authority
+                ? new NativeNetBackend { Kind = transport }
+                : new ManagedWebSocketNetBackend(),
             _ => throw new NotSupportedException($"Network transport {transport} is not supported."),
         };
         RebindBackendRegistrations();
@@ -186,12 +197,13 @@ public sealed partial class NetSession {
                 _backend.RegisterRecv(inbox.TypeId, inbox.Channel);
         }
 
-        if (_ecsIrMessageTypeId != 0)
+        if (DrivesEcsIrBridge && _ecsIrMessageTypeId != 0)
             _backend.RegisterRecv(_ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
     }
 
     private bool DrivesEcsIrBridge =>
         _ecsIrBridge is not null
+        && _backend is not NativeNetBackend
         && IsRuntimeWorldBridgeOwner(_allowsNativeQuic, _standaloneHandle);
 
     internal static bool IsRuntimeWorldBridgeOwner(
@@ -226,9 +238,8 @@ public sealed partial class NetSession {
         }
 
         BindEcsIrTransport();
-        ulong generation = NextEcsIrGeneration();
         EcsIrBridgeRole role = _pendingEcsIrRole.Value;
-        uint status = _ecsIrBridge.SetSession(role, generation);
+        uint status = _ecsIrBridge.SetSession(role);
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_set_session");
         _ecsIrRole = role;
         _ecsIrDeactivationPending = false;
@@ -255,8 +266,7 @@ public sealed partial class NetSession {
         }
 
         _ecsIrDeactivationPending = true;
-        ulong generation = NextEcsIrGeneration();
-        uint status = _ecsIrBridge!.SetSession(EcsIrBridgeRole.Offline, generation);
+        uint status = _ecsIrBridge!.SetSession(EcsIrBridgeRole.Offline);
         if (abandonIfWorldUnavailable && status == (uint)NetError.WorldUnavailable)
         {
             NetStatus.ConsumeAndIgnoreLastError();
@@ -267,17 +277,6 @@ public sealed partial class NetSession {
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_set_session");
         _ecsIrRole = EcsIrBridgeRole.Offline;
         _ecsIrDeactivationPending = false;
-    }
-
-    private static ulong NextEcsIrGeneration()
-    {
-        long generation = Interlocked.Increment(ref _ecsIrGenerationCounter);
-        if (generation <= 0)
-        {
-            throw new InvalidOperationException(
-                "The ECS IR replication generation counter is exhausted.");
-        }
-        return (ulong)generation;
     }
 
     private void BindEcsIrTransport()
@@ -308,7 +307,8 @@ public sealed partial class NetSession {
         {
             return;
         }
-        uint status = _ecsIrBridge!.PeerConnected(peer.Raw);
+        uint status = _ecsIrBridge!.PeerConnected(
+            peer.Raw, _ecsIrRole == EcsIrBridgeRole.Client ? LocalClientId.Raw : 0);
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_peer_connected");
     }
 

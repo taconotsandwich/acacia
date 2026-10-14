@@ -35,6 +35,11 @@ public static class World
     }
 
     /// <summary>Spawn a node asset into the current world.</summary>
+    /// <remarks>
+    /// Inside a script callback the spawned node is pending until the callback's changes
+    /// apply: writes to it queue behind the spawn, reads see it unspawned, and
+    /// <see cref="Node.Id"/> and <see cref="Node.Clone"/> throw until then.
+    /// </remarks>
     public static Node Spawn(AssetRef<NodeAsset> asset, SpawnOptions options = default)
     {
         RuntimeReferenceGuards.RequireAssetId(asset.Id, nameof(asset));
@@ -43,6 +48,12 @@ public static class World
     }
 
     /// <summary>Spawn a node asset on a later engine tick and return the spawned root.</summary>
+    /// <remarks>
+    /// The spawn runs inside a script callback on that tick, so the returned node can be
+    /// pending too until the callback's changes apply: writes to it queue behind the
+    /// spawn, reads see it unspawned, and <see cref="Node.Id"/> and <see cref="Node.Clone"/>
+    /// throw until then.
+    /// </remarks>
     public static AcaciaAwaitable<Node> SpawnAsync(
         AssetRef<NodeAsset> asset,
         SpawnOptions options = default,
@@ -57,6 +68,11 @@ public static class World
     }
 
     /// <summary>Spawn a preloaded node asset into the current world.</summary>
+    /// <remarks>
+    /// Inside a script callback the spawned node is pending until the callback's changes
+    /// apply: writes to it queue behind the spawn, reads see it unspawned, and
+    /// <see cref="Node.Id"/> and <see cref="Node.Clone"/> throw until then.
+    /// </remarks>
     public static Node Spawn(NodeAsset asset, SpawnOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -64,6 +80,12 @@ public static class World
     }
 
     /// <summary>Spawn a preloaded node asset on a later engine tick and return the spawned root.</summary>
+    /// <remarks>
+    /// The spawn runs inside a script callback on that tick, so the returned node can be
+    /// pending too until the callback's changes apply: writes to it queue behind the
+    /// spawn, reads see it unspawned, and <see cref="Node.Id"/> and <see cref="Node.Clone"/>
+    /// throw until then.
+    /// </remarks>
     public static AcaciaAwaitable<Node> SpawnAsync(
         NodeAsset asset,
         SpawnOptions options = default,

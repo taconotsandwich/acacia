@@ -388,6 +388,75 @@ fn double_open_conflict_returns_conflict() {
     assert!(matches!(e, Err(NetError::Conflict)));
 }
 
+#[test]
+fn late_open_receiver_delivers_messages_without_an_ecs_inbox_resource() {
+    let fabric = LoopbackFabric::new();
+    let mut server = App::new();
+    let mut client = App::new();
+    for (app, local) in [(&mut server, addr(211)), (&mut client, addr(212))] {
+        app.add_plugin(
+            NetPlugin::new()
+                .transport(TransportChoice::Loopback {
+                    fabric: fabric.clone(),
+                    local,
+                })
+                .same_thread(),
+        );
+        app.run_once();
+    }
+    server
+        .world
+        .resource::<NetworkSession>()
+        .start_server(addr(211))
+        .unwrap();
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(211))
+        .unwrap();
+    for _ in 0..50 {
+        server.update();
+        client.update();
+    }
+    let receiver = server
+        .world
+        .resource::<NetworkSession>()
+        .open_recv::<Numbered>(ChannelKind::ReliableOrdered)
+        .unwrap();
+    assert!(matches!(
+        server
+            .world
+            .resource::<NetworkSession>()
+            .open_recv::<Numbered>(ChannelKind::ReliableOrdered),
+        Err(NetError::Conflict)
+    ));
+    let sender = client
+        .world
+        .resource::<NetworkSession>()
+        .open_sender::<Numbered>(ChannelKind::ReliableOrdered)
+        .unwrap();
+    let connection = client.world.resource::<NetworkSession>().connections()[0];
+    sender.send(connection, Numbered { n: 42 }).unwrap();
+    for _ in 0..50 {
+        server.update();
+        client.update();
+    }
+    assert!(server.world.get_resource::<NetInbox<Numbered>>().is_none());
+    let messages = receiver.drain();
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0].message.n, 42);
+    assert_eq!(messages[0].channel, ChannelKind::ReliableOrdered);
+    assert!(receiver.is_empty());
+    assert_eq!(
+        server
+            .world
+            .resource::<NetworkSession>()
+            .stats()
+            .unknown_message_ids,
+        0
+    );
+}
+
 // ---------------------------------------------------------------------------
 // W8.5 fix A5: `NetworkSession::cancel_connect` aborts an in-flight `connect()`.
 //

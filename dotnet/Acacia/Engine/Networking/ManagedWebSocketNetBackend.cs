@@ -13,7 +13,6 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
         NetworkPayloadLimits.MaxApplicationPayloadBytes;
     internal const int MaxInboxQueuedPayloadBytes = 32 * 1024 * 1024;
     internal const int MaxPeerCount = 1024;
-    internal const int MaxPendingAuthenticationCount = 128;
     internal const int MaxPendingSendCount = 256;
     internal const int MaxPendingSendBytes = NetworkPayloadLimits.MaxApplicationPayloadBytes;
     internal const int MaxGlobalPendingSendCount = 4096;
@@ -30,8 +29,6 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
     private readonly Queue<FfiNetEvent> _events = new();
     private readonly Dictionary<ClientId, Peer> _peers = new();
     private readonly Dictionary<Task, long> _backgroundTasks = new();
-    private readonly SemaphoreSlim _pendingAuthentication =
-        new(MaxPendingAuthenticationCount, MaxPendingAuthenticationCount);
     private readonly ManagedWebSocketBudget _budget = new(
         MaxGlobalPendingSendCount,
         MaxGlobalPendingSendBytes,
@@ -39,23 +36,14 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
     private CancellationTokenSource? _cts;
     private ClientWebSocket? _clientSocket;
     private Task? _clientTask;
-#if !ACACIA_BROWSER
-    private long _nextServerClientId;
-#endif
     private bool _client;
     private ulong _authoritativeClientId;
     private int _inboxMessageCount;
     private int _inboxPayloadBytes;
-    private int _reservedPeerAdmissions;
-    private int _reservedConnectedEvents;
     private ulong _droppedEventCount;
     private bool _acceptQueuedWork = true;
     private long _generation;
 
-#if !ACACIA_BROWSER
-    private System.Net.HttpListener? _listener;
-    private Task? _acceptTask;
-#endif
 
     public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
 
@@ -81,39 +69,8 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
     {
     }
 
-    public void Listen(NetworkServerOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        if (options.Transport != NetworkTransportKind.WebSocket)
-            throw new ArgumentException("WebSocket backend requires WebSocket server options.", nameof(options));
-        if (options.Port == 0)
-            throw new ArgumentException("WebSocket server port must be non-zero.", nameof(options));
-        ArgumentNullException.ThrowIfNull(options.Authenticator);
-
-#if ACACIA_BROWSER
-        throw new PlatformNotSupportedException("Browser builds cannot start a WebSocket server.");
-#else
-        if (_listener != null)
-            throw new InvalidOperationException("WebSocket server is already listening.");
-
-        string host = string.IsNullOrWhiteSpace(options.Host) ? "127.0.0.1" : options.Host.Trim();
-        ValidateCredentialTransport(options.Secure, host, options.CredentialTransportPolicy, nameof(options));
-        string path = NormalizePath(options.Path);
-        string scheme = options.Secure ? "https" : "http";
-        string prefix = $"{scheme}://{host}:{options.Port}{path}";
-        if (!prefix.EndsWith("/", StringComparison.Ordinal))
-            prefix += "/";
-
-        (long generation, CancellationToken token) = BeginRun();
-        var listener = new System.Net.HttpListener();
-        listener.Prefixes.Add(prefix);
-        listener.Start();
-        _listener = listener;
-        _acceptTask = TrackTask(
-            AcceptLoopAsync(listener, options.Authenticator, generation, token),
-            generation);
-#endif
-    }
+    public void Listen(NetworkServerOptions options) =>
+        throw new PlatformNotSupportedException("WebSocket servers use the native world-owned network session.");
 
     public ClientId Connect(NetworkClientOptions options)
     {
@@ -223,17 +180,10 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
             _inboxUsageByPeer.Clear();
             _inboxMessageCount = 0;
             _inboxPayloadBytes = 0;
-            _reservedPeerAdmissions = 0;
-            _reservedConnectedEvents = 0;
             _authoritativeClientId = 0;
             _client = false;
         }
 
-#if !ACACIA_BROWSER
-        try { _listener?.Stop(); } catch { }
-        _listener?.Close();
-        _listener = null;
-#endif
         cts?.Cancel();
         clientSocket?.Abort();
         foreach (Peer peer in peers)
@@ -283,7 +233,6 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
             retired = _backgroundTasks.Keys.ToArray();
         WaitForTasks(retired, StopTaskWaitMilliseconds);
         _clientTask = null;
-        _acceptTask = null;
         cts?.Dispose();
 #endif
     }
@@ -299,9 +248,6 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
                     && _peers.Count == 0
                     && _cts is null
                     && (_clientTask is null || _clientTask.IsCompleted)
-#if !ACACIA_BROWSER
-                    && (_acceptTask is null || _acceptTask.IsCompleted)
-#endif
                     ;
             }
         }

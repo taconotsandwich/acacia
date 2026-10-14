@@ -217,10 +217,13 @@ public sealed partial class NetworkingIntegrationTests {
         backend.QueueConnected(1);
         session.Tick();
         Assert.Equal([1UL], bridge.ConnectedPeers);
+        Assert.Equal(session.LocalClientId.Raw, bridge.LocalClientIdentity);
+        Assert.NotEqual(0UL, bridge.LocalClientIdentity);
 
         backend.QueueDisconnected(1);
         session.Tick();
         Assert.Equal(EcsIrBridgeRole.Offline, bridge.Transitions[^1].Role);
+        Assert.Equal(0UL, bridge.LocalClientIdentity);
     }
 
     [Fact]
@@ -309,7 +312,7 @@ public sealed partial class NetworkingIntegrationTests {
             previousGeneration = firstBridge.Transitions[^1].Generation;
         }
 
-        var replacementBridge = new FakeEcsIrBridge();
+        var replacementBridge = firstBridge;
         using var replacement = new NetSession(
             new EcsIrFakeBackend(),
             allowsNativeQuic: true,
@@ -317,7 +320,7 @@ public sealed partial class NetworkingIntegrationTests {
         replacement.StartServer(WebSocketServer(7778));
 
         Assert.True(
-            replacementBridge.Transitions[0].Generation > previousGeneration);
+            replacementBridge.Transitions[^1].Generation > previousGeneration);
     }
 
     [Fact]
@@ -421,7 +424,7 @@ public sealed partial class NetworkingIntegrationTests {
     public async Task ManagedWebSocketUpstreamDisconnectStopsOnlyTheClientRole()
     {
         int port = PickFreePort();
-        using NetSession server = NetSession.Create();
+        using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         bool disconnected = false;
         client.ClientDisconnected += (_, _) => disconnected = true;
@@ -456,7 +459,7 @@ public sealed partial class NetworkingIntegrationTests {
     public async Task ManagedWebSocketRemotePeerDisconnectKeepsServerRoleActive()
     {
         int port = PickFreePort();
-        using NetSession server = NetSession.Create();
+        using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         server.StartServer(WebSocketServer((ushort)port));
         client.StartClient(WebSocketClient(

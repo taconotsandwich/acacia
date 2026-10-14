@@ -243,15 +243,36 @@ id = 1
         Assert.Contains("generated more than once", diagnostic.GetMessage());
     }
 
+    [Fact]
+    public void AudioBusesGenerator_SkipsProjectsWithoutAudioApi()
+    {
+        MetadataReference[] references = PlatformReferences()
+            .Where(reference => reference.Display != typeof(AudioMixer).Assembly.Location)
+            .ToArray();
+        GeneratorRunResult result = RunAudioBusesGenerator(
+            "MyGame",
+            references,
+            new InMemoryAdditionalText("/game/settings/project/audio_mixer.toml", DefaultBusGraph));
+
+        Assert.Empty(result.GeneratedSources);
+        Assert.Empty(result.Diagnostics);
+    }
+
     private static GeneratorRunResult RunAudioBusesGenerator(
         string? rootNamespace,
+        params InMemoryAdditionalText[] additionalTexts) =>
+        RunAudioBusesGenerator(rootNamespace, PlatformReferences(), additionalTexts);
+
+    private static GeneratorRunResult RunAudioBusesGenerator(
+        string? rootNamespace,
+        MetadataReference[] references,
         params InMemoryAdditionalText[] additionalTexts)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText("namespace Test { }");
         CSharpCompilation compilation = CSharpCompilation.Create(
             "AudioBusesGeneratorTest",
             new[] { tree },
-            PlatformReferences(),
+            references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (rootNamespace != null)
@@ -263,7 +284,9 @@ id = 1
             new[] { new AudioBusesGenerator().AsSourceGenerator() },
             additionalTexts: ImmutableArray<AdditionalText>.CastUp(additionalTexts.ToImmutableArray()),
             optionsProvider: new TestAnalyzerConfigOptionsProvider(options));
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out _);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out _);
+        Assert.DoesNotContain(output.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         return Assert.Single(driver.GetRunResult().Results);
     }
 }

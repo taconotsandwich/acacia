@@ -99,7 +99,7 @@ impl NetDriver {
                     // when one is present so a Rust system observing the
                     // same type continues to work (rare in practice;
                     // useful for tests that probe both surfaces).
-                    #[cfg(feature = "ffi")]
+                    #[cfg(any(feature = "ffi", feature = "script-replication"))]
                     let raw_inbox = self
                         .shared
                         .raw_inboxes
@@ -107,14 +107,16 @@ impl NetDriver {
                         .unwrap_or_else(|e| e.into_inner())
                         .get(&frame.header.type_id)
                         .cloned();
-                    #[cfg(feature = "ffi")]
+                    #[cfg(any(feature = "ffi", feature = "script-replication"))]
                     let raw_routed = raw_inbox.is_some();
-                    #[cfg(not(feature = "ffi"))]
+                    #[cfg(not(any(feature = "ffi", feature = "script-replication")))]
                     let raw_routed = false;
-                    #[cfg(feature = "ffi")]
+                    #[cfg(any(feature = "ffi", feature = "script-replication"))]
                     if let Some(queue) = raw_inbox {
                         let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
                         let outcome = q.push(from, channel, &frame.payload);
+                        let overflowed = q.lossless && outcome.messages_dropped != 0;
+                        drop(q);
                         self.record_stats(|stats| {
                             if outcome.stored {
                                 stats.raw_messages_routed += 1;
@@ -122,6 +124,13 @@ impl NetDriver {
                             stats.raw_inbox_messages_dropped += outcome.messages_dropped;
                             stats.raw_inbox_bytes_dropped += outcome.bytes_dropped;
                         });
+                        if overflowed {
+                            self.disconnect_protocol_violation(
+                                from,
+                                "reliable protocol inbox overflow".into(),
+                            );
+                            return;
+                        }
                     }
 
                     let decoder = self

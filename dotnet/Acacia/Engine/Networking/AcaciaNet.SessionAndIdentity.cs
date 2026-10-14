@@ -25,7 +25,7 @@ namespace Acacia.Engine.Networking;
 /// native QUIC state belongs to an engine world, with isolated native peers in
 /// the explicit <see cref="NetSession.CreateStandalone()"/> harness.
 /// </summary>
-public static class Network
+public static partial class Network
 {
     /// <summary>Start a listening server using an explicit transport.</summary>
     public static void StartServer(NetworkServerOptions options) => SessionManager.Default.StartServer(options);
@@ -337,51 +337,3 @@ internal static class SessionManager
 // `NetworkIdentity` ECS component yet (that lands in W5+). For now this
 // records the bookkeeping the source generator and game code need.
 // ---------------------------------------------------------------------------
-
-/// <summary>
-/// Marks a node as network-replicated and carries its replication identity
-/// and ownership metadata. The full server/client/owner discrimination is
-/// driven by <see cref="Network"/> state at query time; the Rust-side
-/// authority component lands in W5.
-/// </summary>
-public sealed class NetworkIdentity : Component
-{
-    /// <summary>Stable id for this entity inside the replication registry.</summary>
-    public uint NetworkId { get; internal set; }
-
-    /// <summary>Which connection owns this entity. <see cref="ClientId.None"/> means "server-only".</summary>
-    public ClientId Owner { get; internal set; }
-
-    /// <summary>True when the local app is acting as the server (host included).</summary>
-    public bool IsServer => Network.IsServer;
-
-    /// <summary>True when the local app is acting as a client (host included).</summary>
-    public bool IsClient => Network.IsClient;
-
-    /// <summary>True when the local app owns this entity.</summary>
-    /// <remarks>
-    /// W8.5 fix A8: on a client this now consults
-    /// <see cref="Network.LocalClientId"/> (sourced from
-    /// `acacia_net_local_client_id`). On the server, an entity with no
-    /// owner is owned by the server itself; an entity with a client owner
-    /// returns true only when the local app is acting as that owner
-    /// (which on the server is never, since clients are remote peers).
-    /// W10 fix #10: reads <see cref="Network.LocalClientId"/> exactly once
-    /// per call (previously twice -- one for the IsValid guard and one for
-    /// the comparison). Combined with the session-side cache the hot path
-    /// is now zero FFI calls per replicated entity per tick.
-    /// </remarks>
-    public bool IsOwner
-    {
-        get
-        {
-            // Server: an entity with no owner field is server-owned.
-            if (Network.IsServer && !Owner.IsValid) return true;
-            // Client: compare owner against the FFI-reported local id,
-            // read once. The FFI returns 0 (ClientId.None) on the server,
-            // so this path only fires meaningfully on clients.
-            ClientId local = Network.LocalClientId;
-            return local.IsValid && Owner == local;
-        }
-    }
-}

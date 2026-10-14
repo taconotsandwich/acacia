@@ -27,6 +27,9 @@ impl Plugin for EcsIrReplicationPlugin {
         ensure_resource(app, ReplicationBridgeSession::new);
         ensure_resource(app, NetworkEntityMappings::new);
         ensure_resource(app, NetworkEntityRegistry::new);
+        ensure_resource(app, super::super::NetworkScriptCommands::default);
+        ensure_resource(app, crate::rpc::ScriptRpcInbox::default);
+        ensure_resource(app, crate::rpc::entity_send::ScriptRpcOutbox::default);
         ensure_resource(app, EcsIrClientReplication::default);
         ensure_resource(app, EcsIrServerReplication::new);
         ensure_resource(app, ManagedScriptStore::new);
@@ -34,14 +37,32 @@ impl Plugin for EcsIrReplicationPlugin {
         ensure_resource(app, ScriptMutationJournal::default);
         ensure_resource(app, EcsIrRuntimeState::default);
         ensure_resource(app, EcsIrReplicationStatus::default);
+        ensure_resource(app, crate::replication::NetworkClock::default);
+        ensure_resource(app, crate::replication::ScriptInputProgress::default);
+        ensure_resource(app, crate::rpc::prediction::ScriptPrediction::default);
+        ensure_resource(
+            app,
+            super::super::script_interpolation::ScriptInterpolation::default,
+        );
+        ensure_resource(app, crate::interpolation::InterpolationConfig::default);
 
         PendingScriptFields::register(&mut app.world);
         ScriptReferenceTable::register(&mut app.world);
+        app.world
+            .register_component::<crate::authority::NetworkOwner>("NetworkOwner");
 
         if app.world.get_resource::<EcsIrRuntimeInstalled>().is_some() {
             return;
         }
         app.add_resource(EcsIrRuntimeInstalled);
+        super::super::native_transport::install(app);
+        for consumer in ["net_drain", "script_network_pump", ECS_IR_APPLY_SET] {
+            app.schedule.configure_set_order(
+                Phase::EarlyUpdate,
+                acacia_scripting_core::time::SCRIPT_TIME_SET,
+                consumer,
+            );
+        }
         app.add_exclusive_system_to_set(Phase::EarlyUpdate, ECS_IR_APPLY_SET, ecs_ir_apply);
         app.add_exclusive_system_to_set(Phase::LateUpdate, ECS_IR_EMIT_SET, ecs_ir_emit);
         app.schedule
@@ -75,23 +96,40 @@ pub(super) fn ecs_ir_apply(world: &mut World) {
     let Some(mut resources) = RuntimeResources::take(world) else {
         return;
     };
-    if !synchronize_session(world, &mut resources) || !synchronize_catalog(world, &mut resources) {
+    let session_ready = synchronize_session(world, &mut resources);
+    let generation = resources.bridge.status().generation;
+    if let Some(inbox) = world.get_resource_mut::<crate::rpc::ScriptRpcInbox>() {
+        inbox.synchronize(generation, &resources.bridge.peers());
+    }
+    if let Some(outbox) = world.get_resource_mut::<crate::rpc::entity_send::ScriptRpcOutbox>() {
+        outbox.synchronize(generation);
+    }
+    if !session_ready || !synchronize_catalog(world, &mut resources) {
         refresh_status(&mut resources);
         resources.restore(world);
         return;
     }
     reconcile_peers(world, &mut resources);
+    super::clock::synchronize(world, &resources);
     process_inbound(world, &mut resources);
     offer_schema_to_servers(&mut resources);
     refresh_status(&mut resources);
     resources.restore(world);
+    crate::rpc::dispatch::dispatch_script_rpcs(world);
+    crate::rpc::prediction::run(world);
+    super::super::script_interpolation::run(world);
 }
 
 pub(super) fn ecs_ir_emit(world: &mut World) {
+    crate::rpc::prediction::run(world);
     let Some(mut resources) = RuntimeResources::take(world) else {
         return;
     };
     emit_server_snapshots(world, &mut resources);
+    super::emit::flush_pending_replies(world, &mut resources);
+    super::readiness::advance_readiness(world, &mut resources);
+    super::clock::poll(world, &resources);
     refresh_status(&mut resources);
     resources.restore(world);
+    crate::rpc::entity_send::flush_script_rpcs(world);
 }

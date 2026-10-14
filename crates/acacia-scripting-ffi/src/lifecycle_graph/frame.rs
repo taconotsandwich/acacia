@@ -65,6 +65,7 @@ pub(crate) struct ManagedLifecycleFrame {
     callback: Option<ManagedScriptDispatchPacketFn>,
     storage_epoch: AtomicU64,
     delta_seconds: f32,
+    time: TimeResource,
     entries: HashMap<(ManagedLifecycleStage, ScriptTypeId), Arc<[DispatchPhaseEntry]>>,
     started: Vec<DispatchAttachmentKey>,
     cancelled: AtomicBool,
@@ -81,6 +82,10 @@ impl ManagedLifecycleFrame {
 
     pub(crate) fn set_storage_epoch(&self, storage_epoch: u64) {
         self.storage_epoch.store(storage_epoch, Ordering::Release);
+    }
+
+    pub(crate) fn time(&self) -> TimeResource {
+        self.time
     }
 
     pub(crate) fn delta_seconds(&self) -> f32 {
@@ -123,6 +128,7 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
     frame.entries.clear();
     frame.started.clear();
     frame.cancelled.store(false, Ordering::Release);
+    frame.time = *world.resource::<TimeResource>();
     frame.delta_seconds = match phase {
         Phase::Update | Phase::LateUpdate => world.resource::<TimeResource>().delta_time,
         Phase::FixedUpdate => world.resource::<TimeResource>().fixed_delta_time,

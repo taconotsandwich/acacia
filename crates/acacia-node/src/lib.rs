@@ -42,6 +42,8 @@ mod reference_persistence;
 pub mod registry;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod save;
+#[cfg(feature = "script-spawn")]
+pub mod script_spawn;
 
 pub use acacia_derive::NodeComponent;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
@@ -57,7 +59,7 @@ pub use file::{
     NodeSettings, SerializedReferenceEntry, SerializedReferenceTable, COMPONENT_ENABLED_FIELD,
     COMPONENT_METADATA_TABLE, MAX_SERIALIZED_REFERENCE_ID, NODE_FILE_FORMAT,
 };
-pub use instance::{NodeAsset, NodeAssetLoader};
+pub use instance::{NodeAsset, NodeAssetLoader, NodeInstanceSource};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use lazy::{LazyNodeFile, NodeSkeleton};
 #[cfg(feature = "managed-scripting")]
@@ -69,8 +71,8 @@ pub use load::{
 };
 pub use load::{
     instantiate_node_file, instantiate_node_file_with_sources, node_file_root_dimension,
-    require_node_format, validate_node_file, NodeInstantiationResult, NodeLoadResult,
-    NodeRootPlacement,
+    require_node_format, validate_node_file, NodeInstantiationOptions, NodeInstantiationResult,
+    NodeLoadResult, NodeRootPlacement,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use merge::{three_way_merge, MergeResult};
@@ -100,13 +102,14 @@ pub use plugin::load_node_async;
 pub use plugin::register_node_console_commands;
 pub use plugin::{
     collect_node_asset_references, collect_resolvable_node_asset_references, create_node,
-    ensure_node_runtime, is_node_entity, load_node_file_into_world,
+    ensure_node_runtime, initialize_node, is_node_entity, load_node_file_into_world,
     load_node_file_into_world_with_sources, loaded_node_id_for_root, mark_node_entities,
     mark_node_entity, mark_node_subtree, node_dimension, register_node_runtime_components,
     register_render_layers_node_descriptor, register_tags_descriptor,
     remove_loaded_node_owner_subtree, unload_node, validate_dimension_edge_kinds,
-    InvalidDimensionEdgeKinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeAssetReference,
-    NodeDimension, NodeMarker, NodePlugin,
+    validate_node_initialization, InvalidDimensionEdgeKinds, LoadedNode, LoadedNodeOwner,
+    LoadedNodeRegistry, NodeAssetReference, NodeDimension, NodeInitializationError, NodeMarker,
+    NodePlugin,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use plugin::{load_node_into_world, save_world_node};

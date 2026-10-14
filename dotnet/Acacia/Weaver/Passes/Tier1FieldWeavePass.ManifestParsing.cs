@@ -137,6 +137,7 @@ public sealed partial class Tier1FieldWeavePass
                     "typeTag",
                     "replicated",
                     "predict",
+                    "interpolate",
                     "hasInitializer",
                     "defaultValue",
                     "referenceContract");
@@ -163,7 +164,8 @@ public sealed partial class Tier1FieldWeavePass
                     fieldElement, "align", $"ECS fixed field '{fullName}.{name}'");
                 bool replicated = fieldElement.GetProperty("replicated").GetBoolean();
                 bool predict = fieldElement.GetProperty("predict").GetBoolean();
-                ValidateReplicationPolicy(fullName, name, isReferenceType, replicated, predict);
+                bool interpolate = fieldElement.GetProperty("interpolate").GetBoolean();
+                ValidateReplicationPolicy(fullName, name, isReferenceType, replicated, predict, interpolate, typeTag);
                 ManifestReferenceContract? referenceContract = ParseReferenceContract(
                     fieldElement.GetProperty("referenceContract"),
                     typeTag == SerializedReferenceRidTypeTag,
@@ -193,6 +195,7 @@ public sealed partial class Tier1FieldWeavePass
                     typeTag,
                     replicated,
                     predict,
+                    interpolate,
                     fieldElement.GetProperty("hasInitializer").GetBoolean(),
                     defaultValue,
                     referenceContract));
@@ -213,6 +216,7 @@ public sealed partial class Tier1FieldWeavePass
                     "keyTag",
                     "replicated",
                     "predict",
+                    "interpolate",
                     "hasInitializer",
                     "defaultValue",
                     "referenceContract",
@@ -223,7 +227,8 @@ public sealed partial class Tier1FieldWeavePass
                     ?? throw new WeaverException($"ECS dynamic field in {fullName} is missing name.");
                 bool replicated = fieldElement.GetProperty("replicated").GetBoolean();
                 bool predict = fieldElement.GetProperty("predict").GetBoolean();
-                ValidateReplicationPolicy(fullName, name, isReferenceType, replicated, predict);
+                bool interpolate = fieldElement.GetProperty("interpolate").GetBoolean();
+                ValidateReplicationPolicy(fullName, name, isReferenceType, replicated, predict, interpolate, null);
                 IReadOnlyList<string> memberPath = ReadMemberPath(
                     fieldElement, fullName, "dynamic field");
                 ValidateManifestMemberName(fullName, "dynamic field", name, memberPath);
@@ -240,6 +245,7 @@ public sealed partial class Tier1FieldWeavePass
                         fieldElement, "keyTag", $"ECS dynamic field '{fullName}.{name}'"),
                     replicated,
                     predict,
+                    interpolate,
                     fieldElement.GetProperty("hasInitializer").GetBoolean(),
                     fieldElement.GetProperty("defaultValue").Clone(),
                     ReadAggregateLayout(

@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 
 use acacia_core::Resource;
-use acacia_ecs::World;
+use acacia_ecs::{ChangeReader, World};
 use acacia_scripting_core::ScriptMutationBatch;
 
 use crate::core::net::ConnectionId;
@@ -13,6 +13,8 @@ use super::super::bridge::{
 use super::super::entity::{NetworkEntityRegistry, MAX_ACTIVE_NETWORK_ENTITIES};
 use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{PeerBaseline, SnapshotMaterializationCache};
+#[cfg(feature = "native-script-replication")]
+use super::current::collect_native_dirty_scripts;
 use super::current::{collect_current_scripts, collect_dirty_scripts};
 use super::emission::emit_peer;
 use super::errors::EcsIrServerError;
@@ -42,6 +44,7 @@ pub struct EcsIrServerReplication {
     pub(super) ready_peer_cursor: Option<ConnectionId>,
     pub(super) reference_identities: ServerReferenceIdentities,
     pub(super) membership: ServerMembershipCache,
+    native_changes: ChangeReader,
     #[cfg(test)]
     pub(super) last_emit_work: ServerEmitWork,
 }
@@ -157,6 +160,7 @@ impl EcsIrServerReplication {
             .instance();
         let ready_peers = self.prepare_context(catalog, ready_peers, bridge, registry_instance)?;
         let current = collect_current_scripts(world, catalog)?;
+        super::super::input_progress::synchronize_server(world, bridge);
         let membership_revision = self.membership.reconcile(&current, &mut work)?;
         self.reference_identities.reconcile(world, &current);
         if ready_peers.is_empty() {
@@ -164,7 +168,38 @@ impl EcsIrServerReplication {
             return Ok(EcsIrServerEmission::reconciled_empty());
         }
 
-        let dirty = collect_dirty_scripts(mutations, catalog, &current)?;
+        let mut dirty = collect_dirty_scripts(mutations, catalog, &current)?;
+        if let Some(inputs) = world.get_resource::<super::super::ScriptInputProgress>() {
+            dirty.extend(
+                inputs
+                    .server
+                    .keys()
+                    .filter(|key| current.scripts.contains_key(key))
+                    .copied(),
+            );
+        }
+        for baseline in self.peers.values() {
+            dirty.extend(
+                baseline
+                    .script_fingerprints
+                    .iter()
+                    .filter_map(|(key, fingerprint)| {
+                        (fingerprint.input_ack.is_some()
+                            && current.scripts.contains_key(key)
+                            && world
+                                .get_resource::<super::super::ScriptInputProgress>()
+                                .is_none_or(|inputs| !inputs.server.contains_key(key)))
+                        .then_some(*key)
+                    }),
+            );
+        }
+        let native_read = world.change_read(&self.native_changes);
+        #[cfg(feature = "native-script-replication")]
+        let dirty = {
+            let mut dirty = dirty;
+            collect_native_dirty_scripts(world, native_read, &current, &mut dirty);
+            dirty
+        };
         let mut snapshot_cache = SnapshotMaterializationCache::new();
         let mut retained_chunks = 0usize;
         let mut retained_bytes = 0usize;
@@ -184,6 +219,10 @@ impl EcsIrServerReplication {
                 && baseline.initialized
                 && dirty.is_empty()
                 && !mutations.full_resync_required
+                && baseline
+                    .known_entities
+                    .iter()
+                    .all(|id| baseline.owners.get(id) == current.owners.get(id))
             {
                 work.fast_path_peers += 1;
                 self.peers.insert(peer, baseline);
@@ -289,6 +328,10 @@ impl EcsIrServerReplication {
         work.snapshot_materializations = snapshot_cache.materializations;
         self.record_emit_work(work);
 
+        if blocked_peers.is_empty() && global_backpressure.is_none() {
+            self.native_changes.commit(native_read);
+        }
+
         Ok(EcsIrServerEmission {
             ready_peers,
             retained_chunks,
@@ -347,6 +390,7 @@ impl EcsIrServerReplication {
         self.ready_peer_cursor = None;
         self.reference_identities.clear();
         self.membership.clear();
+        self.native_changes = ChangeReader::from_start();
     }
 
     pub fn peer_count(&self) -> usize {
@@ -357,6 +401,22 @@ impl EcsIrServerReplication {
         self.peers
             .get(&peer)
             .and_then(|baseline| baseline.last_retained_sequence)
+    }
+
+    pub fn initial_state_emitted(&self, peer: ConnectionId) -> bool {
+        self.peers
+            .get(&peer)
+            .is_some_and(|baseline| baseline.initialized)
+    }
+
+    pub(crate) fn peer_knows_entity(
+        &self,
+        peer: ConnectionId,
+        entity: super::super::NetworkEntityId,
+    ) -> bool {
+        self.peers
+            .get(&peer)
+            .is_some_and(|baseline| baseline.known_entities.contains(&entity))
     }
 
     fn prepare_context(

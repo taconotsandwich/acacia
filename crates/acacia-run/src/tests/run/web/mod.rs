@@ -38,6 +38,7 @@ fn reports_browser_asset_content_types() {
 fn serves_get_and_head_requests() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(temp.path().join("index.html"), "player").unwrap();
+    fs::write(temp.path().join("worker.js"), "self.onmessage = () => {};").unwrap();
     let root = temp.path().canonicalize().unwrap();
 
     let get = request_once(&root, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
@@ -48,6 +49,14 @@ fn serves_get_and_head_requests() {
     assert!(head.starts_with("HTTP/1.1 200 OK\r\n"));
     assert!(head.ends_with("\r\n\r\n"));
     assert!(!head.ends_with("player"));
+
+    let worker = request_once(&root, "GET /worker.js HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    assert!(worker.starts_with("HTTP/1.1 200 OK\r\n"));
+    for response in [&get, &head, &worker] {
+        assert!(response.contains("\r\nCross-Origin-Opener-Policy: same-origin\r\n"));
+        assert!(response.contains("\r\nCross-Origin-Embedder-Policy: require-corp\r\n"));
+        assert!(response.contains("\r\nCross-Origin-Resource-Policy: same-origin\r\n"));
+    }
 }
 
 #[test]

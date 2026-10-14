@@ -149,7 +149,7 @@ fn open_factory_client(factory: &mut EndpointFactory, peer: SocketAddr) -> QuicT
         .expect("open client endpoint")
     {
         ActiveTransport::Quic(transport) => transport,
-        ActiveTransport::Loopback(_) | ActiveTransport::FaultyLoopback(_) => {
+        _ => {
             panic!("expected QUIC transport")
         }
     }

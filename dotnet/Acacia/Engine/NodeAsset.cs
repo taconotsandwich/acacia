@@ -60,6 +60,11 @@ public sealed class NodeAsset : Asset, IDisposable
             "node asset load progress");
 
     /// <summary>Spawn this loaded asset into the current world.</summary>
+    /// <remarks>
+    /// Inside a script callback the spawned node is pending until the callback's changes
+    /// apply: writes to it queue behind the spawn, reads see it unspawned, and
+    /// <see cref="Node.Id"/> and <see cref="Node.Clone"/> throw until then.
+    /// </remarks>
     public Node Spawn(SpawnOptions options = default)
     {
         EnsureNotDisposed();
@@ -67,12 +72,16 @@ public sealed class NodeAsset : Asset, IDisposable
         options.ValidatePlacementForRoot(rootDimension, nameof(options));
         options.Parent?.EnsureAlive();
 
-        var node = SpawnLoadedAsset();
-        World.ApplySpawnOptions(node, options);
-        return node;
+        return SpawnLoadedAsset(options);
     }
 
     /// <summary>Spawn this loaded asset on a later engine tick and return the spawned root.</summary>
+    /// <remarks>
+    /// The spawn runs inside a script callback on that tick, so the returned node can be
+    /// pending too until the callback's changes apply: writes to it queue behind the
+    /// spawn, reads see it unspawned, and <see cref="Node.Id"/> and <see cref="Node.Clone"/>
+    /// throw until then.
+    /// </remarks>
     public AcaciaAwaitable<Node> SpawnAsync(
         SpawnOptions options = default,
         CancellationToken ct = default)
@@ -85,7 +94,10 @@ public sealed class NodeAsset : Asset, IDisposable
         return new AcaciaAwaitable<Node>(continuation);
     }
 
-    /// <summary>Release the loaded asset handle. Existing spawned nodes remain alive.</summary>
+    /// <summary>
+    /// Release the loaded asset handle. Existing spawned nodes remain alive, and a spawn
+    /// still pending in the current script callback still applies.
+    /// </summary>
     public void Dispose()
     {
         if (_disposed)
@@ -98,9 +110,29 @@ public sealed class NodeAsset : Asset, IDisposable
         _disposed = true;
     }
 
-    private Node SpawnLoadedAsset()
+    private Node SpawnLoadedAsset(SpawnOptions options)
     {
-        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(NodePose3D.Identity), 0);
+        var nativeOptions = new FfiNodeSpawnOptions
+        {
+            Parent = options.Parent?.Inner ?? default,
+            KeepWorldPose = options.KeepWorldPose ? (byte)1 : (byte)0,
+        };
+        if (options.Pose2D is { } pose2D)
+        {
+            nativeOptions.Placement = 1;
+            nativeOptions.Pose2d = new FfiTransform2D
+            {
+                Position = new Vec2 { X = pose2D.Position.X, Y = pose2D.Position.Y },
+                Rotation = pose2D.Rotation * (MathF.PI / 180f),
+                Scale = new Vec2 { X = pose2D.Scale.X, Y = pose2D.Scale.Y },
+            };
+        }
+        else if (options.Pose3D is { } pose3D)
+        {
+            nativeOptions.Placement = 2;
+            nativeOptions.Pose3d = ToFfiTransform(pose3D);
+        }
+        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, nativeOptions);
         if (entity.Bits == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Node asset spawn failed."));
         return Node.FromEntity(entity);

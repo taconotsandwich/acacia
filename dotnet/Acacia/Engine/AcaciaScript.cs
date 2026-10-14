@@ -53,6 +53,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         }
     }
 
+    internal ulong AttachmentIdentity => _attachmentIdentity;
+
     protected virtual ulong WovenScriptLayoutId => 0;
 
     internal ulong ScriptLayoutId

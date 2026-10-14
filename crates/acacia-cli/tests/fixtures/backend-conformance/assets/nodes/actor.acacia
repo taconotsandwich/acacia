@@ -1,0 +1,19 @@
+[node_file]
+id = "a4a749af-0837-477e-989b-78b637e621dc"
+name = "Conformance Actor"
+format_version = 1
+
+[[node]]
+id = "a4a749af-0837-477e-989b-78b637e621dc"
+name = "Actor"
+dimension = "general"
+
+[node.scripts."BackendConformance.ConformanceActor"]
+Health = 120
+Position = 0.0
+
+[[node]]
+id = "7d2ab690-df8b-473b-b727-b9ec8f65b7a3"
+parent = "a4a749af-0837-477e-989b-78b637e621dc"
+name = "Equipment"
+dimension = "general"

@@ -25,6 +25,7 @@ public sealed partial class ShippedMetadataTests
                 ["valueTag"] = 0,
                 ["replicated"] = true,
                 ["predict"] = true,
+                ["interpolate"] = false,
                 ["hasInitializer"] = false,
                 ["defaultValue"] = null,
                 ["memberPath"] = new JsonArray("Values"),

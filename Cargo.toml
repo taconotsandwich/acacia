@@ -205,6 +205,8 @@ base64 = "=0.23.1"
 lz4_flex = "=0.14.0"
 zstd = { version = "=0.13.3", default-features = false }
 tokio = { version = "=1.53.1", default-features = false }
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+tokio-rustls = { version = "=0.26.4", default-features = false, features = ["ring"] }
 flume = "=0.12.0"
 wgpu = { version = "=29.0.4", default-features = false, features = ["wgsl"] }
 pollster = "=1.0.1"

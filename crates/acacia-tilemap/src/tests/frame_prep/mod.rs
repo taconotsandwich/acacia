@@ -83,11 +83,13 @@ fn prepared_cache_key_ignores_subtile_viewport_jitter() {
             atlas: atlas_asset,
             atlas_size_px: [64.0f32.to_bits(), 64.0f32.to_bits()],
             tile_count: tileset.tiles.len() as u32,
+            animation_step: 0,
         },
         TilemapGeometryTableKey {
             tileset: tileset_asset,
             tile_world_size: [1.0f32.to_bits(), 1.0f32.to_bits()],
             tile_count: tileset.tiles.len() as u32,
+            animation_step: 0,
         },
     );
     let second_key = tilemap_prepared_cache_key(
@@ -103,11 +105,13 @@ fn prepared_cache_key_ignores_subtile_viewport_jitter() {
             atlas: atlas_asset,
             atlas_size_px: [64.0f32.to_bits(), 64.0f32.to_bits()],
             tile_count: tileset.tiles.len() as u32,
+            animation_step: 0,
         },
         TilemapGeometryTableKey {
             tileset: tileset_asset,
             tile_world_size: [1.0f32.to_bits(), 1.0f32.to_bits()],
             tile_count: tileset.tiles.len() as u32,
+            animation_step: 0,
         },
     );
 

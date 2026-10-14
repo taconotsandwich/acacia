@@ -10,11 +10,14 @@
 use acacia_ecs::resource::Resource;
 
 /// Engine time state accessible via FFI.
+#[derive(Clone, Copy)]
 pub struct TimeResource {
     pub elapsed: f64,
     pub delta_time: f32,
     pub fixed_delta_time: f32,
     pub frame_count: u64,
+    pub fixed_tick_count: u64,
+    pub fixed_elapsed: f64,
     pub scale: f32,
 }
 
@@ -25,6 +28,8 @@ impl Default for TimeResource {
             delta_time: 0.0,
             fixed_delta_time: acacia_ecs::DEFAULT_FIXED_DELTA_SECS,
             frame_count: 0,
+            fixed_tick_count: 0,
+            fixed_elapsed: 0.0,
             scale: 1.0,
         }
     }
@@ -32,12 +37,26 @@ impl Default for TimeResource {
 
 impl Resource for TimeResource {}
 
+#[cfg(feature = "managed")]
+mod snapshot;
+#[cfg(feature = "managed")]
+pub(crate) use snapshot::script_time_snapshot;
+#[cfg(feature = "managed")]
+pub use snapshot::with_script_time_snapshot;
+
+pub const SCRIPT_TIME_SET: &str = "acacia_script_time";
+
+pub const SCRIPT_FIXED_TIME_SET: &str = "acacia_script_fixed_time";
+
 #[cfg(feature = "host-time")]
 mod driver {
     use acacia_app::app::App;
     use acacia_ecs::{FixedTimestep, Phase, ScheduleNodeKey, World};
 
-    use super::TimeResource;
+    use super::{TimeResource, SCRIPT_FIXED_TIME_SET, SCRIPT_TIME_SET};
+    use crate::schedule_sets::{
+        NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+    };
 
     /// The [`ScheduleNodeKey`] namespace for the script clock. Disjoint from the
     /// managed lifecycle namespaces and the native Rust-script ones.
@@ -51,6 +70,10 @@ mod driver {
     /// the clock exactly once per frame.
     pub const fn script_time_key() -> ScheduleNodeKey {
         ScheduleNodeKey::new(SCRIPT_TIME_NAMESPACE, 0)
+    }
+
+    pub const fn script_fixed_time_key() -> ScheduleNodeKey {
+        ScheduleNodeKey::new(SCRIPT_TIME_NAMESPACE, 1)
     }
 
     /// Install the script clock: the [`TimeResource`] every host hands its
@@ -68,9 +91,43 @@ mod driver {
         app.schedule.upsert_exclusive_system(
             Phase::EarlyUpdate,
             script_time_key(),
-            "",
+            SCRIPT_TIME_SET,
             mirror_engine_time,
         );
+        app.schedule.upsert_exclusive_system(
+            Phase::FixedUpdate,
+            script_fixed_time_key(),
+            SCRIPT_FIXED_TIME_SET,
+            advance_fixed_time,
+        );
+        for set in [
+            NATIVE_SCRIPTS_FIXED_UPDATE_SET,
+            NATIVE_SCRIPTS_DECLARED_FIXED_SET,
+        ] {
+            app.schedule
+                .configure_set_order(Phase::FixedUpdate, SCRIPT_FIXED_TIME_SET, set);
+        }
+    }
+
+    fn advance_fixed_time(world: &mut World) {
+        let fixed = world
+            .get_resource::<FixedTimestep>()
+            .map(|fixed| (fixed.fixed_delta_secs, fixed.tick_count));
+        let delta = fixed
+            .map(|(delta, _)| delta)
+            .unwrap_or_else(|| world.resource::<TimeResource>().fixed_delta_time);
+        assert!(
+            delta.is_finite() && delta > 0.0,
+            "fixed timestep must be finite and positive"
+        );
+        let time = world.resource_mut::<TimeResource>();
+        time.fixed_delta_time = delta;
+        time.fixed_tick_count = fixed.map(|(_, tick)| tick).unwrap_or_else(|| {
+            time.fixed_tick_count
+                .checked_add(1)
+                .expect("fixed simulation tick exhausted")
+        });
+        time.fixed_elapsed += f64::from(delta);
     }
 
     /// Copy the engine's frame time into the script clock.
@@ -102,7 +159,7 @@ mod driver {
 }
 
 #[cfg(feature = "host-time")]
-pub use driver::{install_script_time, script_time_key};
+pub use driver::{install_script_time, script_fixed_time_key, script_time_key};
 
 #[cfg(test)]
 #[path = "tests/time/mod.rs"]

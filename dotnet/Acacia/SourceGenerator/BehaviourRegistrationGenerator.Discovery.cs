@@ -108,7 +108,7 @@ namespace Acacia.SourceGenerator
 
                     if (field.IsStatic || field.IsConst)
                     {
-                        if (TryGetReplicationPolicy(field, out _))
+                        if (TryGetReplicationPolicy(field, out _, out _))
                         {
                             violations.Add(new ReplicatedFieldViolation(
                                 field.Name,
@@ -119,7 +119,7 @@ namespace Acacia.SourceGenerator
                     }
                     if (!seenNames.Add(field.Name))
                         continue;
-                    if (!TryGetReplicationPolicy(field, out bool predict))
+                    if (!TryGetReplicationPolicy(field, out bool predict, out bool interpolate))
                         continue;
 
                     Location location = field.Locations.FirstOrDefault() ?? Location.None;
@@ -153,18 +153,26 @@ namespace Acacia.SourceGenerator
                         continue;
                     }
 
+                    if (interpolate && (matchingDynamic.Length != 0 || matchingFixed.Any(
+                        candidate => GetEcsFixedFieldManifest(candidate.TypeName).TypeTag is not (0 or 3 or >= 8 and <= 11))))
+                    {
+                        violations.Add(new ReplicatedFieldViolation(
+                            field.Name, "interpolation requires fixed float, vector, or quaternion fields", location));
+                        continue;
+                    }
                     foreach (FixedNativeFieldInfo candidate in matchingFixed)
-                        candidate.SetReplicationPolicy(predict);
+                        candidate.SetReplicationPolicy(predict, interpolate);
                     foreach (SerializableFieldInfo candidate in matchingDynamic)
-                        candidate.SetReplicationPolicy(predict);
+                        candidate.SetReplicationPolicy(predict, interpolate);
                 }
             }
             return violations;
         }
 
-        private static bool TryGetReplicationPolicy(IFieldSymbol field, out bool predict)
+        private static bool TryGetReplicationPolicy(IFieldSymbol field, out bool predict, out bool interpolate)
         {
             predict = false;
+            interpolate = false;
             foreach (AttributeData attribute in field.GetAttributes())
             {
                 INamedTypeSymbol? attributeType = attribute.AttributeClass;
@@ -173,11 +181,14 @@ namespace Acacia.SourceGenerator
                     attributeType.ContainingNamespace?.ToDisplayString() != "Acacia.Engine" ||
                     attributeType.ContainingAssembly?.Name != "Acacia.Engine")
                     continue;
-                if (attribute.ConstructorArguments.Length == 1 &&
+                if (attribute.ConstructorArguments.Length >= 1 &&
                     attribute.ConstructorArguments[0].Value is bool constructorPredict)
                 {
                     predict = constructorPredict;
                 }
+                if (attribute.ConstructorArguments.Length >= 2 &&
+                    attribute.ConstructorArguments[1].Value is bool constructorInterpolate)
+                    interpolate = constructorInterpolate;
                 foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
                 {
                     if (string.Equals(argument.Key, "Predict", StringComparison.Ordinal) &&
@@ -185,6 +196,9 @@ namespace Acacia.SourceGenerator
                     {
                         predict = namedPredict;
                     }
+                    if (string.Equals(argument.Key, "Interpolate", StringComparison.Ordinal) &&
+                        argument.Value.Value is bool namedInterpolate)
+                        interpolate = namedInterpolate;
                 }
                 return true;
             }

@@ -50,6 +50,8 @@ pub enum RpcTarget {
     Others,
     /// Send to one specific connection.
     Single(ConnectionId),
+    /// Send to this entity's interest subscribers.
+    Observers,
 }
 
 /// Reason a `send_rpc` could not deliver.
@@ -68,6 +70,8 @@ pub enum RpcDispatchError {
     /// owner resolution (`Owner` / `Others`).
     #[error("RpcTarget::Owner/Others requires the 'authority' feature")]
     AuthorityFeatureDisabled,
+    #[error("RPC observer routing requires an installed interest tracker")]
+    InterestUnavailable,
 }
 
 /// Resolve an `RpcTarget` to the set of `ConnectionId`s that should receive
@@ -83,6 +87,24 @@ pub fn resolve_targets(
     target: RpcTarget,
 ) -> Result<Vec<ConnectionId>, RpcDispatchError> {
     match target {
+        RpcTarget::Observers => {
+            #[cfg(feature = "interest")]
+            {
+                let entity = entity.ok_or(RpcDispatchError::InterestUnavailable)?;
+                let tracker = world
+                    .get_resource::<crate::interest::InterestTracker>()
+                    .ok_or(RpcDispatchError::InterestUnavailable)?;
+                Ok(net
+                    .connections()
+                    .into_iter()
+                    .filter(|peer| tracker.client_set(*peer).any(|visible| visible == entity))
+                    .collect())
+            }
+            #[cfg(not(feature = "interest"))]
+            {
+                Err(RpcDispatchError::InterestUnavailable)
+            }
+        }
         RpcTarget::All => Ok(net.connections()),
         RpcTarget::Single(conn) => Ok(vec![conn]),
         RpcTarget::Owner => {

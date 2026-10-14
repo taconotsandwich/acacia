@@ -1,0 +1,81 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using Acacia.Engine.Networking;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed partial class NetworkingIntegrationTests
+{
+    [Fact]
+    public async Task NativeListeners_QuicAndWebSocketShareIdentityAndMessageRouting()
+    {
+        ushort port = (ushort)PickFreePort();
+        using var identity = QuicLocalDevelopmentIdentity.Generate();
+        using var server = new NativeNetworkHarness();
+        using var nativeClient = new NativeNetworkHarness();
+        using var browserClient = NetSession.Create();
+        var authenticated = new ConcurrentQueue<bool>();
+        var nativeReplies = new ConcurrentQueue<uint>();
+        var browserReplies = new ConcurrentQueue<uint>();
+        server.Invoke(session =>
+        {
+            session.ClientConnected += peer => authenticated.Enqueue(
+                session.TryGetAuthenticatedIdentity(peer, out var principal) && principal is not null);
+            return true;
+        });
+        server.OnMessage<Ping>((peer, message) =>
+            server.Send(new Pong { Seq = message.Seq }, peer, ChannelKind.ReliableOrdered));
+        nativeClient.OnMessage<Pong>((_, message) => nativeReplies.Enqueue(message.Seq));
+        browserClient.OnMessage<Pong>((_, message) => browserReplies.Enqueue(message.Seq));
+        server.StartServer(NetworkServerOptions.Listen(NewAuthenticator(),
+            NetworkListener.Quic(port, identity.ServerIdentity, "127.0.0.1"),
+            NetworkListener.WebSocket(port)));
+        nativeClient.StartClient(NetworkClientOptions.Quic(
+            NetworkEndpoint.Quic("127.0.0.1", port), identity.ClientTrust, NewCredentials()));
+        browserClient.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", port)));
+        for (int i = 0; i < 400 && (server.Connections.Count != 2
+            || browserClient.Connections.Count != 1 || nativeClient.Connections.Count != 1); i++)
+        {
+            NetPump.Tick();
+            await Task.Delay(5);
+        }
+        Assert.Equal(2, server.Connections.Count);
+        Assert.Equal(new[] { true, true }, authenticated.ToArray());
+        Assert.NotEqual(nativeClient.LocalClientId, browserClient.LocalClientId);
+        Assert.Contains(nativeClient.LocalClientId, server.Connections);
+        Assert.Contains(browserClient.LocalClientId, server.Connections);
+        nativeClient.Send(new Ping { Seq = 11 }, SendTarget.Server);
+        browserClient.Send(new Ping { Seq = 22 }, SendTarget.Server);
+        for (int i = 0; i < 400 && (nativeReplies.IsEmpty || browserReplies.IsEmpty); i++)
+        {
+            NetPump.Tick();
+            await Task.Delay(5);
+        }
+        Assert.Equal(new uint[] { 11 }, nativeReplies.ToArray());
+        Assert.Equal(new uint[] { 22 }, browserReplies.ToArray());
+        Assert.Equal(2ul, server.Invoke(session => session.Stats.ConnectionsOpened));
+        server.Stop();
+        using var tcp = new TcpListener(IPAddress.Loopback, port);
+        tcp.Start();
+        using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
+        Assert.Empty(server.Connections);
+    }
+
+    [Fact]
+    public void NativeListeners_FailedSecondBindRollsBackFirstAndAllowsRestart()
+    {
+        ushort first = (ushort)PickFreePort();
+        using var occupied = new TcpListener(IPAddress.Loopback, 0);
+        occupied.Start();
+        ushort second = (ushort)((IPEndPoint)occupied.LocalEndpoint).Port;
+        using var server = new NativeNetworkHarness();
+        Assert.Throws<NetException>(() => server.StartServer(NetworkServerOptions.Listen(NewAuthenticator(),
+            NetworkListener.WebSocket(first), NetworkListener.WebSocket(second))));
+        Assert.False(server.IsServer);
+        using (var released = new TcpListener(IPAddress.Loopback, first)) released.Start();
+        server.StartServer(NetworkServerOptions.WebSocket(first, NewAuthenticator()));
+        Assert.True(server.IsServer);
+    }
+}

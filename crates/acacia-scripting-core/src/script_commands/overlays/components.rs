@@ -63,6 +63,7 @@ pub fn overlay_record_sprite_renderer_add(entity: Entity, sprite: AssetId) {
             present: Some(true),
             sprite: Some(sprite),
             color: Some([1.0; 4]),
+            fill: Some([0.0; 4]),
             flip_x: Some(false),
             flip_y: Some(false),
             visible: Some(true),
@@ -92,6 +93,13 @@ pub fn overlay_record_sprite_renderer_sprite(entity: Entity, sprite: AssetId) {
 pub fn overlay_record_sprite_renderer_color(entity: Entity, color: [f32; 4]) {
     SPRITE_RENDERER_OVERLAY.with(|o| {
         o.borrow_mut().entry(entity).or_default().color = Some(color);
+    });
+}
+
+#[cfg(feature = "dimension-2d")]
+pub fn overlay_record_sprite_renderer_fill(entity: Entity, fill: [f32; 4]) {
+    SPRITE_RENDERER_OVERLAY.with(|o| {
+        o.borrow_mut().entry(entity).or_default().fill = Some(fill);
     });
 }
 

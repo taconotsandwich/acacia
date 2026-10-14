@@ -148,3 +148,17 @@ fields = [
     { name = "b", type = "f32" },
     { name = "a", type = "f32" },
 ]
+
+
+[[types]]
+name = "NodeSpawnOptions"
+kind = "struct"
+csharp_name = "FfiNodeSpawnOptions"
+generate_ffi = true
+fields = [
+    { name = "parent", type = "Entity" },
+    { name = "placement", type = "u8" },
+    { name = "keep_world_pose", type = "u8" },
+    { name = "pose_2d", type = "Transform2D" },
+    { name = "pose_3d", type = "Transform3D" },
+]

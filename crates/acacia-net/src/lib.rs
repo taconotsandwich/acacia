@@ -107,9 +107,10 @@ pub use crate::core::auth::{
 pub use crate::core::channel::ChannelKind;
 pub use crate::core::error::{DisconnectReason, NetError};
 pub use crate::core::join_ticket::{
-    JoinTicketAuthenticator, JoinTicketConfigError, JoinTicketIdentity, JoinTicketSigningKey,
-    JoinTicketValidationError, JoinTicketValidationOptions, MAX_JOIN_TICKET_AUDIENCE_BYTES,
-    MAX_JOIN_TICKET_BYTES, MAX_JOIN_TICKET_CLAIMS_BYTES, MAX_JOIN_TICKET_REPLAY_CAPACITY,
+    IssuedJoinTicket, JoinTicketAuthenticator, JoinTicketConfigError, JoinTicketIdentity,
+    JoinTicketIssueError, JoinTicketIssuer, JoinTicketSigningKey, JoinTicketValidationError,
+    JoinTicketValidationOptions, MAX_JOIN_TICKET_AUDIENCE_BYTES, MAX_JOIN_TICKET_BYTES,
+    MAX_JOIN_TICKET_CLAIMS_BYTES, MAX_JOIN_TICKET_REPLAY_CAPACITY,
 };
 pub use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
@@ -119,6 +120,8 @@ pub use crate::core::net::{
 };
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub use crate::core::transport::listeners::{ServerListener, ServerListeners};
 #[cfg(feature = "quic")]
 pub use crate::core::transport::quic::{
     QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
@@ -149,6 +152,8 @@ pub use acacia_net_derive::NetMessage;
 pub use acacia_net_derive::Replicated;
 
 // RPC derives + surface, gated on the `rpc` feature.
+#[cfg(feature = "native-script-replication")]
+pub use acacia_net_derive::network_methods;
 #[cfg(feature = "rpc")]
 pub use acacia_net_derive::{ClientRpc, ServerRpc};
 
@@ -174,7 +179,7 @@ pub use crate::interpolation::{
 #[cfg(feature = "replication")]
 pub use crate::replication::{AppliedMessage, ReplicationApplied};
 
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub use crate::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
 
 #[cfg(feature = "prediction")]
@@ -190,3 +195,7 @@ pub use crate::prediction::{
     emit_prediction_input_ack, LatestProcessedInput, PredictionInputAck,
     PredictionReplicationBridge, ServerPredictionAckPlugin,
 };
+
+#[cfg(all(test, feature = "script-replication"))]
+#[path = "tests/node_assets.rs"]
+mod test_node_assets;

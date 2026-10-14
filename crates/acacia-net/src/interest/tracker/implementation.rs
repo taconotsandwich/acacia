@@ -12,6 +12,9 @@ impl InterestTracker {
             client_revisions: HashMap::new(),
             next_client_revision: 1,
             view_origins: HashMap::new(),
+            client_radii: HashMap::new(),
+            subscriptions: HashMap::new(),
+            bridge_generation: None,
             spawn_queue: Vec::new(),
             despawn_queue: Vec::new(),
         }
@@ -30,6 +33,12 @@ impl InterestTracker {
     /// (which causes despawn messages to be enqueued for clients that had it).
     pub fn untrack_entity(&mut self, entity: Entity) {
         self.grid.remove(entity);
+        self.rules.entity_rules.remove(&entity);
+        self.rules.entity_owner.remove(&entity);
+        self.rules.entity_team.remove(&entity);
+        for subscriptions in self.subscriptions.values_mut() {
+            subscriptions.remove(&entity);
+        }
     }
 
     /// Update the world position of `entity`.
@@ -58,6 +67,11 @@ impl InterestTracker {
         self.client_sets.remove(&conn);
         self.client_revisions.remove(&conn);
         self.view_origins.remove(&conn);
+        self.client_radii.remove(&conn);
+        self.subscriptions.remove(&conn);
+        self.rules.conn_team.remove(&conn);
+        self.spawn_queue.retain(|message| message.conn != conn);
+        self.despawn_queue.retain(|message| message.conn != conn);
     }
 
     /// Set the view origin for `conn`. This is the position from which the
@@ -104,7 +118,6 @@ impl InterestTracker {
     /// This is called once per tick by the `net_interest` system.
     pub fn plan_update(&self) -> InterestUpdatePlan {
         let conns: Vec<ConnectionId> = self.client_sets.keys().copied().collect();
-        let radius = self.config.interest_radius;
 
         let mut new_sets: HashMap<ConnectionId, HashSet<Entity>> = HashMap::new();
         let mut pending_custom: Vec<PendingCustom> = Vec::new();
@@ -116,7 +129,18 @@ impl InterestTracker {
             };
 
             // Spatial candidates: all entities within the interest radius.
-            let candidates: HashSet<Entity> = self.grid.query_radius(origin, radius).collect();
+            let radius = self
+                .client_radii
+                .get(&conn)
+                .copied()
+                .unwrap_or(Some(self.config.interest_radius));
+            let mut candidates: HashSet<Entity> = radius
+                .into_iter()
+                .flat_map(|radius| self.grid.query_radius(origin, radius))
+                .collect();
+            if let Some(subscriptions) = self.subscriptions.get(&conn) {
+                candidates.extend(subscriptions.iter().copied());
+            }
 
             let new_set = new_sets.entry(conn).or_default();
 

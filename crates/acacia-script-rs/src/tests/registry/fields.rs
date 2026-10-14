@@ -8,18 +8,21 @@ fn field_metadata_round_trips_through_the_registry() {
     // defaults.
     static FIELDS: [FieldMeta; 3] = [
         FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: "speed",
             asset_type: None,
             kind: FieldKind::F32,
             list: false,
         },
         FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
             list: false,
         },
         FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: "waypoints",
             asset_type: None,
             kind: FieldKind::Vec3,
@@ -65,6 +68,7 @@ fn field_metadata_is_absent_when_a_script_has_no_fields() {
 #[test]
 fn empty_field_name_is_rejected() {
     static FIELDS: [FieldMeta; 1] = [FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "",
         asset_type: None,
         kind: FieldKind::Bool,
@@ -85,6 +89,7 @@ fn empty_field_name_is_rejected() {
 #[test]
 fn reserved_metadata_field_name_is_rejected() {
     static FIELDS: [FieldMeta; 1] = [FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "__acacia",
         asset_type: None,
         kind: FieldKind::Bool,
@@ -106,12 +111,14 @@ fn reserved_metadata_field_name_is_rejected() {
 fn duplicate_field_names_are_rejected() {
     static FIELDS: [FieldMeta; 2] = [
         FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
             list: false,
         },
         FieldMeta {
+            replication: acacia_scripting_core::ReplicationPolicy::NONE,
             name: "target",
             asset_type: None,
             kind: FieldKind::NodeRef,
@@ -203,12 +210,14 @@ fn execution_order_rides_registration() {
 
 static DEFAULTED_FIELDS: [FieldMeta; 2] = [
     FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "speed",
         asset_type: None,
         kind: FieldKind::F32,
         list: false,
     },
     FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
         name: "tags",
         asset_type: None,
         kind: FieldKind::String,
@@ -305,6 +314,7 @@ fn a_default_of_the_wrong_kind_is_rejected() {
 }
 
 static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
+    replication: acacia_scripting_core::ReplicationPolicy::NONE,
     name: "target",
     asset_type: None,
     kind: FieldKind::NodeRef,

@@ -1171,6 +1171,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_world_unregister_tiled();
         #[cfg(feature = "acacia-networking")]
+        fn acacia_net_acknowledge_input();
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_disconnect_complete();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_disconnect_lease();
@@ -1191,9 +1193,33 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_set_session();
         #[cfg(feature = "acacia-networking")]
+        fn acacia_net_entity_find();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_entity_identity();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_entity_set_owner();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_input_ack();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_interest_subscribe();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_interest_track();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_interest_untrack();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_interest_view();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_peer_disconnect();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_peer_ready();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_script_rpc_send();
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_stats();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_status();
+        #[cfg(feature = "acacia-networking")]
+        fn acacia_net_time();
         fn acacia_node_asset_instantiate();
         fn acacia_node_asset_load_ref();
         fn acacia_node_asset_root_dimension();
@@ -1359,6 +1385,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_get_color();
         #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_render2d_sprite_renderer_get_fill();
+        #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_get_flip_x();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_get_flip_y();
@@ -1372,6 +1400,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render2d_sprite_renderer_remove();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_set_color();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_render2d_sprite_renderer_set_fill();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_render2d_sprite_renderer_set_flip_x();
         #[cfg(feature = "acacia-rendering2d")]
@@ -1499,6 +1529,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_get_enabled();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
+        fn acacia_script_register_network_contract();
+        fn acacia_script_register_rpc();
         fn acacia_script_register_type();
         fn acacia_script_registration_begin();
         fn acacia_script_registration_commit();
@@ -1679,6 +1711,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_time_get_delta_time();
         fn acacia_time_get_elapsed();
         fn acacia_time_get_fixed_delta_time();
+        fn acacia_time_get_fixed_elapsed();
         fn acacia_time_get_fixed_tick_count();
         fn acacia_time_get_frame_count();
         fn acacia_time_get_scale();
@@ -3038,6 +3071,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_world_unregister_tiled as *const () as usize);
     #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_acknowledge_input as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_disconnect_complete as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_disconnect_lease as *const () as usize);
@@ -3058,9 +3093,33 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_set_session as *const () as usize);
     #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_entity_find as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_entity_identity as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_entity_set_owner as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_input_ack as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_interest_subscribe as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_interest_track as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_interest_untrack as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_interest_view as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_peer_disconnect as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_peer_ready as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_script_rpc_send as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_stats as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_status as *const () as usize);
+    #[cfg(feature = "acacia-networking")]
+    black_box(acacia_net_time as *const () as usize);
     black_box(acacia_node_asset_instantiate as *const () as usize);
     black_box(acacia_node_asset_load_ref as *const () as usize);
     black_box(acacia_node_asset_root_dimension as *const () as usize);
@@ -3226,6 +3285,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_get_color as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_render2d_sprite_renderer_get_fill as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_get_flip_x as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_get_flip_y as *const () as usize);
@@ -3239,6 +3300,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render2d_sprite_renderer_remove as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_set_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_render2d_sprite_renderer_set_fill as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_render2d_sprite_renderer_set_flip_x as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
@@ -3366,6 +3429,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_get_enabled as *const () as usize);
     black_box(acacia_script_overlay_begin as *const () as usize);
     black_box(acacia_script_overlay_end as *const () as usize);
+    black_box(acacia_script_register_network_contract as *const () as usize);
+    black_box(acacia_script_register_rpc as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_registration_begin as *const () as usize);
     black_box(acacia_script_registration_commit as *const () as usize);
@@ -3546,6 +3611,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_time_get_delta_time as *const () as usize);
     black_box(acacia_time_get_elapsed as *const () as usize);
     black_box(acacia_time_get_fixed_delta_time as *const () as usize);
+    black_box(acacia_time_get_fixed_elapsed as *const () as usize);
     black_box(acacia_time_get_fixed_tick_count as *const () as usize);
     black_box(acacia_time_get_frame_count as *const () as usize);
     black_box(acacia_time_get_scale as *const () as usize);

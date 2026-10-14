@@ -37,11 +37,11 @@ impl PendingCommands {
 impl Drop for PendingCommands {
     fn drop(&mut self) {
         for command in self.commands.drain(..) {
-            if let CoreCommand::CloneRecursiveInto { root, .. } = command {
+            for &entity in command.reserved_entities() {
                 // SAFETY: `apply_core_commands` keeps the world exclusively
                 // borrowed while this queue is live.
                 unsafe {
-                    (*self.world).release_reserved_entity(root);
+                    (*self.world).release_reserved_entity(entity);
                 }
             }
         }
@@ -108,6 +108,12 @@ pub fn apply_core_commands(
     let mut first_error = StatusCode::Ok;
     while let Some(cmd) = commands.pop_front() {
         match cmd {
+            CoreCommand::World(command) => {
+                let status = command.apply(world);
+                if first_error == StatusCode::Ok {
+                    first_error = status;
+                }
+            }
             #[cfg(feature = "managed")]
             CoreCommand::Despawn(entity) => {
                 // Managed script teardown fires via the World despawn observer,
@@ -123,14 +129,12 @@ pub fn apply_core_commands(
                     world.despawn_recursive(entity);
                 }
             }
-            CoreCommand::DespawnDelayed { entity, delay_secs } => {
-                // Mirror the ECS `DespawnDelayedCommand`: only a still-alive
-                // entity gets a timer (an earlier command in this same drain may
-                // have despawned it). The caller captured the subtree at call
-                // time and enqueued one command per node.
-                if world.is_alive(entity) {
-                    world.push_delayed_destroy(entity, delay_secs);
-                }
+            CoreCommand::DespawnRecursiveDelayed { entity, delay_secs } => {
+                // The subtree is collected here, when the command applies, so
+                // children that earlier commands in this drain attached (a
+                // queued spawn's hierarchy, a reparent) get timers too. An
+                // entity an earlier command despawned gets none.
+                world.push_delayed_destroy_recursive(entity, delay_secs);
             }
             CoreCommand::SetParent { child, parent } => {
                 if world.validate_parent_assignment(child, parent).is_ok()

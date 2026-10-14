@@ -7,7 +7,7 @@ using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Networking;
 
-internal sealed class NativeNetBackend : INetBackend
+internal sealed partial class NativeNetBackend : INetBackend
 {
     private readonly INativeNetBackendLifecycle _lifecycle;
     private bool _active;
@@ -24,7 +24,7 @@ internal sealed class NativeNetBackend : INetBackend
         _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
     }
 
-    public NetworkTransportKind Kind => NetworkTransportKind.Quic;
+    public NetworkTransportKind Kind { get; internal set; } = NetworkTransportKind.Quic;
     public ulong DroppedEventCount => 0;
 
     public void Tick()
@@ -41,55 +41,6 @@ internal sealed class NativeNetBackend : INetBackend
     {
         StartAuthority(options, hostMode: true);
         _active = true;
-    }
-
-    private void StartAuthority(NetworkServerOptions options, bool hostMode)
-    {
-        ValidateServerOptions(options, NetworkTransportKind.Quic);
-        QuicServerIdentity identity = options.QuicIdentity
-            ?? throw new ArgumentException("QUIC server identity is required.", nameof(options));
-        string host = string.IsNullOrWhiteSpace(options.Host) ? "[::]" : options.Host.Trim();
-        string addr = QuicEndpointResolver.ResolveOne(host, options.Port).ToString();
-        byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(addr, nameof(options));
-        using QuicServerCredentialSnapshot credentials = identity.CreateCredentialSnapshot();
-        RuntimeGCHandle handle = RuntimeGCHandle.Alloc(options.Authenticator);
-        try
-        {
-            unsafe
-            {
-                ulong validatorLease = 0;
-                delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int, byte> validator = &ValidateJoinTicket;
-                uint status = credentials.StartAuthority(
-                    utf8,
-                    hostMode,
-                    (IntPtr)validator,
-                    RuntimeGCHandle.ToIntPtr(handle),
-                    &validatorLease);
-                NetStatus.ThrowIfError(
-                    status,
-                    hostMode
-                        ? "acacia_net_quic_host_authenticated_v1"
-                        : "acacia_net_quic_listen_authenticated_v1");
-                if (validatorLease == 0)
-                {
-                    // A successful v1 start must publish a lease. Retain the
-                    // GCHandle if a corrupt native library violates that
-                    // contract; freeing it could turn a retained callback
-                    // into a use-after-free.
-                    handle = default;
-                    throw new BadImageFormatException(
-                        "Authenticated network ABI v1 returned a zero validator lease after a successful start.");
-                }
-                _validatorLease = validatorLease;
-            }
-            _authenticatorHandle = handle;
-            handle = default;
-        }
-        finally
-        {
-            if (handle.IsAllocated)
-                handle.Free();
-        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -611,8 +562,6 @@ internal sealed class NativeNetBackend : INetBackend
         ArgumentNullException.ThrowIfNull(options);
         if (options.Transport != transport)
             throw new ArgumentException($"Server options must use {transport}.", nameof(options));
-        if (options.Port == 0)
-            throw new ArgumentException("Server port must be non-zero.", nameof(options));
         ArgumentNullException.ThrowIfNull(options.Authenticator);
     }
 }

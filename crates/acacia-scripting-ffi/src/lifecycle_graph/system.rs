@@ -9,6 +9,7 @@ use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_lifecycle::ManagedLifecycleDescriptor;
 use acacia_scripting_core::managed_phase_dispatch::ManagedPhasePacket;
 use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::time::with_script_time_snapshot;
 
 use super::frame::{ManagedLifecycleFrame, ManagedLifecycleStage};
 
@@ -71,13 +72,15 @@ impl System for ManagedDeclaredSystem {
         }
         let dispatch = catch_unwind(AssertUnwindSafe(|| {
             world_ptr::with_world_access_blocked(|| {
-                self.packet.dispatch(
-                    callback,
-                    frame.storage_epoch(),
-                    self.stage.dispatch_phase(),
-                    frame.delta_seconds(),
-                    entries,
-                )
+                with_script_time_snapshot(frame.time(), || {
+                    self.packet.dispatch(
+                        callback,
+                        frame.storage_epoch(),
+                        self.stage.dispatch_phase(),
+                        frame.delta_seconds(),
+                        entries,
+                    )
+                })
             })
             .expect("declared lifecycle phase could not block direct world access")
         }));

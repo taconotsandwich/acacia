@@ -5,7 +5,7 @@ fn emit(world: &World) {
     notify(
         WorldAccess::from_shared(world),
         "game::Failure",
-        Callback::FixedUpdate,
+        crate::Callback::FixedUpdate.trait_name(),
         Entity::new(7, 2),
     );
 }
@@ -24,7 +24,7 @@ fn optional_observers_restore_previous_scopes_and_carry_dispatch_context() {
         &mut world,
         Arc::new(move |fault| {
             assert_eq!(fault.script_name, "game::Failure");
-            assert_eq!(fault.callback, Callback::FixedUpdate);
+            assert_eq!(fault.callback, crate::Callback::FixedUpdate.trait_name());
             assert_eq!(fault.entity, Entity::new(7, 2));
             assert_eq!(fault.frame, Some(42));
             assert_eq!(fault.elapsed_secs, Some(1.25));

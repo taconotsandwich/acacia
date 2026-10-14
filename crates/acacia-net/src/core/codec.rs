@@ -45,6 +45,8 @@ pub const MAX_FRAME_BYTES: usize = MAX_TRANSPORT_FRAME_BYTES;
 pub const MAX_FRAME_PAYLOAD_BYTES: usize = MAX_APPLICATION_PAYLOAD_BYTES;
 
 const CONTROL_ASSIGN_CLIENT_ID: u8 = 1;
+#[cfg(feature = "websocket")]
+const CONTROL_AUTHENTICATE: u8 = 2;
 const CONTROL_ASSIGN_CLIENT_ID_PAYLOAD_LEN: usize = 1 + std::mem::size_of::<u64>();
 
 /// Runtime-owned control records carried inside the same reliable framing as
@@ -72,6 +74,26 @@ pub(crate) fn encode_assign_client_id(client_id: u64) -> Bytes {
     frame.put_u8(CONTROL_ASSIGN_CLIENT_ID);
     frame.put_u64(client_id);
     frame.freeze()
+}
+
+#[cfg(feature = "websocket")]
+pub(crate) fn decode_authentication_frame(
+    mut bytes: Bytes,
+) -> Result<zeroize::Zeroizing<Vec<u8>>, NetError> {
+    let frame = try_decode_frame(&mut bytes)?
+        .ok_or_else(|| NetError::Codec("incomplete authentication frame".into()))?;
+    if !bytes.is_empty()
+        || frame.header.flags != FLAG_INTERNAL_CONTROL
+        || frame.header.channel != ChannelKind::ReliableOrdered
+        || frame.header.type_id.raw() != 0
+        || frame.payload.first() != Some(&CONTROL_AUTHENTICATE)
+        || !(crate::core::join_ticket::MIN_JOIN_TICKET_BYTES
+            ..=crate::core::join_ticket::MAX_JOIN_TICKET_BYTES)
+            .contains(&frame.payload.len().saturating_sub(1))
+    {
+        return Err(NetError::Codec("invalid authentication frame".into()));
+    }
+    Ok(zeroize::Zeroizing::new(frame.payload[1..].to_vec()))
 }
 
 /// Decode an internal control record, returning `Ok(None)` for ordinary user

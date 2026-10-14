@@ -136,35 +136,11 @@ fn ensure_node_asset_server(world: &mut World) {
 fn ensure_node_asset_server(_world: &mut World) {}
 
 pub fn create_node(world: &mut World, dimension: NodeDimension) -> Entity {
-    register_node_runtime_components(world);
+    super::validate_node_initialization(world, None, dimension)
+        .expect("node dimension must be enabled in this runtime");
     let entity = world.spawn();
-    world.add_component(entity, NodeMarker);
-    world.add_component(entity, dimension);
-    // The dimension marker is authoritative; transform components follow from it.
-    // General nodes carry no transform of any kind, by construction and forever.
-    match dimension {
-        NodeDimension::General => {}
-        NodeDimension::D2 => {
-            #[cfg(feature = "dimension-2d")]
-            {
-                world.add_component(entity, LocalTransform2D::identity());
-                world.add_component(entity, GlobalTransform2D::identity());
-            }
-            #[cfg(not(feature = "dimension-2d"))]
-            panic!("2D nodes require the dimension-2d engine slice");
-        }
-        NodeDimension::D3 => {
-            #[cfg(feature = "dimension-3d")]
-            {
-                world.add_component(entity, LocalTransform3D::identity());
-                world.add_component(entity, GlobalTransform3D::identity());
-            }
-            #[cfg(not(feature = "dimension-3d"))]
-            panic!("3D nodes require the dimension-3d engine slice");
-        }
-    }
-    world.add_component(entity, RenderLayers::default());
-    world.add_component(entity, Tags::default());
+    super::initialize_node(world, entity, dimension)
+        .expect("a newly spawned entity has no conflicting node state");
     entity
 }
 
@@ -227,9 +203,16 @@ pub fn node_dimension(world: &World, entity: Entity) -> Option<NodeDimension> {
     if !world.is_alive(entity) {
         return None;
     }
-    world
-        .get_component::<NodeDimension>(entity)
-        .map(|dimension| *dimension)
+    if let Some(dimension) = world.get_component::<NodeDimension>(entity) {
+        return Some(*dimension);
+    }
+    #[cfg(feature = "scripting")]
+    if let Some(dimension) =
+        acacia_scripting_core::script_commands::pending_node_dimension(world, entity)
+    {
+        return NodeDimension::from_u8(dimension);
+    }
+    None
 }
 
 /// Whether a direct parent/child edge between two node kinds satisfies the

@@ -55,6 +55,7 @@ fn drain_asked() -> Vec<Asked> {
 /// every call and answers from constants, touching no table at all.
 fn sink_seam() -> AssetSeam {
     AssetSeam {
+        spawn_node: |_, _, _| Err(acacia_scripting_core::StatusCode::NotReady),
         load_key: |_, key| {
             record(Asked::LoadKey(key.to_string()));
             Ok(7)

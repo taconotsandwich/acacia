@@ -43,11 +43,11 @@ pub(super) fn validate_reference_fields<'a>(
                     actual: record.storage(),
                 });
             }
-            if schema.predict() != record.predict() {
+            if schema.policy().predict != record.policy().predict {
                 return Err(ScriptReferenceCompositionError::FieldPolicyMismatch {
                     field_id: record.field_id(),
-                    expected_predict: schema.predict(),
-                    actual_predict: record.predict(),
+                    expected_predict: schema.policy().predict,
+                    actual_predict: record.policy().predict,
                 });
             }
             if let Some(expected) = schema.fixed_size() {
@@ -122,7 +122,7 @@ pub(super) fn remap_fields_to_detached(
             Ok(ScriptFieldRecord::try_new(
                 field.record.field_id().get(),
                 field.record.storage(),
-                field.record.predict(),
+                field.record.policy(),
                 bytes,
             )?)
         })

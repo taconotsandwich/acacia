@@ -221,8 +221,10 @@ pub(crate) fn boot_project(
     }
     // Node assets spawned at runtime carry the same PendingScriptFields the
     // boot pass above drains; drain again at end of frame so their authored
-    // scripts attach. PostRender runs after every script dispatch phase, so a
-    // spawn from any lifecycle callback is picked up the same frame.
+    // scripts attach. The pass ends every frame, rendered or not: at
+    // PostRender, or through `end_unrendered_frame` when the frame does not
+    // render. Either way it follows every script dispatch phase the frame
+    // ran, so a spawn from any lifecycle callback is picked up the same frame.
     #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
     install_pending_script_attach_pass(app);
 }

@@ -90,6 +90,15 @@ pub(in crate::registry) fn build_entry(
         name.as_str(),
     )?;
 
+    if fields.iter().any(|field| field.replication.replicated) && record.field_access.is_none() {
+        return Err(RegistryError::MalformedManifest {
+            reason: alloc::format!(
+                "script `{}` declares replicated fields without generated field access",
+                name.as_str()
+            ),
+        });
+    }
+
     let layout_claims = read_layout_claims(
         record,
         name.as_str(),
@@ -103,6 +112,21 @@ pub(in crate::registry) fn build_entry(
     )?;
 
     let type_id = name.type_id();
+    let mut method_ids = alloc::collections::BTreeSet::new();
+    if record.network_type_id == 0
+        || record.rpc_methods.len() > 4096
+        || record.rpc_methods.is_empty() != record.invoke_rpc.is_none()
+        || record.rpc_methods.iter().any(|method| {
+            !method.is_valid() || method.script_type != type_id.0 || !method_ids.insert(method.id)
+        })
+    {
+        return Err(RegistryError::MalformedManifest {
+            reason: alloc::format!(
+                "script '{}' has invalid RPC metadata or no dispatch thunk",
+                name.as_str()
+            ),
+        });
+    }
     Ok(ScriptTypeEntry {
         name,
         type_id,
@@ -115,12 +139,16 @@ pub(in crate::registry) fn build_entry(
         register_column: record.register_column,
         deserialize: record.deserialize,
         callbacks,
+        network_type_id: record.network_type_id,
+        rpc_methods: record.rpc_methods.to_vec(),
+        invoke_rpc: record.invoke_rpc,
         component_reads,
         component_writes,
         resource_reads,
         resource_writes,
         event_reads,
         fields,
+        field_access: record.field_access,
         layout_claims,
         component_type_id: None,
         resolved_access: None,

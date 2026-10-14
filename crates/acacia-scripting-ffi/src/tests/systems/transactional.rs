@@ -225,3 +225,53 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
     discard_script_commands();
     clear_world_ptr();
 }
+
+#[test]
+fn nested_dispatch_effects_follow_the_outer_transaction() {
+    use acacia_scripting_core::script_commands::DeferredWorldScope;
+
+    clear_world_ptr();
+    discard_script_commands();
+    for commit in [false, true] {
+        let mut world = World::new();
+        let target = world.spawn();
+        #[cfg(feature = "acacia-rendering3d")]
+        let base = world.spawn();
+        #[cfg(feature = "acacia-rendering3d")]
+        let overlay = world.spawn();
+        let mut outer = DeferredWorldScope::enter(&mut world);
+        assert!(run_script_dispatch_scope(outer.world(), |world| {
+            script_commands::push_command(script_commands::CoreCommand::Despawn(target));
+            #[cfg(feature = "acacia-rendering3d")]
+            crate::domain_commands::push_domain_command(
+                crate::domain_commands::Render3dCommand::AddCameraOverlay {
+                    entity: base,
+                    overlay,
+                },
+            );
+            assert!(world.is_alive(target));
+        }));
+        assert!(outer.world().is_alive(target));
+        assert!(crate::domain_commands::take_domain_commands().is_empty());
+        if commit {
+            outer.commit();
+        } else {
+            drop(outer);
+        }
+        script_commands::flush_core_commands(&mut world);
+        crate::domain_commands::flush_domain_commands(&mut world);
+        assert_eq!(world.is_alive(target), !commit);
+        #[cfg(feature = "acacia-rendering3d")]
+        {
+            let overlays = world
+                .get_resource::<acacia_render3d::CameraOverlayStack>()
+                .map(|stack| stack.overlays(base).to_vec());
+            if commit {
+                assert_eq!(overlays, Some(vec![overlay]));
+            } else {
+                assert!(overlays.is_none_or(|entries| entries.is_empty()));
+            }
+        }
+    }
+    clear_world_ptr();
+}

@@ -123,6 +123,10 @@ if [[ "$(uname -s)" != Linux || "$(uname -m)" != x86_64 ]]; then
 fi
 
 printf 'building release server bundle for %s\n' "$project_name"
+build_target_dir="${CARGO_TARGET_DIR:-$workspace_root/target}"
+if [[ "$build_target_dir" != /* ]]; then
+    build_target_dir="$workspace_root/$build_target_dir"
+fi
 if (
     cd -- "$workspace_root" || exit 1
     # `acacia build` prepares imports in a worker process it resolves only as a
@@ -130,11 +134,11 @@ if (
     # the workspace target directory and the CLI is then run from there. An
     # inherited CARGO_BUILD_TARGET would add a triple component to those paths
     # and the CLI would not find its worker.
-    env -u CARGO_BUILD_TARGET cargo build -q --locked -p acacia-cli \
+    env -u CARGO_BUILD_TARGET cargo build -q --locked --target-dir "$build_target_dir" -p acacia-cli \
         --features build --bin acacia || exit 1
-    env -u CARGO_BUILD_TARGET cargo build -q --locked -p acacia-import \
+    env -u CARGO_BUILD_TARGET cargo build -q --locked --target-dir "$build_target_dir" -p acacia-import \
         --features import-worker --bin acacia-import-worker || exit 1
-    ./target/debug/acacia build \
+    env -u CARGO_BUILD_TARGET "$build_target_dir/debug/acacia" build \
         --project "$project_dir" \
         --server \
         --target linux \
@@ -168,6 +172,14 @@ else
     payload_class=pure-rust
 fi
 pass payload-class "$payload_class"
+runtime_stage=rust-runtime
+if [[ "$payload_class" == managed ]]; then
+    runtime_stage=coreclr-runtime
+fi
+if ! revision="$(git -C "$workspace_root" rev-parse HEAD)"; then
+    fail revision "cannot identify the engine revision"
+    finish
+fi
 
 # Podman qualifies an unregistried local tag with a `localhost/` prefix while
 # docker leaves it bare, and containerd inside a Kind node resolves a bare name
@@ -181,14 +193,21 @@ if (
     "$container_engine" build \
         --platform linux/amd64 \
         -f containers/server/Containerfile \
-        --build-arg "ACACIA_SERVER_BINARY=${project_name}Server" \
-        --build-arg "ACACIA_PAYLOAD_CLASS=$payload_class" \
+        --target server \
+        --build-arg "ACACIA_BUNDLE_BINARY=${project_name}Server" \
+        --build-arg "ACACIA_RUNTIME_IMAGE=${ACACIA_RUNTIME_IMAGE:-$runtime_stage}" \
+        --build-arg "ACACIA_REVISION=$revision" \
         -t "$image_tag" \
         "$bundle_dir"
 ); then
     pass image-build "$image_tag"
 else
     fail image-build "container image build failed: $image_tag"
+    finish
+fi
+actual_payload_class="$("$container_engine" image inspect --format '{{index .Config.Labels "acacia.payload-class"}}' "$image_tag")"
+if [[ "$actual_payload_class" != "$payload_class" ]]; then
+    fail payload-class "runtime base requires $actual_payload_class but the bundle requires $payload_class"
     finish
 fi
 

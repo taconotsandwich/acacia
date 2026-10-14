@@ -239,6 +239,7 @@ pub fn to_stored_tileset(
                     .iter()
                     .map(|(k, v)| (k.clone(), v.clone()))
                     .collect(),
+                animation: Vec::new(),
             }
         })
         .collect();

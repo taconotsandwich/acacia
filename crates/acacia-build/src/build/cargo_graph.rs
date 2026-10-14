@@ -267,6 +267,14 @@ fn validate_release_graph(
     if host_kind.is_no_std() {
         validate_no_std_graph(graph, target)?;
     }
+    let managed_loader = graph
+        .packages
+        .get("acacia-runtime")
+        .is_some_and(|features| features.contains("scripting"))
+        && graph
+            .packages
+            .get("acacia-script-cs")
+            .is_some_and(|features| features.contains("dotnet"));
 
     for (package_name, features) in &graph.packages {
         if let Some(reason) = forbidden_release_package(package_name) {
@@ -276,7 +284,7 @@ fn validate_release_graph(
             let forbidden = feature == "authoring"
                 || feature == "hot-reload"
                 || feature.starts_with("editor-")
-                || (package_name == "acacia-dylib" && feature == "loader")
+                || (package_name == "acacia-dylib" && feature == "loader" && !managed_loader)
                 || (matches!(package_name.as_str(), "acacia-app" | "acacia-runtime")
                     && feature == "native-plugin-dylib");
             if forbidden {

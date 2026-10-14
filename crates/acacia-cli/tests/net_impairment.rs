@@ -47,10 +47,7 @@ const RESULT_MARKER: &str = "ACACIA_NET_IMPAIRMENT_RESULT ";
 fn net_impairment() {
     netns::preflight();
     let workspace = workspace_root();
-    let staged = tempfile::Builder::new()
-        .prefix("acacia-net-impairment-")
-        .tempdir()
-        .expect("create net impairment staging directory");
+    let staged = support::staging_directory("net-impairment");
     let project = staged.path().join("project");
     copy_dir_recursive(&fixture_root("backend-conformance"), &project);
 

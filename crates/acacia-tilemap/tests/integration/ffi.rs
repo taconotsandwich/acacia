@@ -18,8 +18,8 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_world_commands,
-    take_world_commands,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+    take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use acacia_tilemap::ffi::{
@@ -42,7 +42,7 @@ fn setup_world() -> World {
 fn reset_dispatch_state() {
     exit_deferred();
     end_script_overlay();
-    let _ = take_world_commands();
+    let _ = take_commands();
 }
 
 fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset> {
@@ -69,6 +69,7 @@ fn solid_def() -> TileDef {
         anchor: None,
         collision: Some(TileCollision::Full),
         properties: Default::default(),
+        animation: Vec::new(),
     }
 }
 
@@ -591,7 +592,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     );
 
     exit_deferred();
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
 
     let live = world
         .get_component::<Tilemap2D>(e)

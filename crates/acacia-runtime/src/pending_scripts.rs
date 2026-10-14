@@ -29,8 +29,9 @@ pub(crate) struct ManagedScriptAttachReport {
 
 /// Instantiate and attach managed scripts authored in node data, consuming the
 /// `PendingScriptFields` the node loader stamped on spawned entities. Called
-/// once at boot after `load_startup_node`, and again every frame at
-/// `Phase::PostRender` so node assets spawned at runtime (`World.Spawn` from a
+/// once at boot after `load_startup_node`, and again at the end of every frame
+/// (`Phase::PostRender`, or `Schedule::end_unrendered_frame` in a frame that
+/// does not render) so node assets spawned at runtime (`World.Spawn` from a
 /// script) get their authored scripts too. Each load batch completes Awake and
 /// Enable waves before Start enters the recurring script graph.
 #[cfg(test)]

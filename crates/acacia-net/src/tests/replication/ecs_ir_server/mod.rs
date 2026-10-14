@@ -67,7 +67,7 @@ fn field_entry() -> FieldBlobEntry {
         blob_alignment: 4,
         fields: vec![FieldEntry {
             type_tag: DYNAMIC_TAG_I32,
-            replication: ReplicationPolicy::replicated(false),
+            replication: ReplicationPolicy::replicated(false, false),
             ecs_offset: 0,
             name: "Health".to_owned(),
         }],
@@ -345,3 +345,5 @@ fn set_entity_health(fixture: &mut Fixture, entity: Entity, health: i32) {
 mod dependencies;
 mod runtime;
 mod snapshots;
+
+mod nodes;

@@ -76,10 +76,10 @@ public sealed partial class NetworkingIntegrationTests
         SessionManager.ResetDefault(null);
         Assert.Equal(ClientId.None, Network.LocalClientId);
 
-        var nid = new NetworkIdentity { Owner = ClientId.None, NetworkId = 0 };
+        var nid = new NetworkIdentity(0, ClientId.None);
         Assert.False(nid.IsOwner);
 
-        var nid2 = new NetworkIdentity { Owner = new ClientId(99), NetworkId = 1 };
+        var nid2 = new NetworkIdentity(1, new ClientId(99));
         Assert.False(nid2.IsOwner);
         Assert.False(SessionManager.TryGetExistingDefault(out _));
     }

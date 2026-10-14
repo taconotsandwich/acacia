@@ -133,20 +133,26 @@ fn taking_commands_preserves_queue_capacity() {
 }
 
 #[test]
-fn taking_world_commands_preserves_queue_capacity() {
-    let _ = take_world_commands();
-    WORLD_COMMANDS.with(|c| c.borrow_mut().reserve(8));
-    let capacity = WORLD_COMMANDS.with(|c| c.borrow().capacity());
-
-    push_world_command(|_| {});
-    let commands = take_world_commands();
-
-    assert_eq!(commands.len(), 1);
-    WORLD_COMMANDS.with(|c| {
-        let commands = c.borrow();
-        assert!(commands.is_empty());
-        assert_eq!(commands.capacity(), capacity);
-    });
+fn domain_mutations_follow_structural_order_and_rollback_with_the_scope() {
+    use std::sync::{Arc, Mutex};
+    let _ = take_commands();
+    let mut world = World::new();
+    let entity = world.spawn();
+    let observations = Arc::new(Mutex::new(Vec::new()));
+    let mut outer = DeferredWorldScope::enter(&mut world);
+    let before = observations.clone();
+    push_world_command(move |world| before.lock().unwrap().push(world.is_alive(entity)));
+    {
+        let _inner = DeferredWorldScope::enter(outer.world());
+        let discarded = observations.clone();
+        push_world_command(move |_| discarded.lock().unwrap().push(false));
+    }
+    push_command(CoreCommand::DespawnRecursive(entity));
+    let after = observations.clone();
+    push_world_command(move |world| after.lock().unwrap().push(world.is_alive(entity)));
+    outer.commit();
+    assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
+    assert_eq!(*observations.lock().unwrap(), [true, false]);
 }
 
 #[test]

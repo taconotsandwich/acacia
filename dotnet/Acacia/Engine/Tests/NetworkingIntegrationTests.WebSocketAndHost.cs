@@ -162,26 +162,6 @@ public sealed partial class NetworkingIntegrationTests {
     }
 
     [Fact]
-    public async Task ManagedWebSocketBackend_RejectionCloseIsBoundedAndAbortsSocket()
-    {
-        using var socket = new HangingCloseWebSocket();
-        var elapsed = Stopwatch.StartNew();
-
-        await ManagedWebSocketNetBackend.RejectSocketAsync(
-            socket,
-            WebSocketCloseStatus.PolicyViolation,
-            "rejected").WaitAsync(TimeSpan.FromSeconds(2));
-
-        elapsed.Stop();
-        Assert.True(socket.CloseCancellationObserved);
-        Assert.True(socket.AbortCalled);
-        Assert.InRange(
-            elapsed.ElapsedMilliseconds,
-            ManagedWebSocketNetBackend.CloseHandshakeTimeoutMilliseconds / 2,
-            1500);
-    }
-
-    [Fact]
     public async Task ManagedWebSocketBackend_DisconnectOfHangingPeerIsBoundedAndIdempotent()
     {
         using var backend = new ManagedWebSocketNetBackend();
@@ -301,7 +281,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-identity-test";
-        using NetSession server = NetSession.Create();
+        using var server = new NativeNetworkHarness();
         using NetSession first = NetSession.Create();
 
         server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
@@ -346,8 +326,8 @@ public sealed partial class NetworkingIntegrationTests {
             Assert.Contains(firstAuthoritative, server.Connections);
             Assert.Contains(secondAuthoritative, server.Connections);
 
-            var owned = new NetworkIdentity { Owner = secondAuthoritative };
-            var ownedByFirstClient = new NetworkIdentity { Owner = firstAuthoritative };
+            var owned = new NetworkIdentity(1, secondAuthoritative);
+            var ownedByFirstClient = new NetworkIdentity(2, firstAuthoritative);
             Assert.True(owned.IsOwner);
             Assert.False(ownedByFirstClient.IsOwner);
         }
@@ -362,7 +342,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         int port = PickFreePort();
         string path = "/acacia-net-restart-test";
-        using NetSession server = NetSession.Create();
+        using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
         NetworkEndpoint endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path);
         NetworkClientOptions options = WebSocketClient(endpoint);
@@ -417,7 +397,7 @@ public sealed partial class NetworkingIntegrationTests {
     public void ManagedHost_QueuesTypedAndRawLocalDeliveryUntilTick()
     {
         int port = PickFreePort();
-        using NetSession host = NetSession.Create();
+        using NetSession host = NetSession.CreateStandalone();
         var received = new List<uint>();
         using IDisposable subscription = host.OnMessage<Ping>((from, ping) =>
         {
@@ -450,7 +430,7 @@ public sealed partial class NetworkingIntegrationTests {
     public void ManagedHost_LocalDeliveryQueuedDuringHandlerWaitsForNextTick()
     {
         int port = PickFreePort();
-        using NetSession host = NetSession.Create();
+        using NetSession host = NetSession.CreateStandalone();
         var received = new List<uint>();
         using IDisposable subscription = host.OnMessage<Ping>((_, ping) =>
         {

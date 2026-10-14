@@ -70,9 +70,11 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
     )
     .unwrap();
     let baseline = PeerBaseline {
+        owners: BTreeMap::new(),
         script_fingerprints: BTreeMap::from([(
             known_update,
             ScriptSnapshotFingerprint {
+                input_ack: None,
                 digest: 3,
                 encoded_len: 1,
             },
@@ -81,6 +83,7 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
         ..PeerBaseline::default()
     };
     let membership = ServerMembershipCache {
+        node_groups: BTreeMap::new(),
         revision: Some(NonZeroU64::MIN),
         entities: BTreeSet::from([entity]),
         snapshot_ranks: order
@@ -104,6 +107,7 @@ fn stale_cursor_cannot_rotate_new_dependencies_behind_known_updates() {
 
 #[test]
 fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dependent() {
+    let catalog = chunk_catalog(2);
     let peer = ConnectionId(7);
     let bridge = bridge_with(&[peer]);
     let entity = NetworkEntityId::new(1).unwrap();
@@ -119,21 +123,32 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     assert_eq!(order, vec![prerequisite, dependent]);
 
     let mut baseline = PeerBaseline::default();
-    let mut pending = PendingChunk::new();
-    pending.encoded_bytes = MAX_APPLICATION_PAYLOAD_BYTES - 5;
+    let time = crate::replication::EcsIrSnapshotTime {
+        tick: u64::MAX,
+        elapsed_nanos: 123_456_789,
+    };
+    let mut pending = PendingChunk::new(time);
+    pending.encoded_bytes =
+        MAX_APPLICATION_PAYLOAD_BYTES - 4 - chunk_snapshot(&catalog, prerequisite).len();
     let mut report = PeerEmission {
         chunks: 0,
         bytes: 0,
     };
     for key in order {
-        let bytes = vec![u8::try_from(key.script_type_id()).unwrap()];
+        let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(key, ScriptSnapshotFingerprint::from_encoded(&bytes), bytes),
+            Change::Script(
+                key,
+                ScriptSnapshotFingerprint::from_encoded(&bytes),
+                bytes,
+                None,
+            ),
             peer,
             &mut baseline,
             &mut pending,
             &bridge,
             &mut report,
+            &catalog,
         )
         .unwrap();
     }
@@ -150,18 +165,29 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     let (_, EcsIrMessage::Snapshot(first)) = take_message(&bridge) else {
         panic!("expected prerequisite snapshot")
     };
-    assert_eq!(first.scripts(), &[vec![2]]);
+    assert_eq!(snapshot_keys(&first), [prerequisite]);
+    assert_eq!(first.time(), time);
 
-    flush_chunk(peer, &mut baseline, &mut pending, &bridge, &mut report).unwrap();
+    flush_chunk(
+        peer,
+        &mut baseline,
+        &mut pending,
+        &bridge,
+        &mut report,
+        &catalog,
+    )
+    .unwrap();
     let (_, EcsIrMessage::Snapshot(second)) = take_message(&bridge) else {
         panic!("expected dependent snapshot")
     };
-    assert_eq!(second.scripts(), &[vec![1]]);
+    assert_eq!(snapshot_keys(&second), [dependent]);
+    assert_eq!(second.time(), time);
     assert_eq!(second.sequence(), NonZeroU64::new(2).unwrap());
 }
 
 #[test]
 fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequisite() {
+    let catalog = chunk_catalog(2);
     let peer = ConnectionId(7);
     let bridge = bridge_with(&[peer]);
     let entity = NetworkEntityId::new(1).unwrap();
@@ -183,6 +209,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
             (
                 prerequisite,
                 ScriptSnapshotFingerprint {
+                    input_ack: None,
                     digest: 1,
                     encoded_len: 1,
                 },
@@ -190,6 +217,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
             (
                 dependent,
                 ScriptSnapshotFingerprint {
+                    input_ack: None,
                     digest: 2,
                     encoded_len: 1,
                 },
@@ -197,7 +225,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
         ]),
         ..PeerBaseline::default()
     };
-    let mut pending = PendingChunk::new();
+    let mut pending = PendingChunk::new(Default::default());
     pending.encoded_bytes = MAX_APPLICATION_PAYLOAD_BYTES - 16;
     let mut report = PeerEmission {
         chunks: 0,
@@ -211,6 +239,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
             &mut pending,
             &bridge,
             &mut report,
+            &catalog,
         )
         .unwrap();
     }
@@ -229,7 +258,15 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
     };
     assert_eq!(first.removed_scripts(), &[dependent]);
 
-    flush_chunk(peer, &mut baseline, &mut pending, &bridge, &mut report).unwrap();
+    flush_chunk(
+        peer,
+        &mut baseline,
+        &mut pending,
+        &bridge,
+        &mut report,
+        &catalog,
+    )
+    .unwrap();
     let (_, EcsIrMessage::Snapshot(second)) = take_message(&bridge) else {
         panic!("expected prerequisite removal")
     };
@@ -239,6 +276,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
 
 #[test]
 fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
+    let catalog = chunk_catalog(2);
     let peer = ConnectionId(7);
     let entity = NetworkEntityId::new(1).unwrap();
     let add_dependent = EcsIrScriptKey::new(entity, 1).unwrap();
@@ -252,20 +290,26 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     .unwrap();
     let add_bridge = bridge_with(&[peer]);
     let mut add_baseline = PeerBaseline::default();
-    let mut add_pending = PendingChunk::new();
+    let mut add_pending = PendingChunk::new(Default::default());
     let mut add_report = PeerEmission {
         chunks: 0,
         bytes: 0,
     };
     for key in add_order {
-        let bytes = vec![u8::try_from(key.script_type_id()).unwrap()];
+        let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(key, ScriptSnapshotFingerprint::from_encoded(&bytes), bytes),
+            Change::Script(
+                key,
+                ScriptSnapshotFingerprint::from_encoded(&bytes),
+                bytes,
+                None,
+            ),
             peer,
             &mut add_baseline,
             &mut add_pending,
             &add_bridge,
             &mut add_report,
+            &catalog,
         )
         .unwrap();
     }
@@ -276,12 +320,13 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
         &mut add_pending,
         &add_bridge,
         &mut add_report,
+        &catalog,
     )
     .unwrap();
     let (_, EcsIrMessage::Snapshot(add_batch)) = take_message(&add_bridge) else {
         panic!("expected atomic addition batch")
     };
-    assert_eq!(add_batch.scripts(), &[vec![1], vec![2]]);
+    assert_eq!(snapshot_keys(&add_batch), [add_dependent, add_prerequisite]);
 
     let remove_prerequisite = EcsIrScriptKey::new(entity, 1).unwrap();
     let remove_dependent = EcsIrScriptKey::new(entity, 2).unwrap();
@@ -300,6 +345,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
             (
                 remove_prerequisite,
                 ScriptSnapshotFingerprint {
+                    input_ack: None,
                     digest: 1,
                     encoded_len: 1,
                 },
@@ -307,6 +353,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
             (
                 remove_dependent,
                 ScriptSnapshotFingerprint {
+                    input_ack: None,
                     digest: 2,
                     encoded_len: 1,
                 },
@@ -314,7 +361,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
         ]),
         ..PeerBaseline::default()
     };
-    let mut remove_pending = PendingChunk::new();
+    let mut remove_pending = PendingChunk::new(Default::default());
     let mut remove_report = PeerEmission {
         chunks: 0,
         bytes: 0,
@@ -327,6 +374,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
             &mut remove_pending,
             &remove_bridge,
             &mut remove_report,
+            &catalog,
         )
         .unwrap();
     }
@@ -337,6 +385,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
         &mut remove_pending,
         &remove_bridge,
         &mut remove_report,
+        &catalog,
     )
     .unwrap();
     let (_, EcsIrMessage::Snapshot(remove_batch)) = take_message(&remove_bridge) else {
@@ -349,15 +398,15 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
 }
 
 pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKey>) {
-    let entity = NetworkEntityId::new(1).unwrap();
     let keys = (1..=count)
-        .map(|script_type_id| EcsIrScriptKey::new(entity, script_type_id as u64).unwrap())
+        .map(|id| EcsIrScriptKey::new(NetworkEntityId::new(id as u64).unwrap(), 1).unwrap())
         .collect::<Vec<_>>();
     let baseline = PeerBaseline {
+        owners: BTreeMap::new(),
         initialized: true,
         fully_emitted_membership_revision: None,
         fully_emitted_interest_source: None,
-        known_entities: BTreeSet::from([entity]),
+        known_entities: keys.iter().map(|key| key.entity()).collect(),
         script_fingerprints: keys
             .iter()
             .copied()
@@ -365,6 +414,7 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
                 (
                     key,
                     ScriptSnapshotFingerprint {
+                        input_ack: None,
                         digest: key.script_type_id() as u128,
                         encoded_len: 1,
                     },
@@ -381,6 +431,9 @@ pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKe
 
 fn empty_current_scripts() -> CurrentScripts {
     CurrentScripts {
+        node_groups: BTreeMap::new(),
+        group_roots: BTreeMap::new(),
+        owners: BTreeMap::new(),
         scripts: BTreeMap::new(),
         dependencies: BTreeMap::new(),
         local_keys: HashMap::new(),
@@ -520,4 +573,37 @@ fn live_required_storage_validation_follows_nonreplicated_transitive_requirement
             required_type_id: LEAF,
         })
     );
+}
+
+pub(super) fn chunk_catalog(count: usize) -> ScriptReplicationCatalog {
+    let entries = (1..=count)
+        .map(|id| {
+            let mut entry = field_entry();
+            entry.type_id = id as u64;
+            entry
+        })
+        .collect::<Vec<_>>();
+    let mut types = ScriptTypeMap::new();
+    for entry in &entries {
+        types.register(
+            ScriptTypeId(entry.type_id),
+            format!("Game.Type{}", entry.type_id),
+            entry.layout_fingerprint,
+            CallbackMask::NONE,
+        );
+    }
+    discover_script_replication_catalog(&FieldMapResource::from_entries(entries), &types).unwrap()
+}
+
+fn chunk_snapshot(catalog: &ScriptReplicationCatalog, key: EcsIrScriptKey) -> Vec<u8> {
+    let snapshot = crate::replication::script::extract_script_snapshot(
+        catalog,
+        key.entity(),
+        key.script_type_id(),
+        Some(&[0; 4]),
+        None,
+        None,
+    )
+    .unwrap();
+    crate::replication::script::encode_script_snapshot(&snapshot).unwrap()
 }

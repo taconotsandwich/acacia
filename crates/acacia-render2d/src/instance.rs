@@ -7,7 +7,7 @@ use bytemuck::{Pod, Zeroable};
 
 /// Per-instance data in the sprite render feature's vertex buffer.
 ///
-/// Layout (44 bytes, alignment 4):
+/// Layout (48 bytes, alignment 4):
 /// ```text
 ///   0..12  affine2_row0  [f32; 3]
 ///  12..24  affine2_row1  [f32; 3]
@@ -15,6 +15,7 @@ use bytemuck::{Pod, Zeroable};
 ///  32..36  pivot         [u16; 2]   (unorm16)
 ///  36..40  color         [u8;  4]   (sRGB)
 ///  40..44  flags_atlas   u32
+///  44..48  fill          [u8;  4]   (sRGB)
 /// ```
 ///
 /// `affine2_row{0,1}` are rows of a 2×3 affine matrix: the first six floats of
@@ -32,6 +33,10 @@ use bytemuck::{Pod, Zeroable};
 /// `color` is sRGB-encoded `[r, g, b, a]`. The shader decodes to linear,
 /// multiplies, and the blend stage handles pre-multiply vs straight alpha.
 ///
+/// `fill` is an sRGB-encoded `[r, g, b, amount]`. The shader mixes the tinted
+/// texel colour toward `rgb` by `amount` and keeps the texel's alpha mask;
+/// `[0; 4]` leaves the sprite unchanged.
+///
 /// `flags_atlas` bit-packs:
 /// ```text
 ///  bit 0       flip_x
@@ -48,12 +53,13 @@ pub struct SpriteInstance {
     pub pivot: [u16; 2],
     pub color: [u8; 4],
     pub flags_atlas: u32,
+    pub fill: [u8; 4],
 }
 
 // Compile-time layout assertions.
 const _: () = assert!(
-    std::mem::size_of::<SpriteInstance>() == 44,
-    "SpriteInstance must be 44 bytes"
+    std::mem::size_of::<SpriteInstance>() == 48,
+    "SpriteInstance must be 48 bytes"
 );
 const _: () = assert!(
     std::mem::align_of::<SpriteInstance>() == 4,
@@ -128,7 +134,7 @@ pub fn pack_region_uv(u0: f32, v0: f32, u1: f32, v1: f32) -> [u16; 4] {
 /// wgpu vertex buffer layout for `SpriteInstance`. The shader binds it at
 /// vertex slot 1 (slot 0 is the shared unit-quad mesh).
 pub fn vertex_buffer_layout() -> VertexBufferLayout<'static> {
-    // Attribute locations 0..5 (location 6 would be next).
+    // Per-instance attribute locations 2..8 (location 9 would be next).
     const ATTRS: &[VertexAttribute] = &[
         // affine2_row0 -> @location(2) (locations 0..1 reserved for the unit quad)
         VertexAttribute {
@@ -165,6 +171,12 @@ pub fn vertex_buffer_layout() -> VertexBufferLayout<'static> {
             format: VertexFormat::Uint32,
             offset: 40,
             shader_location: 7,
+        },
+        // fill -> @location(8)
+        VertexAttribute {
+            format: VertexFormat::Unorm8x4,
+            offset: 44,
+            shader_location: 8,
         },
     ];
 

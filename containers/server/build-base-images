@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repository=localhost/acacia-server
+include_builder=1
+if [[ "${1:-}" == --runtime-only ]]; then
+    include_builder=0
+    shift
+fi
+if (( $# > 1 )); then
+    printf 'usage: containers/server/build-base-images [--runtime-only] [repository]\n' >&2
+    exit 2
+fi
+repository="${1:-$repository}"
+if [[ ! "$repository" =~ ^[a-z0-9][a-z0-9./:_-]*$ || "${repository##*/}" == *:* ]]; then
+    printf 'expected an image repository without a tag: %s\n' "$repository" >&2
+    exit 2
+fi
+workspace_root="$(git -C "$(dirname -- "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+revision="$(git -C "$workspace_root" rev-parse HEAD)"
+for required in git jq; do
+    command -v "$required" >/dev/null
+done
+container_engine="${ACACIA_CONTAINER_ENGINE:-}"
+if [[ -z "$container_engine" ]]; then
+    for candidate in docker podman; do
+        if command -v "$candidate" >/dev/null && "$candidate" info >/dev/null 2>&1; then
+            container_engine="$candidate"
+            break
+        fi
+    done
+fi
+if [[ -z "$container_engine" ]]; then
+    printf 'a running Docker or Podman engine is required\n' >&2
+    exit 1
+fi
+output_dir="$workspace_root/target/acacia-dev/server-base-images"
+mkdir -p -- "$output_dir"
+scratch="$(mktemp -d "$output_dir/run.XXXXXX")"
+run_tags=()
+probe_name=""
+cleanup() {
+    local tag index
+    if [[ -n "$probe_name" ]]; then
+        "$container_engine" rm -f "$probe_name" >/dev/null 2>&1 || true
+    fi
+    for ((index=0; index<${#run_tags[@]}; index++)); do
+        tag="${run_tags[$index]}"
+        "$container_engine" image rm "$tag" >/dev/null || true
+    done
+    rm -rf -- "$scratch"
+}
+trap cleanup EXIT
+variants=(rust-runtime coreclr-runtime)
+if (( include_builder )); then variants+=(builder); fi
+for variant in "${variants[@]}"; do
+    run_tag="$repository:build-$$-$variant"
+    run_tags+=("$run_tag")
+    arguments=(build --platform linux/amd64 --label "org.opencontainers.image.revision=$revision"
+        --label "acacia.image-kind=$variant" --iidfile "$scratch/$variant.id" -t "$run_tag")
+    if [[ "$variant" == builder ]]; then
+        if [[ "$("$container_engine" --version)" == *podman* ]]; then
+            arguments+=(--format docker)
+        fi
+        arguments+=(-f "$workspace_root/containers/fedora/Containerfile" "$workspace_root")
+    else
+        arguments+=(-f "$workspace_root/containers/server/Containerfile" --target "$variant"
+            --build-arg "ACACIA_REVISION=$revision" "$workspace_root")
+    fi
+    "$container_engine" "${arguments[@]}"
+    image_id="$("$container_engine" image inspect --format '{{.Id}}' "$run_tag")"
+    image_id="sha256:${image_id#sha256:}"
+    if [[ "$("$container_engine" image inspect --format '{{.Os}}/{{.Architecture}}' "$image_id")" != linux/amd64 ]]; then
+        printf 'base image has the wrong platform: %s\n' "$variant" >&2
+        exit 1
+    fi
+    probe_name="acacia-base-probe-$$-$variant"
+    if [[ "$variant" == builder ]]; then
+        probe_arguments=(run --rm --init --name "$probe_name" --pids-limit=-1
+            --cap-add SYS_NICE --security-opt label=disable --security-opt seccomp=unconfined
+            --read-only --tmpfs /run:rw,nosuid,nodev,exec
+            --tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=64m
+            --volume /root --volume /tmp --volume /var/tmp)
+        "$container_engine" "${probe_arguments[@]}" --entrypoint acacia-session \
+            "$image_id" image-smoke-test
+    else
+        "$container_engine" run --rm --name "$probe_name" --entrypoint /bin/bash "$image_id" -ec \
+            'test "$(id -u)" = 10001; test -w /opt/acacia; command -v ldd'
+    fi
+    probe_name=""
+    printf '%s\n' "$image_id" >"$scratch/$variant.id"
+    jq -n --arg variant "$variant" --arg tag "$repository:$variant" --arg image_id "$image_id" \
+        '{variant:$variant,tag:$tag,image_id:$image_id,passed:true}' >"$scratch/$variant.json"
+done
+for variant in "${variants[@]}"; do
+    tag="$repository:$variant"
+    previous="$("$container_engine" image inspect --format '{{.Id}}' "$tag" 2>/dev/null || true)"
+    image_id="$(<"$scratch/$variant.id")"
+    "$container_engine" tag "$image_id" "$tag"
+    if [[ -n "$previous" && "sha256:${previous#sha256:}" != "$image_id" ]]; then
+        "$container_engine" image rm "$previous" >/dev/null 2>&1 || true
+    fi
+done
+jq -s --arg revision "$revision" \
+    '{revision:$revision,platform:"linux/amd64",complete:true,images:.}' \
+    "$scratch/"*.json >"$output_dir/receipt.json"
+printf 'base image receipt: %s\n' "$output_dir/receipt.json"

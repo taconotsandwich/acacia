@@ -38,7 +38,7 @@ fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
 /// Helper: access the TrailRendererData on a live entity, mutably.
 fn with_trail_renderer_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
-    F: FnOnce(&mut TrailRendererData) -> StatusCode + 'static,
+    F: FnOnce(&mut TrailRendererData) -> StatusCode + Send + Sync + 'static,
 {
     if script_commands::is_deferred() {
         return match with_world(|world| {

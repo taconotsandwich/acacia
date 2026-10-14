@@ -84,6 +84,8 @@
     <Compile Include="Http/ServerHttp.cs" />
     <Compile Include="IEnableableComponent.cs" />
     <Compile Include="IHandle.cs" />
+    <Compile Include="IGeneratedScriptMethods.cs" />
+    <Compile Include="ScriptRuntime.Rpc.cs" />
     <Compile Include="ILifecycle.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
@@ -137,6 +139,7 @@
     <Compile Include="RuntimeReferenceGuards.cs" />
     <Compile Include="ScriptBlobNativeMethods.cs" />
     <Compile Include="ScriptBridge.Lifecycle.cs" />
+    <Compile Include="ScriptBridge.Methods.cs" />
     <Compile Include="ScriptBridge.Physics.cs" />
     <Compile Include="ScriptBridge.Runtime.cs" />
     <Compile Include="ScriptBridge.cs" />
@@ -144,6 +147,7 @@
     <Compile Include="ScriptCollectionStorageBackend.cs" />
     <Compile Include="ScriptDispatchFatalException.cs" />
     <Compile Include="ScriptDispatchPacket.Callbacks.cs" />
+    <Compile Include="ScriptDispatchPacket.Methods.cs" />
     <Compile Include="ScriptDispatchPacket.cs" />
     <Compile Include="ScriptLookup.cs" />
     <Compile Include="ScriptOwnerCache.Batches.cs" />
@@ -154,6 +158,7 @@
     <Compile Include="ScriptPacketTransport.cs" />
     <Compile Include="ScriptPacketWire.Core.cs" />
     <Compile Include="ScriptPacketWire.Dispatch.cs" />
+    <Compile Include="ScriptPacketWire.Method.cs" />
     <Compile Include="ScriptPacketWire.PatchPrepare.cs" />
     <Compile Include="ScriptPacketWire.Validation.cs" />
     <Compile Include="ScriptPacketWire.cs" />
@@ -400,7 +405,13 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))))">
     <Compile Include="NativeMethodsNet.cs" />
+    <Compile Include="NativeMethodsNetInterest.cs" />
+    <Compile Include="NativeMethodsServer.cs" />
     <Compile Include="Networking/AcaciaNet.SessionAndIdentity.cs" />
+    <Compile Include="Networking/NetworkIdentity.cs" />
+    <Compile Include="Networking/NetworkTime.cs" />
+    <Compile Include="Networking/NetworkInputAck.cs" />
+    <Compile Include="Networking/NetworkInterest.cs" />
     <Compile Include="Networking/AcaciaNet.cs" />
     <Compile Include="Networking/AcaciaNetPostcard.cs" />
     <Compile Include="Networking/ManagedNetWire.cs" />
@@ -411,7 +422,9 @@
     <Compile Include="Networking/ManagedWebSocketNetBackend.Types.cs" />
     <Compile Include="Networking/ManagedWebSocketNetBackend.cs" />
     <Compile Include="Networking/NativeNetBackend.cs" />
+    <Compile Include="Networking/NativeNetBackend.Authority.cs" />
     <Compile Include="Networking/NetBackend.cs" />
+    <Compile Include="Networking/NetworkListener.cs" />
     <Compile Include="Networking/NetSession.Admission.cs" />
     <Compile Include="Networking/NetSession.Diagnostics.cs" />
     <Compile Include="Networking/NetSession.Events.cs" />
@@ -420,9 +433,11 @@
     <Compile Include="Networking/NetSession.Outbound.cs" />
     <Compile Include="Networking/NetSession.PumpAndRegistry.cs" />
     <Compile Include="Networking/NetSession.cs" />
+    <Compile Include="Networking/ScriptRpc.cs" />
     <Compile Include="Networking/NetworkAuthentication.Wire.cs" />
     <Compile Include="Networking/NetworkAuthentication.cs" />
     <Compile Include="Networking/QuicTls.cs" />
+    <Compile Include="Networking/WebSocketServerSecurity.cs" />
     <Compile Include="NetworkingAttributes.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">

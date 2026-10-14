@@ -77,10 +77,8 @@ impl ManagedEntityScripts {
     fn push_order(&mut self, script_type_id: ScriptTypeId) {
         let position = self.insertion_order.len();
         self.insertion_order.push(Some(script_type_id));
-        debug_assert!(self
-            .insertion_positions
-            .insert(script_type_id, position)
-            .is_none());
+        let previous = self.insertion_positions.insert(script_type_id, position);
+        debug_assert!(previous.is_none());
     }
 
     fn remove_order(&mut self, script_type_id: ScriptTypeId) {
@@ -151,7 +149,8 @@ impl ManagedScriptStore {
     fn push_global_order(&mut self, key: ManagedScriptKey) {
         let position = self.insertion_order.len();
         self.insertion_order.push(Some(key));
-        debug_assert!(self.insertion_positions.insert(key, position).is_none());
+        let previous = self.insertion_positions.insert(key, position);
+        debug_assert!(previous.is_none());
     }
 
     fn take_attachment_identity(&mut self) -> u64 {

@@ -67,14 +67,14 @@ public sealed partial class Tier1FieldWeavePass
     private sealed record ManifestField(
         string Name, IReadOnlyList<string> MemberPath,
         int Size, int Align, byte Tag,
-        bool Replicated, bool Predict,
+        bool Replicated, bool Predict, bool Interpolate,
         bool HasInitializer, JsonElement DefaultValue,
         ManifestReferenceContract? ReferenceContract);
 
     private sealed record ManifestDynamicField(
         string Name, IReadOnlyList<string> MemberPath,
         int Kind, byte ValueTag, byte ElementTag, byte KeyTag,
-        bool Replicated, bool Predict,
+        bool Replicated, bool Predict, bool Interpolate,
         bool HasInitializer, JsonElement DefaultValue,
         IReadOnlyList<ManifestLayoutLeaf> ElementLayout,
         IReadOnlyList<ManifestLayoutLeaf> KeyLayout,

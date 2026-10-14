@@ -1,3 +1,102 @@
+[[functions]]
+name = "acacia_net_interest_view"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "spatial", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "radius", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_net_interest_track"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "visibility", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_net_interest_untrack"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [{ name = "entity", type = "Entity" }]
+
+[[functions]]
+name = "acacia_net_interest_subscribe"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "entity", type = "Entity" },
+    { name = "subscribed", type = "u8" },
+]
+
+[[types]]
+name = "FfiNetworkIdentity"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "network_id", type = "u64" },
+    { name = "owner", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_net_entity_identity"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_identity", type = "*mut FfiNetworkIdentity", web_single_value = true },
+]
+
+[[functions]]
+name = "acacia_net_entity_set_owner"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "owner", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_net_peer_ready"
+returns = "u8"
+skip_csharp = true
+package = "acacia-networking"
+params = [{ name = "peer", type = "u64" }]
+
+[[functions]]
+name = "acacia_net_peer_disconnect"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [{ name = "peer", type = "u64" }]
+doc = "Disconnect one connected client on the authority, deferred until commit inside a script callback."
+
+[[functions]]
+name = "acacia_net_entity_find"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out_entity", type = "*mut Entity", web_single_value = true },
+]
+
 [[types]]
 name = "FfiSessionStatus"
 kind = "struct"
@@ -100,17 +199,14 @@ name = "acacia_net_ecs_ir_set_session"
 returns = "u32"
 skip_csharp = true
 package = "acacia-networking"
-params = [
-    { name = "role", type = "u8" },
-    { name = "generation", type = "u64" },
-]
+params = [{ name = "role", type = "u8" }]
 
 [[functions]]
 name = "acacia_net_ecs_ir_peer_connected"
 returns = "u32"
 skip_csharp = true
 package = "acacia-networking"
-params = [{ name = "peer", type = "u64" }]
+params = [{ name = "peer", type = "u64" }, { name = "local_client", type = "u64" }]
 
 [[functions]]
 name = "acacia_net_ecs_ir_peer_disconnected"
@@ -175,4 +271,84 @@ package = "acacia-networking"
 params = [
     { name = "lease_id", type = "u64" },
     { name = "accepted", type = "u8" },
+]
+
+[[types]]
+name = "FfiScriptRpcRequest"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "entity", type = "u64" },
+    { name = "script_type", type = "u64" },
+    { name = "attachment", type = "u64" },
+    { name = "method", type = "u64" },
+    { name = "recipient", type = "u64" },
+    { name = "input_tick", type = "u32" },
+    { name = "target", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_net_script_rpc_send"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "request", type = "*const FfiScriptRpcRequest", web_single_value = true },
+    { name = "payload", type = "*const u8" },
+    { name = "length", type = "i32" },
+]
+doc = "Queue a generated script method through the shared world session."
+
+[[types]]
+name = "FfiNetworkTime"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "server_tick", type = "u64" },
+    { name = "server_elapsed", type = "f64" },
+    { name = "fixed_delta_time", type = "f64" },
+    { name = "round_trip_time", type = "f64" },
+    { name = "sample_age", type = "f64" },
+    { name = "valid", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_net_time"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "peer", type = "u64" },
+    { name = "out_time", type = "*mut FfiNetworkTime", web_single_value = true },
+]
+
+
+[[types]]
+name = "FfiNetworkInputAck"
+kind = "struct"
+skip_csharp = true
+fields = [
+    { name = "snapshot_sequence", type = "u64" },
+    { name = "sequence", type = "u64" },
+    { name = "server_tick", type = "u64" },
+    { name = "valid", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_net_acknowledge_input"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = []
+
+[[functions]]
+name = "acacia_net_input_ack"
+returns = "u32"
+skip_csharp = true
+package = "acacia-networking"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "script_type", type = "u64" },
+    { name = "attachment", type = "u64" },
+    { name = "out_ack", type = "*mut FfiNetworkInputAck", web_single_value = true },
 ]

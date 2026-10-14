@@ -466,9 +466,11 @@ name = "acacia-cli"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-browser-test-support",
  "acacia-build",
  "acacia-editor-cli",
  "acacia-engine-identity",
+ "acacia-file-lock",
  "acacia-import-cli",
  "acacia-node",
  "acacia-pkg",
@@ -1634,13 +1636,18 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-loader",
  "acacia-net-derive",
+ "acacia-node",
+ "acacia-script-rs",
  "acacia-scripting-core",
  "bytes",
  "criterion",
  "flume",
+ "futures",
  "glam 0.33.7",
  "hmac",
  "lz4_flex",
@@ -1653,8 +1660,11 @@ dependencies = [
  "sha2",
  "thiserror 2.0.20",
  "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
  "tracing",
  "tracing-subscriber",
+ "uuid",
  "web-time",
  "webpki-roots",
  "xxhash-rust",
@@ -1672,6 +1682,7 @@ dependencies = [
 name = "acacia-net-derive"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "quote",
  "syn 2.0.118",
 ]
@@ -2174,8 +2185,10 @@ dependencies = [
  "acacia-ecs",
  "acacia-input",
  "acacia-loader",
+ "acacia-net",
  "acacia-node",
  "acacia-physics3d",
+ "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -2211,6 +2224,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
+ "acacia-node",
  "acacia-script-manifest",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
@@ -3549,7 +3563,7 @@ dependencies = [
  "log",
  "pin-project-lite",
  "tokio",
- "tungstenite",
+ "tungstenite 0.28.0",
 ]
 
 [[package]]
@@ -10804,6 +10818,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha1"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.0",
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "sha1_smol"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11935,6 +11960,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
+dependencies = [
+ "futures-util",
+ "log",
+ "tokio",
+ "tungstenite 0.30.0",
+]
+
+[[package]]
 name = "tokio-util"
 version = "0.7.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12227,9 +12264,25 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.9.4",
- "sha1",
+ "sha1 0.10.7",
  "thiserror 2.0.20",
  "utf-8",
+]
+
+[[package]]
+name = "tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "http",
+ "httparse",
+ "log",
+ "rand 0.10.2",
+ "sha1 0.11.0",
+ "thiserror 2.0.20",
 ]
 
 [[package]]

@@ -3,8 +3,6 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 #[cfg(feature = "managed")]
-use alloc::boxed::Box;
-#[cfg(feature = "managed")]
 use alloc::string::String;
 
 #[cfg(all(feature = "managed", feature = "dimension-2d"))]
@@ -32,6 +30,9 @@ pub use apply::apply_core_commands;
 #[path = "script_commands/scope.rs"]
 mod scope;
 pub use scope::{DeferredCommandScope, DeferredWorldScope};
+#[path = "script_commands/world_command.rs"]
+mod world_command;
+pub use world_command::WorldCommand;
 
 /// An owned, type-erased component value staged for deferred insertion.
 ///
@@ -60,20 +61,20 @@ impl DeferredComponentValue {
     }
 }
 
-/// A deferred command recorded during script dispatch (core ECS operations only).
+/// A deferred mutation recorded during script dispatch.
 #[derive(Debug)]
 pub enum CoreCommand {
+    World(WorldCommand),
     #[cfg(feature = "managed")]
     Despawn(Entity),
     DespawnRecursive(Entity),
-    /// Register a delayed-destroy timer for `entity` at the flush barrier,
-    /// mirroring the ECS `DespawnDelayedCommand` and the managed
-    /// `acacia_node_destroy_deferred` path. A declared-access script schedules a
-    /// positive-delay destroy through this: it captures the subtree at call time
-    /// (a gated `read(Children)` scan) and enqueues one command per node, so each
-    /// fires as its own timer counts down - identical end-state to the exclusive
-    /// arm, which registers the same per-node timers immediately.
-    DespawnDelayed {
+    /// Register delayed-destroy timers for `entity` and its descendants at the
+    /// flush barrier, one per node with the same delay, for the managed
+    /// `acacia_node_destroy_deferred` path and `ScriptCtx::destroy_delayed`. The
+    /// subtree is collected when the command applies, not when it is enqueued,
+    /// so children that earlier commands in the same drain attach (a queued node
+    /// spawn's hierarchy, a reparent) get timers too.
+    DespawnRecursiveDelayed {
         entity: Entity,
         delay_secs: f32,
     },
@@ -165,11 +166,6 @@ thread_local! {
     static CORE_COMMANDS: RefCell<CoreCommandBuffer> = const { RefCell::new(CoreCommandBuffer::new()) };
 }
 
-#[cfg(feature = "managed")]
-thread_local! {
-    static WORLD_COMMANDS: RefCell<Vec<WorldCommand>> = const { RefCell::new(Vec::new()) };
-}
-
 struct CoreCommandBuffer {
     commands: Vec<CoreCommand>,
     generation: u64,
@@ -219,8 +215,15 @@ fn with_core_commands<R>(f: impl FnOnce(&RefCell<CoreCommandBuffer>) -> R) -> R 
     f(&guard)
 }
 
-#[cfg(feature = "managed")]
-pub type WorldCommand = Box<dyn FnOnce(&mut acacia_ecs::World)>;
+impl CoreCommand {
+    fn reserved_entities(&self) -> &[Entity] {
+        match self {
+            Self::World(command) => command.reserved_entities(),
+            Self::CloneRecursiveInto { root, .. } => core::slice::from_ref(root),
+            _ => &[],
+        }
+    }
+}
 
 /// Validate that a recursive clone can run without missing component clone glue.
 pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> StatusCode {
@@ -393,42 +396,69 @@ pub fn take_commands_for(world: *mut acacia_ecs::World) -> Vec<CoreCommand> {
     })
 }
 
-pub fn clear_commands() {
+/// The dimension of a node root reserved by a queued spawn in this world.
+pub fn pending_node_dimension(world: &acacia_ecs::World, entity: Entity) -> Option<u8> {
+    if !world.is_reserved_entity(entity) {
+        return None;
+    }
     with_core_commands(|buffer| {
-        let mut buffer = buffer.borrow_mut();
-        buffer.generation = buffer.generation.wrapping_add(1);
-        buffer.commands.clear();
-        buffer.clear_owner_if_idle();
-    });
+        let buffer = buffer.borrow();
+        if buffer.world != Some(world as *const _ as usize) {
+            return None;
+        }
+        buffer.commands.iter().find_map(|command| match command {
+            CoreCommand::World(command) => command.node_dimension(entity),
+            _ => None,
+        })
+    })
+}
+
+/// Whether `entity` is a node root reserved by a queued spawn in this world.
+/// It is alive but has no components, hierarchy, node marker or id until the
+/// flush applies the spawn.
+pub fn is_pending_node_root(world: &acacia_ecs::World, entity: Entity) -> bool {
+    pending_node_dimension(world, entity).is_some()
+}
+
+pub fn clear_commands() {
+    discard_commands(false);
 }
 
 /// Abort the active core-command transaction and invalidate its live scopes.
 #[doc(hidden)]
 pub fn abort_core_commands() {
-    with_core_commands(|buffer| {
+    discard_commands(true);
+}
+
+fn discard_commands(abort: bool) {
+    let (world, discarded) = with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         buffer.generation = buffer.generation.wrapping_add(1);
-        buffer.abort_epoch = buffer.abort_epoch.wrapping_add(1);
+        if abort {
+            buffer.abort_epoch = buffer.abort_epoch.wrapping_add(1);
+        }
         let world = buffer
             .world
             .map(|address| address as *mut acacia_ecs::World);
-        let mut discarded = Vec::with_capacity(buffer.commands.len());
-        discarded.append(&mut buffer.commands);
+        let discarded = core::mem::take(&mut buffer.commands);
         buffer.clear_owner_if_idle();
-        drop(buffer);
-
-        if let Some(world) = world {
-            for command in discarded {
-                if let CoreCommand::CloneRecursiveInto { root, .. } = command {
-                    // SAFETY: deferred commands are bound to this live world,
-                    // and an unmaterialized clone root has no component storage.
-                    unsafe {
-                        (*world).release_reserved_entity(root);
-                    }
+        (world, discarded)
+    });
+    for command in discarded {
+        for &entity in command.reserved_entities() {
+            if let Some(world) = world {
+                // SAFETY: deferred commands are bound to this live world;
+                // release only touches unused entity reservations.
+                unsafe {
+                    (*world).release_reserved_entity(entity);
                 }
+            } else {
+                with_core_commands(|buffer| {
+                    buffer.borrow_mut().leaked_reserved_roots.push(entity);
+                });
             }
         }
-    });
+    }
 }
 
 /// Take the reserved clone roots leaked by dropped scopes since the last call.
@@ -446,40 +476,26 @@ pub fn take_leaked_reserved_roots() -> Vec<Entity> {
 /// Push a domain-specific deferred world mutation that does not belong in
 /// [`CoreCommand`]. This is used by crates that cannot depend on
 /// `acacia-scripting-ffi`'s domain command enum.
-#[cfg(feature = "managed")]
-pub fn push_world_command(command: impl FnOnce(&mut acacia_ecs::World) + 'static) {
-    WORLD_COMMANDS.with(|c| c.borrow_mut().push(Box::new(command)));
+pub fn push_world_command(command: impl FnOnce(&mut acacia_ecs::World) + Send + Sync + 'static) {
+    push_reserved_world_command(Vec::new(), move |world| {
+        command(world);
+        StatusCode::Ok
+    });
 }
 
-/// Take all buffered domain-specific world commands, leaving the buffer empty.
-#[cfg(feature = "managed")]
-pub fn take_world_commands() -> Vec<WorldCommand> {
-    WORLD_COMMANDS.with(|c| {
-        let mut commands = c.borrow_mut();
-        let mut drained = Vec::with_capacity(commands.len());
-        drained.extend(commands.drain(..));
-        drained
-    })
-}
-
-/// Drop all buffered domain-specific world commands without applying them.
-#[cfg(feature = "managed")]
-pub fn clear_world_commands() {
-    WORLD_COMMANDS.with(|c| c.borrow_mut().clear());
+/// Enqueue a world mutation owning unused entity reservations. Rollback and
+/// failed execution release reservations that the mutation has not materialized.
+pub fn push_reserved_world_command(
+    entities: Vec<Entity>,
+    command: impl FnOnce(&mut acacia_ecs::World) -> StatusCode + Send + Sync + 'static,
+) {
+    push_command(CoreCommand::World(WorldCommand::new(entities, command)));
 }
 
 /// Flush all buffered core commands.
 pub fn flush_core_commands(world: &mut acacia_ecs::World) -> StatusCode {
     let commands = take_commands_for(world as *mut acacia_ecs::World);
     apply_core_commands(world, commands)
-}
-
-/// Flush all buffered domain-specific world commands.
-#[cfg(feature = "managed")]
-pub fn flush_world_commands(world: &mut acacia_ecs::World) {
-    for command in take_world_commands() {
-        command(world);
-    }
 }
 
 #[cfg(all(test, feature = "managed"))]

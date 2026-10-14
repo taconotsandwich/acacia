@@ -155,7 +155,7 @@ fn parse_single_entry() {
                 name: "Speed".to_owned(),
             },
             FieldEntry {
-                replication: ReplicationPolicy::replicated(true),
+                replication: ReplicationPolicy::replicated(true, false),
                 type_tag: 1,
                 ecs_offset: 4,
                 name: "Health".to_owned(),
@@ -183,7 +183,7 @@ fn parse_dynamic_fields() {
         fields: Vec::new(),
         dynamic_fields: vec![
             DynamicFieldEntry {
-                replication: ReplicationPolicy::replicated(false),
+                replication: ReplicationPolicy::replicated(false, false),
                 element_layout: Vec::new(),
                 key_layout: Vec::new(),
                 value_layout: Vec::new(),

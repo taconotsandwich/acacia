@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_core::Entity;
+use acacia_core::{ComponentTypeId, Entity};
+#[cfg(feature = "native-script-replication")]
+use acacia_script_rs::field_access::PreparedScriptFields;
 use acacia_scripting_core::script_packet::RetirementIdentity;
 use acacia_scripting_core::{DynamicScriptFields, PendingScriptFields, ScriptReferenceTable};
 
@@ -65,6 +67,7 @@ pub(super) struct BatchPlan {
     pub(super) spawns: Vec<SpawnPlan>,
     pub(super) despawns: Vec<DespawnPlan>,
     pub(super) entities: Vec<EntityPlan>,
+    pub(super) owners: Vec<super::owner::OwnerPlan>,
     pub(super) has_retirements: bool,
     pub(super) reference_mapping_updates: Vec<ReferenceMappingUpdate>,
     pub(super) reference_mapping_count: usize,
@@ -111,6 +114,7 @@ pub(super) struct ClientReplicationState<'a> {
 pub(super) struct SpawnPlan {
     pub(super) network_id: NetworkEntityId,
     pub(super) lease: SpawnLeasePlan,
+    pub(super) node: Option<super::super::ecs_ir_wire::EcsIrNode>,
 }
 
 pub(super) struct DespawnPlan {
@@ -123,16 +127,19 @@ pub(super) struct DespawnPlan {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum SpawnLeasePlan {
+    Asset(Entity),
     Reserved(Entity),
     ExistingPhysical(Entity),
     NewPhysical,
 }
 
+#[derive(Clone, Copy)]
 pub(super) enum EntityTarget {
     Existing(Entity),
     Spawn {
         network_id: NetworkEntityId,
         existing: Option<Entity>,
+        authored: bool,
     },
 }
 
@@ -167,14 +174,27 @@ pub(super) struct TouchedScript {
 }
 
 pub(super) struct ScriptStorageWrite {
+    pub(super) enabled: bool,
     pub(super) script_type_id: u64,
-    pub(super) fixed_fields: Vec<u8>,
     pub(super) insert: bool,
-    pub(super) callback_mask: acacia_scripting_core::CallbackMask,
+    pub(super) value: ScriptStorageValue,
+}
+
+pub(super) enum ScriptStorageValue {
+    Managed {
+        fixed_fields: Vec<u8>,
+        callback_mask: acacia_scripting_core::CallbackMask,
+    },
+    #[cfg(feature = "native-script-replication")]
+    Native {
+        component: ComponentTypeId,
+        instance: PreparedScriptFields,
+    },
 }
 
 pub(super) struct RemovalPlan {
     pub(super) script_type_id: u64,
+    pub(super) native_component: Option<ComponentTypeId>,
 }
 
 pub(super) struct ReferencePlan {

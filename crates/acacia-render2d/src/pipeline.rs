@@ -43,8 +43,8 @@ pub const SPRITE_LIT_SHADER_SRC: &str =
 /// Every authored WGSL module this crate registers for AOT compilation, as
 /// statically enumerable shader variant sets. The lit MRT variant is a separate static module
 /// rather than a define of the base sprite shader (see
-/// [`SPRITE_LIT_SHADER_SRC`]), so both register as single static variants:
-/// no includes, one empty define set.
+/// [`SPRITE_LIT_SHADER_SRC`]), so both register with no includes and the same
+/// define sets: one variant per atlas alpha mode and target encoding.
 ///
 /// `tests/integration/shader_parse.rs` validates every entry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
@@ -65,7 +65,7 @@ pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
     root_path: "sprite.wgsl",
     root_source: SPRITE_SHADER_SRC,
     includes: &[],
-    define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+    define_sets: SPRITE_DEFINE_SETS,
 };
 
 #[cfg(feature = "shader-authoring")]
@@ -74,8 +74,20 @@ pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
     root_path: "sprite_lit.wgsl",
     root_source: SPRITE_LIT_SHADER_SRC,
     includes: &[],
-    define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+    define_sets: SPRITE_DEFINE_SETS,
 };
+
+/// Every define set [`sprite_defines`] can produce. `PREMULTIPLIED_ALPHA`
+/// scales RGB by the tint alpha for premultiplied atlases, whose blend does not
+/// apply the source alpha to color; `TARGET_NEEDS_SRGB_ENCODE` encodes the
+/// output for non-sRGB targets.
+#[cfg(feature = "shader-authoring")]
+const SPRITE_DEFINE_SETS: &[&[&str]] = &[
+    &[],
+    &["TARGET_NEEDS_SRGB_ENCODE"],
+    &["PREMULTIPLIED_ALPHA"],
+    &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
+];
 
 /// One vertex of the shared unit quad. Layout matches the shader's slot-0
 /// vertex input: `@location(0) corner: vec2<f32>, @location(1) uv: vec2<f32>`.
@@ -138,15 +150,21 @@ pub fn quad_vertex_buffer_layout() -> VertexBufferLayout<'static> {
     }
 }
 
-/// Resolve the baked sprite package and create the backend shader module reused
-/// by every pipeline derived from it.
+/// Resolve the baked sprite package for `color_format` and `alpha_mode` and
+/// create its backend shader module. Premultiplied and straight atlases need
+/// separate modules because only the premultiplied variant scales RGB by the
+/// tint alpha.
 pub fn compile_sprite_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
     color_format: TextureFormat,
+    alpha_mode: AlphaMode,
 ) -> Result<ShaderModule, ShaderError> {
     let package = shaders
-        .package(&VariantKey::new("sprite", target_defines(color_format)))?
+        .package(&VariantKey::new(
+            "sprite",
+            sprite_defines(color_format, alpha_mode),
+        ))?
         .clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader"),
@@ -154,17 +172,21 @@ pub fn compile_sprite_shader(
     })?)
 }
 
-/// Resolve the baked lit (MRT) sprite package. It emits `@location(0)`
-/// color and `@location(1)` float normal (`Rgba16Float`; see
-/// [`SPRITE_NORMAL_FORMAT`]). Used by sprite pipelines built with
-/// `lit: true` when `LightPlugin2D` is installed.
+/// Resolve the baked lit (MRT) sprite package for `color_format` and
+/// `alpha_mode`. It emits `@location(0)` color and `@location(1)` float normal
+/// (`Rgba16Float`; see [`SPRITE_NORMAL_FORMAT`]). Used by sprite pipelines
+/// built with `lit: true` when `LightPlugin2D` is installed.
 pub fn compile_sprite_lit_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
     color_format: TextureFormat,
+    alpha_mode: AlphaMode,
 ) -> Result<ShaderModule, ShaderError> {
     let package = shaders
-        .package(&VariantKey::new("sprite_lit", target_defines(color_format)))?
+        .package(&VariantKey::new(
+            "sprite_lit",
+            sprite_defines(color_format, alpha_mode),
+        ))?
         .clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader_lit"),
@@ -307,6 +329,10 @@ pub struct SpritePipelineDescriptor {
 /// Build the sprite render pipeline. The caller owns + reuses the result
 /// across draws.
 ///
+/// `shader` must be the module compiled for `desc.color_format` and
+/// `desc.alpha_mode`: [`compile_sprite_shader`], or
+/// [`compile_sprite_lit_shader`] when `desc.lit == true`.
+///
 /// `normal_bgl` is only consulted when `desc.lit == true`; pass `None` for
 /// the unlit pipeline. Passing `None` while `lit == true` is a programmer
 /// error and panics with a clear message.
@@ -397,12 +423,13 @@ pub fn create_sprite_pipeline(
     })
 }
 
-fn target_defines(color_format: TextureFormat) -> BTreeSet<String> {
-    if color_format.is_srgb() {
-        BTreeSet::new()
-    } else {
-        ["TARGET_NEEDS_SRGB_ENCODE".to_string()]
-            .into_iter()
-            .collect()
+fn sprite_defines(color_format: TextureFormat, alpha_mode: AlphaMode) -> BTreeSet<String> {
+    let mut defines = BTreeSet::new();
+    if !color_format.is_srgb() {
+        defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
     }
+    if alpha_mode == AlphaMode::Premultiplied {
+        defines.insert("PREMULTIPLIED_ALPHA".to_string());
+    }
+    defines
 }

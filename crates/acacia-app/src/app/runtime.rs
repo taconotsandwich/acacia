@@ -26,6 +26,12 @@ impl App {
         self.schedule.run_frame(&mut self.world, execution);
     }
 
+    /// End a frame whose update half ran and whose render half will not, so
+    /// the systems that end a rendered frame at `PostRender` still run once.
+    pub fn end_unrendered_frame(&mut self) {
+        self.schedule.end_unrendered_frame(&mut self.world);
+    }
+
     /// Run one frame like [`update`](Self::update), but catch a panic from any
     /// system (e.g. a panicking script) so a host loop can recover instead of
     /// aborting the process. On a caught panic the world is left as the unwind
@@ -41,11 +47,20 @@ impl App {
     /// Run selected frame phases while converting a system panic into an error.
     #[cfg(feature = "std")]
     pub fn run_frame_guarded(&mut self, execution: FrameExecution) -> Result<(), TickPanic> {
-        std::panic::catch_unwind(AssertUnwindSafe(|| self.run_frame(execution))).map_err(
-            |payload| TickPanic {
-                message: panic_message(payload),
-            },
-        )
+        self.guarded(|app| app.run_frame(execution))
+    }
+
+    /// End an unrendered frame while converting a system panic into an error.
+    #[cfg(feature = "std")]
+    pub fn end_unrendered_frame_guarded(&mut self) -> Result<(), TickPanic> {
+        self.guarded(Self::end_unrendered_frame)
+    }
+
+    #[cfg(feature = "std")]
+    fn guarded(&mut self, work: impl FnOnce(&mut Self)) -> Result<(), TickPanic> {
+        std::panic::catch_unwind(AssertUnwindSafe(|| work(self))).map_err(|payload| TickPanic {
+            message: panic_message(payload),
+        })
     }
 
     /// Initialize the schedule and run exactly one frame.

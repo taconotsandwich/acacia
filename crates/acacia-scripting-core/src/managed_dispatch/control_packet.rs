@@ -56,6 +56,33 @@ fn encode_control_payload(
     record: &DispatchControlRecord,
 ) {
     match control {
+        DispatchControlBatch::Method { target, payload } => {
+            use crate::script_packet::DispatchMethodEntry;
+            let offset = align8(record.entries_offset as usize + DispatchMethodEntry::SIZE);
+            let entry = DispatchMethodEntry {
+                gc_handle: target.gc_handle,
+                entity_bits: target.entity_bits,
+                script_type_id: target.script_type_id,
+                attachment_identity: target.attachment_identity,
+                method_id: target.method_id,
+                arguments_offset: if payload.is_empty() {
+                    0
+                } else {
+                    u32::try_from(offset).expect("method offset exceeds u32")
+                },
+                arguments_length: u32::try_from(payload.len()).expect("method payload exceeds u32"),
+            };
+            let encoded = builder
+                .append_records(&[entry], "dispatch method")
+                .expect("failed to encode dispatch method");
+            assert_record_range(encoded, record, DispatchMethodEntry::SIZE);
+            let mut padded = payload.clone();
+            padded.resize(align8(padded.len()), 0);
+            let arguments = builder
+                .append_bytes(&padded, "dispatch method arguments")
+                .expect("failed to encode dispatch method arguments");
+            assert_eq!(arguments.offset(), entry.arguments_offset);
+        }
         DispatchControlBatch::Empty(_) | DispatchControlBatch::EntityDestroyed { .. } => {}
         DispatchControlBatch::Lifecycle { entries, .. } => {
             let encoded = builder

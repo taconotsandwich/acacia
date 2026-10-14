@@ -22,13 +22,13 @@ impl Fixture {
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: DYNAMIC_TAG_I32,
-                replication: ReplicationPolicy::replicated(true),
+                replication: ReplicationPolicy::replicated(true, false),
                 ecs_offset: 0,
                 name: health_field.to_owned(),
             }],
             dynamic_fields: vec![DynamicFieldEntry {
                 kind: DynamicFieldKind::Scalar,
-                replication: ReplicationPolicy::replicated(false),
+                replication: ReplicationPolicy::replicated(false, false),
                 element_tag: 0,
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
@@ -97,7 +97,7 @@ impl Fixture {
                 ScriptFieldRecord::try_new(
                     field.field_id().get(),
                     field.storage(),
-                    field.predict(),
+                    field.policy(),
                     bytes,
                 )
                 .unwrap()
@@ -112,8 +112,9 @@ impl Fixture {
             None,
         )
         .unwrap();
-        EcsIrSnapshotBatch::new(
+        let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
+            Default::default(),
             if spawn {
                 vec![self.network_id]
             } else {
@@ -123,7 +124,8 @@ impl Fixture {
             Vec::new(),
             vec![encode_script_snapshot(&snapshot).unwrap()],
         )
-        .unwrap()
+        .unwrap();
+        self.catalog.encode_network_batch(&batch).unwrap()
     }
 }
 
@@ -176,7 +178,7 @@ impl RequiredFixture {
             blob_alignment: 4,
             fields: vec![FieldEntry {
                 type_tag: DYNAMIC_TAG_I32,
-                replication: ReplicationPolicy::replicated(true),
+                replication: ReplicationPolicy::replicated(true, false),
                 ecs_offset: 0,
                 name: "Health".to_owned(),
             }],
@@ -261,7 +263,7 @@ impl RequiredFixture {
         let fields = vec![ScriptFieldRecord::try_new(
             schema.fields()[0].field_id().get(),
             schema.fields()[0].storage(),
-            schema.fields()[0].predict(),
+            schema.fields()[0].policy(),
             77_i32.to_le_bytes().to_vec(),
         )
         .unwrap()];
@@ -274,14 +276,16 @@ impl RequiredFixture {
             None,
         )
         .unwrap();
-        EcsIrSnapshotBatch::new(
+        let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
+            Default::default(),
             vec![self.network_id],
             Vec::new(),
             Vec::new(),
             vec![encode_script_snapshot(&snapshot).unwrap()],
         )
-        .unwrap()
+        .unwrap();
+        self.catalog.encode_network_batch(&batch).unwrap()
     }
 
     pub(super) fn install_local_required_entity(&mut self) -> Entity {

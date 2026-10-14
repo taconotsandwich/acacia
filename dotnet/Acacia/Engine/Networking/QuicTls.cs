@@ -6,7 +6,7 @@ using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Networking;
 
-public sealed class QuicServerIdentity : IDisposable
+public sealed class NetworkServerIdentity : IDisposable
 {
     internal const int MaxCertificateCount = 16;
     internal const int MaxCertificateBytes = 1024 * 1024;
@@ -18,7 +18,7 @@ public sealed class QuicServerIdentity : IDisposable
     private readonly object _lifetimeLock = new();
     private bool _disposed;
 
-    private QuicServerIdentity(byte[][] certificateChainDer, byte[] privateKeyDer)
+    private NetworkServerIdentity(byte[][] certificateChainDer, byte[] privateKeyDer)
     {
         _certificateChainDer = certificateChainDer;
         _privateKeyDer = privateKeyDer;
@@ -40,7 +40,7 @@ public sealed class QuicServerIdentity : IDisposable
         }
     }
 
-    internal QuicServerCredentialSnapshot CreateCredentialSnapshot()
+    internal NetworkServerCredentialSnapshot CreateCredentialSnapshot()
     {
         lock (_lifetimeLock)
         {
@@ -52,7 +52,7 @@ public sealed class QuicServerIdentity : IDisposable
                 var certificateChain = new byte[_certificateChainDer.Length][];
                 for (int i = 0; i < certificateChain.Length; i++)
                     certificateChain[i] = _certificateChainDer[i].ToArray();
-                return new QuicServerCredentialSnapshot(certificateChain, privateKey);
+                return new NetworkServerCredentialSnapshot(certificateChain, privateKey);
             }
             catch
             {
@@ -63,7 +63,7 @@ public sealed class QuicServerIdentity : IDisposable
         }
     }
 
-    public static QuicServerIdentity FromDer(
+    public static NetworkServerIdentity FromDer(
         IReadOnlyList<byte[]> certificateChainDer,
         ReadOnlySpan<byte> privateKeyDer)
     {
@@ -82,7 +82,7 @@ public sealed class QuicServerIdentity : IDisposable
                 throw new ArgumentOutOfRangeException(nameof(certificateChainDer));
             copiedChain[i] = certificate.ToArray();
         }
-        return new QuicServerIdentity(copiedChain, privateKeyDer.ToArray());
+        return new NetworkServerIdentity(copiedChain, privateKeyDer.ToArray());
     }
 
     public byte[][] ExportCertificateChainDer()
@@ -112,7 +112,7 @@ public sealed class QuicServerIdentity : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    ~QuicServerIdentity()
+    ~NetworkServerIdentity()
     {
         Dispose(disposing: false);
     }
@@ -132,21 +132,24 @@ public sealed class QuicServerIdentity : IDisposable
     private void ThrowIfDisposed()
     {
         if (_disposed)
-            throw new ObjectDisposedException(nameof(QuicServerIdentity));
+            throw new ObjectDisposedException(nameof(NetworkServerIdentity));
     }
 }
 
-internal sealed class QuicServerCredentialSnapshot : IDisposable
+internal sealed class NetworkServerCredentialSnapshot : IDisposable
 {
     private readonly byte[][] _certificateChainDer;
     private readonly byte[] _privateKeyDer;
     private bool _disposed;
 
-    internal QuicServerCredentialSnapshot(byte[][] certificateChainDer, byte[] privateKeyDer)
+    internal NetworkServerCredentialSnapshot(byte[][] certificateChainDer, byte[] privateKeyDer)
     {
         _certificateChainDer = certificateChainDer;
         _privateKeyDer = privateKeyDer;
     }
+
+    internal IReadOnlyList<byte[]> Certificates { get { ThrowIfDisposed(); return _certificateChainDer; } }
+    internal byte[] PrivateKey { get { ThrowIfDisposed(); return _privateKeyDer; } }
 
     internal int CertificateCount
     {
@@ -173,77 +176,13 @@ internal sealed class QuicServerCredentialSnapshot : IDisposable
             && CryptographicOperations.FixedTimeEquals(expected, _privateKeyDer);
     }
 
-    internal unsafe uint StartAuthority(
-        ReadOnlySpan<byte> address,
-        bool hostMode,
-        IntPtr validator,
-        IntPtr validatorContext,
-        ulong* outValidatorLease)
-    {
-        ThrowIfDisposed();
-        if (validator == IntPtr.Zero)
-            throw new ArgumentException("Join-ticket validator must not be null.", nameof(validator));
-        if (validatorContext == IntPtr.Zero)
-            throw new ArgumentException("Join-ticket validator context must not be null.", nameof(validatorContext));
-        if (outValidatorLease == null)
-            throw new ArgumentNullException(nameof(outValidatorLease));
-        var handles = new RuntimeGCHandle[_certificateChainDer.Length + 1];
-        var slices = new FfiByteSlice[_certificateChainDer.Length];
-        try
-        {
-            for (int i = 0; i < _certificateChainDer.Length; i++)
-            {
-                handles[i] = RuntimeGCHandle.Alloc(_certificateChainDer[i], GCHandleType.Pinned);
-                slices[i] = new FfiByteSlice
-                {
-                    Ptr = handles[i].AddrOfPinnedObject(),
-                    Len = _certificateChainDer[i].Length,
-                };
-            }
-            handles[^1] = RuntimeGCHandle.Alloc(_privateKeyDer, GCHandleType.Pinned);
-            fixed (byte* addressPtr = address)
-            fixed (FfiByteSlice* certificatesPtr = slices)
-            {
-                return hostMode
-                    ? NativeMethods.acacia_net_quic_host_authenticated_v1(
-                        (IntPtr)addressPtr,
-                        address.Length,
-                        (IntPtr)certificatesPtr,
-                        slices.Length,
-                        handles[^1].AddrOfPinnedObject(),
-                        _privateKeyDer.Length,
-                        validator,
-                        validatorContext,
-                        (IntPtr)outValidatorLease)
-                    : NativeMethods.acacia_net_quic_listen_authenticated_v1(
-                        (IntPtr)addressPtr,
-                        address.Length,
-                        (IntPtr)certificatesPtr,
-                        slices.Length,
-                        handles[^1].AddrOfPinnedObject(),
-                        _privateKeyDer.Length,
-                        validator,
-                        validatorContext,
-                        (IntPtr)outValidatorLease);
-            }
-        }
-        finally
-        {
-            foreach (RuntimeGCHandle handle in handles)
-            {
-                if (handle.IsAllocated)
-                    handle.Free();
-            }
-        }
-    }
-
     public void Dispose()
     {
         Dispose(disposing: true);
         GC.SuppressFinalize(this);
     }
 
-    ~QuicServerCredentialSnapshot()
+    ~NetworkServerCredentialSnapshot()
     {
         Dispose(disposing: false);
     }
@@ -260,7 +199,7 @@ internal sealed class QuicServerCredentialSnapshot : IDisposable
     private void ThrowIfDisposed()
     {
         if (_disposed)
-            throw new ObjectDisposedException(nameof(QuicServerCredentialSnapshot));
+            throw new ObjectDisposedException(nameof(NetworkServerCredentialSnapshot));
     }
 }
 
@@ -296,7 +235,7 @@ public sealed class QuicClientTrust
         string serverName,
         ReadOnlySpan<byte> certificateDer)
     {
-        if (certificateDer.IsEmpty || certificateDer.Length > QuicServerIdentity.MaxCertificateBytes)
+        if (certificateDer.IsEmpty || certificateDer.Length > NetworkServerIdentity.MaxCertificateBytes)
             throw new ArgumentOutOfRangeException(nameof(certificateDer));
         return new QuicClientTrust(
             QuicTrustKind.PinnedCertificate,
@@ -307,14 +246,14 @@ public sealed class QuicClientTrust
     private static byte[][] CopyCertificates(IReadOnlyList<byte[]> certificates, string parameterName)
     {
         ArgumentNullException.ThrowIfNull(certificates);
-        if (certificates.Count is < 1 or > QuicServerIdentity.MaxCertificateCount)
+        if (certificates.Count is < 1 or > NetworkServerIdentity.MaxCertificateCount)
             throw new ArgumentOutOfRangeException(parameterName);
         var copied = new byte[certificates.Count][];
         for (int i = 0; i < certificates.Count; i++)
         {
             byte[] certificate = certificates[i]
                 ?? throw new ArgumentException("Certificate collection contains null.", parameterName);
-            if (certificate.Length is < 1 or > QuicServerIdentity.MaxCertificateBytes)
+            if (certificate.Length is < 1 or > NetworkServerIdentity.MaxCertificateBytes)
                 throw new ArgumentOutOfRangeException(parameterName);
             copied[i] = certificate.ToArray();
         }
@@ -334,19 +273,19 @@ public sealed class QuicClientTrust
 
 public sealed class QuicLocalDevelopmentIdentity : IDisposable
 {
-    private readonly QuicServerIdentity _serverIdentity;
+    private readonly NetworkServerIdentity _serverIdentity;
     private readonly QuicClientTrust _clientTrust;
     private bool _disposed;
 
     private QuicLocalDevelopmentIdentity(
-        QuicServerIdentity serverIdentity,
+        NetworkServerIdentity serverIdentity,
         QuicClientTrust clientTrust)
     {
         _serverIdentity = serverIdentity;
         _clientTrust = clientTrust;
     }
 
-    public QuicServerIdentity ServerIdentity
+    public NetworkServerIdentity ServerIdentity
     {
         get
         {
@@ -404,7 +343,7 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
                 if (status == 0)
                 {
                     byte[] certificateDer = certificate.AsSpan(0, certificateLength).ToArray();
-                    QuicServerIdentity identity = QuicServerIdentity.FromDer(
+                    NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
                         new[] { certificateDer },
                         privateKey.AsSpan(0, privateKeyLength));
                     try
@@ -422,17 +361,17 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
 
                 if (certificateLength <= certificate.Length && privateKeyLength <= privateKey.Length)
                     NetStatus.ThrowIfError(status, "acacia_net_quic_generate_local_development_identity");
-                if (certificateLength is < 1 or > QuicServerIdentity.MaxCertificateBytes
-                    || privateKeyLength is < 1 or > QuicServerIdentity.MaxPrivateKeyBytes)
+                if (certificateLength is < 1 or > NetworkServerIdentity.MaxCertificateBytes
+                    || privateKeyLength is < 1 or > NetworkServerIdentity.MaxPrivateKeyBytes)
                     NetStatus.ThrowIfError(status, "acacia_net_quic_generate_local_development_identity");
 
                 NetStatus.ConsumeAndIgnoreLastError();
                 certificate = new byte[Math.Min(
-                    QuicServerIdentity.MaxCertificateBytes,
+                    NetworkServerIdentity.MaxCertificateBytes,
                     Math.Max(certificateLength + 1024, certificate.Length * 2))];
                 CryptographicOperations.ZeroMemory(privateKey);
                 privateKey = new byte[Math.Min(
-                    QuicServerIdentity.MaxPrivateKeyBytes,
+                    NetworkServerIdentity.MaxPrivateKeyBytes,
                     Math.Max(privateKeyLength + 1024, privateKey.Length * 2))];
             }
 

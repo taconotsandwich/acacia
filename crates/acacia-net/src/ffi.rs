@@ -48,16 +48,40 @@ use crate::core::net::{
 #[cfg(all(test, feature = "quic"))]
 use crate::QuicLocalDevelopmentIdentity;
 
+#[cfg(any(feature = "quic", feature = "websocket"))]
+mod authority;
+mod input;
+#[cfg(test)]
+pub(crate) use input::acknowledge_and_capture;
+pub use input::{acacia_net_acknowledge_input, acacia_net_input_ack, FfiNetworkInputAck};
+mod clock;
+pub use clock::{acacia_net_time, FfiNetworkTime};
+mod retain;
+pub use retain::retain_managed_exports;
 mod common;
 mod ecs_ir;
 mod events;
+mod identity;
+mod interest;
 mod messaging;
 #[cfg(feature = "quic")]
 mod quic;
+mod script_rpc;
+#[cfg(any(feature = "quic", feature = "websocket"))]
+mod server;
 mod session;
+pub use script_rpc::{acacia_net_script_rpc_send, FfiScriptRpcRequest};
+#[cfg(test)]
+pub(crate) use script_rpc::{
+    capture as capture_script_rpc, take_calls as take_script_rpc_calls,
+    test_send as send_script_rpc_test,
+};
 mod standalone;
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 mod validator;
+
+#[cfg(any(feature = "quic", feature = "websocket"))]
+pub use server::{acacia_net_server_start, FfiServerListener};
 
 pub use common::{acacia_net_authenticated_abi_v1, acacia_net_message_type_id_from_path};
 pub use ecs_ir::{
@@ -68,6 +92,14 @@ pub use ecs_ir::{
     acacia_net_ecs_ir_push_inbound, acacia_net_ecs_ir_set_session,
 };
 pub use events::acacia_net_drain_events;
+pub use identity::{
+    acacia_net_entity_find, acacia_net_entity_identity, acacia_net_entity_set_owner,
+    acacia_net_peer_disconnect, acacia_net_peer_ready, FfiNetworkIdentity,
+};
+pub use interest::{
+    acacia_net_interest_subscribe, acacia_net_interest_track, acacia_net_interest_untrack,
+    acacia_net_interest_view,
+};
 pub use messaging::{
     acacia_net_broadcast_bytes, acacia_net_inbox_drain, acacia_net_inbox_len,
     acacia_net_inbox_next_payload_len, acacia_net_register_recv, acacia_net_register_send,
@@ -93,7 +125,7 @@ pub use standalone::{
     begin_managed_play_session, finish_managed_play_session,
     stop_and_destroy_all_standalone_sessions,
 };
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 pub use validator::acacia_net_managed_validator_revoke_v1;
 
 #[cfg(test)]
@@ -584,7 +616,7 @@ pub mod net_status {
 
 pub const AUTHENTICATED_ABI_V1: u32 = 0x4143_4E31;
 
-#[cfg(feature = "quic")]
+#[cfg(any(feature = "quic", feature = "websocket"))]
 // SAFETY: The managed owner must keep the callback and context alive through
 // every native invocation.
 pub type FfiJoinTicketValidator =

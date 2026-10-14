@@ -41,3 +41,9 @@ params = [
     { name = "scale", type = "f32" },
 ]
 doc = "Set the time scale."
+
+[[functions]]
+name = "acacia_time_get_fixed_elapsed"
+returns = "f64"
+params = []
+doc = "Get elapsed fixed simulation time in seconds."

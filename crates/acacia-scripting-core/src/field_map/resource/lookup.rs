@@ -75,6 +75,12 @@ impl FieldMapResource {
         Ok(entry.network_schema_id)
     }
 
+    pub fn network_schema_for_fields(&self, entry: &FieldBlobEntry) -> Result<u64, String> {
+        crate::field_map::canonical_network_schema_id_with_contracts(
+            entry, &self.reference_contracts, &self.reference_bindings,
+        )
+    }
+
     pub fn reference_packet_field_ids(
         &self,
         type_id: u64,

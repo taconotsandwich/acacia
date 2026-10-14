@@ -7,11 +7,11 @@ use acacia_scripting_core::field_map::{
 use acacia_scripting_core::script_packet::{
     DeterministicFieldIds, FieldStorage as PacketFieldStorage,
 };
-use acacia_scripting_core::{ScriptTypeId, ScriptTypeMap};
 
-use super::super::schema::{ScriptReplicationSchema, ScriptSchemaRow};
+use super::super::schema::ScriptReplicationSchema;
 use super::super::wire::ReplicatedTypeId;
 use super::error::{nonzero_u64, ScriptReplicationError};
+use super::registration::ScriptReplicationTypes;
 use super::requirements::{compile_required_compositions, required_composition_node};
 use super::MAX_SCRIPT_FIELDS_PER_SNAPSHOT;
 
@@ -67,7 +67,7 @@ pub struct ScriptFieldSchema {
     pub(super) field_id: NonZeroU32,
     pub(super) canonical_name: String,
     pub(super) storage: ScriptFieldStorage,
-    pub(super) predict: bool,
+    pub(super) policy: acacia_scripting_core::ReplicationPolicy,
     pub(super) contains_reference_ordinals: bool,
     pub(super) fixed_offset: Option<usize>,
     pub(super) fixed_size: Option<usize>,
@@ -87,8 +87,8 @@ impl ScriptFieldSchema {
         self.storage
     }
 
-    pub const fn predict(&self) -> bool {
-        self.predict
+    pub const fn policy(&self) -> acacia_scripting_core::ReplicationPolicy {
+        self.policy
     }
 
     pub const fn contains_reference_ordinals(&self) -> bool {
@@ -148,6 +148,7 @@ impl ScriptRecordSchema {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ScriptReplicationCatalog {
+    pub(super) wire: super::wire_contract::WireContracts,
     pub(super) registration_revision: u64,
     pub(super) schema: ScriptReplicationSchema,
     pub(super) records: BTreeMap<u64, ScriptRecordSchema>,
@@ -161,6 +162,10 @@ impl ScriptReplicationCatalog {
 
     pub const fn schema(&self) -> &ScriptReplicationSchema {
         &self.schema
+    }
+
+    pub(crate) fn set_rpc_schema_digest(&mut self, digest: u128) {
+        self.schema.set_rpc_schema_digest(digest);
     }
 
     pub fn record(&self, script_type_id: u64) -> Option<&ScriptRecordSchema> {
@@ -181,16 +186,17 @@ impl ScriptReplicationCatalog {
 
 pub fn discover_script_replication_catalog(
     field_map: &FieldMapResource,
-    script_types: &ScriptTypeMap,
+    script_types: &impl ScriptReplicationTypes,
 ) -> Result<ScriptReplicationCatalog, ScriptReplicationError> {
-    let mut runtime_ids = HashSet::with_capacity(script_types.len());
-    for script_type_id in script_types.iter_script_types().copied() {
+    let mut runtime_types = BTreeMap::new();
+    for runtime in script_types.replication_types() {
+        let script_type_id = runtime.type_id;
         if script_type_id.0 == 0 {
             return Err(ScriptReplicationError::ZeroIdentity {
                 field: "runtime script type ID",
             });
         }
-        if !runtime_ids.insert(script_type_id.0) {
+        if runtime_types.insert(script_type_id.0, runtime).is_some() {
             return Err(ScriptReplicationError::DuplicateRuntimeScript {
                 script_type_id: script_type_id.0,
             });
@@ -211,11 +217,11 @@ pub fn discover_script_replication_catalog(
                 script_type_id: entry.type_id,
             });
         }
-        let runtime = script_types
-            .active_info(ScriptTypeId(entry.type_id))
-            .ok_or(ScriptReplicationError::MissingRuntimeScript {
+        let runtime = runtime_types.get(&entry.type_id).ok_or(
+            ScriptReplicationError::MissingRuntimeScript {
                 script_type_id: entry.type_id,
-            })?;
+            },
+        )?;
         let canonical_layout = field_map
             .script_packet_layout_id(entry.type_id)
             .map_err(ScriptReplicationError::InvalidMetadata)?;
@@ -230,31 +236,29 @@ pub fn discover_script_replication_catalog(
             });
         }
         validated_metadata.insert(entry.type_id, (canonical_layout, canonical_network_schema));
-        if canonical_network_schema != 0 {
+        if canonical_network_schema != 0 || runtime.has_rpc_methods {
             replicated_roots.push(entry.type_id);
         }
     }
 
-    for script_type_id in runtime_ids {
+    for &script_type_id in runtime_types.keys() {
         if !metadata_ids.contains(&script_type_id) {
             return Err(ScriptReplicationError::MissingMetadataScript { script_type_id });
         }
     }
-    if metadata_ids.len() != script_types.len() {
+    if metadata_ids.len() != runtime_types.len() {
         return Err(ScriptReplicationError::RegistrationSetMismatch {
             metadata: metadata_ids.len(),
-            runtime: script_types.len(),
+            runtime: runtime_types.len(),
         });
     }
 
     let composition_plan = compile_required_compositions(replicated_roots, |script_type_id| {
-        let info = script_types
-            .active_info(ScriptTypeId(script_type_id))
-            .ok_or_else(|| {
-                ScriptReplicationError::InvalidMetadata(format!(
-                    "script requirement graph names unregistered type {script_type_id:#018x}"
-                ))
-            })?;
+        let info = runtime_types.get(&script_type_id).ok_or_else(|| {
+            ScriptReplicationError::InvalidMetadata(format!(
+                "script requirement graph names unregistered type {script_type_id:#018x}"
+            ))
+        })?;
         let entry = field_map.get_by_id(script_type_id).ok_or_else(|| {
             ScriptReplicationError::InvalidMetadata(format!(
                 "script requirement graph has no canonical metadata for type {script_type_id:#018x}"
@@ -279,13 +283,12 @@ pub fn discover_script_replication_catalog(
         )
     })?;
 
-    let mut rows = Vec::new();
     let mut records = BTreeMap::new();
     for entry in field_map.script_types() {
         let &(canonical_layout, canonical_network_schema) = validated_metadata
             .get(&entry.type_id)
             .expect("validated metadata contains every field-map script type");
-        if canonical_network_schema == 0 {
+        if canonical_network_schema == 0 && !runtime_types[&entry.type_id].has_rpc_methods {
             continue;
         }
 
@@ -298,17 +301,6 @@ pub fn discover_script_replication_catalog(
             .script_packet_field_ids(entry.type_id)
             .map_err(ScriptReplicationError::InvalidMetadata)?;
         let fields = discover_fields(entry, deterministic_ids)?;
-        if fields.is_empty() {
-            return Err(ScriptReplicationError::InvalidMetadata(format!(
-                "script type {:#018x} has a nonzero network schema ID but no replicated fields",
-                entry.type_id
-            )));
-        }
-        rows.push(ScriptSchemaRow::new(
-            entry.type_id,
-            canonical_layout,
-            effective_network_schema,
-        ));
         records.insert(
             entry.type_id,
             ScriptRecordSchema {
@@ -335,14 +327,30 @@ pub fn discover_script_replication_catalog(
         );
     }
 
-    rows.sort_unstable_by_key(|row| row.script_type_id);
+    let wire = super::wire_contract::WireContracts::compile(
+        field_map,
+        &runtime_types,
+        &records,
+        &replicated_requirements,
+    )?;
+    let rows = wire.rows();
     let reference_schema_digest = field_map
         .reference_schema()
-        .canonical_network_digest()
+        .replicated_network_digest(|type_id, field_name| {
+            let record = records.get(&type_id)?;
+            record
+                .fields
+                .iter()
+                .any(|field| {
+                    field.canonical_name == field_name && field.contains_reference_ordinals
+                })
+                .then_some(runtime_types[&type_id].network_type_id)
+        })
         .map_err(|error| ScriptReplicationError::InvalidMetadata(error.to_string()))?;
     let schema = ScriptReplicationSchema::try_new(rows, reference_schema_digest)?;
     Ok(ScriptReplicationCatalog {
-        registration_revision: script_types.active_revision(),
+        wire,
+        registration_revision: script_types.registration_revision(),
         schema,
         records,
         replicated_requirements,
@@ -399,7 +407,7 @@ fn discover_fields(
                     field_id,
                     canonical_name: field.name.clone(),
                     storage: ScriptFieldStorage::Fixed,
-                    predict: field.replication.predict,
+                    policy: field.replication,
                     contains_reference_ordinals: field.type_tag == FIELD_TAG_REFERENCE_RID,
                     fixed_offset: Some(offset),
                     fixed_size: Some(size),
@@ -424,7 +432,7 @@ fn discover_fields(
                     field_id,
                     canonical_name: field.name.clone(),
                     storage: ScriptFieldStorage::Dynamic,
-                    predict: field.replication.predict,
+                    policy: field.replication,
                     contains_reference_ordinals: field.contains_reference_rid(),
                     fixed_offset: None,
                     fixed_size: None,

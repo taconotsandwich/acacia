@@ -11,7 +11,7 @@ pub struct EcsIrReplicationStatus {
     pub(super) bridge_generation: u64,
     pub(super) catalog_revision: Option<u64>,
     pub(super) connected_peers: usize,
-    pub(super) ready_peers: usize,
+    pub(super) ready_peers: Vec<ConnectionId>,
     pub(super) terminal_disconnects: u64,
     pub(super) last_error: Option<String>,
 }
@@ -23,7 +23,7 @@ impl Default for EcsIrReplicationStatus {
             bridge_generation: 0,
             catalog_revision: None,
             connected_peers: 0,
-            ready_peers: 0,
+            ready_peers: Vec::new(),
             terminal_disconnects: 0,
             last_error: None,
         }
@@ -54,7 +54,25 @@ impl EcsIrReplicationStatus {
     }
 
     pub const fn ready_peers(&self) -> usize {
+        self.ready_peers.len()
+    }
+
+    pub fn peer_ready(&self, peer: ConnectionId) -> bool {
         self.ready_peers
+            .binary_search_by_key(&peer.0, |peer| peer.0)
+            .is_ok()
+    }
+
+    pub(crate) fn current_peer_ready(
+        &self,
+        bridge: &super::super::bridge::ReplicationBridgeSession,
+        peer: ConnectionId,
+    ) -> bool {
+        let current = bridge.status();
+        self.bridge_generation == current.generation
+            && self.role == current.role
+            && bridge.peers().contains(&peer)
+            && self.peer_ready(peer)
     }
 
     pub const fn terminal_disconnects(&self) -> u64 {

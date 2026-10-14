@@ -20,9 +20,7 @@ use super::plan::{
     DespawnPlan, EntityMutationInput, EntityTarget, PreparedIncoming, ScriptOwnership,
     SpawnLeasePlan, SpawnPlan,
 };
-use super::schema::{
-    validate_cleanup_schema, CompiledClientSchema, CompiledRequirementPlan, MetadataSnapshot,
-};
+use super::schema::{validate_cleanup_schema, CompiledClientSchema};
 use super::{
     EcsIrClientApplyError, MAX_ECS_IR_CLIENT_NETWORK_REFERENCES, MAX_ECS_IR_CLIENT_OWNED_SCRIPTS,
 };
@@ -239,6 +237,7 @@ pub(super) fn prepare_peer_cleanup(
         spawns: Vec::new(),
         despawns,
         entities: Vec::new(),
+        owners: Vec::new(),
         has_retirements,
         reference_mapping_updates: mapped_ids
             .iter()
@@ -257,11 +256,13 @@ pub(super) fn prepare_batch(
     world: &World,
     peer: ConnectionId,
     catalog: &ScriptReplicationCatalog,
-    metadata: &MetadataSnapshot,
-    requirements: &CompiledRequirementPlan,
+    schema: &CompiledClientSchema,
     batch: &EcsIrSnapshotBatch,
+    hydrated: &BTreeMap<NetworkEntityId, acacia_core::Entity>,
     state: ClientReplicationState<'_>,
 ) -> Result<BatchPlan, EcsIrClientApplyError> {
+    let metadata = &schema.metadata;
+    let requirements = &schema.requirements;
     let ClientReplicationState {
         references: reference_state,
         ownership: ownership_state,
@@ -416,13 +417,29 @@ pub(super) fn prepare_batch(
                 }
                 None => {
                     new_spawn_count += 1;
-                    SpawnLeasePlan::NewPhysical
+                    hydrated
+                        .get(network_id)
+                        .copied()
+                        .map_or(SpawnLeasePlan::NewPhysical, SpawnLeasePlan::Asset)
                 }
             },
         };
+        let node = batch
+            .nodes()
+            .binary_search_by_key(network_id, |node| node.entity)
+            .ok()
+            .map(|index| batch.nodes()[index]);
+        if let Some(node) = node {
+            acacia_node::validate_node_initialization(
+                world,
+                entity.or_else(|| hydrated.get(network_id).copied()),
+                node.dimension,
+            )?;
+        }
         spawns.push(SpawnPlan {
             network_id: *network_id,
             lease,
+            node,
         });
         if current_ownership.is_some_and(|ownership| ownership.contains_key(network_id)) {
             return Err(EcsIrClientApplyError::CommitInvariant(
@@ -436,6 +453,8 @@ pub(super) fn prepare_batch(
         .iter()
         .map(|spawn| (spawn.network_id, spawn.lease))
         .collect::<BTreeMap<_, _>>();
+    super::nodes::preflight(world, peer, &spawns)?;
+    let owners = super::owner::prepare_owners(world, peer, batch.owners(), &spawn_leases)?;
 
     let touched = by_entity
         .keys()
@@ -452,15 +471,16 @@ pub(super) fn prepare_batch(
                         "touched spawn has no spawn plan",
                     ))?;
             let existing = match lease {
-                SpawnLeasePlan::Reserved(entity) | SpawnLeasePlan::ExistingPhysical(entity) => {
-                    Some(*entity)
-                }
+                SpawnLeasePlan::Asset(entity)
+                | SpawnLeasePlan::Reserved(entity)
+                | SpawnLeasePlan::ExistingPhysical(entity) => Some(*entity),
                 SpawnLeasePlan::NewPhysical => None,
             };
             (
                 EntityTarget::Spawn {
                     network_id,
                     existing,
+                    authored: matches!(lease, SpawnLeasePlan::Asset(_)),
                 },
                 ScriptOwnership::default(),
             )
@@ -556,6 +576,7 @@ pub(super) fn prepare_batch(
         spawns,
         despawns,
         entities,
+        owners,
         has_retirements,
         reference_mapping_updates: reference_mapping_updates.into_iter().collect(),
         reference_mapping_count,

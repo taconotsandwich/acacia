@@ -11,7 +11,7 @@ use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{
     MaterializedSnapshot, PeerBaseline, ScriptSnapshotFingerprint, SnapshotMaterializationCache,
 };
-use super::chunk::{flush_chunk, push_change, Change, PendingChunk};
+use super::chunk::{flush_chunk, push_change, Change, InitialSpawn, PendingChunk};
 use super::current::{CurrentScripts, RuntimeScriptStorage};
 use super::errors::EcsIrServerError;
 use super::membership::{
@@ -117,7 +117,12 @@ pub(super) fn emit_peer(
             .copied(),
     );
 
-    let mut pending = PendingChunk::new();
+    let time = world
+        .get_resource::<acacia_scripting_core::time::TimeResource>()
+        .map_or_else(Default::default, |time| *time);
+    let time = super::super::ecs_ir_wire::EcsIrSnapshotTime::from_time(&time)?;
+    let mut pending = PendingChunk::new(time);
+    let spawned = spawns.iter().copied().collect::<BTreeSet<_>>();
     for entity in despawns {
         push_change(
             Change::Despawn(entity),
@@ -126,6 +131,7 @@ pub(super) fn emit_peer(
             &mut pending,
             bridge,
             report,
+            catalog,
         )?;
     }
     for key in removals {
@@ -136,16 +142,73 @@ pub(super) fn emit_peer(
             &mut pending,
             bridge,
             report,
+            catalog,
         )?;
     }
-    for entity in spawns {
+    let visible = desired
+        .map_or(&baseline.known_entities, |desired| &desired.entities)
+        .clone();
+    for members in super::nodes::ordered_spawn_groups(world, current, &spawns)? {
+        let mut group = InitialSpawn {
+            nodes: Vec::new(),
+            scripts: Vec::new(),
+            input_acks: Vec::new(),
+        };
+        for entity in members {
+            group.nodes.push((
+                super::super::EcsIrEntityOwner::new(entity, current.owners[&entity])?,
+                super::nodes::snapshot(world, current, entity, &visible)?,
+            ));
+            if let Some(keys) = current.entity_scripts.get(&current.local_entities[&entity]) {
+                for key in keys {
+                    let snapshot = materialize_cached_snapshot(
+                        world,
+                        catalog,
+                        *key,
+                        current.scripts[key],
+                        snapshot_cache,
+                        reference_identities,
+                    )?;
+                    let ack = super::super::input_progress::server_ack(world, *key, peer);
+                    group.input_acks.extend(ack);
+                    group.scripts.push((
+                        *key,
+                        snapshot.fingerprint.with_input_ack(ack),
+                        snapshot.bytes,
+                    ));
+                    snapshots.remove(key);
+                }
+            }
+        }
+        // Initial state is indivisible, including required scripts and the complete asset hierarchy.
         push_change(
-            Change::Spawn(entity),
+            Change::Spawn(group),
             peer,
             baseline,
             &mut pending,
             bridge,
             report,
+            catalog,
+        )?;
+    }
+
+    let owner_updates = visible
+        .iter()
+        .filter(|id| !spawned.contains(id))
+        .filter_map(|id| {
+            let owner = current.owners.get(id)?;
+            (baseline.owners.get(id) != Some(owner)).then_some((*id, *owner))
+        })
+        .collect::<Vec<_>>();
+    for (entity, owner) in owner_updates {
+        push_change(
+            Change::Owner(super::super::EcsIrEntityOwner::new(entity, owner)?),
+            peer,
+            baseline,
+            &mut pending,
+            bridge,
+            report,
+            catalog,
         )?;
     }
 
@@ -164,7 +227,7 @@ pub(super) fn emit_peer(
         bridge,
         report,
     )?;
-    flush_chunk(peer, baseline, &mut pending, bridge, report)?;
+    flush_chunk(peer, baseline, &mut pending, bridge, report, catalog)?;
     baseline.initialized = true;
     baseline.fully_emitted_membership_revision = Some(membership_revision);
     baseline.fully_emitted_interest_source = Some(interest_source);
@@ -197,17 +260,20 @@ fn emit_script_range(
             snapshot_cache,
             reference_identities,
         )?;
-        if baseline.script_fingerprints.get(&key) == Some(&snapshot.fingerprint) {
+        let ack = super::super::input_progress::server_ack(world, key, peer);
+        let fingerprint = snapshot.fingerprint.with_input_ack(ack);
+        if baseline.script_fingerprints.get(&key) == Some(&fingerprint) {
             advance_scan_cursor(baseline, pending, key);
             continue;
         }
         push_change(
-            Change::Script(key, snapshot.fingerprint, snapshot.bytes),
+            Change::Script(key, fingerprint, snapshot.bytes, ack),
             peer,
             baseline,
             pending,
             bridge,
             report,
+            catalog,
         )?;
         pending.scan_cursor_after = Some(key);
     }

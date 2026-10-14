@@ -2,12 +2,16 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+#[cfg(feature = "native-script-replication")]
+use acacia_ecs::{ChangeRead, ChangeReader};
 use acacia_scripting_core::script_packet::wire::{OwnerKey, OwnerKind};
 use acacia_scripting_core::{ManagedScriptStore, ScriptMutationBatch, ScriptTypeId, ScriptTypeMap};
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::entity::{NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain};
-use super::super::script::ScriptReplicationCatalog;
+#[cfg(feature = "native-script-replication")]
+use super::super::script::NativeScriptReplication;
+use super::super::script::{script_registration_revision, ScriptReplicationCatalog};
 use super::errors::EcsIrServerError;
 use super::MAX_ECS_IR_SERVER_SCRIPTS;
 
@@ -18,6 +22,8 @@ pub(super) struct RuntimeScriptStorage {
 }
 
 pub(super) struct CurrentScripts {
+    pub(super) node_groups: BTreeMap<NetworkEntityId, BTreeSet<NetworkEntityId>>,
+    pub(super) group_roots: BTreeMap<NetworkEntityId, NetworkEntityId>,
     pub(super) scripts: BTreeMap<EcsIrScriptKey, RuntimeScriptStorage>,
     pub(super) dependencies: BTreeMap<u64, Vec<u64>>,
     pub(super) local_keys: HashMap<(Entity, u64), EcsIrScriptKey>,
@@ -26,6 +32,7 @@ pub(super) struct CurrentScripts {
     pub(super) network_entities: HashMap<Entity, NetworkEntityId>,
     pub(super) local_entities: BTreeMap<NetworkEntityId, Entity>,
     pub(super) entities: BTreeSet<NetworkEntityId>,
+    pub(super) owners: BTreeMap<NetworkEntityId, Option<crate::core::net::ConnectionId>>,
 }
 
 pub(super) fn validate_live_required_script_storage(
@@ -69,24 +76,35 @@ pub(super) fn collect_current_scripts(
     world: &mut World,
     catalog: &ScriptReplicationCatalog,
 ) -> Result<CurrentScripts, EcsIrServerError> {
+    let revision = script_registration_revision(world)
+        .ok_or(EcsIrServerError::MissingResource("script registration"))?;
+    if revision != catalog.registration_revision() {
+        return Err(EcsIrServerError::CatalogRevisionMismatch {
+            catalog: catalog.registration_revision(),
+            runtime: revision,
+        });
+    }
     let mut attached = {
-        let runtime_types = world
-            .get_resource::<ScriptTypeMap>()
-            .ok_or(EcsIrServerError::MissingResource("ScriptTypeMap"))?;
-        if runtime_types.active_revision() != catalog.registration_revision() {
-            return Err(EcsIrServerError::CatalogRevisionMismatch {
-                catalog: catalog.registration_revision(),
-                runtime: runtime_types.active_revision(),
-            });
-        }
-
+        let runtime_types = world.get_resource::<ScriptTypeMap>();
+        #[cfg(feature = "native-script-replication")]
+        let native = world.get_resource::<NativeScriptReplication>();
         for schema in catalog.records() {
+            #[cfg(feature = "native-script-replication")]
+            if native.as_ref().is_some_and(|native| {
+                native
+                    .registry
+                    .get(ScriptTypeId(schema.script_type_id().get()))
+                    .is_some()
+            }) {
+                continue;
+            }
             let type_id = ScriptTypeId(schema.script_type_id().get());
-            let runtime = runtime_types.active_info(type_id).ok_or(
-                EcsIrServerError::MissingRuntimeScript {
+            let runtime = runtime_types
+                .as_ref()
+                .and_then(|types| types.active_info(type_id))
+                .ok_or(EcsIrServerError::MissingRuntimeScript {
                     script_type_id: type_id.0,
-                },
-            )?;
+                })?;
             if runtime.field_blob_size != schema.fixed_blob_size() {
                 return Err(EcsIrServerError::RuntimeBlobSizeMismatch {
                     script_type_id: type_id.0,
@@ -95,11 +113,9 @@ pub(super) fn collect_current_scripts(
                 });
             }
         }
-        let scripts = world
-            .get_resource::<ManagedScriptStore>()
-            .ok_or(EcsIrServerError::MissingResource("ManagedScriptStore"))?;
+        let scripts = world.get_resource::<ManagedScriptStore>();
         let mut attached = Vec::new();
-        for (entity, script_type_id, entry) in scripts.iter() {
+        for (entity, script_type_id, entry) in scripts.iter().flat_map(|scripts| scripts.iter()) {
             let Some(schema) = catalog.record(script_type_id.0) else {
                 continue;
             };
@@ -112,14 +128,34 @@ pub(super) fn collect_current_scripts(
             }
             attached.push((entity, script_type_id.0, entry.attachment_identity()));
         }
-        if attached.len() > MAX_ECS_IR_SERVER_SCRIPTS {
-            return Err(EcsIrServerError::CurrentScriptLimit {
-                actual: attached.len(),
-            });
+        if let (Some(runtime_types), Some(scripts)) = (runtime_types.as_ref(), scripts.as_ref()) {
+            validate_live_required_script_storage(runtime_types, scripts, &attached)?;
         }
-        validate_live_required_script_storage(&runtime_types, &scripts, &attached)?;
+        #[cfg(feature = "native-script-replication")]
+        if let Some(native) = native.as_ref() {
+            let read = world.change_read(&ChangeReader::from_start());
+            for entry in native
+                .registry
+                .iter()
+                .filter(|entry| catalog.record(entry.type_id().0).is_some())
+            {
+                let component = entry.component_type_id().expect("registered native column");
+                for change in world.iter_component_changes_by_id(component, read) {
+                    let identity = world
+                        .component_added_at(change.entity, component)
+                        .expect("present native column")
+                        .get();
+                    attached.push((change.entity, entry.type_id().0, identity));
+                }
+            }
+        }
         attached
     };
+    if attached.len() > MAX_ECS_IR_SERVER_SCRIPTS {
+        return Err(EcsIrServerError::CurrentScriptLimit {
+            actual: attached.len(),
+        });
+    }
 
     let dependencies = catalog
         .records()
@@ -139,7 +175,7 @@ pub(super) fn collect_current_scripts(
         .iter()
         .map(|(entity, _, _)| *entity)
         .collect::<Vec<_>>();
-    replicated_entities.dedup();
+    let local_groups = super::nodes::collect_groups(world, &mut replicated_entities)?;
     world
         .get_resource_mut::<NetworkEntityRegistry>()
         .ok_or(EcsIrServerError::MissingResource("NetworkEntityRegistry"))?
@@ -158,6 +194,24 @@ pub(super) fn collect_current_scripts(
     let mut network_entities = HashMap::new();
     let mut local_entities = BTreeMap::new();
     let mut entities = BTreeSet::new();
+    let mut node_groups = BTreeMap::<NetworkEntityId, BTreeSet<NetworkEntityId>>::new();
+    let mut group_roots = BTreeMap::new();
+    for entity in replicated_entities {
+        let network_entity = registry
+            .id_for(entity)
+            .ok_or(EcsIrServerError::MissingNetworkIdentity { entity })?;
+        #[cfg(feature = "interest")]
+        network_entities.insert(entity, network_entity);
+        local_entities.insert(network_entity, entity);
+        entities.insert(network_entity);
+        if let Some(root) = local_groups.get(&entity) {
+            let root = registry
+                .id_for(*root)
+                .ok_or(EcsIrServerError::MissingNetworkIdentity { entity: *root })?;
+            node_groups.entry(root).or_default().insert(network_entity);
+            group_roots.insert(network_entity, root);
+        }
+    }
     for (entity, script_type_id, attachment_identity) in attached {
         let network_entity = registry
             .id_for(entity)
@@ -180,15 +234,24 @@ pub(super) fn collect_current_scripts(
         }
         local_keys.insert((entity, script_type_id), key);
         entity_scripts.entry(entity).or_default().push(key);
-        #[cfg(feature = "interest")]
-        network_entities.insert(entity, network_entity);
-        local_entities.insert(network_entity, entity);
-        entities.insert(network_entity);
     }
     for keys in entity_scripts.values_mut() {
         keys.sort_unstable();
     }
+    let owners = local_entities
+        .iter()
+        .map(|(id, entity)| {
+            (
+                *id,
+                world
+                    .get_component::<crate::authority::NetworkOwner>(*entity)
+                    .map(|owner| owner.0),
+            )
+        })
+        .collect();
     Ok(CurrentScripts {
+        node_groups,
+        group_roots,
         scripts,
         dependencies,
         local_keys,
@@ -197,7 +260,28 @@ pub(super) fn collect_current_scripts(
         network_entities,
         local_entities,
         entities,
+        owners,
     })
+}
+
+#[cfg(feature = "native-script-replication")]
+pub(super) fn collect_native_dirty_scripts(
+    world: &World,
+    read: ChangeRead,
+    current: &CurrentScripts,
+    dirty: &mut BTreeSet<EcsIrScriptKey>,
+) {
+    let Some(native) = world.get_resource::<NativeScriptReplication>() else {
+        return;
+    };
+    for entry in native.registry.iter() {
+        let component = entry.component_type_id().expect("registered native column");
+        for change in world.iter_component_changes_by_id(component, read) {
+            if let Some(key) = current.local_keys.get(&(change.entity, entry.type_id().0)) {
+                dirty.insert(*key);
+            }
+        }
+    }
 }
 
 pub(super) fn collect_dirty_scripts(

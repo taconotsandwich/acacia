@@ -210,7 +210,7 @@ impl Drop for DeferredCommandScope {
     fn drop(&mut self) {
         if !self.committed {
             for command in rollback_core_commands(&self.checkpoint) {
-                if let CoreCommand::CloneRecursiveInto { root, .. } = command {
+                for &root in command.reserved_entities() {
                     match self.world {
                         Some(world) => {
                             // SAFETY: the scope is bound to the world that reserved the
@@ -280,8 +280,8 @@ impl Drop for DeferredWorldScope<'_> {
         // panic unwinds, so it takes the rollback that reports rather than
         // asserts a violated checkpoint.
         for command in rollback_core_commands(&self.scope.checkpoint) {
-            if let CoreCommand::CloneRecursiveInto { root, .. } = command {
-                self.world.release_reserved_entity(root);
+            for &entity in command.reserved_entities() {
+                self.world.release_reserved_entity(entity);
             }
         }
     }

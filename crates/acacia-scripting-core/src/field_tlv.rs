@@ -292,11 +292,16 @@ pub fn encode_value_table(table: &acacia_binary::Table) -> Vec<u8> {
 
 /// Decode a TLV payload back into an Acacia field-value table.
 pub fn decode_value_table(bytes: &[u8]) -> Result<acacia_binary::Table, TlvError> {
-    let entries = decode_fields(bytes)?;
-    Ok(entries
+    Ok(authored_fields_to_value_table(decode_fields(bytes)?))
+}
+
+pub fn authored_fields_to_value_table(
+    entries: Vec<(String, AuthoredValue)>,
+) -> acacia_binary::Table {
+    entries
         .into_iter()
         .map(|(key, value)| (key, authored_to_value(value)))
-        .collect())
+        .collect()
 }
 
 fn value_to_authored(value: &acacia_binary::Value) -> AuthoredValue {

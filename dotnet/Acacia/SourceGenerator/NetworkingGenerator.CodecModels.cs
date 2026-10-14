@@ -76,6 +76,7 @@ namespace Acacia.SourceGenerator
                     {
                         StringBuilder b = new StringBuilder();
                         b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(); ")
+                            .Append("if (__c > ").Append(reader).Append(".Remaining) throw new global::System.InvalidOperationException(\"Sequence exceeds remaining RPC payload.\"); ")
                             .Append(lhs).Append(" = new ").Append(field.ElementCodeType).Append("[__c]; ")
                             .Append("for (int __i = 0; __i < __c; __i++) ")
                             .Append(EmitDecodeSimpleElement(reader, $"{lhs}[__i]", field.ElementKind!.Value, field.ElementCodeType))
@@ -86,6 +87,7 @@ namespace Acacia.SourceGenerator
                     {
                         StringBuilder b = new StringBuilder();
                         b.Append("{ int __c = ").Append(reader).Append(".ReadSeqLen(); ")
+                            .Append("if (__c > ").Append(reader).Append(".Remaining) throw new global::System.InvalidOperationException(\"Sequence exceeds remaining RPC payload.\"); ")
                             .Append(lhs).Append(" = new ").Append(field.CodeType).Append("(__c); ")
                             .Append("for (int __i = 0; __i < __c; __i++) { ")
                             .Append(field.ElementCodeType).Append(" __e = default; ")
@@ -264,6 +266,10 @@ namespace Acacia.SourceGenerator
         {
             public string FullyQualifiedName { get; }
             public string CodeQualifiedName { get; }
+            public string Namespace { get; set; } = string.Empty;
+            public string ClassName { get; set; } = string.Empty;
+            public List<RpcDeclarationViolation> RpcDeclarationViolations { get; set; } = new List<RpcDeclarationViolation>();
+            public ulong? NetworkTypeId { get; set; }
             public ulong ScriptTypeId { get; }
             public bool InheritsAcaciaScript { get; }
             public NetworkSide? SideRestriction { get; }
@@ -306,6 +312,10 @@ namespace Acacia.SourceGenerator
             public List<RpcParameterInfo> Parameters { get; }
             public string Path { get; }
             public ulong DispatchId { get; }
+            public ulong Signature { get; set; }
+            public bool RequireOwner { get; set; }
+            public bool Predict { get; set; }
+            public bool HasContext { get; set; }
 
             public RpcMethodInfo(
                 string methodName,
@@ -321,6 +331,17 @@ namespace Acacia.SourceGenerator
                 Parameters = parameters;
                 Path = path;
                 DispatchId = dispatchId;
+            }
+        }
+
+        private sealed class RpcDeclarationViolation
+        {
+            public string Reason { get; }
+            public Location Location { get; }
+            public RpcDeclarationViolation(string reason, Location location)
+            {
+                Reason = reason;
+                Location = location;
             }
         }
 

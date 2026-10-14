@@ -109,6 +109,7 @@ pub(super) fn mint_lease_id(state: &mut BridgeState) -> Result<u64, ReplicationB
 
 pub(super) fn clear_protocol_state(state: &mut BridgeState) {
     state.peers.clear();
+    state.local_client_id = None;
     state.disconnect_requests.clear();
     state.disconnect_pending.clear();
     state.active_disconnect_lease = None;
@@ -125,6 +126,9 @@ pub(super) fn clear_protocol_state(state: &mut BridgeState) {
 }
 
 pub(super) fn remove_peer_batches(state: &mut BridgeState, peer: ConnectionId) {
+    if state.peers.is_empty() {
+        state.local_client_id = None;
+    }
     if let Some(queue) = state.inbound.remove(&peer) {
         state.queued_bytes -= queue.bytes;
         state.inbound_batch_count -= queue.batches.len();

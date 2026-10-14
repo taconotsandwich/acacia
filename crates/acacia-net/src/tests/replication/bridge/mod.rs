@@ -325,3 +325,38 @@ fn observed_disconnect_cancels_queued_and_active_disconnect_requests() {
     assert_eq!(bridge.lease_disconnect_request().unwrap(), None);
     assert!(bridge.connect_peer(ConnectionId(7)).unwrap());
 }
+
+#[test]
+fn authenticated_client_identity_is_bound_until_disconnect_or_restart() {
+    let bridge = ReplicationBridgeSession::new();
+    bridge.transition(ReplicationBridgeRole::Client, 1).unwrap();
+    assert_eq!(
+        bridge.bind_local_client(None),
+        Err(ReplicationBridgeError::InvalidClientIdentity)
+    );
+    assert_eq!(
+        bridge.bind_local_client(Some(ConnectionId(0))),
+        Err(ReplicationBridgeError::InvalidClientIdentity)
+    );
+    bridge.bind_local_client(Some(ConnectionId(41))).unwrap();
+    bridge.connect_peer(ConnectionId(1)).unwrap();
+    assert_eq!(bridge.status().local_client_id, Some(ConnectionId(41)));
+    assert_eq!(
+        bridge.bind_local_client(Some(ConnectionId(42))),
+        Err(ReplicationBridgeError::InvalidClientIdentity)
+    );
+    assert_eq!(bridge.status().local_client_id, Some(ConnectionId(41)));
+    bridge.request_disconnect(ConnectionId(1)).unwrap();
+    assert_eq!(bridge.status().local_client_id, None);
+    bridge.transition(ReplicationBridgeRole::Client, 2).unwrap();
+    bridge.bind_local_client(Some(ConnectionId(42))).unwrap();
+    bridge.connect_peer(ConnectionId(2)).unwrap();
+    bridge.disconnect_peer(ConnectionId(2));
+    assert_eq!(bridge.status().local_client_id, None);
+    bridge.transition(ReplicationBridgeRole::Server, 3).unwrap();
+    assert_eq!(
+        bridge.bind_local_client(Some(ConnectionId(42))),
+        Err(ReplicationBridgeError::InvalidClientIdentity)
+    );
+    bridge.bind_local_client(None).unwrap();
+}

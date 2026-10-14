@@ -38,9 +38,13 @@ public sealed class ReplicatedAttribute : Attribute
     /// <summary>True when the field should participate in client-side prediction.</summary>
     public bool Predict { get; }
 
-    public ReplicatedAttribute(bool predict = false)
+    /// <summary>Blend fixed float, vector, and quaternion fields between authority snapshots.</summary>
+    public bool Interpolate { get; }
+
+    public ReplicatedAttribute(bool predict = false, bool interpolate = false)
     {
         Predict = predict;
+        Interpolate = interpolate;
     }
 }
 
@@ -50,7 +54,17 @@ public sealed class ReplicatedAttribute : Attribute
 /// strongly-typed payload struct usable as a <c>[ServerRpc]</c> argument.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
-public sealed class ServerRpcAttribute : Attribute { }
+public sealed class ServerRpcAttribute : Attribute
+{
+    public bool RequireOwner { get; set; } = true;
+    public bool Predict { get; set; }
+}
+
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+public sealed class NetworkContractAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}
 
 /// <summary>Where a <c>[ClientRpc]</c> is delivered.</summary>
 /// <remarks>
@@ -67,6 +81,7 @@ public enum RpcTarget
     Others = 2,
     /// <summary>Send to a single connection passed at the call site.</summary>
     Single = 3,
+    Observers = 4,
 }
 
 /// <summary>

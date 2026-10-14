@@ -40,6 +40,9 @@ pub(super) fn sprite_renderer_in_world(
         if let Some(color) = pending.color {
             renderer.color = color;
         }
+        if let Some(fill) = pending.fill {
+            renderer.fill = fill;
+        }
         if let Some(flip) = pending.flip_x {
             renderer.flags.set(FLAG_FLIP_X, flip);
         }
@@ -66,7 +69,7 @@ pub(super) fn read_sprite_renderer(entity: FfiEntity) -> Result<SpriteRenderer, 
 pub(super) fn update_sprite_renderer(
     entity: FfiEntity,
     record: impl FnOnce(Entity),
-    update: impl FnOnce(&mut SpriteRenderer) + 'static,
+    update: impl FnOnce(&mut SpriteRenderer) + Send + Sync + 'static,
 ) -> StatusCode {
     if let Err(status) = read_sprite_renderer(entity) {
         return status;

@@ -21,24 +21,46 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{parse_macro_input, Data, DeriveInput, Fields};
 
+mod network_methods;
+
+/// Generate entity RPC registration, receivers, and senders for native scripts.
+#[proc_macro_attribute]
+pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
+    if !args.is_empty() {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "put network_contract on #[script]; #[network_methods] takes no arguments",
+        )
+        .to_compile_error()
+        .into();
+    }
+    let input = parse_macro_input!(input as syn::ItemImpl);
+    network_methods::expand(input)
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
+
 /// Derive `NetMessage` for a user-defined struct or enum.
 ///
 /// The type must also derive `serde::Serialize` and `serde::Deserialize`.
 ///
 /// Optional attributes:
 /// - `#[net_message(compress)]` opts into per-message LZ4 (compress feature).
+/// - `#[net_message(namespace = "Game.Contracts")]` selects the wire namespace.
 #[proc_macro_derive(NetMessage, attributes(net_message))]
 pub fn derive_net_message(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let ident = &input.ident;
     let ident_str = ident.to_string();
 
-    let compress = match parse_wire_attrs(&input, "net_message", true) {
-        Ok(compress) => compress,
+    let attributes = match parse_wire_attrs(&input, "net_message", true) {
+        Ok(attributes) => attributes,
         Err(e) => return e.to_compile_error().into(),
     };
 
     let type_name = ident_str.clone();
+    let compress = attributes.compress;
+    let namespace = attributes.namespace_tokens();
 
     let expanded = quote! {
         impl ::acacia_net::core::message::NetMessage for #ident {
@@ -49,7 +71,7 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
                     ::std::sync::OnceLock::new();
                 *CELL.get_or_init(|| {
                     ::acacia_net::core::message::MessageTypeId::from_path(
-                        module_path!(),
+                        #namespace,
                         #type_name,
                     )
                 })
@@ -64,12 +86,27 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
     TokenStream::from(expanded)
 }
 
+struct WireAttributes {
+    compress: bool,
+    namespace: Option<syn::LitStr>,
+}
+
+impl WireAttributes {
+    fn namespace_tokens(&self) -> impl quote::ToTokens {
+        match &self.namespace {
+            Some(namespace) => quote! { #namespace },
+            None => quote! { module_path!() },
+        }
+    }
+}
+
 fn parse_wire_attrs(
     input: &DeriveInput,
     attr_name: &str,
     allow_compress: bool,
-) -> Result<bool, syn::Error> {
+) -> Result<WireAttributes, syn::Error> {
     let mut compress = false;
+    let mut namespace = None;
     let mut error: Option<syn::Error> = None;
 
     for attr in &input.attrs {
@@ -77,6 +114,13 @@ fn parse_wire_attrs(
             continue;
         }
         if let Err(e) = attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("namespace") && allow_compress {
+                if namespace.is_some() {
+                    return Err(meta.error("namespace may only be declared once"));
+                }
+                namespace = Some(meta.value()?.parse::<syn::LitStr>()?);
+                return Ok(());
+            }
             if meta.path.is_ident("compress") {
                 if !allow_compress {
                     return Err(
@@ -98,7 +142,10 @@ fn parse_wire_attrs(
 
     match error {
         Some(e) => Err(e),
-        None => Ok(compress),
+        None => Ok(WireAttributes {
+            compress,
+            namespace,
+        }),
     }
 }
 
@@ -353,12 +400,14 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
         RpcKind::Client => "client_rpc",
     };
 
-    let compress = match parse_wire_attrs(&input, attr_name, true) {
-        Ok(compress) => compress,
+    let attributes = match parse_wire_attrs(&input, attr_name, true) {
+        Ok(attributes) => attributes,
         Err(e) => return e.to_compile_error().into(),
     };
 
     let type_name = ident_str.clone();
+    let compress = attributes.compress;
+    let namespace = attributes.namespace_tokens();
 
     let marker_path = match kind {
         RpcKind::Server => quote! { ::acacia_net::rpc::ServerRpcMarker },
@@ -374,7 +423,7 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
                     ::std::sync::OnceLock::new();
                 *CELL.get_or_init(|| {
                     ::acacia_net::core::message::MessageTypeId::from_path(
-                        module_path!(),
+                        #namespace,
                         #type_name,
                     )
                 })

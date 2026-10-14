@@ -1,0 +1,103 @@
+use super::*;
+use acacia_net::replication::{network_time, set_network_owner};
+use acacia_scripting_core::time::TimeResource;
+
+fn position(app: &App, entity: Entity, registry: &NativeScriptRegistry) -> f32 {
+    let component = registry
+        .get(ScriptTypeId(ActorMirror::RPC_METHODS[0].script_type))
+        .unwrap()
+        .component_type_id()
+        .unwrap();
+    acacia_script_rs::read_component::<ActorMirror>(
+        WorldAccess::from_shared(&app.world),
+        entity,
+        component,
+    )
+    .unwrap()
+    .Position
+}
+
+pub(super) fn managed_server(
+    server: &mut App,
+    client: &mut App,
+    registry: &NativeScriptRegistry,
+    probe: &Probe,
+    entities: (Entity, Entity),
+    handle: u64,
+) {
+    let (entity, replica) = entities;
+    let peer = server.world.resource::<NetworkSession>().connections()[0];
+    let upstream = client.world.resource::<NetworkSession>().connections()[0];
+    assert!(network_time(&client.world, upstream).is_some());
+    set_network_owner(&mut server.world, entity, None).unwrap();
+    pump(server, client, registry);
+    assert_eq!(position(client, replica, registry), 0.0);
+    server.world.resource_mut::<TimeResource>().fixed_elapsed = 500.0;
+    {
+        let _binding = enter_world_ptr(&mut server.world).unwrap();
+        assert_eq!((probe.set_position)(handle, 20.0), 0);
+    }
+    pump(server, client, registry);
+    let rendered = position(client, replica, registry);
+    assert!(
+        (0.0..20.0).contains(&rendered),
+        "Rust observer position: {rendered}"
+    );
+    set_network_owner(&mut server.world, entity, Some(peer)).unwrap();
+    pump(server, client, registry);
+    assert_eq!(position(client, replica, registry), 20.0);
+}
+
+pub(super) fn managed_client(
+    server: &mut App,
+    client: &mut App,
+    registry: &NativeScriptRegistry,
+    probe: &Probe,
+    entities: (Entity, Entity),
+    handle: u64,
+) {
+    let (entity, _replica) = entities;
+    let peer = server.world.resource::<NetworkSession>().connections()[0];
+    let upstream = client.world.resource::<NetworkSession>().connections()[0];
+    assert!(network_time(&client.world, upstream).is_some());
+    set_network_owner(&mut server.world, entity, None).unwrap();
+    for _ in 0..24 {
+        server.update();
+        client.update();
+    }
+    let component = registry
+        .get(ScriptTypeId(ActorMirror::RPC_METHODS[0].script_type))
+        .unwrap()
+        .component_type_id()
+        .unwrap();
+    let mut actor = acacia_script_rs::read_component::<ActorMirror>(
+        WorldAccess::from_shared(&server.world),
+        entity,
+        component,
+    )
+    .unwrap()
+    .clone();
+    actor.Position = 20.0;
+    server
+        .world
+        .add_boxed_component_by_id(entity, component, Box::new(actor))
+        .unwrap();
+    server.world.resource_mut::<TimeResource>().fixed_elapsed = 500.0;
+    for _ in 0..24 {
+        server.update();
+        client.update();
+    }
+    {
+        let _binding = enter_world_ptr(&mut client.world).unwrap();
+        assert_eq!((probe.verify_position)(handle, 0.0, 19.99), 0);
+    }
+    set_network_owner(&mut server.world, entity, Some(peer)).unwrap();
+    for _ in 0..24 {
+        server.update();
+        client.update();
+    }
+    {
+        let _binding = enter_world_ptr(&mut client.world).unwrap();
+        assert_eq!((probe.verify_position)(handle, 20.0, 20.0), 0);
+    }
+}

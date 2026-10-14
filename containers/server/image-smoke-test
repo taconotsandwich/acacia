@@ -14,13 +14,28 @@ container_engine=""
 container_id=""
 temporary_dir=""
 cid_file=""
+client_cid_file=""
 
 cleanup() {
+    local exit_status=$?
     local cleanup_id="$container_id"
+    local client_id=""
+    if [[ -n "$client_cid_file" && -s "$client_cid_file" && -n "$container_engine" ]]; then
+        IFS= read -r client_id <"$client_cid_file" || true
+        if [[ -n "$client_id" ]]; then
+            "$container_engine" rm --force "$client_id" >/dev/null 2>&1 || true
+        fi
+    fi
+    if [[ -n "$client_cid_file" ]]; then
+        rm -f -- "$client_cid_file"
+    fi
     if [[ -z "$cleanup_id" && -n "$cid_file" && -s "$cid_file" ]]; then
         IFS= read -r cleanup_id <"$cid_file" || true
     fi
     if [[ -n "$cleanup_id" && -n "$container_engine" ]]; then
+        if (( exit_status != 0 )); then
+            "$container_engine" logs "$cleanup_id" >&2 || true
+        fi
         "$container_engine" rm --force "$cleanup_id" >/dev/null 2>&1 || true
     fi
     if [[ -n "$cid_file" ]]; then
@@ -31,6 +46,8 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 
 pass() {
     printf 'ok    %-18s %s\n' "$1" "$2"
@@ -50,11 +67,24 @@ finish() {
     exit "$failures"
 }
 
-if (( $# != 1 )); then
-    fail usage "expected: containers/server/image-smoke-test <image-tag>"
+if (( $# < 1 || $# > 3 )); then
+    fail usage "expected: containers/server/image-smoke-test <image> [rust|coreclr|mixed] [rust|coreclr]"
     finish
 fi
 image_tag="$1"
+script_variant="${2:-}"
+client_script="${3:-}"
+client_role=""
+case "$client_script" in
+    "") ;;
+    rust) client_role=runtime-native-client ;;
+    coreclr) client_role=runtime-client ;;
+    *) fail usage "unknown client scripting language: $client_script"; finish ;;
+esac
+case "$script_variant" in
+    "" | rust | coreclr | mixed) ;;
+    *) fail usage "unknown script variant: $script_variant"; finish ;;
+esac
 
 if command -v docker >/dev/null 2>&1; then
     container_engine=docker
@@ -97,29 +127,37 @@ fi
 container_network_port=7777
 container_http_port=8080
 
-if temporary_dir="$(mktemp -d "${TMPDIR:-/tmp}/acacia-server-smoke.XXXXXX")"; then
+if ! workspace_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"; then
+    fail workspace-root "cannot resolve the repository root"
+    finish
+fi
+scratch_root="$workspace_root/target/acacia-dev/server-images/tmp"
+if ! mkdir -p -- "$scratch_root"; then
+    fail temporary-dir "cannot create $scratch_root"
+    finish
+fi
+if temporary_dir="$(mktemp -d "$scratch_root/smoke.XXXXXX")"; then
     cid_file="$temporary_dir/container.cid"
 else
     fail temporary-dir "could not create a private temporary directory"
     finish
 fi
 
-# The managed WebSocket backend refuses unencrypted development credentials on
-# any non-loopback bind, and reaching the server from outside the container
-# requires binding all interfaces, so this runs the QUIC transport the
-# Kubernetes deployment also uses. QUIC is UDP, hence the published protocol.
+# Both authenticated transports share the server world. Publish QUIC over UDP
+# and TLS WebSocket over TCP, with HTTP admission on its separate port.
 if container_id="$(
     "$container_engine" run --detach \
         --platform linux/amd64 \
         --cidfile "$cid_file" \
         --env ACACIA_CONFORMANCE_ROLE=server \
-        --env ACACIA_CONFORMANCE_TRANSPORT=quic \
+        --env ACACIA_CONFORMANCE_TRANSPORT=dual \
         --env ACACIA_CONFORMANCE_INSTANCE_TOKEN=image-smoke-test \
         --env ACACIA_CONFORMANCE_GAME_HOST=0.0.0.0 \
         --env ACACIA_CONFORMANCE_HTTP_HOST=0.0.0.0 \
         --env "ACACIA_CONFORMANCE_NETWORK_PORT=$container_network_port" \
         --env "ACACIA_CONFORMANCE_HTTP_PORT=$container_http_port" \
         --publish "127.0.0.1::${container_network_port}/udp" \
+        --publish "127.0.0.1::${container_network_port}/tcp" \
         --publish "127.0.0.1::${container_http_port}/tcp" \
         "$image_tag"
 )"; then
@@ -235,6 +273,44 @@ if wait_for_status /health/ready 200 30; then
     pass health-ready "GET /health/ready returned 200"
 else
     fail health-ready "GET /health/ready did not return 200 within 30s"
+fi
+
+if [[ -n "$script_variant" ]]; then
+    ticket_pattern='"Ticket"[[:space:]]*:[[:space:]]*"[A-Za-z0-9_-]+"'
+    if ticket_response="$(curl --silent --show-error --fail --max-time 5 --max-filesize 16384 \
+        --header 'Content-Type: application/json' --data '{"ClientNonce":18446744073709551615}' \
+        "$base_url/ticket")" && [[ "$ticket_response" =~ $ticket_pattern ]]; then
+        pass ticket-service "issued a join ticket for a full-width client nonce"
+    else
+        fail ticket-service "POST /ticket did not return a join ticket"
+    fi
+    script_logs="$("$container_engine" logs "$container_id" 2>&1)"
+    for language in rust managed; do
+        if [[ "$script_variant" == mixed || "$script_variant:$language" == rust:rust || "$script_variant:$language" == coreclr:managed ]]; then
+            if [[ "$script_logs" == *"ACACIA_SCRIPT_PROBE $language tick=1"* ]]; then
+                pass script-update "$language script executed in the server world"
+            else
+                fail script-update "$language script did not execute in the server world"
+            fi
+        fi
+    done
+fi
+
+if [[ -n "$client_role" ]]; then
+    client_cid_file="$temporary_dir/client.cid"
+    if client_output="$(timeout --signal=TERM --kill-after=10s 40s "$container_engine" run --rm \
+        --platform linux/amd64 --cidfile "$client_cid_file" --network "container:$container_id" \
+        --env "ACACIA_CONFORMANCE_ROLE=$client_role" \
+        --env ACACIA_CONFORMANCE_TRANSPORT=quic \
+        --env ACACIA_CONFORMANCE_CLIENT_NONCE=18446744073709551615 \
+        --env "ACACIA_CONFORMANCE_NETWORK_PORT=$container_network_port" \
+        --env "ACACIA_CONFORMANCE_HTTP_BASE=http://127.0.0.1:$container_http_port" \
+        "$image_tag" 2>&1)" && [[ "$client_output" == *'ACACIA_BACKEND_CONFORMANCE_RUNTIME_CLIENT {"Succeeded":true,'* ]]; then
+        pass authenticated-client "packaged runtime client received an authenticated pong"
+    else
+        fail authenticated-client "packaged client did not complete the authenticated protocol"
+    fi
+    printf '%s\n' "$client_output"
 fi
 
 if "$container_engine" kill --signal TERM "$container_id" >/dev/null; then

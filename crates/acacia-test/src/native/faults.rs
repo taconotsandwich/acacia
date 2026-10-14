@@ -74,7 +74,7 @@ pub fn drain_gameplay_faults() -> Vec<TestFailure> {
 }
 
 fn to_failure(fault: ScriptFault<'_>) -> TestFailure {
-    let callback = fault.callback.trait_name();
+    let callback = fault.callback;
     let frame = fault
         .frame
         .map(|frame| format!(" at frame {frame}"))

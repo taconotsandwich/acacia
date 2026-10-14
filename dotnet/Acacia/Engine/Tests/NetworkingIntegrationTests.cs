@@ -109,7 +109,7 @@ public struct UnreliableNotice : INetMessage
     public uint Seq;
 }
 
-public sealed class RpcRoutingFixture : AcaciaScript
+public sealed partial class RpcRoutingFixture : AcaciaScript
 {
     [ServerRpc]
     public void ServerCommand(uint seq)
@@ -300,16 +300,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
         ushort port,
         string host = "127.0.0.1",
         string path = "/",
-        bool secure = false) =>
-        NetworkServerOptions.WebSocket(
-            port,
-            NewAuthenticator(),
-            host,
-            path,
-            secure,
-            secure
-                ? NetworkCredentialTransportPolicy.RequireEncryption
-                : NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment);
+        WebSocketServerSecurity? security = null) =>
+        NetworkServerOptions.WebSocket(port, NewAuthenticator(), host, path, security);
 
     private NetworkClientOptions WebSocketClient(NetworkEndpoint endpoint) =>
         NetworkClientOptions.WebSocket(

@@ -47,7 +47,7 @@ fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
 /// Helper: access the LineRendererData on a live entity, mutably.
 pub(super) fn with_line_renderer_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
-    F: FnOnce(&mut LineRendererData) -> StatusCode + 'static,
+    F: FnOnce(&mut LineRendererData) -> StatusCode + Send + Sync + 'static,
 {
     if script_commands::is_deferred() {
         return match with_world(|world| {

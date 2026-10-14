@@ -20,7 +20,7 @@ const SCRIPT_FIELD_HEADER_BYTES: usize = 12;
 pub struct ScriptFieldRecord {
     pub(super) field_id: NonZeroU32,
     pub(super) storage: ScriptFieldStorage,
-    pub(super) predict: bool,
+    pub(super) policy: acacia_scripting_core::ReplicationPolicy,
     pub(super) bytes: Vec<u8>,
 }
 
@@ -28,9 +28,14 @@ impl ScriptFieldRecord {
     pub fn try_new(
         field_id: u32,
         storage: ScriptFieldStorage,
-        predict: bool,
+        policy: acacia_scripting_core::ReplicationPolicy,
         bytes: Vec<u8>,
     ) -> Result<Self, ScriptReplicationError> {
+        if !policy.replicated {
+            return Err(ScriptReplicationError::InvalidReplicationPolicy {
+                bits: policy.wire_bits(),
+            });
+        }
         let field_id = NonZeroU32::new(field_id).ok_or(ScriptReplicationError::ZeroIdentity {
             field: "script field ID",
         })?;
@@ -48,7 +53,7 @@ impl ScriptFieldRecord {
         Ok(Self {
             field_id,
             storage,
-            predict,
+            policy,
             bytes,
         })
     }
@@ -61,8 +66,8 @@ impl ScriptFieldRecord {
         self.storage
     }
 
-    pub const fn predict(&self) -> bool {
-        self.predict
+    pub const fn policy(&self) -> acacia_scripting_core::ReplicationPolicy {
+        self.policy
     }
 
     pub fn bytes(&self) -> &[u8] {
@@ -225,7 +230,7 @@ pub fn encode_script_snapshot(
     for field in &snapshot.fields {
         output.extend_from_slice(&field.field_id.get().to_le_bytes());
         output.push(field.storage as u8);
-        output.push(1 | ((field.predict as u8) << 1));
+        output.push(field.policy.wire_bits());
         output.extend_from_slice(&0u16.to_le_bytes());
         output.extend_from_slice(&(field.bytes.len() as u32).to_le_bytes());
         output.extend_from_slice(&field.bytes);
@@ -286,7 +291,7 @@ pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptRepl
         let storage = ScriptFieldStorage::from_wire(storage_raw)
             .ok_or(ScriptReplicationError::InvalidFieldStorage { value: storage_raw })?;
         let policy = reader.read_u8()?;
-        if !matches!(policy, 1 | 3) {
+        if !matches!(policy, 1 | 3 | 5 | 7) {
             return Err(ScriptReplicationError::InvalidReplicationPolicy { bits: policy });
         }
         let reserved = reader.read_u16()?;
@@ -309,7 +314,8 @@ pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptRepl
         fields.push(ScriptFieldRecord::try_new(
             field_id,
             storage,
-            policy & 2 != 0,
+            acacia_scripting_core::ReplicationPolicy::from_wire_bits(policy)
+                .expect("validated replicated policy"),
             field_bytes,
         )?);
     }

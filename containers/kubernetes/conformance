@@ -22,6 +22,8 @@ failures=0
 workspace_root="" temporary_dir=""
 cluster_name="acacia-conformance-$$"
 cluster_cleanup_needed=0
+image_cleanup_needed=0
+container_engine="" image_tag=""
 kubectl_context="kind-$cluster_name"
 port_forward_pid="" port_forward_log="" forwarded_http_port=""
 port_forward_count=0
@@ -75,6 +77,9 @@ cleanup() {
     fi
     if [[ "$cluster_cleanup_needed" -eq 1 ]]; then
         kind delete cluster --name "$cluster_name" >/dev/null 2>&1 || true
+    fi
+    if [[ "$image_cleanup_needed" -eq 1 ]]; then
+        "$container_engine" image rm "$image_tag" >/dev/null 2>&1 || true
     fi
     if [[ -n "$temporary_dir" ]]; then
         rm -rf -- "$temporary_dir"
@@ -318,8 +323,8 @@ wait_for_killing_event() {
     done
     return 1
 }
-if (( $# != 0 )); then
-    fail usage "expected: containers/kubernetes/conformance"
+if (( $# > 1 )); then
+    fail usage "expected: containers/kubernetes/conformance [evidence-dir]"
     finish
 fi
 if ! script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)"; then
@@ -330,10 +335,11 @@ if ! workspace_root="$(cd -- "$script_dir/../.." 2>/dev/null && pwd -P)"; then
     fail workspace-root "cannot resolve the repository root"
     finish
 fi
+evidence_dir="${1:-$workspace_root/target/acacia-dev/kubernetes/latest}"
 # shellcheck source=containers/kubernetes/conformance-client
 source "$workspace_root/containers/kubernetes/conformance-client"
 trap cleanup EXIT
-for required in cargo curl kind kubectl; do
+for required in cargo curl git kind kubectl; do
     require_command "$required"
 done
 if [[ "$failures" -ne 0 ]]; then
@@ -343,7 +349,15 @@ fixture_dir="$workspace_root/crates/acacia-cli/tests/fixtures/backend-conformanc
 kind_config="$workspace_root/containers/kubernetes/base/kind-cluster.yaml"
 deployment_manifest="$workspace_root/containers/kubernetes/base/deployment.yaml"
 service_manifest="$workspace_root/containers/kubernetes/base/service.yaml"
-image_tag="localhost/acacia-server:backend-conformance"
+image_tag="localhost/acacia-server:$cluster_name"
+if command -v docker >/dev/null 2>&1; then
+    container_engine=docker
+elif command -v podman >/dev/null 2>&1; then
+    container_engine=podman
+else
+    fail container-engine "docker or podman is required"
+    finish
+fi
 host_network_port=30777
 host_http_port=30080
 client_iterations=16
@@ -353,12 +367,29 @@ if [[ "$kind_config_contents" == *REPLACE_WITH_LINUX_AMD64_MANIFEST_DIGEST* ]]; 
     finish
 fi
 host_identity="$(uname -s)/$(uname -m)"
-if temporary_dir="$(mktemp -d "${TMPDIR:-/tmp}/acacia-k8s-conformance.XXXXXX")"; then
+if ! git_common_dir="$(git -C "$workspace_root" rev-parse --path-format=absolute --git-common-dir)"; then
+    fail temporary-dir "cannot locate the Acacia repository"
+    finish
+fi
+scratch_root="$(dirname -- "$git_common_dir")/target/acacia-dev/kubernetes"
+if ! mkdir -p -- "$scratch_root"; then
+    fail temporary-dir "cannot create $scratch_root"
+    finish
+fi
+if temporary_dir="$(mktemp -d "$scratch_root/run.XXXXXX")"; then
     pass temporary-dir "$temporary_dir"
 else
     fail temporary-dir "could not create a private temporary directory"
     finish
 fi
+export TMPDIR="$temporary_dir"
+export KUBECONFIG="$temporary_dir/kubeconfig"
+if ! sed "s|localhost/acacia-server:backend-conformance|$image_tag|" \
+    "$deployment_manifest" >"$temporary_dir/deployment.yaml"; then
+    fail manifest-stage "could not stage the run-specific image tag"
+    finish
+fi
+deployment_manifest="$temporary_dir/deployment.yaml"
 project_dir="$temporary_dir/project"
 if cp -R -- "$fixture_dir" "$project_dir"; then
     # Build output a local in-place `acacia build` leaves inside the fixture tree.
@@ -369,6 +400,10 @@ if cp -R -- "$fixture_dir" "$project_dir"; then
     # names.
     find "$project_dir" -type d \( -name bin -o -name obj -o -name build \
         -o -name .acacia-cache \) -prune -exec rm -rf -- {} +
+    if ! cp -- "$workspace_root/global.json" "$project_dir/global.json"; then
+        fail fixture-stage "could not stage the engine SDK pin"
+        finish
+    fi
     pass fixture-stage "$project_dir"
 else
     fail fixture-stage "could not stage the backend-conformance fixture"
@@ -384,6 +419,12 @@ case "$host_identity" in
         if [[ "$failures" -ne 0 ]]; then
             finish
         fi
+        # Xvfb supplies a display without requiring a physical GPU. Select the
+        # software adapter explicitly in this staged conformance project.
+        if ! printf '\n[graphics]\nsoftware_adapter = "require"\n' >>"$project_dir/acacia.toml"; then
+            fail client-graphics "could not configure the software adapter"
+            finish
+        fi
         client_executable="$project_dir/builds/x86_64-unknown-linux-gnu/release/bundle/backend-conformance/backend-conformance"
         client_working_dir="$(dirname -- "$client_executable")"
         ;;
@@ -392,7 +433,8 @@ case "$host_identity" in
         finish
         ;;
 esac
-if "$workspace_root/containers/server/build-image" "$project_dir"; then
+image_cleanup_needed=1
+if "$workspace_root/containers/server/build-image" "$project_dir" "$image_tag"; then
     pass server-image "$image_tag"
 else
     fail server-image "containers/server/build-image failed"
@@ -400,7 +442,8 @@ else
 fi
 if (
     cd -- "$workspace_root" || exit 1
-    cargo run --quiet -p acacia-cli -- build --project "$project_dir" --profile release
+    env -u CARGO_BUILD_TARGET cargo run --quiet --locked -p acacia-cli \
+        --features build -- build --project "$project_dir" --profile release
 ); then
     pass client-build "$host_identity release product"
 else
@@ -413,9 +456,10 @@ if [[ ! -x "$client_executable" ]]; then
 fi
 pass client-product "$client_executable"
 cluster_cleanup_needed=1
-if kind create cluster --name "$cluster_name" --config "$kind_config"; then
+if kind create cluster --retain --name "$cluster_name" --config "$kind_config"; then
     pass cluster-create "$cluster_name"
 else
+    kind export logs "$evidence_dir/cluster" --name "$cluster_name" >&2 || true
     fail cluster-create "Kind cluster creation failed"
     finish
 fi
@@ -429,7 +473,12 @@ else
     fail node-architecture "expected amd64 Kind node, got ${node_architecture:-unknown}"
     finish
 fi
-if kind load docker-image "$image_tag" --name "$cluster_name"; then
+image_archive="$temporary_dir/server-image.tar"
+if ! "$container_engine" save --output "$image_archive" "$image_tag"; then
+    fail image-save "could not save $image_tag from $container_engine"
+    finish
+fi
+if kind load image-archive "$image_archive" --name "$cluster_name"; then
     pass image-load "$image_tag"
 else
     fail image-load "could not load $image_tag into $cluster_name"

@@ -78,6 +78,7 @@ public sealed partial class WeaverTests
                 {
                     field["replicated"] ??= false;
                     field["predict"] ??= false;
+                    field["interpolate"] ??= false;
                 }
                 if (property is "fixedFields")
                     field["referenceContract"] ??= null;

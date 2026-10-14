@@ -238,6 +238,10 @@ mod wiring {
         // Share the finished registry (Send + Sync via its fn-pointer thunks) into
         // the teardown observer and the three lifecycle runners.
         let handle = Arc::new(registry);
+        #[cfg(feature = "acacia-networking")]
+        app.world.insert_resource(
+            acacia_net::replication::script::NativeScriptReplication::new(handle.clone())?,
+        );
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
         acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
@@ -365,7 +369,25 @@ mod wiring {
         // it for delta/elapsed via `cx.resource::<TimeResource>()`).
         resources.register::<TimeResource>();
         resources.register::<acacia_ecs::FixedTimestep>();
-        resources.register::<acacia_app::AppExit>();
+        #[cfg(feature = "acacia-networking")]
+        {
+            resources.register::<acacia_net::NetworkSession>();
+            resources.register::<acacia_net::interest::InterestTracker>();
+            resources.register::<acacia_net::replication::ReplicationBridgeSession>();
+            resources.register::<acacia_net::replication::NetworkEntityRegistry>();
+            resources.register::<acacia_net::replication::NetworkEntityMappings>();
+            resources.register::<acacia_net::replication::EcsIrReplicationStatus>();
+            resources.register::<acacia_net::replication::NetworkScriptCommands>();
+            resources.register::<acacia_net::replication::NetworkClock>();
+            resources.register::<acacia_net::replication::ScriptInputProgress>();
+            resources.register::<acacia_net::rpc::ScriptRpcExecution>();
+            resources.register::<acacia_net::replication::script::NativeScriptReplication>();
+            resources.register::<acacia_net::rpc::ScriptRpcInbox>();
+            resources.register::<acacia_net::rpc::ScriptRpcContext>();
+            resources.register::<acacia_script_rs::lifecycle::NativeScriptStates>();
+        }
+        #[cfg(feature = "internal-server-http")]
+        resources.register::<acacia_http::HttpServer>();
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
         // Framebuffer size in physical pixels, so a script can size content to the

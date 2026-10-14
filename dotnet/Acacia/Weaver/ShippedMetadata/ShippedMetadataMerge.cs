@@ -282,7 +282,7 @@ public static partial class ShippedMetadataCompiler
         {
             CanonicalFixedField field = layout.Field;
             writer.Write(field.TypeTag);
-            writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict));
+            writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict, field.Interpolate));
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteOffset(writer, layout.Offset, $"{type.FullName}.{field.Name}");
             WriteString(writer, field.Name, $"{type.FullName} fixed field name");
@@ -298,7 +298,7 @@ public static partial class ShippedMetadataCompiler
             writer.Write(field.ElementTag);
             writer.Write(field.KeyTag);
             writer.Write(field.ValueTag);
-            writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict));
+            writer.Write(ReplicationPolicyByte(field.Replicated, field.Predict, field.Interpolate));
             WriteContractId(writer, field.ReferenceContract, contractIds);
             WriteString(writer, field.Name, $"{type.FullName} dynamic field name");
             WriteAggregateLayout(writer, field.ElementLayout, contractIds);
@@ -311,8 +311,8 @@ public static partial class ShippedMetadataCompiler
         writer.Write(defaults);
     }
 
-    private static byte ReplicationPolicyByte(bool replicated, bool predict) =>
-        checked((byte)((replicated ? 1 : 0) | (predict ? 2 : 0)));
+    private static byte ReplicationPolicyByte(bool replicated, bool predict, bool interpolate) =>
+        checked((byte)((replicated ? 1 : 0) | (predict ? 2 : 0) | (interpolate ? 4 : 0)));
 
     private static void WriteAggregateLayout(
         BinaryWriter writer,

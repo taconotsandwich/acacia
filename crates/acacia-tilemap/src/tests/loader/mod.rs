@@ -21,6 +21,7 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
             anchor: None,
             collision: None,
             properties: HashMap::new(),
+            animation: Vec::new(),
         }],
     };
     let bytes = serialise(&stored);
@@ -45,6 +46,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 anchor: None,
                 collision: Some(StoredTileCollision::Full),
                 properties: HashMap::new(),
+                animation: Vec::new(),
             },
             StoredTileDef {
                 sprite_rect: Rect2::new(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
@@ -53,6 +55,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                     points: vec![[0.0, 0.0], [8.0, 0.0], [4.0, 8.0]],
                 }),
                 properties: HashMap::new(),
+                animation: Vec::new(),
             },
         ],
     };
@@ -84,6 +87,7 @@ fn loader_carries_per_tile_properties_into_runtime() {
                 m.insert("walkable".into(), acacia_binary::Value::Boolean(true));
                 m
             },
+            animation: Vec::new(),
         }],
     };
     let bytes = serialise(&stored);

@@ -348,3 +348,56 @@ fn platform_build_validation_requires_concrete_platform_package() {
         }
     }
 }
+
+#[test]
+fn server_build_selects_its_startup_world_without_changing_the_client() {
+    let dir = tempfile::tempdir().unwrap();
+    write_context_manifest(dir.path(), "[]");
+    let path = dir.path().join("acacia.toml");
+    let original = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        format!(
+            "{original}\n[build]\nstartup_world = \"assets/scenes/client.acacia\"\nserver_startup_world = \"assets/scenes/server.acacia\"\n"
+        ),
+    )
+    .unwrap();
+
+    let client = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server =
+        BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    assert_eq!(
+        client.manifest.build.startup_world.as_deref(),
+        Some("assets/scenes/client.acacia")
+    );
+    assert_eq!(
+        server.manifest.build.startup_world.as_deref(),
+        Some("assets/scenes/server.acacia")
+    );
+    assert_eq!(
+        acacia_project::manifest::ProjectManifest::load(dir.path())
+            .unwrap()
+            .build
+            .startup_world
+            .as_deref(),
+        Some("assets/scenes/client.acacia")
+    );
+}
+
+#[test]
+fn server_build_rejects_a_startup_world_outside_the_project() {
+    let dir = tempfile::tempdir().unwrap();
+    write_context_manifest(dir.path(), "[]");
+    let path = dir.path().join("acacia.toml");
+    let original = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        format!("{original}\n[build]\nserver_startup_world = \"../server.acacia\"\n"),
+    )
+    .unwrap();
+    let error =
+        BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux)
+            .err()
+            .expect("server startup must remain inside the project");
+    assert!(error.to_string().contains("startup_world must stay inside the project"));
+}

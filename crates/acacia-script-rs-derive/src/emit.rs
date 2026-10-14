@@ -19,6 +19,10 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let item = &input.item;
 
     let name = derived_name(ident);
+    let network_name = input
+        .network_contract
+        .as_ref()
+        .map_or_else(|| name.clone(), |contract| quote!(#contract));
 
     // The `#[field]` members, split into the three parallel lists the generated
     // deserialize impl zips: the target idents, the authored keys (the field
@@ -26,8 +30,9 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
     let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
+    let capture_impl = capture_fields(ident, &field_idents, &field_keys, &field_types);
     let bound_assertions = bound_assertions(ident, &field_types, true);
-    let fields_static = field_metadata(&field_keys, &field_types, field_count);
+    let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
 
     let rr_names: Vec<String> = input
         .access
@@ -75,8 +80,13 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         }
 
         impl ::acacia_script_rs::__private::EnableableComponent for #ident {}
+        impl ::acacia_script_rs::rpc::ScriptNetworkContract for #ident {
+            const NETWORK_CONTRACT: &'static str = #network_name;
+        }
 
         #deserialize_impl
+
+        #capture_impl
 
         // All registration lives in an anonymous const so nothing leaks into the
         // enclosing module namespace.
@@ -100,6 +110,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             // concrete type, which `const` context cannot express.
             fn __acacia_build() -> ::acacia_script_rs::__private::ScriptRecord {
                 #probe_traits
+                use ::acacia_script_rs::__private::{RpcSlot as _, RpcSlotFallback as _};
                 let mut __acacia_record = ::acacia_script_rs::__private::make_record::<#ident>(
                     __ACACIA_SCRIPT_NAME,
                     ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
@@ -112,6 +123,15 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 __acacia_record.behavior = (&::acacia_script_rs::__private::Probe::<#ident>(
                     ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
+                __acacia_record.network_type_id =
+                    ::acacia_script_rs::ScriptTypeId::from_name(#network_name).0;
+                let (__acacia_rpc_methods, __acacia_rpc_thunk) =
+                    (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
+                __acacia_record.rpc_methods = __acacia_rpc_methods;
+                __acacia_record.invoke_rpc = __acacia_rpc_thunk;
+                __acacia_record.field_access = ::core::option::Option::Some(
+                    ::acacia_script_rs::__private::field_access::<#ident>(),
+                );
                 #defaults_build
                 #claims_assign
                 __acacia_record
@@ -139,7 +159,7 @@ pub fn data(input: &DataInput) -> TokenStream {
     let field_count = field_idents.len();
     let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
     let bound_assertions = bound_assertions(ident, &field_types, false);
-    let fields_static = field_metadata(&field_keys, &field_types, field_count);
+    let fields_static = field_metadata(&field_keys, &field_types, field_count, &input.fields);
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
 
     quote! {
@@ -237,6 +257,30 @@ fn deserialize_fields(
     }
 }
 
+fn capture_fields(
+    ident: &syn::Ident,
+    field_idents: &[&syn::Ident],
+    field_keys: &[String],
+    field_types: &[&syn::Type],
+) -> TokenStream {
+    quote! {
+        impl ::acacia_script_rs::__private::CaptureScriptFields for #ident {
+            fn acacia_capture_fields(&self) -> ::acacia_script_rs::__private::ScriptFieldValues {
+                let mut __acacia_fields = ::acacia_script_rs::__private::Vec::new();
+                #(
+                    __acacia_fields.push((
+                        ::acacia_script_rs::__private::String::from(#field_keys),
+                        <#field_types as ::acacia_script_rs::__private::FieldValue>::to_authored(
+                            &self.#field_idents,
+                        ),
+                    ));
+                )*
+                __acacia_fields
+            }
+        }
+    }
+}
+
 /// Emit the concrete type and authored-field bound probes. Scripts additionally
 /// require `Clone` for their ECS blob-column clone thunk; data types omit that
 /// probe because their records carry no clone thunk.
@@ -274,7 +318,17 @@ fn field_metadata(
     field_keys: &[String],
     field_types: &[&syn::Type],
     field_count: usize,
+    fields: &[FieldSpec],
 ) -> TokenStream {
+    let policies = fields.iter().map(|field| {
+        if field.replicated {
+            let predict = field.predict;
+            let interpolate = field.interpolate;
+            quote!(::acacia_script_rs::__private::ReplicationPolicy::replicated(#predict, #interpolate))
+        } else {
+            quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
+        }
+    });
     quote! {
         static __ACACIA_FIELDS:
             [::acacia_script_rs::__private::FieldMeta; #field_count] = [
@@ -284,6 +338,7 @@ fn field_metadata(
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::ASSET_TYPE,
+                    #policies,
                 )
             ),*
         ];

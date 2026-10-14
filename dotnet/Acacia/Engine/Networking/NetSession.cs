@@ -21,8 +21,8 @@ internal interface IEcsIrBridge
 {
     bool IsWorldAvailable { get; }
     ulong MessageTypeId { get; }
-    uint SetSession(EcsIrBridgeRole role, ulong generation);
-    uint PeerConnected(ulong peer);
+    uint SetSession(EcsIrBridgeRole role);
+    uint PeerConnected(ulong peer, ulong localClient);
     uint PeerDisconnected(ulong peer);
     uint LeaseDisconnect(out FfiReplicationBridgeDisconnectLease lease);
     uint CompleteDisconnect(ulong requestId, bool accepted);
@@ -58,11 +58,11 @@ internal sealed class NativeEcsIrBridge : IEcsIrBridge
 
     public ulong MessageTypeId => NativeMethods.acacia_net_ecs_ir_message_type_id();
 
-    public uint SetSession(EcsIrBridgeRole role, ulong generation) =>
-        NativeMethods.acacia_net_ecs_ir_set_session((byte)role, generation);
+    public uint SetSession(EcsIrBridgeRole role) =>
+        NativeMethods.acacia_net_ecs_ir_set_session((byte)role);
 
-    public uint PeerConnected(ulong peer) =>
-        NativeMethods.acacia_net_ecs_ir_peer_connected(peer);
+    public uint PeerConnected(ulong peer, ulong localClient) =>
+        NativeMethods.acacia_net_ecs_ir_peer_connected(peer, localClient);
 
     public uint PeerDisconnected(ulong peer) =>
         NativeMethods.acacia_net_ecs_ir_peer_disconnected(peer);
@@ -130,7 +130,6 @@ internal sealed class NativeEcsIrBridge : IEcsIrBridge
 /// </summary>
 public sealed partial class NetSession : IDisposable
 {
-    private static long _ecsIrGenerationCounter;
 
     // -----------------------------------------------------------------------
     // State (per session). All FFI calls today share the singleton `Net`
@@ -166,17 +165,18 @@ public sealed partial class NetSession : IDisposable
     private ulong _standaloneHandle;
     private int _standaloneOwnerThreadId;
 
+    internal bool CanPumpOnCurrentThread => _standaloneOwnerThreadId == 0
+        || _standaloneOwnerThreadId == Environment.CurrentManagedThreadId;
+
     private readonly HashSet<ClientId> _connections = new();
     private IReadOnlyCollection<ClientId>? _connectionsView;
 
     private readonly object _stateLock = new();
     private readonly object _eventLock = new();
 
-    // W10 fix #10: cache the pump-published local client id. -1 means the
-    // authority handshake has not been published yet. We use a signed
-    // backing store so this remains distinct from
-    // `ClientId.None == 0` on servers and hosts.
-    private long _cachedLocalClientId = -1;
+    // Interlocked operates on signed storage; the bits hold the full u64 id.
+    // Zero is unpublished and also represents the local server participant.
+    private long _cachedLocalClientId;
 
     // Typed-message dispatch table. The source generator emits per-type
     // entries via `OnMessage<T>` at startup; subscribers fire in registration

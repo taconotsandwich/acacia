@@ -1,0 +1,138 @@
+use super::{
+    ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod,
+};
+use crate::prediction::InputSeq;
+use crate::replication::ecs_ir_wire::EcsIrScriptKey;
+use crate::replication::input_progress::{AcceptedInput, ScriptInputProgress};
+use crate::replication::{network_identity, ReplicationBridgeRole, ReplicationBridgeSession};
+use acacia_core::Resource;
+use acacia_ecs::World;
+
+/// Host-owned context for acknowledging an input from the currently executing RPC.
+#[derive(Clone, Copy)]
+pub struct ScriptRpcExecution {
+    context: ScriptRpcContext,
+    method: ScriptRpcMethod,
+    attachment: Option<u64>,
+    generation: u64,
+}
+
+impl Resource for ScriptRpcExecution {}
+
+impl ScriptRpcExecution {
+    pub(crate) fn new(world: &World, invocation: &ScriptRpcInvocation) -> Self {
+        Self {
+            context: invocation.context,
+            method: invocation.method,
+            attachment: super::dispatch::attachment_identity(
+                world,
+                invocation.context.entity,
+                invocation.method.script_type,
+            ),
+            generation: world
+                .get_resource::<ReplicationBridgeSession>()
+                .map_or(0, |bridge| bridge.status().generation),
+        }
+    }
+
+    /// Acknowledge the caller's InputTick after this callback commits successfully.
+    /// InputTick must advance once per simulated input for this script attachment.
+    #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+    pub(crate) fn acknowledge(self) -> Result<(), ScriptRpcError> {
+        if self.context.phase != super::ScriptRpcPhase::Authority
+            || self.method.direction != ScriptRpcDirection::Server
+            || !self.method.require_owner
+        {
+            return Err(ScriptRpcError::NotOwner);
+        }
+        if self.attachment.is_none() {
+            return Err(ScriptRpcError::UnknownEntity);
+        }
+        if !acacia_scripting_core::script_commands::is_deferred() {
+            return Err(ScriptRpcError::CommandsUnavailable);
+        }
+        acacia_scripting_core::script_commands::push_world_command(move |world| {
+            if let Err(error) = self.apply(world) {
+                tracing::debug!(%error, "discarded invalid input acknowledgment");
+            }
+        });
+        Ok(())
+    }
+
+    pub(crate) fn validate(self, world: &World) -> Result<(), ScriptRpcError> {
+        if self.context.phase != super::ScriptRpcPhase::Authority
+            || self.method.direction != ScriptRpcDirection::Server
+            || !self.method.require_owner
+        {
+            return Err(ScriptRpcError::NotOwner);
+        }
+        if self.attachment.is_none() {
+            return Err(ScriptRpcError::UnknownEntity);
+        }
+        let bridge = world
+            .get_resource::<ReplicationBridgeSession>()
+            .ok_or(ScriptRpcError::PeerNotReady)?;
+        let session = bridge.status();
+        if session.generation != self.generation
+            || !matches!(
+                session.role,
+                ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
+            )
+            || !bridge.peers().contains(&self.context.sender)
+        {
+            return Err(ScriptRpcError::PeerNotReady);
+        }
+        drop(bridge);
+        let identity =
+            network_identity(world, self.context.entity).ok_or(ScriptRpcError::UnknownEntity)?;
+        if identity.network_id != self.context.network_entity
+            || identity.owner != Some(self.context.sender)
+        {
+            return Err(ScriptRpcError::NotOwner);
+        }
+        if super::dispatch::attachment_identity(world, self.context.entity, self.method.script_type)
+            != self.attachment
+        {
+            return Err(ScriptRpcError::UnknownEntity);
+        }
+        let key = EcsIrScriptKey::new(identity.network_id, self.method.script_type)
+            .map_err(|_| ScriptRpcError::UnknownMethod)?;
+        let progress = world
+            .get_resource::<ScriptInputProgress>()
+            .ok_or(ScriptRpcError::CommandsUnavailable)?;
+        let sequence = InputSeq(self.context.input_tick);
+        if let Some(previous) = progress.server.get(&key) {
+            if previous.generation == self.generation
+                && previous.owner == self.context.sender
+                && previous.attachment == self.attachment.unwrap()
+                && !sequence.after(previous.sequence)
+            {
+                return Err(ScriptRpcError::Replay);
+            }
+        } else if progress.server.len() >= crate::replication::MAX_ECS_IR_SERVER_SCRIPTS {
+            return Err(ScriptRpcError::Capacity);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn apply(self, world: &mut World) -> Result<(), ScriptRpcError> {
+        self.validate(world)?;
+        let key = EcsIrScriptKey::new(self.context.network_entity, self.method.script_type)
+            .map_err(|_| ScriptRpcError::UnknownMethod)?;
+        let sequence = InputSeq(self.context.input_tick);
+        let progress = world
+            .get_resource_mut::<ScriptInputProgress>()
+            .ok_or(ScriptRpcError::CommandsUnavailable)?;
+        progress.server.insert(
+            key,
+            AcceptedInput {
+                entity: self.context.entity,
+                attachment: self.attachment.unwrap(),
+                generation: self.generation,
+                owner: self.context.sender,
+                sequence,
+            },
+        );
+        Ok(())
+    }
+}

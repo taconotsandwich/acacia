@@ -23,6 +23,9 @@ public partial class Node
     /// restores its world pose with the math of its own dimension. The native
     /// <c>set_parent</c> guard rejects edges that violate the strict hierarchy rules
     /// (e.g. a 2D node under a 3D parent) with <see cref="StatusCode.DimensionMismatch"/>.
+    /// Keeping the world pose needs the new parent's world pose, so a parent that has
+    /// none yet (a node spawned earlier in the same callback) throws without reparenting;
+    /// <see cref="ReparentMode.KeepLocalPose"/> works for such a parent.
     /// </remarks>
     public void Reparent(Node? parent, ReparentMode mode = ReparentMode.KeepWorldPose)
     {
@@ -41,6 +44,10 @@ public partial class Node
                 saved2D = Require<Transform2D>().GetWorldTransform();
             else
                 saved3D = Require<Transform3D>().WorldPose;
+
+            // The restore below reads the new parent's world pose only after the
+            // reparent, so check it now, before anything is queued.
+            RequireParentWorldPose(Dimension, parent);
         }
 
         var status = parent == null
@@ -82,6 +89,8 @@ public partial class Node
     /// explicit 2D placement with 2D math; a 3D root takes the 3D pose-override
     /// path. The native clone rejects attaching the clone under a
     /// dimension-mismatched parent with <see cref="StatusCode.DimensionMismatch"/>.
+    /// Cloning a node spawned earlier in the same script callback, or cloning under one,
+    /// throws until the callback's changes apply.
     /// </remarks>
     public Node Clone(SpawnOptions options = default)
     {
@@ -123,6 +132,11 @@ public partial class Node
             && !hasRequested3DPose
             && !options.Pose2D.HasValue;
         Node? nativeParent = attachInNative ? options.Parent : null;
+
+        // Without the native attach, the clone is made unparented and reparented below
+        // keeping its world pose, so check the parent's world pose before any clone exists.
+        if (!attachInNative && options.Parent != null)
+            RequireParentWorldPose(dimension, options.Parent);
 
         // For a 2D keep-world-pose clone, capture the source's world transform before
         // the clone attaches so it can be restored with 2D math afterwards.
@@ -215,6 +229,11 @@ public partial class Node
     }
 
     /// <summary>Destroy this live node and its descendants after a real-time delay.</summary>
+    /// <remarks>
+    /// Inside a script callback the descendants are collected when the callback's changes
+    /// apply, so they include children spawned or reparented under this node earlier in
+    /// the callback.
+    /// </remarks>
     public void DestroyAfter(TimeSpan delay)
     {
         RuntimeReferenceGuards.RequireNonNegativeDelay(delay, nameof(delay));
@@ -298,6 +317,22 @@ public partial class Node
             EnumGuards.ThrowIfUndefined(dimension, nameof(NodeDimension));
             return dimension;
         }
+    }
+
+    /// <summary>
+    /// Read a same-dimension parent's world pose, so a parent that has none yet (a node
+    /// spawned earlier in this callback) throws. A parent of another dimension is left
+    /// to the native edge guard.
+    /// </summary>
+    private static void RequireParentWorldPose(NodeDimension dimension, Node? parent)
+    {
+        if (parent == null || parent.Dimension != dimension)
+            return;
+
+        if (dimension == NodeDimension.D2)
+            Transform2D.For(parent.Inner).GetWorldTransform();
+        else
+            Transform3D.For(parent.Inner).GetWorldTransform();
     }
 
     /// <summary>

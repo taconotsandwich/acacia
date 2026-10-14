@@ -43,8 +43,39 @@
 //! that the RPC layer remains a layer over `NetMessage` rather than a
 //! parallel inbox surface.
 
+#[cfg(feature = "native-script-replication")]
+#[doc(hidden)]
+pub mod generated;
 mod plugin;
 mod sender;
+
+#[cfg(feature = "script-replication")]
+pub(crate) mod admission;
+#[cfg(feature = "script-replication")]
+pub(crate) mod budget;
+#[cfg(feature = "script-replication")]
+pub(crate) mod dispatch;
+#[cfg(feature = "script-replication")]
+pub(crate) mod entity;
+#[cfg(feature = "script-replication")]
+mod entity_dispatch;
+#[cfg(feature = "script-replication")]
+pub(crate) mod entity_send;
+#[cfg(feature = "script-replication")]
+pub(crate) mod registration;
+#[cfg(feature = "script-replication")]
+#[cfg(any(feature = "native-script-replication", feature = "ffi"))]
+pub(crate) mod script_commands;
+#[cfg(feature = "script-replication")]
+pub use entity::{
+    ScriptRpcCall, ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInbox,
+    ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase, ScriptRpcWireError,
+    MAX_SCRIPT_RPC_PAYLOAD_BYTES,
+};
+#[cfg(feature = "script-replication")]
+pub use entity_dispatch::take_script_rpc;
+#[cfg(feature = "script-replication")]
+pub use entity_send::queue_script_rpc;
 
 pub use plugin::{register_client_rpc, register_server_rpc, RpcPlugin, RpcRole};
 pub use sender::{
@@ -69,3 +100,11 @@ pub trait ServerRpcMarker: crate::core::message::NetMessage {}
 /// on the client through `Res<NetInbox<T>>`. The sender selects which
 /// connection(s) receive the payload via [`RpcTarget`].
 pub trait ClientRpcMarker: crate::core::message::NetMessage {}
+
+#[cfg(feature = "script-replication")]
+mod input;
+#[cfg(feature = "script-replication")]
+pub use input::ScriptRpcExecution;
+
+#[cfg(feature = "script-replication")]
+pub(crate) mod prediction;

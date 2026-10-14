@@ -187,7 +187,6 @@ fn deferred_teardown_commands_run_after_native_script_cleanup() {
     assert_eq!(destroy_releases(), 1);
     assert_eq!(entity_destroyed_calls(), 1);
     assert!(script_commands::take_commands().is_empty());
-    assert!(script_commands::take_world_commands().is_empty());
     assert!(crate::domain_commands::take_domain_commands().is_empty());
     reset_test_state(Behavior::Idle);
 }
@@ -230,7 +229,6 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
     assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
     assert!(world.get_resource::<DeferredCleanupObservation>().is_none());
     assert!(script_commands::take_commands().is_empty());
-    assert!(script_commands::take_world_commands().is_empty());
     assert!(crate::domain_commands::take_domain_commands().is_empty());
     assert!(!script_fatal::is_pending());
     assert!(world_ptr::current_world_address().is_none());
@@ -304,7 +302,6 @@ fn reset_test_state(behavior: Behavior) {
     ENTITY_DESTROYED_CALLS.with(|value| value.set(0));
     PUMP_CALLS.with(|value| value.set(0));
     let _ = script_commands::take_commands();
-    let _ = script_commands::take_world_commands();
     let _ = crate::domain_commands::take_domain_commands();
     script_fatal::clear();
     world_ptr::clear_world_ptr();

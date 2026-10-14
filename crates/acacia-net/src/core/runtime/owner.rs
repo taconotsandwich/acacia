@@ -10,7 +10,7 @@ use crate::core::transport::EndpointFactory;
 
 #[cfg(feature = "tap")]
 use super::budgets::TypedWireBudget;
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 use super::RawInboxBudget;
 use super::{
     NetCommand, NetDriver, NetRuntimeHandle, RuntimeExecution, RuntimeOwner, RuntimeShared,
@@ -121,11 +121,11 @@ pub(super) fn create_shared() -> (Arc<RuntimeShared>, Receiver<NetCommand>) {
         shutdown_requested: AtomicBool::new(false),
         decoders: Mutex::new(HashMap::new()),
         inboxes: Mutex::new(HashMap::new()),
-        #[cfg(feature = "ffi")]
+        #[cfg(any(feature = "ffi", feature = "script-replication"))]
         raw_inboxes: Mutex::new(HashMap::new()),
         command_bytes: AtomicUsize::new(0),
         typed_inbox_bytes: Arc::new(AtomicUsize::new(0)),
-        #[cfg(feature = "ffi")]
+        #[cfg(any(feature = "ffi", feature = "script-replication"))]
         raw_inbox_budget: Arc::new(RawInboxBudget::default()),
         event_buffer: Mutex::new(VecDeque::new()),
         #[cfg(feature = "ffi")]

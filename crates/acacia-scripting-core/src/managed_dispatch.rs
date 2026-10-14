@@ -72,6 +72,10 @@ impl Drop for ReverseDispatchGate {
 
 #[derive(Clone, Debug)]
 pub enum DispatchControlBatch {
+    Method {
+        target: DispatchMethodTarget,
+        payload: Vec<u8>,
+    },
     Empty(ScriptDispatchControl),
     EntityDestroyed {
         entity_bits: u64,
@@ -101,6 +105,15 @@ pub enum DispatchControlBatch {
     Trigger2D {
         entries: Vec<DispatchTriggerEntry>,
     },
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct DispatchMethodTarget {
+    pub gc_handle: u64,
+    pub entity_bits: u64,
+    pub script_type_id: u64,
+    pub attachment_identity: u64,
+    pub method_id: u64,
 }
 
 type DeferredControlCompletion = Box<dyn FnOnce(&mut World) + Send + Sync>;

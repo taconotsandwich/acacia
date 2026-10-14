@@ -21,7 +21,7 @@ use acacia_physics3d_rapier::RapierBackend3D;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
-    clear_world_commands, enter_deferred, exit_deferred, flush_world_commands,
+    clear_commands, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
@@ -269,7 +269,7 @@ fn deferred_move_position_and_rotation_replay_preserves_same_step_target() {
     let mut world = setup_world_with_physics();
     set_world_ptr(&mut world as *mut World);
     exit_deferred();
-    clear_world_commands();
+    clear_commands();
 
     let entity = acacia_entity_create();
     let e = acacia_core::Entity::from(entity);
@@ -293,7 +293,7 @@ fn deferred_move_position_and_rotation_replay_preserves_same_step_target() {
     );
     exit_deferred();
 
-    flush_world_commands(&mut world);
+    flush_core_commands(&mut world);
     let (pos, rot) = stepped_pose(&mut world, e);
     assert_eq!((pos.x, pos.y, pos.z), (7.0, 8.0, 9.0));
     assert!(

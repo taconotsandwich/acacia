@@ -264,7 +264,7 @@ pub fn resolve_script_reference_fields_in_transaction(
         resolved.push(ScriptFieldRecord::try_new(
             field.record.field_id().get(),
             field.record.storage(),
-            field.record.predict(),
+            field.record.policy(),
             bytes,
         )?);
     }

@@ -64,8 +64,7 @@ fn retain_net_exports() {
     retain!(acacia_net::ffi::acacia_net_authenticated_abi_v1);
     retain!(acacia_net::ffi::acacia_net_managed_validator_revoke_v1);
     retain!(acacia_net::ffi::acacia_net_authenticated_identity_v1);
-    retain!(acacia_net::ffi::acacia_net_quic_listen_authenticated_v1);
-    retain!(acacia_net::ffi::acacia_net_quic_host_authenticated_v1);
+    retain!(acacia_net::ffi::acacia_net_server_start);
     retain!(acacia_net::ffi::acacia_net_quic_connect_webpki_authenticated_v1);
     retain!(acacia_net::ffi::acacia_net_quic_connect_custom_roots_authenticated_v1);
     retain!(acacia_net::ffi::acacia_net_quic_connect_pinned_certificate_authenticated_v1);

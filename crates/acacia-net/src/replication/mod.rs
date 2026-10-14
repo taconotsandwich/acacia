@@ -26,22 +26,38 @@
 pub mod acks;
 pub mod applied;
 pub mod bridge;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub mod ecs_ir_client;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
+pub mod ecs_ir_ownership;
+#[cfg(feature = "script-replication")]
 pub mod ecs_ir_runtime;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub mod ecs_ir_server;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub mod ecs_ir_wire;
 pub mod entity;
+#[cfg(feature = "script-replication")]
+pub mod identity;
+#[cfg(feature = "script-replication")]
+pub mod input_progress;
+#[cfg(feature = "script-replication")]
+mod lookup;
+#[cfg(feature = "script-replication")]
+pub(crate) mod native_transport;
+pub use input_progress::{network_input_ack, NetworkInputAck, ScriptInputProgress};
+pub mod network_clock;
+#[cfg(feature = "script-replication")]
+pub use network_clock::{network_time, NetworkClock, NetworkTime};
 pub mod plugin;
 pub mod registry;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub mod schema;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub mod script;
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
+mod script_commands;
+#[cfg(feature = "script-replication")]
 pub mod script_reference;
 pub mod systems;
 pub mod ticks;
@@ -57,22 +73,24 @@ pub use bridge::{
     MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS,
     MAX_REPLICATION_BRIDGE_PEERS,
 };
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub use ecs_ir_client::{EcsIrClientApplyError, EcsIrClientReplication};
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
+pub use ecs_ir_ownership::EcsIrEntityOwner;
+#[cfg(feature = "script-replication")]
 pub use ecs_ir_runtime::{
     EcsIrReplicationPlugin, EcsIrReplicationStatus, ECS_IR_APPLY_SET, ECS_IR_EMIT_SET,
     MAX_ECS_IR_RUNTIME_ERROR_BYTES,
 };
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub use ecs_ir_server::{
     EcsIrServerEmission, EcsIrServerError, EcsIrServerPeerFailure, EcsIrServerReplication,
     MAX_ECS_IR_SERVER_SCRIPTS,
 };
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub use ecs_ir_wire::{
     decode_ecs_ir_message, encode_ecs_ir_message, EcsIrAck, EcsIrMessage, EcsIrScriptKey,
-    EcsIrSnapshotBatch, EcsIrWireError, MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
+    EcsIrSnapshotBatch, EcsIrSnapshotTime, EcsIrWireError, MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
 };
 pub use entity::{
     InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease, NetworkEntityAllocator,
@@ -80,25 +98,35 @@ pub use entity::{
     NetworkEntityRegistryDomain, MAX_ACTIVE_NETWORK_ENTITIES, MAX_NETWORK_ENTITY_MAPPINGS,
     MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER, MAX_NETWORK_ENTITY_PEERS,
 };
+#[cfg(feature = "script-replication")]
+pub use identity::{
+    disconnect_network_peer, network_identity, set_network_owner, NetworkIdentity,
+    NetworkIdentityError, NetworkScriptExt,
+};
+#[cfg(feature = "script-replication")]
+pub use lookup::network_entity;
 pub use plugin::{Replicated, ReplicationPlugin, ReplicationRole};
 pub use registry::{ReplicatedTypeRecord, ReplicationRegistry};
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub use schema::{
     PeerSchemaReadiness, SchemaGeneration, SchemaHandshakeError, ScriptReplicationSchema,
     ScriptSchemaAccept, ScriptSchemaDigest, ScriptSchemaHandshake, ScriptSchemaOffer,
     ScriptSchemaRow, ScriptSchemaRows, MAX_SCHEMA_HANDSHAKE_PEERS, MAX_SCRIPT_SCHEMA_ROWS,
 };
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
 pub use script::{
     decode_script_snapshot, discover_script_replication_catalog, encode_script_snapshot,
     extract_script_snapshot, prepare_script_snapshot, DetachedScriptReferences,
     PreparedScriptApply, PreparedScriptReferenceApply, PreparedScriptStorageApply,
     ReplicatedRecordId, ScriptFieldRecord, ScriptFieldSchema, ScriptFieldStorage,
     ScriptRecordSchema, ScriptReferenceAttachment, ScriptReplicationCatalog,
-    ScriptReplicationError, ScriptSnapshot, MAX_SCRIPT_FIELDS_PER_SNAPSHOT,
-    MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES,
+    ScriptReplicationError, ScriptReplicationType, ScriptReplicationTypes, ScriptSnapshot,
+    MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
+    MAX_SCRIPT_SNAPSHOT_BYTES,
 };
-#[cfg(feature = "managed-replication")]
+#[cfg(feature = "script-replication")]
+pub use script_commands::NetworkScriptCommands;
+#[cfg(feature = "script-replication")]
 pub use script_reference::{
     detach_script_reference_fields, resolve_script_reference_fields,
     resolve_script_reference_fields_in_transaction, NetworkReferenceApplyContext,
@@ -114,3 +142,9 @@ pub use wire::{
     MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
     MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
 };
+
+#[cfg(feature = "script-replication")]
+pub(crate) mod script_state;
+
+#[cfg(feature = "script-replication")]
+pub(crate) mod script_interpolation;

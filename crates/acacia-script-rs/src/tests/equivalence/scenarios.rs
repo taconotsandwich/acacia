@@ -212,14 +212,15 @@ fn deferred_destroy_is_equivalent() {
     assert!(!dw.is_alive(victim) && !ew.is_alive(victim));
 }
 
-// ---- 5. Delayed destroy of a subtree (gated read(Children)) -----------------
+// ---- 5. Delayed destroy of a subtree (collected at the flush) ---------------
 
 static DELAY_ROOT: Mutex<Option<Entity>> = Mutex::new(None);
 
-/// Schedules a positive-delay destroy of a subtree on its first tick. In the
-/// declared arm this captures the subtree through the gated `Children` reads and
-/// defers one `DespawnDelayed` per node; in the exclusive arm it registers the
-/// same timers immediately - identical end-state either way.
+/// Schedules a positive-delay destroy of a subtree on its first tick. Both arms
+/// enqueue one `DespawnRecursiveDelayed` for the root, whose apply arm collects
+/// the subtree at the flush barrier and gives every node the same timer -
+/// identical end-state either way. The record's `read(Children)` is no longer
+/// needed by `destroy_delayed`.
 #[derive(Default, Clone)]
 struct DelayedKiller {
     done: bool,
@@ -265,8 +266,8 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
     let root = DELAY_ROOT.lock().unwrap().take().unwrap();
     assert!(!dw.is_alive(root), "declared: subtree root destroyed");
     assert!(!ew.is_alive(root), "exclusive: subtree root destroyed");
-    // The children (indices root+1, root+2) are gone too - captured via the
-    // gated Children walk in the declared arm.
+    // The children (indices root+1, root+2) are gone too - collected when the
+    // command applies at the flush, in both arms.
     assert_eq!(
         dw.entities(IncludeInactive).count(),
         ew.entities(IncludeInactive).count(),

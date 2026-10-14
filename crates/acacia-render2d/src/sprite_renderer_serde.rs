@@ -64,6 +64,22 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             acacia_binary::Value::Float(r.color[3] as f64),
         );
         t.insert(
+            "FillR".into(),
+            acacia_binary::Value::Float(r.fill[0] as f64),
+        );
+        t.insert(
+            "FillG".into(),
+            acacia_binary::Value::Float(r.fill[1] as f64),
+        );
+        t.insert(
+            "FillB".into(),
+            acacia_binary::Value::Float(r.fill[2] as f64),
+        );
+        t.insert(
+            "FillA".into(),
+            acacia_binary::Value::Float(r.fill[3] as f64),
+        );
+        t.insert(
             "SortLayer".into(),
             acacia_binary::Value::Integer(r.sort_layer as i64),
         );
@@ -102,6 +118,12 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             float_field(SCHEMA_NAME, t, "ColorG", 1.0)?,
             float_field(SCHEMA_NAME, t, "ColorB", 1.0)?,
             float_field(SCHEMA_NAME, t, "ColorA", 1.0)?,
+        ];
+        let fill = [
+            float_field(SCHEMA_NAME, t, "FillR", 0.0)?,
+            float_field(SCHEMA_NAME, t, "FillG", 0.0)?,
+            float_field(SCHEMA_NAME, t, "FillB", 0.0)?,
+            float_field(SCHEMA_NAME, t, "FillA", 0.0)?,
         ];
         let sort_layer = int_field(SCHEMA_NAME, t, "SortLayer", 0, 0, u8::MAX as i64)? as u8;
         let order_in_layer = int_field(
@@ -143,6 +165,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             sprite,
             pivot,
             color,
+            fill,
             sort_layer,
             order_in_layer,
             flags,
@@ -164,6 +187,10 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         t.insert("ColorG".into(), acacia_binary::Value::Float(1.0));
         t.insert("ColorB".into(), acacia_binary::Value::Float(1.0));
         t.insert("ColorA".into(), acacia_binary::Value::Float(1.0));
+        t.insert("FillR".into(), acacia_binary::Value::Float(0.0));
+        t.insert("FillG".into(), acacia_binary::Value::Float(0.0));
+        t.insert("FillB".into(), acacia_binary::Value::Float(0.0));
+        t.insert("FillA".into(), acacia_binary::Value::Float(0.0));
         t.insert("SortLayer".into(), acacia_binary::Value::Integer(0));
         t.insert("OrderInLayer".into(), acacia_binary::Value::Integer(0));
         t.insert("Visible".into(), acacia_binary::Value::Boolean(true));
@@ -215,6 +242,26 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         cd.fields.push(desc::field_descriptor!(
             "ColorA",
             "Color A",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "FillR",
+            "Fill R",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "FillG",
+            "Fill G",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "FillB",
+            "Fill B",
+            desc::FieldType::F32,
+        ));
+        cd.fields.push(desc::field_descriptor!(
+            "FillA",
+            "Fill A",
             desc::FieldType::F32,
         ));
         cd.fields.push(desc::field_descriptor!(

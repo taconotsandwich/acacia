@@ -12,6 +12,12 @@ fn validate_runtime_destroy_node(
         return StatusCode::EntityDead;
     }
 
+    // A root spawned earlier in this callback is only reserved. The destroy
+    // queues behind the spawn and takes the whole spawned subtree at the flush.
+    if script_commands::is_deferred() && script_commands::is_pending_node_root(world, entity) {
+        return StatusCode::Ok;
+    }
+
     if !acacia_node::is_node_entity(world, entity) {
         set_last_error("entity is not a node");
         return StatusCode::InvalidArgument;
@@ -132,7 +138,10 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
     status
 }
 
-/// Destroy a runtime node and its current descendants after a delay in seconds.
+/// Destroy a runtime node and its descendants after a delay in seconds.
+///
+/// Inside a deferred scope the subtree is collected when the queued command
+/// applies at the flush, not at this call.
 #[no_mangle]
 pub extern "C" fn acacia_node_destroy_deferred(
     entity: FfiEntity,
@@ -159,10 +168,16 @@ pub extern "C" fn acacia_node_destroy_deferred(
                 return StatusCode::Ok;
             }
 
-            let mut entities = vec![entity];
-            entities.extend(world.collect_descendants(entity));
-            for entity in entities {
-                world.push_delayed_destroy(entity, delay_seconds);
+            // Inside a script callback the subtree is collected when the queued
+            // command applies at the flush, so children spawned or reparented
+            // under `entity` earlier in the same callback get timers too.
+            if script_commands::is_deferred() {
+                script_commands::push_command(CoreCommand::DespawnRecursiveDelayed {
+                    entity,
+                    delay_secs: delay_seconds,
+                });
+            } else {
+                world.push_delayed_destroy_recursive(entity, delay_seconds);
             }
 
             StatusCode::Ok

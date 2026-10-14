@@ -66,6 +66,7 @@ pub struct ReplicationBridgeStatus {
     pub role: ReplicationBridgeRole,
     pub generation: u64,
     pub peer_count: usize,
+    pub local_client_id: Option<ConnectionId>,
     pub inbound_batches: usize,
     pub outbound_batches: usize,
     pub queued_bytes: usize,
@@ -78,6 +79,8 @@ pub enum ReplicationBridgeError {
     Offline,
     #[error("replication bridge generation must advance")]
     StaleGeneration,
+    #[error("replication bridge client identity is invalid or changed during a session")]
+    InvalidClientIdentity,
     #[error("replication bridge peer is not connected")]
     UnknownPeer,
     #[error("replication bridge peer has a terminal disconnect pending")]
@@ -137,6 +140,7 @@ struct BridgeState {
     role: ReplicationBridgeRole,
     generation: u64,
     peers: HashSet<ConnectionId>,
+    local_client_id: Option<ConnectionId>,
     disconnect_requests: VecDeque<DisconnectRequest>,
     disconnect_pending: HashSet<ConnectionId>,
     active_disconnect_lease: Option<DisconnectRequest>,
@@ -159,6 +163,7 @@ impl Default for BridgeState {
             role: ReplicationBridgeRole::Offline,
             generation: 0,
             peers: HashSet::new(),
+            local_client_id: None,
             disconnect_requests: VecDeque::new(),
             disconnect_pending: HashSet::new(),
             active_disconnect_lease: None,
@@ -204,6 +209,44 @@ impl ReplicationBridgeSession {
         state.role = role;
         state.generation = generation;
         clear_protocol_state(&mut state);
+        Ok(())
+    }
+
+    pub(crate) fn restart(
+        &self,
+        role: ReplicationBridgeRole,
+    ) -> Result<u64, ReplicationBridgeError> {
+        let mut state = self.state.lock().expect("replication bridge poisoned");
+        let generation = state
+            .generation
+            .checked_add(1)
+            .ok_or(ReplicationBridgeError::StaleGeneration)?;
+        state.role = role;
+        state.generation = generation;
+        clear_protocol_state(&mut state);
+        Ok(generation)
+    }
+
+    pub fn bind_local_client(
+        &self,
+        client: Option<ConnectionId>,
+    ) -> Result<(), ReplicationBridgeError> {
+        let mut state = self.state.lock().expect("replication bridge poisoned");
+        ensure_online(&state)?;
+        if state.role == ReplicationBridgeRole::Client {
+            let client = client
+                .filter(|id| id.0 != 0)
+                .ok_or(ReplicationBridgeError::InvalidClientIdentity)?;
+            if state
+                .local_client_id
+                .is_some_and(|previous| previous != client)
+            {
+                return Err(ReplicationBridgeError::InvalidClientIdentity);
+            }
+            state.local_client_id = Some(client);
+        } else if client.is_some() {
+            return Err(ReplicationBridgeError::InvalidClientIdentity);
+        }
         Ok(())
     }
 
@@ -503,6 +546,7 @@ impl ReplicationBridgeSession {
             role: state.role,
             generation: state.generation,
             peer_count: state.peers.len(),
+            local_client_id: state.local_client_id,
             inbound_batches: state.inbound_batch_count,
             outbound_batches: state.outbound_batch_count,
             queued_bytes: state.queued_bytes,

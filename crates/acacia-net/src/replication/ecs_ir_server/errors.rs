@@ -16,6 +16,13 @@ use super::MAX_ECS_IR_SERVER_SCRIPTS;
 
 #[derive(Debug, Error, Eq, PartialEq)]
 pub enum EcsIrServerError {
+    #[error("authored node instance root {root:?} has inconsistent source identity")]
+    InvalidNodeInstance { root: Entity },
+    #[error("replicated node {entity:?} has no initial pose")]
+    MissingNodePose { entity: Entity },
+    #[error("replicated node hierarchy contains an unavailable parent or cycle")]
+    InvalidNodeHierarchy,
+
     #[error("ECS IR server requires a server or host bridge role, got {role:?}")]
     InvalidBridgeRole { role: ReplicationBridgeRole },
     #[error("ECS IR server bridge generation must be nonzero")]
@@ -129,6 +136,8 @@ pub enum EcsIrServerError {
     ChangeExceedsChunkLimit,
     #[error("entity {entity:?} has no managed script entry for type {script_type_id:#018x}")]
     MissingManagedScript { entity: Entity, script_type_id: u64 },
+    #[error("native script storage failed: {0}")]
+    NativeStorage(String),
     #[error("script type {script_type_id:#018x} has no fixed-field storage")]
     MissingFixedStorage { script_type_id: u64 },
     #[error("script type {script_type_id:#018x} has no dynamic storage")]

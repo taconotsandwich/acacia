@@ -9,6 +9,19 @@ public sealed class NetworkAbiTests
 {
     private static readonly string[] WorldBackedImports =
     [
+        "acacia_net_script_rpc_send",
+        "acacia_net_entity_identity",
+        "acacia_net_peer_ready",
+        "acacia_net_peer_disconnect",
+        "acacia_net_time",
+        "acacia_net_acknowledge_input",
+        "acacia_net_input_ack",
+        "acacia_net_entity_find",
+        "acacia_net_entity_set_owner",
+        "acacia_net_interest_view",
+        "acacia_net_interest_track",
+        "acacia_net_interest_untrack",
+        "acacia_net_interest_subscribe",
         "acacia_net_session_status",
         "acacia_net_session_stats",
         "acacia_net_ecs_ir_message_type_id",
@@ -24,6 +37,64 @@ public sealed class NetworkAbiTests
         "acacia_net_get_last_error",
         "acacia_net_clear_error",
     ];
+
+    [Fact]
+    public void ScriptRpcRequestAbi_PreservesTheNativeRecordLayout()
+    {
+        Assert.Equal(48, Marshal.SizeOf<FfiScriptRpcRequest>());
+        Assert.Equal((IntPtr)32, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.Recipient)));
+        Assert.Equal((IntPtr)40, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.InputTick)));
+        Assert.Equal((IntPtr)44, Marshal.OffsetOf<FfiScriptRpcRequest>(nameof(FfiScriptRpcRequest.Target)));
+    }
+
+    [Fact]
+    public void EntityIdentityAbi_PreservesUnsignedValuesAndExportsWorldOperations()
+    {
+        Assert.Equal(16, Marshal.SizeOf<FfiNetworkIdentity>());
+        Assert.Equal((IntPtr)8, Marshal.OffsetOf<FfiNetworkIdentity>(nameof(FfiNetworkIdentity.Owner)));
+        var identity = new NetworkIdentity(ulong.MaxValue, new ClientId(1UL << 63));
+        Assert.Equal(ulong.MaxValue, identity.NetworkId);
+        Assert.Equal(1UL << 63, identity.Owner.Raw);
+        IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));
+        try
+        {
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_identity", out _));
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_set_owner", out _));
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_peer_disconnect", out _));
+        }
+        finally { NativeLibrary.Free(handle); }
+    }
+
+    [Fact]
+    public void NetworkTimeAbi_PreservesClockPrecision()
+    {
+        Assert.Equal(48, Marshal.SizeOf<FfiNetworkTime>());
+        Assert.Equal((IntPtr)40, Marshal.OffsetOf<FfiNetworkTime>(nameof(FfiNetworkTime.Valid)));
+        var time = new NetworkTime(ulong.MaxValue, 2.0, 1.0 / 60.0, 0.1, 0.02);
+        Assert.Equal(ulong.MaxValue, time.ServerTick);
+        Assert.Equal(2.07, time.EstimatedServerElapsed, precision: 9);
+        IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));
+        try { Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_time", out _)); }
+        finally { NativeLibrary.Free(handle); }
+    }
+
+    [Fact]
+    public void NetworkInputAckAbi_BindsFullWidthSnapshotsToInputSequences()
+    {
+        Assert.Equal(32, Marshal.SizeOf<FfiNetworkInputAck>());
+        Assert.Equal((IntPtr)24, Marshal.OffsetOf<FfiNetworkInputAck>(nameof(FfiNetworkInputAck.Valid)));
+        var ack = new NetworkInputAck(ulong.MaxValue, uint.MaxValue, 1UL << 63);
+        Assert.Equal(ulong.MaxValue, ack.SnapshotSequence);
+        Assert.Equal(uint.MaxValue, ack.Sequence);
+        Assert.Equal(1UL << 63, ack.ServerTick);
+        IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));
+        try
+        {
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_acknowledge_input", out _));
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_input_ack", out _));
+        }
+        finally { NativeLibrary.Free(handle); }
+    }
 
     private static readonly string[] RemovedEntryPoints =
     [
@@ -158,7 +229,7 @@ public sealed class NetworkAbiTests
             (typeof(IssuedJoinTicket), "Acacia.Engine.Networking"),
             (typeof(JoinTicketIdentity), "Acacia.Engine.Networking"),
             (typeof(JoinTicketAuthenticator), "Acacia.Engine.Networking"),
-            (typeof(QuicServerIdentity), "Acacia.Engine.Networking"),
+            (typeof(NetworkServerIdentity), "Acacia.Engine.Networking"),
             (typeof(QuicClientTrust), "Acacia.Engine.Networking"),
             (typeof(QuicLocalDevelopmentIdentity), "Acacia.Engine.Networking"),
         };

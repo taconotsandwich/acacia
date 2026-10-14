@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU64;
 
 use acacia_ecs::World;
+#[cfg(feature = "native-script-replication")]
+use acacia_script_rs::replication::capture_script_fields;
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::{
     DynamicFieldEncoding, DynamicScriptFields, ManagedScriptStore, ReferenceId, ReferenceOwnerId,
@@ -10,6 +12,8 @@ use acacia_scripting_core::{
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::entity::NetworkEntityId;
+#[cfg(feature = "native-script-replication")]
+use super::super::script::NativeScriptReplication;
 use super::super::script::{
     encode_script_snapshot, extract_script_snapshot, ScriptFieldRecord, ScriptFieldStorage,
     ScriptRecordSchema, ScriptReplicationCatalog,
@@ -176,28 +180,55 @@ pub(super) fn materialize_script_snapshot(
             .ok_or(EcsIrServerError::MissingCatalogScript {
                 script_type_id: key.script_type_id(),
             })?;
-    let scripts = world
-        .get_resource::<ManagedScriptStore>()
-        .ok_or(EcsIrServerError::MissingResource("ManagedScriptStore"))?;
-    let entry = scripts
-        .get(runtime.entity, ScriptTypeId(key.script_type_id()))
-        .ok_or(EcsIrServerError::MissingManagedScript {
-            entity: runtime.entity,
-            script_type_id: key.script_type_id(),
-        })?;
-    if entry.fixed_fields().len() != schema.fixed_blob_size() {
+    let scripts = world.get_resource::<ManagedScriptStore>();
+    #[cfg(feature = "native-script-replication")]
+    let native = world.get_resource::<NativeScriptReplication>();
+    #[cfg(feature = "native-script-replication")]
+    let native_snapshot = native
+        .as_ref()
+        .and_then(|native| {
+            native
+                .registry
+                .get(ScriptTypeId(key.script_type_id()))
+                .map(|entry| {
+                    let metadata = native
+                        .field_map
+                        .get_by_id(key.script_type_id())
+                        .expect("compiled native metadata");
+                    capture_script_fields(world, runtime.entity, entry, metadata)
+                })
+        })
+        .transpose()
+        .map_err(EcsIrServerError::NativeStorage)?
+        .map(|snapshot| (snapshot.fixed, snapshot.dynamic));
+    #[cfg(not(feature = "native-script-replication"))]
+    let native_snapshot: Option<(Vec<u8>, DynamicScriptFields)> = None;
+    let (fixed_fields, dynamic_fields) = if let Some((fixed, dynamic)) = native_snapshot.as_ref() {
+        (fixed.as_slice(), Some(dynamic))
+    } else {
+        let scripts = scripts
+            .as_ref()
+            .ok_or(EcsIrServerError::MissingResource("ManagedScriptStore"))?;
+        let entry = scripts
+            .get(runtime.entity, ScriptTypeId(key.script_type_id()))
+            .ok_or(EcsIrServerError::MissingManagedScript {
+                entity: runtime.entity,
+                script_type_id: key.script_type_id(),
+            })?;
+        (entry.fixed_fields(), scripts.dynamic_fields(runtime.entity))
+    };
+    if fixed_fields.len() != schema.fixed_blob_size() {
         return Err(EcsIrServerError::RuntimeBlobSizeMismatch {
             script_type_id: key.script_type_id(),
             expected: schema.fixed_blob_size(),
-            actual: entry.fixed_fields().len(),
+            actual: fixed_fields.len(),
         });
     }
     let needs_fixed = schema
         .fields()
         .iter()
         .any(|field| field.storage() == ScriptFieldStorage::Fixed);
-    let fixed_blob = needs_fixed.then_some(entry.fixed_fields());
-    let dynamic_fields = scripts.dynamic_fields(runtime.entity);
+    let fixed_blob = needs_fixed.then_some(fixed_fields);
     let reference_fields =
         collect_reference_field_records(schema, fixed_blob, dynamic_fields, key.script_type_id())?;
     let detached = if reference_fields.is_empty() {
@@ -292,7 +323,7 @@ fn collect_reference_field_records(
         records.push(ScriptFieldRecord::try_new(
             field.field_id().get(),
             field.storage(),
-            field.predict(),
+            field.policy(),
             bytes,
         )?);
     }

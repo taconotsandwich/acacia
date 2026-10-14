@@ -17,6 +17,7 @@
 //! Tests that assert exact observation values take [`fixtures::lock_fixtures`]
 //! against each other, since those statics are shared by the whole process.
 
+mod assets;
 #[cfg(all(
     feature = "acacia-audio",
     feature = "audio-convolution",

@@ -73,6 +73,12 @@ pub enum NodeError {
     #[error("NodeComponentRegistry missing")]
     ComponentRegistryMissing,
 
+    #[error("node instantiation targets must cover every source node exactly once")]
+    InvalidInstantiationTargets,
+
+    #[error("node instantiation target {0:?} is not an unused entity reservation")]
+    InvalidInstantiationTarget(acacia_core::Entity),
+
     #[error("duplicate UUID: {0}")]
     DuplicateUuid(uuid::Uuid),
 

@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( $# < 2 || $# > 3 )); then
+    printf 'usage: containers/server/publish-images <tested-receipt.json> <registry/repository> [output.json]\n' >&2
+    exit 2
+fi
+receipt="$1"
+repository="$2"
+if [[ ! "$repository" =~ ^[a-z0-9][a-z0-9./:_-]*$ || "$repository" != */* || "${repository##*/}" == *:* ]]; then
+    printf 'expected a registry/repository without a tag: %s\n' "$repository" >&2
+    exit 2
+fi
+command -v jq >/dev/null
+if ! jq -e '
+    . as $receipt |
+    .complete == true and .platform == "linux/amd64" and
+    (.revision | type == "string" and test("^[0-9a-f]{40}$")) and
+    (.images | type == "array" and length > 0) and
+    ((.runtime_bases // null) == null or
+        (.runtime_bases.complete == true and .runtime_bases.revision == .revision and
+         .runtime_bases.platform == .platform)) and
+    ((.images + (.runtime_bases.images // [])) | all(
+        .passed == true and
+        (.variant | type == "string" and test("^[a-z][a-z0-9-]{0,39}$")) and
+        (.image_id | type == "string" and test("^sha256:[0-9a-f]{64}$"))))
+' "$receipt" >/dev/null; then
+    printf 'publishing requires a complete, passing linux/amd64 image receipt\n' >&2
+    exit 1
+fi
+workspace_root="$(git -C "$(dirname -- "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+output="${3:-$workspace_root/target/acacia-dev/published-images/receipt.json}"
+scratch_root="$workspace_root/target/acacia-dev/published-images"
+mkdir -p -- "$scratch_root" "$(dirname -- "$output")"
+scratch="$(mktemp -d "$scratch_root/run.XXXXXX")"
+revision="$(jq -r .revision "$receipt")"
+container_engine="${ACACIA_CONTAINER_ENGINE:-}"
+destinations=()
+previous_ids=()
+cleanup() {
+    local index
+    for ((index=0; index<${#destinations[@]}; index++)); do
+        if [[ -n "${previous_ids[$index]}" ]]; then
+            "$container_engine" tag "${previous_ids[$index]}" "${destinations[$index]}" >/dev/null || true
+        else
+            "$container_engine" image rm "${destinations[$index]}" >/dev/null 2>&1 || true
+        fi
+    done
+    rm -rf -- "$scratch"
+}
+trap cleanup EXIT
+jq '[.images[], (.runtime_bases.images // [])[]] | unique_by(.variant, .image_id)' "$receipt" >"$scratch/images.json"
+if ! jq -e 'group_by(.variant) | all(length == 1)' "$scratch/images.json" >/dev/null; then
+    printf 'receipt assigns different images to the same variant\n' >&2
+    exit 1
+fi
+if [[ -z "$container_engine" ]]; then
+    for candidate in docker podman; do
+        if command -v "$candidate" >/dev/null && "$candidate" info >/dev/null 2>&1; then
+            container_engine="$candidate"
+            break
+        fi
+    done
+fi
+if [[ -z "$container_engine" ]]; then
+    printf 'a running Docker or Podman engine is required\n' >&2
+    exit 1
+fi
+engine_version="$("$container_engine" --version)"
+while IFS=$'\t' read -r variant image_id; do
+    actual="$("$container_engine" image inspect --format '{{.Id}}' "$image_id")"
+    platform="$("$container_engine" image inspect --format '{{.Os}}/{{.Architecture}}' "$image_id")"
+    built_revision="$("$container_engine" image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image_id")"
+    if [[ "sha256:${actual#sha256:}" != "$image_id" || "$platform" != linux/amd64 || "$built_revision" != "$revision" ]]; then
+        printf 'local image does not match the tested receipt: %s\n' "$variant" >&2
+        exit 1
+    fi
+done < <(jq -r '.[] | [.variant,.image_id] | @tsv' "$scratch/images.json")
+write_receipt() {
+    local complete="$1"
+    jq -s --arg revision "$revision" --arg repository "$repository" --arg source "$receipt" \
+        --argjson complete "$complete" \
+        '{revision:$revision,repository:$repository,platform:"linux/amd64",source_receipt:$source,complete:$complete,images:.}' \
+        "$scratch/published.jsonl" >"$scratch/result.json"
+    mv -- "$scratch/result.json" "$output"
+}
+: >"$scratch/published.jsonl"
+write_receipt false
+while IFS=$'\t' read -r variant image_id; do
+    destination="$repository:$revision-$variant"
+    previous="$("$container_engine" image inspect --format '{{.Id}}' "$destination" 2>/dev/null || true)"
+    destinations+=("$destination")
+    previous_ids+=("$previous")
+    "$container_engine" tag "$image_id" "$destination"
+    push_arguments=(push)
+    pull_arguments=(pull)
+    if [[ "${ACACIA_REGISTRY_TLS_VERIFY:-true}" == false ]]; then
+        if [[ "$engine_version" != *podman* ]]; then
+            printf 'per-command TLS verification configuration requires Podman\n' >&2
+            exit 1
+        fi
+        push_arguments+=(--tls-verify=false)
+        pull_arguments+=(--tls-verify=false)
+    fi
+    if [[ "$engine_version" == *podman* ]]; then
+        "$container_engine" "${push_arguments[@]}" --digestfile "$scratch/digest" "$destination"
+        digest="$(<"$scratch/digest")"
+    else
+        digest="$("$container_engine" "${push_arguments[@]}" --quiet "$destination")"
+    fi
+    if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        printf 'push did not return an immutable digest for %s\n' "$destination" >&2
+        exit 1
+    fi
+    reference="$repository@$digest"
+    "$container_engine" "${pull_arguments[@]}" "$reference"
+    actual="$("$container_engine" image inspect --format '{{.Id}}' "$reference")"
+    if [[ "sha256:${actual#sha256:}" != "$image_id" ]]; then
+        printf 'registry returned a different image for %s\n' "$reference" >&2
+        exit 1
+    fi
+    jq -n --arg variant "$variant" --arg image_id "$image_id" --arg reference "$reference" \
+        '{variant:$variant,image_id:$image_id,reference:$reference,passed:true}' >>"$scratch/published.jsonl"
+    write_receipt false
+    printf 'published %s\n' "$reference"
+done < <(jq -r '.[] | [.variant,.image_id] | @tsv' "$scratch/images.json")
+write_receipt true
+printf 'published image receipt: %s\n' "$output"

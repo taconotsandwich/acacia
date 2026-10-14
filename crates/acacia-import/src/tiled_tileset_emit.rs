@@ -9,7 +9,9 @@ use acacia_render2d::sprite_asset::{
     ColorSpace, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
     StoredTextureAtlas,
 };
-use acacia_tilemap::tileset::{StoredTileCollision, StoredTileDef, StoredTileset};
+use acacia_tilemap::tileset::{
+    StoredTileCollision, StoredTileDef, StoredTileset, TileAnimationFrame,
+};
 use glam::Vec2;
 
 use crate::tiled_map::{ObjectShape, PropertyValue};
@@ -389,6 +391,17 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
                         tile.properties
                             .iter()
                             .map(|(name, value)| (name.clone(), property_value_to_value(value)))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                animation: tile
+                    .map(|tile| {
+                        tile.animation
+                            .iter()
+                            .map(|frame| TileAnimationFrame {
+                                tile_id: frame.tile_id,
+                                duration_secs: frame.duration_ms as f32 / 1000.0,
+                            })
                             .collect()
                     })
                     .unwrap_or_default(),

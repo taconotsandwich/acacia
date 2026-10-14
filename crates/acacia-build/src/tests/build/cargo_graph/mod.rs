@@ -158,6 +158,45 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
 }
 
 #[test]
+fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
+    let mut graph = graph_with_packages(&["acacia-runtime", "acacia-script-cs", "acacia-dylib"]);
+    graph
+        .packages
+        .get_mut("acacia-runtime")
+        .unwrap()
+        .insert("scripting".into());
+    graph
+        .packages
+        .get_mut("acacia-script-cs")
+        .unwrap()
+        .insert("dotnet".into());
+    graph
+        .packages
+        .get_mut("acacia-dylib")
+        .unwrap()
+        .insert("loader".into());
+    validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std).unwrap();
+
+    graph
+        .packages
+        .get_mut("acacia-runtime")
+        .unwrap()
+        .insert("native-plugin-dylib".into());
+    assert!(validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std).is_err());
+    graph
+        .packages
+        .get_mut("acacia-runtime")
+        .unwrap()
+        .remove("native-plugin-dylib");
+    graph
+        .packages
+        .get_mut("acacia-script-cs")
+        .unwrap()
+        .remove("dotnet");
+    assert!(validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std).is_err());
+}
+
+#[test]
 fn release_graph_requires_the_platform_backend_for_gpu() {
     // One target per backend, so a backend that stops being linked anywhere
     // still has to keep its guard.

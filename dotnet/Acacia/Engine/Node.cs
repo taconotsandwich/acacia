@@ -39,6 +39,10 @@ public partial class Node : IEquatable<Node>
     }
 
     /// <summary>Stable live node identity. Use this instead of display-name lookup.</summary>
+    /// <remarks>
+    /// A node spawned earlier in the same script callback has no id until the callback's
+    /// changes apply, so reading it throws until then.
+    /// </remarks>
     public NodeId Id
     {
         get

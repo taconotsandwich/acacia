@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::AtomicUsize;
-#[cfg(test)]
+#[cfg(all(test, feature = "ffi"))]
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
@@ -18,24 +18,24 @@ use super::{RawInboxEntry, RawInboxPush};
 /// without monomorphising over the managed message type. Both record count and
 /// encoded bytes are bounded; a shared atomic budget prevents multiplying the
 /// per-type byte cap by an arbitrary number of registrations.
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 pub(crate) type RawInboxQueue = Arc<Mutex<RawInboxBuffer>>;
 
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 #[derive(Default)]
 struct RawPeerInbox {
     queue: VecDeque<(ChannelKind, Vec<u8>)>,
     bytes: usize,
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 #[derive(Default)]
 pub(super) struct RawInboxBudget {
     pub(super) total_bytes: AtomicUsize,
     peer_bytes: Mutex<HashMap<ConnectionId, usize>>,
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 impl RawInboxBudget {
     fn try_reserve(&self, peer: ConnectionId, bytes: usize) -> bool {
         if bytes == 0 {
@@ -69,14 +69,15 @@ impl RawInboxBudget {
         release_bytes(&self.total_bytes, bytes);
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "ffi"))]
     pub(super) fn total_bytes(&self) -> usize {
         self.total_bytes.load(Ordering::Relaxed)
     }
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 pub(crate) struct RawInboxBuffer {
+    pub(crate) lossless: bool,
     peers: HashMap<ConnectionId, RawPeerInbox>,
     ready: VecDeque<ConnectionId>,
     ready_set: HashSet<ConnectionId>,
@@ -85,10 +86,11 @@ pub(crate) struct RawInboxBuffer {
     budget: Arc<RawInboxBudget>,
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 impl RawInboxBuffer {
     pub(super) fn new(budget: Arc<RawInboxBudget>) -> Self {
         Self {
+            lossless: false,
             peers: HashMap::new(),
             ready: VecDeque::new(),
             ready_set: HashSet::new(),
@@ -102,6 +104,7 @@ impl RawInboxBuffer {
         self.len
     }
 
+    #[cfg(feature = "ffi")]
     pub(crate) fn front_payload_len(&self) -> Option<usize> {
         let peer = self.ready.front()?;
         self.peers
@@ -160,6 +163,11 @@ impl RawInboxBuffer {
             || self.peer_bytes(from).saturating_add(payload.len())
                 > RAW_INBOX_BYTE_CAPACITY_PER_PEER
         {
+            if self.lossless {
+                outcome.messages_dropped += 1;
+                outcome.bytes_dropped += payload.len() as u64;
+                return outcome;
+            }
             let Some(dropped_bytes) = self.drop_oldest_from_peer(from) else {
                 outcome.messages_dropped += 1;
                 outcome.bytes_dropped += payload.len() as u64;
@@ -170,6 +178,11 @@ impl RawInboxBuffer {
         }
 
         while !self.budget.try_reserve(from, payload.len()) {
+            if self.lossless {
+                outcome.messages_dropped += 1;
+                outcome.bytes_dropped += payload.len() as u64;
+                return outcome;
+            }
             let Some(dropped_bytes) = self.drop_oldest_from_peer(from) else {
                 outcome.messages_dropped += 1;
                 outcome.bytes_dropped += payload.len() as u64;
@@ -226,7 +239,7 @@ impl RawInboxBuffer {
     }
 }
 
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 impl Drop for RawInboxBuffer {
     fn drop(&mut self) {
         for (peer, queue) in &self.peers {

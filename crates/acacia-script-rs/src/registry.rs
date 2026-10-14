@@ -67,6 +67,7 @@ use manifest::callback_index;
 /// [`FieldKind`].
 #[derive(Clone, PartialEq, Debug)]
 pub struct ScriptFieldInfo {
+    pub replication: acacia_scripting_core::ReplicationPolicy,
     /// The field's authored key (the struct member name).
     pub name: String,
     /// The field's editor kind. For a list field this is the *element* kind.
@@ -198,12 +199,16 @@ pub struct ScriptTypeEntry {
     register_column: RegisterColumnFn,
     deserialize: DeserializeThunk,
     callbacks: [Option<CallbackThunk>; 11],
+    network_type_id: u64,
+    rpc_methods: Vec<crate::rpc::ScriptRpcMethod>,
+    invoke_rpc: Option<crate::rpc::RpcThunk>,
     component_reads: Vec<String>,
     component_writes: Vec<String>,
     resource_reads: Vec<String>,
     resource_writes: Vec<String>,
     event_reads: Vec<String>,
     fields: Vec<ScriptFieldInfo>,
+    field_access: Option<crate::field_access::ScriptFieldAccess>,
     layout_claims: Vec<DeclaredLayoutClaim>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
@@ -260,10 +265,26 @@ impl ScriptTypeEntry {
         self.deserialize
     }
 
+    pub fn field_access(&self) -> Option<crate::field_access::ScriptFieldAccess> {
+        self.field_access
+    }
+
     /// The dispatch thunk for `cb`, or `None` if the script does not implement
     /// it (in which case [`Self::callback_mask`] also lacks the bit).
     pub fn callback(&self, cb: Callback) -> Option<CallbackThunk> {
         self.callbacks[callback_index(cb)]
+    }
+
+    pub fn network_type_id(&self) -> u64 {
+        self.network_type_id
+    }
+
+    pub fn rpc_methods(&self) -> &[crate::rpc::ScriptRpcMethod] {
+        &self.rpc_methods
+    }
+
+    pub fn rpc_thunk(&self) -> Option<crate::rpc::RpcThunk> {
+        self.invoke_rpc
     }
 
     /// Components the script declared it reads (empty => none).

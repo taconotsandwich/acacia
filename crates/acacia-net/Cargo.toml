@@ -12,17 +12,18 @@ name = "acacia_net"
 
 [features]
 # Game-layer modules.
-default = ["replication", "managed-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic"]
+default = ["replication", "native-script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
 replication = []
-managed-replication = ["replication", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+script-replication = ["replication", "prediction", "interpolation", "authority", "rpc", "dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+native-script-replication = ["script-replication", "dep:acacia-script-rs"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
 interpolation = ["replication"]
-interest = []
+interest = ["script-replication"]
 authority = []
-dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core?/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core?/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-node?/dimension-2d", "acacia-scripting-core?/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-node?/dimension-3d", "acacia-scripting-core?/dimension-3d"]
 rpc = []
 
 # QUIC/TLS transport (quinn + rustls + rcgen + webpki-roots + tokio), on by
@@ -30,6 +31,7 @@ rpc = []
 # stack from the build; the in-memory loopback transport stays available and
 # NetPlugin then requires an explicit transport. Networked games keep this on.
 quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio"]
+websocket = ["dep:tokio-tungstenite", "dep:tokio-rustls", "dep:rustls", "dep:tokio", "dep:futures"]
 
 # Core-level optional features.
 tap = []
@@ -37,7 +39,7 @@ compress = ["dep:lz4_flex"]
 
 # C ABI for the C# bridge (W4b). The browser uses this core surface for its
 # ECS-IR bridge while its wire transport remains managed WebSocket.
-ffi = ["managed-replication"]
+ffi = ["script-replication", "interest"]
 # Native managed hosts additionally expose the authenticated QUIC entrypoints.
 ffi-quic = ["ffi", "quic"]
 
@@ -57,14 +59,18 @@ insecure-skip-verify = ["quic"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["replication"], optional = true }
 
 # Workspace deps that are already pinned in the root Cargo.toml.
 bytes = { workspace = true }
 flume = { workspace = true }
+futures = { workspace = true, optional = true }
 glam = { workspace = true }
 hmac = { workspace = true }
 lz4_flex = { workspace = true, optional = true }
@@ -77,25 +83,38 @@ webpki-roots = { version = "=1.0.9", optional = true }
 serde = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time"] }
+tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time", "net", "io-util"] }
+tokio-tungstenite = { workspace = true, optional = true }
+tokio-rustls = { workspace = true, optional = true }
 tracing = { workspace = true }
-xxhash-rust = { workspace = true }
+xxhash-rust = { workspace = true, features = ["const_xxh3", "const_xxh64"] }
 zeroize = { workspace = true }
+uuid = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-time = "=1.1.0"
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std"] }
+acacia-script-rs = { path = "../acacia-script-rs", features = ["plugin", "assets"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 serde = { workspace = true }
 tracing-subscriber = { workspace = true }
 # For tests/integration/ffi.rs only; needed to drive the FFI surface with the
 # shared error buffer + world pointer the engine FFI uses.
-acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-core = { path = "../acacia-scripting-core", features = ["host-time"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 criterion = { workspace = true }
 proptest = { workspace = true }
+
+[[test]]
+name = "native_replication"
+required-features = ["native-script-replication"]
+
+[[test]]
+name = "native_script_rpc"
+required-features = ["native-script-replication"]
 
 [[example]]
 name = "smoke"

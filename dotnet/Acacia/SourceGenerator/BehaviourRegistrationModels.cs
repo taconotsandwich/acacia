@@ -30,6 +30,7 @@ namespace Acacia.SourceGenerator
         public ReferenceContractInfo? ReferenceContract { get; }
         public bool Replicated { get; private set; }
         public bool Predict { get; private set; }
+        public bool Interpolate { get; private set; }
 
         public FixedNativeFieldInfo(
             string name,
@@ -59,10 +60,11 @@ namespace Acacia.SourceGenerator
             ReferenceTypeName = referenceTypeName;
         }
 
-        public void SetReplicationPolicy(bool predict)
+        public void SetReplicationPolicy(bool predict, bool interpolate)
         {
             Replicated = true;
             Predict = predict;
+            Interpolate = interpolate;
         }
     }
 
@@ -113,6 +115,7 @@ namespace Acacia.SourceGenerator
         public ReferenceContractInfo? ReferenceContract { get; }
         public bool Replicated { get; private set; }
         public bool Predict { get; private set; }
+        public bool Interpolate { get; private set; }
 
         public SerializableFieldInfo(string name, string typeName, string category,
             string? elementTypeName = null, string? elementCategory = null,
@@ -192,10 +195,11 @@ namespace Acacia.SourceGenerator
             MemberPath = memberPath;
         }
 
-        public void SetReplicationPolicy(bool predict)
+        public void SetReplicationPolicy(bool predict, bool interpolate)
         {
             Replicated = true;
             Predict = predict;
+            Interpolate = interpolate;
         }
     }
 

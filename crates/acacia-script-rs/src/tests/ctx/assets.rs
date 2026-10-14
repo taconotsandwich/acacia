@@ -161,6 +161,85 @@ mod with_the_asset_stack {
         )
     }
 
+    #[test]
+    fn node_spawn_uses_the_host_queue_and_survives_dropping_the_asset_handle() {
+        use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+        let id = AssetId::new();
+        let node_file = acacia_node::NodeFile {
+            header: acacia_node::NodeHeader {
+                id: uuid::Uuid::new_v4(),
+                name: "Actor".into(),
+                format_version: acacia_node::NODE_FILE_FORMAT,
+                settings: Default::default(),
+            },
+            nodes: vec![acacia_node::NodeData {
+                id: uuid::Uuid::new_v4(),
+                name: "Actor".into(),
+                order: 0,
+                parent: None,
+                dimension: Some("general".into()),
+                #[cfg(feature = "dimension-2d")]
+                transform_2d: None,
+                #[cfg(feature = "dimension-3d")]
+                transform_3d: None,
+                components: Default::default(),
+                scripts: Default::default(),
+                refs: Default::default(),
+                instance: None,
+                overrides: None,
+            }],
+        };
+        let mut server = AssetServer::new();
+        struct NodeFixtureLoader(acacia_node::NodeFile);
+        impl acacia_loader::AssetLoader for NodeFixtureLoader {
+            type Asset = acacia_node::NodeAsset;
+            fn load(
+                &self,
+                _: &[u8],
+                _: &mut acacia_loader::LoadContext,
+            ) -> Result<Self::Asset, acacia_loader::AssetError> {
+                Ok(acacia_node::NodeAsset(self.0.clone()))
+            }
+            fn extensions(&self) -> &[&str] {
+                &["acacia"]
+            }
+        }
+        server.register_loader(NodeFixtureLoader(node_file));
+        server.add_catalog(TestCatalog::new().with_entry(
+            id,
+            "project://actor",
+            crate::NodeAsset::TYPE_NAME,
+        ));
+        let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &[]);
+        assert_eq!(loaded.state(), HandleState::Loaded);
+        let mut world = World::new();
+        world.insert_resource(server);
+        acacia_node::ensure_node_runtime(&mut world);
+        let seams = seams();
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let root = {
+            let mut ctx = exclusive_ctx(scope.world(), &seams);
+            let asset = ctx.load_asset_by_id::<crate::NodeAsset>(id).unwrap();
+            ctx.spawn_node(&asset, crate::SpawnOptions::default())
+                .unwrap()
+        };
+        assert_eq!(tabled(id), 0);
+        assert!(scope.world().is_reserved_entity(root));
+        scope.commit();
+        assert_eq!(
+            flush_core_commands(&mut world),
+            acacia_scripting_core::StatusCode::Ok
+        );
+        assert!(acacia_node::is_node_entity(&world, root));
+        assert_eq!(
+            world
+                .get_component::<acacia_node::NodeInstanceSource>(root)
+                .unwrap()
+                .asset_id,
+            Some(id)
+        );
+    }
+
     /// How many entries the host's table holds for `id`.
     ///
     /// The table is process-global and shared with every other test in this

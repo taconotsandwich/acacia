@@ -8,9 +8,7 @@ use crate::core::auth::ClientData;
 use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::NetError;
-#[cfg(feature = "ffi")]
-use crate::core::message::MessageTypeId;
-use crate::core::message::{NetIncoming, NetMessage};
+use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
 use crate::core::net::{
     ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus,
 };
@@ -26,7 +24,7 @@ use super::budgets::{
 };
 use super::helpers::reset_session_event_queues;
 use super::{DecodeOutcome, DecoderFn, ErasedInboxHandle, NetCommand, NetRuntimeHandle};
-#[cfg(feature = "ffi")]
+#[cfg(any(feature = "ffi", feature = "script-replication"))]
 use super::{RawInboxBuffer, RawInboxQueue};
 
 impl NetRuntimeHandle {
@@ -204,22 +202,6 @@ impl NetRuntimeHandle {
         (raw != 0).then_some(ConnectionId(raw))
     }
 
-    pub(crate) fn register_decoder<T: NetMessage>(&self) -> Result<(), NetError> {
-        let inbox_handle = {
-            let inboxes = self.inner.inboxes.lock().unwrap_or_else(|e| e.into_inner());
-            inboxes.get(&T::type_id()).map(|_| ())
-        };
-
-        if inbox_handle.is_none() {
-            // The inbox itself is installed by the plugin builder into the
-            // `World`; here we just need to make sure a decoder exists so
-            // that frames addressed to T get routed. The actual storage is
-            // in NetInbox<T>'s shared queue, which the plugin builder will
-            // also stash in the runtime via `attach_inbox`.
-        }
-        Ok(())
-    }
-
     /// Attach a real per-`T` inbox shared queue so the runtime can push
     /// decoded `NetIncoming<T>` into it. Called by the plugin builder.
     pub(crate) fn attach_inbox<T: NetMessage>(
@@ -355,7 +337,7 @@ impl NetRuntimeHandle {
             .cloned()
     }
 
-    #[cfg(feature = "ffi")]
+    #[cfg(any(feature = "ffi", feature = "script-replication"))]
     pub(crate) fn new_raw_inbox(&self) -> RawInboxQueue {
         Arc::new(Mutex::new(RawInboxBuffer::new(
             self.inner.raw_inbox_budget.clone(),
@@ -365,7 +347,7 @@ impl NetRuntimeHandle {
     /// Attach a raw-bytes inbox keyed by `MessageTypeId`. The C ABI uses
     /// this in place of `attach_inbox::<T>` so messages from C# never need
     /// a Rust-side `T` for decoding.
-    #[cfg(feature = "ffi")]
+    #[cfg(any(feature = "ffi", feature = "script-replication"))]
     pub(crate) fn attach_raw_inbox(&self, type_id: MessageTypeId, queue: RawInboxQueue) {
         self.inner
             .raw_inboxes
@@ -376,9 +358,8 @@ impl NetRuntimeHandle {
 
     /// Returns true if a typed *or* raw inbox is currently registered for
     /// `type_id`. Used by the C ABI for an "already registered" check.
-    #[cfg(feature = "ffi")]
     pub(crate) fn has_inbox(&self, type_id: MessageTypeId) -> bool {
-        #[cfg(feature = "ffi")]
+        #[cfg(any(feature = "ffi", feature = "script-replication"))]
         if self
             .inner
             .raw_inboxes

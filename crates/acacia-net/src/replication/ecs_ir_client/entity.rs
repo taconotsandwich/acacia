@@ -2,17 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::{
-    DynamicFieldDefault, FieldBlobEntry, FIELD_TAG_REFERENCE_RID,
-};
 use acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback;
-use acacia_scripting_core::reference_table::{
-    CollectedReference, ReferencePayload, ScriptReferenceTable,
-};
-use acacia_scripting_core::script_packet::RetirementIdentity;
+use acacia_scripting_core::reference_table::ScriptReferenceTable;
 use acacia_scripting_core::{
-    DynamicFieldValue, DynamicScriptFields, ManagedScriptEntry, ManagedScriptStore,
-    PendingScriptFieldOrigin, PendingScriptFields, ScriptTypeId,
+    ManagedScriptEntry, ManagedScriptStore, PendingScriptFieldOrigin, PendingScriptFields,
+    ScriptTypeId,
 };
 
 use super::super::entity::NetworkEntityId;
@@ -25,8 +19,14 @@ use super::plan::{
     EntityMutationInput, EntityPlan, EntityTarget, ReferencePlan, RemovalPlan, ScriptOwnership,
     ScriptStorageWrite, TouchedScript,
 };
-use super::schema::{CompiledRequirementPlan, MetadataSnapshot, ScriptMetadata};
+use super::schema::{CompiledRequirementPlan, MetadataSnapshot};
 use super::EcsIrClientApplyError;
+
+mod storage;
+use storage::{
+    collect_present_scripts, complete_reference_payload, pending_origin, read_fixed_blob,
+    remove_pending_script, retirement_identities, script_has_references, seed_dynamic_defaults,
+};
 
 pub(super) fn ensure_alive(
     world: &World,
@@ -88,6 +88,7 @@ pub(super) fn prepare_entity(
             "release-all entity mutation carries script deltas",
         ));
     }
+    let authored_spawn = matches!(target, EntityTarget::Spawn { authored: true, .. });
     let has_incoming = !incoming.is_empty();
     let incoming_script_ids = incoming
         .iter()
@@ -110,21 +111,7 @@ pub(super) fn prepare_entity(
                 .map(|pending| pending.clone())
         })
         .unwrap_or_default();
-    let mut present_scripts = BTreeSet::new();
-    if let Some(entity) = existing {
-        for (script_type_id, script) in &metadata.scripts {
-            if script_present(world, entity, script) {
-                present_scripts.insert(*script_type_id);
-            }
-        }
-    }
-    for script_type_id in current_ownership.all() {
-        if !present_scripts.contains(&script_type_id) {
-            return Err(EcsIrClientApplyError::CommitInvariant(
-                "owned script storage disappeared before ECS IR mutation",
-            ));
-        }
-    }
+    let present_scripts = collect_present_scripts(world, metadata, existing, &current_ownership)?;
 
     let local_roots = present_scripts
         .iter()
@@ -181,7 +168,9 @@ pub(super) fn prepare_entity(
         .collect::<BTreeSet<_>>();
     for script_type_id in &new_scripts {
         let info = &metadata.scripts[script_type_id];
-        if pending_origin(&pending, &info.type_name).is_some() {
+        if pending_origin(&pending, &info.type_name).is_some_and(|origin| {
+            !authored_spawn || origin != PendingScriptFieldOrigin::AuthoredFields
+        }) {
             return Err(EcsIrClientApplyError::PendingStorageConflict {
                 script_type_id: *script_type_id,
             });
@@ -203,7 +192,10 @@ pub(super) fn prepare_entity(
                 "ECS IR mutation attempted to prune local script state",
             ));
         }
-        removal_plans.push(RemovalPlan { script_type_id });
+        removal_plans.push(RemovalPlan {
+            script_type_id,
+            native_component: info.native_component,
+        });
         dynamic.remove_script(script_type_id);
         remove_pending_script(&mut pending, &info.type_name);
     }
@@ -214,13 +206,38 @@ pub(super) fn prepare_entity(
     let mut fixed = BTreeMap::<u64, Vec<u8>>::new();
     for script_type_id in &new_scripts {
         let info = &metadata.scripts[script_type_id];
+        let mut blob = info.field_map.default_blob.clone();
+        if authored_spawn {
+            super::authored::seed(
+                &pending,
+                &info.type_name,
+                &info.field_map,
+                &mut blob,
+                &mut dynamic,
+            )?;
+        }
+        let enabled = pending.is_enabled(&info.type_name).unwrap_or(true);
         pending.insert_existing_native(info.type_name.clone());
-        fixed.insert(*script_type_id, info.field_map.default_blob.clone());
+        pending.set_enabled(&info.type_name, enabled);
+        fixed.insert(*script_type_id, blob);
     }
     for script in &incoming {
         let script_type_id = script.key.script_type_id();
         let info = &metadata.scripts[&script_type_id];
         if let std::collections::btree_map::Entry::Vacant(entry) = fixed.entry(script_type_id) {
+            #[cfg(feature = "native-script-replication")]
+            if info.native_component.is_some() {
+                let entity = existing.ok_or(EcsIrClientApplyError::MissingFixedStorage {
+                    entity: network_id,
+                    script_type_id,
+                })?;
+                let snapshot = super::native::capture(world, entity, info)?;
+                for (name, value) in snapshot.dynamic.iter_script(script_type_id) {
+                    dynamic.set(script_type_id, name.to_owned(), value.clone());
+                }
+                entry.insert(snapshot.fixed);
+                continue;
+            }
             entry.insert(read_fixed_blob(
                 world,
                 existing,
@@ -358,14 +375,27 @@ pub(super) fn prepare_entity(
         .into_iter()
         .map(|(script_type_id, fixed_fields)| {
             let script = &metadata.scripts[&script_type_id];
-            ScriptStorageWrite {
-                script_type_id,
+            let insert = new_scripts.contains(&script_type_id);
+            let value = super::native::prepare(
+                world,
+                existing.filter(|_| !insert),
+                script,
                 fixed_fields,
-                insert: new_scripts.contains(&script_type_id),
-                callback_mask: script.callback_mask,
-            }
+                &dynamic,
+            )?;
+            Ok(ScriptStorageWrite {
+                enabled: pending.is_enabled(&script.type_name).unwrap_or(true),
+                script_type_id,
+                insert,
+                value,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, EcsIrClientApplyError>>()?;
+    for (script_type_id, script) in &metadata.scripts {
+        if script.native_component.is_some() {
+            dynamic.remove_script(*script_type_id);
+        }
+    }
     let mut touched_script_ids = incoming_script_ids
         .into_iter()
         .map(|script_type_id| (script_type_id, false))
@@ -396,6 +426,11 @@ pub(super) fn prepare_entity(
         .map(|(script_type_id, removed)| {
             let attachment_identity = existing_entity
                 .and_then(|entity| {
+                    if let Some(component) = metadata.scripts[&script_type_id].native_component {
+                        return world
+                            .component_added_at(entity, component)
+                            .map(|cursor| cursor.get());
+                    }
                     let store = world.resource::<ManagedScriptStore>();
                     store
                         .get(entity, ScriptTypeId(script_type_id))
@@ -426,150 +461,4 @@ pub(super) fn prepare_entity(
         next_ownership,
         network_references,
     ))
-}
-
-fn script_present(world: &World, entity: Entity, script: &ScriptMetadata) -> bool {
-    world
-        .get_resource::<ManagedScriptStore>()
-        .is_some_and(|store| store.contains(entity, ScriptTypeId(script.field_map.type_id)))
-        || world
-            .get_component::<PendingScriptFields>(entity)
-            .and_then(|pending| pending_origin(&pending, &script.type_name))
-            == Some(PendingScriptFieldOrigin::ExistingNativeStorage)
-}
-
-fn pending_origin(
-    pending: &PendingScriptFields,
-    type_name: &str,
-) -> Option<PendingScriptFieldOrigin> {
-    pending.origin(type_name).or_else(|| {
-        let simple = type_name.rsplit('.').next()?;
-        (simple != type_name)
-            .then(|| pending.origin(simple))
-            .flatten()
-    })
-}
-
-fn remove_pending_script(pending: &mut PendingScriptFields, type_name: &str) {
-    pending.remove(type_name);
-    if let Some(simple) = type_name.rsplit('.').next() {
-        if simple != type_name {
-            pending.remove(simple);
-        }
-    }
-}
-
-fn read_fixed_blob(
-    world: &World,
-    entity: Option<Entity>,
-    network_id: NetworkEntityId,
-    script_type_id: u64,
-    info: &ScriptMetadata,
-) -> Result<Vec<u8>, EcsIrClientApplyError> {
-    if info.blob_size == 0 {
-        return Ok(Vec::new());
-    }
-    let entity = entity.ok_or(EcsIrClientApplyError::MissingFixedStorage {
-        entity: network_id,
-        script_type_id,
-    })?;
-    let bytes = {
-        let store = world.get_resource::<ManagedScriptStore>().ok_or(
-            EcsIrClientApplyError::MissingFixedStorage {
-                entity: network_id,
-                script_type_id,
-            },
-        )?;
-        let entry = store.get(entity, ScriptTypeId(script_type_id)).ok_or(
-            EcsIrClientApplyError::MissingFixedStorage {
-                entity: network_id,
-                script_type_id,
-            },
-        )?;
-        entry.fixed_fields().to_vec()
-    };
-    if bytes.len() != info.blob_size {
-        return Err(EcsIrClientApplyError::FixedStorageMetadata { script_type_id });
-    }
-    Ok(bytes)
-}
-
-fn seed_dynamic_defaults(
-    dynamic: &mut DynamicScriptFields,
-    script_type_id: u64,
-    entry: &FieldBlobEntry,
-) -> Result<(), EcsIrClientApplyError> {
-    for field in &entry.dynamic_fields {
-        if dynamic.get(script_type_id, &field.name).is_some() {
-            continue;
-        }
-        let bytes = dynamic_default(&entry.dynamic_defaults, &field.name).ok_or_else(|| {
-            EcsIrClientApplyError::MissingDynamicDefault {
-                script_type_id,
-                field_name: field.name.clone(),
-            }
-        })?;
-        dynamic.set(
-            script_type_id,
-            field.name.clone(),
-            DynamicFieldValue::binary(bytes.to_vec()),
-        );
-    }
-    Ok(())
-}
-
-fn dynamic_default<'a>(defaults: &'a [DynamicFieldDefault], name: &str) -> Option<&'a [u8]> {
-    defaults
-        .iter()
-        .find(|default| default.name == name)
-        .map(|default| default.bytes.as_slice())
-}
-
-fn script_has_references(entry: &FieldBlobEntry) -> bool {
-    entry
-        .fields
-        .iter()
-        .any(|field| field.type_tag == FIELD_TAG_REFERENCE_RID)
-        || entry
-            .dynamic_fields
-            .iter()
-            .any(|field| field.contains_reference_rid())
-}
-
-fn complete_reference_payload(
-    script_type_id: u64,
-    info: &ScriptMetadata,
-    fixed: Vec<u8>,
-    dynamic: &DynamicScriptFields,
-) -> Result<ReferencePayload, EcsIrClientApplyError> {
-    let mut values = BTreeMap::new();
-    for field in &info.field_map.dynamic_fields {
-        let bytes = dynamic
-            .get(script_type_id, &field.name)
-            .map(|value| value.bytes.clone())
-            .or_else(|| {
-                dynamic_default(&info.field_map.dynamic_defaults, &field.name).map(<[u8]>::to_vec)
-            })
-            .ok_or_else(|| EcsIrClientApplyError::MissingDynamicDefault {
-                script_type_id,
-                field_name: field.name.clone(),
-            })?;
-        values.insert(field.name.clone(), bytes);
-    }
-    Ok(ReferencePayload::new(fixed, values))
-}
-
-fn retirement_identities(owner: u64, collected: &[CollectedReference]) -> Vec<RetirementIdentity> {
-    collected
-        .iter()
-        .filter(|collected| collected.entry().gc_handle().0 != 0)
-        .map(|collected| RetirementIdentity {
-            table_owner_id: owner,
-            reference_id: collected.id().get(),
-            concrete_type_id: collected.entry().concrete_type_id(),
-            layout_id: collected.entry().layout_id().get(),
-            gc_handle: collected.entry().gc_handle().0,
-            reason: 0,
-        })
-        .collect()
 }

@@ -30,6 +30,8 @@ thiserror.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+acacia-browser-test-support = { path = "../acacia-browser-test-support" }
+acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 serde_json.workspace = true
 tempfile.workspace = true

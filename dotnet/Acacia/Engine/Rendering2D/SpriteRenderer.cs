@@ -52,6 +52,27 @@ public sealed class SpriteRenderer : Renderer2D
         }
     }
 
+    /// <summary>sRGB fill colour; alpha is the fill amount. <see cref="Color.Clear"/> leaves the sprite unchanged.</summary>
+    /// <remarks>
+    /// The fill replaces the sprite's colour by the fill amount and keeps its
+    /// alpha mask, so a full fill paints the sprite's silhouette solid. The
+    /// tint's RGB does not apply to the fill; the tint's alpha still fades it.
+    /// </remarks>
+    public unsafe Color Fill
+    {
+        get
+        {
+            FfiColor fill;
+            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_get_fill(Entity.Inner, (nint)(&fill)));
+            return new Color(fill.R, fill.G, fill.B, fill.A);
+        }
+        set
+        {
+            FfiColor fill = new() { R = value.R, G = value.G, B = value.B, A = value.A };
+            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_fill(Entity.Inner, (nint)(&fill)));
+        }
+    }
+
     /// <summary>Horizontal flip.</summary>
     public bool FlipX
     {

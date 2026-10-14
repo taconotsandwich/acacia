@@ -107,7 +107,11 @@ fn run_with_event_loop_and_canvas(
 ) -> Result<(), WinitError> {
     let (input_queue, input_enabled) = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
-    event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+    // Animation frames pace a visible page and `about_to_wait` times a hidden
+    // page's update-only frames. Chrome wakes a hidden page's main-thread
+    // timers at most once a second, while a worker's timers are not throttled.
+    event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+    event_loop.set_wait_until_strategy(winit::platform::web::WaitUntilStrategy::Worker);
 
     let acacia_app = AcaciaApp::new_with_canvas(
         app,

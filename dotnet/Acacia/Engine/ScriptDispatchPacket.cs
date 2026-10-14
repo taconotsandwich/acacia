@@ -309,7 +309,10 @@ internal static partial class ScriptDispatchPacket
                 }
                 else
                 {
-                    ValidateFlatControlEntries(packet, control, entrySize);
+                    if (control.Kind == ScriptDispatchControlKind.InvokeMethod)
+                        cursor = ValidateMethodArguments(packet, control, cursor);
+                    else
+                        ValidateFlatControlEntries(packet, control, entrySize);
                 }
             }
         }
@@ -357,6 +360,7 @@ internal static partial class ScriptDispatchPacket
 
     private static int DispatchControlEntrySize(ScriptDispatchControlKind kind) => kind switch
     {
+        ScriptDispatchControlKind.InvokeMethod => ScriptPacketWire.DispatchMethodEntrySize,
         ScriptDispatchControlKind.BindAttachment => ScriptPacketWire.DispatchAttachmentEntrySize,
         ScriptDispatchControlKind.Awake or
         ScriptDispatchControlKind.Enable or

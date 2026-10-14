@@ -18,9 +18,11 @@ public sealed class BackendConformanceBehaviour : AcaciaScript, IStart, IUpdate,
             case "runtime-client":
                 ConformanceRuntimeClientRole.Start();
                 break;
+            case "runtime-native-client":
+                break;
             default:
                 throw new InvalidOperationException(
-                    "ACACIA_CONFORMANCE_ROLE must be 'server', 'client', or 'runtime-client'.");
+                    "ACACIA_CONFORMANCE_ROLE must be 'server', 'client', 'runtime-client', or 'runtime-native-client'.");
         }
     }
 

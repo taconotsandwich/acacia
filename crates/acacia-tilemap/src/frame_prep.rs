@@ -76,6 +76,9 @@ pub struct TilemapUploadKeys {
 }
 
 impl TilemapUploadKeys {
+    /// Keys for a tilemap drawn with its tileset's unanimated lookup tables
+    /// (`animation_step` 0). [`prepare_tilemap_frame_system`] swaps in the
+    /// animated tables' keys for tilesets with animated tiles.
     pub fn from_info(
         info: &TilemapInfo,
         tilemap_revision: u64,
@@ -112,6 +115,7 @@ impl TilemapUploadKeys {
                 atlas,
                 atlas_size_px,
                 tile_count,
+                animation_step: 0,
             },
             cell_coords: TilemapCellCoordsKey {
                 range_origin: info.range_origin,
@@ -122,6 +126,7 @@ impl TilemapUploadKeys {
                 tileset,
                 tile_world_size,
                 tile_count,
+                animation_step: 0,
             },
         }
     }
@@ -152,6 +157,10 @@ pub struct TilemapLookupTableKey {
     pub atlas: AssetId,
     pub atlas_size_px: [u32; 2],
     pub tile_count: u32,
+    /// Tile animation frames the table resolves: 0 for the tileset's
+    /// unanimated table, otherwise a value that changes exactly when an
+    /// animated tile's drawn frame changes.
+    pub animation_step: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -166,6 +175,8 @@ pub struct TilemapGeometryTableKey {
     pub tileset: AssetId,
     pub tile_world_size: [u32; 2],
     pub tile_count: u32,
+    /// See [`TilemapLookupTableKey::animation_step`].
+    pub animation_step: u64,
 }
 
 /// One tilemap ready for upload. The render-feature commit consumes this to
@@ -194,6 +205,8 @@ pub struct CollectedTilemap {
     /// `[u_min, v_min, u_max, v_max]` in normalized atlas coordinates
     /// (`sprite_rect / atlas_size`). The shader looks up the rect for each
     /// visible cell's `tile_id` and interpolates across the quad corners.
+    /// An animated tile's entry is the rect of its current frame's tile (see
+    /// [`TileDef::animation`](crate::tileset::TileDef::animation)).
     ///
     /// Tile ids `>= info.tile_uv_count` are treated as empty by the shader,
     /// so this slice is always non-empty (padded with a single zero entry
@@ -210,7 +223,8 @@ pub struct CollectedTilemap {
     /// `world_pos = centre + (corner.x * world_w - anchor_off_x,
     ///                        (corner.y - 1) * world_h + anchor_off_y)`.
     /// For a centred anchor on a cell-sized rect this reduces to the classic
-    /// `centre + (corner - 0.5) * tile_world_size` quad.
+    /// `centre + (corner - 0.5) * tile_world_size` quad. An animated tile's
+    /// entry, like its UV entry, is its current frame tile's.
     pub tile_geom: Arc<[[f32; 4]]>,
     /// Stable metadata keys for each GPU upload buffer. These let the render
     /// upload path skip unchanged buffers without hashing large payloads.
@@ -260,6 +274,9 @@ struct TilemapPreparedTables {
 /// The `world_origin` argument is the tilemap entity's `GlobalTransform2D`
 /// position; tilemap rotation/scale are not supported by the spec's
 /// visible-range formula and are silently ignored here.
+///
+/// Every tile draws its own image: tile animation needs the shared clock, so
+/// [`prepare_tilemap_frame_system`] resolves it.
 pub fn prepare_tilemap(
     tilemap: &Tilemap2D,
     tileset: &Tileset,
@@ -510,6 +527,7 @@ fn tilemap_visible_range_with_overhang(
     }
 }
 
+mod animation;
 mod system;
 
 pub use system::{
