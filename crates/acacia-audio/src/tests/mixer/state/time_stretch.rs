@@ -5,6 +5,9 @@ use crate::{TimeStretchOptions, TimeStretchQuality, VoiceMonitor};
 #[path = "time_stretch_cost.rs"]
 mod cost;
 
+#[path = "time_stretch_partition.rs"]
+mod partition;
+
 fn options(tempo: f32, transpose: f32) -> TimeStretchOptions {
     TimeStretchOptions {
         tempo,

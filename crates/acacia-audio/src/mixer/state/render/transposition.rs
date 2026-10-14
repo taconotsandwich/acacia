@@ -21,6 +21,9 @@ pub(super) fn prepare(
     } else {
         None
     };
+    if before.is_none() && voice.transpose_automation.points().is_empty() {
+        return None;
+    }
     for frame in 0..shape.frames {
         let mut value = f64::from(
             voice

@@ -58,13 +58,15 @@ fn render_prepared(
     let base_rate = effective_source_rate(voice.clip_sample_rate, playback_rate);
     let mut underruns = 0;
     let mut publication = progress::Publication::default();
-    for frame in 0..frames {
+    let mut frame = 0;
+    while frame < frames {
         let mut rate = rates.map_or(base_rate, |rates| rates[frame]);
         if rate == 0.0 {
             publication.flush(voice);
             scratch
                 .channel_matched
                 .extend(std::iter::repeat_n(0.0, shape.channels));
+            frame += 1;
             continue;
         }
         if let VoiceSampleSource::Stream(stream) = &mut voice.sample_source {
@@ -76,7 +78,20 @@ fn render_prepared(
                 f64::from(voice.clip_sample_rate) * f64::from(shape.max_playback_rate),
             );
         }
-        let requested = streaming_input_frames(1, voice.resample_phase, rate, shape.sample_rate);
+        // A constant, native-rate buffer can consume a whole prepared span.
+        // Keep per-sample evaluation for stream drift and automated controls.
+        let batch = if matches!(voice.sample_source, VoiceSampleSource::Buffer(_))
+            && rates.is_none()
+            && scratch.transpositions.is_empty()
+            && rate == f64::from(shape.sample_rate)
+            && voice.resample_phase == 0.0
+        {
+            (frames - frame).min(crate::voice::time_stretch::processor::PCM_CAPACITY)
+        } else {
+            1
+        };
+        let requested =
+            streaming_input_frames(batch, voice.resample_phase, rate, shape.sample_rate);
         let mut invalidated = false;
         let transpose = scratch
             .transpositions
@@ -100,9 +115,13 @@ fn render_prepared(
                 voice.resample_phase,
             ))
         };
-        if resample::available_output_frames(usable, voice.resample_phase, rate, shape.sample_rate)
-            == 0
-        {
+        let ready = batch.min(resample::available_output_frames(
+            usable,
+            voice.resample_phase,
+            rate,
+            shape.sample_rate,
+        ));
+        if ready == 0 {
             if !processor.ended()
                 && let VoiceSampleSource::Stream(stream) = &mut voice.sample_source
             {
@@ -116,7 +135,6 @@ fn render_prepared(
             }
             break;
         }
-        let start = processor.input_position(voice.resample_phase);
         let next = convert_source_format_into(
             processor.samples(),
             ResampleSpec {
@@ -133,19 +151,30 @@ fn render_prepared(
                 output_rate: shape.sample_rate,
                 source_phase: voice.resample_phase,
                 output_channels: shape.channels,
-                max_output_frames: 1,
+                max_output_frames: ready,
             },
             &mut scratch.decoded,
             &mut scratch.resample,
         );
+        let rendered = scratch.decoded.len() / shape.channels;
+        let mut start = processor.input_position(voice.resample_phase);
+        for offset in 0..rendered {
+            let phase = if offset + 1 == rendered {
+                next
+            } else {
+                (offset + 1) as f64
+            };
+            let end = processor.input_position(phase);
+            publication.record(
+                voice,
+                processor,
+                start,
+                end,
+                shape.dsp_sample + (frame + offset) as u64,
+            );
+            start = end;
+        }
         let end = processor.input_position(next);
-        publication.record(
-            voice,
-            processor,
-            start,
-            end,
-            shape.dsp_sample + frame as u64,
-        );
         processor.emitted_position = processor.mapping.position(end);
         voice.playback_position = (processor.emitted_position.floor() as u64)
             .saturating_mul(u64::from(voice.clip_channels));
@@ -156,6 +185,7 @@ fn render_prepared(
         processor.discard(consumed);
         voice.resample_phase = next - consumed as f64;
         scratch.channel_matched.extend_from_slice(&scratch.decoded);
+        frame += rendered;
     }
     publication.flush(voice);
     let finished = processor.ended() && processor.available_frames() == 0;

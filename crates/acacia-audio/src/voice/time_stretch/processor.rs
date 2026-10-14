@@ -9,8 +9,8 @@ use super::mapping::{SourceFrame, SourceMap};
 mod state;
 
 // Playback-rate conversion is bounded by 4x source sample rate and a 4x
-// playback multiplier. Render one output frame at a time so even very small
-// device callbacks share the same retained input and sinc history.
+// playback multiplier. The bounded queue retains input and sinc history
+// across both single-frame conversion and native-rate buffered spans.
 pub(crate) const PCM_CAPACITY: usize = MAX_FILTER_LOOKAHEAD + 16 + 8;
 
 pub(crate) enum InputFrame {
@@ -151,6 +151,10 @@ impl PreparedTimeStretch {
         assert!(frames <= PCM_CAPACITY);
         let mut frame = [0.0; crate::MAX_AUDIO_CHANNELS];
         let frame = &mut frame[..self.channels];
+        let pitch = transposition.map_or_else(
+            || self.options.pitch_ratio(),
+            |value| 2.0_f64.powf(f64::from(value) / 12.0),
+        );
         while self.positions.len() < frames && !self.ended {
             if let Some(position) = self.core.pop(frame) {
                 if self
@@ -188,14 +192,7 @@ impl PreparedTimeStretch {
                     }
                 }
             };
-            let accepted = self.core.push(
-                frame,
-                f64::from(self.options.tempo),
-                transposition.map_or_else(
-                    || self.options.pitch_ratio(),
-                    |value| 2.0_f64.powf(f64::from(value) / 12.0),
-                ),
-            );
+            let accepted = self.core.push(frame, f64::from(self.options.tempo), pitch);
             assert!(accepted, "drained processor accepts native input");
             self.mapping.push(self.input_frames, position);
             self.last_input = position;
