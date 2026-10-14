@@ -122,5 +122,5 @@ fn blend(tag: u8, a: &[u8], b: &[u8], alpha: f64, output: &mut [u8]) {
 }
 
 #[cfg(test)]
-#[path = "interpolation_tests.rs"]
+#[path = "../../tests/replication/script_state/interpolation/mod.rs"]
 mod tests;

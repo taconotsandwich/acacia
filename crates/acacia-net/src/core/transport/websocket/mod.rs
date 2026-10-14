@@ -210,4 +210,5 @@ fn io_error(error: std::io::Error) -> TransportError {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/core/transport/websocket/mod.rs"]
 mod tests;

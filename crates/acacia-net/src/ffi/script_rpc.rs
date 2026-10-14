@@ -155,6 +155,7 @@ fn unavailable() -> u32 {
 }
 
 #[cfg(test)]
+#[path = "../tests/ffi/script_rpc/test_capture.rs"]
 mod test_capture;
 #[cfg(test)]
 pub(crate) use test_capture::{capture, send as test_send, take_calls};

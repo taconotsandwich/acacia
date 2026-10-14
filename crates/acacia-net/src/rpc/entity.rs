@@ -311,5 +311,5 @@ impl ScriptRpcInbox {
 }
 
 #[cfg(test)]
-#[path = "entity_tests.rs"]
+#[path = "../tests/rpc/entity/mod.rs"]
 mod tests;
