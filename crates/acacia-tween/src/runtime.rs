@@ -21,6 +21,8 @@ mod callbacks;
 mod events;
 use events::Notification;
 mod playback;
+pub(crate) mod preview;
+pub use preview::TweenPreview;
 pub(crate) mod schedule;
 mod target;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -106,6 +108,7 @@ pub(crate) fn play(
     clip: &TweenClip,
     bindings: &TweenBindings,
 ) -> Result<TweenHandle, TweenError> {
+    preview::collect_abandoned(world);
     crate::TweenPlugin::initialize(world, 4096)?;
     world
         .resource_scope::<TweenRuntime, _>(|world, runtime| {
@@ -121,6 +124,7 @@ pub(crate) fn play(
                 clip.settings().time_scale,
             ));
             let mut playback = Playback::compile(world, clip, bindings, lease, runtime.sequence)?;
+            preview::check_conflicts(world, &playback)?;
             let next_sequence = runtime
                 .sequence
                 .checked_add(1)
@@ -246,6 +250,7 @@ pub fn active_count(world: &World) -> u32 {
 }
 
 pub fn reset(world: &mut World) {
+    preview::restore_all(world);
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         runtime.session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         // Keep releases and terminal delivery, suppress user markers and pending

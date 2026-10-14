@@ -199,3 +199,30 @@ params = [
     { name = "time", type = "f32" },
     { name = "output", type = "*mut f32" },
 ]
+
+[[functions]]
+name = "acacia_tween_preview_begin"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "output", type = "*mut *mut u8" },
+]
+
+[[functions]]
+name = "acacia_tween_preview_seek"
+returns = "StatusCode"
+params = [
+    { name = "preview", type = "*const u8" },
+    { name = "time", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_tween_preview_restore"
+returns = "StatusCode"
+params = [{ name = "preview", type = "*const u8" }]
+
+[[functions]]
+name = "acacia_tween_preview_release"
+returns = "StatusCode"
+params = [{ name = "preview", type = "*mut u8" }]

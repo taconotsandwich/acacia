@@ -40,6 +40,7 @@ pub use id::TweenId;
 pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use registry::TweenRegistry;
 pub use repeat::TweenRepeat;
+pub use runtime::TweenPreview;
 pub use sequence::TweenSequence;
 pub use settings::{
     TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase,

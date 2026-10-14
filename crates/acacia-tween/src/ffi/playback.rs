@@ -28,11 +28,11 @@ pub struct TweenSnapshotFfi {
     pub outcome: u8,
 }
 
-fn boundary(operation: impl FnOnce() -> StatusCode) -> StatusCode {
+pub(super) fn boundary(operation: impl FnOnce() -> StatusCode) -> StatusCode {
     catch_unwind(AssertUnwindSafe(operation)).unwrap_or(StatusCode::InternalError)
 }
 
-fn status(error: TweenError) -> StatusCode {
+pub(super) fn status(error: TweenError) -> StatusCode {
     match error {
         TweenError::InvalidHandle => StatusCode::InvalidHandle,
         TweenError::CapacityExceeded => StatusCode::PoolFull,

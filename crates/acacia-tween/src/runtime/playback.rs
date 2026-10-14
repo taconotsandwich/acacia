@@ -54,6 +54,7 @@ pub(super) struct Playback {
     times: Vec<Option<NodeTime>>,
     capture_order: Vec<usize>,
     capture_cursor: usize,
+    ordered_writes: Vec<(usize, TweenValue, u32)>,
     pub elapsed: f64,
     pub started: bool,
     pub callback_position: f64,
@@ -72,12 +73,24 @@ impl Playback {
         lease: Arc<PlaybackLease>,
         sequence: u64,
     ) -> Result<Self, TweenError> {
+        Self::compile_mode(world, clip, bindings, lease, sequence, false)
+    }
+
+    pub(super) fn compile_mode(
+        world: &World,
+        clip: &TweenClip,
+        bindings: &TweenBindings,
+        lease: Arc<PlaybackLease>,
+        sequence: u64,
+        preview: bool,
+    ) -> Result<Self, TweenError> {
         let mut nodes = Vec::new();
         compile_node(
             world,
             clip,
             bindings,
             &mut nodes,
+            preview,
             CompilePlacement {
                 parent: None,
                 at: 0.0,
@@ -108,6 +121,7 @@ impl Playback {
             times: vec![None; count],
             capture_order,
             capture_cursor: 0,
+            ordered_writes: Vec::with_capacity(count),
             elapsed: 0.0,
             started: false,
             callback_position: 0.0,
@@ -273,7 +287,27 @@ impl Playback {
     }
 
     pub(super) fn write_at(&mut self, world: &mut World, elapsed: f64) -> Result<(), TweenOutcome> {
-        self.sample_values(elapsed, |_, target, value| target.write(world, value))
+        if !self.has_world_targets {
+            return self.sample_values(elapsed, |_, target, value| target.write(world, value));
+        }
+        let mut writes = core::mem::take(&mut self.ordered_writes);
+        writes.clear();
+        let result = self
+            .sample_values(elapsed, |index, target, value| {
+                writes.push((index, value, target.hierarchy_depth(world)?));
+                Ok(())
+            })
+            .and_then(|()| {
+                writes.sort_unstable_by_key(|&(index, _, depth)| (depth, index));
+                for &(index, value, _) in &writes {
+                    if let NodeContent::Leaf { target, .. } = &self.nodes[index].content {
+                        target.write(world, value)?;
+                    }
+                }
+                Ok(())
+            });
+        self.ordered_writes = writes;
+        result
     }
 
     pub(super) fn sample_values(
@@ -431,6 +465,7 @@ fn compile_node(
     clip: &TweenClip,
     bindings: &TweenBindings,
     nodes: &mut Vec<Node>,
+    preview: bool,
     placement: CompilePlacement,
 ) -> Result<usize, TweenError> {
     let CompilePlacement {
@@ -480,6 +515,7 @@ fn compile_node(
             }
         }
         ClipContent::Delay(_) => NodeContent::Delay,
+        ClipContent::Callback(_) if preview => NodeContent::Delay,
         ClipContent::Callback(callback) => NodeContent::Callback(bindings.callback(callback)?),
         ClipContent::Sequence { .. } => NodeContent::Sequence,
     };
@@ -508,6 +544,7 @@ fn compile_node(
                 &placement.clip,
                 bindings,
                 nodes,
+                preview,
                 CompilePlacement {
                     parent: Some(index),
                     at: placement.at,

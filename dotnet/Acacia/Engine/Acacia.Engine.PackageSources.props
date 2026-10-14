@@ -907,6 +907,7 @@
     <Compile Include="Tweening/TweenCallbackRegistry.cs" />
     <Compile Include="Tweening/TweenClip.cs" />
     <Compile Include="Tweening/TweenClipSerialization.cs" />
+    <Compile Include="Tweening/TweenPreview.cs" />
     <Compile Include="Tweening/TweenBindings.cs" />
     <Compile Include="Tweening/TweenClipBridge.cs" />
     <Compile Include="Tweening/TweenPlayback.cs" />

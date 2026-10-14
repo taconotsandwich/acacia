@@ -32,7 +32,7 @@ internal static class TweenClipBridge
         }
     }
 
-    internal static ArrayBufferWriter<byte> Encode(TweenClip clip, TweenBindings? bindings, List<ulong>? callbacks)
+    internal static ArrayBufferWriter<byte> Encode(TweenClip clip, TweenBindings? bindings, List<ulong>? callbacks, bool preview = false)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -41,7 +41,7 @@ internal static class TweenClipBridge
             writer.WriteNumber("version", 1);
             writer.WriteStartArray("nodes");
             int next = 0;
-            WriteNode(writer, clip, bindings, -1, 0, 0, ref next, callbacks);
+            WriteNode(writer, clip, bindings, -1, 0, 0, ref next, callbacks, preview);
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
@@ -50,14 +50,14 @@ internal static class TweenClipBridge
     }
 
     private static void WriteNode(Utf8JsonWriter writer, TweenClip clip, TweenBindings? bindings,
-        int parent, double at, int depth, ref int next, List<ulong>? callbacks)
+        int parent, double at, int depth, ref int next, List<ulong>? callbacks, bool preview)
     {
         if (depth > 64 || next >= 65_536) throw new ArgumentException("Tween composition exceeds its depth or node limit.");
         int index = next++;
         writer.WriteStartObject();
         writer.WriteNumber("parent", parent);
         writer.WriteNumber("at", at);
-        writer.WriteNumber("kind", (byte)clip.Kind);
+        writer.WriteNumber("kind", (byte)(preview && clip.Kind == TweenClip.ContentKind.Callback ? TweenClip.ContentKind.Delay : clip.Kind));
         writer.WriteNumber("duration", clip.Kind == TweenClip.ContentKind.Sequence ? 0 : clip.ContentDuration);
         if (clip.Kind == TweenClip.ContentKind.Sequence) writer.WriteNumber("join_at", clip.JoinAt);
         WriteSettings(writer, clip.Settings);
@@ -71,7 +71,7 @@ internal static class TweenClipBridge
             if (clip.From is { } from) WriteValue(writer, "from", from);
             clip.Effect?.Write(writer);
         }
-        if (clip.Kind == TweenClip.ContentKind.Callback)
+        if (!preview && clip.Kind == TweenClip.ContentKind.Callback)
         {
             if (bindings is null)
             {
@@ -88,7 +88,7 @@ internal static class TweenClipBridge
         }
         writer.WriteEndObject();
         foreach (var child in clip.Children)
-            WriteNode(writer, child.Clip, bindings, index, child.At, depth + 1, ref next, callbacks);
+            WriteNode(writer, child.Clip, bindings, index, child.At, depth + 1, ref next, callbacks, preview);
     }
 
     private static void WriteTarget(Utf8JsonWriter writer, TweenTargetBinding target, bool symbolic)

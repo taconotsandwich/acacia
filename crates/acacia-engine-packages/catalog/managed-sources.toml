@@ -1044,6 +1044,7 @@ files = [
   "Tweening/TweenCallbackRegistry.cs",
   "Tweening/TweenClip.cs",
   "Tweening/TweenClipSerialization.cs",
+  "Tweening/TweenPreview.cs",
     "Tweening/TweenBindings.cs",
     "Tweening/TweenClipBridge.cs",
     "Tweening/TweenPlayback.cs",

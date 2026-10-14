@@ -16,6 +16,7 @@ mod completion;
 mod control;
 mod curve;
 mod playback;
+mod preview;
 pub use binding::{acacia_tween_binding_register, acacia_tween_binding_resolve};
 pub use completion::acacia_tween_drain_completions;
 pub use control::{acacia_tween_active_count, acacia_tween_kill_all_for_entity};
@@ -28,11 +29,16 @@ pub use playback::{
     acacia_tween_clip_validate_definition, acacia_tween_dispatch, acacia_tween_lease_control,
     acacia_tween_lease_release, acacia_tween_lease_snapshot,
 };
+pub use preview::{
+    acacia_tween_preview_begin, acacia_tween_preview_release, acacia_tween_preview_restore,
+    acacia_tween_preview_seek,
+};
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "tween",
     exports: [
         acacia_tween_clip_validate_definition,
+        acacia_tween_preview_begin, acacia_tween_preview_seek, acacia_tween_preview_restore, acacia_tween_preview_release,
         acacia_tween_binding_register, acacia_tween_binding_resolve,
         acacia_tween_clip_play, acacia_tween_lease_release, acacia_tween_lease_snapshot,
         acacia_tween_lease_control, acacia_tween_advance, acacia_tween_dispatch,

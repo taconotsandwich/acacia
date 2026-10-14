@@ -79,6 +79,35 @@ impl ResolvedTarget {
         })
     }
 
+    pub(super) fn restoration_target(&self, world: &World) -> Result<Self, crate::TweenError> {
+        use crate::target::TransformProperty::*;
+        if let TargetBinding::Channels { mask, .. } = &self.binding {
+            if self.is_world() || mask.count_ones() > 1 {
+                return self
+                    .source
+                    .as_ref()
+                    .expect("resolved source")
+                    .restoration_target(world);
+            }
+        }
+        let binding = match self.binding {
+            TargetBinding::Transform { entity, property } => TargetBinding::Transform {
+                entity,
+                property: match property {
+                    WorldPosition2D => LocalPosition2D,
+                    WorldPosition3D => LocalPosition3D,
+                    WorldRotation2D => LocalRotation2D,
+                    WorldRotation3D => LocalRotation3D,
+                    WorldScale2D => LocalScale2D,
+                    WorldScale3D => LocalScale3D,
+                    local => local,
+                },
+            },
+            _ => self.binding.clone(),
+        };
+        Self::new(world, binding, self.kind)
+    }
+
     pub(super) fn is_world(&self) -> bool {
         self.source.as_ref().is_some_and(|source| source.is_world())
             || matches!(self.binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
