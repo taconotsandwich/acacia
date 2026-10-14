@@ -6,6 +6,9 @@ use acacia_core::Asset;
 use acacia_loader::{AssetLoader, HandleState, LoadContext, TomlCatalog};
 use glam::{Mat4, Quat, Vec3};
 
+#[path = "clip_source_residency.rs"]
+mod residency;
+
 fn baked() -> crate::clip::streaming::SegmentedClip {
     AnimationClip3D::new(AssetId::NIL, 2.0, 30.0)
         .segmented(AssetId::new(), "", 1.0)

@@ -79,10 +79,12 @@ fn restored_checkpoint_pins_future_segments_and_replays_across_the_boundary() {
     load_segments(&mut app, &baked);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    let cloned = saved.clone();
     let bytes = saved.to_bytes().unwrap();
     let mut decoded = AnimationSnapshot::from_bytes(&bytes).unwrap();
     decoded.restore(&mut app.world).unwrap();
     drop(saved);
+    drop(cloned);
     {
         let server = app.world.resource::<AssetServer>();
         server.update_eviction_pool();
@@ -206,4 +208,34 @@ fn motion_matching_checkpoint_still_requires_its_pose_segments() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("must be loaded"), "{error}");
+}
+
+#[test]
+fn dropping_checkpoint_releases_segment_residency_after_player_despawn() {
+    use acacia_loader::{AssetMemoryConfig, Bytes, BytesLoader};
+    let (mut app, entity, baked) = segmented_scene();
+    load_segments(&mut app, &baked);
+    tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    app.world.despawn(entity);
+    // Advance both caches so the dead player's requests cannot mask a pin leak.
+    tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    let server = app.world.resource_mut::<AssetServer>();
+    server.register_loader(BytesLoader);
+    let pressure = server.load_from_bytes::<Bytes>(AssetId::new(), &vec![0; 2 * 1024 * 1024]);
+    let config = AssetMemoryConfig {
+        budget_mb: 1,
+        unreferenced_pool_mb: 0,
+    };
+    assert!(server.enforce_memory_budget(&config).is_some());
+    for segment in &baked.segments {
+        assert!(server.get_handle::<ClipSegment>(segment.id).is_some());
+    }
+    drop(saved);
+    drop(pressure);
+    assert!(server.enforce_memory_budget(&config).is_none());
+    for segment in &baked.segments {
+        assert!(server.get_handle::<ClipSegment>(segment.id).is_none());
+    }
+    assert_eq!(server.resident_memory().total_bytes(), 0);
 }

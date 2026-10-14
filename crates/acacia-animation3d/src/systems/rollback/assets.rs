@@ -16,7 +16,31 @@ use std::collections::BTreeMap;
 pub(super) struct SnapshotAssets {
     revisions: BTreeMap<uuid::Uuid, Revision>,
     #[serde(skip)]
-    pins: Vec<UntypedHandle>,
+    pins: Vec<SnapshotPin>,
+}
+
+// UntypedHandle is a registry reference, not a counted owner. A checkpoint
+// must hold one logical reference per dependency until its own final drop.
+#[derive(Debug)]
+struct SnapshotPin(UntypedHandle);
+
+impl SnapshotPin {
+    fn new(handle: UntypedHandle) -> Self {
+        handle.add_ref();
+        Self(handle)
+    }
+}
+
+impl Clone for SnapshotPin {
+    fn clone(&self) -> Self {
+        Self::new(self.0.clone())
+    }
+}
+
+impl Drop for SnapshotPin {
+    fn drop(&mut self) {
+        self.0.remove_ref();
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,7 +174,8 @@ impl SnapshotAssets {
                     content: crate::state_codec::identity(&*value)?,
                 },
             );
-            self.pins.push(UntypedHandle::from_typed(&handle));
+            self.pins
+                .push(SnapshotPin::new(UntypedHandle::from_typed(&handle)));
         }
         Ok(value)
     }
