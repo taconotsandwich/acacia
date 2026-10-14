@@ -146,6 +146,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_kill_all_for_entity,
         acacia_tween_pause,
         acacia_tween_resume,
+        acacia_tween_reset,
         acacia_tween_set_delay,
         acacia_tween_set_ease,
         acacia_tween_set_from,
@@ -159,6 +160,9 @@ acacia_scripting_core::domain_ffi_exports! {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
+    if capacity == 0 {
+        return StatusCode::InvalidArgument;
+    }
     let result = with_world_mut(|world| {
         if world.get_resource::<TweenPool>().is_none() {
             world.insert_resource(TweenPool::new(capacity));
@@ -167,7 +171,7 @@ pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
             world.insert_resource(TweenRegistry::default());
         }
         if world.get_resource::<CompletionTable>().is_none() {
-            world.insert_resource(CompletionTable::new(capacity / 4));
+            world.insert_resource(CompletionTable::new((capacity / 4).max(1)));
         }
         if world.get_resource::<CompletionQueueFfi>().is_none() {
             world.insert_resource(CompletionQueueFfi::default());
@@ -175,6 +179,17 @@ pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
         StatusCode::Ok
     });
     result.unwrap_or(StatusCode::InternalError)
+}
+
+/// End the current tween session while retaining pool capacity and generations.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tween_reset() -> StatusCode {
+    with_world_mut(|world| {
+        crate::TweenPlugin::reset(world);
+        StatusCode::Ok
+    })
+    .unwrap_or(StatusCode::InternalError)
 }
 
 #[inline]

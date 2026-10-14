@@ -32,6 +32,7 @@ use glam::Vec3;
 
 mod create;
 mod lifecycle;
+mod session;
 
 const EPS: f32 = 1e-4;
 

@@ -28,6 +28,23 @@ pub struct TweenTerminated {
 
 impl Event for TweenTerminated {}
 
+pub(crate) fn reset(world: &mut World) {
+    if let Some(mut pool) = world.remove_resource::<TweenPool>() {
+        let ids: Vec<_> = pool.iter_live_mut().map(|(id, _)| id).collect();
+        for id in ids {
+            retire(world, &mut pool, id, TweenOutcome::SessionReset);
+        }
+        world.insert_resource(pool);
+    }
+    // Pending completions belong to the ending session, including ones that
+    // retired before reset. Keep their release records for the managed owner.
+    if let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() {
+        for record in &mut queue.pending {
+            record.invoke = 0;
+        }
+    }
+}
+
 pub(crate) fn invalid_target_outcome(world: &World, entity: Entity) -> TweenOutcome {
     if world.is_alive(entity) {
         TweenOutcome::BindingInvalidated

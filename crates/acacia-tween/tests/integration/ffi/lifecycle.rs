@@ -1,7 +1,7 @@
 use super::*;
 use acacia_tween::pool::{TweenId, TweenState};
 
-fn create(world: &mut World, callback: u64) -> (Entity, TweenId) {
+pub(super) fn create(world: &mut World, callback: u64) -> (Entity, TweenId) {
     let entity = spawn_with_transform(world);
     let (mut index, mut generation) = (u32::MAX, u32::MAX);
     assert_eq!(

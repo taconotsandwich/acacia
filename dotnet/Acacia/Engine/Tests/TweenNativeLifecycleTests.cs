@@ -11,6 +11,51 @@ public sealed class TweenNativeLifecycleTests
         "acacia_tween_drain_completions", "acacia_test_world_install");
 
     [Fact]
+    public void InitializingTwicePreservesActiveCallbacks()
+    {
+        if (!Available) return;
+        WithWorld(() =>
+        {
+            TweenPlugin.Initialize(4);
+            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            int invoked = 0;
+            var handle = Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++);
+            TweenPlugin.Initialize(4);
+            Assert.True(handle.IsActive());
+            handle.Complete();
+            TweenPlugin.DrainCompletions();
+            Assert.Equal(1, invoked);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        });
+    }
+
+    [Fact]
+    public void ResetReleasesPendingAndActiveCallbacksAndKeepsOldHandlesStale()
+    {
+        if (!Available) return;
+        WithWorld(() =>
+        {
+            TweenPlugin.Initialize(8);
+            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            int invoked = 0;
+            Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++).Complete();
+            var active = Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++);
+            TweenPlugin.Reset();
+            Assert.Equal(0, invoked);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+            Assert.Equal(0u, Tween.ActiveCount);
+            var fresh = Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++);
+            Assert.False(active.IsActive());
+            active.Kill();
+            Assert.True(fresh.IsActive());
+            fresh.Complete();
+            TweenPlugin.DrainCompletions();
+            Assert.Equal(1, invoked);
+            TweenPlugin.Reset();
+        });
+    }
+
+    [Fact]
     public void RepeatedKillReclaimsBothCallbackOwners()
     {
         if (!Available) return;

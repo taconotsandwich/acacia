@@ -37876,6 +37876,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    /// <summary>Terminate all playbacks with SessionReset and convert pending callbacks to release notifications. Preserve capacity and handle generations.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_reset")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_reset_native();
+
+    internal static StatusCode acacia_tween_reset()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_reset_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_reset_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_reset", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     /// <summary>Create a position tween from the entity's current LocalTransform3D.position to (to_x, to_y, to_z).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

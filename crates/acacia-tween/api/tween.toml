@@ -39,6 +39,12 @@ params = [
 doc = "Initialize the tween pool, registry, completion table, and FFI queue resources. Idempotent."
 
 [[functions]]
+name = "acacia_tween_reset"
+returns = "StatusCode"
+params = []
+doc = "Terminate all playbacks with SessionReset and convert pending callbacks to release notifications. Preserve capacity and handle generations."
+
+[[functions]]
 name = "acacia_tween_create_position"
 returns = "StatusCode"
 params = [

@@ -3253,6 +3253,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_pause();
         #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_reset();
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_resume();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_delay();
@@ -6662,6 +6664,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tween_kill_all_for_entity as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_pause as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_reset as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_resume as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

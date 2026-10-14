@@ -27,7 +27,28 @@ public static class TweenPlugin
             throw new InvalidOperationException(
                 NativeErrors.Describe("TweenPlugin.Initialize failed", status));
 
-        TweenCallbackRegistry.ResetForPlayExit();
+    }
+
+    /// <summary>
+    /// End the current session, releasing callbacks without invoking completion
+    /// handlers. Capacity is retained and handles from the old session stay stale.
+    /// </summary>
+    public static void Reset()
+    {
+        StatusCode status = NativeMethods.acacia_tween_reset();
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("TweenPlugin.Reset failed", status));
+
+        try
+        {
+            DrainCompletions();
+            TweenSequenceRunner.ResetForPlayExit();
+        }
+        finally
+        {
+            TweenCallbackRegistry.ResetForPlayExit();
+            TweenBindingCache.ResetForPlayExit();
+        }
     }
 
     /// <summary>

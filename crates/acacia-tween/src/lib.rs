@@ -31,6 +31,14 @@ impl Default for TweenPlugin {
     }
 }
 
+impl TweenPlugin {
+    /// Terminate this world's playbacks and release queued callback ownership.
+    /// Pool generations and capacities survive so old handles remain stale.
+    pub fn reset(world: &mut acacia_ecs::world::World) {
+        lifecycle::reset(world);
+    }
+}
+
 impl Plugin for TweenPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_event::<completion::TweenCompleted>();
@@ -49,7 +57,7 @@ impl Plugin for TweenPlugin {
             .get_resource::<completion::CompletionTable>()
             .is_none()
         {
-            app.add_resource(completion::CompletionTable::new(self.capacity / 4));
+            app.add_resource(completion::CompletionTable::new((self.capacity / 4).max(1)));
         }
         if app
             .world

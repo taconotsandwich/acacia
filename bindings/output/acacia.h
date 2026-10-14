@@ -4336,6 +4336,7 @@ acacia_status_code acacia_entity_get_global_position_2d_batch(const acacia_entit
 acacia_status_code acacia_entity_get_global_rotation_2d(acacia_entity entity, float* out);
 acacia_status_code acacia_entity_get_global_rotation_2d_batch(const acacia_entity* entities, float* out, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_tween_init(uint32_t capacity);
+acacia_status_code acacia_tween_reset(void);
 acacia_status_code acacia_tween_create_position(acacia_entity entity, float to_x, float to_y, float to_z, float duration, uint32_t* out_index, uint32_t* out_generation);
 acacia_status_code acacia_tween_create_rotation(acacia_entity entity, float to_x, float to_y, float to_z, float to_w, float duration, uint32_t* out_index, uint32_t* out_generation);
 acacia_status_code acacia_tween_create_scale(acacia_entity entity, float to_x, float to_y, float to_z, float duration, uint32_t* out_index, uint32_t* out_generation);
