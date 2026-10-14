@@ -199,14 +199,13 @@ impl Vocoder {
 }
 
 fn wrap(phase: f64) -> f64 {
-    // Subtracting a rounded multiple can land just outside [-PI, PI] at
-    // Nyquist after a large synthesis hop, making our own snapshots invalid.
-    let phase = phase % TAU;
-    if phase > std::f64::consts::PI {
-        phase - TAU
-    } else if phase < -std::f64::consts::PI {
-        phase + TAU
-    } else {
-        phase
-    }
+    // Prepared hops and supported rates bound the argument to a few thousand
+    // radians. Rounded reduction avoids the measured fmod hot path; clamping
+    // only corrects boundary roundoff so snapshots always satisfy [-PI, PI].
+    let phase = phase - TAU * (phase / TAU).round();
+    phase.clamp(-std::f64::consts::PI, std::f64::consts::PI)
 }
+
+#[cfg(test)]
+#[path = "../tests/time_pitch_vocoder.rs"]
+mod tests;
