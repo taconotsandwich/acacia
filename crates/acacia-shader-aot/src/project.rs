@@ -160,12 +160,11 @@ pub fn compose_particle_sim_variant(defines: &BTreeSet<String>) -> Result<Compos
         .map_err(|error| error.to_string())
 }
 
-/// Compose the exact build-time shader variant derived from a particle effect's
-/// modifiers.
+/// Compose the exact build-time shader variant derived from a particle effect.
 pub fn compose_particle_effect_variant(
     effect: &acacia_vfx::ParticleEffect,
 ) -> Result<ComposedVariant, String> {
-    let key = acacia_vfx::ParticleVariantKey::from_modifiers(&effect.modifiers);
+    let key = acacia_vfx::ParticleVariantKey::from_effect(effect);
     compose_particle_sim_variant(key.defines())
 }
 

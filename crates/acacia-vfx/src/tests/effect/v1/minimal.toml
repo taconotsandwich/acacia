@@ -1,0 +1,5 @@
+spawn_rate = 10.0
+speed_range = [1.0, 1.0]
+lifetime_range = [1.0, 2.0]
+max_particles = 32
+sorting = "PerEmitter"

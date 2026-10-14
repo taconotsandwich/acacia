@@ -189,14 +189,10 @@ fn vfx_camera_mask_2d(world: &World) -> u32 {
 
 /// The squared camera distance an emitter sorts by against other emitters, or
 /// `None` when its effect sorts nothing.
-fn emitter_sort_depth(
-    sorting: crate::effect::SortMode,
-    emitter_pos: Vec3,
-    camera_pos: Vec3,
-) -> Option<f32> {
+fn emitter_sort_depth(sorting: SortMode, emitter_pos: Vec3, camera_pos: Vec3) -> Option<f32> {
     match sorting {
-        crate::effect::SortMode::None => None,
-        crate::effect::SortMode::PerEmitter | crate::effect::SortMode::PerParticle => {
+        SortMode::None => None,
+        SortMode::ByDistance | SortMode::OldestFirst | SortMode::YoungestFirst => {
             Some(emitter_pos.distance_squared(camera_pos))
         }
     }
@@ -300,15 +296,14 @@ fn default_effect() -> Arc<ParticleEffect> {
     Arc::clone(DEFAULT.get_or_init(|| Arc::new(ParticleEffect::default())))
 }
 
-/// The particle texture an effect authored, `None` when it authored none. A nil
-/// id counts as none: the authoring field is an `Option<AssetId>`, but a nil id
-/// survives a hand-edited or partially-migrated asset and must not be chased
-/// through the asset server.
+/// The particle texture an effect authored, `None` when it authored none (a
+/// nil reference).
 ///
 /// The pure counterpart of [`sheet_grid`] — both read a render input straight
 /// off a resolved effect, so both are testable without an asset server.
 fn effect_texture(effect: &ParticleEffect) -> Option<AssetId> {
-    effect.texture.filter(|texture| *texture != AssetId::NIL)
+    let texture = effect.render.texture;
+    (!texture.is_nil()).then(|| texture.id())
 }
 
 /// The particle texture an effect *reference* authored, resolved through the
@@ -347,7 +342,10 @@ fn resolve_effect_2d(world: &World, emitter: &ParticleSystem2D) -> Arc<ParticleE
 /// `TextureSheetAnimation` modifier, if any.
 fn sheet_grid(effect: &ParticleEffect) -> Option<(u32, u32)> {
     effect.modifiers.iter().find_map(|m| match m {
-        crate::effect::ModifierDesc::TextureSheetAnimation { grid, .. } => Some((grid.x, grid.y)),
+        ModifierDesc::TextureSheetAnimation(sheet) => {
+            let grid = sheet.grid.max(glam::UVec2::ONE);
+            Some((grid.x, grid.y))
+        }
         _ => None,
     })
 }
@@ -355,12 +353,13 @@ fn sheet_grid(effect: &ParticleEffect) -> Option<(u32, u32)> {
 /// The mesh an effect authored for [`RenderMode::Mesh`], `None` when it
 /// authored none. A nil id counts as none, exactly like [`effect_texture`].
 ///
-/// Always `None` without the 3D feature: the authored field is typed
-/// `AssetRef<Mesh>` and `Mesh` only exists when `acacia-mesh` is in the build.
+/// Always `None` without the 3D feature: `Mesh` only exists when
+/// `acacia-mesh` is in the build.
 fn effect_mesh(effect: &ParticleEffect) -> Option<AssetId> {
     #[cfg(feature = "particles3d")]
     {
-        (!effect.mesh.is_nil()).then(|| effect.mesh.id())
+        let mesh = effect.render.mesh;
+        (!mesh.is_nil()).then(|| mesh.id())
     }
     #[cfg(not(feature = "particles3d"))]
     {
@@ -396,8 +395,8 @@ fn draw_for_effect(
     effect_id: AssetId,
     warned: &mut HashSet<AssetId>,
 ) -> EmitterDraw {
-    let draw = emitter_draw_for_mode(effect.render_mode, effect_mesh(effect));
-    if effect.render_mode == RenderMode::Mesh
+    let draw = emitter_draw_for_mode(effect.render.mode, effect_mesh(effect));
+    if effect.render.mode == RenderMode::Mesh
         && draw == EmitterDraw::Billboard
         && warned.insert(effect_id)
     {
@@ -485,7 +484,7 @@ fn max_active_stretch_3d(world: &World) -> f32 {
                 continue;
             }
             let effect = resolve_effect(world, &emitter);
-            stretch = stretch.max(stretch_for_mode(effect.render_mode));
+            stretch = stretch.max(stretch_for_mode(effect.render.mode));
         }
     }
     stretch
@@ -514,14 +513,14 @@ fn max_active_stretch_2d(world: &World) -> f32 {
                 continue;
             }
             let effect = resolve_effect_2d(world, &emitter);
-            stretch = stretch.max(stretch_for_mode(effect.render_mode));
+            stretch = stretch.max(stretch_for_mode(effect.render.mode));
         }
     }
     stretch
 }
 
 /// Back-to-front sort of an instance list by squared distance to the camera
-/// (farthest first), for correct alpha blending. Used for `PerParticle`.
+/// (farthest first), for correct alpha blending. Used for `ByDistance`.
 ///
 /// Ordering uses [`f32::total_cmp`], a *total* order over all `f32` values
 /// (including NaN and signed zeros), so the comparator is always well-defined.

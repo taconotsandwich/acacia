@@ -82,6 +82,7 @@ fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world.register_event::<ParticleCollisionEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
     world.insert_resource(crate::shape::MeshSampleDataCache::new());
+    world.insert_resource(CompiledEffectCache::default());
     world.insert_resource(time_with_delta(DT));
     world
 }
@@ -295,18 +296,30 @@ fn no_camera_view_is_full_lod_and_visible() {
 #[test]
 #[cfg(feature = "particles3d")]
 fn bounding_radius_is_the_distance_to_the_farthest_particle() {
-    let mut particles = ParticleBuffer::<Vec3>::with_capacity(4);
-    particles.push(Vec3::new(3.0, 4.0, 0.0), Vec3::ZERO, 1.0);
-    particles.push(Vec3::new(1.0, 0.0, 0.0), Vec3::ZERO, 1.0);
-    assert_eq!(emitter_bounding_radius(&particles, Vec3::ZERO), 5.0);
+    let mut core = EmitterCore::<Vec3> {
+        particles: ParticleBuffer::with_capacity(4),
+        ..Default::default()
+    };
+    core.particles
+        .push(Vec3::new(3.0, 4.0, 0.0), Vec3::ZERO, 1.0);
+    core.particles
+        .push(Vec3::new(1.0, 0.0, 0.0), Vec3::ZERO, 1.0);
+    assert_eq!(emitter_bounding_radius(&core, Vec3::ZERO), 5.0);
     // Measured from the emitter, not the origin.
     assert_eq!(
-        emitter_bounding_radius(&particles, Vec3::new(-3.0, -4.0, 0.0)),
+        emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)),
         10.0
+    );
+    // Local-space particles are measured from the emitter they are stored
+    // relative to, wherever it is.
+    core.local = true;
+    assert_eq!(
+        emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)),
+        5.0
     );
     // An emitter that has not spawned yet is a point.
     assert_eq!(
-        emitter_bounding_radius(&ParticleBuffer::<Vec3>::default(), Vec3::ZERO),
+        emitter_bounding_radius(&EmitterCore::<Vec3>::default(), Vec3::ZERO),
         0.0
     );
 }
@@ -328,6 +341,7 @@ fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSi
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
+    world.insert_resource(CompiledEffectCache::default());
     world.insert_resource(time_with_delta(DT));
     world.insert_resource(PixelsPerUnit(1.0));
     if let Some(screen) = screen {

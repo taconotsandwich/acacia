@@ -1,5 +1,13 @@
 use super::*;
 
+use crate::effect::ParticleEffect;
+use crate::value::ParticleValue;
+
+/// Why the GPU path would hand `effect` to the CPU.
+fn reason(effect: &ParticleEffect) -> Option<CpuOnlyReason> {
+    cpu_only_reason(&CompiledEffect::compile(effect))
+}
+
 #[test]
 fn gpu_feature_ids_and_slots() {
     let f = VfxGpuRenderFeature::new();
@@ -77,22 +85,21 @@ fn cpu_only_reason_names_each_capability_the_gpu_path_lacks() {
     // A billboard effect with no sub-emitters and no collisions stays on
     // the GPU.
     let plain = ParticleEffect::default();
-    assert_eq!(cpu_only_reason(&plain), None);
+    assert_eq!(reason(&plain), None);
 
     let children = ParticleEffect {
-        sub_emitters: vec![SubEmitterDesc {
-            event: SubEmitterEventDesc::Death,
-            ..Default::default()
-        }],
+        sub_emitters: vec![SubEmitterDesc::new(
+            SubEmitterEventDesc::Death,
+            Default::default(),
+            1,
+        )],
         ..Default::default()
     };
-    assert_eq!(cpu_only_reason(&children), Some(CpuOnlyReason::SubEmitters));
+    assert_eq!(reason(&children), Some(CpuOnlyReason::SubEmitters));
 
-    let ribbon = ParticleEffect {
-        render_mode: RenderMode::Trail,
-        ..Default::default()
-    };
-    assert_eq!(cpu_only_reason(&ribbon), Some(CpuOnlyReason::RenderMode));
+    let mut ribbon = ParticleEffect::default();
+    ribbon.render.mode = RenderMode::Trail;
+    assert_eq!(reason(&ribbon), Some(CpuOnlyReason::RenderMode));
 }
 
 #[test]
@@ -102,23 +109,19 @@ fn collision_effects_are_handed_to_the_cpu_backend() {
     // its particles must therefore take the same lossless CPU handover the
     // other GPU-unsupported capabilities take, rather than silently
     // simulating without either.
-    let events = ParticleEffect {
-        events: crate::events::EventConfig {
-            collision: true,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    assert_eq!(cpu_only_reason(&events), Some(CpuOnlyReason::Collision));
+    let mut events = ParticleEffect::default();
+    events.collision.mode = CollisionMode::World;
+    events.events.collision = true;
+    assert_eq!(reason(&events), Some(CpuOnlyReason::Collision));
 
-    let response = ParticleEffect {
-        collision: crate::events::CollisionConfig {
-            response: true,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    assert_eq!(cpu_only_reason(&response), Some(CpuOnlyReason::Collision));
+    let mut response = ParticleEffect::default();
+    response.collision.mode = CollisionMode::World;
+    response.collision.response = true;
+    assert_eq!(reason(&response), Some(CpuOnlyReason::Collision));
+
+    // Without world collision there is nothing to query.
+    response.collision.mode = CollisionMode::None;
+    assert_eq!(reason(&response), None);
 }
 
 #[test]
@@ -152,13 +155,9 @@ fn fallback_emitter_is_not_spawn_stepped_so_emits_survive() {
     emitter.backend = ParticleBackend::Gpu;
     emitter.max_particles = 64;
     emitter.emit(11); // scripted pending queued this frame
-    let effect = ParticleEffect {
-        spawn_rate: 0.0,
-        speed_range: (1.0, 1.0),
-        lifetime_range: (1000.0, 1000.0),
-        max_particles: 64,
-        ..Default::default()
-    };
+    let mut effect = crate::test_support::rate_effect(0.0, 1000.0);
+    effect.initial.speed = ParticleValue::constant(1.0);
+    effect.lifecycle.max_particles = 64;
     let requested_max = emitter.effective_capacity(&effect);
 
     // Admission pass: a tiny GPU budget decides FallBackToCpu, so the prepare
@@ -177,7 +176,7 @@ fn fallback_emitter_is_not_spawn_stepped_so_emits_survive() {
     // none were dropped in the handoff.
     assert!(emitter.route_to_cpu());
     assert_eq!(emitter.backend, ParticleBackend::Gpu);
-    emitter.simulate_step(&effect, 0.016, Vec3::ZERO, |v| v);
+    emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(
         emitter.particle_count(),
         11,

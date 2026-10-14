@@ -33,13 +33,15 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use crate::effect::{
-    EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
+use crate::compiled::{
+    CompiledColor, CompiledEffect, CompiledEffectCache, CompiledOp, CompiledValue, Op,
 };
+use crate::effect::{RenderMode, SortMode};
 use crate::emitter::{EmitterState, ParticleBackend, ParticleSystem3D};
+use crate::events::CollisionMode;
 use crate::gpu::variant::WORKGROUP_SIZE;
 use crate::gpu::{
-    dispatch_size, GpuParticleState, OverLifetimeLuts, ParticleVariantKey, SimParams,
+    dispatch_size, GpuFrame, GpuParticleState, OverLifetimeLuts, ParticleVariantKey, SimParams,
 };
 use crate::render::{
     billboard_color_format, quad_vertex_buffer_layout, resolve_effect_texture,
@@ -48,6 +50,7 @@ use crate::render::{
 };
 use crate::shape::MeshSampleData;
 use crate::simulate::{emitter_lod_inputs_3d, CameraView3D};
+use crate::space::EmitterTransform;
 use acacia_app::App;
 use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
@@ -57,8 +60,8 @@ use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use acacia_render3d::Camera3D;
+use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use glam::{Quat, Vec3};
 
 include!("render_gpu/pipelines.rs");

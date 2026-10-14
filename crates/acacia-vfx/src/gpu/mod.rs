@@ -40,6 +40,9 @@ use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError};
 use bytemuck::{Pod, Zeroable};
 
+use crate::compiled::{CompiledEffect, CompiledValue, EvalContext, Op, ShapeForm};
+use crate::random::ParticleRandom;
+
 pub use budget::{
     decide_admission, emitter_byte_size, max_particles_for_budget, AdmissionDecision, BudgetState,
 };

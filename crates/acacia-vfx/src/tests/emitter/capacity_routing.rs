@@ -1,12 +1,9 @@
 use super::*;
 
 fn effect_with_cap(max_particles: u32) -> ParticleEffect {
-    ParticleEffect {
-        spawn_rate: 0.0,
-        lifetime_range: (100.0, 100.0),
-        max_particles,
-        ..Default::default()
-    }
+    let mut effect = crate::test_support::rate_effect(0.0, 100.0);
+    effect.lifecycle.max_particles = max_particles;
+    effect
 }
 
 #[test]
@@ -33,7 +30,7 @@ fn cpu_simulation_caps_a_zero_cap_emitter_at_the_effects_cap() {
     let effect = effect_with_cap(5);
     let mut emitter = ParticleSystem3D::default();
     emitter.emit(20);
-    emitter.simulate_step(&effect, 0.016, Vec3::ZERO, |v| v);
+    emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 5);
     assert_eq!(emitter.particles().capacity(), 5);
 }
@@ -63,16 +60,22 @@ fn routing_to_the_cpu_keeps_the_authored_backend() {
 
     assert!(emitter.route_to_cpu(), "first route reports the change");
     assert!(!emitter.route_to_cpu(), "later routes are silent");
-    assert_eq!(emitter.backend, ParticleBackend::Gpu, "authored field untouched");
+    assert_eq!(
+        emitter.backend,
+        ParticleBackend::Gpu,
+        "authored field untouched"
+    );
     assert_eq!(emitter.effective_backend(), ParticleBackend::Cpu);
 
     // The CPU simulate path now runs it.
     emitter.emit(3);
-    emitter.simulate_step(&effect_with_cap(16), 0.016, Vec3::ZERO, |v| v);
+    emitter.simulate_step(&effect_with_cap(16), 0.016, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 3);
     // And the GPU spawn step no longer does.
+    let compiled = CompiledEffect::compile(&effect_with_cap(16));
+    let transform = EmitterTransform::new(Vec3::ZERO, Quat::IDENTITY);
     assert!(emitter
-        .gpu_spawn_step(&effect_with_cap(16), 0.016, Vec3::ZERO, None, true, None)
+        .gpu_spawn_step(&compiled, 0.016, transform, None, true, None)
         .is_none());
 }
 

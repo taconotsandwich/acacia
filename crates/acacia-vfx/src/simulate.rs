@@ -1,32 +1,16 @@
 //! The CPU particle simulation step and its ECS systems.
 //!
-//! [`simulate_emitter`] is the dimension-generic core: for one `Playing`,
-//! CPU-backed emitter it sizes the buffer, advances time, spawns, ages, runs
-//! modifiers, integrates motion, and kills expired particles — in the canonical
-//! order taken from the GPU `cs_main` compute kernel (particle spec §10):
+//! [`simulate_emitter`] advances one emitter: its lifecycle timeline plans
+//! the step's spawns, new particles are born, every particle ages, the
+//! effect's ops run in authored order, motion integrates (with swept world
+//! collision when the effect asks for it), trails record, and particles
+//! whose `age >= lifetime` retire.
 //!
-//! ```text
-//! age += dt;
-//! <modifiers in author order>
-//! pos += vel * dt;
-//! ```
-//!
-//! with spawn happening before the age/modifier/integrate pass (so new
-//! particles start at `age = 0`) and kill happening after it.
-//!
-//! Two thin ECS systems — [`particle_simulate_3d`] and [`particle_simulate_2d`]
+//! Two thin ECS systems — `particle_simulate_3d` and `particle_simulate_2d`
 //! — resolve each emitter's [`ParticleEffect`] through the [`AssetServer`],
-//! read its world transform, and forward to the per-emitter `simulate_step`
-//! method (which owns the private runtime fields). 3D and 2D emitters live in
-//! disjoint archetypes, so the two systems never alias.
-//!
-//! ## On `Assets<ParticleEffect>`
-//!
-//! The engine has no generic `Assets<T>` resource; runtime asset data is reached
-//! through [`AssetServer`] + [`Handle<T>`]. These systems therefore take
-//! `Res<AssetServer>`, look up the emitter's effect id via `get_handle` /
-//! `load`, and read the loaded [`ParticleEffect`] from the handle. Emitters
-//! whose effect is not yet loaded are skipped this frame.
+//! fetch its compiled form from the `CompiledEffectCache`, read its world
+//! transform, and step it. 3D and 2D emitters live in disjoint archetypes, so
+//! the two systems never alias.
 
 use std::sync::Arc;
 
@@ -54,36 +38,33 @@ use acacia_render2d::{
 };
 #[cfg(feature = "particles3d")]
 use acacia_render3d::{Camera3D, Frustum};
+#[cfg(feature = "particles2d")]
 use glam::Vec2;
-// The 2D provider implements the dimension-neutral CollisionProvider trait, so
-// it names Vec3 in its own signature without particles3d being enabled.
-#[cfg(any(
-    feature = "particles3d",
-    all(feature = "particles2d", feature = "physics-2d")
-))]
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 
 use crate::budget::{should_simulate_while_culled, VfxBudget};
-use crate::buffer::{ParticleBuffer, ParticleVec};
-use crate::curve::Lerp;
-use crate::effect::{ParticleEffect, RenderMode};
+use crate::buffer::{ParticleBuffer, ParticleInit, MAX_PARTICLE_CAPACITY};
+use crate::compiled::{sheet_frame, CompiledEffect, CompiledEffectCache, EvalContext, Op};
+use crate::effect::ParticleEffect;
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleBackend;
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleSystem2D;
 #[cfg(feature = "particles3d")]
 use crate::emitter::ParticleSystem3D;
-use crate::emitter::{EmitterState, ParticleBackend};
+use crate::emitter::{EmitterCore, PlanInputs, RunState, StepScratch};
 use crate::events::{
     CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,
 };
-use crate::kill::{kill_expired, kill_expired_with_events};
 use crate::lod::lod_spawn_scale;
-use crate::modifier::{Modifier, ModifierContext};
-use crate::rng::Rng;
-use crate::spawn::{spawn_bursts, spawn_pending, spawn_rate, SpawnParams, SpawnTransform};
+use crate::random::{channel, fold_seed, particle_seed, ParticleRandom};
+use crate::space::{EmitterTransform, SimFrame, SimVec, SurfaceSamples};
 use crate::sub_emitter::TriggerPoint;
 
 include!("simulate/collision.rs");
 include!("simulate/core.rs");
+include!("simulate/execute.rs");
+include!("simulate/providers.rs");
 include!("simulate/culling.rs");
 include!("simulate/systems.rs");
 #[cfg(test)]

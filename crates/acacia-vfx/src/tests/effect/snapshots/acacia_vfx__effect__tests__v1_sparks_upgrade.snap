@@ -1,0 +1,216 @@
+---
+source: crates/acacia-vfx/src/tests/effect/mod.rs
+expression: "migration_report(include_str!(\"v1/sparks.toml\"))"
+---
+warning: ignored unknown key `glow`
+warning: `soft_distance` was never drawn and has been dropped
+warning: VelocityOverLifetime now offsets motion each frame instead of adding into the velocity
+warning: InheritVelocity { mode = "Current" } now offsets motion each frame instead of adding into the velocity
+
+{
+  "schema": 2,
+  "lifecycle": {
+    "looping": true,
+    "start_delay": 0.0,
+    "prewarm": false,
+    "simulation_space": "World",
+    "max_particles": 256
+  },
+  "emission": {
+    "rate_over_time": 40.0,
+    "rate_over_distance": 0.0,
+    "bursts": [
+      {
+        "time": 0.0,
+        "count": 30.0,
+        "cycles": 3,
+        "interval": 0.5,
+        "probability": 1.0
+      },
+      {
+        "time": 1.0,
+        "count": 5.0,
+        "cycles": 1,
+        "interval": 0.0,
+        "probability": 1.0
+      }
+    ]
+  },
+  "shape": {
+    "type": "Cone",
+    "angle": 0.4,
+    "radius": 0.1
+  },
+  "shape_options": {
+    "emit_from": "Volume",
+    "arc": 6.2831855,
+    "offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rotation": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "randomize_direction": 0.0,
+    "spherize_direction": 0.0
+  },
+  "initial": {
+    "lifetime": 0.5,
+    "speed": {
+      "mode": "Range",
+      "min": 2.0,
+      "max": 5.0
+    },
+    "size": 1.0,
+    "rotation": 0.0,
+    "angular_velocity": 0.0,
+    "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "modifiers": [
+    {
+      "type": "Gravity",
+      "acceleration": [
+        0.0,
+        -9.81,
+        0.0
+      ]
+    },
+    {
+      "type": "VelocityOverLifetime",
+      "velocity": {
+        "mode": "Curve",
+        "curve": {
+          "keys": [
+            {
+              "t": 0.0,
+              "value": [
+                0.0,
+                1.0,
+                0.0
+              ]
+            },
+            {
+              "t": 1.0,
+              "value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        }
+      },
+      "space": "World"
+    },
+    {
+      "type": "InheritVelocity",
+      "factor": 0.5,
+      "mode": "Current"
+    },
+    {
+      "type": "ColorOverLifetime",
+      "color": {
+        "mode": "Gradient",
+        "gradient": {
+          "keys": [
+            {
+              "t": 0.0,
+              "value": [
+                1.0,
+                0.8,
+                0.3,
+                1.0
+              ]
+            },
+            {
+              "t": 1.0,
+              "value": [
+                1.0,
+                0.2,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "TextureSheetAnimation",
+      "grid": [
+        4,
+        2
+      ],
+      "frame": {
+        "mode": "Curve",
+        "curve": {
+          "keys": [
+            {
+              "t": 0.0,
+              "value": 0.0
+            },
+            {
+              "t": 1.0,
+              "value": 1.0
+            }
+          ]
+        }
+      },
+      "cycles": 1
+    }
+  ],
+  "render": {
+    "mode": "StretchedBillboard",
+    "blend": "Alpha",
+    "sort": "ByDistance",
+    "texture": "11111111-2222-4333-8444-555555555555",
+    "stretch": {
+      "length_scale": 1.0,
+      "velocity_scale": 0.1
+    },
+    "trail": {
+      "lifetime": 0.15,
+      "width": 1.0
+    }
+  },
+  "collision": {
+    "mode": "World",
+    "response": false,
+    "bounce": 0.4,
+    "dampen": 0.0,
+    "lifetime_loss": 0.0,
+    "layers": 255
+  },
+  "events": {
+    "death": false,
+    "collision": true
+  },
+  "lod": {
+    "near": 10.0,
+    "far": 40.0,
+    "factor": 0.5
+  },
+  "culling": {
+    "simulate_off_screen": true
+  },
+  "sub_emitters": [
+    {
+      "event": "Collision",
+      "effect": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "count": 3
+    }
+  ]
+}

@@ -58,46 +58,49 @@ impl CollisionProvider for PlaneProvider {
     }
 }
 
-/// A single particle launched from `pos` with `velocity`, on an effect whose
-/// collision config is `collision`.
-fn colliding_effect(velocity: f32, collision: CollisionConfig) -> ParticleEffect {
-    ParticleEffect {
-        spawn_rate: 0.0,
-        speed_range: (velocity, velocity),
-        lifetime_range: (10.0, 10.0),
-        max_particles: 100,
-        shape: EmitterShapeDesc::Point,
-        bursts: vec![Burst {
-            time: 0.0,
-            count: 1,
-            cycles: 0,
-            interval: 0.0,
-        }],
-        collision,
-        ..Default::default()
-    }
+/// A single particle launched along the emitter's `+Y` at `speed`, on an
+/// effect that collides with the world under `collision`.
+///
+/// A zero-angle, zero-radius cone (3D) and a zero-length edge (2D) both
+/// launch every particle along `+Y` from the emitter origin; rotating the
+/// emitter aims it.
+fn colliding_effect(speed: f32, mut collision: CollisionConfig) -> ParticleEffect {
+    collision.mode = CollisionMode::World;
+    let mut effect = point_effect(0.0, 10.0);
+    effect.lifecycle.max_particles = 100;
+    effect.initial.speed = ParticleValue::constant(speed);
+    effect.shape = EmitterShapeDesc::Cone {
+        angle: 0.0,
+        radius: 0.0,
+    };
+    effect.emission.bursts = vec![Burst::once(0.0, 1)];
+    effect.collision = collision;
+    effect
 }
 
-/// Spawn one particle at `+Y` moving straight down at `speed`, then step it far
-/// enough to cross the `y = 0` plane. Returns the emitter after the step.
-fn drop_onto_plane(effect: &ParticleEffect, provider: &dyn CollisionProvider) -> ParticleSystem3D {
+/// Step a fresh emitter at `+Y` once for a second, aimed along `aim`.
+fn launch(
+    effect: &ParticleEffect,
+    provider: &dyn CollisionProvider,
+    aim: Vec3,
+) -> ParticleSystem3D {
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
-    // The point shape emits along a random unit direction, so aim the particle
-    // by rotating every spawned direction onto -Y.
-    let aim = |v: Vec3| Vec3::new(0.0, -v.length(), 0.0);
-    emitter.simulate_step_with_collision(
-        effect,
-        1.0,
-        Vec3::new(0.0, 1.0, 0.0),
-        aim,
-        None,
-        true,
-        None,
-        None,
-        Some(provider),
+    let mut env = Env::at(Vec3::new(0.0, 1.0, 0.0));
+    env.transform = EmitterTransform::new(
+        env.transform.position,
+        Quat::from_rotation_arc(Vec3::Y, aim.normalize()),
     );
+    env.collision = Some(provider);
+    step_env(&mut emitter, effect, 1.0, env);
     emitter
+}
+
+/// Spawn one particle at `+Y` moving straight down at the effect's speed, then
+/// step it far enough to cross the `y = 0` plane. Returns the emitter after
+/// the step.
+fn drop_onto_plane(effect: &ParticleEffect, provider: &dyn CollisionProvider) -> ParticleSystem3D {
+    launch(effect, provider, Vec3::NEG_Y)
 }
 
 #[test]
@@ -136,21 +139,8 @@ fn zero_bounce_cancels_the_normal_component_and_keeps_the_slide() {
         },
     );
     let provider = PlaneProvider::new(Vec3::Y);
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 100;
     // Aim down and to the right: the +X half must survive the contact.
-    let aim = |v: Vec3| Vec3::new(v.length(), -v.length(), 0.0);
-    emitter.simulate_step_with_collision(
-        &effect,
-        1.0,
-        Vec3::new(0.0, 1.0, 0.0),
-        aim,
-        None,
-        true,
-        None,
-        None,
-        Some(&provider),
-    );
+    let emitter = launch(&effect, &provider, Vec3::new(1.0, -1.0, 0.0));
 
     let velocity = emitter.particles().velocities()[0];
     assert!(
@@ -288,12 +278,7 @@ fn response_and_events_share_one_query_per_particle() {
         },
     );
     effect.events.collision = true;
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: 7,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.emission.bursts = vec![Burst::once(0.0, 7)];
 
     let provider = PlaneProvider::new(Vec3::Y);
     let emitter = drop_onto_plane(&effect, &provider);
@@ -391,7 +376,7 @@ fn a_ribbon_records_the_bounced_position() {
             ..Default::default()
         },
     );
-    effect.render_mode = RenderMode::Trail;
+    effect.render.mode = RenderMode::Trail;
 
     let emitter = drop_onto_plane(&effect, &PlaneProvider::new(Vec3::Y));
     let trails = emitter.particles().trails().expect("trail enabled");
@@ -408,28 +393,22 @@ fn a_ribbon_records_the_bounced_position() {
 fn the_response_applies_to_two_dimensional_emitters() {
     use crate::emitter::ParticleSystem2D;
 
-    let effect = colliding_effect(
+    let mut effect = colliding_effect(
         2.0,
         CollisionConfig {
             response: true,
             ..Default::default()
         },
     );
+    effect.shape = EmitterShapeDesc::Edge { length: 0.0 };
     let provider = PlaneProvider::new(Vec3::Y);
     let mut emitter = ParticleSystem2D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
-    let aim = |v: Vec2| Vec2::new(0.0, -v.length());
-    emitter.simulate_step_with_collision(
-        &effect,
-        1.0,
-        Vec2::new(0.0, 1.0),
-        aim,
-        None,
-        true,
-        None,
-        None,
-        Some(&provider),
-    );
+    // Turn the edge's +Y launch half a turn, straight down.
+    let mut env = Env::at(Vec2::new(0.0, 1.0));
+    env.transform = EmitterTransform::new(env.transform.position, std::f32::consts::PI);
+    env.collision = Some(&provider);
+    step_env(&mut emitter, &effect, 1.0, env);
 
     assert_eq!(emitter.particle_count(), 1);
     let velocity = emitter.particles().velocities()[0];

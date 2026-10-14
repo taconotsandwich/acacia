@@ -271,14 +271,15 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
                     entry.id()
                 ))
             })?;
-            let effect: acacia_vfx::ParticleEffect =
-                acacia_binary::from_value(value).map_err(|error| {
+            let effect = acacia_vfx::decode_effect(value)
+                .map_err(|error| {
                     CliError::Other(format!(
                         "particle effect '{}' ({}) failed to decode imported binary output: {error}",
                         virtual_path(key.as_str()),
                         entry.id()
                     ))
-                })?;
+                })?
+                .effect;
             let variant =
                 acacia_shader_aot::compose_particle_effect_variant(&effect).map_err(|error| {
                     CliError::Other(format!(

@@ -66,14 +66,15 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::buffer::{ParticleBuffer, ParticleVec};
-use crate::effect::{ParticleEffect, RenderMode};
+use crate::effect::{ModifierDesc, ParticleEffect, RenderMode, SortMode};
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleSystem2D;
 #[cfg(feature = "particles3d")]
 use crate::emitter::ParticleSystem3D;
-use crate::emitter::{EmitterState, ParticleBackend};
+use crate::emitter::{EmitterCore, EmitterState, ParticleBackend};
 use crate::geometry::VfxGeometryVertex;
 use crate::instance::{self, ParticleInstance3D};
+use crate::space::SimVec;
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;

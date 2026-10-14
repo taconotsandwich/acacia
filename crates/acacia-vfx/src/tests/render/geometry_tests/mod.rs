@@ -1,10 +1,9 @@
 use super::*;
 
 fn effect_with_mode(mode: RenderMode) -> ParticleEffect {
-    ParticleEffect {
-        render_mode: mode,
-        ..Default::default()
-    }
+    let mut effect = ParticleEffect::default();
+    effect.render.mode = mode;
+    effect
 }
 
 #[test]
@@ -63,8 +62,8 @@ fn effect_mesh_reads_the_authored_reference() {
 fn effect_mesh_ignores_a_nil_reference() {
     let mut effect = effect_with_mode(RenderMode::Mesh);
     let id = AssetId::new();
-    effect.mesh = AssetRef::new(id);
+    effect.render.mesh = crate::effect::MeshRef::new(id);
     assert_eq!(effect_mesh(&effect), Some(id));
-    effect.mesh = AssetRef::nil();
+    effect.render.mesh = crate::effect::MeshRef::nil();
     assert_eq!(effect_mesh(&effect), None);
 }

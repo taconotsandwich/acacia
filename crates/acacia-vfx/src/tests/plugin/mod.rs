@@ -24,20 +24,21 @@ fn plugin_registers_effect_loader() {
     app.add_plugin(VfxPlugin);
 
     let server = app.world.get_resource::<AssetServer>().unwrap();
-    let effect = crate::effect::ParticleEffect {
-        speed_range: (1.0, 2.0),
-        lifetime_range: (0.5, 1.0),
-        max_particles: 16,
-        ..Default::default()
-    };
+    let mut effect = crate::effect::ParticleEffect::default();
+    effect.initial.speed = crate::value::ParticleValue::range(1.0, 2.0);
+    effect.initial.lifetime = crate::value::ParticleValue::range(0.5, 1.0);
+    effect.lifecycle.max_particles = 16;
     let bytes = acacia_binary::binary_value::encode(
         &acacia_binary::to_value(&effect).expect("effect encodes"),
     );
     let handle = server.load_from_bytes::<crate::effect::ParticleEffect>(AssetId::new(), &bytes);
     assert_eq!(handle.state(), HandleState::Loaded);
     let effect = handle.get().expect("loaded effect must be readable");
-    assert_eq!(effect.max_particles, 16);
-    assert_eq!(effect.speed_range, (1.0, 2.0));
+    assert_eq!(effect.lifecycle.max_particles, 16);
+    assert_eq!(
+        effect.initial.speed,
+        crate::value::ParticleValue::range(1.0, 2.0)
+    );
 }
 
 #[test]

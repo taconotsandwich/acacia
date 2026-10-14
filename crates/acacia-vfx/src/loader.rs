@@ -1,30 +1,30 @@
 //! Loader that bridges the importer-emitted particle-effect cache and the
 //! runtime [`ParticleEffect`] asset.
 //!
-//! The pattern mirrors `acacia-material`: deserialize the stored binary form and
-//! resolve every referenced [`AssetId`] through
+//! The pattern mirrors `acacia-material`: decode the stored binary form and
+//! resolve every referenced [`AssetId`](acacia_core::AssetId) through
 //! [`LoadContext::add_dependency`]. A particle effect is authored as a
 //! `.acaciadata` document whose catalog `type_name` is
-//! `"acacia.vfx.particleeffect"`; the document carries a top-level
-//! `type = "acacia.vfx.particleeffect"` envelope field that serde ignores
-//! ([`ParticleEffect`] has no `deny_unknown_fields`).
+//! `"acacia.vfx.particleeffect"`.
 //!
-//! The effect has three kinds of asset dependency, all registered here so the
-//! asset system drives them to `Loaded` alongside the effect:
+//! Decoding goes through [`decode_effect`], so version-1 documents (no
+//! `schema` key) are upgraded with a warning per dropped or changed field,
+//! and documents from a newer schema are refused. An effect the validator
+//! reports errors for fails to load, naming every error.
 //!
-//! - the optional `texture`, stored as a bare [`AssetId`] (the concrete
-//!   `Texture` lives in `acacia-gpu`, which this crate deliberately does not
-//!   depend on);
-//! - the optional `mesh` instanced by `RenderMode::Mesh`, stored as a typed
-//!   [`AssetRef<Mesh>`](acacia_core::AssetRef);
-//! - each `sub_emitters` child effect, stored as a typed
-//!   [`AssetRef<ParticleEffect>`](acacia_core::AssetRef) — a `ParticleEffect`
-//!   depending on other `ParticleEffect`s.
+//! The effect's asset dependencies, all registered here so the asset system
+//! drives them to `Loaded` alongside the effect:
+//!
+//! - the optional render `texture`;
+//! - the optional render `mesh` (`RenderMode::Mesh`) and a `MeshSurface`
+//!   shape's mesh (3D builds only);
+//! - each `sub_emitters` child effect — a `ParticleEffect` depending on other
+//!   `ParticleEffect`s.
 
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 
-use crate::effect::ParticleEffect;
+use crate::effect::{decode_effect, ParticleEffect};
 
 /// Loads `.acaciadata` files with header `type = "acacia.vfx.particleeffect"`
 /// into [`ParticleEffect`].
@@ -36,25 +36,39 @@ impl AssetLoader for ParticleEffectLoader {
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ParticleEffect, AssetError> {
         let value = acacia_binary::binary_value::decode(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        // The `type = "..."` envelope key is ignored via serde's
-        // implicit-ignore behavior (`ParticleEffect` has no
-        // `deny_unknown_fields`), exactly like the material loaders.
-        let effect: ParticleEffect = acacia_binary::from_value(value)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let decoded =
+            decode_effect(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        for warning in &decoded.warnings {
+            tracing::warn!(schema = decoded.source_schema, "particle effect: {warning}");
+        }
+        let effect = decoded.effect;
+        let report = effect.validate();
+        if report.has_errors() {
+            let errors: Vec<String> = report.errors().map(ToString::to_string).collect();
+            return Err(AssetError::Deserialize(format!(
+                "invalid particle effect: {}",
+                errors.join("; ")
+            )));
+        }
+        for warning in report.warnings() {
+            tracing::warn!("particle effect: {warning}");
+        }
 
         // Register every referenced asset so the system resolves them alongside
-        // the effect.
-        if let Some(texture) = effect.texture {
-            ctx.add_dependency(texture);
+        // the effect. A nil reference is an authoring hole, not a dependency.
+        if !effect.render.texture.is_nil() {
+            ctx.add_dependency(effect.render.texture.id());
         }
-        // A nil mesh reference is an authoring hole, not a dependency; the
-        // render side warns once and keeps the emitter visible.
         #[cfg(feature = "particles3d")]
-        if !effect.mesh.is_nil() {
-            ctx.add_dependency(effect.mesh.id());
+        for mesh in [Some(effect.render.mesh), effect.shape.mesh()]
+            .into_iter()
+            .flatten()
+        {
+            if !mesh.is_nil() {
+                ctx.add_dependency(mesh.id());
+            }
         }
         for sub in &effect.sub_emitters {
-            // A nil child reference is an authoring hole, not a dependency.
             if !sub.effect.is_nil() {
                 ctx.add_dependency(sub.effect.id());
             }

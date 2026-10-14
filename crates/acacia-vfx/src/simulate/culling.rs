@@ -15,17 +15,19 @@ const NO_CAMERA: (Option<f32>, bool) = (None, true);
 /// world position to its farthest live particle.
 ///
 /// Zero for an emitter with no live particles, which reduces the visibility
-/// test to a point test on the emitter itself — the right answer for one that
-/// has not spawned anything yet. `f32::max` drops `NaN`, so a particle whose
-/// position went non-finite cannot poison the radius.
+/// test to a point test on the emitter itself. Local-space particles are
+/// measured from the emitter origin they are stored relative to. `f32::max`
+/// drops `NaN`, so a particle whose position went non-finite cannot poison
+/// the radius.
 #[cfg(any(feature = "particles3d", feature = "particles2d"))]
-fn emitter_bounding_radius<V: ParticleVec>(particles: &ParticleBuffer<V>, world_pos: V) -> f32 {
-    particles
+fn emitter_bounding_radius<V: SimVec>(core: &EmitterCore<V>, world_pos: V) -> f32 {
+    let origin = if core.local { V::zero() } else { world_pos };
+    core.particles
         .positions()
         .iter()
-        // `ParticleVec` has no `Sub`; negate-and-add is how the simulate core
+        // `ParticleVec` has no `Sub`; negate-and-add is how the simulation
         // takes vector differences too.
-        .map(|position| (*position + world_pos * -1.0).length())
+        .map(|position| (*position + origin * -1.0).length())
         .fold(0.0, f32::max)
 }
 

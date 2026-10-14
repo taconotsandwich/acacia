@@ -2788,6 +2788,7 @@ dependencies = [
  "acacia-wgsl-minify",
  "bytemuck",
  "glam 0.33.7",
+ "insta",
  "naga",
  "proptest",
  "serde",

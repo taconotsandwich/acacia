@@ -1,0 +1,173 @@
+use super::*;
+use crate::curve::CurveKey;
+
+/// Parse `v = <source>` through the engine's binary value model, the path the
+/// asset loader takes.
+fn parse<T: DeserializeOwned>(source: &str) -> Result<T, String> {
+    let document = toml::from_str::<acacia_binary::Value>(&format!("v = {source}"))
+        .map_err(|error| error.to_string())?;
+    let value = document.get("v").cloned().expect("the `v` key is present");
+    acacia_binary::from_value(value).map_err(|error| error.to_string())
+}
+
+fn round_trip<T: Serialize + DeserializeOwned>(value: &T) -> T {
+    let json = serde_json::to_string(value).expect("serialize");
+    serde_json::from_str(&json).expect("deserialize")
+}
+
+#[test]
+fn bare_numbers_and_arrays_are_constants() {
+    assert_eq!(
+        parse::<ParticleValue<f32>>("2.5").unwrap(),
+        ParticleValue::Constant(2.5)
+    );
+    // Integers are accepted where a number is expected.
+    assert_eq!(
+        parse::<ParticleValue<f32>>("3").unwrap(),
+        ParticleValue::Constant(3.0)
+    );
+    assert_eq!(
+        parse::<ParticleValue<Vec3>>("[0.0, -9.81, 0.0]").unwrap(),
+        ParticleValue::Constant(Vec3::new(0.0, -9.81, 0.0))
+    );
+    assert_eq!(
+        parse::<ParticleColor>("[1.0, 0.5, 0.25, 1.0]").unwrap(),
+        ParticleColor::Constant(Vec4::new(1.0, 0.5, 0.25, 1.0))
+    );
+}
+
+#[test]
+fn tables_dispatch_on_mode() {
+    assert_eq!(
+        parse::<ParticleValue<f32>>(r#"{ mode = "Range", min = 1.0, max = 2.0 }"#).unwrap(),
+        ParticleValue::range(1.0, 2.0)
+    );
+    assert_eq!(
+        parse::<ParticleValue<Vec2>>(
+            r#"{ mode = "Range", min = [0.0, 0.0], max = [1.0, 2.0], random = "PerComponent" }"#
+        )
+        .unwrap(),
+        ParticleValue::Range {
+            min: Vec2::ZERO,
+            max: Vec2::new(1.0, 2.0),
+            random: RandomMode::PerComponent,
+        }
+    );
+    assert_eq!(
+        parse::<ParticleValue<f32>>(r#"{ mode = "Constant", value = 4.0 }"#).unwrap(),
+        ParticleValue::Constant(4.0)
+    );
+    assert_eq!(
+        parse::<ParticleValue<f32>>(r#"{ mode = "Binding", parameter = "wind" }"#).unwrap(),
+        ParticleValue::binding("wind")
+    );
+}
+
+#[test]
+fn curves_default_their_multiplier_to_one_and_sort_their_keys() {
+    let value = parse::<ParticleValue<f32>>(
+        r#"{ mode = "Curve", curve = { keys = [{ t = 1.0, value = 0.0 }, { t = 0.0, value = 2.0 }] } }"#,
+    )
+    .unwrap();
+    let ParticleValue::Curve { curve, multiplier } = value else {
+        panic!("expected a curve, got {value:?}");
+    };
+    assert_eq!(multiplier, 1.0);
+    assert_eq!(
+        curve.keys(),
+        &[CurveKey::new(0.0, 2.0), CurveKey::new(1.0, 0.0)]
+    );
+}
+
+#[test]
+fn unknown_modes_and_fields_are_rejected() {
+    assert!(parse::<ParticleValue<f32>>(r#"{ mode = "Sometimes", value = 1.0 }"#).is_err());
+    let error =
+        parse::<ParticleValue<f32>>(r#"{ mode = "Range", min = 1.0, max = 2.0, maximum = 3.0 }"#)
+            .unwrap_err();
+    assert!(error.contains("maximum"), "{error}");
+    // A table without a mode is not a constant.
+    assert!(parse::<ParticleValue<f32>>("{ value = 1.0 }").is_err());
+}
+
+#[test]
+fn a_number_where_a_vector_is_expected_is_an_error() {
+    assert!(parse::<ParticleValue<Vec3>>("1.0").is_err());
+    assert!(parse::<ParticleValue<f32>>("[1.0, 2.0]").is_err());
+}
+
+#[test]
+fn constants_serialize_bare_and_other_modes_as_tagged_tables() {
+    let constant = serde_json::to_value(ParticleValue::Constant(1.5f32)).unwrap();
+    assert_eq!(constant, serde_json::json!(1.5));
+    let range = serde_json::to_value(ParticleValue::range(1.0f32, 2.0)).unwrap();
+    assert_eq!(
+        range,
+        serde_json::json!({ "mode": "Range", "min": 1.0, "max": 2.0 })
+    );
+}
+
+#[test]
+fn every_mode_round_trips() {
+    let curve = Curve::from_pairs([(0.0, 1.0f32), (1.0, 0.0)]);
+    let values: Vec<ParticleValue<f32>> = vec![
+        ParticleValue::Constant(3.0),
+        ParticleValue::range(1.0, 2.0),
+        ParticleValue::Curve {
+            curve: curve.clone(),
+            multiplier: 2.0,
+        },
+        ParticleValue::RangeCurve {
+            min: curve.clone(),
+            max: Curve::constant(5.0),
+            multiplier: 1.0,
+            random: RandomMode::PerComponent,
+        },
+        ParticleValue::Binding {
+            parameter: "p".into(),
+            multiplier: 0.5,
+        },
+        ParticleValue::Expression {
+            source: "age * 2".into(),
+        },
+    ];
+    for value in values {
+        assert_eq!(round_trip(&value), value);
+    }
+
+    let gradient = Gradient::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::ZERO)]);
+    let colors = vec![
+        ParticleColor::Constant(Vec4::new(1.0, 0.0, 0.0, 1.0)),
+        ParticleColor::Range {
+            min: Vec4::ZERO,
+            max: Vec4::ONE,
+            random: RandomMode::Uniform,
+        },
+        ParticleColor::gradient(gradient.clone()),
+        ParticleColor::TwoGradients {
+            min: gradient.clone(),
+            max: gradient.clone(),
+        },
+        ParticleColor::RandomColor { gradient },
+        ParticleColor::Binding {
+            parameter: "tint".into(),
+            intensity: 2.0,
+        },
+    ];
+    for color in colors {
+        assert_eq!(round_trip(&color), color);
+    }
+}
+
+#[test]
+fn authored_numbers_cover_every_key_and_multiplier() {
+    let value = ParticleValue::Curve {
+        curve: Curve::from_pairs([(0.0, Vec2::new(1.0, 2.0)), (1.0, Vec2::new(3.0, 4.0))]),
+        multiplier: 5.0,
+    };
+    assert_eq!(value.authored_numbers(), vec![1.0, 2.0, 3.0, 4.0, 5.0]);
+    assert_eq!(
+        ParticleValue::<f32>::binding("x").authored_numbers(),
+        vec![1.0]
+    );
+}

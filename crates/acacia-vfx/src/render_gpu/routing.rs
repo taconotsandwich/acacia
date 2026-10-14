@@ -32,6 +32,18 @@ enum CpuOnlyReason {
     /// The GPU draw issues particles in slot order; it has no per-particle
     /// back-to-front sort.
     Sorting,
+    /// The GPU kernels simulate in world space only.
+    LocalSpace,
+    /// The GPU path has no prewarm pass.
+    Prewarm,
+    /// The GPU spawn kernel samples the plain shape only: no arc, emit-from
+    /// mode, offset, rotation, scale or direction blending.
+    ShapeOptions,
+    /// A value the GPU kernels cannot evaluate: a start value other than a
+    /// constant (or a uniform range for speed and lifetime), angular velocity,
+    /// a per-particle random or bound op value, or a curve where the kernel
+    /// reads a constant.
+    Values,
 }
 
 /// Decide whether an effect must be handed to the CPU backend, and why.
@@ -39,120 +51,166 @@ enum CpuOnlyReason {
 /// Every reason is a capability the GPU path does not have yet. Rather than
 /// drop the authored behavior on the floor, the caller runs the whole emitter
 /// on the CPU (without rewriting its authored backend) and warns once.
-fn cpu_only_reason(effect: &ParticleEffect) -> Option<CpuOnlyReason> {
+fn cpu_only_reason(effect: &CompiledEffect) -> Option<CpuOnlyReason> {
     if !effect.sub_emitters.is_empty() {
         return Some(CpuOnlyReason::SubEmitters);
     }
     if matches!(
-        effect.render_mode,
+        effect.render.mode,
         RenderMode::Trail | RenderMode::Mesh | RenderMode::StretchedBillboard
     ) {
         return Some(CpuOnlyReason::RenderMode);
     }
-    if effect.events.collision || effect.collision.response {
+    if effect.collision.mode == CollisionMode::World
+        && (effect.events.collision || effect.collision.response)
+    {
         return Some(CpuOnlyReason::Collision);
     }
     if effect.events.death {
         return Some(CpuOnlyReason::DeathEvents);
     }
-    if effect
-        .modifiers
-        .iter()
-        .any(|m| matches!(m, ModifierDesc::TextureSheetAnimation { .. }))
-    {
+    if effect.ops.any(|op| matches!(op, Op::TextureSheet { .. })) {
         return Some(CpuOnlyReason::TextureSheet);
     }
-    if !gpu_modifier_order_matches(&effect.modifiers) {
+    if !gpu_op_order_matches(&effect.ops.ops) {
         return Some(CpuOnlyReason::ModifierOrder);
     }
-    if effect.sorting == SortMode::PerParticle {
+    if effect.render.sort == SortMode::ByDistance {
         return Some(CpuOnlyReason::Sorting);
+    }
+    if effect.lifecycle.local {
+        return Some(CpuOnlyReason::LocalSpace);
+    }
+    if effect.lifecycle.prewarm {
+        return Some(CpuOnlyReason::Prewarm);
+    }
+    if !effect.shape.is_plain() {
+        return Some(CpuOnlyReason::ShapeOptions);
+    }
+    if !gpu_values_supported(effect) {
+        return Some(CpuOnlyReason::Values);
     }
     None
 }
 
-/// Where a modifier sits in the GPU sim kernel's fixed order, and which slot it
-/// fills. The additive velocity terms (gravity, force, velocity offset, noise)
-/// commute with each other, so they share rank 0; drag, the speed limit, and
-/// per-frame inherited velocity follow in that order. Modifiers that write a
-/// field of their own (color, size, rotation) or act only at spawn have no
+/// Where an op sits in the GPU sim kernel's fixed order, and which slot it
+/// fills.
+///
+/// The velocity terms that only add (gravity, force, noise) commute, so they
+/// share rank 0; drag and the speed limit follow in that order. Offsets
+/// (velocity over lifetime, current inherited velocity) never touch the stored
+/// velocity, and visual ops rebuild from the start values, so neither has a
 /// rank: their position in the list cannot change the result.
-fn gpu_modifier_rank(modifier: &ModifierDesc) -> Option<(u8, u8)> {
-    match modifier {
-        ModifierDesc::Gravity { .. } => Some((0, 0)),
-        ModifierDesc::ForceOverLifetime { .. } => Some((0, 1)),
-        ModifierDesc::VelocityOverLifetime { .. } => Some((0, 2)),
-        ModifierDesc::Noise { .. } => Some((0, 3)),
-        ModifierDesc::LinearDrag { .. } => Some((1, 4)),
-        ModifierDesc::LimitVelocity { .. } => Some((2, 5)),
-        ModifierDesc::InheritVelocity {
-            mode: InheritModeDesc::Current,
-            ..
-        } => Some((3, 6)),
-        _ => None,
-    }
+fn gpu_op_slot(op: &Op) -> Option<(Option<u8>, u16)> {
+    let (rank, slot) = match op {
+        Op::Gravity { .. } => (Some(0), 0),
+        Op::Force { .. } => (Some(0), 1),
+        Op::Noise { .. } => (Some(0), 2),
+        Op::Drag { .. } => (Some(1), 3),
+        Op::LimitVelocity { .. } => (Some(2), 4),
+        Op::VelocityOffset { .. } => (None, 5),
+        Op::Color { .. } => (None, 6),
+        Op::Size { .. } => (None, 7),
+        Op::Rotation { .. } => (None, 8),
+        Op::InheritCurrent { .. } | Op::TextureSheet { .. } => return None,
+    };
+    Some((rank, 1 << slot))
 }
 
-/// Whether the GPU kernel's fixed order reproduces the authored modifier list:
-/// the ranked modifiers appear in non-decreasing rank, and no single-slot kind
-/// repeats (the kernel keeps one parameter set per kind, while the CPU applies
-/// every entry). Per-frame inherited velocity sums on both sides, so it may
+/// Whether the GPU kernel's fixed order reproduces the authored op list: the
+/// ranked ops appear in non-decreasing rank, and no single-slot kind repeats
+/// (the kernel keeps one parameter set or table per kind, while the CPU runs
+/// every entry). Current inherited velocity sums on both sides, so it may
 /// repeat.
-fn gpu_modifier_order_matches(modifiers: &[ModifierDesc]) -> bool {
+fn gpu_op_order_matches(ops: &[CompiledOp]) -> bool {
     let mut last_rank = 0u8;
-    let mut seen_slots = 0u8;
-    for modifier in modifiers {
-        let Some((rank, slot)) = gpu_modifier_rank(modifier) else {
+    let mut seen = 0u16;
+    for op in ops {
+        let Some((rank, bit)) = gpu_op_slot(&op.op) else {
             continue;
         };
-        if rank < last_rank {
+        if let Some(rank) = rank {
+            if rank < last_rank {
+                return false;
+            }
+            last_rank = rank;
+        }
+        if seen & bit != 0 {
             return false;
         }
-        last_rank = rank;
-        let bit = 1u8 << slot;
-        if seen_slots & bit != 0 && rank != 3 {
-            return false;
-        }
-        seen_slots |= bit;
+        seen |= bit;
     }
     true
 }
 
-fn warn_cpu_route(entity: Entity, effect: &ParticleEffect, reason: CpuOnlyReason) {
-    match reason {
-        CpuOnlyReason::SubEmitters => tracing::warn!(
-            entity = ?entity,
-            sub_emitters = effect.sub_emitters.len(),
-            "particle effect authors sub-emitters, which only the CPU backend releases; simulating this emitter on the CPU"
-        ),
-        CpuOnlyReason::RenderMode => tracing::warn!(
-            entity = ?entity,
-            render_mode = ?effect.render_mode,
-            "particle effect authors a render mode only the CPU backend draws; simulating this emitter on the CPU"
-        ),
-        CpuOnlyReason::Collision => tracing::warn!(
-            entity = ?entity,
-            events = effect.events.collision,
-            response = effect.collision.response,
-            "particle effect collides with the world, which only the CPU backend queries; simulating this emitter on the CPU"
-        ),
-        CpuOnlyReason::DeathEvents => tracing::warn!(
-            entity = ?entity,
-            "particle effect publishes death events, which only the CPU backend captures; simulating this emitter on the CPU"
-        ),
-        CpuOnlyReason::TextureSheet => tracing::warn!(
-            entity = ?entity,
-            "particle effect animates a texture sheet, which only the CPU backend draws; simulating this emitter on the CPU"
-        ),
-        CpuOnlyReason::ModifierOrder => tracing::warn!(
-            entity = ?entity,
-            "particle effect orders or repeats velocity modifiers in a way the GPU kernel's fixed order would change; simulating this emitter on the CPU"
-        ),
-        CpuOnlyReason::Sorting => tracing::warn!(
-            entity = ?entity,
-            "particle effect sorts particles back to front, which only the CPU backend does; simulating this emitter on the CPU"
-        ),
+/// Whether the interim GPU kernels can evaluate every value of `effect`.
+fn gpu_values_supported(effect: &CompiledEffect) -> bool {
+    let uniform = |value: &CompiledValue<f32>| {
+        matches!(value, CompiledValue::Constant(_) | CompiledValue::Range { .. })
+    };
+    let initial = &effect.initial;
+    if !uniform(&initial.speed)
+        || !uniform(&initial.lifetime)
+        || initial.size.as_constant().is_none()
+        || initial.rotation.as_constant().is_none()
+        || initial.color.as_constant().is_none()
+        || initial.angular_velocity.as_constant() != Some(0.0)
+    {
+        return false;
     }
+    if effect
+        .ops
+        .inherit_initial
+        .iter()
+        .any(|(factor, _)| factor.as_constant().is_none())
+    {
+        return false;
+    }
+    fn baked<T>(value: &CompiledValue<T>) -> bool {
+        matches!(value, CompiledValue::Constant(_) | CompiledValue::Curve { .. })
+    }
+    effect.ops.ops.iter().all(|op| match &op.op {
+        Op::Gravity { acceleration } => acceleration.as_constant().is_some(),
+        Op::Noise { amplitude, .. } => amplitude.as_constant().is_some(),
+        Op::Drag { drag } => drag.as_constant().is_some(),
+        Op::LimitVelocity { max_speed, .. } => max_speed.as_constant().is_some(),
+        Op::InheritCurrent { factor } => factor.as_constant().is_some(),
+        Op::Force { force, .. } => baked(force),
+        Op::VelocityOffset { velocity, .. } => baked(velocity),
+        Op::Size { size } => baked(size),
+        Op::Rotation { rotation } => baked(rotation),
+        Op::Color { color } => {
+            matches!(color, CompiledColor::Constant(_) | CompiledColor::Gradient { .. })
+        }
+        Op::TextureSheet { .. } => true,
+    })
+}
+
+fn warn_cpu_route(entity: Entity, effect: &CompiledEffect, reason: CpuOnlyReason) {
+    let detail = match reason {
+        CpuOnlyReason::SubEmitters => "authors sub-emitters, which only the CPU backend releases",
+        CpuOnlyReason::RenderMode => "authors a render mode only the CPU backend draws",
+        CpuOnlyReason::Collision => "collides with the world, which only the CPU backend queries",
+        CpuOnlyReason::DeathEvents => {
+            "publishes death events, which only the CPU backend captures"
+        }
+        CpuOnlyReason::TextureSheet => {
+            "animates a texture sheet, which only the CPU backend draws"
+        }
+        CpuOnlyReason::ModifierOrder => {
+            "orders or repeats modifiers in a way the GPU kernel's fixed order would change"
+        }
+        CpuOnlyReason::Sorting => "sorts particles back to front, which only the CPU backend does",
+        CpuOnlyReason::LocalSpace => "simulates in local space, which only the CPU backend does",
+        CpuOnlyReason::Prewarm => "prewarms, which only the CPU backend does",
+        CpuOnlyReason::ShapeOptions => "authors shape options only the CPU backend samples",
+        CpuOnlyReason::Values => "authors values only the CPU backend evaluates",
+    };
+    tracing::warn!(
+        entity = ?entity,
+        render_mode = ?effect.render.mode,
+        "particle effect {detail}; simulating this emitter on the CPU"
+    );
 }
 
 /// Run the given emitters on the CPU from now on, once the device borrow is
@@ -244,30 +302,34 @@ fn reconcile_gpu_slots(world: &World, state: &mut GpuParticleState, gpu: &GpuDev
 /// live in device memory.
 ///
 /// The shape extent plus the farthest a particle can travel at its top speed
-/// under its gravity over its longest life. Any modifier that can push a
-/// particle further than that (forces, velocity offsets, noise, inherited
-/// velocity) makes the bound unbounded, so such an emitter is never culled.
-fn gpu_effect_bound_radius(effect: &ParticleEffect) -> f32 {
-    let shape = match &effect.shape {
-        EmitterShapeDesc::Sphere { radius } | EmitterShapeDesc::Hemisphere { radius } => *radius,
-        EmitterShapeDesc::Cone { radius, .. } => *radius,
-        EmitterShapeDesc::Box { half_extents } => half_extents.length(),
-        EmitterShapeDesc::Point => 0.0,
-        _ => return f32::INFINITY,
+/// under its gravity over its longest life. Any op that can push a particle
+/// further than that (forces, velocity offsets, noise, inherited velocity)
+/// makes the bound unbounded, so such an emitter is never culled.
+fn gpu_effect_bound_radius(effect: &CompiledEffect) -> f32 {
+    let Some(shape) = effect.shape.extent() else {
+        return f32::INFINITY;
     };
+    if !effect.ops.inherit_initial.is_empty() {
+        return f32::INFINITY;
+    }
     let mut gravity = 0.0f32;
-    for modifier in &effect.modifiers {
-        match modifier {
-            ModifierDesc::Gravity { acceleration } => gravity += acceleration.length(),
-            ModifierDesc::ForceOverLifetime { .. }
-            | ModifierDesc::VelocityOverLifetime { .. }
-            | ModifierDesc::Noise { .. }
-            | ModifierDesc::InheritVelocity { .. } => return f32::INFINITY,
+    for op in &effect.ops.ops {
+        match &op.op {
+            Op::Gravity { acceleration } => match acceleration.as_constant() {
+                Some(acceleration) => gravity += acceleration.length(),
+                None => return f32::INFINITY,
+            },
+            Op::Force { .. }
+            | Op::VelocityOffset { .. }
+            | Op::Noise { .. }
+            | Op::InheritCurrent { .. } => return f32::INFINITY,
             _ => {}
         }
     }
-    let speed = effect.speed_range.0.abs().max(effect.speed_range.1.abs());
-    let life = effect.lifetime_range.0.max(effect.lifetime_range.1).max(0.0);
+    let (Some(speed), Some(life)) = (effect.initial.speed.max_abs(&effect.luts), effect.max_lifetime)
+    else {
+        return f32::INFINITY;
+    };
     let radius = shape.abs() + speed * life + 0.5 * gravity * life * life;
     if radius.is_finite() {
         radius

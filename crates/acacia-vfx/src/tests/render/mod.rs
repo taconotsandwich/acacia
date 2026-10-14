@@ -154,16 +154,13 @@ fn sort_back_to_front_is_nan_safe_and_deterministic() {
 
 #[test]
 fn sheet_grid_extracts_from_modifier() {
-    use crate::curve::Curve;
     use glam::UVec2;
     let mut effect = ParticleEffect::default();
     effect
         .modifiers
-        .push(crate::effect::ModifierDesc::TextureSheetAnimation {
-            grid: UVec2::new(4, 2),
-            frame_curve: Curve::constant(0.0),
-            cycles: 1,
-        });
+        .push(crate::effect::ModifierDesc::TextureSheetAnimation(
+            crate::effect::TextureSheetModifier::new(UVec2::new(4, 2)),
+        ));
     assert_eq!(sheet_grid(&effect), Some((4, 2)));
 }
 
@@ -303,10 +300,8 @@ fn effect_texture_reads_the_authored_asset_id() {
     // now read the id an effect authored — the same shape `sheet_grid`
     // reads the texture-sheet grid the instance builder needs.
     let texture_id = AssetId::new();
-    let effect = ParticleEffect {
-        texture: Some(texture_id),
-        ..Default::default()
-    };
+    let mut effect = ParticleEffect::default();
+    effect.render.texture = AssetRef::new(texture_id);
     assert_eq!(
         effect_texture(&effect),
         Some(texture_id),
@@ -319,10 +314,8 @@ fn effect_texture_reads_the_authored_asset_id() {
 fn effect_texture_treats_a_nil_id_as_no_texture() {
     // A nil id is not an asset to chase through the server; it means the
     // emitter keeps the default white.
-    let effect = ParticleEffect {
-        texture: Some(AssetId::NIL),
-        ..Default::default()
-    };
+    let mut effect = ParticleEffect::default();
+    effect.render.texture = AssetRef::new(AssetId::NIL);
     assert_eq!(effect_texture(&effect), None);
 }
 

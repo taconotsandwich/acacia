@@ -506,7 +506,7 @@ impl VfxRenderResources {
 
 /// Order this frame's draws. Emitters that sort nothing (`SortMode::None`,
 /// `depth == None`) draw first, in a stable key order; emitters that sort
-/// (`PerEmitter`, `PerParticle`) follow back to front by their squared
+/// (every other [`SortMode`]) follow back to front by their squared
 /// distance to the camera, ties broken by key. Pure, so the order the draw
 /// loops replay is unit-testable without a device.
 fn emitter_draw_order(entries: &mut [(EmitterKey, Option<f32>)]) {

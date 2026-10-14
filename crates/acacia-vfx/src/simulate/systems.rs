@@ -35,18 +35,19 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 /// those buffers.
 #[cfg(any(feature = "particles3d", feature = "particles2d"))]
 macro_rules! release_sub_emitters {
-    ($server:expr, $emitter:expr, $effect:expr, $dt:expr) => {{
+    ($server:expr, $cache:expr, $emitter:expr, $effect:expr, $dt:expr) => {{
         // Reborrow: the caller keeps using its `&mut` emitter after this.
         let emitter = &mut *$emitter;
-        let effect = $effect;
+        let effect: &CompiledEffect = $effect;
         if !effect.sub_emitters.is_empty() || !emitter.sub_emitter_states().is_empty() {
-            let resolved: Vec<Option<Arc<ParticleEffect>>> = effect
+            let children: Vec<Option<Arc<CompiledEffect>>> = effect
                 .sub_emitters
                 .iter()
-                .map(|desc| resolve_effect($server, desc.effect.id()))
+                .map(|desc| {
+                    let id = desc.effect.id();
+                    resolve_effect($server, id).map(|child| $cache.get(id, &child))
+                })
                 .collect();
-            let children: Vec<Option<&ParticleEffect>> =
-                resolved.iter().map(Option::as_deref).collect();
             emitter.simulate_sub_emitters(effect, &children, $dt);
         }
     }};
@@ -75,10 +76,16 @@ macro_rules! release_sub_emitters {
 /// [`VfxPlugin`]: crate::plugin::VfxPlugin
 pub fn vfx_budget_begin_frame(
     budget: Option<ResMut<'_, VfxBudget>>,
-    #[cfg(feature = "particles3d")]
-    emitters_3d: Query<'_, (&'static ParticleSystem3D, &'static GlobalTransform3D), Active>,
-    #[cfg(feature = "particles2d")]
-    emitters_2d: Query<'_, (&'static ParticleSystem2D, &'static GlobalTransform2D), Active>,
+    #[cfg(feature = "particles3d")] emitters_3d: Query<
+        '_,
+        (&'static ParticleSystem3D, &'static GlobalTransform3D),
+        Active,
+    >,
+    #[cfg(feature = "particles2d")] emitters_2d: Query<
+        '_,
+        (&'static ParticleSystem2D, &'static GlobalTransform2D),
+        Active,
+    >,
 ) {
     let Some(mut budget) = budget else {
         return;
@@ -107,8 +114,8 @@ pub fn vfx_budget_begin_frame(
 // camera the mesh renderers are culled against. See `simulate/culling.rs`.
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "particles3d")]
-type Particle3dEventWriters<'w> = (
+#[cfg(any(feature = "particles3d", feature = "particles2d"))]
+type ParticleEventWriters<'w> = (
     EventWriter<'w, ParticleDeathEvent>,
     EventWriter<'w, ParticleCollisionEvent>,
 );
@@ -150,14 +157,17 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// visibility; with no camera in the world every emitter simulates at full LOD
 /// and is never culled.
 #[cfg(feature = "particles3d")]
-pub fn particle_simulate_3d(
+pub(crate) fn particle_simulate_3d(
     mut emitters: Query<'_, (&'static mut ParticleSystem3D, &'static GlobalTransform3D), Active>,
     cameras: Query<'_, (&'static Camera3D, &'static GlobalTransform3D), Active>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
-    mut mesh_cache: ResMut<'_, crate::shape::MeshSampleDataCache>,
-    (mut death_writer, mut collision_writer): Particle3dEventWriters<'_>,
+    (mut mesh_cache, mut effect_cache): (
+        ResMut<'_, crate::shape::MeshSampleDataCache>,
+        ResMut<'_, CompiledEffectCache>,
+    ),
+    (mut death_writer, mut collision_writer): ParticleEventWriters<'_>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
@@ -175,44 +185,41 @@ pub fn particle_simulate_3d(
     // simulate with collision disabled.
     #[cfg(not(feature = "physics-3d"))]
     let collision_provider: Option<&dyn CollisionProvider> = None;
+    effect_cache.prune();
     let camera = CameraView3D::resolve(cameras.iter());
     for (emitter, transform) in emitters.iter_mut() {
-        let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
+        let id = emitter.effect.id();
+        let Some(effect) = resolve_effect(&server, id) else {
             continue;
         };
-        let rotation = transform.rotation;
-        // Resolve + cache the mesh-surface sampling data for a MeshSurface
-        // emitter (a no-op `None` for every analytic/point shape). Built once per
-        // unique mesh id and reused every frame; `None` while the mesh is still
-        // loading, so the shape sampler takes the Point fallback until then
-        // (CPU/GPU `MeshSurface`-without-data parity).
-        let mesh_data = match &effect.shape {
-            crate::effect::EmitterShapeDesc::MeshSurface { mesh } => {
-                mesh_cache.get_or_build(&server, mesh.id())
-            }
-            _ => None,
-        };
-        let radius = emitter_bounding_radius(emitter.particles(), transform.position);
+        let compiled = effect_cache.get(id, &effect);
+        // The mesh-surface sampling data, built once per mesh and `None` while
+        // the mesh loads (the shape then spawns at the emitter origin).
+        let mesh_data = compiled
+            .shape
+            .mesh
+            .and_then(|mesh| mesh_cache.get_or_build(&server, mesh));
+        let radius = emitter_bounding_radius(emitter.core(), transform.position);
         let (distance, visible) =
             emitter_lod_inputs_3d(camera.as_ref(), transform.position, radius);
-        emitter.simulate_step_with_collision(
-            &effect,
-            dt,
-            transform.position,
-            move |v: Vec3| rotation * v,
+        let inputs = StepInputs {
+            transform: EmitterTransform::new(transform.position, transform.rotation),
+            seed: emitter.seed,
+            capacity: emitter.capacity_for(compiled.lifecycle.max_particles),
             distance,
             visible,
-            budget.as_deref_mut(),
-            mesh_data,
-            collision_provider,
-        );
-        release_sub_emitters!(&server, emitter, &effect, dt);
-        if effect.events.death {
+            budget: budget.as_deref_mut(),
+            mesh: mesh_data,
+            collision: collision_provider,
+        };
+        emitter.simulate_compiled(&compiled, dt, inputs);
+        release_sub_emitters!(&server, effect_cache, emitter, &compiled, dt);
+        if compiled.events.death {
             for event in emitter.drain_death_events() {
                 death_writer.send(event);
             }
         }
-        if effect.events.collision {
+        if compiled.events.collision {
             for event in emitter.drain_collision_events() {
                 collision_writer.send(event);
             }
@@ -230,14 +237,14 @@ pub fn particle_simulate_3d(
 /// measured in the XY plane, and the "frustum" is the camera's world-space
 /// viewport rectangle.
 #[cfg(feature = "particles2d")]
-pub fn particle_simulate_2d(
+pub(crate) fn particle_simulate_2d(
     mut emitters: Query<'_, (&'static mut ParticleSystem2D, &'static GlobalTransform2D), Active>,
     (cameras, screen, ppu): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
-    mut death_writer: EventWriter<'_, ParticleDeathEvent>,
-    mut collision_writer: EventWriter<'_, ParticleCollisionEvent>,
+    mut effect_cache: ResMut<'_, CompiledEffectCache>,
+    (mut death_writer, mut collision_writer): ParticleEventWriters<'_>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
@@ -255,6 +262,7 @@ pub fn particle_simulate_2d(
     // simulate with collision disabled.
     #[cfg(not(feature = "physics-2d"))]
     let collision_provider: Option<&dyn CollisionProvider> = None;
+    effect_cache.prune();
     let camera = CameraView2D::resolve(
         cameras
             .iter()
@@ -271,32 +279,33 @@ pub fn particle_simulate_2d(
                 "ParticleSystem2D backend = Gpu has no GPU path yet; simulating this emitter on the CPU"
             );
         }
-        let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
+        let id = emitter.effect.id();
+        let Some(effect) = resolve_effect(&server, id) else {
             continue;
         };
-        let (sin, cos) = transform.rotation.sin_cos();
-        let radius = emitter_bounding_radius(emitter.particles(), transform.position);
+        let compiled = effect_cache.get(id, &effect);
+        let radius = emitter_bounding_radius(emitter.core(), transform.position);
         let (distance, visible) =
             emitter_lod_inputs_2d(camera.as_ref(), transform.position, radius);
-        emitter.simulate_step_with_collision(
-            &effect,
-            dt,
-            transform.position,
-            move |v: Vec2| Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos),
+        let inputs = StepInputs {
+            transform: EmitterTransform::new(transform.position, transform.rotation),
+            seed: emitter.seed,
+            capacity: emitter.capacity_for(compiled.lifecycle.max_particles),
             distance,
             visible,
-            budget.as_deref_mut(),
+            budget: budget.as_deref_mut(),
             // 2D emitters have no mesh-surface shape, so no mesh data is needed.
-            None,
-            collision_provider,
-        );
-        release_sub_emitters!(&server, emitter, &effect, dt);
-        if effect.events.death {
+            mesh: None,
+            collision: collision_provider,
+        };
+        emitter.simulate_compiled(&compiled, dt, inputs);
+        release_sub_emitters!(&server, effect_cache, emitter, &compiled, dt);
+        if compiled.events.death {
             for event in emitter.drain_death_events() {
                 death_writer.send(event);
             }
         }
-        if effect.events.collision {
+        if compiled.events.collision {
             for event in emitter.drain_collision_events() {
                 collision_writer.send(event);
             }

@@ -112,6 +112,18 @@ fn stage_geometry<V: ParticleVec>(
     }
 }
 
+/// Move the instances of an emitter whose particles live in its own frame
+/// into world space, using the emitter's transform at its last step.
+fn instances_to_world<V: SimVec>(core: &EmitterCore<V>, instances: &mut [ParticleInstance3D]) {
+    if !core.local {
+        return;
+    }
+    for instance in instances {
+        let position = V::from_vec3(Vec3::from_array(instance.position));
+        instance.position = core.position_to_world(position).to_vec3().to_array();
+    }
+}
+
 /// `PreRender`: for every CPU 3D or 2D particle emitter that is playing/paused with
 /// live particles, build a (optionally sorted) instance list and upload it
 /// into that emitter's cached GPU buffer.
@@ -122,11 +134,11 @@ fn stage_geometry<V: ParticleVec>(
 /// visible the same frame instead of one frame late.
 ///
 /// Sorting:
-/// * [`crate::effect::SortMode::PerParticle`] → particles back-to-front by
-///   camera distance (correct alpha blending), and the emitter sorts against
-///   other emitters like `PerEmitter`.
-/// * `PerEmitter` → the emitter draws back-to-front against the other sorted
-///   emitters by its own distance; its particles keep insertion order.
+/// * [`SortMode::ByDistance`] → particles back-to-front by camera distance
+///   (correct alpha blending), and the emitter sorts against the other sorted
+///   emitters by its own distance.
+/// * `OldestFirst` / `YoungestFirst` → the emitter sorts against the other
+///   sorted emitters by its own distance; its particles keep storage order.
 /// * `None` → drawn before every sorted emitter, in a stable order.
 ///
 /// Emitters on a render layer the particle camera's culling mask excludes
@@ -225,10 +237,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                             grid,
                             &mut upload.instances,
                         );
-                        if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                        instances_to_world(emitter.core(), &mut upload.instances);
+                        if effect.render.sort == SortMode::ByDistance {
                             sort_back_to_front(&mut upload.instances, camera_pos_3d);
                         }
-                        upload.depth = emitter_sort_depth(effect.sorting, emitter_pos, camera_pos_3d);
+                        upload.depth = emitter_sort_depth(effect.render.sort, emitter_pos, camera_pos_3d);
                         stage_geometry(upload, draw, emitter.particles(), camera_facing_3d);
                         // The authored texture the draw loop binds for this emitter
                         // (uploaded separately by the texture prep system).
@@ -264,10 +277,10 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                             grid,
                             &mut upload.instances,
                         );
-                        if matches!(child.sorting, crate::effect::SortMode::PerParticle) {
+                        if child.render.sort == SortMode::ByDistance {
                             sort_back_to_front(&mut upload.instances, camera_pos_3d);
                         }
-                        upload.depth = emitter_sort_depth(child.sorting, emitter_pos, camera_pos_3d);
+                        upload.depth = emitter_sort_depth(child.render.sort, emitter_pos, camera_pos_3d);
                         stage_geometry(upload, draw, sub.particles(), camera_facing_3d);
                         upload.texture = effect_texture(&child);
                         upload.max_particles = sub
@@ -328,10 +341,11 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                             grid,
                             &mut upload.instances,
                         );
-                        if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                        instances_to_world(emitter.core(), &mut upload.instances);
+                        if effect.render.sort == SortMode::ByDistance {
                             sort_back_to_front(&mut upload.instances, camera_pos_2d);
                         }
-                        upload.depth = emitter_sort_depth(effect.sorting, emitter_pos, camera_pos_2d);
+                        upload.depth = emitter_sort_depth(effect.render.sort, emitter_pos, camera_pos_2d);
                         stage_geometry(upload, draw, emitter.particles(), camera_facing_2d);
                         upload.texture = effect_texture(&effect);
 
@@ -360,10 +374,10 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                             grid,
                             &mut upload.instances,
                         );
-                        if matches!(child.sorting, crate::effect::SortMode::PerParticle) {
+                        if child.render.sort == SortMode::ByDistance {
                             sort_back_to_front(&mut upload.instances, camera_pos_2d);
                         }
-                        upload.depth = emitter_sort_depth(child.sorting, emitter_pos, camera_pos_2d);
+                        upload.depth = emitter_sort_depth(child.render.sort, emitter_pos, camera_pos_2d);
                         stage_geometry(upload, draw, sub.particles(), camera_facing_2d);
                         upload.texture = effect_texture(&child);
                         upload.max_particles = sub

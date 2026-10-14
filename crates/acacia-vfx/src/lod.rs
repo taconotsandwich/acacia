@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 /// camera to the emitter; `factor` is the spawn-rate multiplier applied in the
 /// `near ..= far` band.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct LodConfig {
     /// Distance below which the emitter runs at full spawn rate.
     pub near: f32,

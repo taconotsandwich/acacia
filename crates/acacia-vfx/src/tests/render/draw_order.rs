@@ -39,8 +39,13 @@ fn only_sorting_effects_carry_a_sort_depth() {
     let emitter = Vec3::new(0.0, 0.0, 3.0);
     let camera = Vec3::ZERO;
     assert_eq!(emitter_sort_depth(SortMode::None, emitter, camera), None);
-    assert_eq!(emitter_sort_depth(SortMode::PerEmitter, emitter, camera), Some(9.0));
-    assert_eq!(emitter_sort_depth(SortMode::PerParticle, emitter, camera), Some(9.0));
+    for sort in [
+        SortMode::ByDistance,
+        SortMode::OldestFirst,
+        SortMode::YoungestFirst,
+    ] {
+        assert_eq!(emitter_sort_depth(sort, emitter, camera), Some(9.0));
+    }
 }
 
 #[test]

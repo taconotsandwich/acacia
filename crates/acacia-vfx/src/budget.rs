@@ -111,6 +111,7 @@ impl VfxBudget {
 ///
 /// [`ParticleEffect`]: crate::effect::ParticleEffect
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CullingConfig {
     /// Keep simulating (advancing `elapsed`, ageing, spawning) while the emitter
     /// is frustum-culled, so particles are in the correct state on re-entry.

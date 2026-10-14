@@ -1,9 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
 use acacia_mesh::{BoundingBox, VertexFormat};
-use proptest::prelude::*;
-// Disambiguate from `proptest::prelude::Rng` (a re-exported trait).
-use super::Rng;
 
 fn quad_mesh() -> Mesh {
     // Two triangles forming a unit quad in the XZ plane, normal +Y.
@@ -26,30 +22,6 @@ fn quad_mesh() -> Mesh {
         },
         vertex_format: VertexFormat::PositionNormal,
         lods: Vec::new(),
-    }
-}
-
-#[test]
-fn point_3d_is_origin_unit_dir() {
-    let mut rng = Rng::new(1);
-    for _ in 0..100 {
-        let (pos, dir) = EmitterShape3D::Point.sample(&mut rng, None);
-        assert_eq!(pos, Vec3::ZERO);
-        assert!((dir.length() - 1.0).abs() < 1e-5);
-    }
-}
-
-#[test]
-fn mesh_surface_without_data_falls_back_to_point() {
-    let handle: Handle<Mesh> = Handle::new(AssetId::new());
-    let shape = EmitterShape3D::MeshSurface { mesh: handle };
-    let mut rng = Rng::new(2);
-    for _ in 0..100 {
-        let (pos, dir) = shape.sample(&mut rng, None);
-        assert!(pos.is_finite());
-        assert_eq!(pos, Vec3::ZERO);
-        assert!(dir.is_finite());
-        assert!((dir.length() - 1.0).abs() < 1e-5);
     }
 }
 
@@ -78,11 +50,9 @@ fn mesh_surface_samples_on_quad() {
     let mesh = quad_mesh();
     let data = MeshSampleData::from_mesh(&mesh).expect("two triangles");
     assert_eq!(data.triangle_count(), 2);
-    let handle: Handle<Mesh> = Handle::new(AssetId::new());
-    let shape = EmitterShape3D::MeshSurface { mesh: handle };
-    let mut rng = Rng::new(3);
-    for _ in 0..1000 {
-        let (pos, dir) = shape.sample(&mut rng, Some(&data));
+    for seed in 0..1000 {
+        let (pos, dir) =
+            data.sample_hashed(ParticleRandom::new(crate::random::particle_seed(3, seed)));
         // On the quad: y == 0, x and z within [0, 1].
         assert!(pos.y.abs() < 1e-4);
         assert!((0.0..=1.0).contains(&pos.x));
@@ -184,101 +154,4 @@ fn mesh_sample_data_without_indices_uses_sequential() {
     mesh.indices = Vec::new();
     let data = MeshSampleData::from_mesh(&mesh).expect("two triangles");
     assert_eq!(data.triangle_count(), 2);
-}
-
-#[test]
-fn edge_2d_dir_is_up() {
-    let mut rng = Rng::new(4);
-    let shape = EmitterShape2D::Edge { length: 4.0 };
-    for _ in 0..100 {
-        let (pos, dir) = shape.sample(&mut rng);
-        assert!(pos.y.abs() < 1e-6);
-        assert!((-2.0..=2.0).contains(&pos.x));
-        assert_eq!(dir, Vec2::Y);
-    }
-}
-
-#[test]
-fn box_face_normals_are_unit_axis() {
-    let mut rng = Rng::new(5);
-    let shape = EmitterShape3D::Box {
-        half_extents: Vec3::new(1.0, 2.0, 3.0),
-    };
-    for _ in 0..1000 {
-        let (pos, dir) = shape.sample(&mut rng, None);
-        assert!(pos.x.abs() <= 1.0 + 1e-5);
-        assert!(pos.y.abs() <= 2.0 + 1e-5);
-        assert!(pos.z.abs() <= 3.0 + 1e-5);
-        assert!((dir.length() - 1.0).abs() < 1e-5);
-    }
-}
-
-#[test]
-fn hemisphere_stays_in_upper_half() {
-    let mut rng = Rng::new(6);
-    let shape = EmitterShape3D::Hemisphere { radius: 2.0 };
-    for _ in 0..1000 {
-        let (pos, dir) = shape.sample(&mut rng, None);
-        assert!(pos.y >= -1e-5, "pos.y = {}", pos.y);
-        assert!(pos.length() <= 2.0 + 1e-4);
-        assert!((dir.length() - 1.0).abs() < 1e-5);
-    }
-}
-
-#[test]
-fn rectangle_2d_within_extents() {
-    let mut rng = Rng::new(8);
-    let shape = EmitterShape2D::Rectangle {
-        half_extents: Vec2::new(3.0, 5.0),
-    };
-    for _ in 0..1000 {
-        let (pos, dir) = shape.sample(&mut rng);
-        assert!(pos.x.abs() <= 3.0 + 1e-5);
-        assert!(pos.y.abs() <= 5.0 + 1e-5);
-        assert!((dir.length() - 1.0).abs() < 1e-5);
-    }
-}
-
-proptest! {
-    /// Sphere positions stay within the radius (volume-uniform spawn).
-    #[test]
-    fn sphere_positions_within_radius(radius in 0.1f32..100.0, seed: u64) {
-        let mut rng = Rng::new(seed);
-        let shape = EmitterShape3D::Sphere { radius };
-        for _ in 0..1000 {
-            let (pos, dir) = shape.sample(&mut rng, None);
-            prop_assert!(pos.length() <= radius + 1e-4);
-            prop_assert!((dir.length() - 1.0).abs() < 1e-4);
-        }
-    }
-
-    /// Cone directions stay within the half-angle of the +Y axis.
-    #[test]
-    fn cone_directions_within_angle(
-        angle in 0.05f32..(std::f32::consts::FRAC_PI_2),
-        radius in 0.1f32..10.0,
-        seed: u64,
-    ) {
-        let mut rng = Rng::new(seed);
-        let shape = EmitterShape3D::Cone { angle, radius, length: 1.0 };
-        let cos_angle = angle.cos();
-        for _ in 0..1000 {
-            let (_pos, dir) = shape.sample(&mut rng, None);
-            let d = dir.dot(UP_3D);
-            prop_assert!(d >= cos_angle - 1e-4, "dot {d} < cos(angle) {cos_angle}");
-            prop_assert!((dir.length() - 1.0).abs() < 1e-4);
-        }
-    }
-
-    /// Circle (2D) positions stay within the radius.
-    #[test]
-    fn circle_positions_within_radius(radius in 0.1f32..100.0, seed: u64) {
-        let mut rng = Rng::new(seed);
-        let shape = EmitterShape2D::Circle { radius };
-        for _ in 0..1000 {
-            let (pos, dir) = shape.sample(&mut rng);
-            prop_assert!(pos.length() <= radius + 1e-4);
-            prop_assert!((dir.length() - 1.0).abs() < 1e-4);
-        }
-    }
 }

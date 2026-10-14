@@ -28,6 +28,7 @@ fn collision_config_round_trips() {
         dampen: 0.5,
         lifetime_loss: 0.75,
         layers: 0xF0F0,
+        mode: CollisionMode::World,
     };
     let toml = toml::to_string(&cfg).expect("serialize");
     let parsed: CollisionConfig = toml::from_str(&toml).expect("deserialize");

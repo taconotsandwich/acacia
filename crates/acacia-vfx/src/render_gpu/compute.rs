@@ -120,22 +120,16 @@ fn compact_bind_group_layout(
     })
 }
 
-/// For a `MeshSurface` effect, resolve the referenced mesh through the
+/// For a `MeshSurface` shape sampling `mesh`, resolve the mesh through the
 /// [`AssetServer`] and build its [`MeshSampleData`], returning `(mesh_id, data)`.
 ///
-/// Returns `None` for any non-`MeshSurface` shape, or when the mesh id is nil /
-/// unknown / still loading / yields no usable triangles. Delegates the actual
-/// resolve + build to the shared [`crate::shape::resolve_mesh_sample_data`] so the
-/// GPU prepare path and the CPU simulate path resolve the same mesh identically
-/// (and take the same Point fallback until it loads — CPU/GPU parity).
-fn resolve_mesh_sample_data(
-    world: &World,
-    effect: &ParticleEffect,
-) -> Option<(AssetId, MeshSampleData)> {
-    let EmitterShapeDesc::MeshSurface { mesh } = &effect.shape else {
-        return None;
-    };
-    let id = mesh.id();
+/// Returns `None` for any other shape, or when the mesh is unknown, still
+/// loading or yields no usable triangles. Delegates to the shared
+/// [`crate::shape::resolve_mesh_sample_data`] so the GPU prepare path and the
+/// CPU simulate path resolve the same mesh identically (and take the same
+/// Point fallback until it loads).
+fn resolve_shape_mesh(world: &World, mesh: Option<AssetId>) -> Option<(AssetId, MeshSampleData)> {
+    let id = mesh?;
     let server = world.get_resource::<AssetServer>()?;
     crate::shape::resolve_mesh_sample_data(&server, id).map(|data| (id, data))
 }
@@ -233,6 +227,9 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     // admission pass (no GPU room / no shader variant); in both cases the
     // emitter is never spawn-stepped here, so the handover is lossless.
     let mut fall_back_to_cpu: Vec<Entity> = Vec::new();
+    let mut effect_cache = world
+        .remove_resource::<CompiledEffectCache>()
+        .unwrap_or_default();
     for entity in gpu_entities {
         let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
             continue;
@@ -244,9 +241,10 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         }
         // Like the CPU path, an emitter whose effect is nil or still loading
         // simulates nothing this frame.
-        let Some(effect) = crate::render::try_resolve_effect_ref(world, emitter.effect) else {
+        let Some(source) = crate::render::try_resolve_effect_ref(world, emitter.effect) else {
             continue;
         };
+        let effect = effect_cache.get(emitter.effect.id(), &source);
         if let Some(reason) = cpu_only_reason(&effect) {
             warn_cpu_route(entity, &effect, reason);
             fall_back_to_cpu.push(entity);
@@ -261,12 +259,12 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             transform.position,
             gpu_effect_bound_radius(&effect),
         );
-        let variant = ParticleVariantKey::from_modifiers(&effect.modifiers);
-        let requested_max = emitter.effective_capacity(&effect);
+        let variant = ParticleVariantKey::from_effect(&source);
+        let requested_max = emitter.effective_capacity(&source);
         // Resolve mesh-surface sampling data while the AssetServer is in scope (a
         // no-op for non-MeshSurface shapes). Done here, before the device borrow,
         // so the dispatch pass can build/cache the GPU triangle buffer.
-        let mesh = resolve_mesh_sample_data(world, &effect);
+        let mesh = resolve_shape_mesh(world, effect.shape.mesh);
         pending.push(Pending {
             entity,
             effect,
@@ -280,6 +278,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             mesh,
         });
     }
+    world.insert_resource(effect_cache);
 
     if pending.is_empty() {
         // Still hand over the emitters the pre-pass rejected: an effect that is
@@ -357,7 +356,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             emitter.gpu_spawn_step(
                 &p.effect,
                 dt,
-                p.world_pos,
+                EmitterTransform::new(p.world_pos, p.world_rot),
                 p.distance,
                 p.visible,
                 budget.as_mut(),
@@ -413,7 +412,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
 /// fallback (S1).
 struct Pending {
     entity: Entity,
-    effect: Arc<ParticleEffect>,
+    effect: Arc<CompiledEffect>,
     world_pos: Vec3,
     world_rot: Quat,
     /// Camera distance for spawn LOD (`None` without a camera).
@@ -435,7 +434,7 @@ struct Pending {
 /// spawn-step pass, then consumed by [`dispatch_emitter`].
 struct Step {
     entity: Entity,
-    effect: Arc<ParticleEffect>,
+    effect: Arc<CompiledEffect>,
     /// Emitter world rotation, applied to the sampled spawn shape.
     world_rot: Quat,
     variant: ParticleVariantKey,
@@ -486,23 +485,25 @@ fn dispatch_emitter(
     };
     let capacity = buffers.capacity;
 
-    // Upload SimParams. `from_effect` set `shape_kind` (MeshSurface for a mesh
-    // emitter) and a zero `mesh_triangle_count`; overwrite the count with the
-    // resolved triangle count so the kernel samples the mesh (or, when 0, falls
-    // back to Point — matching the CPU no-data path).
-    let mut params = SimParams::from_effect(
+    // Upload SimParams. `from_compiled` sets `shape_kind` (MeshSurface for a
+    // mesh emitter) and a zero `mesh_triangle_count`; overwrite the count with
+    // the resolved triangle count so the kernel samples the mesh (or, when 0,
+    // falls back to Point, matching the CPU no-data path).
+    let mut params = SimParams::from_compiled(
         &step.effect,
-        capacity,
-        step.spawn_count.min(capacity),
-        step.dt,
-        step.elapsed,
-        step.elapsed_prev,
-        step.world_pos,
-        step.world_vel,
-        step.seed,
+        &GpuFrame {
+            capacity,
+            spawn_count: step.spawn_count.min(capacity),
+            delta_time: step.dt,
+            elapsed: step.elapsed,
+            elapsed_prev: step.elapsed_prev,
+            position: step.world_pos,
+            velocity: step.world_vel,
+            rotation: step.world_rot,
+            seed: step.seed,
+        },
     );
     params.mesh_triangle_count = mesh_triangle_count;
-    params.emitter_rotation = step.world_rot.to_array();
     let params_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
         label: Some("acacia.particles.gpu.sim_params"),
         size: std::mem::size_of::<SimParams>() as u64,
@@ -514,7 +515,7 @@ fn dispatch_emitter(
     // pass samples only the active modifiers' tables (the rest stay zeroed and are
     // never read). A uniform (not storage) keeps the sim pass within the 4-storage
     // downlevel cap.
-    let luts = OverLifetimeLuts::from_effect(&step.effect);
+    let luts = OverLifetimeLuts::from_compiled(&step.effect, step.world_rot);
     let luts_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
         label: Some("acacia.particles.gpu.sim_luts"),
         size: std::mem::size_of::<OverLifetimeLuts>() as u64,

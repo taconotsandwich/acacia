@@ -10,8 +10,8 @@
 //!
 //! The components derive `serde` so they can appear in node files. The authored
 //! fields (`effect`, `backend`, `seed`, `max_particles`, `auto_play`) round-trip
-//! to disk; the live simulation state (`particles`, `accumulator`, `elapsed`,
-//! `state`) is marked `#[serde(skip)]` and rebuilt at runtime.
+//! to disk; the runtime state (particles, timeline, events) is skipped and
+//! rebuilt at runtime.
 //!
 //! The effect reference is stored as a serializable [`AssetRef<ParticleEffect>`]
 //! (a typed `AssetId` wrapper), *not* a [`Handle<ParticleEffect>`]: handles are
@@ -21,16 +21,29 @@
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.
 
-use acacia_core::{AssetRef, Resource};
+use std::sync::Arc;
+
+use acacia_core::AssetRef;
 use acacia_loader::Handle;
 #[cfg(feature = "particles2d")]
 use glam::Vec2;
+use glam::Vec4;
 #[cfg(feature = "particles3d")]
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::ParticleBuffer;
+use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
+use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+use crate::lod::lod_spawn_scale;
+use crate::random::{channel, event_seed, fold_seed, ParticleRandom};
+use crate::simulate::{sanitize_dt, simulate_emitter, StepInputs};
+use crate::space::{EmitterTransform, SimVec};
+use crate::sub_emitter::{
+    advance, release, sync_states, SubEmitterState, TriggerPoint, TriggerSources,
+};
 
 // ---------------------------------------------------------------------------
 // EmitterState / ParticleBackend
@@ -80,6 +93,8 @@ pub enum ParticleBackend {
     Gpu,
 }
 
+include!("emitter/playback.rs");
+include!("emitter/core.rs");
 include!("emitter/components.rs");
 include!("emitter/simulation.rs");
 include!("emitter/sub_emitters.rs");

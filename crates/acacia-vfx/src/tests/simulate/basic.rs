@@ -17,7 +17,7 @@ fn age_kill_invariant_holds_after_step() {
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let mut effect = point_effect(500.0, 0.05);
-    effect.lifetime_range = (0.02, 0.1);
+    effect.initial.lifetime = ParticleValue::range(0.02, 0.1);
     for _ in 0..20 {
         step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
         let buf = emitter.particles();
@@ -34,7 +34,7 @@ fn age_kill_invariant_holds_after_step() {
 
 #[test]
 fn zero_lifetime_keeps_count_zero() {
-    // lifetime_range [0,0]: spawned then immediately killed each frame.
+    // Lifetime 0: spawned then immediately killed each frame.
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let effect = point_effect(100.0, 0.0);
@@ -59,17 +59,12 @@ fn capacity_does_not_overflow_and_keeps_running() {
 
 #[test]
 fn burst_spawns_exactly_count_on_crossing() {
-    // count 50, time 0, cycles 0: exactly 50 on the frame crossing t=0,
-    // none after. spawn_rate is 0 so only the burst contributes.
+    // A single burst of 50 at time 0: exactly 50 on the frame crossing t=0,
+    // none after. The rate is 0 so only the burst contributes.
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let mut effect = point_effect(0.0, 1000.0);
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: 50,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.emission.bursts = vec![Burst::once(0.0, 50)];
     // The emitter starts at elapsed 0, so the first step's window is
     // [0, dt] (include_start) and the time=0 burst fires exactly once.
     step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
@@ -82,26 +77,19 @@ fn burst_spawns_exactly_count_on_crossing() {
 
 #[test]
 fn zero_dt_first_frame_fires_time_zero_burst_once() {
-    // Regression: the engine delivers dt == 0 on the very first frame
-    // (Time::delta_secs starts at 0), so `elapsed` stays 0 across the first
-    // two steps. A one-shot `time: 0` burst must still fire exactly N total
-    // (not 2N): once on the zero-dt step, and never again on the next step.
+    // The engine delivers dt == 0 on the very first frame (Time::delta_secs
+    // starts at 0). A zero-length step does not run at all, so a one-shot
+    // `time: 0` burst fires exactly N total, on the first real step.
     const N: u32 = 50;
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let mut effect = point_effect(0.0, 1000.0); // no continuous rate
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: N,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.emission.bursts = vec![Burst::once(0.0, N)];
 
-    // First frame: dt == 0 (the real first-frame delta). The burst fires.
+    // First frame: dt == 0 (the real first-frame delta). Nothing runs.
     step_3d(&mut emitter, &effect, 0.0, Vec3::ZERO);
-    // Second frame: dt > 0 but elapsed is still 0 going in. The old
-    // `include_burst_start = elapsed_prev == 0.0` logic re-fired here for a
-    // total of 2N; with the persistent emission-start signal it must not.
+    assert_eq!(emitter.particle_count(), 0);
+    // Second frame: the first real step fires the burst once.
     step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), N, "time:0 burst double-fired");
 
@@ -118,12 +106,7 @@ fn normal_first_frame_fires_time_zero_burst_once() {
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let mut effect = point_effect(0.0, 1000.0);
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: N,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.emission.bursts = vec![Burst::once(0.0, N)];
     step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), N);
     step_3d(&mut emitter, &effect, 0.016, Vec3::ZERO);
@@ -165,12 +148,7 @@ fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
     // turns into NaN, the pre-existing particle does not move, and the step
     // spawns nothing (it is skipped entirely).
     let mut effect = point_effect(1000.0, 1.0e9); // would spawn if it ran
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: 10,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.emission.bursts = vec![Burst::once(0.0, 10)];
     for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         let mut emitter = emitter_with_one_particle(Vec3::new(2.0, -3.0, 4.0));
         step_3d(&mut emitter, &effect, bad, Vec3::ZERO);
@@ -251,17 +229,11 @@ fn gravity_integration_matches_semi_implicit_euler() {
     *emitter.particles_mut() = ParticleBuffer::with_capacity(1);
     emitter.particles_mut().push(Vec3::ZERO, Vec3::ZERO, 1000.0);
 
-    let effect = ParticleEffect {
-        spawn_rate: 0.0,
-        speed_range: (0.0, 0.0),
-        lifetime_range: (1000.0, 1000.0),
-        max_particles: 1,
-        shape: EmitterShapeDesc::Point,
-        modifiers: vec![ModifierDesc::Gravity {
-            acceleration: Vec3::new(0.0, g, 0.0),
-        }],
-        ..Default::default()
-    };
+    let mut effect = point_effect(0.0, 1000.0);
+    effect.lifecycle.max_particles = 1;
+    effect.modifiers = vec![ModifierDesc::Gravity(GravityModifier::new(Vec3::new(
+        0.0, g, 0.0,
+    )))];
 
     for _ in 0..steps {
         step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
@@ -308,21 +280,21 @@ fn lod_reduced_band_halves_spawn_count() {
 
     for _ in 0..100 {
         // distance 10 => Full (scale 1.0); distance 35 => Reduced (0.5).
-        full.simulate_step_with(
+        step_with(
+            &mut full,
             &effect,
             0.01,
             Vec3::ZERO,
-            |v| v,
             Some(10.0),
             true,
             None,
             None,
         );
-        reduced.simulate_step_with(
+        step_with(
+            &mut reduced,
             &effect,
             0.01,
             Vec3::ZERO,
-            |v| v,
             Some(35.0),
             true,
             None,
@@ -347,11 +319,11 @@ fn lod_culled_band_spawns_nothing() {
     emitter.max_particles = 1000;
     for _ in 0..50 {
         // distance 100 => beyond far => scale 0.0.
-        emitter.simulate_step_with(
+        step_with(
+            &mut emitter,
             &effect,
             0.01,
             Vec3::ZERO,
-            |v| v,
             Some(100.0),
             true,
             None,
@@ -369,7 +341,16 @@ fn lod_absent_distance_uses_full_rate() {
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     for _ in 0..100 {
-        emitter.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, None, true, None, None);
+        step_with(
+            &mut emitter,
+            &effect,
+            0.01,
+            Vec3::ZERO,
+            None,
+            true,
+            None,
+            None,
+        );
     }
     assert_eq!(emitter.particle_count(), 100);
 }

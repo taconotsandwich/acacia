@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::effect::{InheritModeDesc, ModifierDesc};
+use crate::effect::{InheritModeDesc, ModifierDesc, ParticleEffect};
 
 /// `#ifdef` symbol enabling the gravity / constant-acceleration block.
 pub const MOD_GRAVITY: &str = "MOD_GRAVITY";
@@ -46,22 +46,22 @@ pub const MOD_ROTATION_OVER_LIFETIME: &str = "MOD_ROTATION_OVER_LIFETIME";
 /// [`OverLifetimeLuts`](crate::gpu::OverLifetimeLuts)).
 fn modifier_define(m: &ModifierDesc) -> Option<&'static str> {
     match m {
-        ModifierDesc::Gravity { .. } => Some(MOD_GRAVITY),
-        ModifierDesc::ForceOverLifetime { .. } => Some(MOD_FORCE_OVER_LIFETIME),
-        ModifierDesc::VelocityOverLifetime { .. } => Some(MOD_VELOCITY_OVER_LIFETIME),
-        ModifierDesc::LinearDrag { .. } => Some(MOD_DRAG),
-        ModifierDesc::Noise { .. } => Some(MOD_NOISE),
-        ModifierDesc::LimitVelocity { .. } => Some(MOD_LIMIT_VELOCITY),
-        ModifierDesc::InheritVelocity { mode, .. } => match mode {
+        ModifierDesc::Gravity(_) => Some(MOD_GRAVITY),
+        ModifierDesc::ForceOverLifetime(_) => Some(MOD_FORCE_OVER_LIFETIME),
+        ModifierDesc::VelocityOverLifetime(_) => Some(MOD_VELOCITY_OVER_LIFETIME),
+        ModifierDesc::LinearDrag(_) => Some(MOD_DRAG),
+        ModifierDesc::Noise(_) => Some(MOD_NOISE),
+        ModifierDesc::LimitVelocity(_) => Some(MOD_LIMIT_VELOCITY),
+        ModifierDesc::InheritVelocity(m) => match m.mode {
             InheritModeDesc::Current => Some(MOD_INHERIT_VELOCITY),
             // Initial inheritance is folded in at spawn, not simulated per frame.
             InheritModeDesc::Initial => None,
         },
-        ModifierDesc::ColorOverLifetime { .. } => Some(MOD_COLOR_OVER_LIFETIME),
-        ModifierDesc::SizeOverLifetime { .. } => Some(MOD_SIZE_OVER_LIFETIME),
-        ModifierDesc::RotationOverLifetime { .. } => Some(MOD_ROTATION_OVER_LIFETIME),
+        ModifierDesc::ColorOverLifetime(_) => Some(MOD_COLOR_OVER_LIFETIME),
+        ModifierDesc::SizeOverLifetime(_) => Some(MOD_SIZE_OVER_LIFETIME),
+        ModifierDesc::RotationOverLifetime(_) => Some(MOD_ROTATION_OVER_LIFETIME),
         // No per-particle GPU sim block.
-        ModifierDesc::TextureSheetAnimation { .. } => None,
+        ModifierDesc::TextureSheetAnimation(_) => None,
     }
 }
 
@@ -78,6 +78,11 @@ pub struct ParticleVariantKey {
 }
 
 impl ParticleVariantKey {
+    /// Derive the variant key of `effect`.
+    pub fn from_effect(effect: &ParticleEffect) -> Self {
+        Self::from_modifiers(&effect.modifiers)
+    }
+
     /// Derive the variant key from an effect's modifier descriptors.
     pub fn from_modifiers(modifiers: &[ModifierDesc]) -> Self {
         let mut defines = BTreeSet::new();

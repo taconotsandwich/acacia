@@ -113,6 +113,15 @@ impl Plugin for VfxPlugin {
             app.add_resource(crate::shape::MeshSampleDataCache::new());
         }
 
+        // Every loaded effect's compiled form, shared by all emitters using it.
+        if app
+            .world
+            .get_resource::<crate::compiled::CompiledEffectCache>()
+            .is_none()
+        {
+            app.add_resource(crate::compiled::CompiledEffectCache::default());
+        }
+
         // Particle events flow through the engine event bus.
         app.add_event::<ParticleDeathEvent>();
         app.add_event::<ParticleCollisionEvent>();

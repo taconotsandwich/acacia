@@ -2,8 +2,8 @@
 // SimParams GPU uniform (must match `struct SimParams` in particle_common.wgsl)
 // ---------------------------------------------------------------------------
 
-/// Emitter shape kinds the GPU spawn kernel samples (mirrors the analytic
-/// [`EmitterShape3D`](crate::shape::EmitterShape3D) variants). Stored in
+/// Emitter shape kinds the GPU spawn kernel samples (the 3D forms of an
+/// effect's [`EmitterShapeDesc`](crate::effect::EmitterShapeDesc)). Stored in
 /// [`SimParams::shape_kind`]; the matching numeric values appear in
 /// `particle_spawn.wgsl`'s `switch (params.shape_kind)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,150 +138,158 @@ const _: () = assert!(
     "SimParams must be 192 bytes to match the WGSL std140 layout"
 );
 
+/// One GPU emitter's inputs for a frame.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GpuFrame {
+    /// Total slot capacity.
+    pub capacity: u32,
+    /// Particles the spawn kernel emits, already clamped to free slots.
+    pub spawn_count: u32,
+    /// Seconds simulated this frame.
+    pub delta_time: f32,
+    /// Seconds simulated since playback started, after this frame.
+    pub elapsed: f32,
+    /// Seconds simulated since playback started, before this frame.
+    pub elapsed_prev: f32,
+    /// Emitter world position.
+    pub position: glam::Vec3,
+    /// Emitter world velocity.
+    pub velocity: glam::Vec3,
+    /// Emitter world rotation.
+    pub rotation: glam::Quat,
+    /// The emitter's authored seed.
+    pub seed: u64,
+}
+
+/// The per-frame spawn stream offset: whole microseconds of playback before
+/// the frame, so consecutive frames draw distinct but reproducible spawn
+/// randomness.
+fn elapsed_to_stream(elapsed: f32) -> u64 {
+    if elapsed.is_finite() {
+        (elapsed.max(0.0) * 1_000_000.0) as u64
+    } else {
+        0
+    }
+}
+
+/// The `(min, max)` of a scalar start value the GPU draws uniformly (a
+/// constant or a range; anything else is routed to the CPU).
+fn uniform_range(value: &CompiledValue<f32>, fallback: f32) -> (f32, f32) {
+    match *value {
+        CompiledValue::Constant(value) => (value, value),
+        CompiledValue::Range { min, max, .. } => (min, max),
+        _ => (fallback, fallback),
+    }
+}
+
+fn finite_speed(value: f32) -> f32 {
+    if value.is_finite() {
+        value
+    } else {
+        0.0
+    }
+}
+
+fn finite_lifetime(value: f32) -> f32 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
+    }
+}
+
 impl SimParams {
-    /// Build the uniform from a [`GpuSpawnStep`](crate::emitter::GpuSpawnStep)'s
-    /// transform/timeline plus the resolved effect's spawn ranges and modifier
-    /// parameters. The caller has already clamped `spawn_count` to GPU free
-    /// slots. Modifier fields default to zero when the effect lacks that
-    /// modifier (the corresponding `MOD_*` block is then not compiled in).
-    // Each parameter is an independent per-frame input the GPU uniform needs;
-    // bundling them into a struct would just move the boilerplate to the call
-    // site (mirrors the `simulate_step_with` / `spawn_rate` `#[allow]`s).
-    //
-    // `elapsed_prev` (the emitter's elapsed time BEFORE this step's `dt`) is
-    // folded into the spawn seed exactly like the CPU re-seeds each step
-    // (`Rng::new(seed + elapsed_to_stream(elapsed_prev))`), so consecutive GPU
-    // frames draw distinct — yet deterministic — spawn randomness instead of the
-    // same per-thread values every frame. `elapsed` (== `elapsed_now`) still
-    // drives the noise-scroll term, matching the CPU `ModifierContext.elapsed`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn from_effect(
-        effect: &crate::effect::ParticleEffect,
-        capacity: u32,
-        spawn_count: u32,
-        delta_time: f32,
-        elapsed: f32,
-        elapsed_prev: f32,
-        emitter_position: glam::Vec3,
-        emitter_velocity: glam::Vec3,
-        seed: u64,
-    ) -> Self {
-        use crate::effect::{EmitterShapeDesc, InheritModeDesc, ModifierDesc};
-        // Mirror the CPU spawn re-seed: fold the microsecond per-step stream
-        // offset into the 64-bit seed BEFORE collapsing to the u32 the spawn
-        // kernel hashes. Same seed + same elapsed sequence replays identically;
-        // a different `elapsed_prev` (i.e. the next frame) yields a different
-        // stream, decorrelating per-frame spawn randomness (no banding).
-        let stream_seed = seed.wrapping_add(crate::simulate::elapsed_to_stream(elapsed_prev));
-        // Map the serialized 3D shape descriptor to the GPU `shape_kind` + packed
-        // `shape_params` the spawn kernel reads. This mirrors the analytic CPU
-        // shapes in `shape.rs::EmitterShape3D::sample`. `MeshSurface` maps to its
-        // own kind; the caller (dispatch path) resolves the mesh and overwrites
-        // `mesh_triangle_count` once the triangle buffer is bound — until then
-        // `mesh_triangle_count == 0`, which the kernel treats as "no triangles"
-        // and falls back to Point, exactly like the CPU `MeshSurface`-without-data
-        // path. The 2D-only variants (Circle/Edge/Rectangle) have no 3D sampler
-        // and fall back to Point (origin + random unit-sphere direction).
-        let (shape_kind, shape_params) = match &effect.shape {
-            EmitterShapeDesc::Sphere { radius } => (ShapeKind::Sphere, [*radius, 0.0, 0.0, 0.0]),
-            EmitterShapeDesc::Hemisphere { radius } => {
-                (ShapeKind::Hemisphere, [*radius, 0.0, 0.0, 0.0])
-            }
-            // The CPU samples the base disk only and ignores `length`, so we pack
-            // just the half-angle and base radius.
-            EmitterShapeDesc::Cone { angle, radius, .. } => {
-                (ShapeKind::Cone, [*angle, *radius, 0.0, 0.0])
-            }
-            EmitterShapeDesc::Box { half_extents } => (
+    /// Build the uniform for one emitter frame from its compiled effect.
+    ///
+    /// Only what the interim GPU kernels can express is read: the plain 3D
+    /// shape, uniform speed and lifetime ranges, constant start values and
+    /// constant velocity-op parameters. Effects that need more are routed to
+    /// the CPU before they reach this point. Velocity ops the effect lacks
+    /// stay zero (their `MOD_*` block is not compiled in).
+    pub(crate) fn from_compiled(effect: &CompiledEffect, frame: &GpuFrame) -> Self {
+        let stream_seed = frame
+            .seed
+            .wrapping_add(elapsed_to_stream(frame.elapsed_prev));
+        // A mesh shape keeps a zero triangle count until the dispatch path
+        // binds the triangle buffer; the kernel then spawns like `Point`, as
+        // the CPU does while the mesh loads. Shapes without a 3D form spawn
+        // like `Point` too.
+        let (shape_kind, shape_params) = match effect.shape.form {
+            ShapeForm::Sphere { radius } => (ShapeKind::Sphere, [radius, 0.0, 0.0, 0.0]),
+            ShapeForm::Hemisphere { radius } => (ShapeKind::Hemisphere, [radius, 0.0, 0.0, 0.0]),
+            ShapeForm::Cone { angle, radius } => (ShapeKind::Cone, [angle, radius, 0.0, 0.0]),
+            ShapeForm::Box { half_extents } => (
                 ShapeKind::Box,
                 [half_extents.x, half_extents.y, half_extents.z, 0.0],
             ),
-            EmitterShapeDesc::MeshSurface { .. } => (ShapeKind::MeshSurface, [0.0; 4]),
-            EmitterShapeDesc::Point
-            | EmitterShapeDesc::Circle { .. }
-            | EmitterShapeDesc::Edge { .. }
-            | EmitterShapeDesc::Rectangle { .. } => (ShapeKind::Point, [0.0; 4]),
+            ShapeForm::MeshSurface => (ShapeKind::MeshSurface, [0.0; 4]),
+            ShapeForm::Point
+            | ShapeForm::Circle { .. }
+            | ShapeForm::Edge { .. }
+            | ShapeForm::Rectangle { .. } => (ShapeKind::Point, [0.0; 4]),
         };
+        let initial = &effect.initial;
+        let speed = uniform_range(&initial.speed, 0.0);
+        let lifetime = uniform_range(&initial.lifetime, 1.0);
         let mut p = SimParams {
-            delta_time,
-            elapsed,
-            spawn_count,
-            capacity,
-            emitter_position: emitter_position.to_array(),
+            delta_time: frame.delta_time,
+            elapsed: frame.elapsed,
+            spawn_count: frame.spawn_count,
+            capacity: frame.capacity,
+            emitter_position: frame.position.to_array(),
             spawn_base_seed: (stream_seed as u32) ^ ((stream_seed >> 32) as u32),
-            emitter_velocity: emitter_velocity.to_array(),
-            // Sanitize the untrusted `speed_range`/`lifetime_range` endpoints
-            // before they reach the spawn shader, so a NaN/inf asset field can't
-            // produce NaN velocity/position or a NaN lifetime on the GPU backend
-            // (the spawn shader's `rand_range` has no finiteness guard). Uses the
-            // same coercion as the CPU spawn path; a no-op for valid effects.
+            emitter_velocity: frame.velocity.to_array(),
             speed_lifetime_range: [
-                crate::spawn::sanitize_speed(effect.speed_range.0),
-                crate::spawn::sanitize_speed(effect.speed_range.1),
-                crate::spawn::sanitize_lifetime(effect.lifetime_range.0),
-                crate::spawn::sanitize_lifetime(effect.lifetime_range.1),
+                finite_speed(speed.0),
+                finite_speed(speed.1),
+                finite_lifetime(lifetime.0),
+                finite_lifetime(lifetime.1),
             ],
             shape_kind: shape_kind as u32,
             shape_params,
-            // Spawn-time start values mirror the CPU spawn defaults
-            // (`ParticleBuffer::push`): opaque white, size 1.0, rotation 0.0. The
-            // spawn kernel reads these instead of hardcoding, so authored start
-            // values can flow through this seam later. `..Default::default()`
-            // below would zero them (black / size 0), so set them explicitly.
-            start_color: [1.0, 1.0, 1.0, 1.0],
-            start_size: 1.0,
-            start_rotation: 0.0,
-            // Identity: a zeroed quaternion would collapse every spawn onto
-            // the emitter origin.
-            emitter_rotation: glam::Quat::IDENTITY.to_array(),
-            // Both inherit factors default to 0.0: with NO InheritVelocity
-            // modifier the GPU adds zero emitter velocity, exactly like the CPU
-            // (`spawn::initial_inherited_velocity` sums nothing; the per-frame
-            // `Modifier::apply` for Current is gated by the modifier's presence).
+            start_color: initial
+                .color
+                .as_constant()
+                .filter(|color| color.is_finite())
+                .unwrap_or(glam::Vec4::ONE)
+                .to_array(),
+            start_size: finite_speed(initial.size.as_constant().unwrap_or(1.0)),
+            start_rotation: finite_speed(initial.rotation.as_constant().unwrap_or(0.0)),
+            emitter_rotation: frame.rotation.to_array(),
             ..Default::default()
         };
-        for m in &effect.modifiers {
-            match m {
-                ModifierDesc::Gravity { acceleration } => {
-                    p.gravity = acceleration.to_array();
+        for op in &effect.ops.ops {
+            match &op.op {
+                Op::Gravity { acceleration } => {
+                    p.gravity = acceleration
+                        .as_constant()
+                        .unwrap_or(glam::Vec3::ZERO)
+                        .to_array();
                 }
-                ModifierDesc::LinearDrag { drag } => p.drag = *drag,
-                ModifierDesc::Noise {
-                    frequency,
+                Op::Drag { drag } => p.drag = drag.as_constant().unwrap_or(0.0),
+                Op::Noise {
                     amplitude,
+                    frequency,
                     octaves,
                     scroll_speed,
                 } => {
                     p.noise_frequency = *frequency;
-                    p.noise_amplitude = *amplitude;
+                    p.noise_amplitude = amplitude.as_constant().unwrap_or(0.0);
                     p.noise_octaves = *octaves;
                     p.noise_scroll = *scroll_speed;
                 }
-                ModifierDesc::LimitVelocity { max_speed, damping } => {
-                    p.max_speed = *max_speed;
+                Op::LimitVelocity { max_speed, damping } => {
+                    p.max_speed = max_speed.as_constant().unwrap_or(f32::INFINITY);
                     p.velocity_damping = *damping;
                 }
-                // Split by mode to match the CPU exactly: `Initial` is folded in
-                // once at spawn (spawn kernel reads `inherit_initial_factor`);
-                // `Current` is added every frame in sim (sim kernel's
-                // MOD_INHERIT_VELOCITY block reads `inherit_current_factor`).
-                // Factors accumulate so multiple modifiers of a mode sum, exactly
-                // like `spawn::initial_inherited_velocity` / repeated
-                // `Modifier::apply`.
-                ModifierDesc::InheritVelocity {
-                    factor,
-                    mode: InheritModeDesc::Initial,
-                } => {
-                    p.inherit_initial_factor += *factor;
-                }
-                ModifierDesc::InheritVelocity {
-                    factor,
-                    mode: InheritModeDesc::Current,
-                } => {
-                    p.inherit_current_factor += *factor;
+                Op::InheritCurrent { factor } => {
+                    p.inherit_current_factor += finite_speed(factor.as_constant().unwrap_or(0.0));
                 }
                 _ => {}
             }
+        }
+        for (factor, _) in &effect.ops.inherit_initial {
+            p.inherit_initial_factor += finite_speed(factor.as_constant().unwrap_or(0.0));
         }
         p
     }
@@ -360,45 +368,50 @@ fn lut_tap_t(i: usize) -> f32 {
 }
 
 impl OverLifetimeLuts {
-    /// Bake the over-lifetime LUTs for `effect`'s modifiers.
+    /// Bake the over-lifetime tables of `effect`'s ops for an emitter whose
+    /// world rotation is `rotation` (which turns emitter-space force and
+    /// velocity values into world space).
     ///
-    /// Walks the effect's `ModifierDesc` list and, for each over-lifetime
-    /// modifier, samples its curve/gradient at the `LUT_TAPS` evenly-spaced taps.
-    /// Modifiers absent from the effect leave their table zeroed (never sampled by
-    /// the shader). Multiple modifiers of the same kind: the last one wins (the
-    /// sim shader has a single block per kind), mirroring how a single GPU block
-    /// reads one table. The projected runtime modifier list is used so the bake
-    /// goes through the same `Curve`/`Gradient` the CPU samples.
-    pub fn from_effect(effect: &crate::effect::ParticleEffect) -> Self {
-        use crate::effect::ModifierDesc;
+    /// Each value is evaluated through the effect's own lookup tables, so a
+    /// constant bakes a flat table and a curve the same samples the CPU
+    /// reads. Ops the effect lacks leave their table zeroed (never sampled).
+    pub(crate) fn from_compiled(effect: &CompiledEffect, rotation: glam::Quat) -> Self {
+        let eval = EvalContext {
+            luts: &effect.luts,
+            parameters: &effect.default_parameters,
+        };
+        let random = ParticleRandom::new(0);
+        let vector = |value: &CompiledValue<glam::Vec3>, local: bool, t: f32| {
+            let v = value.eval(t, random, 0, eval);
+            let v = if local { rotation * v } else { v };
+            [v.x, v.y, v.z, 0.0]
+        };
         let mut luts = Self::default();
-        for m in &effect.modifiers {
-            match m {
-                ModifierDesc::ColorOverLifetime { gradient } => {
-                    for (i, slot) in luts.color.iter_mut().enumerate() {
-                        *slot = gradient.sample(lut_tap_t(i)).to_array();
-                    }
-                }
-                ModifierDesc::ForceOverLifetime { curve } => {
+        for op in &effect.ops.ops {
+            match &op.op {
+                Op::Force { force, local } => {
                     for (i, slot) in luts.force.iter_mut().enumerate() {
-                        let v = curve.sample(lut_tap_t(i));
-                        *slot = [v.x, v.y, v.z, 0.0];
+                        *slot = vector(force, *local, lut_tap_t(i));
                     }
                 }
-                ModifierDesc::VelocityOverLifetime { curve } => {
+                Op::VelocityOffset { velocity, local } => {
                     for (i, slot) in luts.velocity.iter_mut().enumerate() {
-                        let v = curve.sample(lut_tap_t(i));
-                        *slot = [v.x, v.y, v.z, 0.0];
+                        *slot = vector(velocity, *local, lut_tap_t(i));
                     }
                 }
-                ModifierDesc::SizeOverLifetime { curve } => {
-                    for i in 0..LUT_TAPS {
-                        luts.size[i / 4][i % 4] = curve.sample(lut_tap_t(i));
+                Op::Color { color } => {
+                    for (i, slot) in luts.color.iter_mut().enumerate() {
+                        *slot = color.eval(lut_tap_t(i), random, 0, eval).to_array();
                     }
                 }
-                ModifierDesc::RotationOverLifetime { curve } => {
+                Op::Size { size } => {
                     for i in 0..LUT_TAPS {
-                        luts.rotation[i / 4][i % 4] = curve.sample(lut_tap_t(i));
+                        luts.size[i / 4][i % 4] = size.eval(lut_tap_t(i), random, 0, eval);
+                    }
+                }
+                Op::Rotation { rotation } => {
+                    for i in 0..LUT_TAPS {
+                        luts.rotation[i / 4][i % 4] = rotation.eval(lut_tap_t(i), random, 0, eval);
                     }
                 }
                 _ => {}

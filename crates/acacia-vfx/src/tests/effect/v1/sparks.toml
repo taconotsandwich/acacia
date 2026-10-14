@@ -1,0 +1,73 @@
+type = "acacia.vfx.particleeffect"
+spawn_rate = 40.0
+speed_range = [2.0, 5.0]
+lifetime_range = [0.5, 0.5]
+max_particles = 256
+render_mode = "StretchedBillboard"
+sorting = "PerParticle"
+soft_distance = 0.25
+texture = "11111111-2222-4333-8444-555555555555"
+glow = true
+
+[shape]
+type = "Cone"
+angle = 0.4
+radius = 0.1
+
+[[bursts]]
+time = 0.0
+count = 30
+cycles = 2
+interval = 0.5
+
+[[bursts]]
+time = 1.0
+count = 5
+cycles = 3
+interval = 0.0
+
+[[modifiers]]
+type = "Gravity"
+acceleration = [0.0, -9.81, 0.0]
+
+[[modifiers]]
+type = "VelocityOverLifetime"
+curve.keys = [
+  { t = 0.0, value = [0.0, 1.0, 0.0] },
+  { t = 1.0, value = [0.0, 0.0, 0.0] },
+]
+
+[[modifiers]]
+type = "InheritVelocity"
+factor = 0.5
+mode = "Current"
+
+[[modifiers]]
+type = "ColorOverLifetime"
+gradient.keys = [
+  { t = 0.0, value = [1.0, 0.8, 0.3, 1.0] },
+  { t = 1.0, value = [1.0, 0.2, 0.0, 0.0] },
+]
+
+[[modifiers]]
+type = "TextureSheetAnimation"
+grid = [4, 2]
+frame_curve.keys = [{ t = 0.0, value = 0.0 }, { t = 1.0, value = 1.0 }]
+cycles = 0
+
+[events]
+collision = true
+
+[collision]
+bounce = 0.4
+layers = 255
+
+[lod]
+near = 10.0
+far = 40.0
+factor = 0.5
+
+[[sub_emitters]]
+event = "Collision"
+effect = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+count = 3

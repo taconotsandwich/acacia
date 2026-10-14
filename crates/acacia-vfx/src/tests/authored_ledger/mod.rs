@@ -12,29 +12,30 @@
 //! The authored names are read out of the crate, never hand-copied: component
 //! fields come from the descriptors [`register_emitter_descriptors`] puts in a
 //! fresh [`NodeComponentRegistry`], and document keys come from serializing the
-//! authored types themselves.
+//! authored types themselves, with every optional section filled in so it
+//! appears.
 //!
 //! Enum payloads ([`crate::effect::EmitterShapeDesc`],
-//! [`crate::effect::ModifierDesc`]) are deliberately out of scope: `to_shape_3d`,
-//! `to_shape_2d` and `to_modifier` destructure every variant field by name, so
-//! adding one there is a compile error rather than a silent drop.
-//!
-//! Neither backend authors a particle *start* color: the GPU spawn kernel writes
-//! the constant `SimParams::start_color` (white) and the CPU spawn path writes
-//! the same `DEFAULT_PARTICLE_COLOR`, so the white start is a shared default
-//! rather than a dropped authored field. Authored color reaches both backends
-//! through the `ColorOverLifetime` modifier.
+//! [`crate::effect::ModifierDesc`] and the value modes) are deliberately out
+//! of scope: `CompiledShape::compile` and the op compiler destructure every
+//! variant field by name, so adding one there is a compile error rather than
+//! a silent drop.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use acacia_core::{AssetId, AssetRef};
 use acacia_node::NodeComponentRegistry;
 use serde::Serialize;
 
 use crate::budget::CullingConfig;
-use crate::effect::{Burst, ParticleEffect, SubEmitterDesc};
+use crate::effect::{
+    Burst, EmissionConfig, InitialValues, LifecycleConfig, MeshRef, ModifierDesc, ParticleEffect,
+    RenderConfig, ShapeOptions, StretchConfig, SubEmitterDesc, TrailConfig,
+};
 use crate::events::{CollisionConfig, EventConfig};
 use crate::lod::LodConfig;
 use crate::node_descriptors::register_emitter_descriptors;
+use crate::parameters::{ParameterDecl, ParameterValue};
 
 /// How an authored field reaches shipping behavior.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,62 +71,149 @@ type Entry = (&'static str, Claim);
 /// Claims for the authored fields of both emitter components (they declare the
 /// same five).
 const EMITTER_CLAIMS: &[Entry] = &[
-    ("auto_play", Claim::Consumed("from_authored derives the initial EmitterState, the one construction chokepoint the serde shadow routes through")),
+    ("auto_play", Claim::Consumed("from_authored derives the initial playback state, the one construction chokepoint the serde shadow routes through")),
     ("backend", Claim::Consumed("emitter::components::effective_backend routes it at runtime without rewriting it: simulate::core skips GPU emitters, render::prepare skips non-CPU emitters, render_gpu::compute admits the GPU ones")),
     ("effect", Claim::Consumed("render::view::resolve_effect_ref and the simulate systems resolve the asset every frame")),
     ("max_particles", Claim::Consumed("emitter::components::effective_capacity overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),
-    ("seed", Claim::Consumed("simulate::core seeds the per-step Rng; the GPU spawn step carries it into SimParams")),
+    ("seed", Claim::Consumed("random::fold_seed keys every particle's counter-based seed on the CPU; the GPU spawn step carries it into SimParams")),
 ];
 
-/// Claims for the authored fields of the `ParticleEffect` asset.
+/// Claims for the sections of the `ParticleEffect` asset. Each section's
+/// fields carry their own claims below.
 const EFFECT_CLAIMS: &[Entry] = &[
-    ("bursts", Claim::Consumed("spawn::burst_spawn_count, from both the CPU simulate step and the GPU spawn step")),
-    ("collision", Claim::Consumed("simulate::core sweeps each step and simulate::collision applies the contact response")),
-    ("culling", Claim::Consumed("budget::should_simulate_while_culled gates the simulate step")),
+    ("collision", Claim::Consumed("compiled::CompiledEffect keeps it for the swept query; its fields are claimed under CollisionConfig")),
+    ("culling", Claim::Consumed("budget::should_simulate_while_culled gates the simulate step and the GPU spawn step")),
+    ("emission", Claim::Consumed("compiled::CompiledEffect::compile lowers it for emitter::playback; its fields are claimed under EmissionConfig")),
     ("events", Claim::Consumed("simulate::core fills the emitter's death and collision event queues")),
-    ("lifetime_range", Claim::Consumed("spawn sampling on the CPU, gpu::SimParams::from_effect on the GPU")),
+    ("initial", Claim::Consumed("compiled::CompiledEffect::compile lowers it for the spawn step; its fields are claimed under InitialValues")),
+    ("lifecycle", Claim::Consumed("compiled::CompiledEffect::compile lowers it for emitter::playback; its fields are claimed under LifecycleConfig")),
     ("lod", Claim::Consumed("lod::lod_spawn_scale scales the spawn rate in simulate::core and in the GPU spawn step")),
-    ("max_particles", Claim::Consumed("emitter::components::effective_capacity caps every emitter whose own cap is 0 on both backends, and emitter::sub_emitters caps a child with it")),
-    ("modifiers", Claim::Partial("modifiers drive simulate::core and gpu::SimParams/OverLifetimeLuts; TextureSheetAnimation has no GPU sim block (gpu::variant::modifier_define) and the GPU billboard samples the whole texture, so sheet animation is CPU-only")),
-    ("render_mode", Claim::Partial("render_mode picks the draw in render::view::emitter_draw_for_mode, and render_gpu::routing sends Trail, Mesh and StretchedBillboard to the CPU backend; the stretch is one view-wide value (render::view::max_active_stretch_3d), so once any emitter is StretchedBillboard every billboard in that view stretches")),
-    ("shape", Claim::Consumed("spawn position sampling on the CPU, gpu::SimParams::from_effect plus shape::resolve_mesh_sample_data on the GPU")),
-    ("soft_distance", Claim::Gap("soft_distance has no reader at all: the depth fade needs the scene depth texture bound to the particle pass, which render.rs records as an open TODO")),
-    ("sorting", Claim::Consumed("render::prepare sorts PerParticle instances back-to-front, render::resources::emitter_draw_order draws PerEmitter and PerParticle emitters back-to-front against each other, and render_gpu::routing hands PerParticle to the CPU backend")),
-    ("spawn_rate", Claim::Consumed("spawn::rate_spawn_count, from both the CPU simulate step and the GPU spawn step")),
-    ("speed_range", Claim::Consumed("spawn sampling on the CPU, gpu::SimParams::from_effect on the GPU")),
+    ("modifiers", Claim::Consumed("compiled::ops lowers them to ops simulate::execute runs in authored order; render_gpu::routing hands an emitter whose ops the GPU kernel cannot run to the CPU backend")),
+    ("parameters", Claim::Consumed("compiled::CompiledEffect lays them out as the default values every Binding reads")),
+    ("render", Claim::Consumed("render::view and render::prepare read it; its fields are claimed under RenderConfig")),
+    ("schema", Claim::Consumed("effect::decode_effect dispatches on it: absent runs the version-1 upgrade, 2 reads strictly, anything newer is refused")),
+    ("shape", Claim::Consumed("compiled::shape samples spawn positions on the CPU, gpu::SimParams::from_compiled carries it to the GPU, shape::resolve_mesh_sample_data feeds MeshSurface on both")),
+    ("shape_options", Claim::Consumed("compiled::shape applies them; render_gpu::routing hands an emitter that sets any to the CPU backend")),
     ("sub_emitters", Claim::Consumed("emitter::sub_emitters releases the children; render_gpu::routing hands an effect that authors any to the CPU backend")),
-    ("texture", Claim::Consumed("render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency")),
 ];
 
-/// The 3D-only half of the effect's authored fields.
-#[cfg(feature = "particles3d")]
-const EFFECT_CLAIMS_PARTICLES3D: &[Entry] = &[
-    ("mesh", Claim::Consumed("render::view::effect_mesh instances it for RenderMode::Mesh, and the loader registers it as a load dependency")),
+const LIFECYCLE_CLAIMS: &[Entry] = &[
+    ("duration", Claim::Consumed("emitter::playback::plan ends each emission cycle at it on both backends")),
+    ("looping", Claim::Consumed("emitter::playback::plan restarts the cycle or stops emitting at its end")),
+    ("max_particles", Claim::Consumed("emitter::components::effective_capacity caps every emitter whose own cap is 0 on both backends, and sub_emitter::release caps a child with it")),
+    ("prewarm", Claim::Consumed("simulate::core runs one cycle before the first step; render_gpu::routing hands a prewarmed emitter to the CPU backend")),
+    ("simulation_space", Claim::Consumed("simulate::core stores Local particles in the emitter frame and render::prepare maps them to world; render_gpu::routing hands Local to the CPU backend")),
+    ("start_delay", Claim::Consumed("emitter::playback::begin draws it once per play and plan holds emission back by it")),
+];
+
+const EMISSION_CLAIMS: &[Entry] = &[
+    (
+        "bursts",
+        Claim::Consumed(
+            "emitter::playback::fire_burst, from both the CPU simulate step and the GPU spawn step",
+        ),
+    ),
+    (
+        "rate_over_distance",
+        Claim::Consumed(
+            "emitter::playback::plan spawns by the distance the emitter moved, on both backends",
+        ),
+    ),
+    (
+        "rate_over_time",
+        Claim::Consumed("emitter::playback::plan spawns by elapsed time, on both backends"),
+    ),
 ];
 
 const BURST_CLAIMS: &[Entry] = &[
     (
         "count",
-        Claim::Consumed("spawn::burst_spawn_count multiplies every fire by it"),
+        Claim::Consumed("emitter::playback::fire_burst releases that many per fire"),
     ),
     (
         "cycles",
-        Claim::Consumed("spawn::burst_fires_in_window schedules cycles + 1 fires"),
+        Claim::Consumed(
+            "emitter::playback::fire_burst fires that many times in all (0 repeats forever)",
+        ),
     ),
     (
         "interval",
-        Claim::Consumed("spawn::burst_fires_in_window spaces those fires by it"),
+        Claim::Consumed("emitter::playback::fire_burst spaces the fires by it"),
+    ),
+    (
+        "probability",
+        Claim::Consumed("emitter::playback::fire_burst rolls it for every fire"),
     ),
     (
         "time",
-        Claim::Consumed("spawn::burst_fires_in_window places the first fire at it"),
+        Claim::Consumed("emitter::playback::fire_burst places the first fire at it"),
     ),
+];
+
+const SHAPE_OPTION_CLAIMS: &[Entry] = &[
+    (
+        "arc",
+        Claim::Consumed("compiled::shape limits Cone and Circle draws to it"),
+    ),
+    (
+        "emit_from",
+        Claim::Consumed("compiled::shape picks volume, shell or edge draws by it"),
+    ),
+    (
+        "offset",
+        Claim::Consumed("compiled::shape moves every spawn by it"),
+    ),
+    (
+        "randomize_direction",
+        Claim::Consumed("compiled::shape blends each direction toward a random one by it"),
+    ),
+    (
+        "rotation",
+        Claim::Consumed("compiled::shape turns every spawn and direction by it"),
+    ),
+    (
+        "scale",
+        Claim::Consumed("compiled::shape scales every spawn by it"),
+    ),
+    (
+        "spherize_direction",
+        Claim::Consumed("compiled::shape blends each direction toward the outward one by it"),
+    ),
+];
+
+const INITIAL_CLAIMS: &[Entry] = &[
+    ("angular_velocity", Claim::Consumed("simulate::core::initial_values draws it; simulate::execute spins rotation by it")),
+    ("color", Claim::Consumed("simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU")),
+    ("lifetime", Claim::Consumed("simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries its range to the GPU")),
+    ("rotation", Claim::Consumed("simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU")),
+    ("size", Claim::Consumed("simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU")),
+    ("speed", Claim::Consumed("simulate::core::spawn_batch draws it; gpu::SimParams::from_compiled carries its range to the GPU")),
+];
+
+const RENDER_CLAIMS: &[Entry] = &[
+    ("blend", Claim::Gap("blend has no reader: every particle pass alpha-blends, and the blend-mode pipeline cache is a later unit")),
+    ("mesh", Claim::Consumed("render::view::effect_mesh instances it for RenderMode::Mesh, and the loader registers it as a load dependency")),
+    ("mode", Claim::Partial("mode picks the draw in render::view::emitter_draw_for_mode, and render_gpu::routing sends Trail, Mesh and StretchedBillboard to the CPU backend; the stretch is one view-wide value (render::view::max_active_stretch_3d), so once any emitter is StretchedBillboard every billboard in that view stretches")),
+    ("sort", Claim::Partial("sort orders emitters in render::resources::emitter_draw_order and ByDistance sorts particles back-to-front in render::prepare; OldestFirst and YoungestFirst keep storage order within the emitter")),
+    ("stretch", Claim::Consumed("render::view reads the section; its fields are claimed under StretchConfig")),
+    ("texture", Claim::Consumed("render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency")),
+    ("trail", Claim::Consumed("render::view reads the section; its fields are claimed under TrailConfig")),
+];
+
+const STRETCH_CLAIMS: &[Entry] = &[
+    ("length_scale", Claim::Gap("length_scale has no reader: the stretched billboard uses a fixed view-wide factor until per-emitter draw uniforms land")),
+    ("velocity_scale", Claim::Gap("velocity_scale has no reader: the stretched billboard uses a fixed view-wide factor until per-emitter draw uniforms land")),
+];
+
+const TRAIL_CLAIMS: &[Entry] = &[
+    ("lifetime", Claim::Gap("lifetime has no reader: trails keep a fixed number of per-step samples until time-sampled trails land")),
+    ("width", Claim::Gap("width has no reader: the ribbon is as wide as the particle until time-sampled trails land")),
 ];
 
 const SUB_EMITTER_CLAIMS: &[Entry] = &[
     (
         "count",
-        Claim::Consumed("emitter::sub_emitters releases that many particles per firing"),
+        Claim::Consumed("sub_emitter::release releases that many particles per firing"),
     ),
     (
         "effect",
@@ -141,6 +229,19 @@ const SUB_EMITTER_CLAIMS: &[Entry] = &[
     ),
 ];
 
+const PARAMETER_CLAIMS: &[Entry] = &[
+    (
+        "default",
+        Claim::Consumed(
+            "compiled::CompiledEffect stores it in the parameter slot every Binding reads",
+        ),
+    ),
+    (
+        "name",
+        Claim::Consumed("compiled::CompiledEffect resolves Binding values against it"),
+    ),
+];
+
 const LOD_CLAIMS: &[Entry] = &[
     ("factor", Claim::Consumed("lod::lod_spawn_scale returns it as the spawn multiplier in the reduced band")),
     ("far", Claim::Partial("far ends the reduced band in lod::lod_spawn_scale, so nothing spawns past it, but the renderer does not additionally skip the emitter — lod.rs records that half as a later unit")),
@@ -150,7 +251,7 @@ const LOD_CLAIMS: &[Entry] = &[
 const EVENT_CLAIMS: &[Entry] = &[
     (
         "collision",
-        Claim::Consumed("simulate::core runs the swept query and pushes ParticleCollisionEvent"),
+        Claim::Consumed("simulate::core captures the swept query's hits as ParticleCollisionEvent"),
     ),
     (
         "death",
@@ -163,6 +264,7 @@ const COLLISION_CLAIMS: &[Entry] = &[
     ("dampen", Claim::Consumed("simulate::collision::apply_collision_response removes that share of the speed at a contact")),
     ("layers", Claim::Consumed("the swept raycast in simulate::core masks colliders with it")),
     ("lifetime_loss", Claim::Consumed("simulate::collision::apply_collision_response ages the particle by that share of its lifetime per contact")),
+    ("mode", Claim::Partial("mode World runs the swept query in simulate::core and routes the emitter to the CPU backend; Depth has no reader until the GPU depth-collision kernel lands")),
     ("response", Claim::Consumed("simulate::core applies the contact response only when set, and render_gpu::routing reads it to hand the emitter to the CPU backend")),
 ];
 
@@ -177,11 +279,39 @@ const CULLING_CLAIMS: &[Entry] = &[(
 /// `(subject, field, category)`. Pinned so that closing one of these — or
 /// letting a new one in — has to be written down here.
 const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[
+    ("CollisionConfig", "mode", "partial"),
     ("LodConfig", "far", "partial"),
-    ("ParticleEffect", "modifiers", "partial"),
-    ("ParticleEffect", "render_mode", "partial"),
-    ("ParticleEffect", "soft_distance", "gap"),
+    ("RenderConfig", "blend", "gap"),
+    ("RenderConfig", "mode", "partial"),
+    ("RenderConfig", "sort", "partial"),
+    ("StretchConfig", "length_scale", "gap"),
+    ("StretchConfig", "velocity_scale", "gap"),
+    ("TrailConfig", "lifetime", "gap"),
+    ("TrailConfig", "width", "gap"),
 ];
+
+/// An effect with every optional section filled in, so serializing it
+/// writes every key an author can set.
+fn full_effect() -> ParticleEffect {
+    let mut effect = ParticleEffect::default();
+    effect.parameters = vec![ParameterDecl::new("p", ParameterValue::Float(1.0))];
+    effect.modifiers = vec![ModifierDesc::LinearDrag(crate::effect::DragModifier::new(
+        1.0,
+    ))];
+    effect.lod = Some(LodConfig::default());
+    effect.sub_emitters = vec![SubEmitterDesc::default()];
+    effect.render = full_render();
+    effect
+}
+
+/// Render settings with the optional asset references set.
+fn full_render() -> RenderConfig {
+    RenderConfig {
+        texture: AssetRef::new(AssetId::new()),
+        mesh: MeshRef::new(AssetId::new()),
+        ..Default::default()
+    }
+}
 
 /// One authored surface: what it is called, the field names an author can set,
 /// and the claim each of those fields carries.
@@ -193,46 +323,92 @@ struct Surface {
 
 fn surfaces() -> Vec<Surface> {
     let mut surfaces = registered_component_surfaces();
-    surfaces.push(surface(
-        "ParticleEffect",
-        document_keys(&ParticleEffect::default(), "ParticleEffect"),
-        effect_claims(),
-    ));
+    let burst = Burst::once(0.0, 1);
+    let parameter = ParameterDecl::new("p", ParameterValue::Float(1.0));
     for (subject, authored, claims) in [
         (
-            "Burst",
-            document_keys(&Burst::default(), "Burst"),
-            vec![BURST_CLAIMS],
+            "ParticleEffect",
+            document_keys(&full_effect(), "ParticleEffect"),
+            EFFECT_CLAIMS,
+        ),
+        (
+            "LifecycleConfig",
+            document_keys(&lifecycle_with_duration(), "LifecycleConfig"),
+            LIFECYCLE_CLAIMS,
+        ),
+        (
+            "EmissionConfig",
+            document_keys(&EmissionConfig::default(), "EmissionConfig"),
+            EMISSION_CLAIMS,
+        ),
+        ("Burst", document_keys(&burst, "Burst"), BURST_CLAIMS),
+        (
+            "ShapeOptions",
+            document_keys(&ShapeOptions::default(), "ShapeOptions"),
+            SHAPE_OPTION_CLAIMS,
+        ),
+        (
+            "InitialValues",
+            document_keys(&InitialValues::default(), "InitialValues"),
+            INITIAL_CLAIMS,
+        ),
+        (
+            "RenderConfig",
+            document_keys(&full_render(), "RenderConfig"),
+            RENDER_CLAIMS,
+        ),
+        (
+            "StretchConfig",
+            document_keys(&StretchConfig::default(), "StretchConfig"),
+            STRETCH_CLAIMS,
+        ),
+        (
+            "TrailConfig",
+            document_keys(&TrailConfig::default(), "TrailConfig"),
+            TRAIL_CLAIMS,
         ),
         (
             "SubEmitterDesc",
             document_keys(&SubEmitterDesc::default(), "SubEmitterDesc"),
-            vec![SUB_EMITTER_CLAIMS],
+            SUB_EMITTER_CLAIMS,
+        ),
+        (
+            "ParameterDecl",
+            document_keys(&parameter, "ParameterDecl"),
+            PARAMETER_CLAIMS,
         ),
         (
             "LodConfig",
             document_keys(&LodConfig::default(), "LodConfig"),
-            vec![LOD_CLAIMS],
+            LOD_CLAIMS,
         ),
         (
             "EventConfig",
             document_keys(&EventConfig::default(), "EventConfig"),
-            vec![EVENT_CLAIMS],
+            EVENT_CLAIMS,
         ),
         (
             "CollisionConfig",
             document_keys(&CollisionConfig::default(), "CollisionConfig"),
-            vec![COLLISION_CLAIMS],
+            COLLISION_CLAIMS,
         ),
         (
             "CullingConfig",
             document_keys(&CullingConfig::default(), "CullingConfig"),
-            vec![CULLING_CLAIMS],
+            CULLING_CLAIMS,
         ),
     ] {
-        surfaces.push(surface(subject, authored, validated(&claims, subject)));
+        surfaces.push(surface(subject, authored, validated(&[claims], subject)));
     }
     surfaces
+}
+
+/// Lifecycle settings with the optional duration set.
+fn lifecycle_with_duration() -> LifecycleConfig {
+    LifecycleConfig {
+        duration: Some(1.0),
+        ..Default::default()
+    }
 }
 
 /// Every component this crate registers, with the fields its descriptor
@@ -268,14 +444,6 @@ fn component_document_keys(subject: &str) -> BTreeSet<String> {
             "the consumption ledger has no authored document for the registered component `{other}`"
         ),
     }
-}
-
-fn effect_claims() -> BTreeMap<&'static str, Claim> {
-    #[cfg(feature = "particles3d")]
-    let blocks: &[&[Entry]] = &[EFFECT_CLAIMS, EFFECT_CLAIMS_PARTICLES3D];
-    #[cfg(not(feature = "particles3d"))]
-    let blocks: &[&[Entry]] = &[EFFECT_CLAIMS];
-    validated(blocks, "ParticleEffect")
 }
 
 fn surface(

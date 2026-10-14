@@ -51,6 +51,7 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest = { workspace = true }
+insta = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
 # Parse-only WGSL validation in tests (no GPU device required). Pinned to the

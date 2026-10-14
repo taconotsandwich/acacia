@@ -1,6 +1,7 @@
 use super::*;
-use crate::effect::{ModifierDesc, ParticleEffect};
-use glam::Vec3;
+use crate::effect::{DragModifier, GravityModifier, ModifierDesc, NoiseModifier, ParticleEffect};
+use crate::value::{ParticleColor, ParticleValue};
+use glam::{Quat, Vec3, Vec4};
 
 // -- SimParams layout --
 
@@ -14,17 +15,34 @@ fn sim_params_is_192_bytes() {
     assert_eq!(std::mem::size_of::<SimParams>() % 16, 0);
 }
 
+fn frame() -> GpuFrame {
+    GpuFrame {
+        capacity: 100,
+        spawn_count: 4,
+        delta_time: 0.016,
+        elapsed: 0.0,
+        elapsed_prev: 0.0,
+        position: Vec3::ZERO,
+        velocity: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        seed: 0,
+    }
+}
+
+fn params(effect: &ParticleEffect, frame: &GpuFrame) -> SimParams {
+    SimParams::from_compiled(&CompiledEffect::compile(effect), frame)
+}
+
 #[test]
-fn sim_params_from_effect_maps_shape_kind_and_params() {
-    use crate::effect::EmitterShapeDesc;
-    use glam::Vec3;
+fn sim_params_map_shape_kind_and_params() {
+    use crate::effect::{EmitterShapeDesc, MeshRef};
 
     let mk = |shape: EmitterShapeDesc| {
         let effect = ParticleEffect {
             shape,
             ..Default::default()
         };
-        SimParams::from_effect(&effect, 100, 4, 0.016, 0.0, 0.0, Vec3::ZERO, Vec3::ZERO, 0)
+        params(&effect, &frame())
     };
 
     // Point (default) -> kind 0, zero params.
@@ -42,12 +60,10 @@ fn sim_params_from_effect_maps_shape_kind_and_params() {
     assert_eq!(p.shape_kind, ShapeKind::Hemisphere as u32);
     assert_eq!(p.shape_params, [3.0, 0.0, 0.0, 0.0]);
 
-    // Cone -> kind 3, (angle, radius) in .xy; length is intentionally dropped
-    // (the CPU samples the base disk only).
+    // Cone -> kind 3, (angle, radius) in .xy.
     let p = mk(EmitterShapeDesc::Cone {
         angle: 0.5,
         radius: 1.5,
-        length: 9.0,
     });
     assert_eq!(p.shape_kind, ShapeKind::Cone as u32);
     assert_eq!(p.shape_params, [0.5, 1.5, 0.0, 0.0]);
@@ -59,57 +75,64 @@ fn sim_params_from_effect_maps_shape_kind_and_params() {
     assert_eq!(p.shape_kind, ShapeKind::Box as u32);
     assert_eq!(p.shape_params, [1.0, 2.0, 3.0, 0.0]);
 
-    // 2D-only shapes fall back to Point on the GPU.
+    // 2D-only shapes spawn like Point on the GPU, as on the CPU.
     let p = mk(EmitterShapeDesc::Circle { radius: 1.0 });
     assert_eq!(p.shape_kind, ShapeKind::Point as u32);
 
-    // MeshSurface maps to its own kind; the triangle count starts at 0 (the
-    // dispatch path overwrites it after resolving + binding the mesh buffer),
-    // so the kernel falls back to Point until then (CPU no-data parity).
+    // MeshSurface maps to its own kind; the triangle count starts at 0 until
+    // the dispatch path binds the mesh buffer, so the kernel spawns like
+    // Point meanwhile (CPU parity while the mesh loads).
     let p = mk(EmitterShapeDesc::MeshSurface {
-        mesh: acacia_core::AssetRef::new(acacia_core::AssetId::new()),
+        mesh: MeshRef::new(acacia_core::AssetId::new()),
     });
     assert_eq!(p.shape_kind, ShapeKind::MeshSurface as u32);
     assert_eq!(p.mesh_triangle_count, 0);
 }
 
 #[test]
-fn sim_params_from_effect_pulls_modifier_fields() {
-    let effect = ParticleEffect {
-        speed_range: (1.0, 4.0),
-        lifetime_range: (2.0, 3.0),
-        modifiers: vec![
-            ModifierDesc::Gravity {
-                acceleration: Vec3::new(0.0, -9.81, 0.0),
-            },
-            ModifierDesc::LinearDrag { drag: 0.25 },
-            ModifierDesc::Noise {
-                frequency: 2.0,
-                amplitude: 5.0,
-                octaves: 4,
-                scroll_speed: 0.5,
-            },
-        ],
+fn sim_params_pull_start_values_and_velocity_ops() {
+    let mut effect = ParticleEffect::default();
+    effect.initial.speed = ParticleValue::range(1.0, 4.0);
+    effect.initial.lifetime = ParticleValue::range(2.0, 3.0);
+    effect.initial.size = ParticleValue::constant(0.5);
+    effect.initial.rotation = ParticleValue::constant(0.25);
+    effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 0.5, 0.25, 1.0));
+    let noise = NoiseModifier {
+        frequency: 2.0,
+        amplitude: ParticleValue::constant(5.0),
+        octaves: 4,
+        scroll_speed: 0.5,
         ..Default::default()
     };
-    let p = SimParams::from_effect(
+    effect.modifiers = vec![
+        ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
+        ModifierDesc::LinearDrag(DragModifier::new(0.25)),
+        ModifierDesc::Noise(noise),
+    ];
+    let p = params(
         &effect,
-        1000,
-        12,
-        0.016,
-        1.5,
-        1.484,
-        Vec3::new(1.0, 2.0, 3.0),
-        Vec3::new(0.0, 1.0, 0.0),
-        42,
+        &GpuFrame {
+            capacity: 1000,
+            spawn_count: 12,
+            elapsed: 1.5,
+            elapsed_prev: 1.484,
+            position: Vec3::new(1.0, 2.0, 3.0),
+            velocity: Vec3::Y,
+            seed: 42,
+            ..frame()
+        },
     );
     assert_eq!(p.capacity, 1000);
     assert_eq!(p.spawn_count, 12);
     assert_eq!(p.emitter_position, [1.0, 2.0, 3.0]);
     assert_eq!(p.speed_lifetime_range, [1.0, 4.0, 2.0, 3.0]);
+    assert_eq!(p.start_size, 0.5);
+    assert_eq!(p.start_rotation, 0.25);
+    assert_eq!(p.start_color, [1.0, 0.5, 0.25, 1.0]);
     assert_eq!(p.gravity, [0.0, -9.81, 0.0]);
     assert_eq!(p.drag, 0.25);
     assert_eq!(p.noise_frequency, 2.0);
+    assert_eq!(p.noise_amplitude, 5.0);
     assert_eq!(p.noise_octaves, 4);
     // No InheritVelocity modifier -> both factors are 0.0 (CPU parity: no
     // emitter velocity is inherited).
@@ -118,18 +141,13 @@ fn sim_params_from_effect_pulls_modifier_fields() {
 }
 
 #[test]
-fn sim_params_from_effect_sanitizes_non_finite_ranges() {
-    // Malformed `speed_range`/`lifetime_range` asset data must never reach
-    // the GPU spawn shader as NaN/inf (the shader's `rand_range` has no
-    // finiteness guard, which would smear NaN velocity/position and produce
-    // a NaN lifetime). Valid ranges are unaffected (see the assertion in
-    // `sim_params_from_effect_pulls_modifier_fields`).
-    let effect = ParticleEffect {
-        speed_range: (f32::NAN, f32::INFINITY),
-        lifetime_range: (f32::NEG_INFINITY, f32::NAN),
-        ..Default::default()
-    };
-    let p = SimParams::from_effect(&effect, 100, 4, 0.016, 0.0, 0.0, Vec3::ZERO, Vec3::ZERO, 0);
+fn sim_params_sanitize_non_finite_ranges() {
+    // Malformed ranges must never reach the GPU spawn shader as NaN/inf (its
+    // `rand_range` has no finiteness guard).
+    let mut effect = ParticleEffect::default();
+    effect.initial.speed = ParticleValue::range(f32::NAN, f32::INFINITY);
+    effect.initial.lifetime = ParticleValue::range(f32::NEG_INFINITY, f32::NAN);
+    let p = params(&effect, &frame());
     assert!(
         p.speed_lifetime_range.iter().all(|v| v.is_finite()),
         "non-finite range leaked into SimParams: {:?}",
@@ -142,88 +160,95 @@ fn sim_params_from_effect_sanitizes_non_finite_ranges() {
 
 #[test]
 fn sim_params_inherit_factors_split_by_mode() {
-    use crate::effect::InheritModeDesc;
+    use crate::effect::{InheritModeDesc, InheritVelocityModifier};
+    let inherit = |factor: f32, mode: InheritModeDesc| {
+        let modifier = InheritVelocityModifier {
+            factor: ParticleValue::constant(factor),
+            mode,
+            ..Default::default()
+        };
+        ModifierDesc::InheritVelocity(modifier)
+    };
     // `Initial` populates the spawn-kernel factor only.
-    let initial = ParticleEffect {
-        modifiers: vec![ModifierDesc::InheritVelocity {
-            factor: 0.5,
-            mode: InheritModeDesc::Initial,
-        }],
+    let mut effect = ParticleEffect {
+        modifiers: vec![inherit(0.5, InheritModeDesc::Initial)],
         ..Default::default()
     };
-    let p = SimParams::from_effect(
-        &initial,
-        100,
-        0,
-        0.016,
-        0.0,
-        0.0,
-        Vec3::ZERO,
-        Vec3::new(0.0, 0.0, 10.0),
-        0,
-    );
+    let p = params(&effect, &frame());
     assert_eq!(p.inherit_initial_factor, 0.5);
     assert_eq!(p.inherit_current_factor, 0.0);
 
-    // `Current` populates the sim-kernel factor only.
-    let current = ParticleEffect {
-        modifiers: vec![ModifierDesc::InheritVelocity {
-            factor: 0.25,
-            mode: InheritModeDesc::Current,
-        }],
-        ..Default::default()
-    };
-    let p = SimParams::from_effect(
-        &current,
-        100,
-        0,
-        0.016,
-        0.0,
-        0.0,
-        Vec3::ZERO,
-        Vec3::new(0.0, 0.0, 10.0),
-        0,
-    );
+    // `Current` populates the sim-kernel factor only, summed.
+    effect.modifiers = vec![
+        inherit(0.25, InheritModeDesc::Current),
+        inherit(0.5, InheritModeDesc::Current),
+    ];
+    let p = params(&effect, &frame());
     assert_eq!(p.inherit_initial_factor, 0.0);
-    assert_eq!(p.inherit_current_factor, 0.25);
+    assert_eq!(p.inherit_current_factor, 0.75);
 }
 
 #[test]
 fn sim_params_spawn_seed_folds_elapsed_prev() {
-    // The GPU spawn seed must decorrelate across frames (S2): the same
-    // emitter seed at two different `elapsed_prev` values yields different
-    // `spawn_base_seed`s, but a fixed (seed, elapsed_prev) replays identically.
+    // Same emitter seed at two different `elapsed_prev` values yields
+    // different spawn seeds, while a fixed (seed, elapsed_prev) replays.
     let effect = ParticleEffect::default();
     let mk = |elapsed_prev: f32, elapsed: f32| {
-        SimParams::from_effect(
+        params(
             &effect,
-            100,
-            4,
-            0.016,
-            elapsed,
-            elapsed_prev,
-            Vec3::ZERO,
-            Vec3::ZERO,
-            0xDEAD_BEEF,
+            &GpuFrame {
+                elapsed,
+                elapsed_prev,
+                seed: 0xDEAD_BEEF,
+                ..frame()
+            },
         )
         .spawn_base_seed
     };
-    // Two consecutive frames (elapsed_prev differs by one 16 ms step).
     let frame0 = mk(0.0, 0.016);
     let frame1 = mk(0.016, 0.032);
     assert_ne!(
         frame0, frame1,
-        "consecutive frames must derive distinct spawn seeds (no banding)"
+        "consecutive frames derive distinct spawn seeds"
     );
-    // Determinism: same (seed, elapsed_prev) -> identical seed.
     assert_eq!(frame1, mk(0.016, 0.032), "spawn seed must be deterministic");
     // Sub-millisecond steps still decorrelate (microsecond resolution).
-    let sub_a = mk(0.0001, 0.0002);
-    let sub_b = mk(0.0002, 0.0003);
-    assert_ne!(
-        sub_a, sub_b,
-        "sub-millisecond consecutive frames must still decorrelate (us resolution)"
-    );
+    assert_ne!(mk(0.0001, 0.0002), mk(0.0002, 0.0003));
+}
+
+#[test]
+fn luts_scale_curves_by_their_multiplier_and_rotate_local_vectors() {
+    use crate::curve::{Curve, Gradient};
+    use crate::effect::{ColorModifier, ForceModifier, SimulationSpace, SizeModifier};
+    let mut force = ForceModifier::new(Vec3::X);
+    force.space = SimulationSpace::Local;
+    let effect = ParticleEffect {
+        modifiers: vec![
+            ModifierDesc::ForceOverLifetime(force),
+            ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::Curve {
+                curve: Curve::from_pairs([(0.0, 1.0f32), (1.0, 0.0)]),
+                multiplier: 2.0,
+            })),
+            ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
+                Gradient::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::ZERO)]),
+            ))),
+        ],
+        ..Default::default()
+    };
+    let compiled = CompiledEffect::compile(&effect);
+    let turn = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    let luts = OverLifetimeLuts::from_compiled(&compiled, turn);
+    for tap in luts.force {
+        assert!(
+            (Vec3::from_slice(&tap[..3]) - Vec3::Y).length() < 1e-5,
+            "{tap:?}"
+        );
+    }
+    assert_eq!(luts.size[0][0], 2.0, "first tap: 1.0 * multiplier");
+    assert_eq!(luts.size[LUT_TAPS / 4 - 1][3], 0.0, "last tap");
+    assert_eq!(luts.color[0], [1.0; 4]);
+    assert_eq!(luts.color[LUT_TAPS - 1], [0.0; 4]);
+    assert_eq!(luts.velocity, [[0.0; 4]; LUT_TAPS], "absent ops stay zero");
 }
 
 // -- GpuParticleState budget bookkeeping (no GPU needed) --
@@ -376,16 +401,12 @@ fn wgsl_over_lifetime_luts_layout_matches_rust() {
 fn wgsl_sim_variant_key_drives_a_validating_variant() {
     // A realistic effect's content-driven variant key composes + validates
     // end to end through the registry's dynamic-variant path.
-    let effect = ParticleEffect {
-        modifiers: vec![
-            ModifierDesc::Gravity {
-                acceleration: Vec3::Y,
-            },
-            ModifierDesc::LinearDrag { drag: 0.1 },
-        ],
-        ..Default::default()
-    };
-    let key = ParticleVariantKey::from_modifiers(&effect.modifiers);
+    let mut effect = ParticleEffect::default();
+    effect.modifiers = vec![
+        ModifierDesc::Gravity(GravityModifier::new(Vec3::Y)),
+        ModifierDesc::LinearDrag(DragModifier::new(0.1)),
+    ];
+    let key = ParticleVariantKey::from_effect(&effect);
     crate::shader_registry::validate_dynamic_variant(
         &crate::shader_registry::PARTICLE_SIM,
         key.defines(),

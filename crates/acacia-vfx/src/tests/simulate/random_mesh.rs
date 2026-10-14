@@ -3,32 +3,29 @@
 // -----------------------------------------------------------------------
 
 /// A sphere-shape effect whose spawn position and speed are RNG-driven, so
-/// reused vs. distinct RNG streams are observable in the spawned particles.
+/// reused vs. distinct random streams are observable in the spawned
+/// particles.
 fn sphere_effect(spawn_rate: f32) -> ParticleEffect {
-    ParticleEffect {
-        spawn_rate,
-        speed_range: (1.0, 5.0),
-        lifetime_range: (1000.0, 1000.0),
-        max_particles: 1000,
-        shape: EmitterShapeDesc::Sphere { radius: 1.0 },
-        ..Default::default()
-    }
+    let mut effect = point_effect(spawn_rate, 1000.0);
+    effect.initial.speed = ParticleValue::range(1.0, 5.0);
+    effect.shape = EmitterShapeDesc::Sphere { radius: 1.0 };
+    effect
 }
 
 #[test]
 fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
-    // 100 us per step is sub-millisecond, so whole-millisecond stream
-    // quantization mapped both steps onto the same RNG stream and made step
-    // 2's spawns a carbon copy of step 1's. With microsecond resolution the
-    // two steps draw distinct streams and spawn different particles.
+    // 100 us per step is sub-millisecond. Each particle's randomness is keyed
+    // by its spawn index, so the second step's spawns differ from the first's
+    // however short the steps are.
     let dt = 0.0001_f32; // 100 us, < 1 ms
-    let effect = sphere_effect(20_000.0); // 20000 * 0.0001 = 2 spawns/step
+    let effect = sphere_effect(0.0);
 
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.seed = 12345;
     emitter.max_particles = 1000;
 
     // Step 1 spawns 2 particles (indices 0,1).
+    emitter.emit(2);
     step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), 2);
     let s1 = [
@@ -36,7 +33,8 @@ fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
         emitter.particles().positions()[1],
     ];
 
-    // Step 2 spawns 2 more (indices 2,3) from a sub-ms-later elapsed.
+    // Step 2 spawns 2 more (indices 2,3) a sub-millisecond later.
+    emitter.emit(2);
     step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), 4);
     let s2 = [
@@ -45,7 +43,6 @@ fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
     ];
 
     // The second step's spawns must not be a replay of the first step's
-    // (which is exactly what the millisecond-quantized stream produced).
     assert!(
         s2[0] != s1[0] || s2[1] != s1[1],
         "consecutive sub-ms steps reused the same spawn RNG stream: {s1:?} vs {s2:?}"
@@ -56,7 +53,7 @@ fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
 fn fixed_seed_and_step_sequence_replays_identically() {
     // Determinism guarantee: the same seed driven through the same step/dt
     // sequence (including sub-ms steps) must reproduce identical particle
-    // state bit-for-bit, independent of the stream resolution change.
+    // state bit-for-bit.
     let effect = sphere_effect(20_000.0);
     // A mix of sub-ms and normal steps.
     let dts = [0.0001_f32, 0.0001, 0.0002, 0.016, 0.0001, 0.005];
@@ -66,7 +63,7 @@ fn fixed_seed_and_step_sequence_replays_identically() {
         e.seed = 99;
         e.max_particles = 1000;
         for &dt in &dts {
-            e.simulate_step(&effect, dt, Vec3::ZERO, |v| v);
+            e.simulate_step(&effect, dt, Vec3::ZERO, Quat::IDENTITY);
         }
         (
             e.particles().positions().to_vec(),
@@ -96,7 +93,7 @@ fn fixed_seed_and_step_sequence_replays_identically() {
 // same resolve + per-mesh cache the GPU prepare path uses), and take the Point
 // fallback (origin) while the mesh is unresolved. Asserts the SAME bounds the
 // shape-level `mesh_surface_samples_on_quad` test asserts, but driven through
-// the cache + `simulate_step_with(..., mesh_data)` seam the ECS system uses.
+// the cache + the step's mesh input, the seam the ECS system uses.
 
 // `AssetServer` / `HandleState` come from the module-level imports via
 // `use super::*`; only the mesh-asset helpers are new here.
@@ -147,16 +144,11 @@ fn server_with_loaded_mesh(id: AssetId, mesh: &Mesh) -> AssetServer {
 /// surface position (no drift), so the position bounds are exactly the
 /// triangle bounds. Long lifetime so nothing dies before the assertions.
 fn mesh_surface_effect(mesh_id: AssetId) -> ParticleEffect {
-    ParticleEffect {
-        spawn_rate: 1000.0,
-        speed_range: (0.0, 0.0),
-        lifetime_range: (1000.0, 1000.0),
-        max_particles: 1000,
-        shape: EmitterShapeDesc::MeshSurface {
-            mesh: acacia_core::AssetRef::new(mesh_id),
-        },
-        ..Default::default()
-    }
+    let mut effect = point_effect(1000.0, 1000.0);
+    effect.shape = EmitterShapeDesc::MeshSurface {
+        mesh: MeshRef::new(mesh_id),
+    };
+    effect
 }
 
 #[test]
@@ -187,11 +179,11 @@ fn mesh_surface_emitter_spawns_on_mesh_surface() {
             mesh_data.is_some(),
             "loaded mesh must resolve to sampling data"
         );
-        emitter.simulate_step_with(
+        step_with(
+            &mut emitter,
             &effect,
             0.01,
             Vec3::ZERO,
-            |v| v,
             None,
             true,
             None,
@@ -262,11 +254,11 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
         mesh_data.is_none(),
         "an unresolved mesh must not yield sampling data"
     );
-    emitter.simulate_step_with(
+    step_with(
+        &mut emitter,
         &effect,
         0.01,
         Vec3::ZERO,
-        |v| v,
         None,
         true,
         None,

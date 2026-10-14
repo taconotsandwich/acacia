@@ -36,8 +36,8 @@
 //! [`ParticleSystem3D::take_death_events`](crate::emitter::ParticleSystem3D::take_death_events)
 //! and
 //! [`ParticleSystem3D::take_collision_events`](crate::emitter::ParticleSystem3D::take_collision_events)).
-//! The ECS systems ([`particle_simulate_3d`](crate::simulate::particle_simulate_3d) /
-//! [`particle_simulate_2d`](crate::simulate::particle_simulate_2d)) then forward
+//! The ECS simulate systems (`particle_simulate_3d` /
+//! `particle_simulate_2d`) then forward
 //! those buffers into event writers, so both the in-place buffers and the engine
 //! event bus see the same events.
 
@@ -89,6 +89,7 @@ impl Event for ParticleCollisionEvent {}
 ///
 /// [`ParticleEffect`]: crate::effect::ParticleEffect
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EventConfig {
     /// Emit a [`ParticleDeathEvent`] for every particle that dies of old age.
     #[serde(default)]
@@ -131,8 +132,28 @@ fn default_bounce() -> f32 {
 /// filters, rather than beside the event opt-in.
 ///
 /// [`ParticleEffect`]: crate::effect::ParticleEffect
+/// What particles collide with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum CollisionMode {
+    /// Nothing: particles pass through everything.
+    #[default]
+    None,
+    /// The physics world, through swept ray queries (CPU backend). Hits
+    /// report the collider they struck.
+    World,
+    /// The scene depth buffer (GPU backend): cheap, but only what the camera
+    /// sees, and hits carry no collider.
+    Depth,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CollisionConfig {
+    /// What particles collide with. `None` (the default) runs no query, so
+    /// neither the response nor collision events happen.
+    #[serde(default)]
+    pub mode: CollisionMode,
     /// Bounce and dampen particles at each contact.
     ///
     /// `false` (the default) leaves the particle's motion untouched: it passes
@@ -166,6 +187,7 @@ pub struct CollisionConfig {
 impl Default for CollisionConfig {
     fn default() -> Self {
         Self {
+            mode: CollisionMode::None,
             response: false,
             bounce: default_bounce(),
             dampen: 0.0,

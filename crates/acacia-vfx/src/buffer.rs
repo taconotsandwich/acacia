@@ -9,7 +9,7 @@ pub use vector::ParticleVec;
 /// Upper bound on a single CPU particle buffer's capacity.
 ///
 /// Untrusted asset data cannot request an unbounded CPU allocation.
-const MAX_PARTICLE_CAPACITY: u32 = 1 << 20; // 1_048_576
+pub(crate) const MAX_PARTICLE_CAPACITY: u32 = 1 << 20; // 1_048_576
 
 /// Recent positions retained per particle for ribbon (trail) rendering.
 ///
@@ -33,6 +33,14 @@ pub struct ParticleBuffer<V: ParticleVec> {
     velocity: Vec<V>,
     age: Vec<f32>,
     lifetime: Vec<f32>,
+    /// Each particle's random seed: every per-particle draw after birth (a
+    /// modifier's range, a random color) is keyed by it.
+    seed: Vec<u32>,
+    /// The values the particle was born with. Size and color modifiers
+    /// multiply these, rotation modifiers add to them.
+    start_color: Vec<Vec4>,
+    start_size: Vec<f32>,
+    start_rotation: Vec<f32>,
 
     // Optional fields (allocated only if enabled).
     color: Option<Vec<Vec4>>,
@@ -69,6 +77,10 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             velocity: vec![V::zero(); cap],
             age: vec![0.0; cap],
             lifetime: vec![0.0; cap],
+            seed: vec![0; cap],
+            start_color: vec![Vec4::ONE; cap],
+            start_size: vec![1.0; cap],
+            start_rotation: vec![0.0; cap],
             color: None,
             size: None,
             rotation: None,
@@ -172,31 +184,45 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         }
     }
 
-    /// Append a particle with `age = 0.0`.
+    /// Append a particle with `age = 0.0` and default start values.
     ///
     /// Any enabled optional field is reset to its default in the new slot.
     /// Returns the index of the new particle, or `None` if the buffer is full.
     pub fn push(&mut self, position: V, velocity: V, lifetime: f32) -> Option<u32> {
+        self.push_particle(ParticleInit::new(position, velocity, lifetime))
+    }
+
+    /// Append a fully described particle with `age = 0.0`.
+    ///
+    /// Enabled color, size, rotation and angular-velocity fields start at the
+    /// particle's start values. Returns the index of the new particle, or
+    /// `None` if the buffer is full.
+    pub(crate) fn push_particle(&mut self, init: ParticleInit<V>) -> Option<u32> {
         if self.is_full() {
             return None;
         }
         let i = self.count as usize;
+        let position = init.position;
         self.position[i] = position;
-        self.velocity[i] = velocity;
+        self.velocity[i] = init.velocity;
         self.age[i] = 0.0;
-        self.lifetime[i] = lifetime;
+        self.lifetime[i] = init.lifetime;
+        self.seed[i] = init.seed;
+        self.start_color[i] = init.color;
+        self.start_size[i] = init.size;
+        self.start_rotation[i] = init.rotation;
 
         if let Some(color) = self.color.as_mut() {
-            color[i] = Vec4::ONE;
+            color[i] = init.color;
         }
         if let Some(size) = self.size.as_mut() {
-            size[i] = 1.0;
+            size[i] = init.size;
         }
         if let Some(rotation) = self.rotation.as_mut() {
-            rotation[i] = 0.0;
+            rotation[i] = init.rotation;
         }
         if let Some(angular_velocity) = self.angular_velocity.as_mut() {
-            angular_velocity[i] = 0.0;
+            angular_velocity[i] = init.angular_velocity;
         }
         if let Some(custom_data) = self.custom_data.as_mut() {
             custom_data[i] = [0.0; 4];
@@ -235,6 +261,10 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             self.velocity[i] = self.velocity[last];
             self.age[i] = self.age[last];
             self.lifetime[i] = self.lifetime[last];
+            self.seed[i] = self.seed[last];
+            self.start_color[i] = self.start_color[last];
+            self.start_size[i] = self.start_size[last];
+            self.start_rotation[i] = self.start_rotation[last];
 
             if let Some(color) = self.color.as_mut() {
                 color[i] = color[last];
@@ -386,6 +416,122 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     #[inline]
     pub fn trails(&self) -> Option<&[[V; TRAIL_SAMPLES]]> {
         self.trail.as_deref().map(|t| &t[..self.count as usize])
+    }
+
+    /// Live particle seeds.
+    #[inline]
+    pub fn seeds(&self) -> &[u32] {
+        &self.seed[..self.count as usize]
+    }
+
+    /// Live particles' start colors.
+    #[inline]
+    pub fn start_colors(&self) -> &[Vec4] {
+        &self.start_color[..self.count as usize]
+    }
+
+    /// Live particles' start sizes.
+    #[inline]
+    pub fn start_sizes(&self) -> &[f32] {
+        &self.start_size[..self.count as usize]
+    }
+
+    /// Live particles' start rotations.
+    #[inline]
+    pub fn start_rotations(&self) -> &[f32] {
+        &self.start_rotation[..self.count as usize]
+    }
+
+    /// Enable every optional field `layout` asks for. Fields already enabled
+    /// stay enabled.
+    pub(crate) fn apply_layout(&mut self, layout: &crate::compiled::BufferLayout) {
+        if layout.color {
+            self.enable_color();
+        }
+        if layout.size {
+            self.enable_size();
+        }
+        if layout.rotation {
+            self.enable_rotation();
+        }
+        if layout.angular_velocity {
+            self.enable_angular_velocity();
+        }
+        if layout.frame {
+            self.enable_custom_data();
+        }
+        if layout.trail {
+            self.enable_trail();
+        }
+    }
+}
+
+/// Every live-range array of a buffer, borrowed at once so a loop can read
+/// some lanes while writing others.
+pub(crate) struct ParticleLanes<'a, V> {
+    pub position: &'a mut [V],
+    pub velocity: &'a mut [V],
+    pub age: &'a mut [f32],
+    pub lifetime: &'a [f32],
+    pub seed: &'a [u32],
+    pub start_color: &'a [Vec4],
+    pub start_size: &'a [f32],
+    pub start_rotation: &'a [f32],
+    pub color: Option<&'a mut [Vec4]>,
+    pub size: Option<&'a mut [f32]>,
+    pub rotation: Option<&'a mut [f32]>,
+    pub angular_velocity: Option<&'a [f32]>,
+    pub custom_data: Option<&'a mut [[f32; 4]]>,
+}
+
+impl<V: ParticleVec> ParticleBuffer<V> {
+    /// Borrow every live-range array at once.
+    pub(crate) fn lanes(&mut self) -> ParticleLanes<'_, V> {
+        let n = self.count as usize;
+        ParticleLanes {
+            position: &mut self.position[..n],
+            velocity: &mut self.velocity[..n],
+            age: &mut self.age[..n],
+            lifetime: &self.lifetime[..n],
+            seed: &self.seed[..n],
+            start_color: &self.start_color[..n],
+            start_size: &self.start_size[..n],
+            start_rotation: &self.start_rotation[..n],
+            color: self.color.as_deref_mut().map(|lane| &mut lane[..n]),
+            size: self.size.as_deref_mut().map(|lane| &mut lane[..n]),
+            rotation: self.rotation.as_deref_mut().map(|lane| &mut lane[..n]),
+            angular_velocity: self.angular_velocity.as_deref().map(|lane| &lane[..n]),
+            custom_data: self.custom_data.as_deref_mut().map(|lane| &mut lane[..n]),
+        }
+    }
+}
+
+/// Everything a new particle starts with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ParticleInit<V> {
+    pub position: V,
+    pub velocity: V,
+    pub lifetime: f32,
+    pub seed: u32,
+    pub color: Vec4,
+    pub size: f32,
+    pub rotation: f32,
+    pub angular_velocity: f32,
+}
+
+impl<V> ParticleInit<V> {
+    /// A particle with the default start values (white, size one, unrotated).
+    pub(crate) fn new(position: V, velocity: V, lifetime: f32) -> Self {
+        Self {
+            position,
+            velocity,
+            lifetime,
+            seed: 0,
+            color: Vec4::ONE,
+            size: 1.0,
+            rotation: 0.0,
+            angular_velocity: 0.0,
+        }
     }
 }
 

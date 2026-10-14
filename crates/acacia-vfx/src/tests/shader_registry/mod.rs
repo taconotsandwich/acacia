@@ -86,40 +86,28 @@ fn registered_define_sets_mirror_runtime_call_sites() {
 /// define to the key derivation without registering it here fails this.
 #[test]
 fn define_universe_matches_variant_key_derivation() {
+    use crate::effect::{
+        ColorModifier, DragModifier, ForceModifier, GravityModifier, InheritVelocityModifier,
+        LimitVelocityModifier, NoiseModifier, RotationModifier, SizeModifier, VelocityModifier,
+    };
+    use crate::value::{ParticleColor, ParticleValue};
+    let mut inherit = InheritVelocityModifier::default();
+    inherit.mode = InheritModeDesc::Current;
     let all_modifiers = vec![
-        ModifierDesc::Gravity {
-            acceleration: Vec3::new(0.0, -9.81, 0.0),
-        },
-        ModifierDesc::ForceOverLifetime {
-            curve: Curve::constant(Vec3::Y),
-        },
-        ModifierDesc::VelocityOverLifetime {
-            curve: Curve::constant(Vec3::X),
-        },
-        ModifierDesc::LinearDrag { drag: 0.1 },
-        ModifierDesc::Noise {
-            frequency: 1.0,
-            amplitude: 1.0,
-            octaves: 3,
-            scroll_speed: 0.1,
-        },
-        ModifierDesc::LimitVelocity {
-            max_speed: 10.0,
-            damping: 0.5,
-        },
-        ModifierDesc::InheritVelocity {
-            factor: 0.5,
-            mode: InheritModeDesc::Current,
-        },
-        ModifierDesc::ColorOverLifetime {
-            gradient: Gradient::from_keys(vec![CurveKey::new(0.0, Vec4::ONE)]),
-        },
-        ModifierDesc::SizeOverLifetime {
-            curve: Curve::constant(1.0),
-        },
-        ModifierDesc::RotationOverLifetime {
-            curve: Curve::constant(0.0),
-        },
+        ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
+        ModifierDesc::ForceOverLifetime(ForceModifier::new(Vec3::Y)),
+        ModifierDesc::VelocityOverLifetime(VelocityModifier::new(Vec3::X)),
+        ModifierDesc::LinearDrag(DragModifier::new(0.1)),
+        ModifierDesc::Noise(NoiseModifier::default()),
+        ModifierDesc::LimitVelocity(LimitVelocityModifier::default()),
+        ModifierDesc::InheritVelocity(inherit),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
+            Gradient::from_keys(vec![CurveKey::new(0.0, Vec4::ONE)]),
+        ))),
+        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::constant(
+            1.0,
+        )))),
+        ModifierDesc::RotationOverLifetime(RotationModifier::new(0.0)),
     ];
     let key = ParticleVariantKey::from_modifiers(&all_modifiers);
     let derived: BTreeSet<&str> = key.defines().iter().map(String::as_str).collect();
@@ -133,10 +121,8 @@ fn define_universe_matches_variant_key_derivation() {
 #[test]
 fn dynamic_variant_key_validates_outside_registered_sets() {
     let key = ParticleVariantKey::from_modifiers(&[
-        ModifierDesc::Gravity {
-            acceleration: Vec3::Y,
-        },
-        ModifierDesc::LinearDrag { drag: 0.1 },
+        ModifierDesc::Gravity(crate::effect::GravityModifier::new(Vec3::Y)),
+        ModifierDesc::LinearDrag(crate::effect::DragModifier::new(0.1)),
     ]);
     let registered: Vec<BTreeSet<&str>> = PARTICLE_SIM
         .define_sets

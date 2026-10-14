@@ -28,21 +28,21 @@ fn global_budget_caps_combined_live_count() {
         // Pre-account both emitters' existing particles (as the ECS
         // begin-frame system does) before either spawns.
         budget_begin_frame_3d(&mut budget, &[&a, &b]);
-        a.simulate_step_with(
+        step_with(
+            &mut a,
             &effect,
             0.1,
             Vec3::ZERO,
-            |v| v,
             None,
             true,
             Some(&mut budget),
             None,
         );
-        b.simulate_step_with(
+        step_with(
+            &mut b,
             &effect,
             0.1,
             Vec3::ZERO,
-            |v| v,
             None,
             true,
             Some(&mut budget),
@@ -72,11 +72,11 @@ fn global_budget_never_kills_existing_particles() {
     // 10/frame (rate 100 * dt 0.1); 12 frames saturates A at the budget 100.
     for _ in 0..12 {
         budget_begin_frame_3d(&mut budget, &[&a, &b]);
-        a.simulate_step_with(
+        step_with(
+            &mut a,
             &effect,
             0.1,
             Vec3::ZERO,
-            |v| v,
             None,
             true,
             Some(&mut budget),
@@ -88,21 +88,21 @@ fn global_budget_never_kills_existing_particles() {
     // Now the budget (80) is smaller than A's live count (100).
     let mut tight = crate::budget::VfxBudget::with_global_budget(80);
     budget_begin_frame_3d(&mut tight, &[&a, &b]);
-    a.simulate_step_with(
+    step_with(
+        &mut a,
         &effect,
         0.1,
         Vec3::ZERO,
-        |v| v,
         None,
         true,
         Some(&mut tight),
         None,
     );
-    b.simulate_step_with(
+    step_with(
+        &mut b,
         &effect,
         0.1,
         Vec3::ZERO,
-        |v| v,
         None,
         true,
         Some(&mut tight),
@@ -123,22 +123,17 @@ fn death_events_emitted_one_per_killed_particle() {
     // event per particle is captured with the particle's last position.
     let mut effect = point_effect(0.0, 0.05);
     effect.events.death = true;
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: 10,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.emission.bursts = vec![Burst::once(0.0, 10)];
 
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
 
     // Frame 1: burst spawns 10 (none die yet at age 0 < 0.05).
-    emitter.simulate_step_with(
+    step_with(
+        &mut emitter,
         &effect,
         0.01,
         Vec3::new(1.0, 2.0, 3.0),
-        |v| v,
         None,
         true,
         None,
@@ -150,11 +145,11 @@ fn death_events_emitted_one_per_killed_particle() {
     // Step until all 10 have aged past their lifetime, collecting events.
     let mut total = 0;
     for _ in 0..20 {
-        emitter.simulate_step_with(
+        step_with(
+            &mut emitter,
             &effect,
             0.02,
             Vec3::new(1.0, 2.0, 3.0),
-            |v| v,
             None,
             true,
             None,
@@ -178,12 +173,7 @@ fn death_events_not_captured_when_disabled() {
     // Default effect (events.death = false): the fast kill path runs and no
     // events accumulate even as particles die.
     let mut effect = point_effect(0.0, 0.05);
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: 5,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.emission.bursts = vec![Burst::once(0.0, 5)];
     assert!(!effect.events.death);
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
@@ -214,24 +204,20 @@ impl CollisionProvider for AlwaysHitProvider {
 #[test]
 fn collision_events_are_captured_when_enabled_and_provider_hits() {
     let mut effect = point_effect(0.0, 10.0);
-    effect.speed_range = (1.0, 1.0);
+    effect.initial.speed = ParticleValue::constant(1.0);
     effect.events.collision = true;
+    effect.collision.mode = CollisionMode::World;
     effect.collision.layers = 0xA5A5;
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: 1,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.emission.bursts = vec![Burst::once(0.0, 1)];
 
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 10;
     let provider = AlwaysHitProvider;
-    emitter.simulate_step_with_collision(
+    step_colliding(
+        &mut emitter,
         &effect,
         0.1,
         Vec3::ZERO,
-        |v| v,
         None,
         true,
         None,
@@ -251,23 +237,18 @@ fn collision_events_are_captured_when_enabled_and_provider_hits() {
 #[test]
 fn collision_events_not_captured_when_disabled() {
     let mut effect = point_effect(0.0, 10.0);
-    effect.speed_range = (1.0, 1.0);
-    effect.bursts = vec![Burst {
-        time: 0.0,
-        count: 1,
-        cycles: 0,
-        interval: 0.0,
-    }];
+    effect.initial.speed = ParticleValue::constant(1.0);
+    effect.emission.bursts = vec![Burst::once(0.0, 1)];
     assert!(!effect.events.collision);
 
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 10;
     let provider = AlwaysHitProvider;
-    emitter.simulate_step_with_collision(
+    step_colliding(
+        &mut emitter,
         &effect,
         0.1,
         Vec3::ZERO,
-        |v| v,
         None,
         true,
         None,
@@ -290,7 +271,16 @@ fn culled_emitter_keeps_simulating_when_off_screen_enabled() {
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     for _ in 0..10 {
-        emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, false, None, None);
+        step_with(
+            &mut emitter,
+            &effect,
+            0.1,
+            Vec3::ZERO,
+            None,
+            false,
+            None,
+            None,
+        );
     }
     assert!(
         (emitter.elapsed() - 1.0).abs() < 1e-5,
@@ -309,13 +299,31 @@ fn culled_emitter_freezes_when_off_screen_disabled() {
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     for _ in 0..10 {
-        emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, false, None, None);
+        step_with(
+            &mut emitter,
+            &effect,
+            0.1,
+            Vec3::ZERO,
+            None,
+            false,
+            None,
+            None,
+        );
     }
     assert_eq!(emitter.elapsed(), 0.0);
     assert_eq!(emitter.particle_count(), 0);
 
     // When visible again, it resumes (elapsed advances, particles spawn).
-    emitter.simulate_step_with(&effect, 0.1, Vec3::ZERO, |v| v, None, true, None, None);
+    step_with(
+        &mut emitter,
+        &effect,
+        0.1,
+        Vec3::ZERO,
+        None,
+        true,
+        None,
+        None,
+    );
     assert!(emitter.elapsed() > 0.0);
     assert!(emitter.particle_count() > 0);
 }

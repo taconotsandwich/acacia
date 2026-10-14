@@ -1,9 +1,14 @@
 use super::*;
-use acacia_core::AssetId;
+use std::sync::Arc;
 
-use crate::effect::{Burst, EmitterShapeDesc, SubEmitterEventDesc};
+use acacia_core::AssetId;
+use glam::{Quat, Vec2, Vec3};
+
+use crate::effect::{Burst, SubEmitterEventDesc};
 use crate::emitter::{ParticleBackend, ParticleSystem3D};
-use crate::events::CollisionProvider;
+use crate::events::{CollisionMode, CollisionProvider};
+use crate::test_support::{rate_effect, step_colliding};
+use crate::value::ParticleValue;
 
 const STEP: f32 = 0.016;
 const ORIGIN: Vec3 = Vec3::new(1.0, 2.0, 3.0);
@@ -11,42 +16,45 @@ const ORIGIN: Vec3 = Vec3::new(1.0, 2.0, 3.0);
 /// A parent effect that releases exactly `count` particles at `t = 0` and holds
 /// them still, so a firing's spawn site is exactly the emitter position.
 fn parent_effect(count: u32, subs: Vec<SubEmitterDesc>) -> ParticleEffect {
-    ParticleEffect {
-        spawn_rate: 0.0,
-        speed_range: (0.0, 0.0),
-        lifetime_range: (5.0, 5.0),
-        max_particles: 16,
-        shape: EmitterShapeDesc::Point,
-        bursts: vec![Burst {
-            time: 0.0,
-            count,
-            cycles: 0,
-            interval: 0.0,
-        }],
-        sub_emitters: subs,
-        ..Default::default()
-    }
+    let mut effect = rate_effect(0.0, 5.0);
+    effect.lifecycle.max_particles = 16;
+    effect.emission.bursts = vec![Burst::once(0.0, count)];
+    effect.sub_emitters = subs;
+    effect
 }
 
 /// A child effect whose particles are motionless and long-lived, so a release
 /// can be checked by position without modeling the child's own motion.
 fn child_effect() -> ParticleEffect {
-    ParticleEffect {
-        spawn_rate: 0.0,
-        speed_range: (0.0, 0.0),
-        lifetime_range: (5.0, 5.0),
-        max_particles: 64,
-        shape: EmitterShapeDesc::Point,
-        ..Default::default()
-    }
+    let mut effect = rate_effect(0.0, 5.0);
+    effect.lifecycle.max_particles = 64;
+    effect
+}
+
+/// The compiled children a release step resolves, one per authored entry.
+fn resolved(children: &[Option<&ParticleEffect>]) -> Vec<Option<Arc<CompiledEffect>>> {
+    children
+        .iter()
+        .map(|child| child.map(|child| Arc::new(CompiledEffect::compile(child))))
+        .collect()
+}
+
+/// Step `emitter` once at `ORIGIN`.
+fn step(emitter: &mut ParticleSystem3D, parent: &ParticleEffect) {
+    emitter.simulate_step(parent, STEP, ORIGIN, Quat::IDENTITY);
+}
+
+/// Release and advance `emitter`'s sub-emitters once.
+fn release_children(
+    emitter: &mut ParticleSystem3D,
+    parent: &ParticleEffect,
+    children: &[Option<&ParticleEffect>],
+) {
+    emitter.simulate_sub_emitters(&CompiledEffect::compile(parent), &resolved(children), STEP);
 }
 
 fn sub(event: SubEmitterEventDesc, effect: AssetRef<ParticleEffect>, count: u32) -> SubEmitterDesc {
-    SubEmitterDesc {
-        event,
-        effect,
-        count,
-    }
+    SubEmitterDesc::new(event, effect, count)
 }
 
 fn child_ref() -> AssetRef<ParticleEffect> {
@@ -81,12 +89,12 @@ fn birth_trigger_releases_child_particles_at_the_birth_site() {
     let child = child_effect();
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
+    step(&mut emitter, &parent);
     assert_eq!(emitter.particle_count(), 2, "parent burst spawned");
     assert_eq!(emitter.birth_points().len(), 2, "births were captured");
     assert_eq!(emitter.sub_emitter_particle_count(), 0, "not released yet");
 
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
 
     // Two births x three particles per firing.
     assert_eq!(emitter.sub_emitter_particle_count(), 6);
@@ -106,14 +114,14 @@ fn death_trigger_releases_children_without_publishing_death_events() {
     // they are born. `events.death` stays off, so the capture is driven purely
     // by the authored sub-emitter.
     let mut parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Death, child_id, 1)]);
-    parent.lifetime_range = (0.001, 0.001);
+    parent.initial.lifetime = ParticleValue::constant(0.001);
     assert!(!parent.events.death, "death events stay opt-in");
     let child = child_effect();
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
+    step(&mut emitter, &parent);
     assert_eq!(emitter.particle_count(), 0, "both parent particles expired");
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
 
     assert_eq!(emitter.sub_emitter_particle_count(), 2);
     for position in emitter.sub_emitter_states()[0].particles().positions() {
@@ -126,7 +134,8 @@ fn collision_trigger_releases_children_at_the_contact_point() {
     let child_id = child_ref();
     let mut parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Collision, child_id, 2)]);
     // Moving particles give the swept query a segment to test.
-    parent.speed_range = (1.0, 1.0);
+    parent.initial.speed = ParticleValue::constant(1.0);
+    parent.collision.mode = CollisionMode::World;
     assert!(!parent.events.collision, "collision events stay opt-in");
     let child = child_effect();
     let hit = AlwaysHit {
@@ -136,11 +145,11 @@ fn collision_trigger_releases_children_at_the_contact_point() {
     let provider: &dyn CollisionProvider = &hit;
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step_with_collision(
+    step_colliding(
+        &mut emitter,
         &parent,
         STEP,
         ORIGIN,
-        |v| v,
         None,
         true,
         None,
@@ -148,7 +157,7 @@ fn collision_trigger_releases_children_at_the_contact_point() {
         Some(provider),
     );
     assert_eq!(emitter.collision_events().len(), 2);
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
 
     // Two hits x two particles per firing, all at the contact point.
     assert_eq!(emitter.sub_emitter_particle_count(), 4);
@@ -168,12 +177,12 @@ fn one_effect_can_author_several_children_on_different_events() {
             sub(SubEmitterEventDesc::Death, death_id, 3),
         ],
     );
-    parent.lifetime_range = (0.001, 0.001);
+    parent.initial.lifetime = ParticleValue::constant(0.001);
     let child = child_effect();
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
-    emitter.simulate_sub_emitters(&parent, &[Some(&child), Some(&child)], STEP);
+    step(&mut emitter, &parent);
+    release_children(&mut emitter, &parent, &[Some(&child), Some(&child)]);
 
     let states = emitter.sub_emitter_states();
     assert_eq!(states.len(), 2);
@@ -188,11 +197,11 @@ fn released_children_are_capped_by_the_child_effects_max_particles() {
     let child_id = child_ref();
     let parent = parent_effect(4, vec![sub(SubEmitterEventDesc::Birth, child_id, 10)]);
     let mut child = child_effect();
-    child.max_particles = 7;
+    child.lifecycle.max_particles = 7;
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    step(&mut emitter, &parent);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
 
     // 4 births x 10 requested = 40, clamped to the child's own cap.
     assert_eq!(emitter.sub_emitter_particle_count(), 7);
@@ -202,15 +211,15 @@ fn released_children_are_capped_by_the_child_effects_max_particles() {
 fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
     let child_id = child_ref();
     let mut parent = parent_effect(1, vec![sub(SubEmitterEventDesc::Death, child_id, 1)]);
-    parent.lifetime_range = (0.001, 0.001);
+    parent.initial.lifetime = ParticleValue::constant(0.001);
     let mut child = child_effect();
     // A child that outlives one step but not two.
-    child.lifetime_range = (0.02, 0.02);
-    child.speed_range = (2.0, 2.0);
+    child.initial.lifetime = ParticleValue::constant(0.02);
+    child.initial.speed = ParticleValue::constant(2.0);
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    step(&mut emitter, &parent);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
     assert_eq!(emitter.sub_emitter_particle_count(), 1);
     let after_release = emitter.sub_emitter_states()[0].particles().positions()[0];
     assert!(
@@ -220,8 +229,8 @@ fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
 
     // Second step: no new parent particles (the burst is spent), and the child
     // ages past its lifetime and is collected.
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    step(&mut emitter, &parent);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
 }
 
@@ -235,12 +244,12 @@ fn an_unresolved_child_effect_releases_nothing() {
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
+    step(&mut emitter, &parent);
     // Still loading: one authored entry, no resolved effect.
-    emitter.simulate_sub_emitters(&parent, &[None], STEP);
+    release_children(&mut emitter, &parent, &[None]);
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
     // A caller that resolved nothing at all is the same case.
-    emitter.simulate_sub_emitters(&parent, &[], STEP);
+    release_children(&mut emitter, &parent, &[]);
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
     assert_eq!(emitter.sub_emitter_states().len(), 1, "state still tracked");
 }
@@ -253,9 +262,9 @@ fn a_gpu_backed_emitter_releases_nothing_on_the_cpu() {
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     // Capture births on the CPU, then hand the emitter to the GPU backend.
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
+    step(&mut emitter, &parent);
     emitter.backend = ParticleBackend::Gpu;
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
 
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
 }
@@ -267,8 +276,8 @@ fn stopping_the_emitter_clears_released_children() {
     let child = child_effect();
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    step(&mut emitter, &parent);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
     assert_eq!(emitter.sub_emitter_particle_count(), 6);
 
     emitter.stop();
@@ -281,13 +290,13 @@ fn an_effect_without_sub_emitters_captures_nothing() {
     let parent = parent_effect(2, Vec::new());
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
+    step(&mut emitter, &parent);
 
     assert_eq!(emitter.particle_count(), 2);
     assert!(emitter.birth_points().is_empty());
     assert!(emitter.death_events().is_empty());
     assert!(emitter.collision_events().is_empty());
-    emitter.simulate_sub_emitters(&parent, &[], STEP);
+    release_children(&mut emitter, &parent, &[]);
     assert!(emitter.sub_emitter_states().is_empty());
 }
 
@@ -306,16 +315,16 @@ fn a_childs_own_sub_emitters_are_not_released() {
     child.sub_emitters = vec![sub(SubEmitterEventDesc::Birth, grandchild_id, 5)];
     let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
-    emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    step(&mut emitter, &parent);
+    release_children(&mut emitter, &parent, &[Some(&child)]);
     // Exactly the released children: one firing x two, and no grandchildren.
     assert_eq!(emitter.sub_emitter_states().len(), 1);
     assert_eq!(emitter.sub_emitter_particle_count(), 2);
 
     // Repeated steps never grow a second level either.
     for _ in 0..4 {
-        emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
-        emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+        step(&mut emitter, &parent);
+        release_children(&mut emitter, &parent, &[Some(&child)]);
     }
     assert_eq!(emitter.sub_emitter_states().len(), 1);
     assert_eq!(emitter.sub_emitter_particle_count(), 2);
@@ -329,7 +338,6 @@ fn a_childs_own_sub_emitters_are_not_released() {
 #[test]
 fn a_2d_emitter_releases_children_the_same_way() {
     use crate::emitter::ParticleSystem2D;
-    use glam::Vec2;
 
     let child_id = child_ref();
     let parent = parent_effect(3, vec![sub(SubEmitterEventDesc::Birth, child_id, 2)]);
@@ -337,8 +345,12 @@ fn a_2d_emitter_releases_children_the_same_way() {
     let mut emitter = ParticleSystem2D::from_ref(AssetRef::nil());
     let origin = Vec2::new(4.0, -1.0);
 
-    emitter.simulate_step(&parent, STEP, origin, |v| v);
-    emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
+    emitter.simulate_step(&parent, STEP, origin, 0.0);
+    emitter.simulate_sub_emitters(
+        &CompiledEffect::compile(&parent),
+        &resolved(&[Some(&child)]),
+        STEP,
+    );
 
     assert_eq!(emitter.sub_emitter_particle_count(), 6);
     for position in emitter.sub_emitter_states()[0].particles().positions() {
@@ -439,32 +451,29 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
 }
 
 #[test]
-fn rotate_from_dir_3d_carries_local_y_onto_the_direction() {
-    let rotate = rotate_from_dir_3d(Vec3::new(3.0, 0.0, 0.0));
-    let mapped = rotate(Vec3::Y);
+fn rotation_from_dir_3d_carries_local_y_onto_the_direction() {
+    let rotation = Vec3::rotation_from_dir(Vec3::new(3.0, 0.0, 0.0));
+    let mapped = rotation * Vec3::Y;
     assert!((mapped - Vec3::X).length() < 1.0e-5, "{mapped:?}");
 
     // A motionless parent particle keeps the child's authored orientation.
-    let identity = rotate_from_dir_3d(Vec3::ZERO);
-    assert_eq!(identity(Vec3::Y), Vec3::Y);
-    let non_finite = rotate_from_dir_3d(Vec3::new(f32::NAN, 0.0, 0.0));
-    assert_eq!(non_finite(Vec3::Y), Vec3::Y);
+    assert_eq!(Vec3::rotation_from_dir(Vec3::ZERO), Quat::IDENTITY);
+    assert_eq!(
+        Vec3::rotation_from_dir(Vec3::new(f32::NAN, 0.0, 0.0)),
+        Quat::IDENTITY
+    );
 }
 
 #[test]
-fn rotate_from_dir_2d_carries_local_y_onto_the_direction() {
-    let rotate = rotate_from_dir_2d(Vec2::new(2.0, 0.0));
-    let mapped = rotate(Vec2::Y);
+fn rotation_from_dir_2d_carries_local_y_onto_the_direction() {
+    let turn = |dir: Vec2| Vec2::from_angle(Vec2::rotation_from_dir(dir)).rotate(Vec2::Y);
+    let mapped = turn(Vec2::new(2.0, 0.0));
     assert!((mapped - Vec2::X).length() < 1.0e-5, "{mapped:?}");
-
-    let back = rotate_from_dir_2d(Vec2::NEG_Y);
-    let mapped = back(Vec2::Y);
+    let mapped = turn(Vec2::NEG_Y);
     assert!((mapped - Vec2::NEG_Y).length() < 1.0e-5, "{mapped:?}");
 
-    let identity = rotate_from_dir_2d(Vec2::ZERO);
-    assert_eq!(identity(Vec2::Y), Vec2::Y);
-    let non_finite = rotate_from_dir_2d(Vec2::new(0.0, f32::INFINITY));
-    assert_eq!(non_finite(Vec2::Y), Vec2::Y);
+    assert_eq!(Vec2::rotation_from_dir(Vec2::ZERO), 0.0);
+    assert_eq!(Vec2::rotation_from_dir(Vec2::new(0.0, f32::INFINITY)), 0.0);
 }
 
 #[test]
@@ -475,11 +484,12 @@ fn advancing_a_child_ignores_a_non_finite_delta() {
         .particles_mut()
         .push(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), 10.0);
 
-    advance_sub_particles(&mut state, &[], f32::NAN);
+    let child = CompiledEffect::compile(&child_effect());
+    advance(&mut state, &child, f32::NAN);
     assert_eq!(state.elapsed(), 0.0);
     assert_eq!(state.particles().positions()[0], Vec3::ZERO);
 
-    advance_sub_particles(&mut state, &[], 0.5);
+    advance(&mut state, &child, 0.5);
     assert_eq!(state.elapsed(), 0.5);
     assert_eq!(state.particles().positions()[0], Vec3::new(0.5, 0.0, 0.0));
 }

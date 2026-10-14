@@ -248,10 +248,10 @@ fn particle_sim_rejects_unknown_define() {
 
 #[test]
 fn particle_effect_derives_and_validates_defines() {
-    let effect = acacia_vfx::ParticleEffect {
-        modifiers: vec![acacia_vfx::ModifierDesc::LinearDrag { drag: 0.1 }],
-        ..Default::default()
-    };
+    let mut effect = acacia_vfx::ParticleEffect::default();
+    effect.modifiers = vec![acacia_vfx::ModifierDesc::LinearDrag(
+        acacia_vfx::DragModifier::new(0.1),
+    )];
     let variant = compose_particle_effect_variant(&effect).expect("effect should validate");
     assert_eq!(
         variant.defines,
