@@ -1077,6 +1077,102 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Queue completed-update capture; returns an owned checkpoint token to release.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_capture_checkpoint")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_capture_checkpoint_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_capture_checkpoint(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_capture_checkpoint_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_capture_checkpoint_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_capture_checkpoint", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Poll capture or restore completion; NotReady means pending.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_checkpoint_status")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_checkpoint_status_native(ulong id);
+
+    internal static StatusCode acacia_animation_checkpoint_status(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_checkpoint_status_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_checkpoint_status_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_checkpoint_status", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Queue validated restore before the next simulation update.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_checkpoint_restore")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_checkpoint_restore_native(ulong id);
+
+    internal static StatusCode acacia_animation_checkpoint_restore(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_checkpoint_restore_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_checkpoint_restore_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_checkpoint_restore", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Release checkpoint pins without requiring a scripting world context.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_checkpoint_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_checkpoint_release_native(ulong id);
+
+    internal static StatusCode acacia_animation_checkpoint_release(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_checkpoint_release_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_checkpoint_release_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_checkpoint_release", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
     /// <summary>Bind an AnimationClip2D clip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play")]

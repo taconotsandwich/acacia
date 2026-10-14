@@ -47,7 +47,9 @@ macro_rules! with_animator_mut {
     };
 }
 
+pub(crate) mod checkpoints;
 mod parameters;
+pub use checkpoints::*;
 pub(crate) mod runtime;
 pub use parameters::{
     acacia_animator3d_get_bool, acacia_animator3d_get_float, acacia_animator3d_get_int,

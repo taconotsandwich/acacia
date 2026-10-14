@@ -1597,6 +1597,10 @@ acacia_status_code acacia_animator3d_is_montage_active(acacia_entity entity, con
 acacia_status_code acacia_animator3d_montage_jump(acacia_entity entity, acacia_montage_handle handle, const uint8_t* section_ptr, int32_t section_len);
 acacia_status_code acacia_skeleton_bone_count(acacia_entity entity, uint32_t* out);
 acacia_status_code acacia_skeleton_get_bone_index(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t* out);
+acacia_status_code acacia_animator3d_capture_checkpoint(acacia_entity entity, uint64_t* out);
+acacia_status_code acacia_animation_checkpoint_status(uint64_t id);
+acacia_status_code acacia_animation_checkpoint_restore(uint64_t id);
+acacia_status_code acacia_animation_checkpoint_release(uint64_t id);
 acacia_status_code acacia_animator2d_play(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_animator2d_pause(acacia_entity entity);
 acacia_status_code acacia_animator2d_resume(acacia_entity entity);

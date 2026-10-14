@@ -260,6 +260,7 @@
     <Compile Include="Animation3D/AnimationGraph.cs" />
     <Compile Include="Animation3D/Animator3D.Graph.cs" />
     <Compile Include="Animation3D/AnimationRuntime.cs" />
+    <Compile Include="Animation3D/AnimationCheckpoint.cs" />
     <Compile Include="Animation3D/Animator3D.Diagnostics.cs" />
     <Compile Include="Animation3D/AnimatorDiagnosticsSnapshot.cs" />
     <Compile Include="Animation3D/Animator3D.Lod.cs" />

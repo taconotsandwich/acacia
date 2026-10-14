@@ -469,3 +469,27 @@ params = [
     { name = "out", type = "*mut i32" },
 ]
 doc = "Get the index of a bone by name. Writes -1 if not found."
+
+[[functions]]
+name = "acacia_animator3d_capture_checkpoint"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }, { name = "out", type = "*mut u64" }]
+doc = "Queue completed-update capture; returns an owned checkpoint token to release."
+
+[[functions]]
+name = "acacia_animation_checkpoint_status"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Poll capture or restore completion; NotReady means pending."
+
+[[functions]]
+name = "acacia_animation_checkpoint_restore"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Queue validated restore before the next simulation update."
+
+[[functions]]
+name = "acacia_animation_checkpoint_release"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Release checkpoint pins without requiring a scripting world context."

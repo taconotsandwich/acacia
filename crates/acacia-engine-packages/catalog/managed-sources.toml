@@ -286,6 +286,7 @@ files = [
   "Animation3D/AnimationGraph.cs",
   "Animation3D/Animator3D.Graph.cs",
   "Animation3D/AnimationRuntime.cs",
+    "Animation3D/AnimationCheckpoint.cs",
   "Animation3D/Animator3D.Diagnostics.cs",
   "Animation3D/AnimatorDiagnosticsSnapshot.cs",
   "Animation3D/Animator3D.Lod.cs",

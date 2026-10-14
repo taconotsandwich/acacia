@@ -8,6 +8,12 @@ pub fn retain_generated_ffi_exports() {
     use std::hint::black_box;
     unsafe extern "C" {
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_checkpoint_release();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_checkpoint_restore();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_checkpoint_status();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip_duration();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip_sample_rate();
@@ -35,6 +41,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator2d_resume();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_speed();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_capture_checkpoint();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_configure_diagnostics();
         #[cfg(feature = "acacia-animation3d")]
@@ -2322,6 +2330,12 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_zone3d_set();
     }
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_checkpoint_release as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_checkpoint_restore as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_checkpoint_status as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip_duration as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip_sample_rate as *const () as usize);
@@ -2349,6 +2363,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator2d_resume as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_speed as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_capture_checkpoint as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_configure_diagnostics as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
