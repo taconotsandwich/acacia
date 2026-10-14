@@ -1048,6 +1048,7 @@ files = [
     "Tweening/TweenBindings.cs",
     "Tweening/TweenClipBridge.cs",
     "Tweening/TweenDispatch.cs",
+    "Tweening/TweenCapacity.cs",
     "Tweening/TweenPlayback.cs",
     "Tweening/TweenHandle.Playback.cs",
   "Tweening/TweenGuards.cs",

@@ -1364,6 +1364,17 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, session) == 0);
     assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, index) == 8);
     assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, generation) == 12);
+    assert!(std::mem::size_of::<FfiTweenCapacityFfi>() == 20);
+    assert!(std::mem::offset_of!(FfiTweenCapacityFfi, tweens) == 0);
+    assert!(std::mem::offset_of!(FfiTweenCapacityFfi, sequences) == 4);
+    assert!(std::mem::offset_of!(FfiTweenCapacityFfi, timeline_nodes) == 8);
+    assert!(std::mem::offset_of!(FfiTweenCapacityFfi, callbacks) == 12);
+    assert!(std::mem::offset_of!(FfiTweenCapacityFfi, pending_notifications) == 16);
+    assert!(std::mem::size_of::<FfiTweenStatisticsFfi>() == 16);
+    assert!(std::mem::offset_of!(FfiTweenStatisticsFfi, live_tweens) == 0);
+    assert!(std::mem::offset_of!(FfiTweenStatisticsFfi, live_sequences) == 4);
+    assert!(std::mem::offset_of!(FfiTweenStatisticsFfi, reserved_callbacks) == 8);
+    assert!(std::mem::offset_of!(FfiTweenStatisticsFfi, pending_notifications) == 12);
     assert!(std::mem::size_of::<FfiEntity>() == 8);
     assert!(std::mem::offset_of!(FfiEntity, bits) == 0);
     assert!(std::mem::size_of::<FfiVec2>() == 8);

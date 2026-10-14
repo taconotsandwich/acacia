@@ -107,7 +107,13 @@ pub(crate) fn begin(
         world,
         clip,
         bindings,
-        Arc::new(PlaybackLease::new(0, SlotId::INVALID, clip.duration(), 1.)),
+        Arc::new(PlaybackLease::new(
+            0,
+            SlotId::INVALID,
+            clip.duration(),
+            1.,
+            crate::capacity::CallbackBudget::new(0),
+        )),
         0,
         true,
     )?;

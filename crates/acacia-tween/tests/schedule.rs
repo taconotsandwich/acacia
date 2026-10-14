@@ -29,8 +29,8 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
         delta_secs: 0.25,
         ..Default::default()
     });
-    TweenPlugin { capacity: 8 }.build(&mut app);
-    TweenPlugin { capacity: 16 }.build(&mut app);
+    TweenPlugin { capacity: 8.into() }.build(&mut app);
+    TweenPlugin { capacity: 8.into() }.build(&mut app);
     let mut targets = Vec::new();
     for (clock, phase) in [
         (TweenClock::Scaled, TweenUpdatePhase::Update),

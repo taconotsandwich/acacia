@@ -179,7 +179,7 @@ fn nested_cycles_preserve_callback_order_with_large_and_small_ticks() {
 
 #[test]
 fn callback_panics_do_not_strand_the_rest_of_a_native_batch() {
-    let mut world = world(4);
+    let mut world = world(64);
     let count = Arc::new(Mutex::new(0));
     let mut clip = TweenClip::sequence();
     for i in 0..64 {

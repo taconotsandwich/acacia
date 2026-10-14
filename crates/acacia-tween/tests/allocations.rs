@@ -5,6 +5,61 @@ use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
+#[test]
+fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
+    use acacia_tween::{TweenCapacity, TweenClip, TweenError, TweenRepeat, TweenSettings};
+    let mut world = World::new();
+    TweenPlugin::initialize(
+        &mut world,
+        TweenCapacity {
+            tweens: 0,
+            sequences: 1,
+            timeline_nodes: 4,
+            callbacks: 1,
+            pending_notifications: 300,
+        },
+    )
+    .unwrap();
+    let clip = TweenClip::delay(1.)
+        .unwrap()
+        .append(TweenClip::callback(|_| {}))
+        .unwrap()
+        .with(TweenSettings {
+            clock: TweenClock::Manual,
+            repeat: TweenRepeat::restart(256).unwrap(),
+            ..Default::default()
+        })
+        .unwrap();
+    clip.play(&mut world).unwrap();
+    let (_, allocations) = allocations_during(|| {
+        TweenPlugin::advance_manual(&mut world, 256.).unwrap();
+        let report = TweenPlugin::drain_callbacks(&mut world);
+        assert_eq!((report.invoked, report.released), (256, 1));
+    });
+    assert_eq!(allocations, 0);
+    let clip = clip
+        .with(TweenSettings {
+            clock: TweenClock::Manual,
+            repeat: TweenRepeat::restart(1_000_000_000).unwrap(),
+            ..Default::default()
+        })
+        .unwrap();
+    let handle = clip.play(&mut world).unwrap();
+    let (_, allocations) = allocations_during(|| {
+        assert_eq!(
+            TweenPlugin::advance_manual(&mut world, 1e9),
+            Err(TweenError::CapacityExceeded)
+        );
+        assert_eq!(
+            handle.complete(&mut world),
+            Err(TweenError::CapacityExceeded)
+        );
+        handle.kill(&mut world).unwrap();
+        assert_eq!(TweenPlugin::drain_callbacks(&mut world).released, 1);
+    });
+    assert_eq!(allocations, 0);
+}
+
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {

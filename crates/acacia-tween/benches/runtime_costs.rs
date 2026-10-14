@@ -13,7 +13,14 @@ use std::hint::black_box;
 fn fixture(capacity: u32, live: u32, offset: f32) -> World {
     let mut world = World::new();
     world.register_component::<LocalTransform3D>("Transform");
-    TweenPlugin::initialize(&mut world, capacity).unwrap();
+    TweenPlugin::initialize(
+        &mut world,
+        acacia_tween::TweenCapacity {
+            sequences: 0,
+            ..capacity.into()
+        },
+    )
+    .unwrap();
     for _ in 0..live {
         let entity = world.spawn();
         world.add_component(entity, LocalTransform3D::default());

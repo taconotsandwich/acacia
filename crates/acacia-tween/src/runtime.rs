@@ -56,6 +56,10 @@ pub struct TweenRuntime {
     ordered: Vec<SlotId>,
     claims: Vec<SlotId>,
     step_sequence: u64,
+    limits: crate::TweenCapacity,
+    callback_budget: Arc<crate::capacity::CallbackBudget>,
+    live_sequences: u32,
+    in_flight_notifications: usize,
     callbacks: VecDeque<Notification>,
     endings: Vec<Notification>,
     writes: Vec<WriteRecord>,
@@ -89,9 +93,14 @@ impl Drop for TweenRuntime {
 
 impl TweenRuntime {
     pub fn new(capacity: u32) -> Self {
+        Self::with_capacity(capacity.into()).expect("valid tween capacities")
+    }
+
+    pub fn with_capacity(limits: crate::TweenCapacity) -> Result<Self, TweenError> {
+        let capacity = limits.validate()?;
         #[cfg(feature = "profiler")]
         acacia_profiler::scope::reserve(8, 1024);
-        Self {
+        Ok(Self {
             session: NEXT_SESSION.fetch_add(1, Ordering::Relaxed),
             sequence: 0,
             dispatching: false,
@@ -100,15 +109,19 @@ impl TweenRuntime {
             ordered: Vec::with_capacity(capacity as usize),
             claims: Vec::with_capacity(capacity as usize),
             step_sequence: 0,
-            callbacks: VecDeque::with_capacity(capacity as usize),
-            scheduled: Vec::with_capacity(capacity as usize),
-            endings: Vec::with_capacity(capacity as usize),
+            limits,
+            callback_budget: crate::capacity::CallbackBudget::new(limits.callbacks),
+            live_sequences: 0,
+            in_flight_notifications: 0,
+            callbacks: VecDeque::with_capacity(limits.pending_notifications as usize),
+            scheduled: Vec::with_capacity(limits.pending_notifications as usize),
+            endings: Vec::with_capacity(limits.pending_notifications as usize),
             writes: Vec::with_capacity(capacity as usize),
             retiring: Vec::with_capacity(capacity as usize),
             live_nodes: 0,
             live_writes: 0,
             live_callback_nodes: 0,
-        }
+        })
     }
 
     pub fn active_count(&self) -> usize {
@@ -123,6 +136,35 @@ impl TweenRuntime {
     pub fn capacity(&self) -> usize {
         self.playbacks.capacity()
     }
+
+    pub fn limits(&self) -> crate::TweenCapacity {
+        self.limits
+    }
+
+    pub(crate) fn statistics(&self, world: &World) -> crate::TweenStatistics {
+        crate::TweenStatistics {
+            live_tweens: self.active_count() as u32 - self.live_sequences,
+            live_sequences: self.live_sequences,
+            reserved_callbacks: self.callback_budget.used(),
+            pending_notifications: self.pending_count(world) as u32,
+        }
+    }
+
+    fn pending_count(&self, world: &World) -> usize {
+        self.callbacks.len()
+            + self.endings.len()
+            + self.scheduled.len()
+            + self.in_flight_notifications
+            + world
+                .get_resource::<crate::CompletionQueueFfi>()
+                .map_or(0, |q| q.pending.len())
+    }
+
+    fn marker_budget(&self, world: &World) -> usize {
+        (self.limits.pending_notifications as usize).saturating_sub(
+            self.pending_count(world) + self.active_count() + self.live_callback_nodes,
+        )
+    }
 }
 
 pub(crate) fn play(
@@ -132,7 +174,7 @@ pub(crate) fn play(
 ) -> Result<TweenHandle, TweenError> {
     session::ensure_creation_allowed(world)?;
     preview::collect_abandoned(world);
-    crate::TweenPlugin::initialize(world, 4096)?;
+    crate::TweenPlugin::ensure_initialized(world)?;
     world
         .resource_scope::<TweenRuntime, _>(|world, runtime| {
             let duration = if clip.settings().repeat.legs == 0 {
@@ -145,9 +187,34 @@ pub(crate) fn play(
                 SlotId::INVALID,
                 duration,
                 clip.settings().time_scale,
+                runtime.callback_budget.clone(),
             ));
             let mut playback = Playback::compile(world, clip, bindings, lease, runtime.sequence)?;
             preview::check_conflicts(world, &playback)?;
+            let is_sequence = matches!(playback.nodes[0].content, playback::NodeContent::Sequence);
+            let roots = if is_sequence {
+                runtime.live_sequences
+            } else {
+                runtime.active_count() as u32 - runtime.live_sequences
+            };
+            let limit = if is_sequence {
+                runtime.limits.sequences
+            } else {
+                runtime.limits.tweens
+            };
+            let markers = playback
+                .nodes
+                .iter()
+                .filter(|node| matches!(node.content, playback::NodeContent::Callback(_)))
+                .count();
+            if roots >= limit
+                || runtime.live_nodes + playback.nodes.len()
+                    > runtime.limits.timeline_nodes as usize
+                || runtime.marker_budget(world) < markers + 1
+            {
+                return Err(TweenError::CapacityExceeded);
+            }
+            playback.marker_reservations = Some(runtime.callback_budget.reserve(markers as u32)?);
             let next_sequence = runtime
                 .sequence
                 .checked_add(1)
@@ -166,6 +233,7 @@ pub(crate) fn play(
                 .publish_id(id);
             let lease = playback.lease.clone();
             runtime.live_nodes += playback.nodes.len();
+            runtime.live_sequences += u32::from(is_sequence);
             runtime.live_writes += playback.write_capacity();
             runtime.live_callback_nodes += playback
                 .nodes
@@ -189,14 +257,12 @@ impl TweenRuntime {
         // Creation owns buffer growth. Provision an ordinary full retirement,
         // including marker delivery and managed delegate-release records.
         let roots = self.playbacks.len() + 1;
-        let notifications = roots + self.live_callback_nodes * 2;
         self.writes.reserve(self.live_writes);
         self.retiring.reserve(self.live_nodes + roots);
-        self.scheduled.reserve(notifications);
-        self.endings.reserve(notifications);
-        self.callbacks.reserve(notifications);
         if let Some(queue) = world.get_resource_mut::<crate::CompletionQueueFfi>() {
-            queue.pending.reserve(self.callbacks.len() + notifications);
+            queue.pending.reserve(
+                (self.limits.pending_notifications as usize).saturating_sub(queue.pending.len()),
+            );
         }
     }
 }
@@ -210,6 +276,35 @@ pub fn advance(
     phase: TweenUpdatePhase,
 ) -> Result<(), TweenError> {
     advancement::run(world, delta, clock, phase)
+}
+
+pub(crate) fn preflight(
+    world: &World,
+    delta: f64,
+    clock: TweenClock,
+    phase: Option<TweenUpdatePhase>,
+) -> Result<(), TweenError> {
+    let Some(runtime) = world.get_resource::<TweenRuntime>() else {
+        return Ok(());
+    };
+    let mut remaining = runtime.marker_budget(world);
+    for (_, playback) in runtime.playbacks.iter() {
+        if !playback.nodes[0].has_callbacks
+            || !playback.advances_in(
+                clock,
+                phase.unwrap_or(playback.nodes[0].settings.update_phase),
+            )
+            || playback.lease.snapshot().result.is_some()
+            || playback.lease.cancel_requested.load(Ordering::Acquire)
+            || playback.validate_targets(world).is_err()
+        {
+            continue;
+        }
+        let end = (playback.elapsed + delta * playback.time_scale).min(f64::MAX);
+        remaining -=
+            playback.count_callbacks(playback.elapsed, end, !playback.started, remaining)?;
+    }
+    Ok(())
 }
 
 /// Dispatch the current callback batch, preserving every other delivery when
@@ -240,11 +335,18 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         let callback = world
             .get_resource_mut::<TweenRuntime>()
             .filter(|r| r.session == session)
-            .and_then(|r| r.callbacks.pop_front());
+            .and_then(|r| {
+                let event = r.callbacks.pop_front()?;
+                r.in_flight_notifications += 1;
+                Some(event)
+            });
         let Some(callback) = callback else {
             break;
         };
         callback.dispatch(world, sink);
+        if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+            runtime.in_flight_notifications -= 1;
+        }
     }
     if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
         runtime.dispatching = was_dispatching;
@@ -334,6 +436,7 @@ pub(crate) fn control(
             if runtime.session != lease.session {
                 return Err(TweenError::InvalidHandle);
             }
+            let marker_budget = runtime.marker_budget(world);
             let playback = runtime
                 .playbacks
                 .get_mut(lease.id)
@@ -342,7 +445,7 @@ pub(crate) fn control(
             let completing = matches!(&control, Control::Complete);
             let through = match control {
                 Control::Seek(seconds) => Some(seconds),
-                Control::Complete => Some(playback.completion_duration()),
+                Control::Complete => Some(playback.prepare_completion(marker_budget)?),
                 _ => None,
             };
             if let Some(through) = through {

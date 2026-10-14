@@ -2542,6 +2542,25 @@ internal struct FfiTweenCallbackFailure
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenCapacity
+{
+    public uint Tweens;
+    public uint Sequences;
+    public uint TimelineNodes;
+    public uint Callbacks;
+    public uint PendingNotifications;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenStatistics
+{
+    public uint LiveTweens;
+    public uint LiveSequences;
+    public uint ReservedCallbacks;
+    public uint PendingNotifications;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {
     public ulong Bits;

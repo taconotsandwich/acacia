@@ -1,4 +1,4 @@
-use crate::settings::TweenCycleMode;
+use crate::{TweenError, settings::TweenCycleMode};
 
 use super::playback::{NodeContent, Playback};
 
@@ -24,27 +24,65 @@ impl Playback {
         include_from: bool,
         output: &mut Vec<ScheduledNotification>,
     ) {
-        if !self.nodes[0].has_callbacks || to < self.callback_position {
-            return;
+        let mut sink = CallbackSink {
+            output: Some(output),
+            remaining: usize::MAX,
+            count: 0,
+        };
+        self.visit_callbacks(from, to, include_from, &mut sink)
+            .expect("preflight bounded deliveries");
+        if self.nodes[0].has_callbacks && to >= self.callback_position {
+            self.skip_callbacks_through(to);
         }
-        let cursor = self.callback_position;
+    }
+
+    pub(super) fn count_callbacks(
+        &self,
+        from: f64,
+        to: f64,
+        include_from: bool,
+        limit: usize,
+    ) -> Result<usize, TweenError> {
+        let mut sink = CallbackSink {
+            output: None,
+            remaining: limit,
+            count: 0,
+        };
+        self.visit_callbacks(from, to, include_from, &mut sink)?;
+        Ok(sink.count)
+    }
+
+    fn visit_callbacks(
+        &self,
+        from: f64,
+        to: f64,
+        include_from: bool,
+        output: &mut CallbackSink<'_>,
+    ) -> Result<(), TweenError> {
+        if !self.nodes[0].has_callbacks || to < self.callback_position {
+            return Ok(());
+        }
         let include_from = include_from && !self.callbacks_started;
-        self.skip_callbacks_through(to);
         if self.has_warps {
-            self.collect_warped_callbacks(from.max(cursor), to, include_from, from, output);
-            return;
+            return self.collect_warped_callbacks(
+                from.max(self.callback_position),
+                to,
+                include_from,
+                from,
+                output,
+            );
         }
         let span = to - from;
-        let factor = if span > 0.0 { 1.0 / span } else { 1.0 };
+        let factor = if span > 0. { 1. / span } else { 1. };
         self.collect_node(
             0,
-            from.max(cursor),
+            from.max(self.callback_position),
             to,
             include_from,
             factor,
             -from * factor,
             output,
-        );
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -56,11 +94,11 @@ impl Playback {
         include_from: bool,
         factor: f64,
         offset: f64,
-        output: &mut Vec<ScheduledNotification>,
-    ) {
+        output: &mut CallbackSink<'_>,
+    ) -> Result<(), TweenError> {
         let node = &self.nodes[index];
         if !node.has_callbacks {
-            return;
+            return Ok(());
         }
         let scale = if node.parent.is_none() {
             1.0
@@ -68,14 +106,14 @@ impl Playback {
             node.settings.time_scale
         };
         if scale == 0.0 {
-            return;
+            return Ok(());
         }
         let factor = factor / scale;
         let offset = offset + node.settings.delay * factor;
         let from = from * scale - node.settings.delay;
         let to = to * scale - node.settings.delay;
         if from.max(to) < 0.0 {
-            return;
+            return Ok(());
         }
         let forward = to >= from;
         if node.duration == 0.0 {
@@ -85,26 +123,17 @@ impl Playback {
                 (from > 0.0 || include_from && from == 0.0) && to <= 0.0
             };
             if !crossed {
-                return;
+                return Ok(());
             }
             for _ in 0..node.settings.repeat.legs {
                 if let NodeContent::Callback(callback) = &node.content {
-                    output.push(ScheduledNotification {
-                        at: offset,
-                        root_order: self.sequence,
-                        order: output.len(),
-                        notification: super::Notification::Marker {
-                            playback: self.lease.identity(),
-                            callback: callback.clone(),
-                            suppressed: false,
-                        },
-                    });
+                    output.emit(offset, self.sequence, self.lease.identity(), callback)?;
                 }
                 for &child in &node.children {
-                    self.collect_node(child, 0.0, 0.0, true, factor, offset, output);
+                    self.collect_node(child, 0.0, 0.0, true, factor, offset, output)?;
                 }
             }
-            return;
+            return Ok(());
         }
         let max_leg = if node.settings.repeat.legs == 0 {
             u64::MAX
@@ -117,7 +146,7 @@ impl Playback {
             node.duration * node.settings.repeat.legs as f64
         };
         if from.min(to) > total {
-            return;
+            return Ok(());
         }
         let first = ((from.max(0.0) / node.duration).floor() as u64).min(max_leg);
         let last = ((to.max(0.0) / node.duration).floor() as u64).min(max_leg);
@@ -172,7 +201,7 @@ impl Playback {
                         child_factor,
                         child_offset + at * child_factor,
                         output,
-                    );
+                    )?;
                 }
             }
             if leg == last {
@@ -184,5 +213,41 @@ impl Playback {
                 leg -= 1;
             }
         }
+        Ok(())
+    }
+}
+
+pub(super) struct CallbackSink<'a> {
+    output: Option<&'a mut Vec<ScheduledNotification>>,
+    remaining: usize,
+    count: usize,
+}
+
+impl CallbackSink<'_> {
+    pub(super) fn emit(
+        &mut self,
+        at: f64,
+        root_order: u64,
+        playback: crate::TweenId,
+        callback: &crate::bindings::ResolvedCallback,
+    ) -> Result<(), TweenError> {
+        if self.remaining == 0 {
+            return Err(TweenError::CapacityExceeded);
+        }
+        self.remaining -= 1;
+        self.count += 1;
+        if let Some(output) = &mut self.output {
+            output.push(ScheduledNotification {
+                at,
+                root_order,
+                order: output.len(),
+                notification: super::Notification::Marker {
+                    playback,
+                    callback: callback.clone(),
+                    suppressed: false,
+                },
+            });
+        }
+        Ok(())
     }
 }

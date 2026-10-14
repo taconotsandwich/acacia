@@ -32,6 +32,7 @@ pub(super) fn run(
 ) -> Result<(), TweenError> {
     crate::error::validate_time(delta)?;
     super::preview::collect_abandoned(world);
+    super::preflight(world, delta, clock, Some(phase))?;
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_timeline");
     #[cfg(feature = "profiler")]

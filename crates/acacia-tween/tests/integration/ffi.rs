@@ -9,6 +9,7 @@ use acacia_tween::{TweenPlugin, ffi::DOMAIN_FFI_EXPORTS, runtime::TweenRuntime};
 use std::path::Path;
 
 mod binding;
+mod capacity;
 mod dispatch;
 mod lifecycle;
 mod playback;

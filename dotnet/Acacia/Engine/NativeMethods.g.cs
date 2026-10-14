@@ -38546,6 +38546,75 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_init_capacity")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_init_capacity_native(IntPtr capacity);
+
+    internal static StatusCode acacia_tween_init_capacity(IntPtr capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_init_capacity_native(capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_init_capacity_native(capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_init_capacity", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_get_statistics")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_get_statistics_native(IntPtr output);
+
+    internal static StatusCode acacia_tween_get_statistics(IntPtr output)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_get_statistics_native(output);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_get_statistics_native(output);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_get_statistics", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_lease_observe")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_lease_observe_native(IntPtr lease, byte kind, IntPtr applied);
+
+    internal static StatusCode acacia_tween_lease_observe(IntPtr lease, byte kind, IntPtr applied)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_lease_observe_native(lease, kind, applied);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_lease_observe_native(lease, kind, applied);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_lease_observe", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Get UICanvas data for an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_get")]

@@ -2290,6 +2290,25 @@ pub struct FfiTweenCallbackFailureFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenCapacityFfi {
+    pub tweens: u32,
+    pub sequences: u32,
+    pub timeline_nodes: u32,
+    pub callbacks: u32,
+    pub pending_notifications: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenStatisticsFfi {
+    pub live_tweens: u32,
+    pub live_sequences: u32,
+    pub reserved_callbacks: u32,
+    pub pending_notifications: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNodeSpawnOptions {
     pub parent: FfiEntity,
     pub placement: u8,

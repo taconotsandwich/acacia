@@ -67,6 +67,19 @@ internal sealed class TweenLease : SafeHandle
         finally { if (retained) DangerousRelease(); }
     }
 
+    internal unsafe bool Observe(byte kind)
+    {
+        bool retained = false;
+        try
+        {
+            DangerousAddRef(ref retained);
+            byte applied = 0;
+            Check(NativeMethods.acacia_tween_lease_observe(DangerousGetHandle(), kind, (IntPtr)(&applied)));
+            return applied != 0;
+        }
+        finally { if (retained) DangerousRelease(); }
+    }
+
     internal static void Check(StatusCode status)
     {
         if (status != StatusCode.Ok)
@@ -99,13 +112,13 @@ internal sealed class TweenPlayback
     internal void OnComplete(Action callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        lock (_gate) { if (!_delivered) _complete = callback; }
+        lock (_gate) { if (!_delivered && Lease.Observe(0)) _complete = callback; }
     }
 
     internal void OnTerminated(Action<TweenResult> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        lock (_gate) { if (!_delivered) _terminated = callback; }
+        lock (_gate) { if (!_delivered && Lease.Observe(1)) _terminated = callback; }
     }
 
     internal ValueTask<TweenResult> WaitAsync(CancellationToken token)

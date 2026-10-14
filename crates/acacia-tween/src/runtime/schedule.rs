@@ -73,7 +73,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
     #[cfg(not(feature = "ffi"))]
     let scale = 1.0;
     super::advance(world, raw * scale, TweenClock::Scaled, phase)
-        .expect("engine tween clock must be finite and nonnegative");
+        .expect("engine tween update rejected its clock or notification capacity");
     super::advance(world, raw, TweenClock::Unscaled, phase)
-        .expect("engine tween clock must be finite and nonnegative");
+        .expect("engine tween update rejected its clock or notification capacity");
 }

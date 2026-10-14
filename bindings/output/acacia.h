@@ -217,6 +217,8 @@ typedef struct acacia_tween_snapshot_ffi acacia_tween_snapshot_ffi;
 typedef struct acacia_tween_curve_key acacia_tween_curve_key;
 typedef struct acacia_tween_dispatch_report_ffi acacia_tween_dispatch_report_ffi;
 typedef struct acacia_tween_callback_failure_ffi acacia_tween_callback_failure_ffi;
+typedef struct acacia_tween_capacity_ffi acacia_tween_capacity_ffi;
+typedef struct acacia_tween_statistics_ffi acacia_tween_statistics_ffi;
 typedef struct acacia_entity acacia_entity;
 typedef struct acacia_vec2 acacia_vec2;
 typedef struct acacia_vec3 acacia_vec3;
@@ -1000,6 +1002,21 @@ struct acacia_tween_dispatch_report_ffi {
     uint32_t released;
     uint32_t failure_count;
     uint8_t* failures;
+};
+
+struct acacia_tween_capacity_ffi {
+    uint32_t tweens;
+    uint32_t sequences;
+    uint32_t timeline_nodes;
+    uint32_t callbacks;
+    uint32_t pending_notifications;
+};
+
+struct acacia_tween_statistics_ffi {
+    uint32_t live_tweens;
+    uint32_t live_sequences;
+    uint32_t reserved_callbacks;
+    uint32_t pending_notifications;
 };
 
 struct acacia_clip_streaming_stats {
@@ -4398,6 +4415,9 @@ acacia_status_code acacia_tween_callback_failures_release(uint8_t* failures);
 acacia_status_code acacia_tween_reset_begin(uint8_t* started);
 acacia_status_code acacia_tween_reset_end(void);
 acacia_status_code acacia_tween_reset_dispatch(acacia_tween_dispatch_report_ffi* output);
+acacia_status_code acacia_tween_init_capacity(const acacia_tween_capacity_ffi* capacity);
+acacia_status_code acacia_tween_get_statistics(acacia_tween_statistics_ffi* output);
+acacia_status_code acacia_tween_lease_observe(const uint8_t* lease, uint8_t kind, uint8_t* applied);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

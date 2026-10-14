@@ -61,6 +61,8 @@ pub(super) struct NodeTime {
 
 pub(super) struct Playback {
     pub lease: Arc<PlaybackLease>,
+    pub marker_reservations: Option<crate::capacity::CallbackReservation>,
+    completion_backup: Vec<(u64, f64, f64)>,
     pub nodes: Vec<Node>,
     pub activation_order: Vec<usize>,
     pub(super) times: Vec<Option<NodeTime>>,
@@ -127,10 +129,12 @@ impl Playback {
         }
         let mut playback = Self {
             lease,
+            marker_reservations: None,
+            completion_backup: Vec::with_capacity(count),
             nodes,
             activation_order,
             times: vec![None; count],
-            capture_order: Vec::new(),
+            capture_order: Vec::with_capacity(count * 2),
             capture_cursor: 0,
             ordered_writes: Vec::with_capacity(writes),
             elapsed: 0.0,
@@ -236,6 +240,32 @@ impl Playback {
         }
         self.rebuild_captures();
         self.duration()
+    }
+
+    pub(super) fn prepare_completion(&mut self, limit: usize) -> Result<f64, TweenError> {
+        let cursor = self.capture_cursor;
+        self.completion_backup.clear();
+        self.completion_backup.extend(self.nodes.iter().map(|node| {
+            (
+                node.settings.repeat.legs,
+                node.settings.time_scale,
+                node.duration,
+            )
+        }));
+        let duration = self.completion_duration();
+        if let Err(error) = self.count_callbacks(self.elapsed, duration, !self.started, limit) {
+            for (node, &(legs, scale, duration)) in
+                self.nodes.iter_mut().zip(&self.completion_backup)
+            {
+                node.settings.repeat.legs = legs;
+                node.settings.time_scale = scale;
+                node.duration = duration;
+            }
+            self.rebuild_captures();
+            self.capture_cursor = cursor;
+            return Err(error);
+        }
+        Ok(duration)
     }
 
     pub fn duration(&self) -> f64 {

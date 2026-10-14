@@ -39,11 +39,22 @@ public static class TweenPlugin
         if (capacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "Capacity must be positive.");
 
-        StatusCode status = NativeMethods.acacia_tween_init((uint)capacity);
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("TweenPlugin.Initialize failed", status));
+        Initialize(TweenCapacity.ForRoots((uint)capacity));
+    }
 
+    public static unsafe void Initialize(TweenCapacity capacity)
+    {
+        FfiTweenCapacity native = new() { Tweens = capacity.Tweens, Sequences = capacity.Sequences,
+            TimelineNodes = capacity.TimelineNodes, Callbacks = capacity.Callbacks,
+            PendingNotifications = capacity.PendingNotifications };
+        TweenLease.Check(NativeMethods.acacia_tween_init_capacity((IntPtr)(&native)));
+    }
+
+    public static unsafe TweenStatistics GetStatistics()
+    {
+        FfiTweenStatistics native = default;
+        TweenLease.Check(NativeMethods.acacia_tween_get_statistics((IntPtr)(&native)));
+        return new(native.LiveTweens, native.LiveSequences, native.ReservedCallbacks, native.PendingNotifications);
     }
 
     /// <summary>

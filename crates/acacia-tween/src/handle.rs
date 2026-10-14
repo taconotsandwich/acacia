@@ -78,16 +78,24 @@ pub(crate) struct PlaybackLease {
     pub observers: Mutex<Observers>,
     pub cancel_requested: AtomicBool,
     pub managed_observer: AtomicU64,
+    pub callback_budget: Arc<crate::capacity::CallbackBudget>,
 }
 
 impl PlaybackLease {
-    pub fn new(session: u64, id: SlotId, duration: f64, time_scale: f64) -> Self {
+    pub fn new(
+        session: u64,
+        id: SlotId,
+        duration: f64,
+        time_scale: f64,
+        callback_budget: Arc<crate::capacity::CallbackBudget>,
+    ) -> Self {
         Self {
             session,
             id,
             observers: Mutex::new(Observers::default()),
             cancel_requested: AtomicBool::new(false),
             managed_observer: AtomicU64::new(0),
+            callback_budget,
             snapshot: Mutex::new(TweenSnapshot {
                 id: TweenId::new(session, id),
                 state: TweenPlaybackState::Pending,
@@ -245,7 +253,12 @@ impl TweenHandle {
         let lease = self.lease.as_ref().ok_or(TweenError::InvalidHandle)?;
         let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
         if !observers.delivered {
-            observers.complete = Some(Arc::new(callback));
+            if observers.complete.is_none() {
+                observers.complete_reservation = Some(lease.callback_budget.reserve(1)?);
+            }
+            let old = observers.complete.replace(Arc::new(callback));
+            drop(observers);
+            drop(old);
         }
         Ok(self)
     }
@@ -257,7 +270,12 @@ impl TweenHandle {
         let lease = self.lease.as_ref().ok_or(TweenError::InvalidHandle)?;
         let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
         if !observers.delivered {
-            observers.terminated = Some(Arc::new(callback));
+            if observers.terminated.is_none() {
+                observers.terminated_reservation = Some(lease.callback_budget.reserve(1)?);
+            }
+            let old = observers.terminated.replace(Arc::new(callback));
+            drop(observers);
+            drop(old);
         }
         Ok(self)
     }

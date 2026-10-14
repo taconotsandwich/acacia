@@ -306,3 +306,47 @@ params = []
 name = "acacia_tween_reset_dispatch"
 returns = "StatusCode"
 params = [{ name = "output", type = "*mut TweenDispatchReportFfi" }]
+
+[[types]]
+name = "TweenCapacityFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenCapacity"
+fields = [
+    { name = "tweens", type = "u32" },
+    { name = "sequences", type = "u32" },
+    { name = "timeline_nodes", type = "u32" },
+    { name = "callbacks", type = "u32" },
+    { name = "pending_notifications", type = "u32" },
+]
+
+[[types]]
+name = "TweenStatisticsFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenStatistics"
+fields = [
+    { name = "live_tweens", type = "u32" },
+    { name = "live_sequences", type = "u32" },
+    { name = "reserved_callbacks", type = "u32" },
+    { name = "pending_notifications", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_tween_init_capacity"
+returns = "StatusCode"
+params = [{ name = "capacity", type = "*const TweenCapacityFfi" }]
+
+[[functions]]
+name = "acacia_tween_get_statistics"
+returns = "StatusCode"
+params = [{ name = "output", type = "*mut TweenStatisticsFfi" }]
+
+[[functions]]
+name = "acacia_tween_lease_observe"
+returns = "StatusCode"
+params = [
+    { name = "lease", type = "*const u8" },
+    { name = "kind", type = "u8" },
+    { name = "applied", type = "*mut u8" },
+]

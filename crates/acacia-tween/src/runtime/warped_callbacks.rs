@@ -1,10 +1,9 @@
 use super::{
-    Notification,
-    callbacks::ScheduledNotification,
+    callbacks::CallbackSink,
     playback::{NodeContent, Playback},
     warp::TimeWarp,
 };
-use crate::TweenCycleMode;
+use crate::{TweenCycleMode, TweenError};
 
 #[derive(Clone, Copy, Default)]
 struct FrameMap {
@@ -17,12 +16,12 @@ struct FrameMap {
     forward: bool,
 }
 
-struct Traversal<'a> {
+struct Traversal<'a, 'b> {
     playback: &'a Playback,
     frame_from: f64,
     frame_span: f64,
     path: [FrameMap; 65],
-    output: &'a mut Vec<ScheduledNotification>,
+    output: &'a mut CallbackSink<'b>,
 }
 
 impl Playback {
@@ -32,8 +31,8 @@ impl Playback {
         to: f64,
         include: bool,
         frame_from: f64,
-        output: &mut Vec<ScheduledNotification>,
-    ) {
+        output: &mut CallbackSink<'_>,
+    ) -> Result<(), TweenError> {
         Traversal {
             playback: self,
             frame_from,
@@ -41,11 +40,11 @@ impl Playback {
             path: [FrameMap::default(); 65],
             output,
         }
-        .node(0, from, to, include, false, 0);
+        .node(0, from, to, include, false, 0)
     }
 }
 
-impl Traversal<'_> {
+impl Traversal<'_, '_> {
     fn node(
         &mut self,
         index: usize,
@@ -54,10 +53,10 @@ impl Traversal<'_> {
         include_from: bool,
         inherited_mirror: bool,
         depth: usize,
-    ) {
+    ) -> Result<(), TweenError> {
         let node = &self.playback.nodes[index];
         if !node.has_callbacks {
-            return;
+            return Ok(());
         }
         let scale = if node.parent.is_none() {
             1.
@@ -65,12 +64,12 @@ impl Traversal<'_> {
             node.settings.time_scale
         };
         if scale == 0. {
-            return;
+            return Ok(());
         }
         let from = from * scale - node.settings.delay;
         let to = to * scale - node.settings.delay;
         if from.max(to) < 0. {
-            return;
+            return Ok(());
         }
         let forward = to >= from;
         if node.duration == 0. {
@@ -80,7 +79,7 @@ impl Traversal<'_> {
                 (from > 0. || include_from && from == 0.) && to <= 0.
             };
             if !crossed {
-                return;
+                return Ok(());
             }
             self.path[depth] = FrameMap {
                 node: index,
@@ -92,26 +91,22 @@ impl Traversal<'_> {
                     for map in self.path[..depth].iter().rev() {
                         at = self.parent_time(*map, at);
                     }
-                    self.output.push(ScheduledNotification {
-                        at: if self.frame_span > 0. {
+                    self.output.emit(
+                        if self.frame_span > 0. {
                             ((at - self.frame_from) / self.frame_span).clamp(0., 1.)
                         } else {
                             0.
                         },
-                        root_order: self.playback.sequence,
-                        order: self.output.len(),
-                        notification: Notification::Marker {
-                            playback: self.playback.lease.identity(),
-                            callback: callback.clone(),
-                            suppressed: false,
-                        },
-                    });
+                        self.playback.sequence,
+                        self.playback.lease.identity(),
+                        callback,
+                    )?;
                 }
                 for &child in &node.children {
-                    self.node(child, 0., 0., true, inherited_mirror, depth + 1);
+                    self.node(child, 0., 0., true, inherited_mirror, depth + 1)?;
                 }
             }
-            return;
+            return Ok(());
         }
         let max_leg = if node.settings.repeat.legs == 0 {
             u64::MAX
@@ -124,7 +119,7 @@ impl Traversal<'_> {
             node.duration * node.settings.repeat.legs as f64
         };
         if from.min(to) > total {
-            return;
+            return Ok(());
         }
         let first = ((from.max(0.) / node.duration).floor() as u64).min(max_leg);
         let last = ((to.max(0.) / node.duration).floor() as u64).min(max_leg);
@@ -191,11 +186,11 @@ impl Traversal<'_> {
                         self.path[depth].high = a.max(b);
                         let a = TimeWarp::sample(&node.settings.ease, a, mirror) * node.duration;
                         let b = TimeWarp::sample(&node.settings.ease, b, mirror) * node.duration;
-                        self.children(index, a, b, include, mirror, depth);
+                        self.children(index, a, b, include, mirror, depth)?;
                         include = false;
                     }
                 } else {
-                    self.children(index, local_from, local_to, include, mirror, depth);
+                    self.children(index, local_from, local_to, include, mirror, depth)?;
                 }
             }
             if leg == last {
@@ -207,6 +202,7 @@ impl Traversal<'_> {
                 leg -= 1;
             }
         }
+        Ok(())
     }
 
     fn children(
@@ -217,11 +213,12 @@ impl Traversal<'_> {
         include: bool,
         mirror: bool,
         depth: usize,
-    ) {
+    ) -> Result<(), TweenError> {
         for &child in &self.playback.nodes[index].children {
             let at = self.playback.nodes[child].at;
-            self.node(child, from - at, to - at, include, mirror, depth + 1);
+            self.node(child, from - at, to - at, include, mirror, depth + 1)?;
         }
+        Ok(())
     }
 
     fn parent_time(&self, map: FrameMap, value: f64) -> f64 {

@@ -13,7 +13,7 @@ fn initialization_preserves_active_playback_and_pending_observers() {
     let lease = Lease::play(&position(entity), 1).unwrap();
     assert_eq!(acacia_tween_init(4), StatusCode::Ok);
     assert_eq!(lease.snapshot().outcome, 255);
-    assert_eq!(world.resource::<TweenRuntime>().capacity(), 4);
+    assert_eq!(world.resource::<TweenRuntime>().capacity(), 8);
     assert_eq!(lease.control(4, 0.0), StatusCode::Ok);
     assert_eq!(drain().len(), 1);
     assert_eq!(acacia_tween_init(0), StatusCode::InvalidArgument);

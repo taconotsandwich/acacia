@@ -2,6 +2,7 @@
 
 mod arena;
 pub mod bindings;
+mod capacity;
 pub mod clip;
 pub mod completion;
 pub mod curve;
@@ -29,6 +30,7 @@ pub mod value;
 mod wire;
 
 pub use bindings::TweenBindings;
+pub use capacity::{TweenCapacity, TweenStatistics};
 pub use clip::TweenClip;
 pub use completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry};
 pub use curve::{TweenCurve, TweenCurveInterpolation, TweenCurveKey};
@@ -56,14 +58,9 @@ pub use value::TweenValueKind;
 
 use acacia_app::{App, Plugin};
 
+#[derive(Default)]
 pub struct TweenPlugin {
-    pub capacity: u32,
-}
-
-impl Default for TweenPlugin {
-    fn default() -> Self {
-        Self { capacity: 4096 }
-    }
+    pub capacity: TweenCapacity,
 }
 
 impl TweenPlugin {
@@ -77,6 +74,7 @@ impl TweenPlugin {
         delta_seconds: f64,
     ) -> Result<(), TweenError> {
         error::validate_time(delta_seconds)?;
+        runtime::preflight(world, delta_seconds, TweenClock::Manual, None)?;
         for phase in [
             TweenUpdatePhase::EarlyUpdate,
             TweenUpdatePhase::FixedUpdate,
@@ -100,12 +98,21 @@ impl TweenPlugin {
 }
 
 impl TweenPlugin {
-    pub fn initialize(world: &mut acacia_ecs::World, capacity: u32) -> Result<(), TweenError> {
-        if capacity == 0 {
-            return Err(TweenError::InvalidValue);
-        }
-        if world.get_resource::<runtime::TweenRuntime>().is_none() {
-            world.insert_resource(runtime::TweenRuntime::new(capacity));
+    pub fn initialize(
+        world: &mut acacia_ecs::World,
+        capacity: impl Into<TweenCapacity>,
+    ) -> Result<(), TweenError> {
+        let capacity = capacity.into();
+        capacity.validate()?;
+        let existing = world
+            .get_resource::<runtime::TweenRuntime>()
+            .map(|runtime| runtime.limits());
+        if let Some(existing) = existing {
+            if existing != capacity {
+                return Err(TweenError::InitializationMismatch);
+            }
+        } else {
+            world.insert_resource(runtime::TweenRuntime::with_capacity(capacity)?);
         }
         if world.get_resource::<TweenRegistry>().is_none() {
             world.insert_resource(TweenRegistry::default());
@@ -134,11 +141,27 @@ impl TweenPlugin {
             .reserve(capacity);
         Ok(())
     }
+
+    pub(crate) fn ensure_initialized(world: &mut acacia_ecs::World) -> Result<(), TweenError> {
+        let capacity = world
+            .get_resource::<runtime::TweenRuntime>()
+            .map_or_else(TweenCapacity::default, |runtime| runtime.limits());
+        Self::initialize(world, capacity)
+    }
+
+    pub fn get_statistics(world: &acacia_ecs::World) -> TweenStatistics {
+        world
+            .get_resource::<runtime::TweenRuntime>()
+            .map_or_else(TweenStatistics::default, |runtime| {
+                runtime.statistics(world)
+            })
+    }
 }
 
 impl Plugin for TweenPlugin {
     fn build(&self, app: &mut App) {
-        Self::initialize(&mut app.world, self.capacity).expect("tween capacity must be positive");
+        Self::initialize(&mut app.world, self.capacity)
+            .expect("valid, matching tween capacity configuration");
         runtime::schedule::install(app);
     }
 }

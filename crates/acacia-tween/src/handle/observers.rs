@@ -14,6 +14,9 @@ type TerminatedCallback = Arc<dyn Fn(&mut World, TweenResult) + Send + Sync>;
 
 #[derive(Default)]
 pub(crate) struct Observers {
+    pub complete_reservation: Option<crate::capacity::CallbackReservation>,
+    pub terminated_reservation: Option<crate::capacity::CallbackReservation>,
+    pub managed_reservations: [Option<crate::capacity::CallbackReservation>; 2],
     pub complete: Option<NativeCallback>,
     pub terminated: Option<TerminatedCallback>,
     pub delivered: bool,

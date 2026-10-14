@@ -9,6 +9,7 @@ pub enum TweenError {
     InvalidHandle,
     ConflictingTarget,
     SessionResetInProgress,
+    InitializationMismatch,
 }
 
 impl core::fmt::Display for TweenError {
@@ -22,6 +23,9 @@ impl core::fmt::Display for TweenError {
             Self::CapacityExceeded => "tween capacity exhausted",
             Self::InvalidHandle => "tween handle is stale or invalid",
             Self::SessionResetInProgress => "tween creation is unavailable during session reset",
+            Self::InitializationMismatch => {
+                "tween runtime is already initialized with different capacities"
+            }
             Self::ConflictingTarget => "another playback owns overlapping target fields",
         })
     }

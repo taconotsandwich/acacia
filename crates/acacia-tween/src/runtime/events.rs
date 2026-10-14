@@ -26,6 +26,7 @@ pub(super) enum Notification {
     },
     Release {
         callback: ResolvedCallback,
+        reservation: crate::capacity::CallbackReservation,
     },
 }
 
@@ -52,10 +53,12 @@ impl TweenRuntime {
     }
 
     pub(super) fn retire(&mut self, world: &mut World, id: SlotId, outcome: TweenOutcome) {
-        let Some(playback) = self.playbacks.remove(id) else {
+        let Some(mut playback) = self.playbacks.remove(id) else {
             return;
         };
         self.live_nodes -= playback.nodes.len();
+        self.live_sequences -=
+            u32::from(matches!(playback.nodes[0].content, NodeContent::Sequence));
         self.live_writes -= playback.write_capacity();
         self.live_callback_nodes -= playback
             .nodes
@@ -93,6 +96,11 @@ impl TweenRuntime {
             if let NodeContent::Callback(callback) = &node.content {
                 self.endings.push(Notification::Release {
                     callback: callback.clone(),
+                    reservation: playback
+                        .marker_reservations
+                        .as_mut()
+                        .expect("admitted markers reserved")
+                        .split_one(),
                 });
             }
         }
@@ -121,13 +129,19 @@ impl Notification {
             } => managed(world, id, 2),
             Self::Release {
                 callback: ResolvedCallback::Native(_),
-                ..
-            } => sink.released(1),
+                reservation,
+            } => {
+                drop(reservation);
+                sink.released(1);
+            }
             #[cfg(feature = "ffi")]
             Self::Release {
                 callback: ResolvedCallback::Managed(id),
-                ..
-            } => managed(world, id, 0),
+                reservation,
+            } => {
+                drop(reservation);
+                managed(world, id, 0);
+            }
             Self::Termination {
                 lease,
                 suppress_completion,
@@ -135,6 +149,9 @@ impl Notification {
                 let (complete, terminated) = {
                     let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
                     observers.delivered = true;
+                    observers.complete_reservation = None;
+                    observers.terminated_reservation = None;
+                    observers.managed_reservations = Default::default();
                     for error in observers.failures.drain(..) {
                         sink.failed(lease.identity(), error);
                     }
