@@ -30,6 +30,29 @@ public sealed class TweenNativeLifecycleTests
     }
 
     [Fact]
+    public void TypedStartValuesValidateAgainstTheNativeTarget()
+    {
+        if (!Available) return;
+        WithWorld(() =>
+        {
+            TweenPlugin.Initialize(8);
+            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var position = Tween.Position(entity, Vector3.One, 1);
+            position.SetFrom(new Vector3(2, 3, 4));
+            Assert.Throws<ArgumentException>(() => position.SetFrom(1f));
+            Assert.Throws<ArgumentException>(() => position.SetFrom(Vector4.One));
+            Assert.Throws<ArgumentException>(() => position.SetFrom(Quaternion.Identity));
+            var rotation = Tween.Rotation(entity, Quaternion.Identity, 1);
+            rotation.SetFrom(Quaternion.Identity);
+            rotation.SetFrom(new Quaternion(0, 0, 0, float.MaxValue));
+            Assert.Throws<ArgumentOutOfRangeException>(() => rotation.SetFrom(default(Quaternion)));
+            Assert.Throws<ArgumentException>(() => rotation.SetFrom(Vector3.Zero));
+            Tween.UniformScale(entity, 2, 1).SetFrom(0.5f);
+            TweenPlugin.Reset();
+        });
+    }
+
+    [Fact]
     public void ResetReleasesPendingAndActiveCallbacksAndKeepsOldHandlesStale()
     {
         if (!Available) return;

@@ -2475,6 +2475,15 @@ internal struct FfiShapePoint
 }
 
 #endif
+public enum TweenValueKind : byte
+{
+    Scalar = 0,
+    Vector2 = 1,
+    Vector3 = 2,
+    Vector4 = 3,
+    Quaternion = 4,
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted

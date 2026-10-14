@@ -115,7 +115,8 @@ pub use create::{
 
 mod config;
 pub use config::{
-    acacia_tween_set_delay, acacia_tween_set_ease, acacia_tween_set_from, acacia_tween_set_loops,
+    acacia_tween_set_delay, acacia_tween_set_ease, acacia_tween_set_from,
+    acacia_tween_set_from_typed, acacia_tween_set_loops,
 };
 
 mod control;
@@ -150,6 +151,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_set_delay,
         acacia_tween_set_ease,
         acacia_tween_set_from,
+        acacia_tween_set_from_typed,
         acacia_tween_set_loops,
         acacia_tween_set_on_complete,
     ],

@@ -3263,6 +3263,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_from();
         #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_set_from_typed();
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_loops();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_on_complete();
@@ -6674,6 +6676,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tween_set_ease as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_set_from as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_set_from_typed as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_set_loops as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

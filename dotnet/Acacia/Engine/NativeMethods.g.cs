@@ -38140,6 +38140,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    /// <summary>Set a finite start value whose TweenValueKind matches the target. Finite nonzero quaternions are normalized.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_from_typed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_set_from_typed_native(uint index, uint generation, byte kind, float x, float y, float z, float w);
+
+    internal static StatusCode acacia_tween_set_from_typed(uint index, uint generation, byte kind, float x, float y, float z, float w)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_set_from_typed_native(index, generation, kind, x, y, z, w);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_set_from_typed_native(index, generation, kind, x, y, z, w);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_set_from_typed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     /// <summary>Pause a running tween. The tween system stops advancing elapsed time.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

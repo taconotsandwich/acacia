@@ -24,6 +24,12 @@ fn create_tween(
     if out_generation.is_null() {
         return report("out_generation", ArgError::Null { len: None });
     }
+    if !duration.is_finite() || duration < 0.0 {
+        return StatusCode::InvalidArgument;
+    }
+    let Some(value_to) = value_to.validated() else {
+        return StatusCode::InvalidArgument;
+    };
     let result = with_world_mut(|world| {
         let e = Entity::from(entity);
         let Some(value_from) = read_current_value(world, e, &property) else {
@@ -31,6 +37,9 @@ fn create_tween(
                 return StatusCode::EntityDead;
             }
             return StatusCode::ComponentNotFound;
+        };
+        let Some(value_from) = value_from.validated() else {
+            return StatusCode::InvalidArgument;
         };
         let Some(pool) = world.get_resource_mut::<TweenPool>() else {
             return StatusCode::InternalError;

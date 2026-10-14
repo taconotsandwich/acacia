@@ -1,4 +1,12 @@
 [[types]]
+name = "TweenValueKind"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Scalar", "Vector2", "Vector3", "Vector4", "Quaternion"]
+
+[[types]]
 name = "TweenCompletedFfi"
 kind = "struct"
 generate_ffi = true
@@ -173,6 +181,20 @@ params = [
     { name = "w", type = "f32" },
 ]
 doc = "Override the tween's start value. The four floats are reinterpreted to match the tween's property variant."
+
+[[functions]]
+name = "acacia_tween_set_from_typed"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+doc = "Set a finite start value whose TweenValueKind matches the target. Finite nonzero quaternions are normalized."
 
 [[functions]]
 name = "acacia_tween_pause"

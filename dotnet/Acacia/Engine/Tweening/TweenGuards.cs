@@ -19,8 +19,12 @@ internal static class TweenGuards
     internal static void RequireVector3(Vector3 value, string name) =>
         RuntimeReferenceGuards.RequireFinite(value, name);
 
-    internal static void RequireQuaternion(Quaternion value, string name) =>
-        RuntimeReferenceGuards.RequireFinite(value, name);
+    internal static void RequireQuaternion(Quaternion value, string name)
+    {
+        RuntimeReferenceGuards.RequireFinite(new Vector4(value.X, value.Y, value.Z, value.W), name);
+        if (value == default)
+            throw new ArgumentOutOfRangeException(name, value, "A rotation quaternion must be nonzero.");
+    }
 
     internal static void RequireVector4(Vector4 value, string name) =>
         RuntimeReferenceGuards.RequireFinite(value, name);

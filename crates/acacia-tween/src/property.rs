@@ -38,6 +38,18 @@ pub enum TweenProperty {
     },
 }
 
+impl TweenProperty {
+    pub fn value_kind(self) -> crate::value::TweenValueKind {
+        use crate::value::TweenValueKind;
+        match self {
+            Self::Position | Self::Scale => TweenValueKind::Vector3,
+            Self::Rotation => TweenValueKind::Quaternion,
+            Self::UniformScale | Self::Float { .. } => TweenValueKind::Scalar,
+            Self::Color { .. } => TweenValueKind::Vector4,
+        }
+    }
+}
+
 /// Interpolate `from` -> `to` by `t` and write the result into the entity's
 /// component memory. Returns `false` when the entity is dead or the targeted
 /// component is missing, inaccessible by bytes, out of bounds, or paired with

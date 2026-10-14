@@ -2222,6 +2222,18 @@ pub struct FfiFfiShapePoint {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiTweenValueKind(pub u8);
+
+impl FfiTweenValueKind {
+    pub const SCALAR: Self = Self(0);
+    pub const VECTOR2: Self = Self(1);
+    pub const VECTOR3: Self = Self(2);
+    pub const VECTOR4: Self = Self(3);
+    pub const QUATERNION: Self = Self(4);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiTweenCompletedFfi {
     pub tween_id_index: u32,

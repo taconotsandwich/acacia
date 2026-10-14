@@ -1,7 +1,7 @@
 //! Generational tween slot pool: TweenPool, TweenId, TweenData, TweenValue (see spec 7f §4.5-4.7).
 
+pub use crate::value::TweenValue;
 use acacia_core::Entity;
-use glam::{Quat, Vec3, Vec4};
 
 use crate::ease::EaseKind;
 use crate::property::TweenProperty;
@@ -45,18 +45,6 @@ pub enum TweenState {
     Active = 0,
     Paused = 1,
     Delayed = 2,
-}
-
-/// Type-erased interpolation endpoint. See spec 7f §4.1.
-///
-/// The value is tagged, and [`crate::property::write_interpolated_value`]
-/// rejects a property/variant mismatch.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum TweenValue {
-    F32(f32),
-    Vec3(Vec3),
-    Vec4(Vec4),
-    Quat(Quat),
 }
 
 /// Per-slot tween state. See spec 7f §4.5.

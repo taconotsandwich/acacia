@@ -1,7 +1,5 @@
 use crate::pool::TweenValue;
-use crate::property::TweenProperty;
 use acacia_scripting_core::StatusCode;
-use glam::{Quat, Vec3, Vec4};
 
 use super::{ease_from_u8, loop_mode_from_u8, with_tween_mut};
 
@@ -23,6 +21,9 @@ pub extern "C" fn acacia_tween_set_ease(index: u32, generation: u32, ease: u8) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_set_delay(index: u32, generation: u32, delay: f32) -> StatusCode {
+    if !delay.is_finite() || delay < 0.0 {
+        return StatusCode::InvalidArgument;
+    }
     with_tween_mut(index, generation, |tween| {
         tween.delay = delay;
         StatusCode::Ok
@@ -63,12 +64,36 @@ pub extern "C" fn acacia_tween_set_from(
     w: f32,
 ) -> StatusCode {
     with_tween_mut(index, generation, |tween| {
-        tween.value_from = match tween.property {
-            TweenProperty::Position | TweenProperty::Scale => TweenValue::Vec3(Vec3::new(x, y, z)),
-            TweenProperty::Rotation => TweenValue::Quat(Quat::from_xyzw(x, y, z, w)),
-            TweenProperty::UniformScale | TweenProperty::Float { .. } => TweenValue::F32(x),
-            TweenProperty::Color { .. } => TweenValue::Vec4(Vec4::new(x, y, z, w)),
+        let Some(value) =
+            TweenValue::from_components(tween.property.value_kind() as u8, [x, y, z, w])
+        else {
+            return StatusCode::InvalidArgument;
         };
+        tween.value_from = value;
+        StatusCode::Ok
+    })
+}
+
+/// Set an explicit start value only when its type matches the destination.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tween_set_from_typed(
+    index: u32,
+    generation: u32,
+    kind: u8,
+    x: f32,
+    y: f32,
+    z: f32,
+    w: f32,
+) -> StatusCode {
+    let Some(value) = TweenValue::from_components(kind, [x, y, z, w]) else {
+        return StatusCode::InvalidArgument;
+    };
+    with_tween_mut(index, generation, |tween| {
+        if value.kind() != tween.property.value_kind() {
+            return StatusCode::InvalidArgument;
+        }
+        tween.value_from = value;
         StatusCode::Ok
     })
 }

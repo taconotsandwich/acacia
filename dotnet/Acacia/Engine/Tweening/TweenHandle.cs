@@ -61,8 +61,33 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
     public TweenHandle SetFrom(Vector3 from)
     {
         TweenGuards.RequireVector3(from, nameof(from));
-        StatusCode status = NativeMethods.acacia_tween_set_from(
-            Index, Generation, from.X, from.Y, from.Z, 0f);
+        return SetFromCore(TweenValueKind.Vector3, from.X, from.Y, from.Z, 0);
+    }
+
+    public TweenHandle SetFrom(float from)
+    {
+        TweenGuards.RequireFloat(from, nameof(from));
+        return SetFromCore(TweenValueKind.Scalar, from, 0, 0, 0);
+    }
+
+    public TweenHandle SetFrom(Vector4 from)
+    {
+        TweenGuards.RequireVector4(from, nameof(from));
+        return SetFromCore(TweenValueKind.Vector4, from.X, from.Y, from.Z, from.W);
+    }
+
+    public TweenHandle SetFrom(Quaternion from)
+    {
+        TweenGuards.RequireQuaternion(from, nameof(from));
+        return SetFromCore(TweenValueKind.Quaternion, from.X, from.Y, from.Z, from.W);
+    }
+
+    private TweenHandle SetFromCore(TweenValueKind kind, float x, float y, float z, float w)
+    {
+        StatusCode status = NativeMethods.acacia_tween_set_from_typed(
+            Index, Generation, (byte)kind, x, y, z, w);
+        if (status == StatusCode.InvalidArgument)
+            throw new ArgumentException("The start value type must match the tween target.", "from");
         ThrowIfFatal(status, "Tween SetFrom failed");
         return this;
     }

@@ -9,6 +9,7 @@ pub mod pool;
 pub mod property;
 pub mod registry;
 pub mod system;
+pub mod value;
 
 // Re-exports (only types that exist so far; expanded as batches complete)
 pub use completion::{CompletionQueueFfi, CompletionTable, TweenCompleted, TweenCompletedFfiEntry};
@@ -17,6 +18,7 @@ pub use pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
 pub use property::TweenProperty;
 pub use registry::TweenRegistry;
 pub use system::{tween_system_exclusive, tween_system_tick};
+pub use value::TweenValueKind;
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;

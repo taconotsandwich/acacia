@@ -25,7 +25,7 @@ fn transform(world: &World, entity: Entity) -> LocalTransform3D {
 
 /// Registers a byte component of `size` bytes, as the managed side's
 /// unmanaged components are, and returns its raw id for the FFI.
-fn register_bytes(world: &mut World, size: usize) -> (ComponentTypeId, u32) {
+pub(super) fn register_bytes(world: &mut World, size: usize) -> (ComponentTypeId, u32) {
     let layout = Layout::from_size_align(size, 4).unwrap();
     let id = world.component_registry_mut().register_by_id(
         ComponentTypeId::next_dynamic(),
@@ -37,7 +37,7 @@ fn register_bytes(world: &mut World, size: usize) -> (ComponentTypeId, u32) {
     (id, u32::try_from(id.0).unwrap())
 }
 
-fn floats(world: &World, entity: Entity, id: ComponentTypeId) -> Vec<f32> {
+pub(super) fn floats(world: &World, entity: Entity, id: ComponentTypeId) -> Vec<f32> {
     let bytes = world.get_component_bytes_by_id(entity, id).unwrap();
     bytes
         .as_chunks::<4>()
@@ -47,7 +47,7 @@ fn floats(world: &World, entity: Entity, id: ComponentTypeId) -> Vec<f32> {
         .collect()
 }
 
-fn bytes_of(floats: &[f32]) -> Vec<u8> {
+pub(super) fn bytes_of(floats: &[f32]) -> Vec<u8> {
     floats.iter().copied().flat_map(f32::to_ne_bytes).collect()
 }
 

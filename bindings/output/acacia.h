@@ -383,6 +383,13 @@ typedef uint8_t acacia_body_type2_d;
 #define ACACIA_BODY_TYPE2_D_KINEMATIC 1
 #define ACACIA_BODY_TYPE2_D_STATIC 2
 
+typedef uint8_t acacia_tween_value_kind;
+#define ACACIA_TWEEN_VALUE_KIND_SCALAR 0
+#define ACACIA_TWEEN_VALUE_KIND_VECTOR2 1
+#define ACACIA_TWEEN_VALUE_KIND_VECTOR3 2
+#define ACACIA_TWEEN_VALUE_KIND_VECTOR4 3
+#define ACACIA_TWEEN_VALUE_KIND_QUATERNION 4
+
 struct acacia_audio_sidechain {
     float threshold_db;
     float ratio;
@@ -4347,6 +4354,7 @@ acacia_status_code acacia_tween_set_ease(uint32_t index, uint32_t generation, ui
 acacia_status_code acacia_tween_set_delay(uint32_t index, uint32_t generation, float delay);
 acacia_status_code acacia_tween_set_loops(uint32_t index, uint32_t generation, uint32_t count, uint8_t mode);
 acacia_status_code acacia_tween_set_from(uint32_t index, uint32_t generation, float x, float y, float z, float w);
+acacia_status_code acacia_tween_set_from_typed(uint32_t index, uint32_t generation, uint8_t kind, float x, float y, float z, float w);
 acacia_status_code acacia_tween_pause(uint32_t index, uint32_t generation);
 acacia_status_code acacia_tween_resume(uint32_t index, uint32_t generation);
 acacia_status_code acacia_tween_kill(uint32_t index, uint32_t generation);
