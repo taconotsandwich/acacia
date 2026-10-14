@@ -14,14 +14,15 @@ pub fn material_property_key(name: &str) -> u64 {
 }
 
 pub fn material_binding_signature(properties: &[MaterialProperty]) -> u64 {
-    let mut schema = Vec::from(PROJECT_MATERIAL_BINDING_DOMAIN);
+    let mut schema = xxhash_rust::xxh64::Xxh64::new(0);
+    schema.update(PROJECT_MATERIAL_BINDING_DOMAIN);
     for property in properties {
-        schema.extend_from_slice(property.kind_name().as_bytes());
-        schema.push(b':');
-        schema.extend_from_slice(property.name().as_bytes());
-        schema.push(0);
+        schema.update(property.kind_name().as_bytes());
+        schema.update(b":");
+        schema.update(property.name().as_bytes());
+        schema.update(&[0]);
     }
-    xxhash_rust::xxh64::xxh64(&schema, 0)
+    schema.digest()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

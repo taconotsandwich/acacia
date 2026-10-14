@@ -1,6 +1,30 @@
 use super::*;
 
 #[test]
+fn streaming_binding_signature_preserves_the_existing_wire_hash() {
+    for count in [0, 1, 2, 33] {
+        let properties: Vec<_> = (0..count)
+            .map(|i| MaterialProperty::Float {
+                name: format!("surface_{}_roughness", "x".repeat(i)),
+                offset: i as u32 * 4,
+                default: 0.,
+            })
+            .collect();
+        let mut bytes = Vec::from(PROJECT_MATERIAL_BINDING_DOMAIN);
+        for property in &properties {
+            bytes.extend_from_slice(property.kind_name().as_bytes());
+            bytes.push(b':');
+            bytes.extend_from_slice(property.name().as_bytes());
+            bytes.push(0);
+        }
+        assert_eq!(
+            material_binding_signature(&properties),
+            xxhash_rust::xxh64::xxh64(&bytes, 0)
+        );
+    }
+}
+
+#[test]
 fn authored_descriptor_decodes_typed_properties_samplers_and_passes() {
     let source = r#"
 type = "acacia.material.materialshader"
