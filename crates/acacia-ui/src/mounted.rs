@@ -511,6 +511,16 @@ impl MountedUiInstance {
         &self.nodes[idx as usize].computed_style
     }
 
+    /// Measured border-box size before transforms, without traversing ancestors.
+    pub fn layout_size(&self, node: u32) -> Option<[f32; 2]> {
+        let mounted = self.nodes.get(node as usize)?;
+        let layout = self
+            .inline_layout
+            .node_box(node)
+            .or_else(|| mounted.taffy_node.map(|id| self.layout_tree.layout(id)))?;
+        Some([layout.width, layout.height])
+    }
+
     pub fn layout_rect(&self, node: u32) -> Option<LayoutResult> {
         crate::systems::coordinates::absolute_layout_rect(
             self.view(),

@@ -7,12 +7,20 @@ mod audio;
 mod camera;
 #[cfg(feature = "material")]
 mod material;
+#[cfg(feature = "ui")]
+mod ui;
 
 /// Concrete resource identities are runtime bindings; serialized definitions
 /// refer to them through symbolic target names.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum AdapterTarget {
+    Ui {
+        entity: u64,
+        slot: u64,
+        generation: u32,
+        property: u32,
+    },
     Material {
         id_lo: u64,
         id_hi: u64,
@@ -34,6 +42,8 @@ pub(crate) enum AdapterTarget {
 
 #[derive(Debug)]
 pub(crate) enum ResolvedAdapter {
+    #[cfg(feature = "ui")]
+    Ui(ui::UiTarget),
     #[cfg(feature = "material")]
     Material(material::MaterialTarget),
     #[cfg(feature = "audio")]
@@ -49,6 +59,23 @@ impl ResolvedAdapter {
         kind: TweenValueKind,
     ) -> Result<Self, TweenError> {
         match target {
+            AdapterTarget::Ui {
+                entity,
+                slot,
+                generation,
+                property,
+            } => {
+                #[cfg(feature = "ui")]
+                {
+                    ui::UiTarget::resolve(world, *entity, *slot, *generation, *property, kind)
+                        .map(Self::Ui)
+                }
+                #[cfg(not(feature = "ui"))]
+                {
+                    let _ = (world, entity, slot, generation, property, kind);
+                    Err(TweenError::MissingBinding)
+                }
+            }
             AdapterTarget::Material {
                 id_lo,
                 id_hi,
@@ -97,8 +124,19 @@ impl ResolvedAdapter {
         }
     }
 
+    pub(crate) fn validate(&self, world: &World) -> Result<(), TweenOutcome> {
+        match self {
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => target.check(world),
+            #[allow(unreachable_patterns)]
+            _ => self.read(world).map(|_| ()),
+        }
+    }
+
     pub(crate) fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
         match self {
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => target.read(world),
             #[cfg(feature = "audio")]
             Self::Audio(target) => target.read(world),
             #[cfg(feature = "material")]
@@ -109,7 +147,8 @@ impl ResolvedAdapter {
                 feature = "audio",
                 feature = "camera-2d",
                 feature = "camera-3d",
-                feature = "material"
+                feature = "material",
+                feature = "ui"
             )))]
             _ => {
                 let _ = world;
@@ -120,6 +159,8 @@ impl ResolvedAdapter {
 
     pub(crate) fn accepts(&self, value: TweenValue) -> bool {
         match self {
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => target.accepts(value),
             #[cfg(feature = "audio")]
             Self::Audio(target) => target.accepts(value),
             #[cfg(feature = "material")]
@@ -130,7 +171,8 @@ impl ResolvedAdapter {
                 feature = "audio",
                 feature = "camera-2d",
                 feature = "camera-3d",
-                feature = "material"
+                feature = "material",
+                feature = "ui"
             )))]
             _ => {
                 let _ = value;
@@ -141,6 +183,8 @@ impl ResolvedAdapter {
 
     pub(crate) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
         match self {
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => target.write(world, value),
             #[cfg(feature = "audio")]
             Self::Audio(target) => target.write(world, value),
             #[cfg(feature = "material")]
@@ -151,7 +195,8 @@ impl ResolvedAdapter {
                 feature = "audio",
                 feature = "camera-2d",
                 feature = "camera-3d",
-                feature = "material"
+                feature = "material",
+                feature = "ui"
             )))]
             _ => {
                 let _ = (world, value);
@@ -162,6 +207,8 @@ impl ResolvedAdapter {
 
     pub(crate) fn entity(&self) -> acacia_core::Entity {
         match self {
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => target.entity,
             #[cfg(any(feature = "camera-2d", feature = "camera-3d"))]
             Self::Camera(target) => target.entity,
             #[allow(unreachable_patterns)]
@@ -182,6 +229,8 @@ impl ResolvedAdapter {
         match self {
             #[cfg(any(feature = "camera-2d", feature = "camera-3d"))]
             Self::Camera(target) => target.restore_physical_field(),
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => target.restore_physical_field(_world),
             #[cfg(feature = "material")]
             Self::Material(target) => target.restore_physical_field(_world),
             #[allow(unreachable_patterns)]
@@ -193,6 +242,8 @@ impl ResolvedAdapter {
 impl ResolvedAdapter {
     pub(crate) fn prepare(&mut self, _world: &mut World) -> Result<(), TweenError> {
         match self {
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => target.prepare(_world),
             #[cfg(feature = "material")]
             Self::Material(target) => target.prepare(_world),
             #[allow(unreachable_patterns)]
@@ -201,6 +252,8 @@ impl ResolvedAdapter {
     }
     pub(crate) fn capture_restoration(&self, _world: &World) {
         match self {
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => target.capture_restoration(_world),
             #[cfg(feature = "material")]
             Self::Material(target) => target.capture_restoration(_world),
             #[allow(unreachable_patterns)]
@@ -209,6 +262,8 @@ impl ResolvedAdapter {
     }
     pub(crate) fn resource_range(&self) -> Option<(u8, u128, u64, u64)> {
         match self {
+            #[cfg(feature = "ui")]
+            Self::Ui(target) => Some(target.resource_range()),
             #[cfg(feature = "material")]
             Self::Material(target) => Some(target.resource_range()),
             #[allow(unreachable_patterns)]

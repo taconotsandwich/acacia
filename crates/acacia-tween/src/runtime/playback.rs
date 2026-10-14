@@ -179,7 +179,7 @@ impl Playback {
     pub fn validate_targets(&self, world: &World) -> Result<(), TweenOutcome> {
         for node in &self.nodes {
             if let NodeContent::Leaf { target, .. } = &node.content {
-                target.read(world)?;
+                target.validate(world)?;
             }
         }
         Ok(())
@@ -467,12 +467,11 @@ fn compile_node(
             {
                 return Err(TweenError::InvalidValue);
             }
-            let initial = target.read(world).map_err(|_| TweenError::MissingBinding)?;
-            if initial.kind() != *kind {
-                return Err(TweenError::TypeMismatch);
-            }
+            target
+                .validate(world)
+                .map_err(|_| TweenError::MissingBinding)?;
             let restore_target = if matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
-                || matches!(&target.binding, crate::target::TargetBinding::Adapter(_))
+                || target.has_adapter()
             {
                 target.restoration_target(world)?
             } else {

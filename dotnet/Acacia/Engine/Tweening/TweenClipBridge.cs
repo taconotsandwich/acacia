@@ -109,6 +109,9 @@ internal static class TweenClipBridge
             {
                 writer.WriteStartObject("adapter");
                 writer.WriteString("kind", adapter.Kind);
+                if (adapter.Slot is { } slot) writer.WriteNumber("slot", slot);
+                if (adapter.Generation is { } generation) writer.WriteNumber("generation", generation);
+                if (adapter.Property is { } property) writer.WriteNumber("property", property);
                 if (adapter.Voice is { } voice) writer.WriteNumber("voice", voice);
                 if (adapter.IdLo is { } lo) writer.WriteNumber("id_lo", lo);
                 if (adapter.IdHi is { } hi) writer.WriteNumber("id_hi", hi);

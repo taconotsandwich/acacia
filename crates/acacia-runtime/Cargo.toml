@@ -327,6 +327,7 @@ acacia-ui = [
     "acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
+    "acacia-tween?/ui",
     "acacia-script-cs?/acacia-ui",
 ]
 internal-physics = ["acacia-script-cs?/internal-physics"]
@@ -526,7 +527,7 @@ acacia-tweening = [
 ]
 internal-tween-test-support = [
     "acacia-tweening", "acacia-audio", "acacia-rendering2d", "acacia-rendering3d",
-    "acacia-tween/test-support",
+    "acacia-tween/test-support", "acacia-tween/ui-test-support",
 ]
 acacia-networking = [
     "acacia-core",

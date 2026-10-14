@@ -128,7 +128,8 @@ impl<T: TweenType> TweenTarget<T> {
         feature = "audio",
         feature = "camera-2d",
         feature = "camera-3d",
-        feature = "material"
+        feature = "material",
+        feature = "ui"
     ))]
     pub(crate) fn adapter(target: crate::adapters::AdapterTarget) -> Self {
         Self {

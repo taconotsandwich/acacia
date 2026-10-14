@@ -60,11 +60,23 @@ impl MountedUiInstance {
         property: UiPropertyId,
         value: &UiPropertyValue,
     ) -> Result<bool, UiHandleRefusal> {
-        let index = self.resolve(element)?;
+        self.resolve(element)?;
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
         let parsed = longhand
             .declaration_from_value(value, &[])
             .map_err(|_| UiHandleRefusal::UnsupportedValue)?;
+        self.write_parsed_style_now(element, parsed)
+    }
+
+    /// Write a native declaration that has already passed its property grammar.
+    pub fn write_parsed_style_now(
+        &mut self,
+        element: UiElementId,
+        parsed: CssProperty,
+    ) -> Result<bool, UiHandleRefusal> {
+        let index = self.resolve(element)?;
+        let property = parsed.id();
+        let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
         let before = longhand.computed_declaration(self.style(index));
         longhand.apply(&mut self.nodes[index as usize].computed_style, &parsed);
         let changed = before != longhand.computed_declaration(self.style(index));

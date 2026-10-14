@@ -114,6 +114,10 @@ impl ResolvedTarget {
             None
         }
     }
+    pub(super) fn has_adapter(&self) -> bool {
+        self.adapter().is_some() || self.source().is_some_and(|s| s.has_adapter())
+    }
+
     fn adapter(&self) -> Option<&crate::adapters::ResolvedAdapter> {
         if let TargetAccess::Adapter(adapter) = &self.access {
             Some(adapter)
@@ -125,7 +129,10 @@ impl ResolvedTarget {
     pub(super) fn restoration_target(&self, world: &World) -> Result<Self, crate::TweenError> {
         use crate::target::TransformProperty::*;
         if let TargetBinding::Channels { mask, .. } = &self.binding {
-            if self.is_world() || mask.count_ones() > 1 {
+            if self.is_world()
+                || mask.count_ones() > 1
+                || self.source().is_some_and(|s| s.adapter().is_some())
+            {
                 return self
                     .source()
                     .expect("resolved source")
@@ -185,6 +192,16 @@ impl ResolvedTarget {
                 self.source().map_or(Entity::PLACEHOLDER, |s| s.entity())
             }
         }
+    }
+
+    pub(super) fn validate(&self, world: &World) -> Result<(), TweenOutcome> {
+        if let Some(source) = self.source() {
+            return source.validate(world);
+        }
+        if let Some(adapter) = self.adapter() {
+            return adapter.validate(world);
+        }
+        self.read(world).map(|_| ())
     }
 
     pub fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
@@ -364,7 +381,7 @@ impl ResolvedTarget {
             },
         ) = (&self.binding, &other.binding)
         {
-            if a == b {
+            if a == b && !self.has_adapter() {
                 return a_mask & b_mask != 0;
             }
         }
@@ -400,15 +417,18 @@ impl ResolvedTarget {
                 let source = self.source()?;
                 let (component, start, length) = source.physical_range()?;
                 // Parent rotation can make one world position axis touch several
-                // local coordinates. Preserve that ownership against local writers.
-                if matches!(
-                    source.binding,
-                    TargetBinding::Transform {
-                        property: crate::target::TransformProperty::WorldPosition2D
-                            | crate::target::TransformProperty::WorldPosition3D,
-                        ..
-                    }
-                ) {
+                // local coordinates. Adapters own an entire logical property, including
+                // its restoration state. Preserve both against partial writers.
+                if source.adapter().is_some()
+                    || matches!(
+                        source.binding,
+                        TargetBinding::Transform {
+                            property: crate::target::TransformProperty::WorldPosition2D
+                                | crate::target::TransformProperty::WorldPosition3D,
+                            ..
+                        }
+                    )
+                {
                     Some((component, start, length))
                 } else {
                     Some((
