@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use timestretch::stretch::PhaseVocoder;
+use self::vocoder::Vocoder;
 
 use crate::resample::{
     MAX_FILTER_LOOKAHEAD, ResampleScratch, ResampleSpec, convert_source_format_into,
@@ -12,6 +12,8 @@ pub(crate) const HOP: usize = WINDOW / 32;
 pub(crate) const MIN_RATE: f64 = 0.25;
 pub(crate) const MAX_RATE: f64 = 4.0;
 const MAX_STRETCH: f64 = MAX_RATE / MIN_RATE;
+
+mod vocoder;
 
 struct Segment {
     position: f64,
@@ -37,7 +39,7 @@ pub(crate) struct TimePitchProcessor {
     sample_rate: u32,
     window: usize,
     hop: usize,
-    vocoders: Vec<PhaseVocoder>,
+    vocoders: Vec<Vocoder>,
     windows: Vec<Vec<f32>>,
     chunks: Vec<Vec<f32>>,
     filled: usize,
@@ -58,13 +60,7 @@ impl TimePitchProcessor {
         assert!(matches!(window, 512 | 2048 | 4096));
         let hop = window / 32;
         let sample_rate = sample_rate.max(1);
-        let vocoders = (0..channels)
-            .map(|_| {
-                let mut vocoder = PhaseVocoder::new(window, hop, 1.0, sample_rate, 0.0);
-                vocoder.reserve_streaming_capacity(window, MAX_STRETCH);
-                vocoder
-            })
-            .collect();
+        let vocoders = (0..channels).map(|_| Vocoder::new(window, hop)).collect();
         let mut result = Self {
             channels,
             sample_rate,
@@ -162,7 +158,7 @@ impl TimePitchProcessor {
 
     pub(crate) fn reset(&mut self) {
         for vocoder in &mut self.vocoders {
-            vocoder.reset_streaming_state();
+            vocoder.reset();
         }
         for window in &mut self.windows {
             window.fill(0.0);
@@ -187,10 +183,7 @@ impl TimePitchProcessor {
             .zip(&self.windows)
             .zip(&mut self.chunks)
         {
-            vocoder.set_stretch_ratio(ratio);
-            vocoder
-                .process_streaming_into(window, chunk)
-                .expect("prepared analysis window");
+            vocoder.process(window, ratio, chunk);
         }
         let frames = self.chunks[0].len();
         assert!(self.stretched.len() + frames * self.channels <= self.stretched.capacity());
@@ -296,3 +289,7 @@ impl TimePitchProcessor {
 #[cfg(test)]
 #[path = "tests/time_pitch.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/time_pitch_quality.rs"]
+mod quality_tests;

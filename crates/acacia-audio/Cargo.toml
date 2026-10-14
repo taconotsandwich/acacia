@@ -26,10 +26,10 @@ test-support = []
 # `default` through feature unification.
 vorbis = ["dep:lewton"]
 wav = ["dep:hound"]
-convolution = ["dep:realfft"]
+convolution = []
 # Spectrum taps on buses (`AudioMixer::start_spectrum`); the FFT comes from
 # the crate the convolution reverb already uses.
-analysis = ["dep:realfft"]
+analysis = []
 flac = ["symphonia/flac"]
 mp3 = ["symphonia/mp3"]
 opus = ["dep:ropus", "dep:ogg"]
@@ -109,8 +109,7 @@ ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
 crossbeam-utils.workspace = true
 rtrb.workspace = true
-realfft                     = { workspace = true, optional = true }
-timestretch.workspace = true
+realfft.workspace = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true
