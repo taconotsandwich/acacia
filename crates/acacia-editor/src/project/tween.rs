@@ -16,7 +16,9 @@ use super::{
 };
 
 mod document;
+mod inspector;
 use document::TweenDocument;
+pub(super) use inspector::{inspector_fields, set_inspector_field};
 
 pub(super) fn invalid(error: impl std::fmt::Display) -> EditorProjectError {
     EditorProjectError::InvalidTweenEdit(error.to_string())

@@ -617,6 +617,8 @@ fn asset_entry_from_registry_entry_with_context(
     inspector_fields.extend(video_inspector_fields(project_dir, entry.path(), &kind));
     #[cfg(feature = "editor-package-acacia-timeline")]
     inspector_fields.extend(timeline_inspector_fields(project_dir, entry.path()));
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    inspector_fields.extend(super::tween::inspector_fields(project_dir, entry.path()));
 
     let mut asset_entry = AssetEntry::new(
         entry.id().to_string(),

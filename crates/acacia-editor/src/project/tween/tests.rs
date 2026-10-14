@@ -203,7 +203,19 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
     assert_eq!(std::fs::read(&file).unwrap(), inserted);
     assert!(tween_set_field(&service, &mut state, &asset.id, 2, "/duration", (-1).into()).is_err());
     assert_eq!(std::fs::read(&file).unwrap(), inserted);
-    let edit = tween_set_field(&service, &mut state, &asset.id, 2, "/to/0", 15.into()).unwrap();
+    assert!(
+        inspector_fields(&project_dir, &asset.path)
+            .iter()
+            .any(|row| row.editable && row.field_key == "tween:2:/to")
+    );
+    let edit = super::super::set_project_asset_field_journaled(
+        &service,
+        &mut state,
+        &asset.id,
+        "tween:2:/to",
+        "15",
+    )
+    .unwrap();
     assert!(edit.has_effect());
     assert_eq!(
         document(&TweenClip::deserialize(&std::fs::read(&file).unwrap()).unwrap()).nodes()[2]["to"]
