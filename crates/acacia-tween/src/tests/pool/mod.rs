@@ -18,7 +18,7 @@ fn tween_id_validity() {
     let mut pool = TweenPool::new(1);
     let id = pool.alloc(TweenData {
         entity: Entity::new(1, 1),
-        property: crate::property::TweenProperty::Position,
+        property: crate::property::TweenProperty::UniformScale,
         value_from: TweenValue::F32(0.0),
         value_to: TweenValue::F32(1.0),
         elapsed: 0.0,

@@ -44,6 +44,9 @@ pub extern "C" fn acacia_tween_set_loops(
         return StatusCode::InvalidArgument;
     };
     with_tween_mut(index, generation, |tween| {
+        if tween.duration == 0.0 && loop_mode.directional_legs().is_none() {
+            return StatusCode::InvalidArgument;
+        }
         tween.loop_mode = loop_mode;
         StatusCode::Ok
     })

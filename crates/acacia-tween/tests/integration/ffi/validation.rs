@@ -242,3 +242,59 @@ fn scalar_and_color_starts_round_trip_all_components() {
     tween_system_tick(&mut world, 0.0);
     assert_eq!(floats(&world, entity, component), [2.0, 0.1, 0.2, 0.3, 0.8]);
 }
+
+#[test]
+fn zero_duration_infinite_repetition_is_rejected_at_the_boundary() {
+    use acacia_tween::ffi::acacia_tween_set_loops;
+    let mut world = make_world(1);
+    let entity = spawn_with_transform(&mut world);
+    let _guard = enter(&mut world);
+    let (mut index, mut generation) = (0, 0);
+    assert_eq!(
+        acacia_tween_create_position(
+            ffi_entity(entity),
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            &mut index,
+            &mut generation
+        ),
+        StatusCode::Ok
+    );
+    for mode in [1, 2] {
+        assert_eq!(
+            acacia_tween_set_loops(index, generation, 0, mode),
+            StatusCode::InvalidArgument
+        );
+    }
+    assert_eq!(
+        acacia_tween_set_loops(index, generation, 100, 1),
+        StatusCode::Ok
+    );
+    tween_system_tick(&mut world, 0.0);
+    assert_eq!(world.resource::<TweenPool>().live_count(), 0);
+}
+
+#[test]
+fn forced_ping_pong_completion_matches_the_natural_terminal_value() {
+    use acacia_tween::ffi::acacia_tween_set_loops;
+    let mut world = make_world(1);
+    let _guard = enter(&mut world);
+    let (entity, id) = super::lifecycle::create(&mut world, 0);
+    assert_eq!(
+        acacia_tween_set_loops(id.index, id.generation, 2, 2),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_tween_complete(id.index, id.generation),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(entity)
+            .unwrap()
+            .position,
+        Vec3::ZERO
+    );
+}

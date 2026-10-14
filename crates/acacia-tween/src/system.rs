@@ -30,6 +30,9 @@ struct WriteRecord {
 /// ping-pong iterations, write into the target component, and reap completed
 /// or dead-entity slots after the iteration loop.
 pub fn tween_system_tick(world: &mut World, delta_time: f32) {
+    if !delta_time.is_finite() || delta_time < 0.0 {
+        return;
+    }
     // Profiler scope spec 7f §8.4. The guard wraps the entire tick body,
     // including the resource-restore at the end, so the timeline captures
     // total wall time per tick.
@@ -54,9 +57,9 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
             continue;
         }
 
-        tween.elapsed += delta_time;
+        tween.elapsed += f64::from(delta_time);
 
-        if tween.elapsed < tween.delay {
+        if tween.elapsed < f64::from(tween.delay) {
             // Still in delay phase; surface state for debug observers.
             tween.state = TweenState::Delayed;
             continue;
@@ -67,48 +70,20 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
             tween.state = TweenState::Active;
         }
 
-        let raw_t = if tween.duration > 0.0 {
-            (tween.elapsed - tween.delay) / tween.duration
+        let sample = crate::time::sample_cycles(
+            tween.elapsed - f64::from(tween.delay),
+            f64::from(tween.duration),
+            tween.loop_mode.directional_legs(),
+        );
+        tween.loop_count = sample.completed_legs;
+        let eased_t = (tween.ease_fn)(sample.progress);
+        let final_t = if matches!(tween.loop_mode, LoopMode::PingPong(_)) && sample.leg % 2 == 1 {
+            1.0 - eased_t
         } else {
-            1.0
+            eased_t
         };
-        let clamped_t = raw_t.clamp(0.0, 1.0);
-        let eased_t = (tween.ease_fn)(clamped_t);
-        let final_t =
-            if matches!(tween.loop_mode, LoopMode::PingPong(_)) && tween.loop_count % 2 == 1 {
-                1.0 - eased_t
-            } else {
-                eased_t
-            };
 
-        // Update iteration bookkeeping in-place; if the iteration finished,
-        // queue the completion record. The actual `pool.free(id)` happens
-        // after the iterator is dropped.
-        let free = if raw_t >= 1.0 {
-            match tween.loop_mode {
-                LoopMode::Once => Some(tween.completion),
-                LoopMode::Loop(n) => {
-                    tween.loop_count += 1;
-                    if n != 0 && tween.loop_count >= n {
-                        Some(tween.completion)
-                    } else {
-                        tween.elapsed -= tween.duration;
-                        None
-                    }
-                }
-                LoopMode::PingPong(n) => {
-                    tween.loop_count += 1;
-                    if n != 0 && tween.loop_count >= n * 2 {
-                        Some(tween.completion)
-                    } else {
-                        tween.elapsed -= tween.duration;
-                        None
-                    }
-                }
-            }
-        } else {
-            None
-        };
+        let free = sample.completed.then_some(tween.completion);
 
         work.push(WriteRecord {
             id,

@@ -38,6 +38,17 @@ pub enum LoopMode {
     PingPong(u32),
 }
 
+impl LoopMode {
+    pub fn directional_legs(self) -> Option<u64> {
+        match self {
+            Self::Once => Some(1),
+            Self::Loop(0) | Self::PingPong(0) => None,
+            Self::Loop(count) => Some(u64::from(count)),
+            Self::PingPong(count) => Some(u64::from(count) * 2),
+        }
+    }
+}
+
 /// Lifecycle phase of a tween slot. See spec 7f §4.5.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
@@ -54,13 +65,13 @@ pub struct TweenData {
     pub property: TweenProperty,
     pub value_from: TweenValue,
     pub value_to: TweenValue,
-    pub elapsed: f32,
+    pub elapsed: f64,
     pub duration: f32,
     pub ease_fn: fn(f32) -> f32,
     pub ease_kind: EaseKind,
     pub loop_mode: LoopMode,
     /// Current iteration index; advanced by the tween system on each cycle.
-    pub loop_count: u32,
+    pub loop_count: u64,
     /// Initial pause before interpolation starts.
     pub delay: f32,
     /// Index into `CompletionTable`; `u32::MAX` means no callback.
@@ -103,7 +114,25 @@ impl TweenPool {
 
     /// Claim a slot from the free list. Returns [`TweenId::INVALID`] when the
     /// pool is full.
-    pub fn alloc(&mut self, data: TweenData) -> TweenId {
+    pub fn alloc(&mut self, mut data: TweenData) -> TweenId {
+        if !data.duration.is_finite()
+            || data.duration < 0.0
+            || !data.delay.is_finite()
+            || data.delay < 0.0
+            || !data.elapsed.is_finite()
+            || data.elapsed < 0.0
+            || (data.duration == 0.0 && data.loop_mode.directional_legs().is_none())
+            || data.value_from.kind() != data.property.value_kind()
+            || data.value_to.kind() != data.property.value_kind()
+        {
+            return TweenId::INVALID;
+        }
+        let (Some(from), Some(to)) = (data.value_from.validated(), data.value_to.validated())
+        else {
+            return TweenId::INVALID;
+        };
+        data.value_from = from;
+        data.value_to = to;
         let Some(index) = self.free_list.pop() else {
             return TweenId::INVALID;
         };

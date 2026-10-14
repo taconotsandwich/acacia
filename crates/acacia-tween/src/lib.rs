@@ -9,6 +9,7 @@ pub mod pool;
 pub mod property;
 pub mod registry;
 pub mod system;
+mod time;
 pub mod value;
 
 // Re-exports (only types that exist so far; expanded as batches complete)

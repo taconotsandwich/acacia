@@ -11,7 +11,7 @@ use acacia_tween::property::TweenProperty;
 fn make_data() -> TweenData {
     TweenData {
         entity: Entity::new(1, 1),
-        property: TweenProperty::Position,
+        property: TweenProperty::UniformScale,
         value_from: TweenValue::F32(0.0),
         value_to: TweenValue::F32(1.0),
         elapsed: 0.0,
@@ -24,6 +24,19 @@ fn make_data() -> TweenData {
         completion: u32::MAX,
         state: TweenState::Active,
     }
+}
+
+#[test]
+fn invalid_rust_settings_do_not_claim_a_slot() {
+    let mut pool = TweenPool::new(1);
+    let mut data = make_data();
+    data.duration = 0.0;
+    data.loop_mode = LoopMode::Loop(0);
+    assert_eq!(pool.alloc(data), TweenId::INVALID);
+    data.loop_mode = LoopMode::Once;
+    data.value_to = TweenValue::F32(f32::NAN);
+    assert_eq!(pool.alloc(data), TweenId::INVALID);
+    assert_eq!(pool.live_count(), 0);
 }
 
 #[test]

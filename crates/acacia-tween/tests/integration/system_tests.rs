@@ -11,6 +11,8 @@ use acacia_tween::property::TweenProperty;
 use acacia_tween::system::tween_system_tick;
 use glam::Vec3;
 
+mod advancement;
+
 const EPS_TIGHT: f32 = 1e-4;
 const EPS_LOOSE: f32 = 1e-3;
 

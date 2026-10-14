@@ -225,13 +225,18 @@ pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCo
             world.insert_resource(pool);
             return StatusCode::InvalidHandle;
         };
+        let end = if matches!(tween.loop_mode, LoopMode::PingPong(_)) {
+            0.0
+        } else {
+            1.0
+        };
         let wrote = write_interpolated_value(
             world,
             tween.entity,
             &tween.property,
             &tween.value_from,
             &tween.value_to,
-            (tween.ease_fn)(1.0).clamp(0.0, 1.0),
+            end,
         );
         let outcome = if wrote {
             TweenOutcome::Completed
@@ -278,11 +283,12 @@ pub unsafe extern "C" fn acacia_tween_debug_list(
         };
         let mut written = 0u32;
         for (slot, (id, tween)) in out.iter_mut().zip(pool.iter_live_mut()) {
-            let progress = if tween.duration > 0.0 {
-                ((tween.elapsed - tween.delay).max(0.0) / tween.duration).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
+            let progress = crate::time::sample_cycles(
+                (tween.elapsed - f64::from(tween.delay)).max(0.0),
+                f64::from(tween.duration),
+                tween.loop_mode.directional_legs(),
+            )
+            .progress;
             slot.write(TweenDebugInfoFfi {
                 index: id.index,
                 generation: id.generation,
@@ -291,7 +297,7 @@ pub unsafe extern "C" fn acacia_tween_debug_list(
                 ease_kind: tween.ease_kind as u8,
                 loop_mode: loop_mode_to_u8(tween.loop_mode),
                 state: tween.state as u8,
-                elapsed: tween.elapsed,
+                elapsed: tween.elapsed as f32,
                 duration: tween.duration,
                 delay: tween.delay,
                 progress,
