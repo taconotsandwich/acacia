@@ -97,7 +97,8 @@ fn server_images() {
         .write(true)
         .open(staged.join("build.lock"))
         .expect("server image build lock");
-    stage_lock.lock().expect("lock staged server builds");
+    let _stage_lock =
+        acacia_file_lock::FileLock::lock(stage_lock).expect("lock staged server builds");
     let run_id = format!("{}-{}", &revision[..12], std::process::id());
     let logs = workspace
         .join("target/acacia-dev/server-images")

@@ -470,6 +470,7 @@ dependencies = [
  "acacia-build",
  "acacia-editor-cli",
  "acacia-engine-identity",
+ "acacia-file-lock",
  "acacia-import-cli",
  "acacia-node",
  "acacia-pkg",
