@@ -169,7 +169,6 @@ public static partial class PlayModeRuntime
         succeeded &= RunAdministrativeReset(Persistence.PersistenceRegistry.ResetForPlayExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-        succeeded &= RunAdministrativeReset(Tweening.TweenSequenceRunner.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(Tweening.TweenCallbackRegistry.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(Tweening.TweenBindingCache.ResetForPlayExit);
 #endif

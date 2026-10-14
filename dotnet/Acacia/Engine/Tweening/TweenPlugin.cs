@@ -44,7 +44,6 @@ public static class TweenPlugin
         try
         {
             DrainCompletions();
-            TweenSequenceRunner.ResetForPlayExit();
         }
         finally
         {
@@ -53,20 +52,13 @@ public static class TweenPlugin
     }
 
     /// <summary>
-    /// Single per-frame entry point: drain completion delegates first so any
-    /// finishing tween's callback runs before sequence polling, then advance
-    /// every <see cref="TweenSequence"/> playback enrolled in
-    /// <see cref="TweenSequenceRunner"/> by <paramref name="deltaSeconds"/>.
-    /// Zero managed allocation when no completions are pending and no
-    /// sequences are running.
+    /// Dispatch native notifications. Engine phases advance all playback, including sequences.
     /// </summary>
     public static void Tick(float deltaSeconds)
     {
         TweenGuards.RequireDeltaTime(deltaSeconds, nameof(deltaSeconds));
         List<Exception>? failures = null;
         DrainCompletionsCore(ref failures);
-        try { TweenSequenceRunner.Tick(deltaSeconds); }
-        catch (Exception error) { (failures ??= new()).Add(error); }
         ThrowCallbackFailures(failures);
     }
 

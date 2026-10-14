@@ -15,6 +15,7 @@ pub mod pool;
 pub mod property;
 pub mod registry;
 pub mod runtime;
+pub mod sequence;
 pub mod settings;
 pub mod system;
 pub mod target;
@@ -35,6 +36,7 @@ pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
 pub use property::TweenProperty;
 pub use registry::TweenRegistry;
+pub use sequence::TweenSequence;
 pub use settings::{
     TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase,
 };
