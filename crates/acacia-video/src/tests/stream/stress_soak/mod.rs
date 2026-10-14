@@ -60,6 +60,18 @@ fn loaded_file_player(
     PlaybackSession::new(handle, path.display().to_string(), Arc::clone(budget))
 }
 
+/// A budget that gives each decoder one thread, so rav1d decodes on the
+/// stream's worker and starts no threads of its own.
+///
+/// A probe that compares live bytes exactly needs every allocation that stays
+/// to be made at the same point of every run. rav1d's threads break that: its
+/// debug build records each concurrent borrow of a shared buffer, and the
+/// record keeps the capacity of the busiest moment so far, which with several
+/// threads can come at any wrap.
+fn single_thread_budget() -> Arc<DecodeBudget> {
+    Arc::new(DecodeBudget::with_threads(1, 1))
+}
+
 fn settle_player(player: &mut PlaybackSession) {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
@@ -268,7 +280,7 @@ fn loop_probe() {
     let metadata = VideoClip::from_bytes(WEBM)
         .expect("inspect loop fixture")
         .metadata();
-    let budget = budget();
+    let budget = single_thread_budget();
     let mut player = loaded_file_player(path, &metadata, &budget);
     player.set_looping(true);
     player.play();
