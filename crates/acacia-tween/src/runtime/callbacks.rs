@@ -82,7 +82,7 @@ impl Playback {
             if !crossed {
                 return;
             }
-            for _ in 0..node.settings.cycles {
+            for _ in 0..node.settings.repeat.legs {
                 if let NodeContent::Callback(callback) = &node.content {
                     output.push(ScheduledCallback {
                         at: offset,
@@ -96,15 +96,15 @@ impl Playback {
             }
             return;
         }
-        let max_leg = if node.settings.cycles == 0 {
+        let max_leg = if node.settings.repeat.legs == 0 {
             u64::MAX
         } else {
-            node.settings.cycles - 1
+            node.settings.repeat.legs - 1
         };
-        let total = if node.settings.cycles == 0 {
+        let total = if node.settings.repeat.legs == 0 {
             f64::INFINITY
         } else {
-            node.duration * node.settings.cycles as f64
+            node.duration * node.settings.repeat.legs as f64
         };
         if from.min(to) > total {
             return;
@@ -127,14 +127,14 @@ impl Playback {
                 // A turnaround visits one endpoint once. A restart visits a
                 // distinct start point and may deliver its marker immediately.
                 matches!(
-                    node.settings.cycle_mode,
+                    node.settings.repeat.mode,
                     TweenCycleMode::Restart | TweenCycleMode::Incremental
                 )
             };
             if segment_from != segment_to || include {
                 let reverse = leg % 2 == 1
                     && matches!(
-                        node.settings.cycle_mode,
+                        node.settings.repeat.mode,
                         TweenCycleMode::Yoyo | TweenCycleMode::Rewind
                     );
                 let (local_from, local_to, child_factor, child_offset) = if reverse {

@@ -15,8 +15,13 @@ fn run(
         duration,
         TweenSettings {
             ease: acacia_tween::ease::EaseKind::InQuad.into(),
-            cycle_mode: mode,
-            cycles,
+            repeat: if cycles == 0 {
+                acacia_tween::TweenRepeat::forever(mode)
+            } else if mode == TweenCycleMode::Yoyo {
+                acacia_tween::TweenRepeat::yoyo((cycles / 2) as u32).unwrap()
+            } else {
+                acacia_tween::TweenRepeat::restart(cycles as u32).unwrap()
+            },
             ..Default::default()
         },
     )

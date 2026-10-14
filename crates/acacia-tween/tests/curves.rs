@@ -130,8 +130,11 @@ fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
             1.0,
             TweenSettings {
                 ease: TweenEase::curve(curve.clone()),
-                cycles: 2,
-                cycle_mode: mode,
+                repeat: match mode {
+                    TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
+                    TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
+                    _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
+                },
                 ..Default::default()
             },
         )

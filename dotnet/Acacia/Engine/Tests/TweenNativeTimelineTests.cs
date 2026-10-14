@@ -53,7 +53,7 @@ public sealed partial class TweenNativeTimelineTests
                     if (index == 0) throw new InvalidOperationException("marker");
                 }));
             }
-            clip = clip.Append(TweenClip.Delay(0.5)).With(Manual with { Cycles = 2 });
+            clip = clip.Append(TweenClip.Delay(0.5)).With(Manual with { Repeat = TweenRepeat.Restart(2) });
             var handle = clip.Play().OnComplete(() => throw new InvalidOperationException("complete"))
                 .OnTerminated(_ => terminated++);
             var wait = handle.WaitAsync();
@@ -182,7 +182,7 @@ public sealed partial class TweenNativeTimelineTests
             var entity = Entity();
             int markers = 0, completions = 0;
             var infinite = Move(entity, 10).Append(TweenClip.Callback(() => markers++))
-                .With(Manual with { Cycles = 0, CycleMode = TweenCycleMode.Yoyo }).Play()
+                .With(Manual with { Repeat = TweenRepeat.Forever(TweenCycleMode.Yoyo) }).Play()
                 .OnComplete(() => completions++);
             TweenPlugin.Advance(1.25);
             infinite.Complete();
@@ -195,7 +195,7 @@ public sealed partial class TweenNativeTimelineTests
             Move(entity, 10).Append(Move(entity, 20).With(new TweenSettings { TimeScale = 0 }))
                 .With(Manual).Play().Complete();
             Assert.Equal(20, X(entity));
-            Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.Delay(double.MaxValue).With(new TweenSettings { Cycles = 2 }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.Delay(double.MaxValue).With(new TweenSettings { Repeat = TweenRepeat.Restart(2) }));
         });
     }
 

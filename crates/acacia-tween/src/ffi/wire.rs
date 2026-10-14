@@ -64,14 +64,16 @@ impl WireSettings {
     fn decode(&self) -> Result<TweenSettings, TweenError> {
         Ok(TweenSettings {
             ease: self.ease.decode()?,
-            cycles: self.cycles,
-            cycle_mode: match self.cycle_mode {
-                0 => TweenCycleMode::Restart,
-                1 => TweenCycleMode::Yoyo,
-                2 => TweenCycleMode::Rewind,
-                3 => TweenCycleMode::Incremental,
-                _ => return Err(TweenError::InvalidValue),
-            },
+            repeat: crate::TweenRepeat::from_legs(
+                self.cycles,
+                match self.cycle_mode {
+                    0 => TweenCycleMode::Restart,
+                    1 => TweenCycleMode::Yoyo,
+                    2 => TweenCycleMode::Rewind,
+                    3 => TweenCycleMode::Incremental,
+                    _ => return Err(TweenError::InvalidValue),
+                },
+            )?,
             delay: self.delay,
             time_scale: self.time_scale,
             clock: clock(self.clock)?,
@@ -100,6 +102,7 @@ pub(super) fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
         0 => Ok(TweenUpdatePhase::Update),
         1 => Ok(TweenUpdatePhase::FixedUpdate),
         2 => Ok(TweenUpdatePhase::LateUpdate),
+        3 => Ok(TweenUpdatePhase::EarlyUpdate),
         _ => Err(TweenError::InvalidValue),
     }
 }

@@ -102,10 +102,10 @@ pub(crate) fn play(
     crate::TweenPlugin::initialize(world, 4096)?;
     world
         .resource_scope::<TweenRuntime, _>(|world, runtime| {
-            let duration = if clip.settings().cycles == 0 {
+            let duration = if clip.settings().repeat.legs == 0 {
                 f64::INFINITY
             } else {
-                clip.settings().delay + clip.content_duration() * clip.settings().cycles as f64
+                clip.settings().delay + clip.content_duration() * clip.settings().repeat.legs as f64
             };
             let lease = Arc::new(PlaybackLease::new(
                 runtime.session,

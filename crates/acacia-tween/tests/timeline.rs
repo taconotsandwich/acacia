@@ -154,7 +154,7 @@ fn nested_cycles_preserve_callback_order_with_large_and_small_ticks() {
             .append(TweenClip::callback(move |_| b.lock().unwrap().push('B')))
             .unwrap()
             .with(TweenSettings {
-                cycles: 2,
+                repeat: acacia_tween::TweenRepeat::restart(2).unwrap(),
                 ..Default::default()
             })
             .unwrap();
@@ -162,7 +162,7 @@ fn nested_cycles_preserve_callback_order_with_large_and_small_ticks() {
             .append(inner)
             .unwrap()
             .with(TweenSettings {
-                cycles: 2,
+                repeat: acacia_tween::TweenRepeat::restart(2).unwrap(),
                 ..Default::default()
             })
             .unwrap();
@@ -214,8 +214,11 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
         let target = entity(&mut world);
         let clip = to(target, 10.0, 0.25)
             .with(TweenSettings {
-                cycles: 2,
-                cycle_mode: mode,
+                repeat: match mode {
+                    TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
+                    TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
+                    _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
+                },
                 ease: EaseKind::InQuad.into(),
                 ..Default::default()
             })

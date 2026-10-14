@@ -38,6 +38,8 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
         (TweenClock::Scaled, TweenUpdatePhase::FixedUpdate),
         (TweenClock::Unscaled, TweenUpdatePhase::LateUpdate),
         (TweenClock::Manual, TweenUpdatePhase::Update),
+        (TweenClock::Scaled, TweenUpdatePhase::EarlyUpdate),
+        (TweenClock::Unscaled, TweenUpdatePhase::EarlyUpdate),
     ] {
         let entity = app.world.spawn();
         app.world
@@ -58,7 +60,10 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
         targets.push(entity);
     }
     app.update();
-    for (entity, expected) in targets.into_iter().zip([0.125, 0.25, 0.125, 0.25, 0.0]) {
+    for (entity, expected) in targets
+        .into_iter()
+        .zip([0.125, 0.25, 0.125, 0.25, 0.0, 0.125, 0.25])
+    {
         assert_eq!(
             app.world
                 .get_component::<LocalTransform3D>(entity)
@@ -68,6 +73,34 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
             expected
         );
     }
+}
+
+#[test]
+fn early_update_finishes_before_the_early_callback_pump() {
+    let mut app = App::new();
+    let mut time = Time::new();
+    time.advance_seconds_before_schedule(1.0);
+    app.add_resource(time);
+    TweenPlugin::default().build(&mut app);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let observed = calls.clone();
+    TweenClip::delay(0.5)
+        .unwrap()
+        .with(TweenSettings {
+            update_phase: TweenUpdatePhase::EarlyUpdate,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut app.world)
+        .unwrap()
+        .on_complete(move |_| {
+            observed.fetch_add(1, Ordering::Relaxed);
+        })
+        .unwrap();
+    app.update();
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    app.update();
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
 
 #[test]

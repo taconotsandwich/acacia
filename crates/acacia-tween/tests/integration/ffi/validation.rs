@@ -69,3 +69,24 @@ fn explicit_quaternion_start_keeps_w_and_normalizes_without_overflow() {
     assert!(Lease::play(&wire, 2).is_err());
     assert_eq!(world.resource::<TweenRuntime>().active_count(), 1);
 }
+#[test]
+fn repeat_wire_rejects_half_round_trips_and_out_of_range_iteration_counts() {
+    let mut world = make_world(4);
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::default());
+    let _guard = enter(&mut world);
+    for (mode, legs) in [
+        (1, 1_u64),
+        (2, 3),
+        (0, u32::MAX as u64 + 1),
+        (3, u32::MAX as u64 + 1),
+    ] {
+        let mut wire = position(entity);
+        wire["nodes"][0]["settings"]["cycle_mode"] = serde_json::json!(mode);
+        wire["nodes"][0]["settings"]["cycles"] = serde_json::json!(legs);
+        assert!(matches!(
+            Lease::play(&wire, 70),
+            Err(StatusCode::InvalidArgument)
+        ));
+    }
+}

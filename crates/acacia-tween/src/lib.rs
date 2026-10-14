@@ -13,6 +13,7 @@ pub mod handle;
 pub mod id;
 pub mod lifecycle;
 pub mod registry;
+pub mod repeat;
 pub mod runtime;
 pub mod sequence;
 pub mod settings;
@@ -34,6 +35,7 @@ pub use handle::{
 pub use id::TweenId;
 pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use registry::TweenRegistry;
+pub use repeat::TweenRepeat;
 pub use sequence::TweenSequence;
 pub use settings::{
     TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase,

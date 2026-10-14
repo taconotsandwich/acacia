@@ -5,6 +5,7 @@ use crate::settings::{TweenClock, TweenUpdatePhase};
 
 const NAMESPACE: u64 = u64::from_be_bytes(*b"ACTWEEN1");
 const CALLBACKS: &str = "acacia_tween_callbacks";
+const EARLY: &str = "acacia_tween_early";
 
 pub(crate) fn install(app: &mut App) {
     app.schedule.upsert_exclusive_system(
@@ -17,20 +18,27 @@ pub(crate) fn install(app: &mut App) {
         (1, Phase::Update, TweenUpdatePhase::Update),
         (2, Phase::FixedUpdate, TweenUpdatePhase::FixedUpdate),
         (3, Phase::LateUpdate, TweenUpdatePhase::LateUpdate),
+        (4, Phase::EarlyUpdate, TweenUpdatePhase::EarlyUpdate),
     ] {
         app.schedule.upsert_exclusive_system(
             phase,
             ScheduleNodeKey::new(NAMESPACE, index),
-            "acacia_tween_advance",
+            if update_phase == TweenUpdatePhase::EarlyUpdate {
+                EARLY
+            } else {
+                "acacia_tween_advance"
+            },
             move |world| advance(world, update_phase),
         );
     }
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, EARLY, CALLBACKS);
     #[cfg(feature = "ffi")]
     {
         app.schedule.configure_set_order(
             Phase::EarlyUpdate,
             acacia_scripting_core::time::SCRIPT_TIME_SET,
-            CALLBACKS,
+            EARLY,
         );
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, CALLBACKS, "script_network_pump");

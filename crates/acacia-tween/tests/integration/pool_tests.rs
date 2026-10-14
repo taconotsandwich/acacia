@@ -44,7 +44,7 @@ fn invalid_definitions_do_not_claim_runtime_capacity() {
         TweenClip::delay(0.0)
             .unwrap()
             .with(TweenSettings {
-                cycles: 0,
+                repeat: acacia_tween::TweenRepeat::forever(acacia_tween::TweenCycleMode::Restart),
                 ..Default::default()
             })
             .is_err()

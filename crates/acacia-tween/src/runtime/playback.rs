@@ -164,8 +164,9 @@ impl Playback {
         // Complete the current directional leg of infinite repetitions. A
         // frozen child's scale affects advancement, not forced completion.
         for (i, node) in self.nodes.iter_mut().enumerate() {
-            if node.settings.cycles == 0 {
-                node.settings.cycles = self.times[i].map_or(1, |time| time.cycle.saturating_add(1));
+            if node.settings.repeat.legs == 0 {
+                node.settings.repeat.legs =
+                    self.times[i].map_or(1, |time| time.cycle.saturating_add(1));
             }
             if node.settings.time_scale == 0.0 {
                 node.settings.time_scale = 1.0;
@@ -215,10 +216,10 @@ impl Playback {
 
     pub fn duration(&self) -> f64 {
         let root = &self.nodes[0];
-        if root.settings.cycles == 0 {
+        if root.settings.repeat.legs == 0 {
             f64::INFINITY
         } else {
-            root.settings.delay + root.duration * root.settings.cycles as f64
+            root.settings.delay + root.duration * root.settings.repeat.legs as f64
         }
     }
 
@@ -259,7 +260,7 @@ impl Playback {
         }
         let old_cycle = root_cycle(&self.nodes[0], self.elapsed);
         let new_cycle = root_cycle(&self.nodes[0], elapsed);
-        if new_cycle != old_cycle && self.nodes[0].settings.cycle_mode == TweenCycleMode::Restart {
+        if new_cycle != old_cycle && self.nodes[0].settings.repeat.mode == TweenCycleMode::Restart {
             self.restore_baseline(world)?;
         }
         self.write_at(world, elapsed)?;
@@ -307,11 +308,11 @@ impl Playback {
             let sample = sample_cycles(
                 active_time,
                 node.duration,
-                (node.settings.cycles != 0).then_some(node.settings.cycles),
+                (node.settings.repeat.legs != 0).then_some(node.settings.repeat.legs),
             );
             let reverse = sample.leg % 2 == 1
                 && matches!(
-                    node.settings.cycle_mode,
+                    node.settings.repeat.mode,
                     TweenCycleMode::Yoyo | TweenCycleMode::Rewind
                 );
             let fraction = if reverse {
@@ -320,7 +321,7 @@ impl Playback {
                 sample.progress
             };
             let mirror_ease =
-                inherited_mirror ^ (reverse && node.settings.cycle_mode == TweenCycleMode::Yoyo);
+                inherited_mirror ^ (reverse && node.settings.repeat.mode == TweenCycleMode::Yoyo);
             let content = if sample.completed {
                 node.duration
             } else {
@@ -353,7 +354,7 @@ impl Playback {
                 let mut value = from
                     .interpolate(*to, progress)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
-                if node.settings.cycle_mode == TweenCycleMode::Incremental {
+                if node.settings.repeat.mode == TweenCycleMode::Incremental {
                     value = incremental(value, *from, *to, time.cycle)
                         .ok_or(TweenOutcome::BindingInvalidated)?;
                 }
@@ -387,7 +388,7 @@ impl Playback {
             sample_cycles(
                 self.elapsed - root.settings.delay,
                 root.duration,
-                (root.settings.cycles != 0).then_some(root.settings.cycles),
+                (root.settings.repeat.legs != 0).then_some(root.settings.repeat.legs),
             )
             .completed_legs
         };
@@ -408,7 +409,7 @@ fn root_cycle(root: &Node, elapsed: f64) -> u64 {
     sample_cycles(
         elapsed - root.settings.delay,
         root.duration,
-        (root.settings.cycles != 0).then_some(root.settings.cycles),
+        (root.settings.repeat.legs != 0).then_some(root.settings.repeat.legs),
     )
     .leg
 }

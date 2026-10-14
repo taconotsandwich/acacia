@@ -33,8 +33,7 @@ fn infinite_completion_finishes_the_current_directional_leg() {
             Vec3::X * 10.0,
             1.0,
             TweenSettings {
-                cycles: 0,
-                cycle_mode,
+                repeat: acacia_tween::TweenRepeat::forever(cycle_mode),
                 ..Default::default()
             },
         )
@@ -119,7 +118,7 @@ fn finite_duration_overflow_is_rejected_in_settings_and_composition() {
         TweenClip::delay(f64::MAX)
             .unwrap()
             .with(TweenSettings {
-                cycles: 2,
+                repeat: acacia_tween::TweenRepeat::restart(2).unwrap(),
                 ..Default::default()
             })
             .is_err()
@@ -160,8 +159,11 @@ fn turning_around_does_not_deliver_an_endpoint_marker_twice() {
                 .append(TweenClip::callback(move |_| last.lock().unwrap().push(1)))
                 .unwrap()
                 .with(TweenSettings {
-                    cycles: 2,
-                    cycle_mode: mode,
+                    repeat: match mode {
+                        TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
+                        TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
+                        _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
+                    },
                     ..Default::default()
                 })
                 .unwrap()
