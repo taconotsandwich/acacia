@@ -197,6 +197,7 @@ public partial class TimelinePlayer {
         {
             var marker = markers[i];
             if (marker.Time < prev || marker.Time > curr || !_firedMarkers.Add(i)) continue;
+            if (SuppressReplayEvents) continue;
             var markerEvent = new TimelineMarkerEvent(
                 marker.Id,
                 marker.TypeId,
@@ -242,6 +243,11 @@ public partial class TimelinePlayer {
 
                 long key = ClipKey(trackIndex, clipIndex);
                 if (_firedMethodCallClips.Contains(key)) continue;
+                if (SuppressReplayEvents)
+                {
+                    _firedMethodCallClips.Add(key);
+                    continue;
+                }
                 try
                 {
                     var binder = RequireBinder(trackIndex, track);

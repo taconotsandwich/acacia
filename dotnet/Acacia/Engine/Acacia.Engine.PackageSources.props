@@ -752,6 +752,10 @@
     <Compile Include="Timeline/TimelineAudioClip.cs" />
     <Compile Include="Timeline/TimelineBindingSet.cs" />
     <Compile Include="Timeline/TimelineCheckpoint.cs" />
+    <Compile Include="Timeline/TimelineCheckpoint.Replay.cs" />
+    <Compile Include="Timeline/ActivationBinder.Checkpoints.cs" />
+    <Compile Include="Timeline/ControlTrackBinder.Checkpoints.cs" />
+    <Compile Include="Timeline/AudioTrackBinder.Checkpoints.cs" />
     <Compile Include="Timeline/AnimationOverrideBinder.Checkpoints.cs" />
     <Compile Include="Timeline/TimelinePlayer.Checkpoints.cs" />
     <Compile Include="Timeline/TimelineBlendCoordinator.Checkpoints.cs" />

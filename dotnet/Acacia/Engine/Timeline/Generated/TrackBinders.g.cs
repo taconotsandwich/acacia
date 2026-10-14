@@ -138,7 +138,7 @@ public sealed class TransformScaleBinder : ITrackBinder<Vector3>, ITimelineCheck
 /// "disabled window". The first clip entered on a target captures its enabled state and
 /// the last exit restores it.
 /// </summary>
-public sealed class ActivationBinder : ITrackBinder
+public sealed partial class ActivationBinder : ITrackBinder, ITimelineCheckpointBinder
 {
     private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();
     private readonly Func<EntityRef, bool> _getEnabled;

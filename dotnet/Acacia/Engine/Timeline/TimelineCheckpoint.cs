@@ -5,7 +5,7 @@ namespace Acacia.Engine.Timeline;
 /// players. Capture after all timeline posts have been flushed; restore between
 /// ticks on the script thread. Not a serialized save or a whole-game rollback.
 /// </summary>
-public sealed class TimelineCheckpoint
+public sealed partial class TimelineCheckpoint
 {
     private readonly TimelinePlayer.CheckpointState[] _players;
     private readonly TimelineBlendCoordinator.CheckpointOwnership _properties;
@@ -52,20 +52,34 @@ public sealed class TimelineCheckpoint
     /// Validate all revisions, bindings, and property owners before writing anything.
     /// Restore never dispatches clip-enter/exit callbacks or advances playback.
     /// Custom restore callbacks must be nonthrowing after successful validation.
+    /// Timelines with markers, calls, audio or completion listeners require BeginReplay
+    /// so their external-effect policy is explicit.
     /// </summary>
     public void Restore()
     {
         Enter();
         try
         {
-            foreach (var state in _players) state.Validate();
-            _properties.Validate();
-            var failures = new CallbackFailures();
-            foreach (var state in _players) state.Restore(ref failures);
-            _properties.Restore(ref failures);
-            failures.ThrowIfAny();
+            ValidateRestore();
+            if (_players.Any(state => state.Player.RequiresReplayPolicy))
+                throw new InvalidOperationException("Timeline has external effects. Use BeginReplay with an explicit event policy.");
+            RestoreState();
         }
         finally { t_busy = false; }
+    }
+
+    private void ValidateRestore()
+    {
+        foreach (var state in _players) state.Validate();
+        _properties.Validate();
+    }
+
+    private void RestoreState()
+    {
+        var failures = new CallbackFailures();
+        foreach (var state in _players) state.Restore(ref failures);
+        _properties.Restore(ref failures);
+        failures.ThrowIfAny();
     }
 
     private static void Enter()

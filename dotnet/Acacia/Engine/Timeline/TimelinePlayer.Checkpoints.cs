@@ -29,7 +29,7 @@ public partial class TimelinePlayer
 
     private void RequireCheckpointBoundary()
     {
-        if (_ticking || _destroyed || Timeline is null || Bindings is null)
+        if (_ticking || _destroyed || _replay is not null || Timeline is null || Bindings is null)
             throw new InvalidOperationException("Checkpoint requires an assigned, live timeline between ticks.");
         if (_authoredSource is { } source && (!source.Handle.IsLoaded || !ReferenceEquals(source.Handle.Asset.Timeline, Timeline)))
             throw new InvalidOperationException("Authored timeline revision changed or is unavailable.");
@@ -47,6 +47,7 @@ public partial class TimelinePlayer
 
     internal sealed class CheckpointState
     {
+        internal TimelinePlayer Player => _player;
         private readonly TimelinePlayer _player;
         private readonly TimelineDefinition _timeline;
         private readonly TimelineBindingSet _bindings;

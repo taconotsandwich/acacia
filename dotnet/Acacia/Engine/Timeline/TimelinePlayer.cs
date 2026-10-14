@@ -84,6 +84,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(bindings);
+        if (IsReplaying) throw new InvalidOperationException("Cannot replace a timeline during checkpoint replay.");
 
         var binders = TimelineRegistry.CreateBinders(asset);
         // Load before releasing the replaced binders so an asset both timelines use stays loaded.
@@ -296,7 +297,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         if (finished) State = PlaybackState.Stopped;
         // Also covers a callback that stopped the player during this tick.
         if (State == PlaybackState.Stopped) ExitAllClips(ref failures);
-        if (finished)
+        if (finished && !SuppressReplayEvents)
         {
             try
             {

@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 /// <remarks>
 /// Engine tests have no live world, so no <see cref="AudioSource3D"/> exists: the binder records
 /// its play and stop calls in place of the component lookup and the <c>SetSound</c>,
-/// <c>Play</c> and <c>StopAll</c> calls, and a test loader registered for
+/// <c>Play</c> and per-voice <c>Stop</c> calls, and a test loader registered for
 /// <see cref="AudioClipAsset"/> serves the sounds.
 /// </remarks>
 public sealed class TimelineAudioTrackBinderTests : IDisposable
@@ -24,13 +24,18 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     private readonly SoundLoader _loader = new();
     private readonly List<(EntityRef Entity, AssetId Sound, float StartTime)> _starts = new();
     private readonly List<float> _stops = new();
+    private readonly List<AudioVoice> _stoppedVoices = new();
 
     public TimelineAudioTrackBinderTests()
     {
         TimelineRegistry.Reset();
         TimelineRegistry.Register(BuiltinTrackTypeId.Audio.AsHandle(), () => new AudioTrackBinder(
-            (entity, sound, startTime) => _starts.Add((entity, sound.Id, startTime)),
-            (_, fadeSeconds) => _stops.Add(fadeSeconds)));
+            (entity, sound, startTime) =>
+            {
+                _starts.Add((entity, sound.Id, startTime));
+                return new AudioVoice((uint)_starts.Count);
+            },
+            (voice, fadeSeconds) => { _stops.Add(fadeSeconds); _stoppedVoices.Add(voice); }, _ => { }));
         Assets.RegisterLoader(_loader);
     }
 
@@ -102,7 +107,7 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
         player.Binders[0]!.Evaluate(Speaker, door, 0.5f, 0.25f);
 
         Assert.Empty(_starts);
-        Assert.Equal(new[] { 0.5f }, _stops);
+        Assert.Empty(_stops);
     }
 
     [Fact]
@@ -119,7 +124,7 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
         player.Binders[0]!.Evaluate(Speaker, door, 0.5f, 0.25f);
 
         Assert.Empty(_starts);
-        Assert.Equal(new[] { 0.5f }, _stops);
+        Assert.Empty(_stops);
         Assert.Equal(new[] { $"load {Door}", $"release {Door}" }, _loader.Log);
         Assert.Empty(player.EnteredClips);
     }
@@ -154,6 +159,56 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
         Assert.Equal(
             new[] { $"release {Door}", $"release {Wind}" }.Order(),
             _loader.Log.Skip(4).Order());
+    }
+
+    [Fact]
+    public void ReplayStopsOnlyOwnedVoicesAndResynchronizesAtFinalTime()
+    {
+        var a = Player(Cue("door", 0, Door, 3));
+        var b = Player(Cue("wind", 0, Wind, 3));
+        a.Play(); b.Play(); a.Tick(0.5f); b.Tick(0.5f);
+        var checkpoint = TimelineCheckpoint.Capture(a);
+        a.Tick(0.2f);
+        Assert.Throws<InvalidOperationException>(() => checkpoint.Restore());
+        using (checkpoint.BeginReplay(TimelineReplayPolicy.SuppressEvents))
+        {
+            Assert.Equal(new[] { new AudioVoice(1) }, _stoppedVoices);
+            a.Tick(0.5f); b.Tick(0.5f);
+            Assert.Equal(2, _starts.Count);
+        }
+        a.Tick(0.1f);
+        Assert.Equal((Speaker, Door, 1.1f), _starts[^1]);
+        a.Stop();
+        Assert.Equal(new[] { new AudioVoice(1), new AudioVoice(3) }, _stoppedVoices);
+        b.Stop();
+        Assert.Equal(new AudioVoice(2), _stoppedVoices[^1]);
+    }
+
+    [Fact]
+    public void PausedAudioCheckpointWaitsForNormalPlayingTick()
+    {
+        var player = Player(Cue("door", 0, Door, 3));
+        player.Play(); player.Tick(0.5f); player.Pause();
+        var checkpoint = TimelineCheckpoint.Capture(player);
+        player.Play(); player.Tick(0.3f);
+        using (checkpoint.BeginReplay(TimelineReplayPolicy.SuppressEvents)) player.Tick(1);
+        player.Tick(1); Assert.Single(_starts);
+        player.Play(); player.Tick(0);
+        Assert.Equal((Speaker, Door, 0.5f), _starts[^1]);
+    }
+
+    [Fact]
+    public void AudioThatFinishesLoadingDuringReplayStartsOnlyAfterReplay()
+    {
+        _loader.Hold(Door);
+        var player = Player(Cue("door", 0, Door, 3));
+        player.Play(); player.Tick(0.5f);
+        var checkpoint = TimelineCheckpoint.Capture(player);
+        using (checkpoint.BeginReplay(TimelineReplayPolicy.SuppressEvents))
+        {
+            _loader.Complete(Door); player.Tick(0.5f); Assert.Empty(_starts);
+        }
+        player.Tick(0); Assert.Equal((Speaker, Door, 1f), Assert.Single(_starts));
     }
 
     private static TimelinePlayer Player(params TimelineAudioClip[] clips)

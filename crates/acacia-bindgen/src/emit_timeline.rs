@@ -183,7 +183,7 @@ fn activation_binder(class_name: &str) -> String {
          /// \"disabled window\". The first clip entered on a target captures its enabled state and\n\
          /// the last exit restores it.\n\
          /// </summary>\n\
-         public sealed class {class_name} : ITrackBinder\n\
+         public sealed partial class {class_name} : ITrackBinder, ITimelineCheckpointBinder\n\
          {{\n\
          \x20   private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();\n\
          \x20   private readonly Func<EntityRef, bool> _getEnabled;\n\

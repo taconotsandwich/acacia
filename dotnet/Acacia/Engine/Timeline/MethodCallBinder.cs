@@ -22,8 +22,10 @@ namespace Acacia.Engine.Timeline;
 /// method that does it.
 /// </para>
 /// </remarks>
-public sealed class MethodCallBinder : ITrackBinder
+public sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+
     /// <inheritdoc/>
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
