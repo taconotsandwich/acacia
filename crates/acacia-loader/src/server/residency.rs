@@ -59,6 +59,10 @@ impl AssetServer {
     pub fn release(&self, asset_id: AssetId) -> bool {
         let removed = self.handles.remove(&asset_id);
         if removed {
+            self.eviction_pool
+                .lock()
+                .expect("eviction_pool lock poisoned")
+                .remove(asset_id);
             self.load_records.remove(&asset_id);
             self.discovered_dependencies.remove(&asset_id);
             self.reported_failures.lock().expect("asset diagnostics lock poisoned").remove(&asset_id);
@@ -97,51 +101,91 @@ impl AssetServer {
         self.priorities.get(&id).unwrap_or(PriorityTier::Normal)
     }
 
-    /// Scan all handles and move zero-ref-count assets to the eviction pool.
-    /// Assets that were re-referenced are removed from the pool.
-    /// Called each frame by the ref_count_cleanup_system.
+    /// Refresh only reclaimable, currently installed allocations.
     pub fn update_eviction_pool(&self) {
         let mut pool = self
             .eviction_pool
             .lock()
             .expect("eviction_pool lock poisoned");
-
+        let mut eligible = HashSet::new();
         for (id, handle) in self.handles.snapshot() {
-            let ref_count = handle.ref_count();
-
-            if ref_count == 0
-                && handle.state() == crate::handle::HandleState::Loaded
-                && !pool.contains(id)
+            let priority = self.priority_for_eviction(id);
+            let readers = handle
+                .allocation_state()
+                .is_some_and(|(_, readers)| readers);
+            if handle.ref_count() == 0
+                && !readers
+                && priority != PriorityTier::Critical
+                && handle.state() == crate::HandleState::Loaded
             {
                 let size = self
-                    .catalogs
-                    .resolve_id(id)
-                    .map(|e| e.uncompressed_size)
-                    .unwrap_or(0);
-                let priority = self.priority_for_eviction(id);
-                pool.insert(id, size, priority);
-            } else if ref_count > 0 && pool.contains(id) {
-                pool.remove(id);
+                    .resident_footprint(id)
+                    .map_or(0, crate::ResidentFootprint::bytes);
+                pool.refresh(id, size, priority);
+                eligible.insert(id);
             }
         }
+        pool.retain(|id| eligible.contains(&id));
     }
 
-    /// Run eviction against the unreferenced pool budget. Returns evicted IDs.
+    /// Run eviction against the reclaimable cache budget. Payload readers
+    /// remain valid; stale pool entries are rechecked under the registry lock.
     pub fn run_eviction(&self, unreferenced_pool_budget_bytes: u64) -> Vec<AssetId> {
+        self.update_eviction_pool();
         let mut pool = self
             .eviction_pool
             .lock()
             .expect("eviction_pool lock poisoned");
-        let evicted = pool.evict_to_budget(unreferenced_pool_budget_bytes);
-
-        for &id in &evicted {
-            self.handles.remove(&id);
-            self.load_records.remove(&id);
-            self.priorities.remove(&id);
-            self.push_event_sync(AssetEvent::Unloaded { id });
+        let mut evicted = Vec::new();
+        while pool.total_bytes() > unreferenced_pool_budget_bytes {
+            let Some(id) = pool.pop_candidate() else {
+                break;
+            };
+            let removed = self.handles.remove_if(&id, |handle| {
+                handle.ref_count() == 0
+                    && handle.state() == crate::HandleState::Loaded
+                    && !handle
+                        .allocation_state()
+                        .is_some_and(|(_, readers)| readers)
+                    && self.priority_for_eviction(id) != PriorityTier::Critical
+            });
+            if removed {
+                self.load_records.remove(&id);
+                self.priorities.remove(&id);
+                self.push_event_sync(AssetEvent::Unloaded { id });
+                evicted.push(id);
+            }
         }
-
         evicted
+    }
+
+    /// Enforce the total resident budget independently of the cache limit.
+    /// Reports pressure that cannot be reclaimed without invalidating readers.
+    pub fn enforce_memory_budget(
+        &self,
+        config: &crate::AssetMemoryConfig,
+    ) -> Option<crate::MemoryPressureEvent> {
+        self.update_eviction_pool();
+        let total_budget = u64::from(config.budget_mb) * 1024 * 1024;
+        let cache_budget = u64::from(config.unreferenced_pool_mb) * 1024 * 1024;
+        let excess = if total_budget == 0 {
+            0
+        } else {
+            self.resident_memory()
+                .total_bytes()
+                .saturating_sub(total_budget)
+        };
+        let target = self
+            .eviction_pool_bytes()
+            .saturating_sub(excess)
+            .min(cache_budget);
+        self.run_eviction(target);
+        let usage = self.resident_memory().total_bytes();
+        (total_budget > 0 && usage > total_budget).then_some(crate::MemoryPressureEvent {
+            current_usage_bytes: usage,
+            budget_bytes: total_budget,
+            overshoot_bytes: usage.saturating_sub(total_budget),
+        })
     }
 
     /// Total bytes in the unreferenced eviction pool.
@@ -280,10 +324,10 @@ impl AssetServer {
     ///
     /// For each matching asset that is currently cached and not still loading:
     /// - Removes the server's internal handle reference
-    /// - Inserts the asset into the LRU eviction pool (if `Loaded`)
+    /// - Removes its cache bookkeeping; external readers retain their allocation.
     ///
     /// Handles held by external code (C#, systems) remain valid. The assets
-    /// become eviction candidates. In-flight loads (state `Loading`) are not
+    /// remain accounted as retained allocations. In-flight loads (state `Loading`) are not
     /// affected and will complete normally.
     ///
     /// Returns the number of assets unloaded.
@@ -304,25 +348,7 @@ impl AssetServer {
                 continue;
             }
 
-            // Remove from the server's handle map.
-            self.handles.remove(&id);
-            self.load_records.remove(&id);
-
-            // If the asset was loaded, insert into the eviction pool so it
-            // becomes an eviction candidate.
-            if handle.state() == crate::handle::HandleState::Loaded {
-                let size = self
-                    .catalogs
-                    .resolve_id(id)
-                    .map(|e| e.uncompressed_size)
-                    .unwrap_or(0);
-                let priority = self.priority_for_eviction(id);
-                let mut pool = self
-                    .eviction_pool
-                    .lock()
-                    .expect("eviction_pool lock poisoned");
-                pool.insert(id, size, priority);
-            }
+            self.release(id);
 
             count += 1;
         }
