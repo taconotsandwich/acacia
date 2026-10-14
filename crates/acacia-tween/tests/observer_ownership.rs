@@ -1,0 +1,73 @@
+use acacia_ecs::World;
+use acacia_tween::{TweenClip, TweenOutcome, TweenPlugin, runtime};
+use std::sync::Arc;
+
+#[test]
+fn replacing_observers_at_capacity_releases_their_captures() {
+    let mut world = World::new();
+    TweenPlugin::initialize(&mut world, 1).unwrap();
+    let handle = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
+    let old = Arc::new(());
+    let captured = old.clone();
+    handle
+        .on_complete(move |_| {
+            let _keep_alive = &captured;
+        })
+        .unwrap();
+    assert_eq!(Arc::strong_count(&old), 2);
+    let current = Arc::new(());
+    let captured = current.clone();
+    handle
+        .on_complete(move |_| {
+            let _keep_alive = &captured;
+        })
+        .unwrap();
+    assert_eq!(Arc::strong_count(&old), 1);
+    let terminal = current.clone();
+    handle
+        .on_terminated(move |_, _| {
+            let _keep_alive = &terminal;
+        })
+        .unwrap();
+    assert_eq!(Arc::strong_count(&current), 3);
+    handle.kill(&mut world).unwrap();
+    assert!(runtime::dispatch(&mut world).is_empty());
+    assert_eq!(Arc::strong_count(&current), 1);
+}
+
+#[test]
+fn world_destruction_releases_active_and_queued_observers_even_with_retained_handles() {
+    for outcome in [
+        None,
+        Some(TweenOutcome::Completed),
+        Some(TweenOutcome::Killed),
+    ] {
+        let mut world = World::new();
+        let handle = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
+        let witness = Arc::new(());
+        let captured = witness.clone();
+        handle
+            .on_complete(move |_| {
+                let _keep_alive = &captured;
+            })
+            .unwrap();
+        let captured = witness.clone();
+        handle
+            .on_terminated(move |_, _| {
+                let _keep_alive = &captured;
+            })
+            .unwrap();
+        match outcome {
+            Some(TweenOutcome::Completed) => handle.complete(&mut world).unwrap(),
+            Some(_) => handle.kill(&mut world).unwrap(),
+            None => (),
+        }
+        assert_eq!(Arc::strong_count(&witness), 3);
+        drop(world);
+        assert_eq!(Arc::strong_count(&witness), 1, "{outcome:?}");
+        assert_eq!(
+            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            outcome.unwrap_or(TweenOutcome::SessionReset)
+        );
+    }
+}

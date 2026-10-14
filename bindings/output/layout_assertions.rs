@@ -1340,18 +1340,6 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, entity) == 8);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, callback_id) == 16);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, invoke) == 24);
-    assert!(std::mem::size_of::<FfiTweenDebugInfoFfi>() == 40);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, index) == 0);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, generation) == 4);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, entity) == 8);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, property) == 16);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, ease_kind) == 17);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, loop_mode) == 18);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, state) == 19);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, elapsed) == 20);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, duration) == 24);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, delay) == 28);
-    assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, progress) == 32);
     assert!(std::mem::size_of::<FfiTweenSnapshotFfi>() == 56);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, elapsed) == 0);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, duration) == 8);

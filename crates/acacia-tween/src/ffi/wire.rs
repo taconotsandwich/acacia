@@ -183,6 +183,25 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
     for (i, node) in wire.nodes.iter().enumerate() {
         validate_time(node.at)?;
         validate_time(node.duration)?;
+        let animation_fields = node.target.is_some()
+            || node.value_kind.is_some()
+            || node.from.is_some()
+            || node.to.is_some();
+        let valid_shape = match node.kind {
+            0 => {
+                node.target.is_some()
+                    && node.value_kind.is_some()
+                    && node.to.is_some()
+                    && node.callback.is_none()
+            }
+            1 => !animation_fields && node.callback.is_none(),
+            2 => !animation_fields && node.callback.is_some() && node.duration == 0.0,
+            3 => !animation_fields && node.callback.is_none() && node.duration == 0.0,
+            _ => false,
+        };
+        if !valid_shape {
+            return Err(TweenError::InvalidComposition);
+        }
         if i == 0 {
             if node.parent != -1 || node.at != 0.0 {
                 return Err(TweenError::InvalidComposition);

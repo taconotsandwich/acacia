@@ -11,7 +11,7 @@ pub use observers::TweenWait;
 
 use acacia_ecs::world::World;
 
-use crate::{error::TweenError, lifecycle::TweenOutcome, pool::TweenId};
+use crate::{error::TweenError, id::TweenId, lifecycle::TweenOutcome};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TweenPlaybackState {
@@ -120,6 +120,22 @@ impl PlaybackLease {
             }
         }
         result
+    }
+
+    pub(crate) fn abandon_observers(&self) {
+        let abandoned = {
+            let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
+            core::mem::replace(
+                &mut *observers,
+                Observers {
+                    delivered: true,
+                    ..Default::default()
+                },
+            )
+        };
+        // Captured values and cancellation registrations can run destructors.
+        // Release them after unlocking the observer state.
+        drop(abandoned);
     }
 }
 

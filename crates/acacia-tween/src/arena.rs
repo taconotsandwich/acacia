@@ -1,4 +1,4 @@
-use crate::pool::TweenId;
+use crate::id::TweenId;
 
 struct Slot {
     generation: u32,

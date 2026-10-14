@@ -1,203 +1,89 @@
 use super::*;
-use acacia_tween::pool::{TweenId, TweenState};
-
-pub(super) fn create(world: &mut World, callback: u64) -> (Entity, TweenId) {
-    let entity = spawn_with_transform(world);
-    let (mut index, mut generation) = (u32::MAX, u32::MAX);
-    assert_eq!(
-        acacia_tween_create_position(
-            ffi_entity(entity),
-            10.0,
-            0.0,
-            0.0,
-            1.0,
-            &mut index,
-            &mut generation,
-        ),
-        StatusCode::Ok
-    );
-    if callback != 0 {
-        assert_eq!(
-            acacia_tween_set_on_complete(index, generation, callback),
-            StatusCode::Ok
-        );
-    }
-    (entity, TweenId { index, generation })
-}
+use acacia_tween::{
+    TweenOutcome,
+    ffi::{acacia_tween_advance, acacia_tween_kill_all_for_entity},
+};
 
 #[test]
-fn killing_more_tweens_than_callback_capacity_reclaims_every_reservation() {
-    let mut world = make_world(2);
+fn repeated_kill_delivers_one_terminal_record_and_releases_all_roots() {
+    let mut world = make_world(1);
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::identity());
     let _guard = enter(&mut world);
-    for callback in 1..=32 {
-        let (_, id) = create(&mut world, callback);
-        assert_eq!(acacia_tween_kill(id.index, id.generation), StatusCode::Ok);
-        assert_eq!(world.resource::<CompletionTable>().live(), 0);
+    for observer in 1..=1025 {
+        let lease = Lease::play(&position(entity), observer).unwrap();
+        assert_eq!(lease.control(2, 0.0), StatusCode::Ok);
+        assert_eq!(lease.snapshot().outcome, TweenOutcome::Killed as u8);
+        let records = drain();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].callback_id, observer);
+        assert_eq!(records[0].invoke, 4);
+        assert_eq!(world.resource::<TweenRuntime>().active_count(), 0);
     }
 }
 
 #[test]
-fn replacing_a_callback_works_when_the_reservation_table_is_full() {
-    let mut world = make_world(1);
-    let _guard = enter(&mut world);
-    let (_, id) = create(&mut world, 7);
-    assert_eq!(
-        acacia_tween_set_on_complete(id.index, id.generation, 7),
-        StatusCode::Ok
-    );
-    assert!(world.resource::<CompletionQueueFfi>().pending.is_empty());
-    assert_eq!(
-        acacia_tween_set_on_complete(id.index, id.generation, 8),
-        StatusCode::Ok
-    );
-    assert_eq!(world.resource::<CompletionTable>().live(), 1);
-    assert_eq!(
-        acacia_tween_complete(id.index, id.generation),
-        StatusCode::Ok
-    );
-    assert_eq!(world.resource::<CompletionTable>().live(), 0);
-}
-
-#[test]
-fn missing_targets_reclaim_callbacks_even_when_paused_or_delayed() {
-    for state in [TweenState::Active, TweenState::Paused, TweenState::Delayed] {
-        let mut world = make_world(1);
-        let _guard = enter(&mut world);
-        let (entity, id) = create(&mut world, 7);
-        {
-            let tween = world.resource_mut::<TweenPool>().get_mut(id).unwrap();
-            tween.state = state;
-            tween.delay = if state == TweenState::Delayed {
-                100.0
-            } else {
-                0.0
-            };
-        }
-        world.despawn(entity);
-        tween_system_tick(&mut world, 0.01);
-        assert_eq!(world.resource::<TweenPool>().live_count(), 0, "{state:?}");
-        assert_eq!(world.resource::<CompletionTable>().live(), 0, "{state:?}");
-    }
-}
-
-#[test]
-fn forced_completion_reports_a_destroyed_target_and_releases_its_callback() {
-    let mut world = make_world(1);
-    let _guard = enter(&mut world);
-    let (entity, id) = create(&mut world, 7);
-    world.despawn(entity);
-    assert_eq!(
-        acacia_tween_complete(id.index, id.generation),
-        StatusCode::EntityDead
-    );
-    assert_eq!(world.resource::<CompletionTable>().live(), 0);
-    assert_eq!(world.resource::<TweenPool>().live_count(), 0);
-}
-
-#[test]
-fn completion_event_does_not_require_a_callback() {
-    let mut world = make_world(1);
-    let _guard = enter(&mut world);
-    let (_, id) = create(&mut world, 0);
-    tween_system_tick(&mut world, 1.0);
-    world.swap_events();
-    let events = world.read_events::<TweenCompleted>().unwrap();
-    assert_eq!(events.len(), 1);
-    assert_eq!(events[0].tween_id, id);
-    assert_eq!(events[0].callback_id, 0);
-}
-
-#[test]
-fn replacement_and_kill_deliver_release_records_in_order() {
-    let mut world = make_world(1);
-    let _guard = enter(&mut world);
-    let (_, id) = create(&mut world, 7);
-    assert_eq!(
-        acacia_tween_set_on_complete(id.index, id.generation, 8),
-        StatusCode::Ok
-    );
-    assert_eq!(acacia_tween_kill(id.index, id.generation), StatusCode::Ok);
-    assert_eq!(
-        acacia_tween_kill(id.index, id.generation),
-        StatusCode::InvalidHandle
-    );
-    let mut count = 0;
-    assert_eq!(
-        unsafe { acacia_tween_drain_completions(core::ptr::null_mut(), 0, &mut count) },
-        StatusCode::Ok
-    );
-    assert_eq!(count, 2);
-    let mut records = [TweenCompletedFfi {
-        tween_id_index: 0,
-        tween_id_generation: 0,
-        entity: 0,
-        callback_id: 0,
-        invoke: 99,
-    }; 2];
-    assert_eq!(
-        unsafe { acacia_tween_drain_completions(records.as_mut_ptr(), 2, &mut count) },
-        StatusCode::Ok
-    );
-    assert_eq!(count, 2);
-    assert_eq!(
-        records.map(|record| (record.callback_id, record.invoke)),
-        [(7, 0), (8, 0)]
-    );
-    assert!(world.resource::<CompletionQueueFfi>().pending.is_empty());
-}
-
-#[test]
-fn removed_components_release_callbacks_in_all_states_and_on_complete() {
-    for state in [TweenState::Active, TweenState::Paused, TweenState::Delayed] {
-        for force_complete in [false, true] {
-            let mut world = make_world(1);
-            let _guard = enter(&mut world);
-            let (entity, id) = create(&mut world, 7);
-            let tween = world.resource_mut::<TweenPool>().get_mut(id).unwrap();
-            tween.state = state;
-            tween.delay = 100.0;
-            world.remove_component::<LocalTransform3D>(entity);
-            if force_complete {
-                assert_eq!(
-                    acacia_tween_complete(id.index, id.generation),
-                    StatusCode::ComponentNotFound
-                );
-            } else {
-                tween_system_tick(&mut world, 0.01);
+fn missing_targets_and_components_retire_active_paused_delayed_and_forced_playback() {
+    for remove_component in [false, true] {
+        for state in 0..3 {
+            for forced in [false, true] {
+                let mut world = make_world(1);
+                let entity = world.spawn();
+                world.add_component(entity, LocalTransform3D::identity());
+                let _guard = enter(&mut world);
+                let mut wire = position(entity);
+                if state == 2 {
+                    wire["nodes"][0]["settings"]["delay"] = 20.into();
+                }
+                let lease = Lease::play(&wire, 7).unwrap();
+                if state == 1 {
+                    assert_eq!(lease.control(0, 0.0), StatusCode::Ok);
+                }
+                if remove_component {
+                    world.remove_component::<LocalTransform3D>(entity);
+                } else {
+                    world.despawn(entity);
+                }
+                let status = if forced {
+                    lease.control(4, 0.0)
+                } else {
+                    acacia_tween_advance(0.0, 2, 0)
+                };
+                assert_eq!(status, StatusCode::Ok);
+                let expected = if remove_component {
+                    TweenOutcome::BindingInvalidated
+                } else {
+                    TweenOutcome::TargetDestroyed
+                };
+                assert_eq!(lease.snapshot().outcome, expected as u8);
+                let records = drain();
+                assert_eq!(records.len(), 1);
+                assert_eq!(records[0].callback_id, 7);
+                assert_eq!(world.resource::<TweenRuntime>().active_count(), 0);
             }
-            assert_eq!(world.resource::<CompletionTable>().live(), 0);
-            assert_eq!(world.resource::<TweenPool>().live_count(), 0);
-            assert_eq!(world.resource::<CompletionQueueFfi>().pending[0].invoke, 0);
         }
     }
 }
 
 #[test]
-fn kill_all_releases_every_matching_callback_once() {
+fn kill_all_covers_all_matching_properties_without_touching_other_entities() {
     let mut world = make_world(4);
+    let a = world.spawn();
+    let b = world.spawn();
+    world.add_component(a, LocalTransform3D::identity());
+    world.add_component(b, LocalTransform3D::identity());
     let _guard = enter(&mut world);
-    let (entity, _) = create(&mut world, 7);
-    let (other, _) = create(&mut world, 8);
+    let first = Lease::play(&position(a), 1).unwrap();
+    let mut scale = position(a);
+    scale["nodes"][0]["target"]["transform"] = 5.into();
+    let second = Lease::play(&scale, 2).unwrap();
+    let other = Lease::play(&position(b), 3).unwrap();
     assert_eq!(
-        acacia_tween_kill_all_for_entity(ffi_entity(entity)),
+        acacia_tween_kill_all_for_entity(ffi_entity(a)),
         StatusCode::Ok
     );
-    assert_eq!(
-        acacia_tween_kill_all_for_entity(ffi_entity(entity)),
-        StatusCode::Ok
-    );
-    assert_eq!(world.resource::<CompletionTable>().live(), 1);
-    assert_eq!(
-        acacia_tween_kill_all_for_entity(ffi_entity(other)),
-        StatusCode::Ok
-    );
-    assert_eq!(world.resource::<CompletionTable>().live(), 0);
-    assert_eq!(world.resource::<CompletionQueueFfi>().pending.len(), 2);
-    assert!(
-        world
-            .resource::<CompletionQueueFfi>()
-            .pending
-            .iter()
-            .all(|entry| entry.invoke == 0)
-    );
+    assert_eq!(first.snapshot().outcome, TweenOutcome::Killed as u8);
+    assert_eq!(second.snapshot().outcome, TweenOutcome::Killed as u8);
+    assert_eq!(other.snapshot().outcome, 255);
+    assert_eq!(drain().len(), 2);
 }

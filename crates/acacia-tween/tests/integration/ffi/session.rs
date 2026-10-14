@@ -1,54 +1,48 @@
 use super::*;
-use acacia_tween::ffi::acacia_tween_reset;
-use acacia_tween::{TweenOutcome, TweenTerminated};
+use acacia_tween::{
+    TweenOutcome,
+    ffi::{acacia_tween_init, acacia_tween_reset},
+};
 
 #[test]
-fn initialization_preserves_existing_playbacks_and_callbacks() {
+fn initialization_preserves_active_playback_and_pending_observers() {
     let mut world = make_world(4);
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::identity());
     let _guard = enter(&mut world);
-    let (_, id) = super::lifecycle::create(&mut world, 7);
-    assert_eq!(acacia_tween_init(128), StatusCode::Ok);
-    assert_eq!(world.resource::<TweenPool>().capacity(), 4);
-    assert_eq!(world.resource::<CompletionTable>().live(), 1);
-    assert!(world.resource::<TweenPool>().get(id).is_some());
-}
-
-#[test]
-fn reset_releases_active_and_pending_callbacks_and_preserves_generations() {
-    let mut world = make_world(4);
-    let _guard = enter(&mut world);
-    let (_, finished) = super::lifecycle::create(&mut world, 7);
-    let (_, active) = super::lifecycle::create(&mut world, 8);
-    assert_eq!(
-        acacia_tween_complete(finished.index, finished.generation),
-        StatusCode::Ok
-    );
-    assert_eq!(acacia_tween_reset(), StatusCode::Ok);
-    assert_eq!(world.resource::<TweenPool>().live_count(), 0);
-    assert_eq!(world.resource::<CompletionTable>().live(), 0);
-    let queue = world.resource::<CompletionQueueFfi>();
-    assert_eq!(queue.pending.len(), 2);
-    assert!(queue.pending.iter().all(|record| record.invoke == 0));
-    drop(queue);
-    world.swap_events();
-    assert!(
-        world
-            .read_events::<TweenTerminated>()
-            .unwrap()
-            .iter()
-            .any(|event| event.tween_id == active && event.outcome == TweenOutcome::SessionReset)
-    );
-    let (_, fresh) = super::lifecycle::create(&mut world, 9);
-    assert_ne!(fresh, active);
-    assert!(world.resource::<TweenPool>().get(active).is_none());
-    assert_eq!(acacia_tween_reset(), StatusCode::Ok);
-}
-
-#[test]
-fn smallest_pool_has_a_callback_slot_and_zero_capacity_is_rejected() {
-    let mut world = World::new();
-    let _guard = enter(&mut world);
+    let lease = Lease::play(&position(entity), 1).unwrap();
+    assert_eq!(acacia_tween_init(4), StatusCode::Ok);
+    assert_eq!(lease.snapshot().outcome, 255);
+    assert_eq!(world.resource::<TweenRuntime>().capacity(), 4);
+    assert_eq!(lease.control(4, 0.0), StatusCode::Ok);
+    assert_eq!(drain().len(), 1);
     assert_eq!(acacia_tween_init(0), StatusCode::InvalidArgument);
-    assert_eq!(acacia_tween_init(1), StatusCode::Ok);
-    assert_eq!(world.resource::<CompletionTable>().capacity(), 1);
+}
+
+#[test]
+fn reset_suppresses_pending_success_and_retains_stale_lease_results() {
+    let mut world = make_world(2);
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::identity());
+    let _guard = enter(&mut world);
+    let complete = Lease::play(&position(entity), 1).unwrap();
+    assert_eq!(complete.control(4, 0.0), StatusCode::Ok);
+    let active = Lease::play(&position(entity), 2).unwrap();
+    assert_eq!(acacia_tween_reset(), StatusCode::Ok);
+    assert_eq!(active.snapshot().outcome, TweenOutcome::SessionReset as u8);
+    assert_eq!(complete.snapshot().outcome, TweenOutcome::Completed as u8);
+    let records = drain();
+    assert_eq!(records.len(), 2);
+    assert_eq!(
+        records.iter().find(|r| r.callback_id == 1).unwrap().invoke,
+        3
+    );
+    assert_eq!(
+        records.iter().find(|r| r.callback_id == 2).unwrap().invoke,
+        4
+    );
+    let fresh = Lease::play(&position(entity), 3).unwrap();
+    assert_eq!(active.control(2, 0.0), StatusCode::Ok);
+    assert_eq!(fresh.snapshot().outcome, 255);
+    assert_ne!(fresh.snapshot().session, active.snapshot().session);
 }

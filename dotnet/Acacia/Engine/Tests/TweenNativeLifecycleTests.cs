@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 public sealed class TweenNativeLifecycleTests
 {
     private static bool Available => NativeFfiFixture.IsAvailable("tween",
-        "acacia_tween_init", "acacia_tween_create_position",
+        "acacia_tween_init", "acacia_tween_clip_play",
         "acacia_tween_drain_completions", "acacia_test_world_install");
 
     [Fact]

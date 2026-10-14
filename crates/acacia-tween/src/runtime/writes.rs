@@ -1,5 +1,5 @@
 use super::{TweenRuntime, playback::NodeContent};
-use crate::{TweenClock, TweenOutcome, TweenUpdatePhase, pool::TweenId, value::TweenValue};
+use crate::{TweenClock, TweenOutcome, TweenUpdatePhase, id::TweenId, value::TweenValue};
 use acacia_ecs::World;
 
 pub(super) struct WriteRecord {

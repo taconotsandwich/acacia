@@ -9,8 +9,8 @@ use crate::{
     clip::TweenClip,
     error::TweenError,
     handle::{PlaybackLease, TweenHandle},
+    id::TweenId,
     lifecycle::TweenOutcome,
-    pool::TweenId,
     settings::{TweenClock, TweenConflictPolicy, TweenUpdatePhase},
 };
 
@@ -54,6 +54,20 @@ pub struct TweenRuntime {
 
 impl Resource for TweenRuntime {}
 
+impl Drop for TweenRuntime {
+    fn drop(&mut self) {
+        for (_, playback) in self.playbacks.iter_mut() {
+            playback.lease.terminate(TweenOutcome::SessionReset);
+            playback.lease.abandon_observers();
+        }
+        for notification in self.callbacks.iter().chain(&self.endings) {
+            if let Notification::Termination { lease, .. } = notification {
+                lease.abandon_observers();
+            }
+        }
+    }
+}
+
 impl TweenRuntime {
     pub fn new(capacity: u32) -> Self {
         #[cfg(feature = "profiler")]
@@ -85,9 +99,7 @@ pub(crate) fn play(
     clip: &TweenClip,
     bindings: &TweenBindings,
 ) -> Result<TweenHandle, TweenError> {
-    if world.get_resource::<TweenRuntime>().is_none() {
-        world.insert_resource(TweenRuntime::new(4096));
-    }
+    crate::TweenPlugin::initialize(world, 4096)?;
     world
         .resource_scope::<TweenRuntime, _>(|world, runtime| {
             let duration = if clip.settings().cycles == 0 {

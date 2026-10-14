@@ -1,65 +1,8 @@
-use crate::completion::{CompletionQueueFfi, CompletionTable};
-use crate::lifecycle::release_or_invoke;
-use crate::pool::{TweenId, TweenPool};
+use super::TweenCompletedFfi;
+use crate::completion::CompletionQueueFfi;
 use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
-
-use super::TweenCompletedFfi;
-
-/// Register a completion callback by opaque id. The id is stored in the
-/// `CompletionTable` and surfaced on the [`CompletionQueueFfi`] when the tween
-/// finishes naturally or via [`acacia_tween_complete`].
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_tween_set_on_complete(
-    index: u32,
-    generation: u32,
-    callback_id: u64,
-) -> StatusCode {
-    if callback_id == 0 {
-        return StatusCode::InvalidArgument;
-    }
-    let result = with_world_mut(|world| {
-        let id = TweenId { index, generation };
-        let Some(pool) = world.get_resource::<TweenPool>() else {
-            return StatusCode::InternalError;
-        };
-        let Some(tween) = pool.get(id).copied() else {
-            return StatusCode::InvalidHandle;
-        };
-        drop(pool);
-        let Some(table) = world.get_resource_mut::<CompletionTable>() else {
-            return StatusCode::InternalError;
-        };
-        if tween.completion != u32::MAX {
-            let Some(previous) = table.replace(tween.completion, callback_id) else {
-                return StatusCode::InternalError;
-            };
-            if previous != callback_id {
-                release_or_invoke(world, id, tween.entity, previous, false);
-            }
-        } else {
-            let slot = table.reserve(callback_id);
-            if slot == u32::MAX {
-                return StatusCode::PoolFull;
-            }
-            if let Some(tween) = world
-                .get_resource_mut::<TweenPool>()
-                .and_then(|pool| pool.get_mut(id))
-            {
-                tween.completion = slot;
-            } else {
-                if let Some(table) = world.get_resource_mut::<CompletionTable>() {
-                    table.take(slot);
-                }
-                return StatusCode::InvalidHandle;
-            }
-        }
-        StatusCode::Ok
-    });
-    result.unwrap_or(StatusCode::InternalError)
-}
 
 /// Drain up to `buffer_capacity` completion entries into `out_buffer`. The
 /// number actually written is stored at `out_count`. A null `out_count` is

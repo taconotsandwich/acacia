@@ -1,6 +1,6 @@
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::world::World;
-use acacia_tween::{TweenPool, tween_system_tick};
+use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
@@ -10,10 +10,16 @@ fn empty_ticks_preserve_resource_allocations() {
     #[cfg(feature = "profiler")]
     acacia_profiler::scope::reserve(4, 300);
     let mut world = World::new();
-    world.insert_resource(TweenPool::new(4096));
+    TweenPlugin::initialize(&mut world, 4096).unwrap();
     let (_, allocations) = allocations_during(|| {
         for _ in 0..100 {
-            tween_system_tick(&mut world, 0.016);
+            runtime::advance(
+                &mut world,
+                0.016,
+                TweenClock::Scaled,
+                TweenUpdatePhase::Update,
+            )
+            .unwrap();
         }
     });
     assert_eq!(allocations, 0, "empty updates must not re-box resources");

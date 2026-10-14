@@ -2496,24 +2496,6 @@ internal struct FfiTweenCompleted
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiTweenDebugInfo
-{
-    public uint Index;
-    public uint Generation;
-    public ulong Entity;
-    public byte Property;
-    public byte EaseKind;
-    public byte LoopMode;
-    public byte State;
-    public float Elapsed;
-    public float Duration;
-    public float Delay;
-    public float Progress;
-}
-
-#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenSnapshot
 {

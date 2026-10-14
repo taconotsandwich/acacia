@@ -7,8 +7,8 @@ use crate::{
     bindings::ResolvedCallback,
     completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry},
     handle::PlaybackLease,
+    id::TweenId,
     lifecycle::{TweenOutcome, TweenTerminated},
-    pool::TweenId,
 };
 
 use super::{TweenRuntime, playback::NodeContent};
