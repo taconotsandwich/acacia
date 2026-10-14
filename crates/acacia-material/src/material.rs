@@ -16,7 +16,7 @@ use crate::lighting_group::LightingLayouts;
 mod store;
 mod textures;
 
-pub use store::MaterialStore;
+pub use store::{MaterialIdentity, MaterialStore};
 pub use textures::{
     AssetTextureSource, BaseTextureSource, LitTextureBindings, LitTextureSources,
     MaterialTextureBindings, MaterialTextureSources, PbrTextureBindings, PbrTextureSources,

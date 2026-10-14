@@ -19,7 +19,8 @@ pub use gpu::{
 };
 use overrides::AuthoredMaterialOverrideValue;
 pub use overrides::{
-    AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind,
+    AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet,
+    AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind,
 };
 
 #[derive(Clone)]
@@ -34,7 +35,39 @@ pub struct AuthoredMaterialAsset {
     applied_override_revision: Option<u64>,
 }
 
+/// Retains the source identity of one authored material across hot reloads.
+#[derive(Clone)]
+pub struct AuthoredMaterialIdentity {
+    instance: Arc<MaterialInstance>,
+    shader: Arc<MaterialShader>,
+    shader_asset: Arc<Shader>,
+}
+
+impl std::fmt::Debug for AuthoredMaterialIdentity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthoredMaterialIdentity")
+            .finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for AuthoredMaterialIdentity {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.instance, &other.instance)
+            && Arc::ptr_eq(&self.shader, &other.shader)
+            && Arc::ptr_eq(&self.shader_asset, &other.shader_asset)
+    }
+}
+impl Eq for AuthoredMaterialIdentity {}
+
 impl AuthoredMaterialAsset {
+    pub fn identity(&self) -> AuthoredMaterialIdentity {
+        AuthoredMaterialIdentity {
+            instance: self.instance.clone(),
+            shader: self.shader.clone(),
+            shader_asset: self.shader_asset.clone(),
+        }
+    }
+
     pub fn new(
         instance: Arc<MaterialInstance>,
         shader: Arc<MaterialShader>,
@@ -140,12 +173,9 @@ impl AuthoredMaterialAsset {
         }
 
         self.uniform_words.clone_from(&self.instance.uniform_words);
-        self.texture_refs = self
-            .instance
-            .textures
-            .iter()
-            .map(|texture| texture.texture)
-            .collect();
+        self.texture_refs.clear();
+        self.texture_refs
+            .extend(self.instance.textures.iter().map(|texture| texture.texture));
         let result = self.apply_override_values(overrides);
         self.applied_override_revision = requested_revision;
         self.runtime_revision = self.runtime_revision.wrapping_add(1).max(1);
@@ -168,17 +198,17 @@ impl AuthoredMaterialAsset {
             self.validate_override_value(key, value)?;
         }
         for (key, value) in overrides.values() {
-            let property = self.property(key)?.clone();
+            let property = self.property(key)?;
             match value {
                 AuthoredMaterialOverrideValue::Uniform { words, .. } => {
-                    let (offset, count) = uniform_layout(&property)
+                    let (offset, count) = uniform_layout(property)
                         .ok_or_else(|| "texture property has no uniform payload".to_string())?;
                     self.uniform_words
                         .get_mut(offset..offset + count)
                         .ok_or_else(|| {
                             "material uniform payload is shorter than its shader layout".to_string()
                         })?
-                        .copy_from_slice(words);
+                        .copy_from_slice(&words[..count]);
                 }
                 AuthoredMaterialOverrideValue::Texture2d(texture) => {
                     let index = self.texture_index(property.name())?;
@@ -207,7 +237,7 @@ impl AuthoredMaterialAsset {
                     ));
                 }
                 let expected = kind.uniform_word_count().unwrap_or(0);
-                if words.len() != expected {
+                if expected > words.len() {
                     return Err(format!(
                         "material property '{}' requires {expected} uniform words, got {}",
                         property.name(),
