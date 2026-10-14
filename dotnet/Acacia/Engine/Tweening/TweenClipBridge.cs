@@ -93,6 +93,11 @@ internal static class TweenClipBridge
                 writer.WriteNumber("component", field.ComponentType);
                 writer.WriteNumber("offset", field.ByteOffset);
             }
+            if (target.FieldPath is { } fieldPath)
+            {
+                writer.WriteNumber("component", target.Component);
+                writer.WriteString("field", fieldPath);
+            }
         }
         writer.WriteEndObject();
     }

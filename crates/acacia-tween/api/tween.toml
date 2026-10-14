@@ -6,6 +6,28 @@ generate_ffi = true
 public = true
 variants = ["Scalar", "Vector2", "Vector3", "Vector4", "Quaternion"]
 
+[[functions]]
+name = "acacia_tween_binding_register"
+returns = "StatusCode"
+params = [
+    { name = "component", type = "u32" },
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "value_kind", type = "u8" },
+    { name = "offset", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_tween_binding_resolve"
+returns = "StatusCode"
+params = [
+    { name = "component", type = "u32" },
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "value_kind", type = "u8" },
+    { name = "output", type = "*mut u32" },
+]
+
 [[types]]
 name = "TweenCompletedFfi"
 kind = "struct"

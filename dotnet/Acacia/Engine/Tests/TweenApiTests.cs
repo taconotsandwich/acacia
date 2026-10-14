@@ -205,7 +205,7 @@ public class TweenApiTests : IDisposable
         Assert.Throws<ArgumentException>(
             () => Tween.Float(default, default, 1f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Tween.Color(default, new TweenBinding(1, 0), new Vector4(float.PositiveInfinity), 1f));
+            () => Tween.Color(default, default(TweenBinding<Vector4>), new Vector4(float.PositiveInfinity), 1f));
     }
 
     [Fact]

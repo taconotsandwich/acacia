@@ -35,6 +35,21 @@ internal static class Ecs
         return 0;
     }
 
+    internal static Type? GetComponentType(uint typeId)
+    {
+        foreach (var entry in TypeIdByType)
+            if (entry.Value.ToUInt64() == typeId) return entry.Key;
+        return null;
+    }
+
+    internal static bool TryGetComponentTypeId(Type type, out uint typeId)
+    {
+        if (TypeIdByType.TryGetValue(type, out var value) && value.ToUInt64() <= uint.MaxValue)
+        { typeId = (uint)value.ToUInt64(); return true; }
+        typeId = default;
+        return false;
+    }
+
     internal static void ResetForPlayExit()
     {
         foreach (Type type in TypeIdByType.Keys)

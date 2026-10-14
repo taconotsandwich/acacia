@@ -9,6 +9,10 @@ use hashbrown::HashMap;
 /// table on the hot path.
 #[derive(Default)]
 pub struct TweenRegistry {
+    pub(crate) fields: HashMap<
+        (ComponentTypeId, std::sync::Arc<str>),
+        std::sync::Arc<crate::typed_binding::RegisteredField>,
+    >,
     float_bindings: HashMap<(ComponentTypeId, u32), &'static str>,
     color_bindings: HashMap<(ComponentTypeId, u32), &'static str>,
 }

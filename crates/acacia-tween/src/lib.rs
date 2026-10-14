@@ -20,6 +20,7 @@ pub mod target;
 mod time;
 pub mod tween;
 pub mod tween_ease;
+pub mod typed_binding;
 pub mod value;
 
 pub use bindings::TweenBindings;
@@ -40,6 +41,7 @@ pub use settings::{
 pub use target::{TweenAxis, TweenTarget, TweenType, TweenVector};
 pub use tween::Tween;
 pub use tween_ease::TweenEase;
+pub use typed_binding::TweenBinding;
 pub use value::TweenValue;
 pub use value::TweenValueKind;
 

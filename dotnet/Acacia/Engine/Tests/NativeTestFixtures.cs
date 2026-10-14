@@ -49,6 +49,10 @@ internal static partial class NativeTestFixtures
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial ulong acacia_test_world_install();
 
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_test_world_register_component(uint size, uint alignment);
+
     /// <summary>
     /// Clear the script world pointer pinned by
     /// <see cref="acacia_test_world_install"/> and free the underlying world.

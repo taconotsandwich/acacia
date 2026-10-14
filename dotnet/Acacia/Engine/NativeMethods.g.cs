@@ -37852,6 +37852,52 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_binding_register")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_binding_register_native(uint component, IntPtr bytes, uint length, byte value_kind, uint offset);
+
+    internal static StatusCode acacia_tween_binding_register(uint component, IntPtr bytes, uint length, byte value_kind, uint offset)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_binding_register_native(component, bytes, length, value_kind, offset);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_binding_register_native(component, bytes, length, value_kind, offset);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_binding_register", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_binding_resolve")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_binding_resolve_native(uint component, IntPtr bytes, uint length, byte value_kind, IntPtr output);
+
+    internal static StatusCode acacia_tween_binding_resolve(uint component, IntPtr bytes, uint length, byte value_kind, IntPtr output)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_binding_resolve_native(component, bytes, length, value_kind, output);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_binding_resolve_native(component, bytes, length, value_kind, output);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_binding_resolve", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     /// <summary>Ensure the native timeline, binding registry, and FFI queue are initialized. Idempotent.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_init")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

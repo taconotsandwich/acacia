@@ -21,6 +21,7 @@ mod sealed {
 pub trait TweenType: sealed::Sealed + Copy + Send + Sync + 'static {
     const KIND: TweenValueKind;
     fn into_value(self) -> TweenValue;
+    fn from_value(value: TweenValue) -> Option<Self>;
 }
 
 macro_rules! tween_type {
@@ -29,6 +30,13 @@ macro_rules! tween_type {
             const KIND: TweenValueKind = TweenValueKind::$kind;
             fn into_value(self) -> TweenValue {
                 TweenValue::$value(self)
+            }
+            fn from_value(value: TweenValue) -> Option<Self> {
+                if let TweenValue::$value(value) = value {
+                    Some(value)
+                } else {
+                    None
+                }
             }
         }
     };
@@ -83,6 +91,11 @@ pub(crate) enum TargetBinding {
         component: ComponentTypeId,
         byte_offset: u32,
     },
+    Component {
+        entity: Entity,
+        component: ComponentTypeId,
+        field_path: Arc<str>,
+    },
     Named(Arc<str>),
     Channels {
         source: Arc<TargetBinding>,
@@ -110,6 +123,20 @@ pub struct TweenTarget<T: TweenType> {
 }
 
 impl<T: TweenType> TweenTarget<T> {
+    pub fn component(entity: Entity, binding: crate::TweenBinding<T>) -> Result<Self, TweenError> {
+        if entity.generation() == 0 {
+            return Err(TweenError::MissingBinding);
+        }
+        Ok(Self {
+            binding: TargetBinding::Component {
+                entity,
+                component: binding.component_type(),
+                field_path: binding.field_path().into(),
+            },
+            marker: PhantomData,
+        })
+    }
+
     pub fn named(name: impl Into<Arc<str>>) -> Result<Self, TweenError> {
         let name = name.into();
         if name.trim().is_empty() {
@@ -126,7 +153,7 @@ impl<T: TweenType> TweenTarget<T> {
         component: ComponentTypeId,
         byte_offset: u32,
     ) -> Result<Self, TweenError> {
-        if entity.generation() == 0 || component.0 == 0 {
+        if entity.generation() == 0 {
             return Err(TweenError::MissingBinding);
         }
         Ok(Self {

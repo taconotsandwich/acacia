@@ -62,6 +62,7 @@ fn retain_navigation_test_exports() {
     retain!(acacia_navigation_core::ffi::acacia_tiled_nav_bake_test_grid_tile);
     retain!(acacia_navigation_core::ffi::acacia_tiled_nav_free_test_bytes);
     retain!(acacia_navigation_core::ffi::acacia_test_world_install);
+    retain!(acacia_navigation_core::ffi::acacia_test_world_register_component);
     retain!(acacia_navigation_core::ffi::acacia_test_world_uninstall);
 }
 

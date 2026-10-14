@@ -3227,6 +3227,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_advance();
         #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_binding_register();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_binding_resolve();
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_clip_play();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_curve_create();
@@ -6624,6 +6628,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tween_active_count as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_advance as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_binding_register as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_binding_resolve as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_clip_play as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

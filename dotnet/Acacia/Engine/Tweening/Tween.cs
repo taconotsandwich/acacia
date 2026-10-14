@@ -28,15 +28,14 @@ public static class Tween
         TweenGuards.RequireFloat(to, nameof(to)); RequireCreation(entity, duration);
         return To(TweenTargets.UniformScale3D(entity), to, duration, settings);
     }
-    public static TweenHandle Float(EntityRef entity, TweenBinding binding, float to, double duration, TweenSettings? settings = null)
+    public static TweenHandle Float(EntityRef entity, TweenBinding<float> binding, float to, double duration, TweenSettings? settings = null)
+        => To(TweenTargets.Component(entity, binding), to, duration, settings);
+    public static TweenHandle Color(EntityRef entity, TweenBinding<Mathematics.Color> binding, Mathematics.Color to, double duration, TweenSettings? settings = null)
+        => To(TweenTargets.Component(entity, binding), to, duration, settings);
+    public static TweenHandle Color(EntityRef entity, TweenBinding<Vector4> binding, Vector4 to, double duration, TweenSettings? settings = null)
     {
-        binding.Validate(nameof(binding)); TweenGuards.RequireFloat(to, nameof(to)); RequireCreation(entity, duration);
-        return To(TweenTarget<float>.Field(entity, binding), to, duration, settings);
-    }
-    public static TweenHandle Color(EntityRef entity, TweenBinding binding, Vector4 to, double duration, TweenSettings? settings = null)
-    {
-        binding.Validate(nameof(binding)); TweenGuards.RequireVector4(to, nameof(to)); RequireCreation(entity, duration);
-        return To(TweenTarget<Vector4>.Field(entity, binding), to, duration, settings);
+        TweenGuards.RequireVector4(to, nameof(to));
+        return To(TweenTargets.Component(entity, binding), to, duration, settings);
     }
     public static void KillAll(EntityRef entity)
     {

@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec3, Vec4};
 
 use crate::{TweenClip, TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, runtime};
 
@@ -8,6 +8,38 @@ use crate::{TweenClip, TweenError, TweenHandle, TweenSettings, TweenTarget, Twee
 pub struct Tween;
 
 impl Tween {
+    pub fn float(
+        world: &mut World,
+        entity: Entity,
+        binding: crate::TweenBinding<f32>,
+        to: f32,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        Self::to(
+            world,
+            TweenTarget::component(entity, binding)?,
+            to,
+            duration,
+            settings,
+        )
+    }
+    pub fn color(
+        world: &mut World,
+        entity: Entity,
+        binding: crate::TweenBinding<Vec4>,
+        to: Vec4,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        Self::to(
+            world,
+            TweenTarget::component(entity, binding)?,
+            to,
+            duration,
+            settings,
+        )
+    }
     pub fn to<T: TweenType>(
         world: &mut World,
         target: TweenTarget<T>,

@@ -1040,6 +1040,7 @@ files = [
   "Tweening/LoopMode.cs",
   "Tweening/Tween.cs",
   "Tweening/TweenBinding.cs",
+  "Tweening/TweenBinding.Typed.cs",
   "Tweening/TweenCallbackRegistry.cs",
   "Tweening/TweenClip.cs",
     "Tweening/TweenBindings.cs",

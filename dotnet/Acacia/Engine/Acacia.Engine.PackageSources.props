@@ -903,6 +903,7 @@
     <Compile Include="Tweening/LoopMode.cs" />
     <Compile Include="Tweening/Tween.cs" />
     <Compile Include="Tweening/TweenBinding.cs" />
+    <Compile Include="Tweening/TweenBinding.Typed.cs" />
     <Compile Include="Tweening/TweenCallbackRegistry.cs" />
     <Compile Include="Tweening/TweenClip.cs" />
     <Compile Include="Tweening/TweenBindings.cs" />

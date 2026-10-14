@@ -41,6 +41,7 @@ struct WireTarget {
     transform: Option<u8>,
     component: Option<u32>,
     offset: Option<u32>,
+    field: Option<String>,
     source: Option<Box<WireTarget>>,
     source_kind: Option<u8>,
     mask: Option<u8>,
@@ -110,6 +111,7 @@ impl WireTarget {
                 || self.transform.is_some()
                 || self.component.is_some()
                 || self.offset.is_some()
+                || self.field.is_some()
             {
                 return Err(TweenError::InvalidValue);
             }
@@ -136,7 +138,7 @@ impl WireTarget {
             return Err(TweenError::MissingBinding);
         }
         if let Some(transform) = self.transform {
-            if self.component.is_some() || self.offset.is_some() {
+            if self.component.is_some() || self.offset.is_some() || self.field.is_some() {
                 return Err(TweenError::InvalidValue);
             }
             let property = match transform {
@@ -156,10 +158,17 @@ impl WireTarget {
             };
             Ok(TargetBinding::Transform { entity, property })
         } else {
-            let component = self
-                .component
-                .filter(|c| *c != 0)
-                .ok_or(TweenError::MissingBinding)?;
+            let component = self.component.ok_or(TweenError::MissingBinding)?;
+            if let Some(field) = &self.field {
+                if self.offset.is_some() || field.trim().is_empty() || field.len() > 4096 {
+                    return Err(TweenError::MissingBinding);
+                }
+                return Ok(TargetBinding::Component {
+                    entity,
+                    component: ComponentTypeId(component as usize),
+                    field_path: field.as_str().into(),
+                });
+            }
             Ok(TargetBinding::Field {
                 entity,
                 component: ComponentTypeId(component as usize),

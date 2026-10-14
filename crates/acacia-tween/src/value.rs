@@ -10,6 +10,17 @@ pub enum TweenValueKind {
     Quaternion,
 }
 
+impl TweenValueKind {
+    pub(crate) fn byte_count(self) -> usize {
+        match self {
+            Self::Scalar => 4,
+            Self::Vector2 => 8,
+            Self::Vector3 => 12,
+            Self::Vector4 | Self::Quaternion => 16,
+        }
+    }
+}
+
 /// A typed interpolation value shared by runtime targets and clip definitions.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TweenValue {

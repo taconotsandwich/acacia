@@ -18,12 +18,17 @@ pub(crate) struct ResolvedTarget {
     pub binding: TargetBinding,
     pub kind: TweenValueKind,
     source: Option<Box<ResolvedTarget>>,
+    field: Option<std::sync::Arc<crate::typed_binding::RegisteredField>>,
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub ancestors: std::sync::Mutex<Vec<Entity>>,
 }
 
 impl ResolvedTarget {
-    pub fn new(binding: TargetBinding, kind: TweenValueKind) -> Result<Self, crate::TweenError> {
+    pub fn new(
+        world: &World,
+        binding: TargetBinding,
+        kind: TweenValueKind,
+    ) -> Result<Self, crate::TweenError> {
         let source = if let TargetBinding::Channels {
             source,
             source_kind,
@@ -44,7 +49,23 @@ impl ResolvedTarget {
             {
                 return Err(crate::TweenError::TypeMismatch);
             }
-            Some(Box::new(Self::new((**source).clone(), *source_kind)?))
+            Some(Box::new(Self::new(
+                world,
+                (**source).clone(),
+                *source_kind,
+            )?))
+        } else {
+            None
+        };
+        let field = if let TargetBinding::Component {
+            component,
+            field_path,
+            ..
+        } = &binding
+        {
+            Some(crate::typed_binding::resolve(
+                world, *component, field_path, kind,
+            )?)
         } else {
             None
         };
@@ -52,6 +73,7 @@ impl ResolvedTarget {
             binding,
             kind,
             source,
+            field,
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             ancestors: std::sync::Mutex::new(Vec::new()),
         })
@@ -77,9 +99,9 @@ impl ResolvedTarget {
 
     pub fn entity(&self) -> Entity {
         match &self.binding {
-            TargetBinding::Transform { entity, .. } | TargetBinding::Field { entity, .. } => {
-                *entity
-            }
+            TargetBinding::Transform { entity, .. }
+            | TargetBinding::Field { entity, .. }
+            | TargetBinding::Component { entity, .. } => *entity,
             TargetBinding::Named(_) => Entity::PLACEHOLDER,
             TargetBinding::Channels { .. } => self
                 .source
@@ -100,6 +122,7 @@ impl ResolvedTarget {
 
     fn read_value(&self, world: &World) -> Option<TweenValue> {
         match &self.binding {
+            TargetBinding::Component { entity, .. } => self.field.as_ref()?.read(world, *entity),
             TargetBinding::Channels { mask, .. } => Some(TweenValue::F32(
                 self.source.as_ref()?.read(world).ok()?.components()
                     [mask.trailing_zeros() as usize],
@@ -171,6 +194,9 @@ impl ResolvedTarget {
 
     fn write_value(&self, world: &mut World, value: TweenValue) -> Option<()> {
         match &self.binding {
+            TargetBinding::Component { entity, .. } => {
+                return self.field.as_ref()?.write(world, *entity, value);
+            }
             TargetBinding::Channels { mask, .. } => {
                 let TweenValue::F32(value) = value else {
                     return None;
@@ -253,12 +279,7 @@ impl ResolvedTarget {
     }
 
     fn byte_count(&self) -> usize {
-        match self.kind {
-            TweenValueKind::Scalar => 4,
-            TweenValueKind::Vector2 => 8,
-            TweenValueKind::Vector3 => 12,
-            TweenValueKind::Vector4 | TweenValueKind::Quaternion => 16,
-        }
+        self.kind.byte_count()
     }
 
     pub fn overlaps(&self, other: &Self) -> bool {
@@ -292,6 +313,11 @@ impl ResolvedTarget {
 
     fn physical_range(&self) -> Option<(ComponentTypeId, u64, u64)> {
         match &self.binding {
+            TargetBinding::Component { component, .. } => Some((
+                *component,
+                self.field.as_ref()?.byte_offset.into(),
+                self.byte_count() as u64,
+            )),
             TargetBinding::Channels { mask, .. } => {
                 let source = self.source.as_ref()?;
                 let (component, start, length) = source.physical_range()?;

@@ -459,7 +459,7 @@ fn compile_node(
             to,
             ..
         } => {
-            let target = ResolvedTarget::new(bindings.target(target, *kind)?, *kind)?;
+            let target = ResolvedTarget::new(world, bindings.target(target, *kind)?, *kind)?;
             let baseline = target.read(world).map_err(|_| TweenError::MissingBinding)?;
             if baseline.kind() != *kind {
                 return Err(TweenError::TypeMismatch);
