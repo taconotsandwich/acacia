@@ -1,0 +1,157 @@
+use super::*;
+use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
+use acacia_ui_api::{UiLengthPercentage, UiPropertyId, UiPropertyValue, UiPropertyValueData};
+
+#[global_allocator]
+static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
+
+fn pixels(value: f32) -> UiPropertyValue {
+    UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
+        UiLengthPercentage::px(value),
+    ))
+}
+
+#[test]
+fn reservations_are_inert_and_bound_to_one_live_element() {
+    let document = Arc::new(crate::tests::document(MARKUP));
+    let mut state = MountedUiInstance::new(document.clone(), None);
+    let panel = state.element_handle("panel").unwrap();
+    let index = state.resolve(panel).unwrap();
+    for node in &mut state.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+    let property = longhand("opacity");
+    let first = state.reserve_style(panel, property).unwrap();
+    let second = state.reserve_style(panel, property).unwrap();
+    assert!(state.view().presentation(index).is_empty());
+    assert!(state.nodes.iter().all(|n| n.dirty.is_empty()));
+    assert!(state.style_reservation_is_current(panel, property, &first));
+    assert!(state.style_reservation_is_current(panel, property, &second));
+    let other = MountedUiInstance::new(document, None);
+    assert!(!other.style_reservation_is_current(panel, property, &first));
+    let stale = UiElementId::new(panel.slot, panel.generation + 1);
+    assert!(matches!(
+        state.reserve_style(stale, property),
+        Err(UiHandleRefusal::Stale)
+    ));
+    assert!(matches!(
+        state.reserve_style(panel, UiPropertyId::new(u32::MAX)),
+        Err(UiHandleRefusal::NotALonghand)
+    ));
+}
+
+#[test]
+fn prepared_style_writes_clear_and_descendant_damage_allocate_nothing() {
+    let document = Arc::new(crate::tests::document(MARKUP));
+    let mut state = MountedUiInstance::new(document, None);
+    let panel = state.element_handle("panel").unwrap();
+    let index = state.resolve(panel).unwrap();
+    let label = state
+        .resolve(state.element_handle("label").unwrap())
+        .unwrap();
+    let opacity = longhand("opacity");
+    let width = longhand("width");
+    let _opacity_lease = state.reserve_style(panel, opacity).unwrap();
+    let _width_lease = state.reserve_style(panel, width).unwrap();
+    // A writer outside the animation arrives after admission. Its new property
+    // must not consume the capacity held for either future animation child.
+    state
+        .write_style_at(index, longhand("height"), &pixels(20.), &[])
+        .unwrap();
+    for node in &mut state.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+    let original = state.capture_style(panel, opacity).unwrap();
+    let (_, allocations) = allocations_during(|| {
+        for i in 0..128 {
+            state
+                .write_style_now(panel, opacity, &number_value(f64::from(i) / 128.))
+                .unwrap();
+            state
+                .write_style_now(panel, width, &pixels(i as f32))
+                .unwrap();
+            if i == 64 {
+                state.clear_style_at(index, opacity).unwrap();
+                state.restore_style(panel, &original).unwrap();
+            }
+        }
+    });
+    assert_eq!(allocations, 0);
+    assert_eq!(state.style(index).opacity, 127. / 128.);
+    assert_eq!(
+        state.style(index).width,
+        acacia_ui_style::LengthPercentageAuto::Px(127.)
+    );
+    assert!(
+        state.nodes[label as usize]
+            .dirty
+            .contains(DirtyFlags::STYLE_DIRTY)
+    );
+    assert_eq!(state.view().presentation(index).len(), 3);
+    assert!(state.view().presentation(index).iter().any(|d| matches!(
+        d.parsed(),
+        Some(acacia_ui_style::CssProperty::Width(
+            acacia_ui_style::LengthPercentageAuto::Px(127.)
+        ))
+    )));
+}
+
+#[test]
+fn restoration_preserves_override_presence_keywords_and_unrelated_values() {
+    use acacia_ui_style::{CssProperty, LengthPercentageAuto};
+    for overridden in [false, true] {
+        let mut state = MountedUiInstance::new(Arc::new(crate::tests::document(MARKUP)), None);
+        let panel = state.element_handle("panel").unwrap();
+        let index = state.resolve(panel).unwrap();
+        let width = longhand("width");
+        let _lease = state.reserve_style(panel, width).unwrap();
+        if overridden {
+            state.write_style_now(panel, width, &pixels(12.)).unwrap();
+        }
+        let before = state.capture_style(panel, width).unwrap();
+        state.write_style_now(panel, width, &pixels(20.)).unwrap();
+        state
+            .write_style_now(panel, longhand("opacity"), &number_value(0.5))
+            .unwrap();
+        state.restore_style(panel, &before).unwrap();
+        assert_eq!(
+            state.style(index).width,
+            if overridden {
+                LengthPercentageAuto::Px(12.)
+            } else {
+                LengthPercentageAuto::Auto
+            }
+        );
+        assert_eq!(state.style(index).opacity, 0.5);
+        let after = state.capture_style(panel, width).unwrap();
+        assert_eq!(after.presentation().is_some(), overridden);
+        assert_eq!(after.computed(), before.computed());
+        if !overridden {
+            assert_eq!(
+                after.computed(),
+                &CssProperty::Width(LengthPercentageAuto::Auto)
+            );
+        }
+    }
+}
+
+#[test]
+fn released_reservations_are_pruned_and_a_later_lease_is_distinct() {
+    let mut state = MountedUiInstance::new(Arc::new(crate::tests::document(MARKUP)), None);
+    let panel = state.element_handle("panel").unwrap();
+    let index = state.resolve(panel).unwrap();
+    let property = longhand("opacity");
+    let lease = state.reserve_style(panel, property).unwrap();
+    let old = state.nodes[index as usize].presentation_reservations[0]
+        .1
+        .clone();
+    drop(lease);
+    assert_eq!(old.strong_count(), 0);
+    let next = state.reserve_style(panel, property).unwrap();
+    assert_eq!(
+        state.nodes[index as usize].presentation_reservations.len(),
+        1
+    );
+    assert!(!old.ptr_eq(&state.nodes[index as usize].presentation_reservations[0].1));
+    assert!(state.style_reservation_is_current(panel, property, &next));
+}

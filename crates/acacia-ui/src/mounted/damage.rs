@@ -14,7 +14,7 @@ impl MountedUiInstance {
             self.inline_layout.invalidate_inputs(index);
             self.placements.invalidate(index);
         }
-        let (dom, nodes) = self.split_mut();
+        let (dom, nodes) = (&self.dom, &mut self.nodes);
         nodes[index as usize].mark(flags);
         if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
             let mut current = dom.nodes[index as usize].parent;
@@ -30,7 +30,9 @@ impl MountedUiInstance {
             }
         }
         if flags.intersects(DirtyFlags::STYLE_DIRTY) {
-            let mut stack = dom.nodes[index as usize].children.clone();
+            let stack = &mut self.style_dirty_stack;
+            stack.clear();
+            stack.extend_from_slice(&dom.nodes[index as usize].children);
             while let Some(child_idx) = stack.pop() {
                 stack.extend_from_slice(&dom.nodes[child_idx as usize].children);
                 nodes[child_idx as usize].mark(DirtyFlags::STYLE_DIRTY);

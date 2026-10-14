@@ -56,7 +56,8 @@ pub use extension::{
 };
 pub use mounted::{
     MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiCollectionChange,
-    UiCollectionRecord, UiDocumentStore, UiHandleRefusal, UiSelectionKey,
+    UiCollectionRecord, UiDocumentStore, UiHandleRefusal, UiSelectionKey, UiStyleReservation,
+    UiStyleSnapshot,
 };
 pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use plugin::UiPlugin;

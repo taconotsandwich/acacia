@@ -29,6 +29,8 @@ pub(crate) mod project;
 mod recycle;
 mod select;
 mod selection;
+mod style_storage;
+pub use style_storage::{UiStyleReservation, UiStyleSnapshot};
 mod table;
 pub(crate) mod tree;
 mod values;
@@ -160,6 +162,7 @@ pub struct MountedUiInstance {
     pub(crate) compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
     /// Mounted state per node, in node order.
     pub nodes: Vec<MountedNode>,
+    pub(crate) style_dirty_stack: Vec<u32>,
     /// What each collection the document projects currently holds, and where
     /// each record's copy of the template stands.
     pub(crate) collections: collection::UiCollections,
@@ -338,6 +341,7 @@ impl MountedUiInstance {
         let (slot_base, slot_capacity) = identity::allocate(node_count);
         let mut instance = Self {
             nodes: vec![MountedNode::new(); node_count],
+            style_dirty_stack: Vec::with_capacity(node_count),
             bindings: vec![None; seed.binding_slots.len()],
             collections: collection::UiCollections::of(&seed.collection_views),
             authored_children: seed

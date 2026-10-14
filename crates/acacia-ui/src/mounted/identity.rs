@@ -162,6 +162,8 @@ impl MountedUiInstance {
     /// next range is taken at least as large as every range before it, so a
     /// mount holds few ranges however its growth interleaves with others'.
     pub(crate) fn reserve_slots(&mut self, node_count: usize) {
+        self.style_dirty_stack
+            .reserve(node_count.saturating_sub(self.style_dirty_stack.len()));
         let covered = self
             .slot_extra
             .last()
