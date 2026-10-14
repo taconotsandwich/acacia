@@ -8,6 +8,7 @@ publish = false
 default = []
 authoring = [
     "runtime",
+    "acacia-acl/authoring",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-loader/authoring",
@@ -37,6 +38,7 @@ runtime-render = [
 physics = ["dep:acacia-physics3d"]
 
 [dependencies]
+acacia-acl = { path = "../acacia-acl" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-core = { path = "../acacia-core" }
@@ -59,6 +61,7 @@ uuid = { workspace = true }
 xxhash-rust = { workspace = true }
 
 [dev-dependencies]
+acacia-acl = { path = "../acacia-acl", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

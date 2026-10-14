@@ -288,7 +288,7 @@ impl AnimationClip3D {
     pub fn new(skeleton_id: AssetId, duration: f32, sample_rate: f32) -> Self {
         Self {
             magic: 0x414e_434c,
-            version: 1,
+            version: 2,
             skeleton_id,
             duration,
             sample_rate,
@@ -351,7 +351,7 @@ impl AnimationClip3D {
     }
 
     pub(crate) fn validate_tracks(&self) -> Result<(), ClipStreamError> {
-        if self.magic != 0x414e_434c || self.version != 1 {
+        if self.magic != 0x414e_434c || self.version != 2 {
             return Err(ClipStreamError::Invalid(
                 "unsupported animation clip header".into(),
             ));

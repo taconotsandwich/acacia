@@ -3,10 +3,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::math::slerp_shortest;
 
-mod quantization;
+mod compression;
 mod storage;
 mod value;
-pub use quantization::CurveCompressionError;
+pub use compression::CurveCompressionError;
 use storage::CurveKeys;
 pub use value::CurveValue;
 
@@ -91,7 +91,7 @@ impl<T: Serialize> AnimationCurve<T> {
     }
 
     pub fn is_compressed(&self) -> bool {
-        matches!(self.keys, CurveKeys::Quantized(_))
+        matches!(self.keys, CurveKeys::Acl(_))
     }
 
     /// Binary search for the segment containing `time`.
@@ -156,7 +156,7 @@ impl<T: Serialize> AnimationCurve<T> {
 }
 
 impl<T: CurveValue> AnimationCurve<T> {
-    /// Preserve interpolation neighbors and exact quantized codes at a segment
+    /// Preserve interpolation neighbors and decoded key values at a segment
     /// boundary. This is import-time slicing, not a second sampling path.
     #[cfg(all(feature = "runtime", any(feature = "authoring", test)))]
     pub(crate) fn window(&self, start: f32, end: f32) -> Result<Self, String> {
@@ -170,7 +170,7 @@ impl<T: CurveValue> AnimationCurve<T> {
         let first = self.find_segment(start).0.saturating_sub(1);
         let last = (self.find_segment(end).0 + 3).min(self.len());
         Ok(Self {
-            keys: self.keys.window(first..last),
+            keys: self.keys.window(first..last)?,
             interpolation: self.interpolation,
         })
     }
@@ -194,7 +194,7 @@ impl<T: CurveValue> AnimationCurve<T> {
 }
 
 const CURVE_MAGIC: u32 = 0x4355_5256;
-const CURVE_FORMAT: u16 = 1;
+const CURVE_FORMAT: u16 = 2;
 
 #[derive(Serialize, Deserialize)]
 struct CurvePayload<T: Serialize> {

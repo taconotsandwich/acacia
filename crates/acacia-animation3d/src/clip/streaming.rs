@@ -158,7 +158,7 @@ impl ClipSegment {
     }
 
     fn validate(&self) -> Result<(), ClipStreamError> {
-        if self.magic != 0x414e_5347 || self.version != 1 {
+        if self.magic != 0x414e_5347 || self.version != 2 {
             return Err(ClipStreamError::Invalid(
                 "unsupported clip segment header".into(),
             ));

@@ -2,8 +2,13 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{AnimationClip3D, BoneTrack, ClipTrackStorage, ClipTracks, RootMotionTrack};
-use crate::curve::{AnimationCurve, CurveCompressionError, CurveValue};
+use super::{AnimationClip3D, ClipTracks};
+#[cfg(any(feature = "authoring", test))]
+use super::{BoneTrack, ClipTrackStorage, RootMotionTrack};
+use crate::curve::CurveCompressionError;
+#[cfg(any(feature = "authoring", test))]
+use crate::curve::{AnimationCurve, CurveValue};
+#[cfg(any(feature = "authoring", test))]
 use crate::morph::MorphTrack;
 
 mod overrides;
@@ -211,6 +216,7 @@ fn limit(path: &str, value: f32) -> Result<(), ClipCompressionError> {
     }
 }
 
+#[cfg(any(feature = "authoring", test))]
 fn curve<T: CurveValue>(
     source: &AnimationCurve<T>,
     error: f32,
@@ -227,6 +233,7 @@ fn curve<T: CurveValue>(
 impl AnimationClip3D {
     /// Bake a lossless authored clip into the same runtime clip type. Metadata,
     /// absent channels, and event times are preserved; source data is immutable.
+    #[cfg(any(feature = "authoring", test))]
     pub fn compressed(
         &self,
         settings: &ResolvedClipCompression,

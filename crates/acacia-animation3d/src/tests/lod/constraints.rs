@@ -3,6 +3,7 @@ use crate::graph::node::{
     ChainIKConfig, ChainIKSolver, FBIKEffector, FBIKRootBehavior, FBIKSolverSettings,
     FootPlacementConfig, FullBodyIKConfig, LookAtConfig, TwoBoneIKConfig,
 };
+use glam::Quat;
 
 fn constraint_graph(node: GraphNode, state_size: u32) -> AnimationGraph {
     AnimationGraph {

@@ -123,7 +123,7 @@ impl ActiveTagTracker {
         }
 
         let mut entering: Vec<_> = now_active.iter().collect();
-        entering.sort_by(|(a, _), (b, _)| a.cmp(b));
+        entering.sort_by_key(|(a, _)| *a);
         for (name, payload) in entering {
             if !self.active_tags.contains_key(name) {
                 events.push((name.clone(), TagEventType::Enter, payload.clone()));
@@ -131,7 +131,7 @@ impl ActiveTagTracker {
         }
 
         let mut leaving: Vec<_> = self.active_tags.iter().collect();
-        leaving.sort_by(|(a, _), (b, _)| a.cmp(b));
+        leaving.sort_by_key(|(a, _)| *a);
         for (name, payload) in leaving {
             if !now_active.contains_key(name) {
                 events.push((name.clone(), TagEventType::Exit, payload.clone()));

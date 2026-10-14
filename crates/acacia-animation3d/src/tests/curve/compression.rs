@@ -1,5 +1,5 @@
 use super::*;
-use crate::curve::storage::{CurveKeys, QuantizedKeys};
+use crate::curve::storage::{AclKeys, CurveKeys};
 use crate::curve::{CURVE_FORMAT, CURVE_MAGIC, CurveCompressionError, CurvePayload, CurveValue};
 use acacia_binary::typed_payload;
 use proptest::prelude::*;
@@ -122,10 +122,10 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
         InterpolationMode::Linear,
     );
     let packed = constant.compressed(0.001).unwrap();
-    let CurveKeys::Quantized(keys) = &packed.keys else {
+    let CurveKeys::Acl(keys) = &packed.keys else {
         panic!("constant components should compress");
     };
-    assert!(keys.values.is_empty());
+    assert!(keys.values.as_bytes().len() < 100);
     assert_eq!(roundtrip(&packed).sample(32.5), Vec3::ONE);
 }
 
@@ -169,10 +169,9 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
     let valid = CurvePayload::<f32> {
         magic: CURVE_MAGIC,
         version: CURVE_FORMAT,
-        keys: CurveKeys::Quantized(QuantizedKeys {
+        keys: CurveKeys::Acl(AclKeys {
             times: vec![0.0, 1.0],
-            bounds: vec![[0.0, 1.0]],
-            values: vec![0, 0, 255, 255],
+            values: acacia_acl::Keyframes::encode(&[[0.0; 4], [1.0; 4]], 1, 0.0).unwrap(),
         }),
         interpolation: InterpolationMode::Linear,
     };
@@ -196,33 +195,23 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
     for payload in [wrong_magic, wrong_version] {
         assert!(typed_payload::decode::<AnimationCurve<f32>>("curve", &encode(&payload)).is_err());
     }
-    for corrupt in 0..7 {
+    for corrupt in 0..5 {
         let mut payload = make();
-        let CurveKeys::Quantized(keys) = &mut payload.keys else {
+        let CurveKeys::Acl(keys) = &mut payload.keys else {
             unreachable!()
         };
         match corrupt {
             0 => {
-                keys.values.pop();
+                keys.times.pop();
             }
             1 => {
-                keys.values.push(0);
+                keys.times.push(2.0);
             }
             2 => {
-                keys.bounds[0] = [1.0, -1.0];
+                keys.values = acacia_acl::Keyframes::encode(&[[0.0; 4]; 2], 3, 0.0).unwrap();
             }
-            3 => {
-                keys.bounds[0][0] = f32::NAN;
-            }
-            4 => {
-                keys.bounds.push([0.0, 1.0]);
-            }
-            5 => {
-                keys.times[1] = -1.0;
-            }
-            6 => {
-                keys.times[1] = keys.times[0];
-            }
+            3 => keys.times[1] = -1.0,
+            4 => keys.times[1] = keys.times[0],
             _ => unreachable!(),
         }
         assert!(
@@ -233,10 +222,9 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
     let malformed_rotation = CurvePayload::<Quat> {
         magic: CURVE_MAGIC,
         version: CURVE_FORMAT,
-        keys: CurveKeys::Quantized(QuantizedKeys {
+        keys: CurveKeys::Acl(AclKeys {
             times: vec![0.0],
-            bounds: vec![[0.0, 0.0]; 4],
-            values: Vec::new(),
+            values: acacia_acl::Keyframes::encode(&[[0.0; 4]], 4, 0.0).unwrap(),
         }),
         interpolation: InterpolationMode::Linear,
     };
@@ -252,11 +240,55 @@ fn compressed_payload_rejects_malformed_headers_ranges_and_keys() {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
     #[test]
-    fn quantized_cubic_tracks_respect_error_at_random_access_times(values in prop::collection::vec(-2.0_f32..2.0, 32..128), time in -1.0_f32..130.0) {
+    fn acl_cubic_tracks_respect_error_at_random_access_times(values in prop::collection::vec(-2.0_f32..2.0, 128..256), time in -1.0_f32..130.0) {
         let source = AnimationCurve::new(values.into_iter().enumerate().map(|(i, value)| kf(i as f32, value)).collect(), InterpolationMode::CubicSpline);
         let packed = roundtrip(&source.compressed(0.001).unwrap());
         prop_assert!(packed.is_compressed());
         prop_assert!(source.sample(time).error(packed.sample(time)) <= 0.001);
         prop_assert_eq!(packed.keyframes().map(|key| key.time.to_bits()).collect::<Vec<_>>(), source.keyframes().map(|key| key.time.to_bits()).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn off_grid_keys_preserve_step_boundaries_cubic_shape_and_rotation_arc() {
+    for mode in [
+        InterpolationMode::Step,
+        InterpolationMode::Linear,
+        InterpolationMode::CubicSpline,
+    ] {
+        let keys: Vec<_> = (0..256)
+            .map(|i| {
+                let time = i as f32 * 0.037 + (i % 3) as f32 * 0.002;
+                kf(time, (i as f32 * 0.7).sin())
+            })
+            .collect();
+        let source = AnimationCurve::new(keys, mode);
+        let packed = roundtrip(&source.compressed(0.001).unwrap());
+        assert!(packed.is_compressed());
+        for key in source.keyframes() {
+            for time in [
+                key.time.next_down(),
+                key.time,
+                key.time.next_up(),
+                key.time + 0.019,
+            ] {
+                assert!(
+                    source.sample(time).error(packed.sample(time)) <= 0.001,
+                    "{mode:?} at {time}"
+                );
+            }
+        }
+        let rotation = AnimationCurve::new(
+            source
+                .keyframes()
+                .map(|key| kf(key.time, Quat::from_rotation_y(key.value * 2.5)))
+                .collect(),
+            mode,
+        );
+        let packed_rotation = roundtrip(&rotation.compressed(0.001).unwrap());
+        for i in 0..4096 {
+            let time = (i * 173 % 4096) as f32 * 0.003;
+            assert!(rotation.sample(time).error(packed_rotation.sample(time)) <= 0.001);
+        }
     }
 }

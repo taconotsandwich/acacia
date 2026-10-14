@@ -23,6 +23,7 @@ fn round_trip_preserves_key_indices_and_bounds() {
     let source = source();
     for components in 1..=4 {
         let encoded = Keyframes::encode(&source, components, 0.00001).unwrap();
+        assert!(encoded.as_bytes().len() < source.len() * components * 4);
         let decoded = Keyframes::from_bytes(encoded.as_bytes()).unwrap();
         assert_eq!(decoded.len(), source.len());
         assert_eq!(decoded.components(), components);
