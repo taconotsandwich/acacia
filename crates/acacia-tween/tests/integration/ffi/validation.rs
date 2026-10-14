@@ -90,3 +90,52 @@ fn repeat_wire_rejects_half_round_trips_and_out_of_range_iteration_counts() {
         ));
     }
 }
+#[test]
+fn native_effect_wire_validates_type_and_parameters() {
+    let mut world = make_world(8);
+    let e = world.spawn();
+    world.add_component(e, LocalTransform3D::default());
+    let _guard = enter(&mut world);
+    let mut wire = position(e);
+    wire["nodes"][0]["to"] = serde_json::json!([2, 0, 0, 0]);
+    wire["nodes"][0]["effect"] = serde_json::json!({"kind":1,"frequency":1,"damping":0});
+    let lease = Lease::play(&wire, 90).unwrap();
+    assert_eq!(lease.control(5, 0.25), StatusCode::Ok);
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(e)
+            .unwrap()
+            .position
+            .x,
+        1.5
+    );
+    assert_eq!(lease.control(4, 0.), StatusCode::Ok);
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(e)
+            .unwrap()
+            .position
+            .x,
+        0.
+    );
+    for effect in [
+        serde_json::json!({"kind":1,"frequency":0,"damping":0}),
+        serde_json::json!({"kind":1,"frequency":1,"damping":-1}),
+        serde_json::json!({"kind":0,"frequency":1,"damping":0}),
+        serde_json::json!({"kind":1,"frequency":1,"damping":0,"seed":1}),
+    ] {
+        wire["nodes"][0]["effect"] = effect;
+        assert!(matches!(
+            Lease::play(&wire, 91),
+            Err(StatusCode::InvalidArgument)
+        ));
+    }
+    wire["nodes"][0]["effect"] = serde_json::json!({"kind":1,"frequency":1,"damping":0});
+    wire["nodes"][0]["value_kind"] = serde_json::json!(4);
+    wire["nodes"][0]["target"] = serde_json::json!({"entity":ffi_entity(e).0,"transform":3});
+    wire["nodes"][0]["to"] = serde_json::json!([0, 0, 0, 1]);
+    assert!(matches!(
+        Lease::play(&wire, 91),
+        Err(StatusCode::InvalidArgument)
+    ));
+}

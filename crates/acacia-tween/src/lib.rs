@@ -6,6 +6,7 @@ pub mod clip;
 pub mod completion;
 pub mod curve;
 pub mod ease;
+pub mod effects;
 pub mod error;
 #[cfg(feature = "ffi")]
 pub mod ffi;
@@ -28,6 +29,7 @@ pub use bindings::TweenBindings;
 pub use clip::TweenClip;
 pub use completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry};
 pub use curve::{TweenCurve, TweenCurveInterpolation, TweenCurveKey};
+pub use effects::{TweenEffectValue, TweenEffects, TweenPunchSettings, TweenShakeSettings};
 pub use error::TweenError;
 pub use handle::{
     TweenCancellationToken, TweenHandle, TweenPlaybackState, TweenResult, TweenSnapshot,

@@ -61,6 +61,7 @@ internal static class TweenClipBridge
             writer.WriteNumber("value_kind", (byte)clip.ValueKind);
             WriteValue(writer, "to", clip.ToValue);
             if (clip.From is { } from) WriteValue(writer, "from", from);
+            clip.Effect?.Write(writer);
         }
         if (clip.Kind == TweenClip.ContentKind.Callback)
         {

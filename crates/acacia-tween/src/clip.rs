@@ -44,6 +44,7 @@ pub(crate) enum ClipContent {
         from: Option<TweenValue>,
         to: TweenValue,
         duration: f64,
+        effect: Option<crate::effects::Effect>,
     },
     Delay(f64),
     Callback(ClipCallback),
@@ -122,6 +123,7 @@ impl TweenClip {
                 from,
                 to,
                 duration,
+                effect: None,
             },
             settings,
         ))

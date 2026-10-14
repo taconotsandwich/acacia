@@ -21,6 +21,7 @@ pub(super) enum NodeContent {
         baseline: TweenValue,
         from: Option<TweenValue>,
         to: TweenValue,
+        effect: Option<crate::effects::Effect>,
     },
     Callback(ResolvedCallback),
     Delay,
@@ -342,6 +343,7 @@ impl Playback {
                 target,
                 from: Some(from),
                 to,
+                effect,
                 ..
             } = &node.content
             {
@@ -351,10 +353,13 @@ impl Playback {
                 } else {
                     ease(time.fraction)
                 };
-                let mut value = from
-                    .interpolate(*to, progress)
-                    .ok_or(TweenOutcome::BindingInvalidated)?;
-                if node.settings.repeat.mode == TweenCycleMode::Incremental {
+                let mut value = match effect {
+                    Some(_) if time.fraction == 0.0 || time.fraction == 1.0 => Some(*from),
+                    Some(effect) => effect.sample(*from, *to, progress, node.duration),
+                    None => from.interpolate(*to, progress),
+                }
+                .ok_or(TweenOutcome::BindingInvalidated)?;
+                if effect.is_none() && node.settings.repeat.mode == TweenCycleMode::Incremental {
                     value = incremental(value, *from, *to, time.cycle)
                         .ok_or(TweenOutcome::BindingInvalidated)?;
                 }
@@ -458,6 +463,7 @@ fn compile_node(
             kind,
             from,
             to,
+            effect,
             ..
         } => {
             let target = ResolvedTarget::new(world, bindings.target(target, *kind)?, *kind)?;
@@ -470,6 +476,7 @@ fn compile_node(
                 baseline,
                 from: *from,
                 to: *to,
+                effect: *effect,
             }
         }
         ClipContent::Delay(_) => NodeContent::Delay,

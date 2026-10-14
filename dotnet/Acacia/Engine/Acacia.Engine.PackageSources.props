@@ -916,6 +916,7 @@
     <Compile Include="Tweening/TweenPlugin.cs" />
     <Compile Include="Tweening/TweenSequence.cs" />
     <Compile Include="Tweening/TweenSettings.cs" />
+    <Compile Include="Tweening/TweenEffects.cs" />
     <Compile Include="Tweening/TweenEase.cs" />
     <Compile Include="Tweening/TweenCurve.cs" />
     <Compile Include="Tweening/TweenTarget.cs" />

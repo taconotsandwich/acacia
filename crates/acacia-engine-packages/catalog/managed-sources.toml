@@ -1053,6 +1053,7 @@ files = [
   "Tweening/TweenPlugin.cs",
   "Tweening/TweenSequence.cs",
   "Tweening/TweenSettings.cs",
+  "Tweening/TweenEffects.cs",
   "Tweening/TweenEase.cs",
   "Tweening/TweenCurve.cs",
   "Tweening/TweenTarget.cs",

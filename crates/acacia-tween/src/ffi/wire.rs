@@ -31,6 +31,36 @@ struct WireNode {
     from: Option<[f32; 4]>,
     to: Option<[f32; 4]>,
     callback: Option<u64>,
+    effect: Option<WireEffect>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireEffect {
+    kind: u8,
+    frequency: f32,
+    damping: f32,
+    seed: Option<u32>,
+}
+
+impl WireEffect {
+    fn decode(&self, duration: f64) -> Result<crate::effects::Effect, TweenError> {
+        use crate::{TweenPunchSettings, TweenShakeSettings, effects::Effect};
+        let effect = match self.kind {
+            0 => Effect::Shake(TweenShakeSettings {
+                frequency: self.frequency,
+                damping: self.damping,
+                seed: self.seed.ok_or(TweenError::InvalidValue)?,
+            }),
+            1 if self.seed.is_none() => Effect::Punch(TweenPunchSettings {
+                frequency: self.frequency,
+                damping: self.damping,
+            }),
+            _ => return Err(TweenError::InvalidValue),
+        };
+        effect.validate(duration)?;
+        Ok(effect)
+    }
 }
 
 #[derive(Deserialize)]
@@ -196,6 +226,7 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
         validate_time(node.at)?;
         validate_time(node.duration)?;
         let animation_fields = node.target.is_some()
+            || node.effect.is_some()
             || node.value_kind.is_some()
             || node.from.is_some()
             || node.to.is_some();
@@ -260,12 +291,21 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
                             .ok_or(TweenError::InvalidValue)
                     })
                     .transpose()?;
+                let effect = node
+                    .effect
+                    .as_ref()
+                    .map(|effect| effect.decode(node.duration))
+                    .transpose()?;
+                if effect.is_some() && (from.is_some() || kind == 4) {
+                    return Err(TweenError::TypeMismatch);
+                }
                 ClipContent::To {
                     target,
                     kind: to.kind(),
                     from,
                     to,
                     duration: node.duration,
+                    effect,
                 }
             }
             1 => ClipContent::Delay(node.duration),

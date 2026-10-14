@@ -13,6 +13,7 @@ public sealed class TweenClip
     internal TweenValueKind ValueKind { get; }
     internal Vector4? From { get; }
     internal Vector4 ToValue { get; }
+    internal TweenEffect? Effect { get; }
     internal Action? CallbackAction { get; }
     internal string? CallbackName { get; }
     internal Placement[] Children { get; }
@@ -25,7 +26,8 @@ public sealed class TweenClip
     private TweenClip(ContentKind kind, double duration, TweenSettings settings,
         TweenTargetBinding? target = null, TweenValueKind valueKind = default,
         Vector4? from = null, Vector4 to = default, Action? callback = null,
-        string? callbackName = null, Placement[]? children = null, double joinAt = 0)
+        string? callbackName = null, Placement[]? children = null, double joinAt = 0,
+        TweenEffect? effect = null)
     {
         Kind = kind;
         ContentDuration = duration;
@@ -38,6 +40,7 @@ public sealed class TweenClip
         CallbackName = callbackName;
         Children = children ?? [];
         JoinAt = joinAt;
+        Effect = effect;
     }
 
     public TweenHandle Play() => Play(new TweenBindings());
@@ -72,6 +75,15 @@ public sealed class TweenClip
         return new(ContentKind.Delay, duration, TweenSettings.Default);
     }
 
+    internal static TweenClip CreateEffect<T>(TweenTarget<T> target, T amplitude, double duration,
+        TweenEffect effect) where T : unmanaged
+    {
+        effect.Validate<T>(duration);
+        if (target.Binding is null) throw new ArgumentException("A target is required.", nameof(target));
+        return new(ContentKind.To, duration, TweenSettings.Default, target.Binding,
+            TweenTypedValue<T>.Kind, to: TweenTypedValue<T>.Pack(amplitude), effect: effect);
+    }
+
     public static TweenClip Callback(Action callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -91,7 +103,7 @@ public sealed class TweenClip
         ArgumentNullException.ThrowIfNull(settings);
         settings.Validate(ContentDuration);
         return new(Kind, ContentDuration, settings, Target, ValueKind, From, ToValue,
-            CallbackAction, CallbackName, Children, JoinAt);
+            CallbackAction, CallbackName, Children, JoinAt, Effect);
     }
 
     public TweenClip Append(TweenClip child)
