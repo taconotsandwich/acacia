@@ -13,8 +13,9 @@ use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
-use crate::completion::{CompletionQueueFfi, CompletionTable, TweenCompletedFfiEntry};
+use crate::completion::{CompletionQueueFfi, CompletionTable};
 use crate::ease::EaseKind;
+use crate::lifecycle::{TweenOutcome, invalid_target_outcome, retire};
 use crate::pool::{LoopMode, TweenData, TweenId, TweenPool};
 use crate::property::{TweenProperty, write_interpolated_value};
 use crate::registry::TweenRegistry;
@@ -29,6 +30,7 @@ pub struct TweenCompletedFfi {
     pub tween_id_generation: u32,
     pub entity: u64,
     pub callback_id: u64,
+    pub invoke: u8,
 }
 
 /// FFI-exposed debug snapshot of a live tween slot. Filled by
@@ -199,53 +201,33 @@ where
 pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCode {
     let result = with_world_mut(|world| {
         let id = TweenId { index, generation };
-        let (entity, property, value_from, value_to, completion, ease_fn) = {
-            let Some(pool) = world.get_resource_mut::<TweenPool>() else {
-                return StatusCode::InternalError;
-            };
-            let Some(tween) = pool.get_mut(id) else {
-                return StatusCode::InvalidHandle;
-            };
-            (
-                tween.entity,
-                tween.property,
-                tween.value_from,
-                tween.value_to,
-                tween.completion,
-                tween.ease_fn,
-            )
-        };
-
-        // Apply the easing's f(1) which is invariantly 1.0 across all kinds;
-        // call the function anyway so any future custom easings are honored.
-        let final_t = ease_fn(1.0).clamp(0.0, 1.0);
-        let _ = write_interpolated_value(world, entity, &property, &value_from, &value_to, final_t);
-
-        if completion != u32::MAX {
-            let callback_id = world
-                .get_resource_mut::<CompletionTable>()
-                .and_then(|table| table.take(completion))
-                .unwrap_or(0);
-            world.send_event(crate::completion::TweenCompleted {
-                tween_id: id,
-                entity,
-                callback_id,
-            });
-            if let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() {
-                queue.pending.push(TweenCompletedFfiEntry {
-                    tween_id_index: id.index,
-                    tween_id_generation: id.generation,
-                    entity_bits: entity_to_bits(entity),
-                    callback_id,
-                });
-            }
-        }
-
-        let Some(pool) = world.get_resource_mut::<TweenPool>() else {
+        let Some(mut pool) = world.remove_resource::<TweenPool>() else {
             return StatusCode::InternalError;
         };
-        pool.free(id);
-        StatusCode::Ok
+        let Some(tween) = pool.get(id).copied() else {
+            world.insert_resource(pool);
+            return StatusCode::InvalidHandle;
+        };
+        let wrote = write_interpolated_value(
+            world,
+            tween.entity,
+            &tween.property,
+            &tween.value_from,
+            &tween.value_to,
+            (tween.ease_fn)(1.0).clamp(0.0, 1.0),
+        );
+        let outcome = if wrote {
+            TweenOutcome::Completed
+        } else {
+            invalid_target_outcome(world, tween.entity)
+        };
+        retire(world, &mut pool, id, outcome);
+        world.insert_resource(pool);
+        match outcome {
+            TweenOutcome::Completed => StatusCode::Ok,
+            TweenOutcome::TargetDestroyed => StatusCode::EntityDead,
+            _ => StatusCode::ComponentNotFound,
+        }
     });
     result.unwrap_or(StatusCode::InternalError)
 }

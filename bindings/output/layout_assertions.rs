@@ -1334,11 +1334,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiShapePoint, corner) == 33);
     assert!(std::mem::offset_of!(FfiFfiShapePoint, reserved0) == 34);
     assert!(std::mem::offset_of!(FfiFfiShapePoint, reserved1) == 35);
-    assert!(std::mem::size_of::<FfiTweenCompletedFfi>() == 24);
+    assert!(std::mem::size_of::<FfiTweenCompletedFfi>() == 32);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, tween_id_index) == 0);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, tween_id_generation) == 4);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, entity) == 8);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, callback_id) == 16);
+    assert!(std::mem::offset_of!(FfiTweenCompletedFfi, invoke) == 24);
     assert!(std::mem::size_of::<FfiTweenDebugInfoFfi>() == 40);
     assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, index) == 0);
     assert!(std::mem::offset_of!(FfiTweenDebugInfoFfi, generation) == 4);

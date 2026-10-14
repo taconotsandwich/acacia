@@ -8,6 +8,7 @@ fields = [
     { name = "tween_id_generation", type = "u32" },
     { name = "entity", type = "u64" },
     { name = "callback_id", type = "u64" },
+    { name = "invoke", type = "u8" },
 ]
 
 [[types]]

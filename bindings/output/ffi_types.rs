@@ -2228,6 +2228,7 @@ pub struct FfiTweenCompletedFfi {
     pub tween_id_generation: u32,
     pub entity: u64,
     pub callback_id: u64,
+    pub invoke: u8,
 }
 
 #[repr(C)]

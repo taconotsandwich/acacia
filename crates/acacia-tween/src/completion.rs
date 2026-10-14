@@ -82,6 +82,14 @@ impl CompletionTable {
         Some(callback)
     }
 
+    /// Replace an occupied reservation without needing another free slot.
+    pub fn replace(&mut self, index: u32, callback_id: u64) -> Option<u64> {
+        let slot = self.slots.get_mut(index as usize)?;
+        let previous = (*slot)?;
+        *slot = Some(callback_id);
+        Some(previous)
+    }
+
     /// Number of currently-reserved slots.
     #[inline]
     pub fn live(&self) -> u32 {
@@ -106,6 +114,8 @@ pub struct TweenCompletedFfiEntry {
     pub tween_id_generation: u32,
     pub entity_bits: u64,
     pub callback_id: u64,
+    /// One invokes the callback; zero releases it without invocation.
+    pub invoke: u8,
 }
 
 /// World-side queue of completed-tween records exposed to FFI. The tween system

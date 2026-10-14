@@ -11,6 +11,9 @@ use glam::{Quat, Vec3};
 
 use crate::pool::TweenValue;
 
+mod read;
+pub(crate) use read::read_current_value;
+
 /// Tween target: which property of which component receives interpolated values.
 /// See spec 7f §4.2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

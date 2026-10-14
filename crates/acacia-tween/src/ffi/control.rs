@@ -1,3 +1,4 @@
+use crate::lifecycle::{TweenOutcome, retire};
 use crate::pool::{TweenId, TweenPool, TweenState};
 use acacia_core::Entity;
 use acacia_scripting_core::abi::{ArgError, Out};
@@ -33,10 +34,17 @@ pub extern "C" fn acacia_tween_resume(index: u32, generation: u32) -> StatusCode
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_kill(index: u32, generation: u32) -> StatusCode {
     let result = with_world_mut(|world| {
-        let Some(pool) = world.get_resource_mut::<TweenPool>() else {
+        let Some(mut pool) = world.remove_resource::<TweenPool>() else {
             return StatusCode::InternalError;
         };
-        if pool.free(TweenId { index, generation }) {
+        let retired = retire(
+            world,
+            &mut pool,
+            TweenId { index, generation },
+            TweenOutcome::Killed,
+        );
+        world.insert_resource(pool);
+        if retired {
             StatusCode::Ok
         } else {
             StatusCode::InvalidHandle
@@ -75,7 +83,7 @@ pub extern "C" fn acacia_tween_is_active(
 pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusCode {
     let target = Entity::from(entity);
     let result = with_world_mut(|world| {
-        let Some(pool) = world.get_resource_mut::<TweenPool>() else {
+        let Some(mut pool) = world.remove_resource::<TweenPool>() else {
             return StatusCode::InternalError;
         };
         let to_free: Vec<TweenId> = pool
@@ -83,8 +91,9 @@ pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusC
             .filter_map(|(id, data)| (data.entity == target).then_some(id))
             .collect();
         for id in to_free {
-            pool.free(id);
+            retire(world, &mut pool, id, TweenOutcome::Killed);
         }
+        world.insert_resource(pool);
         StatusCode::Ok
     });
     result.unwrap_or(StatusCode::InternalError)

@@ -4,6 +4,7 @@ pub mod completion;
 pub mod ease;
 #[cfg(feature = "ffi")]
 pub mod ffi;
+pub mod lifecycle;
 pub mod pool;
 pub mod property;
 pub mod registry;
@@ -11,6 +12,7 @@ pub mod system;
 
 // Re-exports (only types that exist so far; expanded as batches complete)
 pub use completion::{CompletionQueueFfi, CompletionTable, TweenCompleted, TweenCompletedFfiEntry};
+pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
 pub use property::TweenProperty;
 pub use registry::TweenRegistry;

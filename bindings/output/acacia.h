@@ -1790,6 +1790,7 @@ struct acacia_tween_completed_ffi {
     uint32_t tween_id_generation;
     uint64_t entity;
     uint64_t callback_id;
+    uint8_t invoke;
 };
 
 struct acacia_tween_debug_info_ffi {

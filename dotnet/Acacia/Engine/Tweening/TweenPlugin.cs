@@ -41,8 +41,11 @@ public static class TweenPlugin
     public static void Tick(float deltaSeconds)
     {
         TweenGuards.RequireDeltaTime(deltaSeconds, nameof(deltaSeconds));
-        DrainCompletions();
-        TweenSequenceRunner.Tick(deltaSeconds);
+        List<Exception>? failures = null;
+        DrainCompletionsCore(ref failures);
+        try { TweenSequenceRunner.Tick(deltaSeconds); }
+        catch (Exception error) { (failures ??= new()).Add(error); }
+        ThrowCallbackFailures(failures);
     }
 
     /// <summary>
@@ -53,33 +56,68 @@ public static class TweenPlugin
     /// </summary>
     public static void DrainCompletions()
     {
-        unsafe
+        List<Exception>? failures = null;
+        DrainCompletionsCore(ref failures);
+        ThrowCallbackFailures(failures);
+    }
+
+    private static unsafe void DrainCompletionsCore(ref List<Exception>? failures)
+    {
+        // Snapshot the dispatch epoch. User callbacks may enqueue more work;
+        // those notifications belong to the next dispatch.
+        uint remaining = 0;
+        StatusCode status = NativeMethods.acacia_tween_drain_completions(
+            IntPtr.Zero, 0, (IntPtr)(&remaining));
+        if (!CheckDrainStatus(status, ref failures)) return;
+
+        Span<FfiTweenCompleted> buffer = stackalloc FfiTweenCompleted[DrainBatchSize];
+        while (remaining != 0)
         {
-            Span<FfiTweenCompleted> buffer = stackalloc FfiTweenCompleted[DrainBatchSize];
-            while (true)
+            uint count = 0;
+            uint requested = Math.Min(remaining, (uint)buffer.Length);
+            fixed (FfiTweenCompleted* ptr = buffer)
             {
-                uint count = 0;
-                fixed (FfiTweenCompleted* ptr = buffer)
-                {
-                    StatusCode status = NativeMethods.acacia_tween_drain_completions(
-                        (IntPtr)ptr,
-                        (uint)buffer.Length,
-                        (IntPtr)(&count));
-                    if (status != StatusCode.Ok)
-                        throw new InvalidOperationException(
-                            NativeErrors.Describe("TweenPlugin.DrainCompletions failed", status));
-                }
+                status = NativeMethods.acacia_tween_drain_completions(
+                    (IntPtr)ptr, requested, (IntPtr)(&count));
+            }
+            if (!CheckDrainStatus(status, ref failures)) return;
+            if (count == 0) return;
+            DispatchBatch(buffer[..checked((int)count)], ref failures);
+            remaining -= count;
+        }
+    }
 
-                int written = (int)count;
-                for (int i = 0; i < written; i++)
-                {
-                    Action? callback = TweenCallbackRegistry.Take(buffer[i].CallbackId);
-                    callback?.Invoke();
-                }
-
-                if (written < buffer.Length)
-                    return;
+    internal static void DispatchBatch(
+        ReadOnlySpan<FfiTweenCompleted> records, ref List<Exception>? failures)
+    {
+        foreach (var record in records)
+        {
+            Action? callback = TweenCallbackRegistry.Take(record.CallbackId);
+            if (record.Invoke == 0) continue;
+            try
+            {
+                if (record.Invoke != 1)
+                    throw new InvalidOperationException("Invalid tween notification disposition.");
+                callback?.Invoke();
+            }
+            catch (Exception error)
+            {
+                (failures ??= new()).Add(error);
             }
         }
+    }
+
+    private static bool CheckDrainStatus(StatusCode status, ref List<Exception>? failures)
+    {
+        if (status == StatusCode.Ok) return true;
+        (failures ??= new()).Add(new InvalidOperationException(
+            NativeErrors.Describe("TweenPlugin.DrainCompletions failed", status)));
+        return false;
+    }
+
+    private static void ThrowCallbackFailures(List<Exception>? failures)
+    {
+        if (failures is { Count: > 0 })
+            throw new AggregateException("Tween callback dispatch failed.", failures);
     }
 }

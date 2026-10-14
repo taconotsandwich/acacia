@@ -2483,6 +2483,7 @@ internal struct FfiTweenCompleted
     public uint TweenIdGeneration;
     public ulong Entity;
     public ulong CallbackId;
+    public byte Invoke;
 }
 
 #endif

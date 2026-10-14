@@ -31,6 +31,7 @@ use acacia_tween::system::tween_system_tick;
 use glam::Vec3;
 
 mod create;
+mod lifecycle;
 
 const EPS: f32 = 1e-4;
 
@@ -279,6 +280,7 @@ fn drain_completions_after_tick() {
             tween_id_generation: 0,
             entity: 0,
             callback_id: 0,
+            invoke: 0,
         }; 4];
         let count = written(|count| {
             // SAFETY: `buf` holds 4 writable entries.
