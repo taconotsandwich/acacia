@@ -87,7 +87,18 @@ fn web_entry_is_validated_after_bindgen_restores_its_name() {
 #[test]
 fn a_hung_wasm_version_probe_reports_deadline_and_descendant_cleanup() {
     let (_directory, mut context, root) = fixture();
-    tool(&root, "printf probing; sleep 30 & wait");
+    let probe = tool(
+        &root,
+        "if [ \"$1\" = warm ]; then exit 0; fi\nprintf probing; sleep 30 & wait",
+    );
+    // The first exec of a new script can stall past the deadline under load.
+    // Pay that cost in an untimed warm-up run, so the timed probe starts at
+    // once and the deadline always stops a running tree.
+    assert!(std::process::Command::new(&probe)
+        .arg("warm")
+        .status()
+        .unwrap()
+        .success());
     context.process_deadline = Some(Instant::now() + Duration::from_secs(5));
     let error = resolve_wasm_bindgen_cli(&context).unwrap_err();
     let CliError::Process(error) = error else {
