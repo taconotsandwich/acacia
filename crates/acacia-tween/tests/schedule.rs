@@ -1,4 +1,4 @@
-#![cfg(all(feature = "dimension-3d", feature = "ffi"))]
+#![cfg(feature = "dimension-3d")]
 
 use acacia_app::{App, Plugin, Time};
 use acacia_ecs::{FixedTimestep, transform3d::LocalTransform3D};
@@ -126,4 +126,34 @@ fn scheduled_callbacks_dispatch_in_the_next_frame_epoch() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
     app.update();
     assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn handle_time_scale_uses_the_shared_float_contract_without_moving_the_playhead() {
+    let mut world = acacia_ecs::World::new();
+    let handle = TweenClip::delay(1.)
+        .unwrap()
+        .with(TweenSettings {
+            clock: TweenClock::Manual,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    let scale: f32 = 0.1;
+    handle.set_time_scale(&mut world, scale).unwrap();
+    TweenPlugin::advance_manual(&mut world, 5.).unwrap();
+    let elapsed = 5. * f64::from(scale);
+    assert_eq!(handle.get_snapshot().unwrap().elapsed, elapsed);
+    handle.set_time_scale(&mut world, 0.).unwrap();
+    TweenPlugin::advance_manual(&mut world, 10.).unwrap();
+    assert_eq!(handle.get_snapshot().unwrap().elapsed, elapsed);
+    assert_eq!(
+        handle.set_time_scale(&mut world, f32::INFINITY),
+        Err(acacia_tween::TweenError::InvalidTime)
+    );
+    handle.set_time_scale(&mut world, 2.).unwrap();
+    assert_eq!(handle.get_snapshot().unwrap().elapsed, elapsed);
+    TweenPlugin::advance_manual(&mut world, 0.25).unwrap();
+    assert!(!handle.is_active());
 }

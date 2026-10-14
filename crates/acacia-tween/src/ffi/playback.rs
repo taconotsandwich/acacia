@@ -214,7 +214,11 @@ pub unsafe extern "C" fn acacia_tween_lease_control(
                 if operation == 5 {
                     Control::Seek(value)
                 } else {
-                    Control::TimeScale(value)
+                    let scale = f64::from(value as f32);
+                    if let Err(error) = crate::error::validate_time(scale) {
+                        return status(error);
+                    }
+                    Control::TimeScale(scale)
                 }
             }
             _ => return StatusCode::InvalidArgument,

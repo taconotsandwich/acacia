@@ -43,6 +43,9 @@ fn malformed_times_values_and_types_never_claim_native_ownership() {
         assert_eq!(lease.control(6, dt), StatusCode::InvalidArgument);
     }
     assert_eq!(lease.snapshot().elapsed, 0.0);
+    assert_eq!(lease.control(6, f64::MAX), StatusCode::InvalidArgument);
+    assert_eq!(lease.control(6, 0.1), StatusCode::Ok);
+    assert_eq!(lease.snapshot().time_scale, f64::from(0.1f32));
 }
 
 #[test]

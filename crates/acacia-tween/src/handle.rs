@@ -337,7 +337,8 @@ impl TweenHandle {
         self.seek(world, duration * progress)
     }
 
-    pub fn set_time_scale(&self, world: &mut World, time_scale: f64) -> Result<(), TweenError> {
+    pub fn set_time_scale(&self, world: &mut World, time_scale: f32) -> Result<(), TweenError> {
+        let time_scale = f64::from(time_scale);
         crate::error::validate_time(time_scale)?;
         crate::runtime::control(world, self, crate::runtime::Control::TimeScale(time_scale))
     }

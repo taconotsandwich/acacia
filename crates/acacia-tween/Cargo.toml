@@ -6,8 +6,8 @@ publish = false
 
 [features]
 default = []
-dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core?/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core?/dimension-3d"]
+dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core/dimension-3d"]
 profiler = ["dep:acacia-profiler"]
 audio = ["dep:acacia-audio"]
 camera-2d = ["dimension-2d", "dep:acacia-render2d"]
@@ -20,7 +20,7 @@ test-support = ["audio", "ffi", "dep:crossbeam-channel"]
 # consumers; acacia-runtime turns it on with the acacia-tween package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
 # against.
-ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+ffi = ["acacia-scripting-core/managed"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -40,7 +40,7 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 uuid = { workspace = true, optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
 glam = { workspace = true }
 hashbrown = { workspace = true }
 serde = { workspace = true }

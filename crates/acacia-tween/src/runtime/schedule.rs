@@ -33,13 +33,13 @@ pub(crate) fn install(app: &mut App) {
     }
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, EARLY, CALLBACKS);
+    app.schedule.configure_set_order(
+        Phase::EarlyUpdate,
+        acacia_scripting_core::time::SCRIPT_TIME_SET,
+        EARLY,
+    );
     #[cfg(feature = "ffi")]
     {
-        app.schedule.configure_set_order(
-            Phase::EarlyUpdate,
-            acacia_scripting_core::time::SCRIPT_TIME_SET,
-            EARLY,
-        );
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, CALLBACKS, "script_network_pump");
     }
@@ -66,12 +66,9 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
             .get_resource::<Time>()
             .map_or(0.0, |time| f64::from(time.delta_secs()))
     });
-    #[cfg(feature = "ffi")]
     let scale = world
         .get_resource::<acacia_scripting_core::time::TimeResource>()
         .map_or(1.0, |time| f64::from(time.scale));
-    #[cfg(not(feature = "ffi"))]
-    let scale = 1.0;
     super::advance(world, raw * scale, TweenClock::Scaled, phase)
         .expect("engine tween update rejected its clock or notification capacity");
     super::advance(world, raw, TweenClock::Unscaled, phase)
