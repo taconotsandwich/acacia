@@ -124,7 +124,7 @@ pub struct TweenTarget<T: TweenType> {
 }
 
 impl<T: TweenType> TweenTarget<T> {
-    #[cfg(feature = "audio")]
+    #[cfg(any(feature = "audio", feature = "camera-2d", feature = "camera-3d"))]
     pub(crate) fn adapter(target: crate::adapters::AdapterTarget) -> Self {
         Self {
             binding: TargetBinding::Adapter(target),

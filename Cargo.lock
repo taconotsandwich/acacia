@@ -3543,6 +3543,8 @@ dependencies = [
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-profiler",
+ "acacia-render2d",
+ "acacia-render3d",
  "acacia-scripting-core",
  "criterion",
  "crossbeam-channel",

@@ -10,6 +10,8 @@ dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core?/dimension-2d"
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core?/dimension-3d"]
 profiler = ["dep:acacia-profiler"]
 audio = ["dep:acacia-audio"]
+camera-2d = ["dimension-2d", "dep:acacia-render2d"]
+camera-3d = ["dimension-3d", "dep:acacia-render3d"]
 test-support = ["audio", "ffi", "dep:crossbeam-channel"]
 # The tween domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-tween package so the
@@ -23,6 +25,8 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-app = { path = "../acacia-app" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 glam = { workspace = true }
 hashbrown = { workspace = true }

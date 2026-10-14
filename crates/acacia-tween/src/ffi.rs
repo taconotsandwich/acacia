@@ -12,6 +12,9 @@ pub struct TweenCompletedFfi {
 }
 
 mod binding;
+#[cfg(all(feature = "test-support", feature = "camera-2d", feature = "camera-3d"))]
+#[path = "../tests/support/camera_fixture.rs"]
+pub mod camera_test_fixtures;
 mod capacity;
 mod completion;
 mod control;

@@ -32,6 +32,7 @@ impl AudioTarget {
         let (voice, pitch) = match *target {
             AdapterTarget::AudioVolume { voice } => (VoiceId(voice), false),
             AdapterTarget::AudioPitch { voice } => (VoiceId(voice), true),
+            _ => return Err(TweenError::TypeMismatch),
         };
         let state = world
             .get_resource::<AudioState>()

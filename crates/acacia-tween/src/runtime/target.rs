@@ -132,7 +132,11 @@ impl ResolvedTarget {
             },
             _ => self.binding.clone(),
         };
-        Self::new(world, binding, self.kind)
+        let mut target = Self::new(world, binding, self.kind)?;
+        if let TargetAccess::Adapter(adapter) = &mut target.access {
+            adapter.restore_physical_field();
+        }
+        Ok(target)
     }
 
     pub(super) fn is_world(&self) -> bool {
@@ -158,7 +162,10 @@ impl ResolvedTarget {
             TargetBinding::Transform { entity, .. }
             | TargetBinding::Field { entity, .. }
             | TargetBinding::Component { entity, .. } => *entity,
-            TargetBinding::Named(_) | TargetBinding::Adapter(_) => Entity::PLACEHOLDER,
+            TargetBinding::Named(_) => Entity::PLACEHOLDER,
+            TargetBinding::Adapter(_) => self
+                .adapter()
+                .map_or(Entity::PLACEHOLDER, |adapter| adapter.entity()),
             TargetBinding::Channels { .. } => {
                 self.source().map_or(Entity::PLACEHOLDER, |s| s.entity())
             }
@@ -356,9 +363,10 @@ impl ResolvedTarget {
 
     fn physical_range(&self) -> Option<(PhysicalOwner<'_>, u64, u64)> {
         match &self.binding {
-            TargetBinding::Adapter(target) => {
-                Some((PhysicalOwner::Adapter(target), 0, self.byte_count() as u64))
-            }
+            TargetBinding::Adapter(target) => Some(self.adapter()?.component_range().map_or(
+                (PhysicalOwner::Adapter(target), 0, self.byte_count() as u64),
+                |(component, start, length)| (PhysicalOwner::Component(component), start, length),
+            )),
             TargetBinding::Component { component, .. } => Some((
                 PhysicalOwner::Component(*component),
                 self.field()?.byte_offset.into(),

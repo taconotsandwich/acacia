@@ -489,6 +489,7 @@ acacia-rendering = [
 acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-render2d",
+    "acacia-tween?/camera-2d",
     "dimension-2d",
     "acacia-script-cs?/acacia-rendering2d",
 ]
@@ -500,6 +501,7 @@ acacia-rendering3d = [
     "dep:acacia-mesh",
     "acacia-post/post3d",
     "dep:acacia-render3d",
+    "acacia-tween?/camera-3d",
     "dimension-3d",
     "acacia-animation3d?/runtime-render",
     "acacia-script-cs?/acacia-rendering3d",
@@ -521,7 +523,10 @@ acacia-tweening = [
     "dep:acacia-tween",
     "acacia-script-cs?/acacia-tweening",
 ]
-internal-tween-test-support = ["acacia-tweening", "acacia-audio", "acacia-tween/test-support"]
+internal-tween-test-support = [
+    "acacia-tweening", "acacia-audio", "acacia-rendering2d", "acacia-rendering3d",
+    "acacia-tween/test-support",
+]
 acacia-networking = [
     "acacia-core",
     "dep:acacia-net",

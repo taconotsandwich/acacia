@@ -457,6 +457,7 @@ fn compile_node(
                 return Err(TweenError::TypeMismatch);
             }
             let restore_target = if matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
+                || matches!(&target.binding, crate::target::TargetBinding::Adapter(_))
             {
                 target.restoration_target(world)?
             } else {

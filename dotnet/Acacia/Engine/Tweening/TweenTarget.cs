@@ -20,7 +20,7 @@ internal sealed record TweenTargetBinding(
     internal bool IsConcrete => Name is null && (Source?.IsConcrete ?? true);
 }
 
-internal sealed record TweenAdapterBinding(string Kind, uint Voice);
+internal sealed record TweenAdapterBinding(string Kind, uint? Voice = null, ulong? Entity = null);
 
 public enum TweenAxis : byte { X, Y, Z }
 

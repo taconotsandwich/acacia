@@ -1069,6 +1069,10 @@ requirements = [["acacia-tweening"], ["acacia-audio"]]
 files = ["Tweening/TweenTargets.Audio.cs"]
 
 [[projects.groups]]
+requirements = [["acacia-tweening"], ["acacia-rendering2d", "acacia-rendering3d"]]
+files = ["Tweening/TweenTargets.Camera.cs"]
+
+[[projects.groups]]
 requirements = [["acacia-ui"]]
 files = [
   "UI/FontAsset.cs",
