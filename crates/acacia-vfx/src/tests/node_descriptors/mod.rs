@@ -34,7 +34,14 @@ fn descriptor_exposes_the_five_authored_fields() {
         .collect();
     assert_eq!(
         names,
-        ["effect", "backend", "seed", "max_particles", "auto_play"]
+        [
+            "effect",
+            "backend",
+            "seed",
+            "max_particles",
+            "auto_play",
+            "sorting_order"
+        ]
     );
     // The descriptor carries a default factory (emitters implement Default).
     assert!(descriptor.default_fn.is_some());

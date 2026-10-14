@@ -283,6 +283,15 @@ fn upgrade(v1: EffectV1, warnings: &mut Vec<String>) -> ParticleEffect {
             },
             texture: v1.texture.map_or_else(AssetRef::nil, AssetRef::new),
             mesh: v1.mesh,
+            // Version-1 ribbons always tapered to nothing at the tail.
+            trail: if v1.render_mode == RenderMode::Trail {
+                TrailConfig {
+                    width: ParticleValue::curve(Curve::from_pairs([(0.0, 1.0), (1.0, 0.0)])),
+                    ..TrailConfig::default()
+                }
+            } else {
+                TrailConfig::default()
+            },
             ..RenderConfig::default()
         },
         collision: CollisionConfig {

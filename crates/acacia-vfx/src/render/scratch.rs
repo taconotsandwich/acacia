@@ -11,6 +11,10 @@ struct VfxInstanceUpload {
     texture: Option<AssetId>,
     /// What this emitter draws, decided from its effect's render mode.
     draw: EmitterDraw,
+    /// How its particles blend.
+    blend: BlendMode,
+    /// Its per-draw settings (the stretch).
+    uniform: VfxDrawUniform,
     /// This frame's ribbon vertices for an [`EmitterDraw::Trail`] emitter.
     /// Empty for every other draw — a mesh's vertices come from the asset, not
     /// from per-frame particle state, so they are uploaded straight from the
@@ -18,9 +22,8 @@ struct VfxInstanceUpload {
     vertices: Vec<VfxGeometryVertex>,
     /// Index list matching [`Self::vertices`].
     indices: Vec<u32>,
-    /// Squared camera distance this emitter sorts by against the others, or
-    /// `None` when its effect sorts nothing (see [`emitter_draw_order`]).
-    depth: Option<f32>,
+    /// Where this emitter draws among the others (see [`compare_draws`]).
+    rank: DrawRank,
 }
 
 impl Default for VfxInstanceUpload {
@@ -38,9 +41,14 @@ impl Default for VfxInstanceUpload {
             instances: Vec::new(),
             texture: None,
             draw: EmitterDraw::Billboard,
+            blend: BlendMode::Alpha,
+            uniform: VfxDrawUniform::default(),
             vertices: Vec::new(),
             indices: Vec::new(),
-            depth: None,
+            rank: DrawRank {
+                sorting_order: 0,
+                depth: None,
+            },
         }
     }
 }
@@ -50,10 +58,15 @@ impl VfxInstanceUpload {
         self.max_particles = 0;
         self.texture = None;
         self.draw = EmitterDraw::Billboard;
+        self.blend = BlendMode::Alpha;
+        self.uniform = VfxDrawUniform::default();
         self.instances.clear();
         self.vertices.clear();
         self.indices.clear();
-        self.depth = None;
+        self.rank = DrawRank {
+            sorting_order: 0,
+            depth: None,
+        };
     }
 }
 
@@ -63,6 +76,10 @@ struct VfxInstancePrepScratch {
     upload_count: usize,
     existing: HashSet<EmitterKey>,
     live: HashSet<EmitterKey>,
+    /// An emitter's particle draw order, reused across emitters.
+    order: Vec<u32>,
+    /// The instances being reordered, reused across emitters.
+    spare: Vec<ParticleInstance3D>,
     /// Effects already warned about for authoring `Mesh` without a mesh.
     ///
     /// Deliberately **not** cleared per frame: the warning names an authoring
@@ -103,14 +120,14 @@ impl VfxInstancePrepScratch {
         self.upload_count == 0
     }
 
-    /// The keys uploaded this frame in draw order.
-    fn draw_order(&self) -> Vec<EmitterKey> {
-        let mut entries: Vec<(EmitterKey, Option<f32>)> = self
-            .active_uploads()
-            .iter()
-            .map(|upload| (upload.key, upload.depth))
-            .collect();
-        emitter_draw_order(&mut entries);
-        entries.into_iter().map(|(key, _)| key).collect()
+    /// The keys uploaded this frame in draw order, each with its draw
+    /// uniform.
+    fn draw_order(&self) -> Vec<(EmitterKey, VfxDrawUniform)> {
+        let mut uploads: Vec<&VfxInstanceUpload> = self.active_uploads().iter().collect();
+        uploads.sort_by(|a, b| compare_draws((a.key, a.rank), (b.key, b.rank)));
+        uploads
+            .into_iter()
+            .map(|upload| (upload.key, upload.uniform))
+            .collect()
     }
 }

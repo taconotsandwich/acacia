@@ -82,7 +82,7 @@ pub fn register_particle_emitter_2d_descriptor(registry: &mut NodeComponentRegis
 
 /// Authored (serde-visible) fields shared by both emitters. These match the
 /// `#[serde(from = ...Authored)]` shadow in [`crate::emitter`]: `effect`,
-/// `backend`, `seed`, `max_particles`, `auto_play`. The runtime simulation
+/// `backend`, `seed`, `max_particles`, `auto_play`, `sorting_order`. The runtime simulation
 /// fields are `#[serde(skip)]` and intentionally absent here.
 fn emitter_fields() -> Vec<desc::FieldDescriptor> {
     vec![
@@ -91,6 +91,7 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
         field("seed", "Seed", desc::FieldType::U64),
         field("max_particles", "Max Particles", desc::FieldType::U32),
         field("auto_play", "Auto Play", desc::FieldType::Bool),
+        field("sorting_order", "Sorting Order", desc::FieldType::I32),
     ]
 }
 

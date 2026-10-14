@@ -62,7 +62,7 @@ impl EmitterKey {
 ///
 /// The three variants are the three draw shapes the render path can issue, not
 /// a restatement of the authored enum: `StretchedBillboard` shares the
-/// billboard draw (it only changes the view uniform's stretch), and a `Mesh`
+/// billboard draw (its [`VfxDrawUniform`] turns the stretch on), and a `Mesh`
 /// effect that authored no mesh has nothing to instance so it also draws
 /// billboards.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -92,6 +92,10 @@ struct EmitterInstances {
     texture: Option<AssetId>,
     /// What this emitter's buffers are drawn as, recorded during prep.
     draw: EmitterDraw,
+    /// How the emitter's particles blend, recorded during prep.
+    blend: BlendMode,
+    /// The dynamic offset of this frame's [`VfxDrawUniform`] slot.
+    draw_offset: u32,
     /// CPU-built geometry for the non-billboard draws. `None` for billboards
     /// and for a mesh whose asset has not resolved yet.
     geometry: Option<EmitterGeometry>,
@@ -156,11 +160,12 @@ pub struct VfxRenderResources {
     /// indirect billboard pipeline, which binds the same per-emitter texture
     /// bind groups at its own `@group(2)`.
     pub texture_bgl: acacia_gpu::api::BindGroupLayout,
-    /// The billboard render pipeline.
-    pub pipeline: acacia_gpu::api::RenderPipeline,
-    /// The CPU-built geometry pipeline, drawing trail ribbons and instanced
-    /// meshes from the same shader module's `vs_geometry` entry point.
-    pub geometry_pipeline: acacia_gpu::api::RenderPipeline,
+    /// Group-2 (per-emitter draw uniform, dynamic offset) layout.
+    draw_bgl: acacia_gpu::api::BindGroupLayout,
+    /// The billboard and geometry pipelines, one per blend mode.
+    pipelines: ParticlePipelines,
+    /// This frame's per-emitter draw uniforms.
+    draw_ring: DrawUniformRing,
     /// Unit quad vertex buffer (slot 0).
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer (6 u16).
@@ -184,7 +189,7 @@ pub struct VfxRenderResources {
     texture_bind_groups: HashMap<AssetId, acacia_gpu::api::BindGroup>,
     /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
     emitter_instances: HashMap<EmitterKey, EmitterInstances>,
-    /// The keys drawn this frame, in draw order (see [`emitter_draw_order`]).
+    /// The keys drawn this frame, in draw order (see [`compare_draws`]).
     /// The draw loops walk this list rather than the map, whose iteration
     /// order is arbitrary.
     draw_order: Vec<EmitterKey>,
@@ -215,16 +220,18 @@ impl VfxRenderResources {
         let shader = compile_billboard_shader(gpu, shaders)?;
         let view_bgl = view_bind_group_layout(gpu)?;
         let texture_bgl = texture_bind_group_layout(gpu)?;
+        let draw_bgl = draw_bind_group_layout(gpu)?;
         let inputs = ParticlePipelineInputs {
             shader: &shader,
             view_bgl: &view_bgl,
             texture_bgl: &texture_bgl,
+            draw_bgl: &draw_bgl,
             color_format,
             depth_format,
             sample_count,
         };
-        let pipeline = create_billboard_pipeline(gpu, &inputs)?;
-        let geometry_pipeline = create_geometry_pipeline(gpu, &inputs)?;
+        let pipelines = ParticlePipelines::new(gpu, &inputs)?;
+        let draw_ring = DrawUniformRing::new(gpu, &draw_bgl, DrawUniformRing::INITIAL_CAPACITY)?;
 
         let identity_instance_buffer =
             gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -233,11 +240,12 @@ impl VfxRenderResources {
                 usage: acacia_gpu::api::BufferUsages::VERTEX,
             })?;
 
-        let quad_vertex_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-            label: Some("acacia.particles.unit_quad_vb"),
-            contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
-            usage: acacia_gpu::api::BufferUsages::VERTEX,
-        })?;
+        let quad_vertex_buffer =
+            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                label: Some("acacia.particles.unit_quad_vb"),
+                contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
+                usage: acacia_gpu::api::BufferUsages::VERTEX,
+            })?;
         let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
@@ -259,8 +267,9 @@ impl VfxRenderResources {
             shader,
             view_bgl,
             texture_bgl,
-            pipeline,
-            geometry_pipeline,
+            draw_bgl,
+            pipelines,
+            draw_ring,
             quad_vertex_buffer,
             quad_index_buffer,
             identity_instance_buffer,
@@ -368,7 +377,8 @@ impl VfxRenderResources {
             let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
                 label: Some("acacia.particles.instance_buffer"),
                 size: cap as u64 * std::mem::size_of::<ParticleInstance3D>() as u64,
-                usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::VERTEX
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             })?;
             self.emitter_instances.insert(
                 key,
@@ -378,11 +388,14 @@ impl VfxRenderResources {
                     count: 0,
                     texture: None,
                     draw: EmitterDraw::Billboard,
+                    blend: BlendMode::Alpha,
+                    draw_offset: 0,
                     geometry: None,
                 },
             );
         }
-        Ok(self.emitter_instances
+        Ok(self
+            .emitter_instances
             .get_mut(&key)
             .expect("entry just inserted/confirmed"))
     }
@@ -502,20 +515,66 @@ impl VfxRenderResources {
             .iter()
             .filter_map(|key| self.emitter_instances.get(key).map(|entry| (*key, entry)))
     }
+
+    /// The pipeline drawing `shape` with `blend`.
+    fn pipeline(&self, shape: PipelineShape, blend: BlendMode) -> &acacia_gpu::api::RenderPipeline {
+        self.pipelines.get(shape, blend)
+    }
+
+    /// The `@group(2)` bind group every draw selects its slot of.
+    fn draw_bind_group(&self) -> &acacia_gpu::api::BindGroup {
+        &self.draw_ring.bind_group
+    }
+
+    /// Record this frame's draw order and upload each drawn emitter's draw
+    /// uniform into the slot matching its place in that order.
+    ///
+    /// A failed upload draws nothing this frame rather than drawing every
+    /// emitter with another one's settings.
+    fn set_draw_order(&mut self, gpu: &GpuDevice, ordered: &[(EmitterKey, VfxDrawUniform)]) {
+        self.draw_order.clear();
+        let uniforms: Vec<VfxDrawUniform> = ordered.iter().map(|(_, uniform)| *uniform).collect();
+        if let Err(error) = self.draw_ring.write(gpu, &self.draw_bgl, &uniforms) {
+            tracing::warn!(%error, "failed to upload VFX draw uniforms");
+            return;
+        }
+        for (slot, (key, _)) in ordered.iter().enumerate() {
+            if let Some(entry) = self.emitter_instances.get_mut(key) {
+                entry.draw_offset = self.draw_ring.offset(slot as u32);
+            }
+            self.draw_order.push(*key);
+        }
+    }
 }
 
-/// Order this frame's draws. Emitters that sort nothing (`SortMode::None`,
-/// `depth == None`) draw first, in a stable key order; emitters that sort
-/// (every other [`SortMode`]) follow back to front by their squared
-/// distance to the camera, ties broken by key. Pure, so the order the draw
-/// loops replay is unit-testable without a device.
-fn emitter_draw_order(entries: &mut [(EmitterKey, Option<f32>)]) {
-    entries.sort_by(|(a_key, a_depth), (b_key, b_depth)| match (a_depth, b_depth) {
-        (None, None) => a_key.cmp(b_key),
-        (None, Some(_)) => std::cmp::Ordering::Less,
-        (Some(_), None) => std::cmp::Ordering::Greater,
-        (Some(a), Some(b)) => b.total_cmp(a).then_with(|| a_key.cmp(b_key)),
-    });
+/// Where an emitter draws among the others this frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct DrawRank {
+    /// The emitter's `sorting_order`: lower draws first, so higher shows on
+    /// top.
+    sorting_order: i32,
+    /// Squared camera distance, or `None` when its effect sorts nothing.
+    depth: Option<f32>,
+}
+
+/// The order of this frame's draws. `sorting_order` decides first, lowest
+/// first. Within one sorting order, emitters that sort nothing
+/// (`SortMode::None`, `depth == None`) draw first, in a stable key order;
+/// emitters that sort (every other [`SortMode`]) follow back to front by their
+/// squared distance to the camera, ties broken by key. Pure, so the order the
+/// draw loop replays is unit-testable without a device.
+fn compare_draws(
+    (a_key, a): (EmitterKey, DrawRank),
+    (b_key, b): (EmitterKey, DrawRank),
+) -> std::cmp::Ordering {
+    a.sorting_order
+        .cmp(&b.sorting_order)
+        .then_with(|| match (a.depth, b.depth) {
+            (None, None) => a_key.cmp(&b_key),
+            (None, Some(_)) => std::cmp::Ordering::Less,
+            (Some(_), None) => std::cmp::Ordering::Greater,
+            (Some(a), Some(b)) => b.total_cmp(&a).then_with(|| a_key.cmp(&b_key)),
+        })
 }
 
 /// Whether a cached emitter entry should be retained: keep it iff its emitter

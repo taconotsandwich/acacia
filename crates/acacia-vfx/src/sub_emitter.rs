@@ -363,7 +363,7 @@ pub(crate) fn advance<V: SimVec>(state: &mut SubEmitterState<V>, child: &Compile
     integrate(&mut state.particles, &state.scratch.offset, &cx, None, None);
     if child.layout.trail {
         state.particles.enable_trail();
-        state.particles.record_trail();
+        state.particles.record_trail(dt, child.trail_interval);
     }
     kill_expired_in(&mut state.particles, cx.frame, None);
 }

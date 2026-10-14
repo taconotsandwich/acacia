@@ -26,7 +26,7 @@ fn build_view_uniform_identity_camera_basis() {
     // Identity transform: right = +X, up = +Y.
     let cam = test_camera();
     let xf = GlobalTransform3D::identity();
-    let u = build_view_uniform(&cam, &xf, 0.0);
+    let u = build_view_uniform(&cam, &xf);
     assert!((u.camera_right[0] - 1.0).abs() < 1e-5);
     assert!(u.camera_right[1].abs() < 1e-5);
     assert!(u.camera_up[1] - 1.0 < 1e-5);
@@ -42,7 +42,7 @@ fn build_view_uniform_rotated_camera_basis() {
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
         scale: Vec3::ONE,
     };
-    let u = build_view_uniform(&cam, &xf, 0.0);
+    let u = build_view_uniform(&cam, &xf);
     // right = rot * X = (0, 0, -1).
     assert!(u.camera_right[0].abs() < 1e-5, "right.x");
     assert!((u.camera_right[2] + 1.0).abs() < 1e-5, "right.z");
@@ -51,105 +51,11 @@ fn build_view_uniform_rotated_camera_basis() {
 }
 
 #[test]
-fn build_view_uniform_passes_stretch_param() {
-    let cam = test_camera();
-    let xf = GlobalTransform3D::identity();
-    let u = build_view_uniform(&cam, &xf, 2.5);
-    assert_eq!(u.params[0], 2.5);
-    // Negative clamps to 0.
-    let u2 = build_view_uniform(&cam, &xf, -1.0);
-    assert_eq!(u2.params[0], 0.0);
-}
-
-#[test]
-fn stretch_only_for_stretched_billboard() {
-    assert_eq!(stretch_for_mode(RenderMode::Billboard), 0.0);
-    assert!(stretch_for_mode(RenderMode::StretchedBillboard) > 0.0);
-    // Mesh/Trail build their own geometry, so the quad stretch is unused.
-    assert_eq!(stretch_for_mode(RenderMode::Mesh), 0.0);
-    assert_eq!(stretch_for_mode(RenderMode::Trail), 0.0);
-}
-
-#[test]
-fn sort_back_to_front_orders_farthest_first() {
-    let cam = Vec3::new(0.0, 0.0, 0.0);
-    let mut instances = vec![
-        ParticleInstance3D {
-            position: [0.0, 0.0, -1.0],
-            size: 1.0,
-            color: 0,
-            rotation: 0.0,
-            uv_rect: instance::FULL_UV_RECT,
-        },
-        ParticleInstance3D {
-            position: [0.0, 0.0, -10.0],
-            size: 1.0,
-            color: 0,
-            rotation: 0.0,
-            uv_rect: instance::FULL_UV_RECT,
-        },
-        ParticleInstance3D {
-            position: [0.0, 0.0, -5.0],
-            size: 1.0,
-            color: 0,
-            rotation: 0.0,
-            uv_rect: instance::FULL_UV_RECT,
-        },
-    ];
-    sort_back_to_front(&mut instances, cam);
-    // Farthest (z = -10) first, nearest (z = -1) last.
-    assert_eq!(instances[0].position[2], -10.0);
-    assert_eq!(instances[1].position[2], -5.0);
-    assert_eq!(instances[2].position[2], -1.0);
-}
-
-#[test]
-fn sort_back_to_front_handles_empty_and_single() {
-    let cam = Vec3::ZERO;
-    let mut empty: Vec<ParticleInstance3D> = Vec::new();
-    sort_back_to_front(&mut empty, cam);
-    assert!(empty.is_empty());
-
-    let mut one = vec![ParticleInstance3D {
-        position: [1.0, 2.0, 3.0],
-        size: 1.0,
-        color: 0,
-        rotation: 0.0,
-        uv_rect: instance::FULL_UV_RECT,
-    }];
-    sort_back_to_front(&mut one, cam);
-    assert_eq!(one.len(), 1);
-}
-
-#[test]
-fn sort_back_to_front_is_nan_safe_and_deterministic() {
-    // A particle whose position is NaN yields a NaN squared distance. With
-    // the old `partial_cmp(...).unwrap_or(Equal)` comparator the order is
-    // non-total and can scramble (or panic on some std sorts); with
-    // `total_cmp` it is well-defined. This must not panic, must keep every
-    // element, and the finite elements must retain their back-to-front
-    // (farthest-first) order relative to each other.
-    let cam = Vec3::ZERO;
-    let make = |z: f32| ParticleInstance3D {
-        position: [0.0, 0.0, z],
-        size: 1.0,
-        color: 0,
-        rotation: 0.0,
-        uv_rect: instance::FULL_UV_RECT,
-    };
-    let mut instances = vec![make(-1.0), make(f32::NAN), make(-10.0), make(-5.0)];
-    sort_back_to_front(&mut instances, cam);
-    assert_eq!(instances.len(), 4, "no elements dropped");
-
-    // The finite distances, in the order they ended up, must be descending
-    // (farthest first). NaN sorts to one end under total_cmp; filter it out
-    // and check the remaining finite ones are monotonically non-increasing.
-    let finite_d2: Vec<f32> = instances
-        .iter()
-        .map(|i| dist2(i.position, cam))
-        .filter(|d| d.is_finite())
-        .collect();
-    assert_eq!(finite_d2, vec![100.0, 25.0, 1.0], "finite order preserved");
+fn view_uniform_params_are_reserved_zero() {
+    // Per-emitter draw settings live in each emitter's draw uniform; the view
+    // uniform's params stay zero so no emitter's stretch leaks into another.
+    let u = build_view_uniform(&test_camera(), &GlobalTransform3D::identity());
+    assert_eq!(u.params, [0.0; 4]);
 }
 
 #[test]
@@ -265,6 +171,7 @@ fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
             color: 0,
             rotation: 0.0,
             uv_rect: instance::FULL_UV_RECT,
+            velocity: [0.0; 3],
         });
         upload.max_particles = 16;
     }
@@ -480,3 +387,5 @@ fn billboard_color_format_follows_target() {
 
 #[cfg(feature = "particles3d")]
 mod draw_order;
+mod draw_uniforms;
+mod particle_order;

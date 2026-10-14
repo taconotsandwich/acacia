@@ -93,7 +93,8 @@ fn full_width() -> ParticleValue<f32> {
     ParticleValue::Constant(1.0)
 }
 
-/// How a trail ribbon is built.
+/// How a trail ribbon is built. Its alpha fades from the particle's own at
+/// the head to zero at the tail.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 #[non_exhaustive]

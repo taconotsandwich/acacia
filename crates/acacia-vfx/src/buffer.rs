@@ -13,11 +13,10 @@ pub(crate) const MAX_PARTICLE_CAPACITY: u32 = 1 << 20; // 1_048_576
 
 /// Recent positions retained per particle for ribbon (trail) rendering.
 ///
-/// A fixed constant rather than an authored knob: `RenderMode::Trail` carries no
-/// parameters on the authored surface, so the ribbon length is not something an
-/// asset can ask for. Eight samples give a visible ribbon at any frame rate and
-/// cost `8 * size_of::<V>()` bytes per particle — allocated only for emitters
-/// that actually render trails.
+/// The ribbon's length in time is authored (`TrailConfig::lifetime`); this is
+/// how many samples span it. Eight samples give a smooth ribbon and cost
+/// `8 * size_of::<V>()` bytes per particle, allocated only for emitters that
+/// actually render trails.
 pub const TRAIL_SAMPLES: usize = 8;
 
 /// Contiguous SoA storage for a single emitter's particles.
@@ -53,6 +52,8 @@ pub struct ParticleBuffer<V: ParticleVec> {
     /// [`Self::swap_remove`] reorders slots: an index-keyed history kept
     /// anywhere else would smear one dead particle's ribbon onto another.
     trail: Option<Vec<[V; TRAIL_SAMPLES]>>,
+    /// Seconds simulated since the trail history last shifted.
+    trail_clock: f32,
 
     // Bookkeeping.
     count: u32,
@@ -87,6 +88,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             angular_velocity: None,
             custom_data: None,
             trail: None,
+            trail_clock: 0.0,
             count: 0,
             capacity,
         }
@@ -167,19 +169,56 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             *samples = [*position; TRAIL_SAMPLES];
         }
         self.trail = Some(trail);
+        self.trail_clock = 0.0;
     }
 
-    /// Push every live particle's current position onto the front of its trail
-    /// history, dropping the oldest sample. A no-op when trails are disabled.
+    /// Advance every live particle's trail history by `dt` seconds. A no-op
+    /// when trails are disabled.
+    ///
+    /// Sample `0` always follows the particle's current position. The older
+    /// samples are taken every `interval` seconds of simulated time: sample
+    /// `k` is where the particle was at the `k`-th most recent multiple of
+    /// `interval`, so a ribbon spans the same time, and passes through the
+    /// same points, at any frame rate. A step long enough to owe several
+    /// samples places them along the straight line it moved. A non-positive
+    /// or non-finite `interval` shifts once per call, keeping the previous
+    /// head as sample `1`.
     ///
     /// Called once per simulation step, after integration, so sample `0` is
     /// always the position the particle is drawn at this frame.
-    pub fn record_trail(&mut self) {
+    pub fn record_trail(&mut self, dt: f32, interval: f32) {
         let Some(trail) = self.trail.as_mut() else {
             return;
         };
+        let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
+        let timed = interval > 0.0 && interval.is_finite();
+        let shift = if timed {
+            self.trail_clock += dt;
+            let due = (self.trail_clock / interval).floor();
+            self.trail_clock -= due * interval;
+            (due as usize).min(TRAIL_SAMPLES - 1)
+        } else {
+            1
+        };
+        // How long before now the newest due sample fell.
+        let residual = self.trail_clock;
         for (samples, position) in trail.iter_mut().zip(&self.position[..self.count as usize]) {
-            samples.copy_within(0..TRAIL_SAMPLES - 1, 1);
+            let previous = samples[0];
+            if shift > 0 {
+                samples.copy_within(1..TRAIL_SAMPLES - shift, 1 + shift);
+                for (j, sample) in samples[1..=shift].iter_mut().enumerate() {
+                    // Where along this step's path the sample fell: 0 at the
+                    // previous position, 1 at the current one.
+                    let along = if !timed {
+                        0.0
+                    } else if dt > 0.0 {
+                        (1.0 - (residual + j as f32 * interval) / dt).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    };
+                    *sample = previous * (1.0 - along) + *position * along;
+                }
+            }
             samples[0] = *position;
         }
     }
@@ -291,6 +330,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     /// Drop all live particles without deallocating the backing arrays.
     pub fn clear(&mut self) {
         self.count = 0;
+        self.trail_clock = 0.0;
     }
 
     /// Live particle positions.

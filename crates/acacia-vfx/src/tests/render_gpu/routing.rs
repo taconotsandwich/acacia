@@ -133,10 +133,14 @@ fn gpu_unsupported_features_each_name_their_reason() {
     sorted.render.sort = SortMode::ByDistance;
     assert_eq!(reason(&sorted), Some(CpuOnlyReason::Sorting));
 
-    // Sorting whole emitters needs nothing per particle: it stays on the GPU.
+    // The GPU draw has no per-particle sort by age either.
     let mut by_age = ParticleEffect::default();
     by_age.render.sort = SortMode::OldestFirst;
-    assert_eq!(reason(&by_age), None);
+    assert_eq!(reason(&by_age), Some(CpuOnlyReason::Sorting));
+
+    let mut additive = ParticleEffect::default();
+    additive.render.blend = crate::effect::BlendMode::Additive;
+    assert_eq!(reason(&additive), Some(CpuOnlyReason::Blend));
 
     let mut local = ParticleEffect::default();
     local.lifecycle.simulation_space = SimulationSpace::Local;

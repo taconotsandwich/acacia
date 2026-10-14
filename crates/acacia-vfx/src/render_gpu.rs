@@ -36,7 +36,7 @@ use std::sync::Arc;
 use crate::compiled::{
     CompiledColor, CompiledEffect, CompiledEffectCache, CompiledOp, CompiledValue, Op,
 };
-use crate::effect::{RenderMode, SortMode};
+use crate::effect::{BlendMode, RenderMode, SortMode};
 use crate::emitter::{EmitterState, ParticleBackend, ParticleSystem3D};
 use crate::events::CollisionMode;
 use crate::gpu::variant::WORKGROUP_SIZE;

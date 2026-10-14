@@ -14,6 +14,7 @@ use acacia_core::{AssetId, Resource};
 use glam::{EulerRot, Quat, UVec2, Vec2, Vec3, Vec4};
 
 use crate::budget::CullingConfig;
+use crate::buffer::TRAIL_SAMPLES;
 use crate::curve::{Curve, Gradient};
 use crate::effect::{
     EmitFrom, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderConfig,
@@ -98,6 +99,10 @@ pub(crate) struct CompiledEffect {
     // Only the GPU backend reads it, and that backend is 3D-only for now.
     #[cfg_attr(not(feature = "particles3d"), allow(dead_code))]
     pub render: RenderConfig,
+    /// A trail ribbon's width along its length, in multiples of the size.
+    pub trail_width: CompiledValue<f32>,
+    /// Seconds between a trail's recorded samples.
+    pub trail_interval: f32,
     pub collision: CollisionConfig,
     pub events: EventConfig,
     pub lod: Option<LodConfig>,
@@ -172,6 +177,9 @@ impl CompiledEffect {
             color: CompiledColor::compile(&init.color, &mut luts, params, Vec4::ONE),
         };
         let ops = CompiledOps::compile(&effect.modifiers, &mut luts, params);
+        let trail = &effect.render.trail;
+        let trail_width = CompiledValue::compile(&trail.width, &mut luts, params, 1.0);
+        let trail_interval = sanitized(trail.lifetime, 0.0).max(0.0) / (TRAIL_SAMPLES - 1) as f32;
         let layout = BufferLayout {
             color: initial.color.as_constant() != Some(Vec4::ONE)
                 || ops.any(|op| matches!(op, Op::Color { .. })),
@@ -197,6 +205,8 @@ impl CompiledEffect {
             ops,
             layout,
             render: effect.render.clone(),
+            trail_width,
+            trail_interval,
             collision: effect.collision,
             events: effect.events,
             lod: effect.lod,

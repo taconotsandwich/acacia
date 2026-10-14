@@ -44,7 +44,9 @@ enum Claim {
     Consumed(&'static str),
     /// Read on some paths only; the locus names where, and what is left out.
     Partial(&'static str),
-    /// Authored and read nowhere; the locus says what is missing.
+    /// Authored and read nowhere; the locus says what is missing. No field
+    /// is a gap today; the variant stays so a new field can be claimed as one.
+    #[allow(dead_code)]
     Gap(&'static str),
 }
 
@@ -69,13 +71,14 @@ impl Claim {
 type Entry = (&'static str, Claim);
 
 /// Claims for the authored fields of both emitter components (they declare the
-/// same five).
+/// same six).
 const EMITTER_CLAIMS: &[Entry] = &[
     ("auto_play", Claim::Consumed("from_authored derives the initial playback state, the one construction chokepoint the serde shadow routes through")),
     ("backend", Claim::Consumed("emitter::components::effective_backend routes it at runtime without rewriting it: simulate::core skips GPU emitters, render::prepare skips non-CPU emitters, render_gpu::compute admits the GPU ones")),
-    ("effect", Claim::Consumed("render::view::resolve_effect_ref and the simulate systems resolve the asset every frame")),
+    ("effect", Claim::Consumed("render::view::try_resolve_effect_ref and the simulate systems resolve the asset every frame")),
     ("max_particles", Claim::Consumed("emitter::components::effective_capacity overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),
     ("seed", Claim::Consumed("random::fold_seed keys every particle's counter-based seed on the CPU; the GPU spawn step carries it into SimParams")),
+    ("sorting_order", Claim::Consumed("render::resources::compare_draws orders emitters by it before camera distance")),
 ];
 
 /// Claims for the sections of the `ParticleEffect` asset. Each section's
@@ -191,23 +194,23 @@ const INITIAL_CLAIMS: &[Entry] = &[
 ];
 
 const RENDER_CLAIMS: &[Entry] = &[
-    ("blend", Claim::Gap("blend has no reader: every particle pass alpha-blends, and the blend-mode pipeline cache is a later unit")),
+    ("blend", Claim::Consumed("render::targets::blend_pipeline_state builds a pipeline pair per mode and the CPU pass binds the emitter's; render_gpu::routing runs non-Alpha blends on the CPU backend")),
     ("mesh", Claim::Consumed("render::view::effect_mesh instances it for RenderMode::Mesh, and the loader registers it as a load dependency")),
-    ("mode", Claim::Partial("mode picks the draw in render::view::emitter_draw_for_mode, and render_gpu::routing sends Trail, Mesh and StretchedBillboard to the CPU backend; the stretch is one view-wide value (render::view::max_active_stretch_3d), so once any emitter is StretchedBillboard every billboard in that view stretches")),
-    ("sort", Claim::Partial("sort orders emitters in render::resources::emitter_draw_order and ByDistance sorts particles back-to-front in render::prepare; OldestFirst and YoungestFirst keep storage order within the emitter")),
-    ("stretch", Claim::Consumed("render::view reads the section; its fields are claimed under StretchConfig")),
+    ("mode", Claim::Consumed("mode picks the draw in render::view::emitter_draw_for_mode, StretchedBillboard turns on the emitter's own render::targets::VfxDrawUniform stretch, and render_gpu::routing runs Trail, Mesh and StretchedBillboard on the CPU backend")),
+    ("sort", Claim::Consumed("sort orders emitters in render::resources::compare_draws and particles in render::view::particle_draw_order (distance or age); render_gpu::routing runs sorted effects on the CPU backend")),
+    ("stretch", Claim::Consumed("render::targets::VfxDrawUniform::for_render reads the section; its fields are claimed under StretchConfig")),
     ("texture", Claim::Consumed("render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency")),
-    ("trail", Claim::Consumed("render::view reads the section; its fields are claimed under TrailConfig")),
+    ("trail", Claim::Consumed("compiled::CompiledEffect compiles the section; its fields are claimed under TrailConfig")),
 ];
 
 const STRETCH_CLAIMS: &[Entry] = &[
-    ("length_scale", Claim::Gap("length_scale has no reader: the stretched billboard uses a fixed view-wide factor until per-emitter draw uniforms land")),
-    ("velocity_scale", Claim::Gap("velocity_scale has no reader: the stretched billboard uses a fixed view-wide factor until per-emitter draw uniforms land")),
+    ("length_scale", Claim::Consumed("VfxDrawUniform::for_render passes it to billboard.wgsl, which lengthens the quad by size * length_scale")),
+    ("velocity_scale", Claim::Consumed("VfxDrawUniform::for_render passes it to billboard.wgsl, which adds size * speed * velocity_scale to the length")),
 ];
 
 const TRAIL_CLAIMS: &[Entry] = &[
-    ("lifetime", Claim::Gap("lifetime has no reader: trails keep a fixed number of per-step samples until time-sampled trails land")),
-    ("width", Claim::Gap("width has no reader: the ribbon is as wide as the particle until time-sampled trails land")),
+    ("lifetime", Claim::Consumed("compiled::CompiledEffect::trail_interval spaces buffer::ParticleBuffer::record_trail's samples so the ribbon spans it")),
+    ("width", Claim::Consumed("render::prepare evaluates compiled trail_width along the ribbon for geometry::build_trail_ribbons")),
 ];
 
 const SUB_EMITTER_CLAIMS: &[Entry] = &[
@@ -281,13 +284,6 @@ const CULLING_CLAIMS: &[Entry] = &[(
 const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[
     ("CollisionConfig", "mode", "partial"),
     ("LodConfig", "far", "partial"),
-    ("RenderConfig", "blend", "gap"),
-    ("RenderConfig", "mode", "partial"),
-    ("RenderConfig", "sort", "partial"),
-    ("StretchConfig", "length_scale", "gap"),
-    ("StretchConfig", "velocity_scale", "gap"),
-    ("TrailConfig", "lifetime", "gap"),
-    ("TrailConfig", "width", "gap"),
 ];
 
 /// An effect with every optional section filled in, so serializing it

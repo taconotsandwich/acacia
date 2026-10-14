@@ -334,6 +334,24 @@ fn v1_collision_turns_world_queries_on_only_when_something_reads_them() {
 }
 
 #[test]
+fn v1_trails_keep_their_taper() {
+    let base = "spawn_rate = 1.0\nspeed_range = [1.0, 1.0]\nlifetime_range = [1.0, 1.0]\nmax_particles = 8\n";
+    let trail = decode(&format!("{base}render_mode = \"Trail\"\n"))
+        .unwrap()
+        .effect;
+    let width = &trail.render.trail.width;
+    assert_ne!(width, &TrailConfig::default().width, "{width:?}");
+    let ParticleValue::Curve { curve, .. } = width else {
+        panic!("a v1 trail tapers along a curve: {width:?}");
+    };
+    assert_eq!(curve.sample(0.0), 1.0);
+    assert_eq!(curve.sample(1.0), 0.0);
+    // Every other v1 render mode keeps the default trail settings.
+    let plain = decode(base).unwrap().effect;
+    assert_eq!(plain.render.trail, TrailConfig::default());
+}
+
+#[test]
 fn v1_documents_missing_a_required_key_are_malformed() {
     assert!(matches!(
         decode("spawn_rate = 1.0\n"),

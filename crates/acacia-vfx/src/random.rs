@@ -145,6 +145,8 @@ pub(crate) mod channel {
     pub(crate) const BURST: u32 = 0x6000;
     /// Sub-emitter releases: entry `i` uses `SUB_EMITTER + i`.
     pub(crate) const SUB_EMITTER: u32 = 0x7000;
+    /// A trail's width along its ribbon.
+    pub(crate) const TRAIL_WIDTH: u32 = 0x7800;
 
     /// The channel base of modifier `index`.
     #[inline]

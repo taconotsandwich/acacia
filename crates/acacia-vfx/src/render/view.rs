@@ -209,11 +209,7 @@ fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
 /// `right`/`up` basis from its rotation (the proven billboard basis: the quad
 /// faces the camera by spanning these axes).
 #[cfg(feature = "particles3d")]
-pub fn build_view_uniform(
-    camera: &Camera3D,
-    transform: &GlobalTransform3D,
-    stretch: f32,
-) -> VfxViewUniform {
+pub fn build_view_uniform(camera: &Camera3D, transform: &GlobalTransform3D) -> VfxViewUniform {
     let vp = camera.projection_matrix() * camera.view_matrix(transform);
     let right = (transform.rotation * Vec3::X).normalize_or_zero();
     let up = (transform.rotation * Vec3::Y).normalize_or_zero();
@@ -221,7 +217,7 @@ pub fn build_view_uniform(
         view_projection: vp.to_cols_array_2d(),
         camera_right: [right.x, right.y, right.z, 0.0],
         camera_up: [up.x, up.y, up.z, 0.0],
-        params: [stretch.max(0.0), 0.0, 0.0, 0.0],
+        params: [0.0; 4],
     }
 }
 
@@ -234,14 +230,13 @@ pub fn build_view_uniform_2d(
     camera_pos: Vec2,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
-    stretch: f32,
 ) -> VfxViewUniform {
     let vp = build_view_projection(camera, camera_pos, screen, ppu);
     VfxViewUniform {
         view_projection: vp.to_cols_array_2d(),
         camera_right: [1.0, 0.0, 0.0, 0.0],
         camera_up: [0.0, 1.0, 0.0, 0.0],
-        params: [stretch.max(0.0), 0.0, 0.0, 0.0],
+        params: [0.0; 4],
     }
 }
 
@@ -260,20 +255,10 @@ fn camera2d_world_position(position: Vec2) -> Vec3 {
 // Effect resolution helpers
 // ---------------------------------------------------------------------------
 
-/// Resolve a [`ParticleEffect`] for an emitter's effect reference via the
-/// asset server, returning a default effect if unresolved (so the emitter
-/// still renders with sensible billboard defaults rather than vanishing).
-pub(crate) fn resolve_effect_ref(
-    world: &World,
-    effect_ref: AssetRef<ParticleEffect>,
-) -> Arc<ParticleEffect> {
-    try_resolve_effect_ref(world, effect_ref).unwrap_or_else(default_effect)
-}
-
 /// Resolve an effect reference through the asset server, `None` when the
 /// reference is nil, unknown, or still loading. Simulation uses this (an
 /// emitter without a loaded effect spawns nothing on either backend); drawing
-/// falls back to [`resolve_effect_ref`]'s default.
+/// falls back to [`default_effect`].
 pub(crate) fn try_resolve_effect_ref(
     world: &World,
     effect_ref: AssetRef<ParticleEffect>,
@@ -307,7 +292,7 @@ fn effect_texture(effect: &ParticleEffect) -> Option<AssetId> {
 }
 
 /// The particle texture an effect *reference* authored, resolved through the
-/// same canonical asset handle as [`resolve_effect_ref`] but without cloning the
+/// same canonical asset handle as [`try_resolve_effect_ref`] but without cloning the
 /// whole effect. `None` when the reference is nil, the effect has not resolved
 /// yet, or it authored no texture — all of which mean "draw the default white".
 /// Used by the texture upload prep and by the GPU indirect draw, which has no
@@ -326,16 +311,6 @@ pub(crate) fn resolve_effect_texture(
         .or_else(|| server.has_catalog_entry(id).then(|| server.load(id)))?;
     let effect = handle.get()?;
     effect_texture(&effect)
-}
-
-#[cfg(feature = "particles3d")]
-fn resolve_effect(world: &World, emitter: &ParticleSystem3D) -> Arc<ParticleEffect> {
-    resolve_effect_ref(world, emitter.effect)
-}
-
-#[cfg(feature = "particles2d")]
-fn resolve_effect_2d(world: &World, emitter: &ParticleSystem2D) -> Arc<ParticleEffect> {
-    resolve_effect_ref(world, emitter.effect)
 }
 
 /// Pull the `(columns, rows)` sprite-sheet grid out of an effect's
@@ -450,100 +425,57 @@ fn resolve_mesh_geometry(
     !indices.is_empty()
 }
 
-/// Stretch factor for the view uniform given an effect's render mode. Only
-/// `StretchedBillboard` enables the (uniform) stretch; every other mode uses
-/// 0.0 — `Billboard` because it is unstretched, and `Mesh`/`Trail` because
-/// they build their own geometry and never expand the shared unit quad.
-fn stretch_for_mode(mode: RenderMode) -> f32 {
-    match mode {
-        RenderMode::StretchedBillboard => 2.0,
-        _ => 0.0,
-    }
-}
-
-/// Largest [`stretch_for_mode`] across all active 3D CPU emitters this frame.
-#[cfg(feature = "particles3d")]
-fn max_active_stretch_3d(world: &World) -> f32 {
-    let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
-    let mut stretch = 0.0f32;
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(emitter_tid) {
-            continue;
-        }
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<ParticleSystem3D>(entity) {
-                continue;
-            }
-            let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
-                continue;
-            };
-            if emitter.effective_backend() != ParticleBackend::Cpu
-                || emitter.state() == EmitterState::Stopped
-                || emitter.particle_count() == 0
-            {
-                continue;
-            }
-            let effect = resolve_effect(world, &emitter);
-            stretch = stretch.max(stretch_for_mode(effect.render.mode));
-        }
-    }
-    stretch
-}
-
-/// Largest [`stretch_for_mode`] across all active 2D CPU emitters this frame.
-#[cfg(feature = "particles2d")]
-fn max_active_stretch_2d(world: &World) -> f32 {
-    let emitter_tid = ComponentTypeId::of::<ParticleSystem2D>();
-    let mut stretch = 0.0f32;
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(emitter_tid) {
-            continue;
-        }
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<ParticleSystem2D>(entity) {
-                continue;
-            }
-            let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
-                continue;
-            };
-            if emitter.effective_backend() != ParticleBackend::Cpu
-                || emitter.state() == EmitterState::Stopped
-                || emitter.particle_count() == 0
-            {
-                continue;
-            }
-            let effect = resolve_effect_2d(world, &emitter);
-            stretch = stretch.max(stretch_for_mode(effect.render.mode));
-        }
-    }
-    stretch
-}
-
-/// Back-to-front sort of an instance list by squared distance to the camera
-/// (farthest first), for correct alpha blending. Used for `ByDistance`.
-///
-/// Ordering uses [`f32::total_cmp`], a *total* order over all `f32` values
-/// (including NaN and signed zeros), so the comparator is always well-defined.
-/// A `partial_cmp(...).unwrap_or(Equal)` comparator is non-total in the
-/// presence of NaN, which scrambles the result and can even panic under some
-/// `slice::sort` implementations; `total_cmp` makes the order deterministic and
-/// NaN-safe. NaN distances (e.g. an emitter that produced a non-finite
-/// position) sort as the largest magnitude under `total_cmp`, i.e. drawn first.
-pub fn sort_back_to_front(instances: &mut [ParticleInstance3D], camera_pos: Vec3) {
-    instances.sort_by(|a, b| {
-        let da = dist2(a.position, camera_pos);
-        let db = dist2(b.position, camera_pos);
-        // Farthest first: compare db vs da using the total order on f32.
-        db.total_cmp(&da)
-    });
-}
-
 #[inline]
 fn dist2(p: [f32; 3], c: Vec3) -> f32 {
     let dx = p[0] - c.x;
     let dy = p[1] - c.y;
     let dz = p[2] - c.z;
     dx * dx + dy * dy + dz * dz
+}
+
+/// Fill `order` with the order an emitter's particles draw in for `sort`, as
+/// indices into `instances` (one per particle, in storage order, positions in
+/// world space). Returns `false`, leaving `order` empty, for storage order.
+///
+/// * `ByDistance`: farthest from the camera first.
+/// * `OldestFirst`: largest age first, so newer particles draw on top.
+/// * `YoungestFirst`: smallest age first, so older particles draw on top.
+///
+/// The sort is stable, so ties keep storage order, and compares with
+/// [`f32::total_cmp`], so a NaN cannot scramble it.
+fn particle_draw_order(
+    sort: SortMode,
+    instances: &[ParticleInstance3D],
+    ages: &[f32],
+    camera_pos: Vec3,
+    order: &mut Vec<u32>,
+) -> bool {
+    order.clear();
+    if sort == SortMode::None {
+        return false;
+    }
+    order.extend(0..instances.len() as u32);
+    let age = |i: u32| ages.get(i as usize).copied().unwrap_or(0.0);
+    let distance = |i: u32| dist2(instances[i as usize].position, camera_pos);
+    match sort {
+        SortMode::ByDistance => order.sort_by(|&a, &b| distance(b).total_cmp(&distance(a))),
+        SortMode::OldestFirst => order.sort_by(|&a, &b| age(b).total_cmp(&age(a))),
+        SortMode::YoungestFirst => order.sort_by(|&a, &b| age(a).total_cmp(&age(b))),
+        SortMode::None => {}
+    }
+    true
+}
+
+/// Rearrange `instances` into `order` (see [`particle_draw_order`]), using
+/// `spare` as the destination so no allocation survives the frame.
+fn apply_draw_order(
+    instances: &mut Vec<ParticleInstance3D>,
+    order: &[u32],
+    spare: &mut Vec<ParticleInstance3D>,
+) {
+    spare.clear();
+    spare.extend(order.iter().map(|&i| instances[i as usize]));
+    std::mem::swap(instances, spare);
 }
 
 // ---------------------------------------------------------------------------

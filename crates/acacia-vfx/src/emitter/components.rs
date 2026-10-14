@@ -27,17 +27,22 @@ macro_rules! define_emitter {
             max_particles: u32,
             #[serde(default = "default_true")]
             auto_play: bool,
+            #[serde(default)]
+            sorting_order: i32,
         }
 
         impl From<$shadow> for $name {
             fn from(shadow: $shadow) -> Self {
-                Self::from_authored(
-                    shadow.effect,
-                    shadow.backend,
-                    shadow.seed,
-                    shadow.max_particles,
-                    shadow.auto_play,
-                )
+                Self {
+                    sorting_order: shadow.sorting_order,
+                    ..Self::from_authored(
+                        shadow.effect,
+                        shadow.backend,
+                        shadow.seed,
+                        shadow.max_particles,
+                        shadow.auto_play,
+                    )
+                }
             }
         }
 
@@ -66,6 +71,11 @@ macro_rules! define_emitter {
             /// Whether the emitter begins playing when it spawns.
             #[serde(default = "default_true")]
             pub auto_play: bool,
+            /// Where this emitter draws among the others: lower draws first,
+            /// so a higher order shows on top. Camera-distance sorting only
+            /// applies between emitters of the same order.
+            #[serde(default)]
+            pub sorting_order: i32,
 
             /// Particles, timeline and events (runtime-only).
             #[serde(skip)]
@@ -100,6 +110,7 @@ macro_rules! define_emitter {
                     seed,
                     max_particles,
                     auto_play,
+                    sorting_order: 0,
                     core: EmitterCore::new(auto_play),
                 }
             }

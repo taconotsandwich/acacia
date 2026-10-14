@@ -39,8 +39,7 @@ struct ViewUniform {
     // Camera world-space basis. `.xyz` used; `.w` is padding.
     camera_right: vec4<f32>,
     camera_up: vec4<f32>,
-    // x = stretch factor along `up` for StretchedBillboard (0 = plain
-    // billboard). y/z/w reserved.
+    // Reserved, written as zero.
     params: vec4<f32>,
 };
 
@@ -89,18 +88,13 @@ fn vs_main(in: VertexInput) -> VertexOutput {
         centered.x * sin_r + centered.y * cos_r,
     );
 
-    // Optional uniform stretch along the up axis (StretchedBillboard cheap
-    // approximation). stretch <= 0 leaves the quad square.
-    let stretch = view.params.x;
-    let up_scale = select(1.0, stretch, stretch > 0.0);
-
     // Expand into world space using the camera basis. `size` is the full quad
     // edge length in world units; `centered` spans [-0.5, 0.5] so the quad is
     // exactly `size` across.
     let right = view.camera_right.xyz;
     let up = view.camera_up.xyz;
     let offset = right * (rotated.x * p.size)
-        + up * (rotated.y * p.size * up_scale);
+        + up * (rotated.y * p.size);
     let world_pos = p.position + offset;
 
     let clip = view.view_projection * vec4<f32>(world_pos, 1.0);

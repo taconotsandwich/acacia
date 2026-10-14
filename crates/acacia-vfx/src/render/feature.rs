@@ -2,10 +2,11 @@
 // Render feature
 // ---------------------------------------------------------------------------
 
-/// The CPU particle billboard render feature. Registered into the active
+/// The CPU particle render feature. Registered into the active
 /// `RenderPipeline` by `VfxRenderPlugin`. Adds the `vfx_billboard` pass which
-/// composites alpha-blended billboards into the configured color target,
-/// depth-tested against the scene depth.
+/// composites every CPU emitter's billboards, ribbons and meshes into the
+/// configured color target, each with its effect's blend mode, depth-tested
+/// against the scene depth.
 ///
 /// By default the pass writes the always-imported graph output (the swapchain,
 /// [`VFX_COLOR_TARGET`]) so particles are visible in a pure-2D pipeline that
@@ -113,16 +114,29 @@ impl RenderFeature for VfxBillboardFeature {
 
                 let _ = res; // RenderResources unused: all GPU state is cached.
                 let pass = ctx.pass();
-                pass.set_pipeline(&resources.pipeline);
-                pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
-                pass.set_index_buffer(
-                    resources.quad_index_buffer.slice(..),
-                    acacia_gpu::api::IndexFormat::Uint16,
-                );
-
+                // One loop in draw order, so sorting order and back-to-front
+                // emitter sorting hold across billboards, ribbons and meshes
+                // alike. The pipeline only changes when the shape or blend
+                // does.
+                let mut bound: Option<(PipelineShape, BlendMode)> = None;
                 for (key, entry) in resources.ordered_instances() {
-                    if entry.count == 0 || entry.draw != EmitterDraw::Billboard {
+                    if entry.count == 0 {
                         continue;
+                    }
+                    let shape = match entry.draw {
+                        EmitterDraw::Billboard => PipelineShape::Billboard,
+                        EmitterDraw::Trail | EmitterDraw::Mesh(_) => PipelineShape::Geometry,
+                    };
+                    let geometry = match shape {
+                        PipelineShape::Billboard => None,
+                        PipelineShape::Geometry => match entry.geometry.as_ref() {
+                            Some(geometry) if geometry.index_count > 0 => Some(geometry),
+                            _ => continue,
+                        },
+                    };
+                    if bound != Some((shape, entry.blend)) {
+                        pass.set_pipeline(resources.pipeline(shape, entry.blend));
+                        bound = Some((shape, entry.blend));
                     }
                     let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
                         #[cfg(feature = "particles3d")]
@@ -135,53 +149,41 @@ impl RenderFeature for VfxBillboardFeature {
                     // texture has its own group-1 bind group. Emitters with no
                     // authored texture (or one still loading) get the default
                     // 1x1 white, which the shader multiplies by the instance
-                    // color for a plain colored billboard.
+                    // color for a plain colored particle.
                     pass.set_bind_group(1, resources.texture_bind_group(entry.texture), &[]);
-                    pass.set_vertex_buffer(1, entry.buffer.slice(..));
-                    pass.draw_indexed(0..6, 0, 0..entry.count);
-                }
-
-                // Trail ribbons and instanced meshes: same view/texture
-                // bindings, same pipeline, different vertex source and instance
-                // range. A ribbon's vertices are already world-space so it
-                // draws one identity instance over the emitter's whole strip
-                // set; a mesh draws one instance per particle.
-                pass.set_pipeline(&resources.geometry_pipeline);
-                for (key, entry) in resources.ordered_instances() {
-                    let Some(geometry) = entry.geometry.as_ref() else {
-                        continue;
-                    };
-                    if entry.count == 0 || geometry.index_count == 0 {
-                        continue;
-                    }
-                    let instances = match entry.draw {
-                        EmitterDraw::Trail => {
-                            pass.set_vertex_buffer(
-                                1,
-                                resources.identity_instance_buffer.slice(..),
+                    pass.set_bind_group(2, resources.draw_bind_group(), &[entry.draw_offset]);
+                    match geometry {
+                        None => {
+                            pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
+                            pass.set_index_buffer(
+                                resources.quad_index_buffer.slice(..),
+                                acacia_gpu::api::IndexFormat::Uint16,
                             );
-                            0..1
-                        }
-                        EmitterDraw::Mesh(_) => {
                             pass.set_vertex_buffer(1, entry.buffer.slice(..));
-                            0..entry.count
+                            pass.draw_indexed(0..6, 0, 0..entry.count);
                         }
-                        EmitterDraw::Billboard => continue,
-                    };
-                    let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
-                        #[cfg(feature = "particles3d")]
-                        VfxEmitterView::ThreeD => view.bind_group(),
-                        #[cfg(feature = "particles2d")]
-                        VfxEmitterView::TwoD => view.bind_group_2d(),
-                    };
-                    pass.set_bind_group(0, view_bind_group, &[]);
-                    pass.set_bind_group(1, resources.texture_bind_group(entry.texture), &[]);
-                    pass.set_vertex_buffer(0, geometry.vertex_buffer.slice(..));
-                    pass.set_index_buffer(
-                        geometry.index_buffer.slice(..),
-                        acacia_gpu::api::IndexFormat::Uint32,
-                    );
-                    pass.draw_indexed(0..geometry.index_count, 0, instances);
+                        // A ribbon's vertices are already world-space, so it
+                        // draws one identity instance over the emitter's whole
+                        // strip set; a mesh draws one instance per particle.
+                        Some(geometry) => {
+                            let instances = if entry.draw == EmitterDraw::Trail {
+                                pass.set_vertex_buffer(
+                                    1,
+                                    resources.identity_instance_buffer.slice(..),
+                                );
+                                0..1
+                            } else {
+                                pass.set_vertex_buffer(1, entry.buffer.slice(..));
+                                0..entry.count
+                            };
+                            pass.set_vertex_buffer(0, geometry.vertex_buffer.slice(..));
+                            pass.set_index_buffer(
+                                geometry.index_buffer.slice(..),
+                                acacia_gpu::api::IndexFormat::Uint32,
+                            );
+                            pass.draw_indexed(0..geometry.index_count, 0, instances);
+                        }
+                    }
                 }
             });
         });

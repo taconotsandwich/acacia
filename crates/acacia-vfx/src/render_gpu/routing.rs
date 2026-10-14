@@ -30,8 +30,10 @@ enum CpuOnlyReason {
     /// change.
     ModifierOrder,
     /// The GPU draw issues particles in slot order; it has no per-particle
-    /// back-to-front sort.
+    /// sort by distance or age.
     Sorting,
+    /// The GPU billboard pipeline only alpha-blends.
+    Blend,
     /// The GPU kernels simulate in world space only.
     LocalSpace,
     /// The GPU path has no prewarm pass.
@@ -75,8 +77,11 @@ fn cpu_only_reason(effect: &CompiledEffect) -> Option<CpuOnlyReason> {
     if !gpu_op_order_matches(&effect.ops.ops) {
         return Some(CpuOnlyReason::ModifierOrder);
     }
-    if effect.render.sort == SortMode::ByDistance {
+    if effect.render.sort != SortMode::None {
         return Some(CpuOnlyReason::Sorting);
+    }
+    if effect.render.blend != BlendMode::Alpha {
+        return Some(CpuOnlyReason::Blend);
     }
     if effect.lifecycle.local {
         return Some(CpuOnlyReason::LocalSpace);
@@ -146,7 +151,10 @@ fn gpu_op_order_matches(ops: &[CompiledOp]) -> bool {
 /// Whether the interim GPU kernels can evaluate every value of `effect`.
 fn gpu_values_supported(effect: &CompiledEffect) -> bool {
     let uniform = |value: &CompiledValue<f32>| {
-        matches!(value, CompiledValue::Constant(_) | CompiledValue::Range { .. })
+        matches!(
+            value,
+            CompiledValue::Constant(_) | CompiledValue::Range { .. }
+        )
     };
     let initial = &effect.initial;
     if !uniform(&initial.speed)
@@ -167,7 +175,10 @@ fn gpu_values_supported(effect: &CompiledEffect) -> bool {
         return false;
     }
     fn baked<T>(value: &CompiledValue<T>) -> bool {
-        matches!(value, CompiledValue::Constant(_) | CompiledValue::Curve { .. })
+        matches!(
+            value,
+            CompiledValue::Constant(_) | CompiledValue::Curve { .. }
+        )
     }
     effect.ops.ops.iter().all(|op| match &op.op {
         Op::Gravity { acceleration } => acceleration.as_constant().is_some(),
@@ -180,7 +191,10 @@ fn gpu_values_supported(effect: &CompiledEffect) -> bool {
         Op::Size { size } => baked(size),
         Op::Rotation { rotation } => baked(rotation),
         Op::Color { color } => {
-            matches!(color, CompiledColor::Constant(_) | CompiledColor::Gradient { .. })
+            matches!(
+                color,
+                CompiledColor::Constant(_) | CompiledColor::Gradient { .. }
+            )
         }
         Op::TextureSheet { .. } => true,
     })
@@ -191,16 +205,13 @@ fn warn_cpu_route(entity: Entity, effect: &CompiledEffect, reason: CpuOnlyReason
         CpuOnlyReason::SubEmitters => "authors sub-emitters, which only the CPU backend releases",
         CpuOnlyReason::RenderMode => "authors a render mode only the CPU backend draws",
         CpuOnlyReason::Collision => "collides with the world, which only the CPU backend queries",
-        CpuOnlyReason::DeathEvents => {
-            "publishes death events, which only the CPU backend captures"
-        }
-        CpuOnlyReason::TextureSheet => {
-            "animates a texture sheet, which only the CPU backend draws"
-        }
+        CpuOnlyReason::DeathEvents => "publishes death events, which only the CPU backend captures",
+        CpuOnlyReason::TextureSheet => "animates a texture sheet, which only the CPU backend draws",
         CpuOnlyReason::ModifierOrder => {
             "orders or repeats modifiers in a way the GPU kernel's fixed order would change"
         }
-        CpuOnlyReason::Sorting => "sorts particles back to front, which only the CPU backend does",
+        CpuOnlyReason::Sorting => "sorts its particles, which only the CPU backend does",
+        CpuOnlyReason::Blend => "blends other than Alpha, which only the CPU backend draws",
         CpuOnlyReason::LocalSpace => "simulates in local space, which only the CPU backend does",
         CpuOnlyReason::Prewarm => "prewarms, which only the CPU backend does",
         CpuOnlyReason::ShapeOptions => "authors shape options only the CPU backend samples",
@@ -326,8 +337,10 @@ fn gpu_effect_bound_radius(effect: &CompiledEffect) -> f32 {
             _ => {}
         }
     }
-    let (Some(speed), Some(life)) = (effect.initial.speed.max_abs(&effect.luts), effect.max_lifetime)
-    else {
+    let (Some(speed), Some(life)) = (
+        effect.initial.speed.max_abs(&effect.luts),
+        effect.max_lifetime,
+    ) else {
         return f32::INFINITY;
     };
     let radius = shape.abs() + speed * life + 0.5 * gravity * life * life;

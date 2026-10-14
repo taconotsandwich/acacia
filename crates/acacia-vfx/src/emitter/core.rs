@@ -129,4 +129,13 @@ impl<V: SimVec> EmitterCore<V> {
             _ => position,
         }
     }
+
+    /// Map a stored particle vector (a velocity) to world space, using the
+    /// emitter's transform at its last step.
+    pub(crate) fn vector_to_world(&self, vector: V) -> V {
+        match self.transform {
+            Some(transform) if self.local => transform.vector_to_world(vector),
+            _ => vector,
+        }
+    }
 }

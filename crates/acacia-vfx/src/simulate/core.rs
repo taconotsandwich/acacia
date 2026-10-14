@@ -242,7 +242,7 @@ fn step<V: SimVec>(
         collisions,
     );
     if effect.layout.trail {
-        core.particles.record_trail();
+        core.particles.record_trail(ctx.dt, effect.trail_interval);
     }
     let deaths = (ctx.capture && (effect.events.death || effect.fires.death))
         .then_some(&mut core.death_events);

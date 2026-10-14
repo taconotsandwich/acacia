@@ -176,22 +176,86 @@ fn record_trail_pushes_newest_sample_to_the_front() {
     buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
     for step in 1..=3 {
         buf.positions_mut()[0] = Vec3::new(step as f32, 0.0, 0.0);
-        buf.record_trail();
+        buf.record_trail(0.125, 0.125);
     }
+    // Every step lands on a sample time, so each recorded sample is where
+    // the particle was at the end of a step, newest first.
     let samples = buf.trails().expect("trail enabled")[0];
     assert_eq!(samples[0], Vec3::new(3.0, 0.0, 0.0));
-    assert_eq!(samples[1], Vec3::new(2.0, 0.0, 0.0));
-    assert_eq!(samples[2], Vec3::new(1.0, 0.0, 0.0));
+    assert_eq!(samples[1], Vec3::new(3.0, 0.0, 0.0));
+    assert_eq!(samples[2], Vec3::new(2.0, 0.0, 0.0));
+    assert_eq!(samples[3], Vec3::new(1.0, 0.0, 0.0));
     // Older-than-history samples still hold the spawn point.
-    assert_eq!(samples[3], Vec3::ZERO);
+    assert_eq!(samples[4], Vec3::ZERO);
 }
 
 #[test]
 fn record_trail_without_history_is_a_no_op() {
     let mut buf = ParticleBuffer::<Vec2>::with_capacity(1);
     buf.push(Vec2::ONE, Vec2::ZERO, 1.0);
-    buf.record_trail();
+    buf.record_trail(0.1, 0.1);
     assert!(buf.trails().is_none());
+}
+
+/// Move one particle along +X at one unit per second for `seconds`, in steps
+/// of `dt`, recording its trail every `interval`; returns its history.
+fn recorded_at(dt: f32, seconds: f32, interval: f32) -> [Vec3; TRAIL_SAMPLES] {
+    let mut buf = ParticleBuffer::<Vec3>::with_capacity(1);
+    buf.enable_trail();
+    buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
+    let steps = (seconds / dt).round() as u32;
+    for step in 1..=steps {
+        buf.positions_mut()[0] = Vec3::new(step as f32 * dt, 0.0, 0.0);
+        buf.record_trail(dt, interval);
+    }
+    buf.trails().expect("trail enabled")[0]
+}
+
+#[test]
+fn trail_history_spans_the_same_time_at_any_frame_rate() {
+    // Sampled every 1/8 s, a second of motion leaves the same ribbon whether
+    // it ran at 16 or 64 steps per second. The times are exact in binary, so
+    // rounding cannot move a sample across a step.
+    let slow = recorded_at(0.0625, 1.0, 0.125);
+    let fast = recorded_at(0.015625, 1.0, 0.125);
+    for (a, b) in slow.iter().zip(&fast) {
+        assert!((*a - *b).length() < 1e-3, "{slow:?} vs {fast:?}");
+    }
+    assert!(
+        (slow[0].x - 1.0).abs() < 1e-4,
+        "the head follows the particle"
+    );
+    assert!((slow[1].x - 1.0).abs() < 1e-4, "a sample was due at 1.0 s");
+    assert!((slow[2].x - 0.875).abs() < 1e-4);
+}
+
+#[test]
+fn a_long_step_fills_the_samples_it_owes_along_its_path() {
+    let mut buf = ParticleBuffer::<Vec3>::with_capacity(1);
+    buf.enable_trail();
+    buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
+    buf.positions_mut()[0] = Vec3::new(3.0, 0.0, 0.0);
+    // 3/8 s at a 1/8 s interval owes three samples, due at 1/8, 1/4 and 3/8
+    // s, which the straight path from 0 to 3 passes at 1, 2 and 3.
+    buf.record_trail(0.375, 0.125);
+    let samples = buf.trails().expect("trail enabled")[0];
+    assert_eq!(samples[0], Vec3::new(3.0, 0.0, 0.0));
+    assert!((samples[1].x - 3.0).abs() < 1e-5, "a sample was due now");
+    assert!((samples[2].x - 2.0).abs() < 1e-5);
+    assert!((samples[3].x - 1.0).abs() < 1e-5);
+    assert_eq!(samples[4], Vec3::ZERO, "the spawn point moves back");
+}
+
+#[test]
+fn a_step_shorter_than_the_interval_only_moves_the_head() {
+    let mut buf = ParticleBuffer::<Vec3>::with_capacity(1);
+    buf.enable_trail();
+    buf.push(Vec3::ZERO, Vec3::ZERO, 1.0);
+    buf.positions_mut()[0] = Vec3::X;
+    buf.record_trail(0.0625, 0.125);
+    let samples = buf.trails().expect("trail enabled")[0];
+    assert_eq!(samples[0], Vec3::X);
+    assert_eq!(samples[1], Vec3::ZERO);
 }
 
 #[test]
