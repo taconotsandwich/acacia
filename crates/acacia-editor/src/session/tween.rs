@@ -1,5 +1,6 @@
 use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession, project};
 use acacia_tween::TweenClip;
+pub(super) mod preview;
 
 impl EditorSession {
     pub fn tween_compose(

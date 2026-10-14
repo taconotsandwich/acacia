@@ -162,6 +162,10 @@ impl EditorSession {
         field_key: &str,
         value: &str,
     ) -> EditorCommandResult {
+        #[cfg(feature = "editor-package-acacia-tweening")]
+        if field_key.starts_with("tween-preview:") {
+            return self.set_tween_preview_field(asset_id, field_key, value);
+        }
         let service = match self.project_import_service() {
             Ok(service) => service,
             Err(error) => {

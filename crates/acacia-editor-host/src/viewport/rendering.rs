@@ -230,7 +230,13 @@ impl ViewportRenderer {
                 self.update_screen_camera_authoring_preview();
                 // Push the selection gizmo onto its axis-box entities before the
                 // tick, so transform propagation leaves overlay transforms intact.
-                self.update_gizmo();
+                #[cfg(feature = "editor-package-acacia-tweening")]
+                let previewing = self.tween_preview.is_some();
+                #[cfg(not(feature = "editor-package-acacia-tweening"))]
+                let previewing = false;
+                if !previewing {
+                    self.update_gizmo();
+                }
                 self.queue_tool_shapes();
             }
             RenderSurface::Runtime => {

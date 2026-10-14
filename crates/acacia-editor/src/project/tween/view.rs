@@ -6,26 +6,48 @@ use super::{
     super::paths::{
         open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path,
     },
-    TweenDocument,
+    EditorProjectError, TweenDocument,
     inspector::label,
+    invalid,
 };
 
 pub(crate) fn selected_tween_view(state: &EditorState) -> Option<TimelinePanelView> {
-    let asset = state.selected_asset()?;
+    let (asset, document) = selected_document(state).ok()?;
+    Some(view(asset, &document))
+}
+
+pub(super) fn selected_document(
+    state: &EditorState,
+) -> Result<(&AssetEntry, TweenDocument), EditorProjectError> {
+    let asset = state
+        .selected_asset()
+        .ok_or_else(|| invalid("Select a tween asset"))?;
     let path = source_path_from_registry_path(&asset.path);
     if !path.ends_with(".tween.json") {
-        return None;
+        return Err(invalid("Select a tween asset"));
     }
-    let project_dir = open_project_dir_from_state(state).ok()?;
-    let file = resolve_asset_source_file(&project_dir, &path).ok()??;
-    let bytes = std::fs::read(file).ok()?;
-    let document = TweenDocument::read(&bytes).ok()?;
-    Some(view(asset, &document))
+    let project_dir = open_project_dir_from_state(state)?;
+    let file = resolve_asset_source_file(&project_dir, &path)?
+        .ok_or_else(|| invalid("Tween asset is missing"))?;
+    let bytes = std::fs::read(file)?;
+    Ok((asset, TweenDocument::read(&bytes)?))
+}
+
+pub(super) fn revision(asset: &AssetEntry, document: &TweenDocument) -> String {
+    format!(
+        "{}:{}",
+        asset.id,
+        acacia_asset::hash_bytes(&document.encode().expect("validated clip"))
+    )
 }
 
 fn view(asset: &AssetEntry, document: &TweenDocument) -> TimelinePanelView {
     let durations = display_durations(document);
-    let mut extent = 1f64;
+    let mut extent = if durations[0].is_finite() {
+        durations[0].max(1.)
+    } else {
+        1.
+    };
     let mut tracks = Vec::new();
     let mut clips = Vec::new();
     for (index, node) in document.nodes().iter().enumerate() {
@@ -84,11 +106,7 @@ fn view(asset: &AssetEntry, document: &TweenDocument) -> TimelinePanelView {
         asset_id: asset.id.clone(),
         asset_name: asset.name.clone(),
         is_tween: true,
-        revision: format!(
-            "{}:{}",
-            asset.id,
-            acacia_asset::hash_bytes(&document.encode().expect("validated clip"))
-        ),
+        revision: revision(asset, document),
         context_label: "Tween asset".into(),
         status_label:
             "Each lane uses its sequence's local seconds; values and settings are in Inspector"

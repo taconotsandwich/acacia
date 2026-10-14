@@ -2,30 +2,12 @@ use std::collections::HashSet;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+pub use acacia_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
 use acacia_tween::target::TransformProperty;
 use acacia_tween::{
     TweenBinding, TweenBindings, TweenError, TweenTarget, TweenType, TweenValueKind,
 };
 use glam::{Quat, Vec2, Vec3, Vec4};
-
-/// Session-owned symbolic binding. Node identities are resolved again whenever
-/// a preview starts; entity handles never become part of the reusable asset.
-#[derive(Clone, Debug)]
-pub struct TweenPreviewBinding {
-    pub name: String,
-    pub node_id: String,
-    pub target: TweenPreviewTarget,
-}
-
-#[derive(Clone, Debug)]
-pub enum TweenPreviewTarget {
-    Transform(TransformProperty),
-    Component {
-        component: String,
-        field: String,
-        kind: TweenValueKind,
-    },
-}
 
 pub fn resolve_bindings(
     world: &World,

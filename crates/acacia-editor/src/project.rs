@@ -326,7 +326,7 @@ pub use timeline::{
     timeline_remove_clip, timeline_remove_marker, timeline_remove_track, timeline_trim_clip,
 };
 #[cfg(feature = "editor-package-acacia-tweening")]
-pub(crate) use tween::selected_tween_view;
+pub(crate) use tween::{TweenPreviewAsset, selected_tween_preview_asset, selected_tween_view};
 #[cfg(feature = "editor-package-acacia-tweening")]
 pub use tween::{
     create_tween_asset, tween_compose, tween_insert_clip, tween_move_clip, tween_remove_clip,

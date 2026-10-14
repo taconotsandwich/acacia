@@ -18,10 +18,12 @@ use super::{
 mod composer;
 mod document;
 mod inspector;
+mod preview;
 mod view;
 pub use composer::tween_compose;
 use document::TweenDocument;
 pub(super) use inspector::{inspector_fields, set_inspector_field};
+pub(crate) use preview::{TweenPreviewAsset, selected_tween_preview_asset};
 pub(crate) use view::selected_tween_view;
 
 pub(super) fn invalid(error: impl std::fmt::Display) -> EditorProjectError {

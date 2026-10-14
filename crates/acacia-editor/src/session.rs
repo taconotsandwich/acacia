@@ -249,6 +249,8 @@ pub struct EditorSession {
     scripts: ScriptDomain,
     play: PlayDomain,
     previews: PreviewDomain,
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    tween_preview_bindings: tween::preview::PreviewBindings,
     pending_package_refresh_recovery: Option<project::PendingPackageRefreshRecovery>,
     package_refresh_recovery_error: Option<String>,
     #[cfg(test)]
@@ -281,6 +283,8 @@ impl Default for EditorSession {
             scripts: ScriptDomain::default(),
             play: PlayDomain::default(),
             previews: PreviewDomain::default(),
+            #[cfg(feature = "editor-package-acacia-tweening")]
+            tween_preview_bindings: Default::default(),
             pending_package_refresh_recovery: None,
             package_refresh_recovery_error: None,
             #[cfg(test)]

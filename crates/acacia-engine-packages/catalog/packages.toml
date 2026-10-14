@@ -670,7 +670,7 @@ editor_feature_entries = ["dep:acacia-tween", "acacia-import/acacia-tweening"]
 editor_runtime_feature_entries = ["dep:acacia-tween", "acacia-runtime/acacia-tweening", "acacia-editor?/editor-package-acacia-tweening", "acacia-editor-manifest?/editor-package-acacia-tweening", "acacia-editor-host?/editor-package-acacia-tweening"]
 facade_features = ["acacia-tweening"]
 facade_feature_entries = ["dep:acacia-tween"]
-editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-tweening", "dep:acacia-tween"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-tweening", "dep:acacia-tween", "acacia-editor?/editor-package-acacia-tweening"]
 
 [[packages]]
 id = "acacia-cameras"

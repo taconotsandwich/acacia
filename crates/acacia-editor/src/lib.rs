@@ -47,6 +47,8 @@ pub mod retarget_authoring;
 pub mod session;
 pub mod settings_fields;
 pub mod state;
+#[cfg(feature = "editor-package-acacia-tweening")]
+pub mod tween_preview;
 pub use acacia_editor_theme as theme;
 pub mod ui_document;
 pub mod ui_style_properties;

@@ -16,6 +16,15 @@ impl RenderCoordinator {
         session: &mut EditorSession,
         hints: &[EditorRefreshHint],
     ) -> EditorRefresh {
+        #[cfg(feature = "editor-package-acacia-tweening")]
+        if hints.iter().any(|hint| {
+            matches!(
+                hint,
+                EditorRefreshHint::World | EditorRefreshHint::Inspector | EditorRefreshHint::Assets
+            )
+        }) {
+            self.end_tween_preview();
+        }
         let snapshot = session.snapshot();
         self.set_viewport_tool(&snapshot.active_tool);
         self.set_viewport_selection(
