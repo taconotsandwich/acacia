@@ -12,7 +12,7 @@ pub(super) fn vocoder_bytes(window: usize) -> Result<usize, AudioError> {
     let buffers = [
         (4, window, size_of::<f32>()),
         (1, bins, size_of::<f32>()),
-        (2, bins, size_of::<f64>()),
+        (3, bins, size_of::<f64>()),
         (1, bins, size_of::<usize>()),
         (1, bins, 2 * size_of::<f32>()),
         (2, window, 2 * size_of::<f32>()),

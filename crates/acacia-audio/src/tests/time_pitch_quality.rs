@@ -53,7 +53,8 @@ fn unity_core_reconstructs_tones_dc_nyquist_and_attacks_without_a_dry_bypass() {
             let mut input = vec![0.0; window];
             let frames = window.min(source.len() - start);
             input[..frames].copy_from_slice(&source[start..start + frames]);
-            core.process(&input, 1.0, &mut chunk);
+            core.analyze(&input);
+            core.render(1.0, &mut chunk);
             output.extend_from_slice(&chunk);
         }
         let error = source[window..]
@@ -121,6 +122,37 @@ fn stretched_percussion_keeps_separate_attacks_and_silent_gaps() {
             assert!(
                 gap.iter().all(|x| x.abs() < 1e-5),
                 "tempo {tempo}, gap smeared"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_panned_harmonic_source_keeps_its_channel_balance_through_rate_changes() {
+    for window in [512, 2048, 4096] {
+        for gain in [-0.4, 0.0, 0.25] {
+            let mut processor =
+                TimePitchProcessor::new(2, RATE as u32, window, &AudioMemory::default()).unwrap();
+            let mut maximum_error = 0.0_f32;
+            let mut energy = 0.0_f64;
+            let mut frames = 0;
+            for i in 0..RATE {
+                let envelope = if i % 12_000 < 8_000 { 1.0 } else { 0.0 };
+                let sample = (0.2 * tone(i, 196.0) + 0.08 * tone(i, 588.0)) * envelope;
+                let tempo = [0.75, 1.25, 0.8][i / 16_000];
+                let pitch = [1.0, 1.189207115, 0.840896415][i / 16_000];
+                assert!(processor.push(&[sample, sample * gain], tempo, pitch));
+                let mut output = [0.0; 2];
+                while processor.pop(&mut output).is_some() {
+                    maximum_error = maximum_error.max((output[1] - output[0] * gain).abs());
+                    energy += f64::from(output[0]).powi(2);
+                    frames += 1;
+                }
+            }
+            assert!((energy / frames as f64).sqrt() > 0.05);
+            assert!(
+                maximum_error < 0.001,
+                "window {window}, channel gain {gain}: error {maximum_error}"
             );
         }
     }

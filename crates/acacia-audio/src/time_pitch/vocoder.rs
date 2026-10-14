@@ -18,6 +18,7 @@ pub(super) struct Vocoder {
     peaks: Vec<usize>,
     phase_accum: Vec<f64>,
     prev_phase: Vec<f64>,
+    locked_phase: Vec<f64>,
     overlap: Vec<f32>,
     weight: Vec<f32>,
     fraction: f64,
@@ -48,6 +49,7 @@ impl Vocoder {
             peaks: Vec::with_capacity(bins),
             phase_accum: vec![0.0; bins],
             prev_phase: vec![0.0; bins],
+            locked_phase: vec![0.0; bins],
             overlap: vec![0.0; length],
             weight: vec![0.0; length],
             fraction: 0.0,
@@ -66,7 +68,7 @@ impl Vocoder {
         self.initialized = false;
     }
 
-    pub(super) fn process(&mut self, input: &[f32], ratio: f64, output: &mut Vec<f32>) {
+    pub(super) fn analyze(&mut self, input: &[f32]) {
         let length = self.window.len();
         assert_eq!(input.len(), length);
         for ((sample, input), window) in self.time.iter_mut().zip(input).zip(&self.window) {
@@ -77,6 +79,37 @@ impl Vocoder {
             .expect("prepared forward FFT buffers");
         self.propagate_phase();
         self.lock_peaks();
+    }
+
+    pub(super) fn link_channels(first: &mut Self, second: &mut Self) {
+        // Share each bin's synthesis rotation, retaining its measured input
+        // phase difference. The stronger lane supplies the reference, so a
+        // quiet mid or side lane cannot steer the audible lane's phase.
+        for i in 0..first.magnitudes.len() {
+            let (leader, follower) = if first.magnitudes[i] >= second.magnitudes[i] {
+                (&mut *first, &mut *second)
+            } else {
+                (&mut *second, &mut *first)
+            };
+            let phase =
+                wrap(leader.locked_phase[i] + follower.prev_phase[i] - leader.prev_phase[i]);
+            follower.locked_phase[i] = phase;
+            follower.phase_accum[i] = phase;
+        }
+    }
+
+    pub(super) fn render(&mut self, ratio: f64, output: &mut Vec<f32>) {
+        let length = self.window.len();
+        for (i, bin) in self.spectrum.iter_mut().enumerate() {
+            let (sin, cos) = self.locked_phase[i].sin_cos();
+            *bin = Complex::new(
+                self.magnitudes[i] * cos as f32,
+                self.magnitudes[i] * sin as f32,
+            );
+        }
+        // RealFFT requires real DC and Nyquist bins.
+        self.spectrum[0].im = 0.0;
+        self.spectrum[length / 2].im = 0.0;
         self.inverse
             .process_with_scratch(&mut self.spectrum, &mut self.time, &mut self.scratch)
             .expect("prepared inverse FFT buffers");
@@ -154,21 +187,14 @@ impl Vocoder {
             {
                 nearest += 1;
             }
-            let phase = if i > 0 && i < last && !self.peaks.is_empty() {
+            self.locked_phase[i] = if i > 0 && i < last && !self.peaks.is_empty() {
                 let peak = self.peaks[nearest];
                 wrap(self.phase_accum[peak] + self.prev_phase[i] - self.prev_phase[peak])
             } else {
                 self.phase_accum[i]
             };
-            let (sin, cos) = phase.sin_cos();
-            self.spectrum[i] = Complex::new(
-                self.magnitudes[i] * cos as f32,
-                self.magnitudes[i] * sin as f32,
-            );
         }
-        // RealFFT requires real DC and Nyquist bins.
-        self.spectrum[0].im = 0.0;
-        self.spectrum[last].im = 0.0;
+        self.phase_accum.copy_from_slice(&self.locked_phase);
     }
 }
 

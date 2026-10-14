@@ -208,13 +208,14 @@ impl TimePitchProcessor {
 
     fn synthesize(&mut self, tempo: f64, pitch: f64) {
         let ratio = pitch / tempo;
-        for ((vocoder, window), chunk) in self
-            .vocoders
-            .iter_mut()
-            .zip(&self.windows)
-            .zip(&mut self.chunks)
-        {
-            vocoder.process(window, ratio, chunk);
+        for (vocoder, window) in self.vocoders.iter_mut().zip(&self.windows) {
+            vocoder.analyze(window);
+        }
+        if let [mid, side] = self.vocoders.as_mut_slice() {
+            Vocoder::link_channels(mid, side);
+        }
+        for (vocoder, chunk) in self.vocoders.iter_mut().zip(&mut self.chunks) {
+            vocoder.render(ratio, chunk);
         }
         let frames = self.chunks[0].len();
         assert!(self.stretched.len() + frames * self.channels <= self.stretched.capacity());
