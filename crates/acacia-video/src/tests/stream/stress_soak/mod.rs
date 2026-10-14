@@ -24,6 +24,7 @@ const CHILD_FILTER: &str = "stream::tests::stress_soak::resource_probe_child";
 const CHILD_MODE: &str = "ACACIA_VIDEO_RESOURCE_PROBE";
 const CHURN_ITERATIONS: usize = 200;
 const CHURN_WARMUP: usize = 16;
+const THREADED_CHURN_ITERATIONS: usize = 8;
 const LOOP_ITERATIONS: usize = 500;
 const LOOP_WARMUP: usize = 16;
 const LOOP_SAMPLE_INTERVAL: usize = 100;
@@ -60,20 +61,42 @@ fn loaded_file_player(
     PlaybackSession::new(handle, path.display().to_string(), Arc::clone(budget))
 }
 
+/// A budget that gives each decoder one thread, so rav1d decodes on the
+/// stream's worker and starts no threads of its own.
+///
+/// A probe that compares live bytes exactly needs every allocation that stays
+/// to be made at the same point of every run. rav1d's threads break that: its
+/// debug build records each concurrent borrow of a shared buffer, and the
+/// record keeps the capacity of the busiest moment so far, which with several
+/// threads can come at any wrap.
+///
+/// Overlapping decoders do the same to what the whole process shares:
+/// parking_lot grows its table of parked threads when more have parked at
+/// once than ever before and never frees the one it replaced, and glibc gives
+/// threads that allocate at once arenas of their own, which it keeps for reuse
+/// rather than freeing.
+fn single_thread_budget() -> Arc<DecodeBudget> {
+    Arc::new(DecodeBudget::with_threads(1, 1))
+}
+
 fn settle_player(player: &mut PlaybackSession) {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         player.tick(0.0, no_audio!());
-        if player
-            .stream()
-            .is_some_and(|stream| stream.settled() && stream.current().is_some())
-        {
-            player
-                .stream_mut()
-                .expect("settled player keeps its stream")
+        // Each tick is answered and drained before the next one asks, so at
+        // most two requests -- the caller's tick and this one -- are ever in
+        // flight against a response queue that holds two, and the worker's
+        // send never waits on a full queue. The first send that ever waits
+        // makes std allocate the channel's sender wait list, 160 bytes kept for
+        // the stream's life, so ticks left to race the worker added it at
+        // whichever wrap scheduling picked.
+        if let Some(stream) = player.stream_mut() {
+            stream
                 .wait_for_latest_response()
-                .expect("settled player's final decode request completes");
-            return;
+                .expect("player's latest decode request completes");
+            if stream.settled() && stream.current().is_some() {
+                return;
+            }
         }
         assert!(Instant::now() < deadline, "player did not settle");
         std::thread::sleep(Duration::from_millis(1));
@@ -178,7 +201,7 @@ fn churn_probe() {
     let metadata = VideoClip::from_bytes(WEBM)
         .expect("inspect churn fixture")
         .metadata();
-    let budget = budget();
+    let budget = single_thread_budget();
     let mut live_samples = Vec::with_capacity(5);
     let idle_process = resources::capture();
 
@@ -241,6 +264,19 @@ fn churn_probe() {
             "memory footprint grew {footprint_growth} bytes; threshold is {FOOTPRINT_GROWTH_LIMIT}"
         );
     }
+
+    // The checks above keep rav1d on one thread so what stays is allocated at
+    // the same point of every run. Its own task threads must still exit with
+    // their decoder, on every host, so a few cycles give each decoder four.
+    let threaded = Arc::new(DecodeBudget::with_threads(4, 1));
+    for _ in 0..THREADED_CHURN_ITERATIONS {
+        player_cycle(path, &metadata, &threaded);
+    }
+    wait_for_budget(&threaded);
+    crate::worker::join_detached();
+    if let Some(baseline) = baseline_process {
+        wait_for_process(baseline, &threaded);
+    }
 }
 
 fn one_player_loop(player: &mut PlaybackSession) {
@@ -264,7 +300,7 @@ fn loop_probe() {
     let metadata = VideoClip::from_bytes(WEBM)
         .expect("inspect loop fixture")
         .metadata();
-    let budget = budget();
+    let budget = single_thread_budget();
     let mut player = loaded_file_player(path, &metadata, &budget);
     player.set_looping(true);
     player.play();
