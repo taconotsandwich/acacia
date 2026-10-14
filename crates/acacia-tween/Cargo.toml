@@ -31,6 +31,12 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-derive = { path = "../acacia-derive" }
 insta = { workspace = true }
 proptest = { workspace = true }
+criterion = { workspace = true }
+
+[[bench]]
+name = "runtime_costs"
+harness = false
+required-features = ["dimension-3d"]
 
 [lints]
 workspace = true
