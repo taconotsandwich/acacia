@@ -168,6 +168,9 @@ pub enum EditorProjectError {
     #[error("invalid timeline edit: {0}")]
     InvalidTimelineEdit(String),
 
+    #[error("invalid tween edit: {0}")]
+    InvalidTweenEdit(String),
+
     #[error("invalid animation clip edit: {0}")]
     InvalidAnimationClipEdit(String),
 

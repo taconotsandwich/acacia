@@ -1163,6 +1163,7 @@ dependencies = [
  "acacia-shader",
  "acacia-terrain",
  "acacia-tilemap",
+ "acacia-tween",
  "acacia-ui-api",
  "acacia-ui-authoring",
  "acacia-ui-compiler",

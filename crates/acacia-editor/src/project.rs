@@ -164,6 +164,8 @@ mod tag_settings;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "project/timeline.rs"]
 mod timeline;
+#[cfg(feature = "editor-package-acacia-tweening")]
+mod tween;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/ui_authoring.rs"]
 mod ui_authoring;
@@ -322,6 +324,10 @@ pub(crate) use timeline::{
 pub use timeline::{
     timeline_add_clip, timeline_add_marker, timeline_add_track, timeline_move_clip,
     timeline_remove_clip, timeline_remove_marker, timeline_remove_track, timeline_trim_clip,
+};
+#[cfg(feature = "editor-package-acacia-tweening")]
+pub use tween::{
+    create_tween_asset, tween_insert_clip, tween_move_clip, tween_remove_clip, tween_set_field,
 };
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use ui_authoring::{

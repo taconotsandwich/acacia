@@ -79,6 +79,8 @@ mod settings;
 #[path = "session/timeline.rs"]
 mod timeline;
 mod tree_drag;
+#[cfg(feature = "editor-package-acacia-tweening")]
+mod tween;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/ui_documents.rs"]
 mod ui_documents;
@@ -562,6 +564,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::UnknownTimelineField(_)
         | EditorProjectError::InvalidTimelineFieldValue { .. }
         | EditorProjectError::InvalidTimelineEdit(_)
+        | EditorProjectError::InvalidTweenEdit(_)
         | EditorProjectError::InvalidAnimationClipEdit(_)
         | EditorProjectError::InvalidInputRename(_)
         | EditorProjectError::InvalidSettingFieldKey(_)
