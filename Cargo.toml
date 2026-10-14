@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/acacia-acl",
     "crates/acacia-engine-identity",
     "crates/acacia-core",
     "crates/acacia-ffi-abi",

@@ -138,6 +138,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-acl"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "proptest",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
