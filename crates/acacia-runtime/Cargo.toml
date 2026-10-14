@@ -327,8 +327,8 @@ acacia-ui = [
     "acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
-    "acacia-tween?/ui",
     "acacia-script-cs?/acacia-ui",
+    "acacia-tween?/ui",
 ]
 internal-physics = ["acacia-script-cs?/internal-physics"]
 acacia-physics2d = [
@@ -360,8 +360,8 @@ acacia-physics3d = [
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
-    "acacia-tween?/audio",
     "acacia-script-cs?/acacia-audio",
+    "acacia-tween?/audio",
 ]
 acacia-animation3d = [
     "acacia-core",
@@ -490,9 +490,9 @@ acacia-rendering = [
 acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-render2d",
-    "acacia-tween?/camera-2d",
     "dimension-2d",
     "acacia-script-cs?/acacia-rendering2d",
+    "acacia-tween?/camera-2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -502,11 +502,11 @@ acacia-rendering3d = [
     "dep:acacia-mesh",
     "acacia-post/post3d",
     "dep:acacia-render3d",
-    "acacia-tween?/camera-3d",
-    "acacia-tween?/material",
     "dimension-3d",
     "acacia-animation3d?/runtime-render",
     "acacia-script-cs?/acacia-rendering3d",
+    "acacia-tween?/camera-3d",
+    "acacia-tween?/material",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",

@@ -31,6 +31,7 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "acacia-audio?/dimension-2d",
                 "acacia-tween?/dimension-2d",
                 "acacia-ui?/dimension-2d",
+                "acacia-tween?/camera-2d",
             ],
         ),
         (
@@ -56,6 +57,8 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "acacia-tween?/dimension-3d",
                 "acacia-ui?/dimension-3d",
                 "acacia-animation3d?/runtime-render",
+                "acacia-tween?/camera-3d",
+                "acacia-tween?/material",
             ],
         ),
         // Navigation exposes both its shared core and dimension crate directly.

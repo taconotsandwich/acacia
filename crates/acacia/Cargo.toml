@@ -116,10 +116,12 @@ acacia-ui = [
     "acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
+    "acacia-tween?/ui",
 ]
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
+    "acacia-tween?/audio",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -257,6 +259,7 @@ acacia-rendering2d = [
     "acacia-audio?/dimension-2d",
     "acacia-tween?/dimension-2d",
     "acacia-ui?/dimension-2d",
+    "acacia-tween?/camera-2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -275,6 +278,8 @@ acacia-rendering3d = [
     "acacia-tween?/dimension-3d",
     "acacia-ui?/dimension-3d",
     "acacia-animation3d?/runtime-render",
+    "acacia-tween?/camera-3d",
+    "acacia-tween?/material",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
