@@ -32,13 +32,20 @@ impl TweenValue {
     }
 
     pub fn interpolate(self, to: Self, progress: f32) -> Option<Self> {
-        let value = match (self, to) {
-            (Self::F32(a), Self::F32(b)) => Self::F32(a + (b - a) * progress),
-            (Self::Vec2(a), Self::Vec2(b)) => Self::Vec2(a.lerp(b, progress)),
-            (Self::Vec3(a), Self::Vec3(b)) => Self::Vec3(a.lerp(b, progress)),
-            (Self::Vec4(a), Self::Vec4(b)) => Self::Vec4(a.lerp(b, progress)),
-            (Self::Quat(a), Self::Quat(b)) => Self::Quat(a.slerp(b, progress)),
-            _ => return None,
+        if self.kind() != to.kind() || !progress.is_finite() {
+            return None;
+        }
+        let value = if let (Self::Quat(a), Self::Quat(b)) = (self, to) {
+            Self::Quat(a.slerp(b, progress))
+        } else {
+            // The endpoints may be finite even when their f32 difference is
+            // not. Compute the intermediate in f64 before narrowing once.
+            let mut components = self.components();
+            for (part, end) in components.iter_mut().zip(to.components()) {
+                let start = f64::from(*part);
+                *part = (start + (f64::from(end) - start) * f64::from(progress)) as f32;
+            }
+            Self::from_components(self.kind() as u8, components)?
         };
         value.validated()
     }

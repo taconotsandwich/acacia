@@ -1,4 +1,6 @@
-use acacia_core::Entity;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::target::TransformProperty;
+use acacia_core::{ComponentTypeId, Entity};
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
@@ -7,17 +9,36 @@ use acacia_ecs::world::World;
 
 use crate::{
     lifecycle::TweenOutcome,
-    target::{TargetBinding, TransformProperty},
+    target::TargetBinding,
     value::{TweenValue, TweenValueKind},
 };
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) struct ResolvedTarget {
     pub binding: TargetBinding,
     pub kind: TweenValueKind,
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub ancestors: std::sync::Mutex<Vec<Entity>>,
 }
 
 impl ResolvedTarget {
+    pub(super) fn is_world(&self) -> bool {
+        matches!(self.binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
+    }
+
+    pub(super) fn hierarchy_depth(&self, world: &World) -> Result<u32, TweenOutcome> {
+        let mut depth = 0;
+        let mut entity = self.entity();
+        while let Some(parent) = world.get_component::<acacia_ecs::hierarchy::Parent>(entity) {
+            entity = parent.0;
+            depth += 1;
+            if depth > world.alive_count() || !world.is_alive(entity) {
+                return Err(TweenOutcome::BindingInvalidated);
+            }
+        }
+        Ok(depth)
+    }
+
     pub fn entity(&self) -> Entity {
         match &self.binding {
             TargetBinding::Transform { entity, .. } | TargetBinding::Field { entity, .. } => {
@@ -56,6 +77,7 @@ impl ResolvedTarget {
                 }
                 TweenValue::from_components(self.kind as u8, components)
             }
+            #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => match property {
                 #[cfg(feature = "dimension-2d")]
                 TransformProperty::LocalPosition2D => Some(TweenValue::Vec2(
@@ -81,8 +103,13 @@ impl ResolvedTarget {
                 TransformProperty::LocalScale3D => Some(TweenValue::Vec3(
                     world.get_component::<LocalTransform3D>(*entity)?.scale,
                 )),
+                #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+                _ => self.read_world(world, *entity, *property),
+                #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
                 _ => None,
             },
+            #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+            TargetBinding::Transform { .. } => None,
             TargetBinding::Named(_) => None,
         }
     }
@@ -116,6 +143,7 @@ impl ResolvedTarget {
                     bytes.copy_from_slice(&part.to_ne_bytes());
                 }
             }
+            #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => match (*property, value) {
                 #[cfg(feature = "dimension-2d")]
                 (TransformProperty::LocalPosition2D, TweenValue::Vec2(v)) => {
@@ -149,8 +177,13 @@ impl ResolvedTarget {
                 (TransformProperty::LocalScale3D, TweenValue::Vec3(v)) => {
                     world.get_component_mut::<LocalTransform3D>(*entity)?.scale = v
                 }
+                #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+                _ => return self.write_world(world, *entity, *property, value),
+                #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
                 _ => return None,
             },
+            #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+            TargetBinding::Transform { .. } => return None,
             TargetBinding::Named(_) => return None,
         }
         Some(())
@@ -169,40 +202,73 @@ impl ResolvedTarget {
         if self.entity() != other.entity() {
             return false;
         }
-        match (&self.binding, &other.binding) {
-            (
-                TargetBinding::Field {
-                    component: a,
-                    byte_offset: a_start,
-                    ..
-                },
-                TargetBinding::Field {
-                    component: b,
-                    byte_offset: b_start,
-                    ..
-                },
-            ) => {
-                a == b
-                    && u64::from(*a_start) < u64::from(*b_start) + other.byte_count() as u64
-                    && u64::from(*b_start) < u64::from(*a_start) + self.byte_count() as u64
+        match (self.physical_range(), other.physical_range()) {
+            (Some((a, a_start, a_len)), Some((b, b_start, b_len))) => {
+                a == b && a_start < b_start + b_len && b_start < a_start + a_len
             }
-            (
-                TargetBinding::Transform { property: a, .. },
-                TargetBinding::Transform { property: b, .. },
-            ) => transform_field(*a) == transform_field(*b),
             _ => false,
         }
     }
-}
 
-fn transform_field(property: TransformProperty) -> u8 {
-    use TransformProperty::*;
-    match property {
-        LocalPosition2D | WorldPosition2D => 0,
-        LocalPosition3D | WorldPosition3D => 1,
-        LocalRotation2D | WorldRotation2D => 2,
-        LocalRotation3D | WorldRotation3D => 3,
-        LocalScale2D | WorldScale2D => 4,
-        LocalScale3D | WorldScale3D => 5,
+    fn physical_range(&self) -> Option<(ComponentTypeId, u64, u64)> {
+        match &self.binding {
+            TargetBinding::Field {
+                component,
+                byte_offset,
+                ..
+            } => Some((
+                *component,
+                u64::from(*byte_offset),
+                self.byte_count() as u64,
+            )),
+            #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+            TargetBinding::Transform { property, .. } => {
+                use TransformProperty::*;
+                let (component, offset, bytes) = match property {
+                    #[cfg(feature = "dimension-2d")]
+                    LocalPosition2D | WorldPosition2D => (
+                        ComponentTypeId::of::<LocalTransform2D>(),
+                        core::mem::offset_of!(LocalTransform2D, position),
+                        8,
+                    ),
+                    #[cfg(feature = "dimension-2d")]
+                    LocalRotation2D | WorldRotation2D => (
+                        ComponentTypeId::of::<LocalTransform2D>(),
+                        core::mem::offset_of!(LocalTransform2D, rotation),
+                        4,
+                    ),
+                    #[cfg(feature = "dimension-2d")]
+                    LocalScale2D | WorldScale2D => (
+                        ComponentTypeId::of::<LocalTransform2D>(),
+                        core::mem::offset_of!(LocalTransform2D, scale),
+                        8,
+                    ),
+                    #[cfg(feature = "dimension-3d")]
+                    LocalPosition3D | WorldPosition3D => (
+                        ComponentTypeId::of::<LocalTransform3D>(),
+                        core::mem::offset_of!(LocalTransform3D, position),
+                        12,
+                    ),
+                    #[cfg(feature = "dimension-3d")]
+                    LocalRotation3D | WorldRotation3D => (
+                        ComponentTypeId::of::<LocalTransform3D>(),
+                        core::mem::offset_of!(LocalTransform3D, rotation),
+                        16,
+                    ),
+                    #[cfg(feature = "dimension-3d")]
+                    LocalScale3D | WorldScale3D => (
+                        ComponentTypeId::of::<LocalTransform3D>(),
+                        core::mem::offset_of!(LocalTransform3D, scale),
+                        12,
+                    ),
+                    #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]
+                    _ => return None,
+                };
+                Some((component, offset as u64, bytes))
+            }
+            #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+            TargetBinding::Transform { .. } => None,
+            TargetBinding::Named(_) => None,
+        }
     }
 }

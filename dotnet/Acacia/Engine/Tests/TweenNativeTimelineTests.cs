@@ -153,6 +153,27 @@ public sealed class TweenNativeTimelineTests
         });
     }
 
+    [Fact]
+    public void WorldTargetsUseCurrentParentsAndShareOwnershipWithLocalTargets()
+    {
+        WithWorld(() =>
+        {
+            var parent = Entity();
+            var child = Entity();
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child.Inner, parent.Inner));
+            var world = TweenClip.To(TweenTarget.WorldPosition3D(child), Vector3.UnitX * 10, 1,
+                Manual with { Delay = 0.5 }).Play();
+            Move(parent, 10).With(Manual).Play();
+            TweenPlugin.Advance(0.75);
+            Assert.Equal(-1.25f, X(child), 4);
+            var local = Move(child, 3).With(Manual).Play();
+            Assert.Equal(TweenOutcome.Replaced, world.GetSnapshot().Result!.Value.Outcome);
+            local.Complete();
+            TweenPlugin.DrainCompletions();
+            Assert.Equal(3, X(child));
+        });
+    }
+
     private static TweenClip Move(EntityRef entity, float x) => TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * x, 1);
     private static EntityRef Entity() => new(NativeMethods.acacia_node_create_with_dimension(2));
     private static float X(EntityRef entity) => new Transform3D(entity).LocalPosition.X;

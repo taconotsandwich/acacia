@@ -30,6 +30,7 @@ impl TweenRuntime {
         let Some(playback) = self.playbacks.remove(id) else {
             return;
         };
+        self.live_nodes -= playback.nodes.len();
         playback.lease.terminate(outcome);
         let entity = playback
             .nodes

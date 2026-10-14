@@ -14,12 +14,17 @@ use crate::{
     settings::{TweenClock, TweenConflictPolicy, TweenUpdatePhase},
 };
 
+mod advancement;
+mod writes;
+use writes::WriteRecord;
 mod callbacks;
 mod events;
 use events::Notification;
 mod playback;
 pub(crate) mod schedule;
 mod target;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod world_target;
 use callbacks::ScheduledCallback;
 use playback::Playback;
 
@@ -41,6 +46,9 @@ pub struct TweenRuntime {
     ordered: Vec<TweenId>,
     callbacks: VecDeque<Notification>,
     endings: Vec<Notification>,
+    writes: Vec<WriteRecord>,
+    retiring: Vec<(TweenId, TweenOutcome)>,
+    live_nodes: usize,
     scheduled: Vec<ScheduledCallback>,
 }
 
@@ -56,6 +64,9 @@ impl TweenRuntime {
             callbacks: VecDeque::with_capacity(capacity as usize),
             scheduled: Vec::with_capacity(capacity as usize),
             endings: Vec::with_capacity(capacity as usize),
+            writes: Vec::with_capacity(capacity as usize),
+            retiring: Vec::with_capacity(capacity as usize),
+            live_nodes: 0,
         }
     }
 
@@ -122,6 +133,8 @@ pub(crate) fn play(
                 .expect("an unpublished playback exclusively owns its lease")
                 .id = id;
             let lease = playback.lease.clone();
+            runtime.live_nodes += playback.nodes.len();
+            runtime.writes.reserve(runtime.live_nodes);
             let allocated = runtime
                 .playbacks
                 .insert(playback)
@@ -141,61 +154,7 @@ pub fn advance(
     clock: TweenClock,
     phase: TweenUpdatePhase,
 ) -> Result<(), TweenError> {
-    crate::error::validate_time(delta)?;
-    world.resource_scope::<TweenRuntime, _>(|world, runtime| {
-        runtime.ordered.clear();
-        runtime.ordered.extend_from_slice(runtime.playbacks.ids());
-        runtime
-            .ordered
-            .sort_unstable_by_key(|id| runtime.playbacks.get(*id).map(|p| p.sequence));
-        runtime.scheduled.clear();
-        for i in 0..runtime.ordered.len() {
-            let id = runtime.ordered[i];
-            let Some(playback) = runtime.playbacks.get_mut(id) else {
-                continue;
-            };
-            let invalid = playback.validate_targets(world).err();
-            let root = &playback.nodes[0];
-            let outcome = if let Some(result) = playback.lease.snapshot().result {
-                Some(result.outcome)
-            } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
-                Some(TweenOutcome::Canceled)
-            } else if invalid.is_some() {
-                invalid
-            } else if playback.paused
-                || playback.time_scale == 0.0
-                || root.settings.clock != clock
-                || root.settings.update_phase != phase
-            {
-                None
-            } else {
-                let previous = playback.elapsed;
-                let next = previous + delta * playback.time_scale;
-                let first = !playback.started;
-                match playback.evaluate(world, next, false) {
-                    Ok(completed) => {
-                        playback.collect_callbacks(previous, next, first, &mut runtime.scheduled);
-                        completed.then_some(TweenOutcome::Completed)
-                    }
-                    Err(outcome) => Some(outcome),
-                }
-            };
-            if let Some(outcome) = outcome {
-                runtime.retire(world, id, outcome);
-            }
-        }
-        runtime
-            .scheduled
-            .sort_unstable_by(|a, b| a.at.total_cmp(&b.at).then_with(|| a.order.cmp(&b.order)));
-        runtime.callbacks.extend(
-            runtime
-                .scheduled
-                .drain(..)
-                .map(|event| Notification::Marker(event.callback)),
-        );
-        runtime.flush_endings();
-    });
-    Ok(())
+    advancement::run(world, delta, clock, phase)
 }
 
 /// Dispatch the current callback batch, preserving every other delivery when

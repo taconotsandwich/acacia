@@ -58,6 +58,7 @@ pub(super) struct Playback {
     pub paused: bool,
     pub time_scale: f64,
     pub sequence: u64,
+    pub has_world_targets: bool,
 }
 
 impl Playback {
@@ -95,6 +96,9 @@ impl Playback {
                 .then_with(|| a.cmp(b))
         });
         let count = nodes.len();
+        let has_world_targets = nodes
+            .iter()
+            .any(|n| matches!(&n.content, NodeContent::Leaf { target, .. } if target.is_world()));
         Ok(Self {
             lease,
             nodes,
@@ -106,6 +110,7 @@ impl Playback {
             paused: false,
             time_scale: clip.settings().time_scale,
             sequence,
+            has_world_targets,
         })
     }
 
@@ -128,6 +133,24 @@ impl Playback {
                 NodeContent::Leaf { target: other, .. } if target.overlaps(other))
             })
         })
+    }
+
+    pub(super) fn next_capture_time(&self) -> Option<f64> {
+        self.capture_order
+            .get(self.capture_cursor)
+            .map(|&i| self.nodes[i].first_start)
+            .filter(|t| t.is_finite())
+    }
+
+    pub(super) fn advances_in(
+        &self,
+        clock: crate::TweenClock,
+        phase: crate::TweenUpdatePhase,
+    ) -> bool {
+        !self.paused
+            && self.time_scale > 0.0
+            && self.nodes[0].settings.clock == clock
+            && self.nodes[0].settings.update_phase == phase
     }
 
     pub fn duration(&self) -> f64 {
@@ -187,7 +210,15 @@ impl Playback {
         Ok(complete)
     }
 
-    fn write_at(&mut self, world: &mut World, elapsed: f64) -> Result<(), TweenOutcome> {
+    pub(super) fn write_at(&mut self, world: &mut World, elapsed: f64) -> Result<(), TweenOutcome> {
+        self.sample_values(elapsed, |_, target, value| target.write(world, value))
+    }
+
+    pub(super) fn sample_values(
+        &mut self,
+        elapsed: f64,
+        mut visit: impl FnMut(usize, &ResolvedTarget, TweenValue) -> Result<(), TweenOutcome>,
+    ) -> Result<(), TweenOutcome> {
         for (index, node) in self.nodes.iter().enumerate() {
             let (parent_time, inherited_mirror) = match node.parent {
                 None => (elapsed, false),
@@ -266,7 +297,7 @@ impl Playback {
                     value = incremental(value, *from, *to, time.cycle)
                         .ok_or(TweenOutcome::BindingInvalidated)?;
                 }
-                target.write(world, value)?;
+                visit(index, target, value)?;
             }
         }
         Ok(())
@@ -371,6 +402,8 @@ fn compile_node(
             let target = ResolvedTarget {
                 binding: bindings.target(target, *kind)?,
                 kind: *kind,
+                #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+                ancestors: std::sync::Mutex::new(Vec::new()),
             };
             let baseline = target.read(world).map_err(|_| TweenError::MissingBinding)?;
             if baseline.kind() != *kind {

@@ -346,3 +346,22 @@ fn invalid_targets_are_reaped_before_pause_and_delay_checks() {
         );
     }
 }
+
+#[test]
+fn independent_marker_order_uses_frame_time_when_roots_end_at_different_times() {
+    let mut world = world(2);
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    for (at, tail, id) in [(0.4, 0.1, 1), (0.6, 0.4, 2)] {
+        let calls = calls.clone();
+        TweenClip::delay(at)
+            .unwrap()
+            .append(TweenClip::callback(move |_| calls.lock().unwrap().push(id)))
+            .unwrap()
+            .append(TweenClip::delay(tail).unwrap())
+            .unwrap()
+            .play(&mut world)
+            .unwrap();
+    }
+    tick(&mut world, 1.0);
+    assert_eq!(*calls.lock().unwrap(), vec![1, 2]);
+}

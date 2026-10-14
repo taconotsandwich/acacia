@@ -1,0 +1,149 @@
+use acacia_ecs::World;
+use std::sync::atomic::Ordering;
+
+use super::{Notification, TweenRuntime};
+use crate::{TweenClock, TweenError, TweenOutcome, TweenUpdatePhase};
+
+#[derive(Clone, Copy)]
+struct Step {
+    delta: f64,
+    offset: f64,
+    frame_delta: f64,
+    clock: TweenClock,
+    phase: TweenUpdatePhase,
+    capture: bool,
+}
+
+pub(super) fn run(
+    world: &mut World,
+    delta: f64,
+    clock: TweenClock,
+    phase: TweenUpdatePhase,
+) -> Result<(), TweenError> {
+    crate::error::validate_time(delta)?;
+    world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        runtime.ordered.clear();
+        runtime.ordered.extend_from_slice(runtime.playbacks.ids());
+        runtime
+            .ordered
+            .sort_unstable_by_key(|id| runtime.playbacks.get(*id).map(|p| p.sequence));
+        runtime.scheduled.clear();
+        let mut offset = 0.0;
+        loop {
+            let remaining = delta - offset;
+            let boundary = runtime
+                .ordered
+                .iter()
+                .filter_map(|&id| {
+                    let p = runtime.playbacks.get(id)?;
+                    if !p.advances_in(clock, phase) {
+                        return None;
+                    }
+                    if !p.started {
+                        return Some(0.0);
+                    }
+                    p.next_capture_time()
+                        .map(|start| ((start - p.elapsed) / p.time_scale).max(0.0))
+                })
+                .min_by(f64::total_cmp);
+            let capture = boundary.is_some_and(|at| at <= remaining);
+            let amount = if capture {
+                let at = boundary.unwrap_or(remaining);
+                if at > 0.0 {
+                    at.next_up().min(remaining)
+                } else {
+                    0.0
+                }
+            } else {
+                remaining
+            };
+            let step = Step {
+                delta: amount,
+                offset,
+                frame_delta: delta,
+                clock,
+                phase,
+                capture,
+            };
+            runtime.step(world, step);
+            if amount >= remaining {
+                break;
+            }
+            offset += amount;
+        }
+        runtime
+            .scheduled
+            .sort_unstable_by(|a, b| a.at.total_cmp(&b.at).then_with(|| a.order.cmp(&b.order)));
+        runtime.callbacks.extend(
+            runtime
+                .scheduled
+                .drain(..)
+                .map(|event| Notification::Marker(event.callback)),
+        );
+        runtime.flush_endings();
+    });
+    Ok(())
+}
+
+impl TweenRuntime {
+    fn step(&mut self, world: &mut World, step: Step) {
+        let world_targets = self.ordered.iter().any(|&id| {
+            self.playbacks
+                .get(id)
+                .is_some_and(|p| p.has_world_targets && p.advances_in(step.clock, step.phase))
+        });
+        if step.capture || world_targets {
+            self.stage_writes(world, step.delta, step.clock, step.phase);
+            self.flush_retirements(world);
+        }
+
+        for i in 0..self.ordered.len() {
+            let id = self.ordered[i];
+            let Some(playback) = self.playbacks.get_mut(id) else {
+                continue;
+            };
+            let invalid = playback.validate_targets(world).err();
+            let outcome = if let Some(result) = playback.lease.snapshot().result {
+                Some(result.outcome)
+            } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
+                Some(TweenOutcome::Canceled)
+            } else if invalid.is_some() {
+                invalid
+            } else if !playback.advances_in(step.clock, step.phase) {
+                None
+            } else {
+                let previous = playback.elapsed;
+                let callback_end = (previous + step.delta * playback.time_scale).min(f64::MAX);
+                let next = callback_end.min(playback.duration());
+                let first = !playback.started;
+                match playback.evaluate(world, next, false) {
+                    Ok(completed) => {
+                        let start = self.scheduled.len();
+                        playback.collect_callbacks(
+                            previous,
+                            callback_end,
+                            first,
+                            &mut self.scheduled,
+                        );
+                        for event in &mut self.scheduled[start..] {
+                            event.at = if step.frame_delta == 0.0 {
+                                0.0
+                            } else {
+                                (step.offset + event.at * step.delta) / step.frame_delta
+                            };
+                        }
+                        completed.then_some(TweenOutcome::Completed)
+                    }
+                    Err(outcome) => Some(outcome),
+                }
+            };
+            if let Some(outcome) = outcome {
+                self.retiring.push((id, outcome));
+            }
+        }
+        if world_targets {
+            self.stage_writes(world, 0.0, step.clock, step.phase);
+        }
+        self.flush_retirements(world);
+    }
+}
