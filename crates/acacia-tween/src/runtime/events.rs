@@ -7,7 +7,7 @@ use crate::{
     bindings::ResolvedCallback,
     completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry},
     handle::PlaybackLease,
-    id::TweenId,
+    id::SlotId,
     lifecycle::{TweenOutcome, TweenTerminated},
 };
 
@@ -29,7 +29,7 @@ impl TweenRuntime {
     pub(super) fn retire_scheduled(
         &mut self,
         world: &mut World,
-        id: TweenId,
+        id: SlotId,
         outcome: TweenOutcome,
         at: f64,
     ) {
@@ -47,7 +47,7 @@ impl TweenRuntime {
         }
     }
 
-    pub(super) fn retire(&mut self, world: &mut World, id: TweenId, outcome: TweenOutcome) {
+    pub(super) fn retire(&mut self, world: &mut World, id: SlotId, outcome: TweenOutcome) {
         let Some(playback) = self.playbacks.remove(id) else {
             return;
         };
@@ -70,14 +70,14 @@ impl TweenRuntime {
         if outcome == TweenOutcome::Completed {
             world.register_event::<TweenCompleted>();
             world.send_event(TweenCompleted {
-                tween_id: id,
+                tween_id: playback.lease.identity(),
                 entity,
                 callback_id: 0,
             });
         }
         world.register_event::<TweenTerminated>();
         world.send_event(TweenTerminated {
-            tween_id: id,
+            tween_id: playback.lease.identity(),
             entity,
             outcome,
         });

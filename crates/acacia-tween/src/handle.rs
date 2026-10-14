@@ -11,7 +11,11 @@ pub use observers::TweenWait;
 
 use acacia_ecs::world::World;
 
-use crate::{error::TweenError, id::TweenId, lifecycle::TweenOutcome};
+use crate::{
+    error::TweenError,
+    id::{SlotId, TweenId},
+    lifecycle::TweenOutcome,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TweenPlaybackState {
@@ -22,6 +26,7 @@ pub enum TweenPlaybackState {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TweenResult {
+    pub id: TweenId,
     pub outcome: TweenOutcome,
     pub elapsed: f64,
     pub completed_cycles: u64,
@@ -29,6 +34,7 @@ pub struct TweenResult {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TweenSnapshot {
+    pub id: TweenId,
     pub state: TweenPlaybackState,
     pub elapsed: f64,
     pub duration: f64,
@@ -40,7 +46,7 @@ pub struct TweenSnapshot {
 
 pub(crate) struct PlaybackLease {
     pub session: u64,
-    pub id: TweenId,
+    pub id: SlotId,
     snapshot: Mutex<TweenSnapshot>,
     pub observers: Mutex<Observers>,
     pub cancel_requested: AtomicBool,
@@ -48,7 +54,7 @@ pub(crate) struct PlaybackLease {
 }
 
 impl PlaybackLease {
-    pub fn new(session: u64, id: TweenId, duration: f64, time_scale: f64) -> Self {
+    pub fn new(session: u64, id: SlotId, duration: f64, time_scale: f64) -> Self {
         Self {
             session,
             id,
@@ -56,6 +62,7 @@ impl PlaybackLease {
             cancel_requested: AtomicBool::new(false),
             managed_observer: AtomicU64::new(0),
             snapshot: Mutex::new(TweenSnapshot {
+                id: TweenId::new(session, id),
                 state: TweenPlaybackState::Playing,
                 elapsed: 0.0,
                 duration,
@@ -65,6 +72,19 @@ impl PlaybackLease {
                 result: None,
             }),
         }
+    }
+
+    pub(crate) fn identity(&self) -> TweenId {
+        TweenId::new(self.session, self.id)
+    }
+
+    pub(crate) fn publish_id(&mut self, id: SlotId) {
+        self.id = id;
+        let identity = self.identity();
+        self.snapshot
+            .get_mut()
+            .unwrap_or_else(|p| p.into_inner())
+            .id = identity;
     }
 
     pub fn snapshot(&self) -> TweenSnapshot {
@@ -90,6 +110,7 @@ impl PlaybackLease {
             return result;
         }
         let result = TweenResult {
+            id: snapshot.id,
             outcome,
             elapsed: snapshot.elapsed,
             completed_cycles: snapshot.completed_cycles,
@@ -146,6 +167,12 @@ pub struct TweenHandle {
 }
 
 impl TweenHandle {
+    pub fn id(&self) -> TweenId {
+        self.lease
+            .as_ref()
+            .map_or(TweenId::INVALID, |lease| lease.identity())
+    }
+
     pub fn request_cancel(&self) {
         if let Some(lease) = &self.lease {
             lease.cancel_requested.store(true, Ordering::Release);

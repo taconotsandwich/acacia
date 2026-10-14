@@ -1870,6 +1870,8 @@ struct acacia_tween_snapshot_ffi {
     double time_scale;
     uint64_t completed_cycles;
     uint64_t session;
+    uint32_t index;
+    uint32_t generation;
     uint8_t state;
     uint8_t outcome;
 };

@@ -23,6 +23,8 @@ pub struct TweenSnapshotFfi {
     pub time_scale: f64,
     pub completed_cycles: u64,
     pub session: u64,
+    pub index: u32,
+    pub generation: u32,
     pub state: u8,
     /// 255 while active; otherwise a TweenOutcome discriminant.
     pub outcome: u8,
@@ -163,6 +165,8 @@ pub unsafe extern "C" fn acacia_tween_lease_snapshot(
                 time_scale: snapshot.time_scale,
                 completed_cycles: snapshot.completed_cycles,
                 session: lease.session,
+                index: lease.id.index,
+                generation: lease.id.generation,
                 state: snapshot.state as u8,
                 outcome: snapshot.result.map_or(255, |r| r.outcome as u8),
             });

@@ -9,7 +9,7 @@ use crate::{
     clip::TweenClip,
     error::TweenError,
     handle::{PlaybackLease, TweenHandle},
-    id::TweenId,
+    id::SlotId,
     lifecycle::TweenOutcome,
     settings::{TweenClock, TweenConflictPolicy, TweenUpdatePhase},
 };
@@ -49,11 +49,11 @@ pub struct TweenRuntime {
     session: u64,
     sequence: u64,
     playbacks: Arena<Playback>,
-    ordered: Vec<TweenId>,
+    ordered: Vec<SlotId>,
     callbacks: VecDeque<Notification>,
     endings: Vec<Notification>,
     writes: Vec<WriteRecord>,
-    retiring: Vec<(TweenId, TweenOutcome, f64)>,
+    retiring: Vec<(SlotId, TweenOutcome, f64)>,
     live_nodes: usize,
     live_writes: usize,
     live_callback_nodes: usize,
@@ -125,7 +125,7 @@ pub(crate) fn play(
             };
             let lease = Arc::new(PlaybackLease::new(
                 runtime.session,
-                TweenId::INVALID,
+                SlotId::INVALID,
                 duration,
                 clip.settings().time_scale,
             ));
@@ -162,7 +162,7 @@ pub(crate) fn play(
                 .ok_or(TweenError::CapacityExceeded)?;
             Arc::get_mut(&mut playback.lease)
                 .expect("an unpublished playback exclusively owns its lease")
-                .id = id;
+                .publish_id(id);
             let lease = playback.lease.clone();
             runtime.live_nodes += playback.nodes.len();
             runtime.live_writes += playback.write_capacity();

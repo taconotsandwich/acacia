@@ -4,8 +4,24 @@ namespace Acacia.Engine.Tweening;
 
 public enum TweenOutcome : byte { Completed, Killed, Canceled, Replaced, TargetDestroyed, BindingInvalidated, SessionReset }
 public enum TweenPlaybackState : byte { Playing, Paused, Terminated }
-public readonly record struct TweenResult(TweenOutcome Outcome, double Elapsed, ulong CompletedCycles);
-public readonly record struct TweenSnapshot(TweenPlaybackState State, double Elapsed, double Duration,
+public readonly struct TweenId : IEquatable<TweenId>
+{
+    private readonly ulong _session;
+    private readonly uint _index;
+    private readonly uint _generation;
+    internal TweenId(ulong session, uint index, uint generation) { _session = session; _index = index; _generation = generation; }
+    public static TweenId Invalid => default;
+    public bool IsValid => _session != 0;
+    public bool Equals(TweenId other) => _session == other._session && _index == other._index && _generation == other._generation;
+    public override bool Equals(object? value) => value is TweenId other && Equals(other);
+    public override int GetHashCode() => HashCode.Combine(_session, _index, _generation);
+    public override string ToString() => $"{_session:x16}:{_index:x8}:{_generation:x8}";
+    public static bool operator ==(TweenId a, TweenId b) => a.Equals(b);
+    public static bool operator !=(TweenId a, TweenId b) => !a.Equals(b);
+}
+
+public readonly record struct TweenResult(TweenId Id, TweenOutcome Outcome, double Elapsed, ulong CompletedCycles);
+public readonly record struct TweenSnapshot(TweenId Id, TweenPlaybackState State, double Elapsed, double Duration,
     double Progress, ulong CompletedCycles, double TimeScale, TweenResult? Result);
 
 internal sealed class TweenLease : SafeHandle
@@ -50,6 +66,7 @@ internal sealed class TweenPlayback
     private readonly object _gate = new();
     internal TweenLease Lease { get; private set; } = null!;
     internal ulong Session { get; private set; }
+    internal TweenId Id { get; private set; }
     private Action? _complete;
     private Action<TweenResult>? _terminated;
     private TaskCompletionSource<TweenResult>? _wait;
@@ -59,15 +76,17 @@ internal sealed class TweenPlayback
     internal void Attach(IntPtr lease)
     {
         Lease = new(lease);
-        Session = Lease.Read().Session;
+        var snapshot = Lease.Read();
+        Session = snapshot.Session;
+        Id = new(snapshot.Session, snapshot.Index, snapshot.Generation);
     }
 
     internal TweenSnapshot Snapshot()
     {
         var snapshot = Lease.Read();
         TweenResult? result = snapshot.Outcome == byte.MaxValue ? null
-            : new((TweenOutcome)snapshot.Outcome, snapshot.Elapsed, snapshot.CompletedCycles);
-        return new((TweenPlaybackState)snapshot.State, snapshot.Elapsed, snapshot.Duration,
+            : new(Id, (TweenOutcome)snapshot.Outcome, snapshot.Elapsed, snapshot.CompletedCycles);
+        return new(Id, (TweenPlaybackState)snapshot.State, snapshot.Elapsed, snapshot.Duration,
             snapshot.Progress, snapshot.CompletedCycles, snapshot.TimeScale, result);
     }
 

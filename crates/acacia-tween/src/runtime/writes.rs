@@ -1,9 +1,9 @@
 use super::{TweenRuntime, playback::NodeContent};
-use crate::{TweenClock, TweenOutcome, TweenUpdatePhase, id::TweenId, value::TweenValue};
+use crate::{TweenClock, TweenOutcome, TweenUpdatePhase, id::SlotId, value::TweenValue};
 use acacia_ecs::World;
 
 pub(super) struct WriteRecord {
-    owner: TweenId,
+    owner: SlotId,
     node: usize,
     value: TweenValue,
     depth: u32,

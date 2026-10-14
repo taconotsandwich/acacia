@@ -2252,6 +2252,8 @@ pub struct FfiTweenSnapshotFfi {
     pub time_scale: f64,
     pub completed_cycles: u64,
     pub session: u64,
+    pub index: u32,
+    pub generation: u32,
     pub state: u8,
     pub outcome: u8,
 }

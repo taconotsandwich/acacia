@@ -2505,6 +2505,8 @@ internal struct FfiTweenSnapshot
     public double TimeScale;
     public ulong CompletedCycles;
     public ulong Session;
+    public uint Index;
+    public uint Generation;
     public byte State;
     public byte Outcome;
 }

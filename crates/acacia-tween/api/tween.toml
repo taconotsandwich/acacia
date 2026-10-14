@@ -93,6 +93,8 @@ fields = [
     { name = "time_scale", type = "f64" },
     { name = "completed_cycles", type = "u64" },
     { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
     { name = "state", type = "u8" },
     { name = "outcome", type = "u8" },
 ]

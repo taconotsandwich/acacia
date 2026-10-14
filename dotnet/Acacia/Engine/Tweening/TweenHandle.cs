@@ -6,6 +6,7 @@ public readonly partial struct TweenHandle : IEquatable<TweenHandle>
     private readonly TweenPlayback? _playback;
     internal TweenHandle(TweenPlayback playback) => _playback = playback;
     public static TweenHandle Invalid => default;
+    public TweenId Id => _playback?.Id ?? TweenId.Invalid;
     public bool IsActive => _playback is not null && _playback.Snapshot().Result is null;
 
     public TweenHandle OnComplete(Action callback)

@@ -10,7 +10,7 @@ use super::{
     playback::{NodeContent, Playback},
     target::ResolvedTarget,
 };
-use crate::{TweenBindings, TweenClip, TweenError, TweenId, TweenValue, handle::PlaybackLease};
+use crate::{TweenBindings, TweenClip, TweenError, TweenValue, handle::PlaybackLease, id::SlotId};
 
 pub(crate) struct PreviewLease {
     abandoned: AtomicBool,
@@ -106,7 +106,7 @@ pub(crate) fn begin(
         world,
         clip,
         bindings,
-        Arc::new(PlaybackLease::new(0, TweenId::INVALID, clip.duration(), 1.)),
+        Arc::new(PlaybackLease::new(0, SlotId::INVALID, clip.duration(), 1.)),
         0,
         true,
     )?;

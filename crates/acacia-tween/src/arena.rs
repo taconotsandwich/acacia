@@ -1,4 +1,4 @@
-use crate::id::TweenId;
+use crate::id::SlotId;
 
 struct Slot {
     generation: u32,
@@ -10,14 +10,14 @@ struct Slot {
 pub(crate) struct Arena<T> {
     slots: Vec<Slot>,
     data: Vec<T>,
-    ids: Vec<TweenId>,
+    ids: Vec<SlotId>,
     free: Vec<u32>,
 }
 
 impl<T> Arena<T> {
-    pub fn next_id(&self) -> Option<TweenId> {
+    pub fn next_id(&self) -> Option<SlotId> {
         let index = *self.free.last()?;
-        Some(TweenId {
+        Some(SlotId {
             index,
             generation: self.slots[index as usize].generation,
         })
@@ -36,10 +36,10 @@ impl<T> Arena<T> {
         }
     }
 
-    pub fn insert(&mut self, value: T) -> Option<TweenId> {
+    pub fn insert(&mut self, value: T) -> Option<SlotId> {
         let index = self.free.pop()?;
         let slot = &mut self.slots[index as usize];
-        let id = TweenId {
+        let id = SlotId {
             index,
             generation: slot.generation,
         };
@@ -49,7 +49,7 @@ impl<T> Arena<T> {
         Some(id)
     }
 
-    fn dense_index(&self, id: TweenId) -> Option<usize> {
+    fn dense_index(&self, id: SlotId) -> Option<usize> {
         let slot = self.slots.get(id.index as usize)?;
         if slot.generation != id.generation {
             return None;
@@ -57,16 +57,16 @@ impl<T> Arena<T> {
         slot.dense.map(|index| index as usize)
     }
 
-    pub fn get(&self, id: TweenId) -> Option<&T> {
+    pub fn get(&self, id: SlotId) -> Option<&T> {
         self.data.get(self.dense_index(id)?)
     }
 
-    pub fn get_mut(&mut self, id: TweenId) -> Option<&mut T> {
+    pub fn get_mut(&mut self, id: SlotId) -> Option<&mut T> {
         let dense = self.dense_index(id)?;
         self.data.get_mut(dense)
     }
 
-    pub fn remove(&mut self, id: TweenId) -> Option<T> {
+    pub fn remove(&mut self, id: SlotId) -> Option<T> {
         let dense = self.dense_index(id)?;
         let value = self.data.swap_remove(dense);
         self.ids.swap_remove(dense);
@@ -92,11 +92,11 @@ impl<T> Arena<T> {
     pub fn has_space(&self) -> bool {
         !self.free.is_empty()
     }
-    pub fn ids(&self) -> &[TweenId] {
+    pub fn ids(&self) -> &[SlotId] {
         &self.ids
     }
 
-    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (TweenId, &mut T)> {
+    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (SlotId, &mut T)> {
         self.ids.iter().copied().zip(self.data.iter_mut())
     }
 }
