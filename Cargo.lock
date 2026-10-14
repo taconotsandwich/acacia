@@ -3536,6 +3536,7 @@ name = "acacia-tween"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-derive",
  "acacia-ecs",

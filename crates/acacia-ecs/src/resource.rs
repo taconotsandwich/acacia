@@ -10,9 +10,18 @@ pub use acacia_core::Resource;
 type CloneFn = fn(&(dyn Any + Send + Sync)) -> Box<dyn Any + Send + Sync>;
 
 /// A single resource slot: the value plus an optional clone function.
-struct ResourceEntry {
+pub(crate) struct ResourceEntry {
     value: Box<dyn Any + Send + Sync>,
     clone_fn: Option<CloneFn>,
+}
+
+impl ResourceEntry {
+    #[cfg(feature = "std")]
+    pub(crate) fn value_mut<R: Resource>(&mut self) -> &mut R {
+        self.value
+            .downcast_mut::<R>()
+            .expect("resource entry has its registered type")
+    }
 }
 
 /// Type-erased storage for singleton resources.
@@ -103,6 +112,24 @@ impl Resources {
             .map(BorrowCell::into_inner)
             .and_then(|entry| entry.value.downcast::<R>().ok())
             .map(|boxed| *boxed)
+    }
+
+    #[cfg(feature = "std")]
+    pub(crate) fn take_entry<R: Resource>(&mut self) -> Option<ResourceEntry> {
+        self.data
+            .remove(&TypeId::of::<R>())
+            .map(BorrowCell::into_inner)
+    }
+
+    /// Return whether another resource occupied the scoped resource's key.
+    #[cfg(feature = "std")]
+    pub(crate) fn restore_entry<R: Resource>(&mut self, entry: ResourceEntry) -> bool {
+        self.data
+            .insert(
+                TypeId::of::<R>(),
+                BorrowCell::new_named(entry, core::any::type_name::<R>()),
+            )
+            .is_some()
     }
 
     pub fn contains<R: Resource>(&self) -> bool {

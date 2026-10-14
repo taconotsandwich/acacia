@@ -39,109 +39,105 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
     #[cfg(feature = "profiler")]
     let _tick_guard = acacia_profiler::scope::ScopeGuard::new("tween_system");
 
-    // Take the pool out so we can hand `&mut World` to write_interpolated_value
-    // without aliasing with the pool iterator's borrow.
-    let mut pool = world
-        .remove_resource::<TweenPool>()
-        .unwrap_or_else(|| TweenPool::new(0));
+    // Scope the existing box while accessing targets through the world.
+    world.resource_scope::<TweenPool, _>(|world, pool| {
+        let mut work: SmallVec<[WriteRecord; 32]> = SmallVec::new();
+        let mut completions: SmallVec<[(TweenId, TweenOutcome); 32]> = SmallVec::new();
 
-    let mut work: SmallVec<[WriteRecord; 32]> = SmallVec::new();
-    let mut completions: SmallVec<[(TweenId, TweenOutcome); 32]> = SmallVec::new();
+        for (id, tween) in pool.iter_live_mut() {
+            if read_current_value(world, tween.entity, &tween.property).is_none() {
+                completions.push((id, invalid_target_outcome(world, tween.entity)));
+                continue;
+            }
+            if tween.state == TweenState::Paused {
+                continue;
+            }
 
-    for (id, tween) in pool.iter_live_mut() {
-        if read_current_value(world, tween.entity, &tween.property).is_none() {
-            completions.push((id, invalid_target_outcome(world, tween.entity)));
-            continue;
+            tween.elapsed += f64::from(delta_time);
+
+            if tween.elapsed < f64::from(tween.delay) {
+                // Still in delay phase; surface state for debug observers.
+                tween.state = TweenState::Delayed;
+                continue;
+            }
+
+            // Delay finished; restore Active for debug visibility.
+            if tween.state == TweenState::Delayed {
+                tween.state = TweenState::Active;
+            }
+
+            let sample = crate::time::sample_cycles(
+                tween.elapsed - f64::from(tween.delay),
+                f64::from(tween.duration),
+                tween.loop_mode.directional_legs(),
+            );
+            tween.loop_count = sample.completed_legs;
+            let eased_t = (tween.ease_fn)(sample.progress);
+            let final_t = if matches!(tween.loop_mode, LoopMode::PingPong(_)) && sample.leg % 2 == 1
+            {
+                1.0 - eased_t
+            } else {
+                eased_t
+            };
+
+            let free = sample.completed.then_some(tween.completion);
+
+            work.push(WriteRecord {
+                id,
+                entity: tween.entity,
+                property: tween.property,
+                value_from: tween.value_from,
+                value_to: tween.value_to,
+                t: final_t,
+                free,
+            });
         }
-        if tween.state == TweenState::Paused {
-            continue;
+
+        // Apply writes before retiring; invalid targets release their callbacks.
+        for rec in work.drain(..) {
+            let wrote = write_interpolated_value(
+                world,
+                rec.entity,
+                &rec.property,
+                &rec.value_from,
+                &rec.value_to,
+                rec.t,
+            );
+            if !wrote {
+                // Spec §10.2 item 5: dead entity reap silently, no callback.
+                completions.push((rec.id, invalid_target_outcome(world, rec.entity)));
+                continue;
+            }
+            if rec.free.is_some() {
+                completions.push((rec.id, TweenOutcome::Completed));
+            }
         }
 
-        tween.elapsed += f64::from(delta_time);
+        // Capture the per-frame completion count before draining so the
+        // profiler counter span below reflects the correct value. This counts
+        // every freed slot, including silent dead-entity reaps.
+        #[cfg(feature = "profiler")]
+        let completed_this_frame = completions.len() as u32;
 
-        if tween.elapsed < f64::from(tween.delay) {
-            // Still in delay phase; surface state for debug observers.
-            tween.state = TweenState::Delayed;
-            continue;
+        for (id, outcome) in completions.drain(..) {
+            retire(world, pool, id, outcome);
         }
 
-        // Delay finished; restore Active for debug visibility.
-        if tween.state == TweenState::Delayed {
-            tween.state = TweenState::Active;
+        // Emit pseudo-counters as zero-duration spans whose name carries the
+        // count. acacia-profiler currently exposes only timing spans, so we
+        // encode the value in the name until a real counter API lands. Spans
+        // are emitted once per tick (never inside the iteration loop) and
+        // always emit, even at zero, so the trace shows the current frame's
+        // state. See spec 7f §8.4.
+        #[cfg(feature = "profiler")]
+        {
+            let live = pool.live_count();
+            acacia_profiler::scope::begin(&format!("tween_count={}", live));
+            acacia_profiler::scope::end();
+            acacia_profiler::scope::begin(&format!("tween_completions={}", completed_this_frame));
+            acacia_profiler::scope::end();
         }
-
-        let sample = crate::time::sample_cycles(
-            tween.elapsed - f64::from(tween.delay),
-            f64::from(tween.duration),
-            tween.loop_mode.directional_legs(),
-        );
-        tween.loop_count = sample.completed_legs;
-        let eased_t = (tween.ease_fn)(sample.progress);
-        let final_t = if matches!(tween.loop_mode, LoopMode::PingPong(_)) && sample.leg % 2 == 1 {
-            1.0 - eased_t
-        } else {
-            eased_t
-        };
-
-        let free = sample.completed.then_some(tween.completion);
-
-        work.push(WriteRecord {
-            id,
-            entity: tween.entity,
-            property: tween.property,
-            value_from: tween.value_from,
-            value_to: tween.value_to,
-            t: final_t,
-            free,
-        });
-    }
-
-    // Apply writes before retiring; invalid targets release their callbacks.
-    for rec in work.drain(..) {
-        let wrote = write_interpolated_value(
-            world,
-            rec.entity,
-            &rec.property,
-            &rec.value_from,
-            &rec.value_to,
-            rec.t,
-        );
-        if !wrote {
-            // Spec §10.2 item 5: dead entity reap silently, no callback.
-            completions.push((rec.id, invalid_target_outcome(world, rec.entity)));
-            continue;
-        }
-        if rec.free.is_some() {
-            completions.push((rec.id, TweenOutcome::Completed));
-        }
-    }
-
-    // Capture the per-frame completion count before draining so the
-    // profiler counter span below reflects the correct value. This counts
-    // every freed slot, including silent dead-entity reaps.
-    #[cfg(feature = "profiler")]
-    let completed_this_frame = completions.len() as u32;
-
-    for (id, outcome) in completions.drain(..) {
-        retire(world, &mut pool, id, outcome);
-    }
-
-    // Emit pseudo-counters as zero-duration spans whose name carries the
-    // count. acacia-profiler currently exposes only timing spans, so we
-    // encode the value in the name until a real counter API lands. Spans
-    // are emitted once per tick (never inside the iteration loop) and
-    // always emit, even at zero, so the trace shows the current frame's
-    // state. See spec 7f §8.4.
-    #[cfg(feature = "profiler")]
-    {
-        let live = pool.live_count();
-        acacia_profiler::scope::begin(&format!("tween_count={}", live));
-        acacia_profiler::scope::end();
-        acacia_profiler::scope::begin(&format!("tween_completions={}", completed_this_frame));
-        acacia_profiler::scope::end();
-    }
-
-    world.insert_resource(pool);
+    });
 }
 
 /// Schedule-registered entry point. Reads `delta_secs()` from the

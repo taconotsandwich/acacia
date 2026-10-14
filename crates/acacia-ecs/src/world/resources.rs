@@ -42,6 +42,31 @@ impl World {
         self.resources.remove::<R>()
     }
 
+    /// Temporarily remove a resource so the closure can access it and the
+    /// world exclusively. Preserve its box and cloning metadata, including
+    /// when the closure unwinds. The closure must not insert another `R`.
+    #[cfg(feature = "std")]
+    pub fn resource_scope<R: Resource, T>(
+        &mut self,
+        run: impl FnOnce(&mut Self, &mut R) -> T,
+    ) -> Option<T> {
+        let mut entry = self.resources.take_entry::<R>()?;
+        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            run(self, entry.value_mut::<R>())
+        }));
+        let replaced = self.resources.restore_entry::<R>(entry);
+        match result {
+            Ok(value) => {
+                assert!(
+                    !replaced,
+                    "resource_scope must not insert its scoped resource type"
+                );
+                Some(value)
+            }
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
+    }
+
     // ------------------------------------------------------------------
     // Events
     // ------------------------------------------------------------------
