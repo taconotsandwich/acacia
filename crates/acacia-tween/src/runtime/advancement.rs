@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use std::sync::atomic::Ordering;
 
-use super::{Notification, TweenRuntime};
+use super::TweenRuntime;
 use crate::{TweenClock, TweenError, TweenOutcome, TweenUpdatePhase};
 
 #[derive(Clone, Copy)]
@@ -12,6 +12,16 @@ struct Step {
     clock: TweenClock,
     phase: TweenUpdatePhase,
     capture: bool,
+}
+
+impl Step {
+    fn at(self, within: f64) -> f64 {
+        if self.frame_delta == 0.0 {
+            0.0
+        } else {
+            ((self.offset + within) / self.frame_delta).clamp(0.0, 1.0)
+        }
+    }
 }
 
 pub(super) fn run(
@@ -77,15 +87,14 @@ pub(super) fn run(
             }
             offset += amount;
         }
+        runtime.scheduled.sort_unstable_by(|a, b| {
+            a.at.total_cmp(&b.at)
+                .then_with(|| a.root_order.cmp(&b.root_order))
+                .then_with(|| a.order.cmp(&b.order))
+        });
         runtime
-            .scheduled
-            .sort_unstable_by(|a, b| a.at.total_cmp(&b.at).then_with(|| a.order.cmp(&b.order)));
-        runtime.callbacks.extend(
-            runtime
-                .scheduled
-                .drain(..)
-                .map(|event| Notification::Marker(event.callback)),
-        );
+            .callbacks
+            .extend(runtime.scheduled.drain(..).map(|event| event.notification));
         runtime.flush_endings();
         #[cfg(feature = "profiler")]
         {
@@ -111,7 +120,7 @@ impl TweenRuntime {
                 .is_some_and(|p| p.has_world_targets && p.advances_in(step.clock, step.phase))
         });
         if step.capture || world_targets {
-            self.stage_writes(world, step.delta, step.clock, step.phase);
+            self.stage_writes(world, step.delta, step.clock, step.phase, step.at(0.0));
             self.flush_retirements(world);
         }
 
@@ -121,6 +130,7 @@ impl TweenRuntime {
                 continue;
             };
             let invalid = playback.validate_targets(world).err();
+            let mut retirement_at = step.at(0.0);
             let outcome = if let Some(result) = playback.lease.snapshot().result {
                 Some(result.outcome)
             } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
@@ -136,6 +146,11 @@ impl TweenRuntime {
                 let first = !playback.started;
                 match playback.evaluate(world, next, false) {
                     Ok(completed) => {
+                        if completed {
+                            let within = ((playback.duration() - previous) / playback.time_scale)
+                                .clamp(0.0, step.delta);
+                            retirement_at = step.at(within);
+                        }
                         let start = self.scheduled.len();
                         playback.collect_callbacks(
                             previous,
@@ -144,11 +159,7 @@ impl TweenRuntime {
                             &mut self.scheduled,
                         );
                         for event in &mut self.scheduled[start..] {
-                            event.at = if step.frame_delta == 0.0 {
-                                0.0
-                            } else {
-                                (step.offset + event.at * step.delta) / step.frame_delta
-                            };
+                            event.at = step.at(event.at * step.delta);
                         }
                         completed.then_some(TweenOutcome::Completed)
                     }
@@ -156,11 +167,11 @@ impl TweenRuntime {
                 }
             };
             if let Some(outcome) = outcome {
-                self.retiring.push((id, outcome));
+                self.retiring.push((id, outcome, retirement_at));
             }
         }
         if world_targets {
-            self.stage_writes(world, 0.0, step.clock, step.phase);
+            self.stage_writes(world, 0.0, step.clock, step.phase, step.at(step.delta));
         }
         self.flush_retirements(world);
     }

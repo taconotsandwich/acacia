@@ -1,11 +1,12 @@
-use crate::{bindings::ResolvedCallback, settings::TweenCycleMode};
+use crate::settings::TweenCycleMode;
 
 use super::playback::{NodeContent, Playback};
 
-pub(super) struct ScheduledCallback {
+pub(super) struct ScheduledNotification {
     pub at: f64,
+    pub root_order: u64,
     pub order: usize,
-    pub callback: ResolvedCallback,
+    pub notification: super::Notification,
 }
 
 impl Playback {
@@ -21,7 +22,7 @@ impl Playback {
         from: f64,
         to: f64,
         include_from: bool,
-        output: &mut Vec<ScheduledCallback>,
+        output: &mut Vec<ScheduledNotification>,
     ) {
         if !self.nodes[0].has_callbacks || to < self.callback_position {
             return;
@@ -51,7 +52,7 @@ impl Playback {
         include_from: bool,
         factor: f64,
         offset: f64,
-        output: &mut Vec<ScheduledCallback>,
+        output: &mut Vec<ScheduledNotification>,
     ) {
         let node = &self.nodes[index];
         if !node.has_callbacks {
@@ -84,10 +85,11 @@ impl Playback {
             }
             for _ in 0..node.settings.repeat.legs {
                 if let NodeContent::Callback(callback) = &node.content {
-                    output.push(ScheduledCallback {
+                    output.push(ScheduledNotification {
                         at: offset,
+                        root_order: self.sequence,
                         order: output.len(),
-                        callback: callback.clone(),
+                        notification: super::Notification::Marker(callback.clone()),
                     });
                 }
                 for &child in &node.children {

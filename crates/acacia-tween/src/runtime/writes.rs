@@ -17,6 +17,7 @@ impl TweenRuntime {
         delta: f64,
         clock: TweenClock,
         phase: TweenUpdatePhase,
+        at: f64,
     ) {
         self.writes.clear();
         for i in 0..self.ordered.len() {
@@ -47,7 +48,7 @@ impl TweenRuntime {
                 })
             });
             if let Err(outcome) = result {
-                self.retiring.push((id, outcome));
+                self.retiring.push((id, outcome, at));
             }
         }
         self.writes
@@ -56,7 +57,7 @@ impl TweenRuntime {
             if self
                 .retiring
                 .iter()
-                .any(|(id, outcome)| *id == write.owner && *outcome != TweenOutcome::Completed)
+                .any(|(id, outcome, _)| *id == write.owner && *outcome != TweenOutcome::Completed)
             {
                 continue;
             }
@@ -67,22 +68,31 @@ impl TweenRuntime {
                 continue;
             };
             if let Err(outcome) = target.write(world, write.value) {
-                self.retiring.push((write.owner, outcome));
+                self.retiring.push((write.owner, outcome, at));
             }
         }
     }
 
     pub(super) fn flush_retirements(&mut self, world: &mut World) {
-        // A failed final write takes precedence over a previously sampled end.
+        // Collapse duplicate retirements before chronological sorting. A failed
+        // final write wins over a sampled completion for the same root.
+        self.retiring.sort_unstable_by(|a, b| {
+            (a.0.index, a.0.generation, a.1 == TweenOutcome::Completed)
+                .cmp(&(b.0.index, b.0.generation, b.1 == TweenOutcome::Completed))
+                .then_with(|| a.2.total_cmp(&b.2))
+        });
+        self.retiring.dedup_by_key(|entry| entry.0);
+        self.retiring.sort_unstable_by(|a, b| {
+            a.2.total_cmp(&b.2).then_with(|| {
+                self.playbacks
+                    .get(a.0)
+                    .map(|p| p.sequence)
+                    .cmp(&self.playbacks.get(b.0).map(|p| p.sequence))
+            })
+        });
         for i in 0..self.retiring.len() {
-            let (id, outcome) = self.retiring[i];
-            if outcome != TweenOutcome::Completed {
-                self.retire(world, id, outcome);
-            }
-        }
-        for i in 0..self.retiring.len() {
-            let (id, outcome) = self.retiring[i];
-            self.retire(world, id, outcome);
+            let (id, outcome, at) = self.retiring[i];
+            self.retire_scheduled(world, id, outcome, at);
         }
         self.retiring.clear();
     }

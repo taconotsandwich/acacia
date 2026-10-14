@@ -26,6 +26,27 @@ pub(super) enum Notification {
 pub type CallbackFailure = Box<dyn core::any::Any + Send>;
 
 impl TweenRuntime {
+    pub(super) fn retire_scheduled(
+        &mut self,
+        world: &mut World,
+        id: TweenId,
+        outcome: TweenOutcome,
+        at: f64,
+    ) {
+        let Some(root_order) = self.playbacks.get(id).map(|playback| playback.sequence) else {
+            return;
+        };
+        self.retire(world, id, outcome);
+        for notification in self.endings.drain(..) {
+            self.scheduled.push(super::ScheduledNotification {
+                at,
+                root_order,
+                order: self.scheduled.len(),
+                notification,
+            });
+        }
+    }
+
     pub(super) fn retire(&mut self, world: &mut World, id: TweenId, outcome: TweenOutcome) {
         let Some(playback) = self.playbacks.remove(id) else {
             return;

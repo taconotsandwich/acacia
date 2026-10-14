@@ -25,7 +25,7 @@ pub(crate) mod schedule;
 mod target;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod world_target;
-use callbacks::ScheduledCallback;
+use callbacks::ScheduledNotification;
 use playback::Playback;
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
@@ -47,9 +47,9 @@ pub struct TweenRuntime {
     callbacks: VecDeque<Notification>,
     endings: Vec<Notification>,
     writes: Vec<WriteRecord>,
-    retiring: Vec<(TweenId, TweenOutcome)>,
+    retiring: Vec<(TweenId, TweenOutcome, f64)>,
     live_nodes: usize,
-    scheduled: Vec<ScheduledCallback>,
+    scheduled: Vec<ScheduledNotification>,
 }
 
 impl Resource for TweenRuntime {}
@@ -60,7 +60,12 @@ impl Drop for TweenRuntime {
             playback.lease.terminate(TweenOutcome::SessionReset);
             playback.lease.abandon_observers();
         }
-        for notification in self.callbacks.iter().chain(&self.endings) {
+        for notification in self
+            .callbacks
+            .iter()
+            .chain(&self.endings)
+            .chain(self.scheduled.iter().map(|event| &event.notification))
+        {
             if let Notification::Termination { lease, .. } = notification {
                 lease.abandon_observers();
             }
@@ -297,13 +302,12 @@ pub(crate) fn control(
                                 &mut runtime.scheduled,
                             );
                             runtime.scheduled.sort_unstable_by(|a, b| {
-                                a.at.total_cmp(&b.at).then_with(|| a.order.cmp(&b.order))
+                                a.at.total_cmp(&b.at)
+                                    .then_with(|| a.root_order.cmp(&b.root_order))
+                                    .then_with(|| a.order.cmp(&b.order))
                             });
                             runtime.callbacks.extend(
-                                runtime
-                                    .scheduled
-                                    .drain(..)
-                                    .map(|event| Notification::Marker(event.callback)),
+                                runtime.scheduled.drain(..).map(|event| event.notification),
                             );
                             Some(TweenOutcome::Completed)
                         }
