@@ -24,6 +24,7 @@ const CHILD_FILTER: &str = "stream::tests::stress_soak::resource_probe_child";
 const CHILD_MODE: &str = "ACACIA_VIDEO_RESOURCE_PROBE";
 const CHURN_ITERATIONS: usize = 200;
 const CHURN_WARMUP: usize = 16;
+const THREADED_CHURN_ITERATIONS: usize = 8;
 const LOOP_ITERATIONS: usize = 500;
 const LOOP_WARMUP: usize = 16;
 const LOOP_SAMPLE_INTERVAL: usize = 100;
@@ -262,6 +263,19 @@ fn churn_probe() {
             footprint_growth <= FOOTPRINT_GROWTH_LIMIT,
             "memory footprint grew {footprint_growth} bytes; threshold is {FOOTPRINT_GROWTH_LIMIT}"
         );
+    }
+
+    // The checks above keep rav1d on one thread so what stays is allocated at
+    // the same point of every run. Its own task threads must still exit with
+    // their decoder, on every host, so a few cycles give each decoder four.
+    let threaded = Arc::new(DecodeBudget::with_threads(4, 1));
+    for _ in 0..THREADED_CHURN_ITERATIONS {
+        player_cycle(path, &metadata, &threaded);
+    }
+    wait_for_budget(&threaded);
+    crate::worker::join_detached();
+    if let Some(baseline) = baseline_process {
+        wait_for_process(baseline, &threaded);
     }
 }
 
