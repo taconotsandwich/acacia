@@ -65,6 +65,10 @@ impl Default for TweenPlugin {
 }
 
 impl TweenPlugin {
+    pub fn copy_snapshots(world: &acacia_ecs::World, destination: &mut [TweenSnapshot]) -> usize {
+        runtime::copy_snapshots(world, destination)
+    }
+
     /// Terminate this world's playbacks and release queued callback ownership.
     /// Arena generations and capacities survive so old handles remain stale.
     pub fn reset(world: &mut acacia_ecs::world::World) {

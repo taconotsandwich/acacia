@@ -22,6 +22,8 @@ pub enum TweenPlaybackState {
     Playing,
     Paused,
     Terminated,
+    Pending,
+    Delayed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,9 +41,34 @@ pub struct TweenSnapshot {
     pub elapsed: f64,
     pub duration: f64,
     pub progress: f64,
+    pub cycle_progress: f64,
+    pub is_reversing: bool,
     pub completed_cycles: u64,
     pub time_scale: f64,
     pub result: Option<TweenResult>,
+}
+
+impl TweenSnapshot {
+    pub fn total_progress(&self) -> Option<f64> {
+        self.duration.is_finite().then_some(self.progress)
+    }
+}
+
+impl Default for TweenSnapshot {
+    fn default() -> Self {
+        Self {
+            id: TweenId::INVALID,
+            state: TweenPlaybackState::Terminated,
+            elapsed: 0.,
+            duration: 0.,
+            progress: 0.,
+            cycle_progress: 0.,
+            is_reversing: false,
+            completed_cycles: 0,
+            time_scale: 1.,
+            result: None,
+        }
+    }
 }
 
 pub(crate) struct PlaybackLease {
@@ -63,10 +90,12 @@ impl PlaybackLease {
             managed_observer: AtomicU64::new(0),
             snapshot: Mutex::new(TweenSnapshot {
                 id: TweenId::new(session, id),
-                state: TweenPlaybackState::Playing,
+                state: TweenPlaybackState::Pending,
                 elapsed: 0.0,
                 duration,
                 progress: 0.0,
+                cycle_progress: 0.0,
+                is_reversing: false,
                 completed_cycles: 0,
                 time_scale,
                 result: None,

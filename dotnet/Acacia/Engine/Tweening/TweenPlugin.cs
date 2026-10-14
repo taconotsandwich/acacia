@@ -12,6 +12,26 @@ public static class TweenPlugin
 
     private const int DrainBatchSize = 64;
 
+    /// <summary>Copy active root snapshots into caller storage without allocating.</summary>
+    public static unsafe int CopySnapshots(Span<TweenSnapshot> destination)
+    {
+        Span<FfiTweenSnapshot> buffer = stackalloc FfiTweenSnapshot[DrainBatchSize];
+        int written = 0;
+        while (written < destination.Length)
+        {
+            uint count = 0;
+            uint requested = (uint)Math.Min(buffer.Length, destination.Length - written);
+            fixed (FfiTweenSnapshot* pointer = buffer)
+                TweenLease.Check(NativeMethods.acacia_tween_copy_snapshots((uint)written,
+                    (IntPtr)pointer, requested, (IntPtr)(&count)));
+            for (int i = 0; i < count; i++)
+                destination[written + i] = TweenSnapshot.FromNative(buffer[i]);
+            written += (int)count;
+            if (count < requested) break;
+        }
+        return written;
+    }
+
     /// <summary>
     /// Initialize the tween resources on the Rust side. Must be called once
     /// before any <c>Tween.*</c> API is used. Safe to call multiple times;

@@ -90,6 +90,7 @@ fields = [
     { name = "elapsed", type = "f64" },
     { name = "duration", type = "f64" },
     { name = "progress", type = "f64" },
+    { name = "cycle_progress", type = "f64" },
     { name = "time_scale", type = "f64" },
     { name = "completed_cycles", type = "u64" },
     { name = "session", type = "u64" },
@@ -97,6 +98,7 @@ fields = [
     { name = "generation", type = "u32" },
     { name = "state", type = "u8" },
     { name = "outcome", type = "u8" },
+    { name = "is_reversing", type = "u8" },
 ]
 
 [[functions]]
@@ -228,3 +230,13 @@ params = [{ name = "preview", type = "*const u8" }]
 name = "acacia_tween_preview_release"
 returns = "StatusCode"
 params = [{ name = "preview", type = "*mut u8" }]
+
+[[functions]]
+name = "acacia_tween_copy_snapshots"
+returns = "StatusCode"
+params = [
+    { name = "offset", type = "u32" },
+    { name = "output", type = "*mut TweenSnapshotFfi" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+]

@@ -2502,6 +2502,7 @@ internal struct FfiTweenSnapshot
     public double Elapsed;
     public double Duration;
     public double Progress;
+    public double CycleProgress;
     public double TimeScale;
     public ulong CompletedCycles;
     public ulong Session;
@@ -2509,6 +2510,7 @@ internal struct FfiTweenSnapshot
     public uint Generation;
     public byte State;
     public byte Outcome;
+    public byte IsReversing;
 }
 
 [StructLayout(LayoutKind.Sequential)]

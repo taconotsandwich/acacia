@@ -355,3 +355,17 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
     assert_eq!(allocations, 0);
     assert!(world.resource::<CompletionQueueFfi>().pending.is_empty());
 }
+
+#[test]
+fn snapshots_copy_into_caller_storage_without_allocating() {
+    use acacia_tween::{TweenClip, TweenSnapshot};
+    let mut world = World::new();
+    for _ in 0..130 {
+        TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
+    }
+    let mut output = [TweenSnapshot::default(); 130];
+    let (written, allocations) =
+        allocations_during(|| TweenPlugin::copy_snapshots(&world, &mut output));
+    assert_eq!(written, 130);
+    assert_eq!(allocations, 0);
+}

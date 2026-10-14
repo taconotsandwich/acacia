@@ -104,6 +104,12 @@ impl TweenRuntime {
     pub fn active_count(&self) -> usize {
         self.playbacks.len()
     }
+    pub(crate) fn snapshots(&self) -> impl ExactSizeIterator<Item = crate::TweenSnapshot> + '_ {
+        self.playbacks
+            .iter()
+            .map(|(_, playback)| playback.lease.snapshot())
+    }
+
     pub fn capacity(&self) -> usize {
         self.playbacks.capacity()
     }
@@ -248,6 +254,18 @@ pub fn kill_all(world: &mut World, entity: acacia_core::Entity) {
         }
         runtime.flush_endings();
     });
+}
+
+pub fn copy_snapshots(world: &World, destination: &mut [crate::TweenSnapshot]) -> usize {
+    let Some(runtime) = world.get_resource::<TweenRuntime>() else {
+        return 0;
+    };
+    let mut written = 0;
+    for (snapshot, output) in runtime.snapshots().zip(destination) {
+        *output = snapshot;
+        written += 1;
+    }
+    written
 }
 
 pub fn active_count(world: &World) -> u32 {

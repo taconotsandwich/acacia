@@ -96,6 +96,10 @@ impl<T> Arena<T> {
         &self.ids
     }
 
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (SlotId, &T)> {
+        self.ids.iter().copied().zip(self.data.iter())
+    }
+
     pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (SlotId, &mut T)> {
         self.ids.iter().copied().zip(self.data.iter_mut())
     }

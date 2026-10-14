@@ -1867,6 +1867,7 @@ struct acacia_tween_snapshot_ffi {
     double elapsed;
     double duration;
     double progress;
+    double cycle_progress;
     double time_scale;
     uint64_t completed_cycles;
     uint64_t session;
@@ -1874,6 +1875,7 @@ struct acacia_tween_snapshot_ffi {
     uint32_t generation;
     uint8_t state;
     uint8_t outcome;
+    uint8_t is_reversing;
 };
 
 struct acacia_behavior_yield {
@@ -4371,6 +4373,7 @@ acacia_status_code acacia_tween_preview_begin(const uint8_t* bytes, uint32_t len
 acacia_status_code acacia_tween_preview_seek(const uint8_t* preview, double time);
 acacia_status_code acacia_tween_preview_restore(const uint8_t* preview);
 acacia_status_code acacia_tween_preview_release(uint8_t* preview);
+acacia_status_code acacia_tween_copy_snapshots(uint32_t offset, acacia_tween_snapshot_ffi* output, uint32_t capacity, uint32_t* out_count);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

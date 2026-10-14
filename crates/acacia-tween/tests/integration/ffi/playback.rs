@@ -110,3 +110,48 @@ fn malformed_channel_masks_and_value_types_are_rejected_before_playback() {
         assert!(lease.is_null());
     }
 }
+
+#[test]
+fn snapshot_copy_supports_chunks_and_checks_pointer_contracts() {
+    use acacia_tween::ffi::acacia_tween_copy_snapshots;
+    let mut world = make_world(4);
+    let _guard = enter(&mut world);
+    let first = Lease::play(&delay(), 1).unwrap();
+    let second = Lease::play(&delay(), 2).unwrap();
+    let mut output = MaybeUninit::<TweenSnapshotFfi>::uninit();
+    let mut count = 99;
+    // SAFETY: outputs are aligned writable disjoint storage; invalid null inputs
+    // below must be rejected before dereference.
+    unsafe {
+        assert_eq!(
+            acacia_tween_copy_snapshots(0, ptr::null_mut(), 0, &mut count),
+            StatusCode::Ok
+        );
+        assert_eq!(count, 0);
+        assert_eq!(
+            acacia_tween_copy_snapshots(0, ptr::null_mut(), 1, &mut count),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_tween_copy_snapshots(0, output.as_mut_ptr(), 1, ptr::null_mut()),
+            StatusCode::InvalidArgument
+        );
+        for (offset, lease) in [(0, &first), (1, &second)] {
+            assert_eq!(
+                acacia_tween_copy_snapshots(offset, output.as_mut_ptr(), 1, &mut count),
+                StatusCode::Ok
+            );
+            assert_eq!(count, 1);
+            assert_eq!(output.assume_init().index, lease.snapshot().index);
+            assert_eq!(
+                output.assume_init().state,
+                acacia_tween::TweenPlaybackState::Pending as u8
+            );
+        }
+        assert_eq!(
+            acacia_tween_copy_snapshots(u32::MAX, output.as_mut_ptr(), 1, &mut count),
+            StatusCode::Ok
+        );
+        assert_eq!(count, 0);
+    }
+}

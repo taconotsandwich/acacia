@@ -20,6 +20,7 @@ pub struct TweenSnapshotFfi {
     pub elapsed: f64,
     pub duration: f64,
     pub progress: f64,
+    pub cycle_progress: f64,
     pub time_scale: f64,
     pub completed_cycles: u64,
     pub session: u64,
@@ -28,6 +29,26 @@ pub struct TweenSnapshotFfi {
     pub state: u8,
     /// 255 while active; otherwise a TweenOutcome discriminant.
     pub outcome: u8,
+    pub is_reversing: u8,
+}
+
+impl From<crate::TweenSnapshot> for TweenSnapshotFfi {
+    fn from(snapshot: crate::TweenSnapshot) -> Self {
+        Self {
+            elapsed: snapshot.elapsed,
+            duration: snapshot.duration,
+            progress: snapshot.progress,
+            cycle_progress: snapshot.cycle_progress,
+            time_scale: snapshot.time_scale,
+            completed_cycles: snapshot.completed_cycles,
+            session: snapshot.id.session,
+            index: snapshot.id.slot.index,
+            generation: snapshot.id.slot.generation,
+            state: snapshot.state as u8,
+            outcome: snapshot.result.map_or(255, |r| r.outcome as u8),
+            is_reversing: u8::from(snapshot.is_reversing),
+        }
+    }
 }
 
 pub(super) fn boundary(operation: impl FnOnce() -> StatusCode) -> StatusCode {
@@ -158,18 +179,7 @@ pub unsafe extern "C" fn acacia_tween_lease_snapshot(
         let snapshot = lease.snapshot();
         // SAFETY: caller supplies writable aligned output; no references escape.
         unsafe {
-            output.write(TweenSnapshotFfi {
-                elapsed: snapshot.elapsed,
-                duration: snapshot.duration,
-                progress: snapshot.progress,
-                time_scale: snapshot.time_scale,
-                completed_cycles: snapshot.completed_cycles,
-                session: lease.session,
-                index: lease.id.index,
-                generation: lease.id.generation,
-                state: snapshot.state as u8,
-                outcome: snapshot.result.map_or(255, |r| r.outcome as u8),
-            });
+            output.write(snapshot.into());
         }
         StatusCode::Ok
     })

@@ -270,21 +270,33 @@ impl Playback {
         };
         snapshot.state = if self.paused {
             TweenPlaybackState::Paused
+        } else if !self.started {
+            TweenPlaybackState::Pending
+        } else if self.elapsed < self.nodes[0].settings.delay {
+            TweenPlaybackState::Delayed
         } else {
             TweenPlaybackState::Playing
         };
         snapshot.time_scale = self.time_scale;
         let root = &self.nodes[0];
-        snapshot.completed_cycles = if self.elapsed < root.settings.delay {
-            0
+        if !self.started || self.elapsed < root.settings.delay {
+            snapshot.completed_cycles = 0;
+            snapshot.cycle_progress = 0.;
+            snapshot.is_reversing = false;
         } else {
-            sample_cycles(
+            let cycle = sample_cycles(
                 self.elapsed - root.settings.delay,
                 root.duration,
                 (root.settings.repeat.legs != 0).then_some(root.settings.repeat.legs),
-            )
-            .completed_legs
-        };
+            );
+            snapshot.completed_cycles = cycle.completed_legs;
+            snapshot.cycle_progress = f64::from(cycle.progress);
+            snapshot.is_reversing = cycle.leg % 2 == 1
+                && matches!(
+                    root.settings.repeat.mode,
+                    TweenCycleMode::Yoyo | TweenCycleMode::Rewind
+                );
+        }
         self.lease.store(snapshot);
     }
 }

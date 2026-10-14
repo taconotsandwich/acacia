@@ -2249,6 +2249,7 @@ pub struct FfiTweenSnapshotFfi {
     pub elapsed: f64,
     pub duration: f64,
     pub progress: f64,
+    pub cycle_progress: f64,
     pub time_scale: f64,
     pub completed_cycles: u64,
     pub session: u64,
@@ -2256,6 +2257,7 @@ pub struct FfiTweenSnapshotFfi {
     pub generation: u32,
     pub state: u8,
     pub outcome: u8,
+    pub is_reversing: u8,
 }
 
 #[repr(C)]

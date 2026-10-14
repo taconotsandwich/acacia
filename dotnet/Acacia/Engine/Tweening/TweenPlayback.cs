@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Acacia.Engine.Tweening;
 
 public enum TweenOutcome : byte { Completed, Killed, Canceled, Replaced, TargetDestroyed, BindingInvalidated, SessionReset }
-public enum TweenPlaybackState : byte { Playing, Paused, Terminated }
+public enum TweenPlaybackState : byte { Playing, Paused, Terminated, Pending, Delayed }
 public readonly struct TweenId : IEquatable<TweenId>
 {
     private readonly ulong _session;
@@ -22,7 +22,20 @@ public readonly struct TweenId : IEquatable<TweenId>
 
 public readonly record struct TweenResult(TweenId Id, TweenOutcome Outcome, double Elapsed, ulong CompletedCycles);
 public readonly record struct TweenSnapshot(TweenId Id, TweenPlaybackState State, double Elapsed, double Duration,
-    double Progress, ulong CompletedCycles, double TimeScale, TweenResult? Result);
+    double Progress, double CycleProgress, bool IsReversing, ulong CompletedCycles, double TimeScale, TweenResult? Result)
+{
+    public double? TotalProgress => double.IsFinite(Duration) ? Progress : null;
+
+    internal static TweenSnapshot FromNative(in FfiTweenSnapshot snapshot)
+    {
+        var id = new TweenId(snapshot.Session, snapshot.Index, snapshot.Generation);
+        TweenResult? result = snapshot.Outcome == byte.MaxValue ? null
+            : new(id, (TweenOutcome)snapshot.Outcome, snapshot.Elapsed, snapshot.CompletedCycles);
+        return new(id, (TweenPlaybackState)snapshot.State, snapshot.Elapsed, snapshot.Duration,
+            snapshot.Progress, snapshot.CycleProgress, snapshot.IsReversing != 0,
+            snapshot.CompletedCycles, snapshot.TimeScale, result);
+    }
+}
 
 internal sealed class TweenLease : SafeHandle
 {
@@ -81,14 +94,7 @@ internal sealed class TweenPlayback
         Id = new(snapshot.Session, snapshot.Index, snapshot.Generation);
     }
 
-    internal TweenSnapshot Snapshot()
-    {
-        var snapshot = Lease.Read();
-        TweenResult? result = snapshot.Outcome == byte.MaxValue ? null
-            : new(Id, (TweenOutcome)snapshot.Outcome, snapshot.Elapsed, snapshot.CompletedCycles);
-        return new(Id, (TweenPlaybackState)snapshot.State, snapshot.Elapsed, snapshot.Duration,
-            snapshot.Progress, snapshot.CompletedCycles, snapshot.TimeScale, result);
-    }
+    internal TweenSnapshot Snapshot() => TweenSnapshot.FromNative(Lease.Read());
 
     internal void OnComplete(Action callback)
     {
