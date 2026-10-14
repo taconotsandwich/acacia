@@ -220,6 +220,8 @@ pub(crate) fn control(
                 .playbacks
                 .get_mut(lease.id)
                 .ok_or(TweenError::InvalidHandle)?;
+            let original_duration = playback.duration();
+            let completing = matches!(&control, Control::Complete);
             let outcome = match control {
                 Control::Pause => {
                     playback.paused = true;
@@ -239,17 +241,39 @@ pub(crate) fn control(
                     Err(outcome) => Some(outcome),
                 },
                 Control::Complete => {
-                    let duration = playback.duration();
-                    if !duration.is_finite() {
-                        return Err(TweenError::InvalidTime);
-                    }
+                    let previous = playback.elapsed;
+                    let first = !playback.started;
+                    let duration = playback.completion_duration();
                     match playback.evaluate(world, duration, false) {
-                        Ok(_) => Some(TweenOutcome::Completed),
+                        Ok(_) => {
+                            runtime.scheduled.clear();
+                            playback.collect_callbacks(
+                                previous,
+                                duration,
+                                first,
+                                &mut runtime.scheduled,
+                            );
+                            runtime.scheduled.sort_unstable_by(|a, b| {
+                                a.at.total_cmp(&b.at).then_with(|| a.order.cmp(&b.order))
+                            });
+                            runtime.callbacks.extend(
+                                runtime
+                                    .scheduled
+                                    .drain(..)
+                                    .map(|event| Notification::Marker(event.callback)),
+                            );
+                            Some(TweenOutcome::Completed)
+                        }
                         Err(outcome) => Some(outcome),
                     }
                 }
             };
             playback.update_snapshot();
+            if completing {
+                let mut snapshot = lease.snapshot();
+                snapshot.duration = original_duration;
+                lease.store(snapshot);
+            }
             if let Some(outcome) = outcome {
                 runtime.retire(world, lease.id, outcome);
                 runtime.flush_endings();

@@ -29,6 +29,12 @@ public sealed record TweenSettings
         EnumGuards.ThrowIfUndefined(Conflict, nameof(Conflict));
         if (double.IsNaN(duration) || duration < 0 || (duration == 0 && Cycles == 0))
             throw new ArgumentOutOfRangeException(nameof(duration), "Infinite repetition requires positive duration.");
+        if (double.IsFinite(duration) && Cycles != 0)
+        {
+            double total = Delay + duration * Cycles;
+            if (!double.IsFinite(total) || TimeScale != 0 && !double.IsFinite(total / TimeScale))
+                throw new ArgumentOutOfRangeException(nameof(duration), "The total playback duration overflows.");
+        }
     }
 
     internal double TotalDuration(double duration) => Cycles == 0 || TimeScale == 0

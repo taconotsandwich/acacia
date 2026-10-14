@@ -103,7 +103,16 @@ impl Playback {
             let end = start + node.duration;
             let segment_from = from.clamp(start, end);
             let segment_to = to.clamp(start, end);
-            let include = include_from || segment_from != from;
+            let include = if leg == first {
+                include_from || segment_from != from
+            } else {
+                // A turnaround visits one endpoint once. A restart visits a
+                // distinct start point and may deliver its marker immediately.
+                matches!(
+                    node.settings.cycle_mode,
+                    TweenCycleMode::Restart | TweenCycleMode::Incremental
+                )
+            };
             if segment_from != segment_to || include {
                 let reverse = leg % 2 == 1
                     && matches!(

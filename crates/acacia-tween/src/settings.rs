@@ -71,6 +71,14 @@ impl TweenSettings {
         if duration.is_nan() || duration < 0.0 || (duration == 0.0 && self.cycles == 0) {
             return Err(TweenError::InvalidTime);
         }
+        if duration.is_finite() && self.cycles != 0 {
+            let total = self.delay + duration * self.cycles as f64;
+            if !total.is_finite()
+                || self.time_scale != 0.0 && !(total / self.time_scale).is_finite()
+            {
+                return Err(TweenError::InvalidTime);
+            }
+        }
         Ok(())
     }
 

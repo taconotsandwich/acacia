@@ -237,7 +237,12 @@ impl TweenClip {
         else {
             return Err(TweenError::InvalidComposition);
         };
-        let end = at + child.duration();
+        let child_duration = child.duration();
+        let end = at + child_duration;
+        if child_duration.is_finite() && !end.is_finite() {
+            return Err(TweenError::InvalidTime);
+        }
+        self.node.settings.validate(duration.max(end))?;
         let mut children = children.to_vec();
         children.push(Placement { at, clip: child });
         let content = ClipContent::Sequence {

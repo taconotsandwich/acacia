@@ -220,10 +220,14 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
                             .take()
                             .expect("validated tree is built bottom up");
                         let at = wire.nodes[child].at;
-                        duration = duration.max(at + clip.duration());
-                        Placement { at, clip }
+                        let end = at + clip.duration();
+                        if clip.duration().is_finite() && !end.is_finite() {
+                            return Err(TweenError::InvalidTime);
+                        }
+                        duration = duration.max(end);
+                        Ok(Placement { at, clip })
                     })
-                    .collect();
+                    .collect::<Result<Vec<_>, TweenError>>()?;
                 ClipContent::Sequence {
                     children: placements.into(),
                     duration,

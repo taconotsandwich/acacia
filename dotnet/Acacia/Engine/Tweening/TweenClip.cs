@@ -115,10 +115,14 @@ public sealed class TweenClip
     {
         ArgumentNullException.ThrowIfNull(child);
         TweenSettings.RequireTime(at, nameof(at));
+        double end = at + child.Duration;
+        if (double.IsFinite(child.Duration) && !double.IsFinite(end))
+            throw new ArgumentOutOfRangeException(nameof(at), "The placement duration overflows.");
+        Settings.Validate(Math.Max(ContentDuration, end));
         var children = new Placement[Children.Length + 1];
         Children.CopyTo(children, 0);
         children[^1] = new(at, child);
-        return new(ContentKind.Sequence, Math.Max(ContentDuration, at + child.Duration), Settings,
+        return new(ContentKind.Sequence, Math.Max(ContentDuration, end), Settings,
             children: children, joinAt: append ? at : JoinAt);
     }
 }

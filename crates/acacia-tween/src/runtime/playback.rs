@@ -153,6 +153,62 @@ impl Playback {
             && self.nodes[0].settings.update_phase == phase
     }
 
+    pub(super) fn completion_duration(&mut self) -> f64 {
+        if self.duration().is_finite() {
+            return self.duration();
+        }
+        // Complete the current directional leg of infinite repetitions. A
+        // frozen child's scale affects advancement, not forced completion.
+        for (i, node) in self.nodes.iter_mut().enumerate() {
+            if node.settings.cycles == 0 {
+                node.settings.cycles = self.times[i].map_or(1, |time| time.cycle.saturating_add(1));
+            }
+            if node.settings.time_scale == 0.0 {
+                node.settings.time_scale = 1.0;
+            }
+        }
+        for i in (0..self.nodes.len()).rev() {
+            if matches!(self.nodes[i].content, NodeContent::Sequence) {
+                self.nodes[i].duration = self.nodes[i]
+                    .children
+                    .iter()
+                    .map(|&child| {
+                        let node = &self.nodes[child];
+                        node.at + node.settings.total_duration(node.duration)
+                    })
+                    .fold(0.0, f64::max);
+            }
+        }
+        self.capture_order.clear();
+        for i in 0..self.nodes.len() {
+            if !matches!(self.nodes[i].content, NodeContent::Leaf { from: None, .. }) {
+                continue;
+            }
+            let mut at = 0.0;
+            let mut current = Some(i);
+            while let Some(index) = current {
+                let node = &self.nodes[index];
+                let scale = if node.parent.is_none() {
+                    1.0
+                } else {
+                    node.settings.time_scale
+                };
+                at = (node.settings.delay + at) / scale + node.at;
+                current = node.parent;
+            }
+            self.nodes[i].first_start = at;
+            self.capture_order.push(i);
+        }
+        self.capture_order.sort_unstable_by(|a, b| {
+            self.nodes[*a]
+                .first_start
+                .total_cmp(&self.nodes[*b].first_start)
+                .then_with(|| a.cmp(b))
+        });
+        self.capture_cursor = 0;
+        self.duration()
+    }
+
     pub fn duration(&self) -> f64 {
         let root = &self.nodes[0];
         if root.settings.cycles == 0 {

@@ -174,6 +174,31 @@ public sealed class TweenNativeTimelineTests
         });
     }
 
+    [Fact]
+    public void CompleteFinishesInfiniteLegsAndFrozenChildren()
+    {
+        WithWorld(() =>
+        {
+            var entity = Entity();
+            int markers = 0, completions = 0;
+            var infinite = Move(entity, 10).Append(TweenClip.Callback(() => markers++))
+                .With(Manual with { Cycles = 0, CycleMode = TweenCycleMode.Yoyo }).Play()
+                .OnComplete(() => completions++);
+            TweenPlugin.Advance(1.25);
+            infinite.Complete();
+            TweenPlugin.DrainCompletions();
+            Assert.Equal(0, X(entity));
+            Assert.Equal(2ul, infinite.GetSnapshot().CompletedCycles);
+            Assert.True(double.IsPositiveInfinity(infinite.GetSnapshot().Duration));
+            Assert.Equal(1, completions);
+            Assert.Equal(1, markers);
+            Move(entity, 10).Append(Move(entity, 20).With(new TweenSettings { TimeScale = 0 }))
+                .With(Manual).Play().Complete();
+            Assert.Equal(20, X(entity));
+            Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.Delay(double.MaxValue).With(new TweenSettings { Cycles = 2 }));
+        });
+    }
+
     private static TweenClip Move(EntityRef entity, float x) => TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * x, 1);
     private static EntityRef Entity() => new(NativeMethods.acacia_node_create_with_dimension(2));
     private static float X(EntityRef entity) => new Transform3D(entity).LocalPosition.X;
