@@ -10,6 +10,42 @@ pub(super) fn resolve_background_image_layout(
     natural_size: [f32; 2],
 ) {
     let area = instance.size;
+    let tile_size = background_tile_size(layout, natural_size, area);
+    let positions = [
+        place_axis(layout.position[0], area[0], tile_size[0]),
+        place_axis(layout.position[1], area[1], tile_size[1]),
+    ];
+    for axis in 0..2 {
+        let (origin, spacing, repeating) = resolve_background_repeat_axis(
+            layout.repeat[axis],
+            area[axis],
+            tile_size[axis],
+            positions[axis],
+        );
+        instance.tile_origin[axis] = origin;
+        instance.tile_size[axis] = tile_size[axis];
+        instance.tile_spacing[axis] = spacing;
+        instance.repeat_mode[axis] = u32::from(repeating);
+    }
+}
+
+impl UiBackgroundImageLayout {
+    /// Used position in logical pixels before repetition distributes tiles.
+    /// Uses the renderer's sizing, including round-repeat aspect adjustment.
+    pub fn position_offset(self, natural: [f32; 2], area: [f32; 2]) -> [f32; 2] {
+        super::fit::place(
+            self.position,
+            area,
+            background_tile_size(self, natural, area),
+        )
+    }
+}
+
+fn background_tile_size(
+    layout: UiBackgroundImageLayout,
+    natural_size: [f32; 2],
+    area: [f32; 2],
+) -> [f32; 2] {
     let natural = [
         if natural_size[0] > 0.0 {
             natural_size[0]
@@ -41,22 +77,7 @@ pub(super) fn resolve_background_image_layout(
         }
     }
 
-    let positions = [
-        place_axis(layout.position[0], area[0], tile_size[0]),
-        place_axis(layout.position[1], area[1], tile_size[1]),
-    ];
-    for axis in 0..2 {
-        let (origin, spacing, repeating) = resolve_background_repeat_axis(
-            layout.repeat[axis],
-            area[axis],
-            tile_size[axis],
-            positions[axis],
-        );
-        instance.tile_origin[axis] = origin;
-        instance.tile_size[axis] = tile_size[axis];
-        instance.tile_spacing[axis] = spacing;
-        instance.repeat_mode[axis] = u32::from(repeating);
-    }
+    tile_size
 }
 
 fn resolve_background_size(

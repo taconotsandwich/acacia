@@ -84,19 +84,20 @@ pub(super) fn position(
     state: &MountedUiInstance,
     index: u32,
     parsed: &CssProperty,
+    metrics: Option<&acacia_ui_paint::UiImageMetrics>,
 ) -> Option<Vec2> {
     let (x, y) = match *parsed {
         CssProperty::Translate(v) => (v.x, v.y),
         CssProperty::TransformOrigin(v) => (v.x, v.y),
-        CssProperty::BackgroundPosition(v) | CssProperty::ObjectPosition(v) => {
-            let pixel = |axis| match axis {
-                acacia_ui_style::BackgroundPositionAxis::Offset(value)
-                | acacia_ui_style::BackgroundPositionAxis::Start(value) => {
-                    position_length(value, None)
-                }
-                acacia_ui_style::BackgroundPositionAxis::End(_) => None,
-            };
-            return Some(Vec2::new(pixel(v.x)?, pixel(v.y)?));
+        CssProperty::BackgroundPosition(_) | CssProperty::ObjectPosition(_) => {
+            return state
+                .image_position(
+                    state.identify(index),
+                    matches!(parsed, CssProperty::BackgroundPosition(_)),
+                    metrics,
+                )
+                .ok()
+                .map(Vec2::from);
         }
         _ => return None,
     };

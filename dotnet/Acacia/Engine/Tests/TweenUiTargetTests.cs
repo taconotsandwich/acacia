@@ -175,6 +175,35 @@ public sealed class TweenUiTargetTests
         });
     }
 
+    [Fact]
+    public void ImagePositionsCaptureFittedSizesAndRestorePercentages()
+    {
+        WithCanvas((canvas, first, _) =>
+        {
+            Change(canvas, 5);
+            var get = Export<ElementFixture>("acacia_test_tween_ui_element");
+            var image = new UiElementId(get(canvas.Inner.Bits, 2, 0), (uint)get(canvas.Inner.Bits, 2, 1));
+            var objectTarget = TweenTargets.UiVector2(canvas, image, UiPropertyId.ObjectPosition);
+            var backgroundTarget = TweenTargets.UiVector2(canvas, first, UiPropertyId.BackgroundPosition);
+            var clip = TweenClip.To(objectTarget, new Vector2(20, 20), 1)
+                .Join(TweenClip.To(backgroundTarget, Vector2.Zero, 1)).With(Manual);
+            using (var preview = TweenPreview.Begin(clip))
+            {
+                preview.Seek(0.5);
+                Assert.Equal(10f, Value(canvas, image, 16)); Assert.Equal(18.75f, Value(canvas, image, 17));
+                Assert.Equal(25f, Value(canvas, first, 14)); Assert.Equal(12.5f, Value(canvas, first, 15));
+            }
+            Assert.True(float.IsNaN(Value(canvas, image, 16)));
+            Assert.True(float.IsNaN(Value(canvas, first, 14)));
+            var delayed = TweenClip.Delay(1).Append(TweenClip.To(objectTarget, new Vector2(40, 20), 1)).With(Manual).Play();
+            TweenPlugin.Advance(0.5);
+            Change(canvas, 6);
+            TweenPlugin.Advance(1);
+            Assert.Equal(30f, Value(canvas, image, 16)); Assert.Equal(10f, Value(canvas, image, 17));
+            delayed.Complete();
+        });
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong InstallFixture();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong ElementFixture(ulong canvas, byte second, byte generation);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate float ValueFixture(ulong canvas, ulong slot, uint generation, byte field);

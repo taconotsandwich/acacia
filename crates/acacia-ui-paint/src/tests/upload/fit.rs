@@ -75,7 +75,12 @@ fn resolve_onto(
 }
 
 fn fitted(fit: UiObjectFit, area: [f32; 2], natural: [f32; 2]) -> UiImageGpuInstance {
-    resolve(UiImagePlacement::Object(object(fit)), area, natural)
+    let result = resolve(UiImagePlacement::Object(object(fit)), area, natural);
+    assert_eq!(
+        object(fit).position_offset(natural, area),
+        result.tile_origin
+    );
+    result
 }
 
 #[test]

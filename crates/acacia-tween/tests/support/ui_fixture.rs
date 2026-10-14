@@ -27,7 +27,11 @@ pub extern "C" fn acacia_test_tween_ui_element(canvas: u64, second: u8, generati
         write_world(|world| {
             let store = world.get_resource::<UiDocumentStore>()?;
             let state = store.get(entity(canvas))?;
-            let element = state.element_handle(if second == 0 { "first" } else { "second" })?;
+            let element = state.element_handle(match second {
+                0 => "first",
+                1 => "second",
+                _ => "image",
+            })?;
             Some(if generation == 0 {
                 element.slot
             } else {
@@ -89,6 +93,24 @@ pub extern "C" fn acacia_test_tween_ui_value(
                     acacia_ui_style::LengthPercentageAuto::Px(v) => v,
                     _ => f32::NAN,
                 },
+                14..=17 => {
+                    let position = if field < 16 {
+                        style.background_position
+                    } else {
+                        style.object_position
+                    };
+                    let axis = if field % 2 == 0 {
+                        position.x
+                    } else {
+                        position.y
+                    };
+                    match axis {
+                        acacia_ui_style::BackgroundPositionAxis::Offset(
+                            acacia_ui_style::LengthPercentage::Px(v),
+                        ) => v,
+                        _ => f32::NAN,
+                    }
+                }
                 _ => return None,
             })
         })
@@ -125,6 +147,8 @@ pub extern "C" fn acacia_test_tween_ui_change(canvas: u64, change: u8) -> u8 {
                     }
                 }
                 4 => scene::settle(world),
+                5 => scene::image_metrics(world, [80., 20.]),
+                6 => scene::image_metrics(world, [120., 120.]),
                 _ => return 0,
             }
             1

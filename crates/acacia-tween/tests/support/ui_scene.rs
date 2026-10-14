@@ -6,9 +6,13 @@ use acacia_ui_api::UiElementId;
 
 pub const MARKUP: &str = r#"<div id="parent" style="width: 400px; height: 200px; padding: 10px; flex-direction: column;">
 <div id="first" style="width: 100px; height: 40px; flex-shrink: 0; opacity: 1; background-color: white;
-translate: 0px 0px; scale: 1 1; rotate: 0deg;"></div>
+translate: 0px 0px; scale: 1 1; rotate: 0deg;
+background-image: url(test/tween-wide); background-size: 40px 10px;
+background-position: right 10% bottom 5px;"></div>
 <div id="second" style="width: 50%; height: 40px; flex-shrink: 0; opacity: 1; background-color: black;
-translate: 25% 50%; transform-origin: 50% 50%;"></div></div>"#;
+translate: 25% 50%; transform-origin: 50% 50%;"></div>
+<img id="image" src="test/tween-wide" style="width: 100px; height: 60px; flex-shrink: 0;
+object-fit: contain; object-position: 50% 50%;" /></div>"#;
 
 pub fn install(world: &mut World) -> (Entity, UiElementId, UiElementId) {
     let document = document(false);
@@ -87,4 +91,19 @@ pub fn document(replaced: bool) -> acacia_ui::CompiledUiDocument {
         MARKUP.to_owned()
     };
     acacia_ui_compiler::compile_ui_document("test/tween.html", &markup, &manifest).unwrap()
+}
+
+#[allow(dead_code)]
+pub fn image_metrics(world: &mut World, size: [f32; 2]) {
+    let images = std::collections::HashMap::from([(
+        acacia_ui_paint::UiImageSource::Asset("test/tween-wide".into()),
+        acacia_ui_paint::ResolvedUiImage {
+            uv_min: [0., 0.],
+            uv_max: [1., 1.],
+            size_px: size,
+        },
+    )]);
+    let mut metrics = acacia_ui_paint::UiImageMetrics::default();
+    metrics.replace_resolved(&images);
+    world.insert_resource(metrics);
 }

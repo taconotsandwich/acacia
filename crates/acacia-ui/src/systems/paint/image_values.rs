@@ -96,3 +96,50 @@ pub(super) fn image_quad(layout: &acacia_ui_layout::LayoutResult, opacity: f32) 
         color: [1.0, 1.0, 1.0, opacity],
     }
 }
+
+impl crate::MountedUiInstance {
+    /// Capture an image position using paint's fitted image size. `background`
+    /// selects the CSS background; otherwise this reads replaced content.
+    /// Metrics describe the last resolved frame; absent images use paint's
+    /// unknown-size fallback. Runtime placement overrides remain authoritative.
+    pub fn image_position(
+        &self,
+        element: acacia_ui_api::UiElementId,
+        background: bool,
+        metrics: Option<&acacia_ui_paint::UiImageMetrics>,
+    ) -> Result<[f32; 2], crate::UiHandleRefusal> {
+        let index = self.resolve(element)?;
+        let [width, height] = self
+            .layout_size(index)
+            .ok_or(crate::UiHandleRefusal::UnsupportedValue)?;
+        let style = self.style(index);
+        let view = self.view();
+        if background {
+            let natural = match &style.background_image {
+                BackgroundImage::Url(key) => metrics.and_then(|m| m.asset_size(key)),
+                _ => None,
+            }
+            .unwrap_or([0.; 2]);
+            let bounds = acacia_ui_layout::LayoutResult {
+                x: 0.,
+                y: 0.,
+                width,
+                height,
+            };
+            let area = background_paint_box(style, &bounds, [0.; 4]).rect;
+            Ok(ui_background_image_layout(style)
+                .position_offset(natural, [area.width, area.height]))
+        } else {
+            let natural = if let Some(source) = view.image_source(index) {
+                metrics.and_then(|m| m.source_size(source))
+            } else if view.node(index).tag == "img" {
+                view.value(index, "src")
+                    .and_then(|key| metrics.and_then(|m| m.asset_size(key)))
+            } else {
+                None
+            }
+            .unwrap_or([0.; 2]);
+            Ok(ui_object_image_layout(style).position_offset(natural, [width, height]))
+        }
+    }
+}

@@ -173,6 +173,7 @@ impl Shape {
         state: &MountedUiInstance,
         element: UiElementId,
         property: UiPropertyId,
+        metrics: Option<&acacia_ui_paint::UiImageMetrics>,
     ) -> Option<TweenValue> {
         let index = state.resolve(element).ok()?;
         let style = state.style(index);
@@ -182,7 +183,9 @@ impl Shape {
                 scalar(state, index, style, &parsed).map(TweenValue::F32)
             }
             Self::Scale => Some(TweenValue::Vec2(Vec2::new(style.scale.x, style.scale.y))),
-            Self::Position => geometry::position(state, index, &parsed).map(TweenValue::Vec2),
+            Self::Position => {
+                geometry::position(state, index, &parsed, metrics).map(TweenValue::Vec2)
+            }
             Self::Color => {
                 let color = match parsed {
                     CssProperty::Color(v)

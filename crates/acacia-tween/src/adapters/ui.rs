@@ -131,7 +131,10 @@ impl UiTarget {
         let state = store
             .get(self.entity)
             .ok_or(TweenOutcome::TargetDestroyed)?;
-        let value = self.shape.read(state, self.element, self.property);
+        let metrics = world.get_resource::<acacia_ui_paint::UiImageMetrics>();
+        let value = self
+            .shape
+            .read(state, self.element, self.property, metrics.as_deref());
         // Restoration uses the full CSS snapshot, including keywords and units.
         // Its numeric token is never sampled or written into a computed style.
         value
