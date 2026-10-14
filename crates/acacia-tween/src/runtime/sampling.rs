@@ -140,7 +140,7 @@ impl Playback {
             } else {
                 active_time % node.duration
             };
-            let time = NodeTime {
+            let mut time = NodeTime {
                 content: if reverse {
                     node.duration - content
                 } else {
@@ -150,6 +150,17 @@ impl Playback {
                 mirror_ease,
                 cycle: sample.leg,
             };
+            if node.warp.is_some() && node.duration > 0. {
+                let progress = if sample.completed {
+                    1.
+                } else {
+                    (active_time % node.duration) / node.duration
+                };
+                let fraction = if reverse { 1. - progress } else { progress };
+                time.content =
+                    super::warp::TimeWarp::sample(&node.settings.ease, fraction, mirror_ease)
+                        * node.duration;
+            }
             self.times[index] = Some(time);
             if endpoint.is_some_and(|group| index < group || index >= self.nodes[group].subtree_end)
             {
@@ -158,7 +169,7 @@ impl Playback {
             // Establish the group's carried pose before its child writes. This
             // also holds the preceding iteration's endpoint through leading delays.
             if matches!(node.content, NodeContent::Sequence)
-                && node.settings.repeat.mode == TweenCycleMode::Incremental
+                && (node.settings.repeat.mode == TweenCycleMode::Incremental || node.warp.is_some())
             {
                 for leaf in index + 1..node.subtree_end {
                     let child = &self.nodes[leaf];
@@ -166,9 +177,14 @@ impl Playback {
                     else {
                         continue;
                     };
-                    if let (Some(from), Some(_), NodeContent::Leaf { target, .. }) =
-                        (offset.from, offset.to, &child.content)
+                    if let (Some(from), NodeContent::Leaf { target, .. }) =
+                        (offset.from, &child.content)
                     {
+                        if offset.to.is_none()
+                            && node.settings.repeat.mode == TweenCycleMode::Incremental
+                        {
+                            continue;
+                        }
                         let value = self.apply_group_offsets(leaf, from, Some(index))?;
                         visit(leaf, target, value)?;
                     }
@@ -212,6 +228,9 @@ impl Playback {
         through: Option<usize>,
     ) -> Result<TweenValue, TweenOutcome> {
         for offset in &self.nodes[leaf].offsets {
+            if self.nodes[offset.group].settings.repeat.mode != TweenCycleMode::Incremental {
+                continue;
+            }
             if through.is_some_and(|group| offset.group > group) {
                 continue;
             }

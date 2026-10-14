@@ -127,7 +127,7 @@ impl TweenCurve {
     }
 }
 
-fn coefficients(left: TweenCurveKey, right: TweenCurveKey) -> [f64; 4] {
+pub(crate) fn coefficients(left: TweenCurveKey, right: TweenCurveKey) -> [f64; 4] {
     let span = f64::from(right.time) - f64::from(left.time);
     let (p, q) = (f64::from(left.value), f64::from(right.value));
     let (m, n) = (

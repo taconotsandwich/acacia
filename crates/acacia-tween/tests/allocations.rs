@@ -7,6 +7,73 @@ static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 #[cfg(feature = "dimension-3d")]
 #[test]
+fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
+    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_tween::{TweenClip, TweenSettings, TweenTarget, ease::EaseKind};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::default());
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mut clip = TweenClip::sequence()
+        .append(
+            TweenClip::to(
+                TweenTarget::local_position_3d(entity).unwrap(),
+                glam::Vec3::X * 10.,
+                1.,
+                Default::default(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    for time in [0., 0.25, 0.5, 0.75, 1.] {
+        let calls = calls.clone();
+        clip = clip
+            .insert(
+                time,
+                TweenClip::callback(move |_| {
+                    calls.fetch_add(1, Ordering::Relaxed);
+                }),
+            )
+            .unwrap();
+    }
+    clip.with(TweenSettings {
+        ease: EaseKind::InQuad.into(),
+        ..Default::default()
+    })
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    let (_, allocations) = allocations_during(|| {
+        for _ in 0..16 {
+            runtime::advance(
+                &mut world,
+                0.0625,
+                TweenClock::Scaled,
+                TweenUpdatePhase::Update,
+            )
+            .unwrap();
+            assert!(runtime::dispatch(&mut world).is_empty());
+        }
+    });
+    assert_eq!(allocations, 0);
+    assert_eq!(calls.load(Ordering::Relaxed), 5);
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(entity)
+            .unwrap()
+            .position
+            .x,
+        10.
+    );
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
 fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
     use acacia_ecs::{hierarchy::Parent, transform3d::LocalTransform3D};
     use acacia_tween::{TweenClip, TweenRepeat, TweenSettings, TweenTarget};

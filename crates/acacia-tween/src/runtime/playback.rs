@@ -42,6 +42,7 @@ pub(super) struct Node {
     pub has_callbacks: bool,
     pub subtree_end: usize,
     pub offsets: Vec<GroupOffset>,
+    pub warp: Option<super::warp::TimeWarp>,
     depth: u8,
 }
 
@@ -68,6 +69,7 @@ pub(super) struct Playback {
     pub time_scale: f64,
     pub sequence: u64,
     pub has_world_targets: bool,
+    pub has_warps: bool,
 }
 
 impl Playback {
@@ -109,6 +111,7 @@ impl Playback {
         let has_world_targets = nodes
             .iter()
             .any(|n| matches!(&n.content, NodeContent::Leaf { target, .. } if target.is_world()));
+        let has_warps = nodes.iter().any(|node| node.warp.is_some());
         let mut playback = Self {
             lease,
             nodes,
@@ -124,6 +127,7 @@ impl Playback {
             time_scale: clip.settings().time_scale,
             sequence,
             has_world_targets,
+            has_warps,
         };
         playback.rebuild_captures();
         Ok(playback)
@@ -369,6 +373,14 @@ fn compile_node(
         ClipContent::Callback(callback) => NodeContent::Callback(bindings.callback(callback)?),
         ClipContent::Sequence { .. } => NodeContent::Sequence,
     };
+    let warp = if matches!(content, NodeContent::Sequence) {
+        super::warp::TimeWarp::compile(&settings.ease)?
+    } else {
+        None
+    };
+    if warp.is_some() && !duration.is_finite() {
+        return Err(TweenError::InvalidTime);
+    }
     let has_callbacks = matches!(content, NodeContent::Callback(_));
     let index = nodes.len();
     nodes.push(Node {
@@ -382,6 +394,7 @@ fn compile_node(
         has_callbacks,
         subtree_end: 0,
         offsets: Vec::new(),
+        warp,
         depth,
     });
     if let ClipContent::Sequence { children, .. } = &clip.node.content {

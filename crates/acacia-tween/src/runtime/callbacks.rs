@@ -30,6 +30,10 @@ impl Playback {
         let cursor = self.callback_position;
         let include_from = include_from && !self.callbacks_started;
         self.skip_callbacks_through(to);
+        if self.has_warps {
+            self.collect_warped_callbacks(from.max(cursor), to, include_from, from, output);
+            return;
+        }
         let span = to - from;
         let factor = if span > 0.0 { 1.0 / span } else { 1.0 };
         self.collect_node(

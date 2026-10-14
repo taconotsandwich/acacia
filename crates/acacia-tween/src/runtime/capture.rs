@@ -30,7 +30,9 @@ pub(super) fn prepare_offsets(nodes: &mut [Node]) {
         }
         let mut parent = nodes[i].parent;
         while let Some(group) = parent {
-            if nodes[group].settings.repeat.mode == TweenCycleMode::Incremental {
+            if nodes[group].settings.repeat.mode == TweenCycleMode::Incremental
+                || nodes[group].warp.is_some()
+            {
                 nodes[i].offsets.push(GroupOffset {
                     group,
                     from: None,
@@ -58,7 +60,7 @@ impl Playback {
                 });
             }
             if matches!(node.content, NodeContent::Sequence)
-                && node.settings.repeat.mode == TweenCycleMode::Incremental
+                && (node.settings.repeat.mode == TweenCycleMode::Incremental || node.warp.is_some())
             {
                 let needs = |end| {
                     self.nodes[i + 1..node.subtree_end].iter().any(|child| {
@@ -80,7 +82,7 @@ impl Playback {
                         order: i * 2,
                     });
                 }
-                if needs(true) {
+                if node.settings.repeat.mode == TweenCycleMode::Incremental && needs(true) {
                     self.capture_order.push(CaptureEvent {
                         at: self.absolute_time(i, node.duration),
                         node: i,
@@ -112,6 +114,15 @@ impl Playback {
             }
             at = (node.settings.delay + at) / scale + node.at;
             current = node.parent;
+            if let Some(parent) = current {
+                let parent = &self.nodes[parent];
+                if let Some(warp) = &parent.warp {
+                    if parent.duration > 0. {
+                        at = warp.first_crossing(&parent.settings.ease, at / parent.duration)
+                            * parent.duration;
+                    }
+                }
+            }
         }
         at
     }
