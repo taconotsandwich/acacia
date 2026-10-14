@@ -108,3 +108,5 @@ include!("gradient_background.rs");
 
 include!("panels.rs");
 include!("split.rs");
+
+include!("immediate_styles.rs");

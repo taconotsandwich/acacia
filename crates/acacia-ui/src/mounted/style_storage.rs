@@ -14,6 +14,7 @@ pub struct UiStyleReservation(Arc<()>);
 pub struct UiStyleSnapshot {
     computed: CssProperty,
     presentation: Option<Declaration>,
+    immediate: bool,
 }
 
 impl UiStyleSnapshot {
@@ -39,6 +40,9 @@ impl MountedUiInstance {
             .ok_or(UiHandleRefusal::UnsupportedValue)?;
         Ok(UiStyleSnapshot {
             computed,
+            immediate: self.nodes[index as usize]
+                .immediate_styles
+                .contains(&property),
             presentation: self.nodes[index as usize]
                 .presentation
                 .iter()
@@ -64,8 +68,12 @@ impl MountedUiInstance {
         let before = longhand.computed_declaration(self.style(index));
         longhand.apply(&mut self.nodes[index as usize].computed_style, &parsed);
         let changed = before != longhand.computed_declaration(self.style(index));
-        let stored =
-            self.store_style_at(index, property, Some(presentation_declaration(parsed)))?;
+        let stored = self.store_style_at(
+            index,
+            property,
+            Some(presentation_declaration(parsed)),
+            true,
+        )?;
         if changed {
             self.mark_dirty(index, longhand.damage().into());
         }
@@ -86,7 +94,12 @@ impl MountedUiInstance {
             &snapshot.computed,
         );
         let changed = before.as_ref() != Some(&snapshot.computed);
-        let stored = self.store_style_at(index, property, snapshot.presentation.clone())?;
+        let stored = self.store_style_at(
+            index,
+            property,
+            snapshot.presentation.clone(),
+            snapshot.immediate,
+        )?;
         if changed {
             self.mark_dirty(index, longhand.damage().into());
         }
@@ -114,6 +127,8 @@ impl MountedUiInstance {
         node.presentation_reservations
             .push((property, Arc::downgrade(&lease)));
         node.presentation
+            .reserve(node.presentation_reservations.len());
+        node.immediate_styles
             .reserve(node.presentation_reservations.len());
         Ok(UiStyleReservation(lease))
     }
@@ -161,6 +176,7 @@ impl MountedUiInstance {
             element,
             longhand.id(),
             Some(presentation_declaration(parsed)),
+            false,
         )
     }
 
@@ -172,7 +188,7 @@ impl MountedUiInstance {
         property: UiPropertyId,
     ) -> Result<bool, UiHandleRefusal> {
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
-        self.store_style_at(element, longhand.id(), None)
+        self.store_style_at(element, longhand.id(), None, false)
     }
 
     /// Replace what this element overrides for one longhand.
@@ -181,16 +197,19 @@ impl MountedUiInstance {
         element: u32,
         id: UiPropertyId,
         written: Option<Declaration>,
+        immediate: bool,
     ) -> Result<bool, UiHandleRefusal> {
         let node = self
             .nodes
             .get_mut(element as usize)
             .ok_or(UiHandleRefusal::Stale)?;
+        let mode_changed = node.immediate_styles.contains(&id) != immediate;
         let stored = &mut node.presentation;
-        if stored
-            .iter()
-            .filter(|declaration| declaration.longhand() == Some(id))
-            .eq(written.iter())
+        if !mode_changed
+            && stored
+                .iter()
+                .filter(|declaration| declaration.longhand() == Some(id))
+                .eq(written.iter())
         {
             return Ok(false);
         }
@@ -209,9 +228,22 @@ impl MountedUiInstance {
                 .filter(|(_, lease)| lease.strong_count() != 0)
                 .count();
             stored.reserve(reserved + 1);
+            node.immediate_styles.reserve(reserved + 1);
         }
         stored.retain(|declaration| declaration.longhand() != Some(id));
         stored.extend(written);
+        if immediate {
+            if mode_changed {
+                node.immediate_styles.push(id);
+            }
+            if Some(id) == acacia_ui_style::longhand_id("opacity")
+                && self.compositor_opacity.remove(&element).is_some()
+            {
+                self.nodes[element as usize].mark(DirtyFlags::PAINT_DIRTY);
+            }
+        } else {
+            node.immediate_styles.retain(|property| *property != id);
+        }
         // Restyling computes what this override actually costs from the
         // longhand's own damage; nothing here decides that.
         self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);

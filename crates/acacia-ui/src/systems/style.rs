@@ -353,12 +353,13 @@ fn resolve_dirty_styles(
         // because what a restyle stops declaring is what stops.
         if acacia_ui_style::declares_movement(&computed) || state.transitions.contains_key(&idx) {
             let mut active = state.transitions.remove(&idx).unwrap_or_default();
-            transition::detect_transitions(
+            transition::detect_transitions_where(
                 &old_style,
                 &computed,
                 &mut active,
                 time_secs,
                 media.reduced_motion,
+                |id| !state.nodes[i].immediate_styles.contains(&id),
             );
             if !active.is_empty() {
                 state.transitions.insert(idx, active);

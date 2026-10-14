@@ -76,7 +76,15 @@ impl AnimationState {
     /// one over and filling nothing - leaves the cascaded value showing rather
     /// than whatever it last wrote.
     pub fn restore(&self, style: &mut ComputedStyle) {
+        self.restore_where(style, |_| true);
+    }
+
+    /// Restore only properties the caller allows this animation to own.
+    pub fn restore_where(&self, style: &mut ComputedStyle, accepts: impl Fn(UiPropertyId) -> bool) {
         for (property, value) in &self.underlying {
+            if !accepts(*property) {
+                continue;
+            }
             if let Some(descriptor) = registry::descriptor(*property) {
                 descriptor.set_animatable_value(style, value);
             }
