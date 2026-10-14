@@ -12,6 +12,8 @@ use acacia_audio::ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 mod ambisonic_voice;
+#[cfg(all(feature = "convolution", not(target_arch = "wasm32")))]
+mod audio_parameters;
 mod audio_web;
 mod audio_web_input;
 mod audio_web_output;

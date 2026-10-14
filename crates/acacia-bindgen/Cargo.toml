@@ -19,7 +19,6 @@ xxhash-rust.workspace = true
 
 [dev-dependencies]
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
-acacia-audio = { path = "../acacia-audio", features = ["convolution"] }
 insta.workspace = true
 tempfile.workspace = true
 toml = { workspace = true, features = ["display"] }
