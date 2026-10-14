@@ -3542,10 +3542,12 @@ dependencies = [
  "acacia-derive",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-material",
  "acacia-profiler",
  "acacia-render2d",
  "acacia-render3d",
  "acacia-scripting-core",
+ "acacia-shader",
  "criterion",
  "crossbeam-channel",
  "glam 0.34.2",
@@ -3554,6 +3556,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]

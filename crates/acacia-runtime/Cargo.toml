@@ -502,6 +502,7 @@ acacia-rendering3d = [
     "acacia-post/post3d",
     "dep:acacia-render3d",
     "acacia-tween?/camera-3d",
+    "acacia-tween?/material",
     "dimension-3d",
     "acacia-animation3d?/runtime-render",
     "acacia-script-cs?/acacia-rendering3d",

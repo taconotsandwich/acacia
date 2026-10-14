@@ -161,6 +161,21 @@ impl Playback {
                 .sum::<usize>()
     }
 
+    pub(super) fn prepare_targets(&mut self, world: &mut World) -> Result<(), TweenError> {
+        for node in &mut self.nodes {
+            if let NodeContent::Leaf {
+                target,
+                restore_target,
+                ..
+            } = &mut node.content
+            {
+                target.prepare(world)?;
+                restore_target.prepare(world)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn validate_targets(&self, world: &World) -> Result<(), TweenOutcome> {
         for node in &self.nodes {
             if let NodeContent::Leaf { target, .. } = &node.content {

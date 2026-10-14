@@ -37,7 +37,7 @@ impl TweenRuntime {
                 if node.activated || !node.first_start.is_finite() || node.first_start > through {
                     continue;
                 }
-                baseline = match restore_target.read(world) {
+                baseline = match restore_target.capture_restoration(world) {
                     Ok(value) => value,
                     Err(outcome) => {
                         self.retire_claim(world, id, outcome, step);

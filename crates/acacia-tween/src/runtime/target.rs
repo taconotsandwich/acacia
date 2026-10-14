@@ -85,6 +85,21 @@ impl ResolvedTarget {
         })
     }
 
+    pub(super) fn prepare(&mut self, world: &mut World) -> Result<(), crate::TweenError> {
+        match &mut self.access {
+            TargetAccess::Source(source) => source.prepare(world),
+            TargetAccess::Adapter(adapter) => adapter.prepare(world),
+            _ => Ok(()),
+        }
+    }
+
+    pub(super) fn capture_restoration(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+        if let Some(adapter) = self.adapter() {
+            adapter.capture_restoration(world);
+        }
+        self.read(world)
+    }
+
     fn source(&self) -> Option<&ResolvedTarget> {
         if let TargetAccess::Source(source) = &self.access {
             Some(source)
@@ -134,7 +149,7 @@ impl ResolvedTarget {
         };
         let mut target = Self::new(world, binding, self.kind)?;
         if let TargetAccess::Adapter(adapter) = &mut target.access {
-            adapter.restore_physical_field();
+            adapter.restore_physical_field(world);
         }
         Ok(target)
     }
@@ -363,10 +378,19 @@ impl ResolvedTarget {
 
     fn physical_range(&self) -> Option<(PhysicalOwner<'_>, u64, u64)> {
         match &self.binding {
-            TargetBinding::Adapter(target) => Some(self.adapter()?.component_range().map_or(
-                (PhysicalOwner::Adapter(target), 0, self.byte_count() as u64),
-                |(component, start, length)| (PhysicalOwner::Component(component), start, length),
-            )),
+            TargetBinding::Adapter(target) => {
+                let adapter = self.adapter()?;
+                if let Some((kind, id, start, length)) = adapter.resource_range() {
+                    Some((PhysicalOwner::Resource(kind, id), start, length))
+                } else {
+                    Some(adapter.component_range().map_or(
+                        (PhysicalOwner::Adapter(target), 0, self.byte_count() as u64),
+                        |(component, start, length)| {
+                            (PhysicalOwner::Component(component), start, length)
+                        },
+                    ))
+                }
+            }
             TargetBinding::Component { component, .. } => Some((
                 PhysicalOwner::Component(*component),
                 self.field()?.byte_offset.into(),
@@ -457,6 +481,7 @@ impl ResolvedTarget {
 
 #[derive(PartialEq, Eq)]
 enum PhysicalOwner<'a> {
+    Resource(u8, u128),
     Component(ComponentTypeId),
     Adapter(&'a crate::adapters::AdapterTarget),
 }

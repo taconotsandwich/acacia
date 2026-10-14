@@ -224,6 +224,7 @@ pub(crate) fn play(
             if !runtime.playbacks.has_space() {
                 return Err(TweenError::CapacityExceeded);
             }
+            playback.prepare_targets(world)?;
             let id = runtime
                 .playbacks
                 .next_id()

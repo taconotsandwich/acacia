@@ -22,6 +22,9 @@ mod curve;
 mod diagnostics;
 mod dispatch;
 mod error;
+#[cfg(all(feature = "test-support", feature = "material"))]
+#[path = "../tests/support/material_fixture.rs"]
+pub mod material_test_fixtures;
 mod playback;
 mod preview;
 mod session;

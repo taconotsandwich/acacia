@@ -17,6 +17,15 @@ pub(super) fn retain_supplemental_ffi_exports() {
     retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_create);
     #[cfg(feature = "internal-tween-test-support")]
     retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_resize);
+    #[cfg(feature = "internal-tween-test-support")]
+    {
+        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_install);
+        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_property_key);
+        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_change);
+        retain!(
+            acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_override_present
+        );
+    }
     #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
     #[cfg(feature = "acacia-input")]

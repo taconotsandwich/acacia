@@ -103,7 +103,7 @@ pub(crate) fn begin(
 ) -> Result<Arc<PreviewLease>, TweenError> {
     super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
-    let playback = Playback::compile_mode(
+    let mut playback = Playback::compile_mode(
         world,
         clip,
         bindings,
@@ -129,10 +129,12 @@ pub(crate) fn begin(
     {
         return Err(TweenError::ConflictingTarget);
     }
+    playback.prepare_targets(world)?;
     let mut originals = Vec::new();
     for node in &playback.nodes {
         if let NodeContent::Leaf { target, .. } = &node.content {
-            let target = target.restoration_target(world)?;
+            let mut target = target.restoration_target(world)?;
+            target.prepare(world)?;
             let original = target.read(world).map_err(|_| TweenError::MissingBinding)?;
             originals.push((target, original));
         }
