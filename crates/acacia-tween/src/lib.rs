@@ -17,6 +17,7 @@ pub mod registry;
 pub mod repeat;
 pub mod runtime;
 pub mod sequence;
+mod serialization;
 pub mod settings;
 pub mod target;
 mod time;
@@ -24,6 +25,7 @@ pub mod tween;
 pub mod tween_ease;
 pub mod typed_binding;
 pub mod value;
+mod wire;
 
 pub use bindings::TweenBindings;
 pub use clip::TweenClip;

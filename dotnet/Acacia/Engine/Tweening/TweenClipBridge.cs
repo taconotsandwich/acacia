@@ -15,17 +15,7 @@ internal static class TweenClipBridge
         IntPtr lease = IntPtr.Zero;
         try
         {
-            var buffer = new ArrayBufferWriter<byte>();
-            using (var writer = new Utf8JsonWriter(buffer))
-            {
-                writer.WriteStartObject();
-                writer.WriteNumber("version", 1);
-                writer.WriteStartArray("nodes");
-                int next = 0;
-                WriteNode(writer, clip, bindings, -1, 0, 0, ref next, callbacks);
-                writer.WriteEndArray();
-                writer.WriteEndObject();
-            }
+            var buffer = Encode(clip, bindings, callbacks);
             fixed (byte* bytes = buffer.WrittenSpan)
                 TweenLease.Check(NativeMethods.acacia_tween_clip_play((IntPtr)bytes,
                     checked((uint)buffer.WrittenCount), observer, (IntPtr)(&lease)));
@@ -42,8 +32,25 @@ internal static class TweenClipBridge
         }
     }
 
-    private static void WriteNode(Utf8JsonWriter writer, TweenClip clip, TweenBindings bindings,
-        int parent, double at, int depth, ref int next, List<ulong> callbacks)
+    internal static ArrayBufferWriter<byte> Encode(TweenClip clip, TweenBindings? bindings, List<ulong>? callbacks)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("version", 1);
+            writer.WriteStartArray("nodes");
+            int next = 0;
+            WriteNode(writer, clip, bindings, -1, 0, 0, ref next, callbacks);
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        if (buffer.WrittenCount > 16 * 1024 * 1024) throw new ArgumentException("A serialized clip exceeds its byte limit.");
+        return buffer;
+    }
+
+    private static void WriteNode(Utf8JsonWriter writer, TweenClip clip, TweenBindings? bindings,
+        int parent, double at, int depth, ref int next, List<ulong>? callbacks)
     {
         if (depth > 64 || next >= 65_536) throw new ArgumentException("Tween composition exceeds its depth or node limit.");
         int index = next++;
@@ -52,12 +59,13 @@ internal static class TweenClipBridge
         writer.WriteNumber("at", at);
         writer.WriteNumber("kind", (byte)clip.Kind);
         writer.WriteNumber("duration", clip.Kind == TweenClip.ContentKind.Sequence ? 0 : clip.ContentDuration);
+        if (clip.Kind == TweenClip.ContentKind.Sequence) writer.WriteNumber("join_at", clip.JoinAt);
         WriteSettings(writer, clip.Settings);
         if (clip.Target is { } target)
         {
-            target = bindings.Resolve(target, clip.ValueKind);
+            target = bindings?.Resolve(target, clip.ValueKind) ?? target;
             writer.WritePropertyName("target");
-            WriteTarget(writer, target);
+            WriteTarget(writer, target, bindings is null);
             writer.WriteNumber("value_kind", (byte)clip.ValueKind);
             WriteValue(writer, "to", clip.ToValue);
             if (clip.From is { } from) WriteValue(writer, "from", from);
@@ -65,28 +73,38 @@ internal static class TweenClipBridge
         }
         if (clip.Kind == TweenClip.ContentKind.Callback)
         {
-            Action action = clip.CallbackAction ?? bindings.Resolve(clip.CallbackName!);
-            ulong id = TweenCallbackRegistry.Register(action);
-            callbacks.Add(id);
-            writer.WriteNumber("callback", id);
+            if (bindings is null)
+            {
+                if (clip.CallbackName is null) throw new NotSupportedException("Serialize a named callback and supply its delegate through playback bindings.");
+                writer.WriteString("callback_name", clip.CallbackName);
+            }
+            else
+            {
+                Action action = clip.CallbackAction ?? bindings.Resolve(clip.CallbackName!);
+                ulong id = TweenCallbackRegistry.Register(action);
+                callbacks!.Add(id);
+                writer.WriteNumber("callback", id);
+            }
         }
         writer.WriteEndObject();
         foreach (var child in clip.Children)
             WriteNode(writer, child.Clip, bindings, index, child.At, depth + 1, ref next, callbacks);
     }
 
-    private static void WriteTarget(Utf8JsonWriter writer, TweenTargetBinding target)
+    private static void WriteTarget(Utf8JsonWriter writer, TweenTargetBinding target, bool symbolic)
     {
         writer.WriteStartObject();
-        if (target.Source is { } source)
+        if (target.Name is { } name) writer.WriteString("name", name);
+        else if (target.Source is { } source)
         {
             writer.WritePropertyName("source");
-            WriteTarget(writer, source);
+            WriteTarget(writer, source, symbolic);
             writer.WriteNumber("source_kind", (byte)target.SourceKind);
             writer.WriteNumber("mask", target.Mask);
         }
         else
         {
+            if (symbolic) throw new NotSupportedException("Serialize a named target and supply its destination through playback bindings.");
             writer.WriteNumber("entity", target.Entity.Inner.Bits);
             if (target.Transform is { } transform) writer.WriteNumber("transform", (byte)transform);
             if (target.Field is { } field)

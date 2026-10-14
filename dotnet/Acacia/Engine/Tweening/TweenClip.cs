@@ -18,12 +18,12 @@ public sealed class TweenClip
     internal string? CallbackName { get; }
     internal Placement[] Children { get; }
     internal double ContentDuration { get; }
-    private double JoinAt { get; }
+    internal double JoinAt { get; }
 
     public TweenSettings Settings { get; }
     public double Duration => Settings.TotalDuration(ContentDuration);
 
-    private TweenClip(ContentKind kind, double duration, TweenSettings settings,
+    internal TweenClip(ContentKind kind, double duration, TweenSettings settings,
         TweenTargetBinding? target = null, TweenValueKind valueKind = default,
         Vector4? from = null, Vector4 to = default, Action? callback = null,
         string? callbackName = null, Placement[]? children = null, double joinAt = 0,
@@ -44,6 +44,9 @@ public sealed class TweenClip
     }
 
     public TweenHandle Play() => Play(new TweenBindings());
+
+    public byte[] Serialize() => TweenClipBridge.Encode(this, null, null).WrittenSpan.ToArray();
+    public static TweenClip Deserialize(ReadOnlySpan<byte> data) => TweenClipSerialization.Read(data);
 
     public TweenHandle Play(TweenBindings bindings)
     {

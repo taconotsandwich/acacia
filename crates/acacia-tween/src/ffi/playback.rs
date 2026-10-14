@@ -12,7 +12,7 @@ use crate::{
     runtime::{self, Control},
 };
 
-use super::wire;
+use crate::wire;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -39,6 +39,26 @@ fn status(error: TweenError) -> StatusCode {
         TweenError::MissingBinding => StatusCode::ComponentNotFound,
         _ => StatusCode::InvalidArgument,
     }
+}
+
+/// Validate a serialized symbolic clip without requiring an active world.
+///
+/// # Safety
+/// `bytes` points to `length` readable bytes for this call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_tween_clip_validate_definition(
+    bytes: *const u8,
+    length: u32,
+) -> StatusCode {
+    boundary(|| {
+        if bytes.is_null() || length == 0 || length > 16 * 1024 * 1024 {
+            return StatusCode::InvalidArgument;
+        }
+        // SAFETY: caller supplies length readable bytes, bounded to fit isize.
+        let bytes = unsafe { core::slice::from_raw_parts(bytes, length as usize) };
+        crate::TweenClip::deserialize(bytes).map_or_else(status, |_| StatusCode::Ok)
+    })
 }
 
 /// Create one playback from a versioned flat clip description.

@@ -38041,6 +38041,29 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_clip_validate_definition")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_clip_validate_definition_native(IntPtr bytes, uint length);
+
+    internal static StatusCode acacia_tween_clip_validate_definition(IntPtr bytes, uint length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_clip_validate_definition_native(bytes, length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_clip_validate_definition_native(bytes, length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_clip_validate_definition", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_lease_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tween_lease_release_native(IntPtr lease);

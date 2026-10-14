@@ -108,6 +108,14 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_tween_clip_validate_definition"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+]
+
+[[functions]]
 name = "acacia_tween_lease_release"
 returns = "StatusCode"
 params = [

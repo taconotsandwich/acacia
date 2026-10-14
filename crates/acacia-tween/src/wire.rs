@@ -1,4 +1,5 @@
 use std::sync::Arc;
+pub(crate) mod ease;
 
 use acacia_core::{ComponentTypeId, Entity};
 use serde::Deserialize;
@@ -31,7 +32,10 @@ struct WireNode {
     from: Option<[f32; 4]>,
     to: Option<[f32; 4]>,
     callback: Option<u64>,
+    callback_name: Option<String>,
     effect: Option<WireEffect>,
+    #[serde(default)]
+    join_at: f64,
 }
 
 #[derive(Deserialize)]
@@ -66,6 +70,7 @@ impl WireEffect {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireTarget {
+    name: Option<String>,
     #[serde(default)]
     entity: u64,
     transform: Option<u8>,
@@ -80,7 +85,7 @@ struct WireTarget {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireSettings {
-    ease: super::curve::WireEase,
+    ease: self::ease::WireEase,
     cycles: u64,
     cycle_mode: u8,
     delay: f64,
@@ -118,7 +123,7 @@ impl WireSettings {
     }
 }
 
-pub(super) fn clock(value: u8) -> Result<TweenClock, TweenError> {
+pub(crate) fn clock(value: u8) -> Result<TweenClock, TweenError> {
     match value {
         0 => Ok(TweenClock::Scaled),
         1 => Ok(TweenClock::Unscaled),
@@ -127,7 +132,7 @@ pub(super) fn clock(value: u8) -> Result<TweenClock, TweenError> {
     }
 }
 
-pub(super) fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
+pub(crate) fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
     match value {
         0 => Ok(TweenUpdatePhase::Update),
         1 => Ok(TweenUpdatePhase::FixedUpdate),
@@ -139,6 +144,21 @@ pub(super) fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
 
 impl WireTarget {
     fn decode(&self) -> Result<TargetBinding, TweenError> {
+        if let Some(name) = &self.name {
+            if name.trim().is_empty()
+                || self.entity != 0
+                || self.transform.is_some()
+                || self.component.is_some()
+                || self.offset.is_some()
+                || self.field.is_some()
+                || self.source.is_some()
+                || self.source_kind.is_some()
+                || self.mask.is_some()
+            {
+                return Err(TweenError::InvalidComposition);
+            }
+            return Ok(TargetBinding::Named(name.as_str().into()));
+        }
         if let Some(source) = &self.source {
             if self.entity != 0
                 || self.transform.is_some()
@@ -211,7 +231,10 @@ impl WireTarget {
     }
 }
 
-pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenError> {
+pub(crate) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenError> {
+    if bytes.is_empty() || bytes.len() > 16 * 1024 * 1024 {
+        return Err(TweenError::InvalidComposition);
+    }
     let wire: WireClip =
         serde_json::from_slice(bytes).map_err(|_| TweenError::InvalidComposition)?;
     if wire.version != 1 || wire.nodes.is_empty() || wire.nodes.len() > 65_536 {
@@ -225,6 +248,7 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
     for (i, node) in wire.nodes.iter().enumerate() {
         validate_time(node.at)?;
         validate_time(node.duration)?;
+        validate_time(node.join_at)?;
         let animation_fields = node.target.is_some()
             || node.effect.is_some()
             || node.value_kind.is_some()
@@ -236,13 +260,23 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
                     && node.value_kind.is_some()
                     && node.to.is_some()
                     && node.callback.is_none()
+                    && node.callback_name.is_none()
             }
-            1 => !animation_fields && node.callback.is_none(),
-            2 => !animation_fields && node.callback.is_some() && node.duration == 0.0,
-            3 => !animation_fields && node.callback.is_none() && node.duration == 0.0,
+            1 => !animation_fields && node.callback.is_none() && node.callback_name.is_none(),
+            2 => {
+                !animation_fields
+                    && (node.callback.is_some() ^ node.callback_name.is_some())
+                    && node.duration == 0.0
+            }
+            3 => {
+                !animation_fields
+                    && node.callback.is_none()
+                    && node.callback_name.is_none()
+                    && node.duration == 0.0
+            }
             _ => false,
         };
-        if !valid_shape {
+        if !valid_shape || node.kind != 3 && node.join_at != 0.0 {
             return Err(TweenError::InvalidComposition);
         }
         if i == 0 {
@@ -279,6 +313,24 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
                     .ok_or(TweenError::MissingBinding)?
                     .decode()?;
                 let kind = node.value_kind.ok_or(TweenError::TypeMismatch)?;
+                if let TargetBinding::Channels {
+                    source_kind, mask, ..
+                } = &target
+                {
+                    let full = match source_kind {
+                        crate::TweenValueKind::Vector2 => 3,
+                        crate::TweenValueKind::Vector3 => 7,
+                        _ => 0,
+                    };
+                    if kind != 0
+                        || full == 0
+                        || *mask == 0
+                        || mask & !full != 0
+                        || !mask.is_power_of_two() && *mask != full
+                    {
+                        return Err(TweenError::TypeMismatch);
+                    }
+                }
                 let to =
                     TweenValue::from_components(kind, node.to.ok_or(TweenError::InvalidValue)?)
                         .and_then(TweenValue::validated)
@@ -309,9 +361,25 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
                 }
             }
             1 => ClipContent::Delay(node.duration),
-            2 => ClipContent::Callback(ClipCallback::Managed(
-                node.callback.ok_or(TweenError::MissingBinding)?,
-            )),
+            2 => {
+                if let Some(name) = &node.callback_name {
+                    if name.trim().is_empty() {
+                        return Err(TweenError::MissingBinding);
+                    }
+                    ClipContent::Callback(ClipCallback::Named(name.as_str().into()))
+                } else {
+                    #[cfg(feature = "ffi")]
+                    {
+                        ClipContent::Callback(ClipCallback::Managed(
+                            node.callback.ok_or(TweenError::MissingBinding)?,
+                        ))
+                    }
+                    #[cfg(not(feature = "ffi"))]
+                    {
+                        return Err(TweenError::InvalidComposition);
+                    }
+                }
+            }
             3 => {
                 let mut duration: f64 = 0.0;
                 let placements: Vec<_> = children[i]
@@ -329,10 +397,13 @@ pub(super) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
                         Ok(Placement { at, clip })
                     })
                     .collect::<Result<Vec<_>, TweenError>>()?;
+                if node.join_at > duration {
+                    return Err(TweenError::InvalidComposition);
+                }
                 ClipContent::Sequence {
                     children: placements.into(),
                     duration,
-                    join_at: 0.0,
+                    join_at: node.join_at,
                 }
             }
             _ => return Err(TweenError::InvalidComposition),

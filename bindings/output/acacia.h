@@ -4355,6 +4355,7 @@ acacia_status_code acacia_tween_kill_all_for_entity(acacia_entity entity);
 acacia_status_code acacia_tween_active_count(uint32_t* out_count);
 acacia_status_code acacia_tween_drain_completions(acacia_tween_completed_ffi* out_buffer, uint32_t buffer_capacity, uint32_t* out_count);
 acacia_status_code acacia_tween_clip_play(const uint8_t* bytes, uint32_t length, uint64_t observer, uint8_t** out_lease);
+acacia_status_code acacia_tween_clip_validate_definition(const uint8_t* bytes, uint32_t length);
 acacia_status_code acacia_tween_lease_release(uint8_t* lease);
 acacia_status_code acacia_tween_lease_snapshot(const uint8_t* lease, acacia_tween_snapshot_ffi* output);
 acacia_status_code acacia_tween_lease_control(const uint8_t* lease, uint8_t operation, double value);

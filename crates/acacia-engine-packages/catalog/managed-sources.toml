@@ -1043,6 +1043,7 @@ files = [
   "Tweening/TweenBinding.Typed.cs",
   "Tweening/TweenCallbackRegistry.cs",
   "Tweening/TweenClip.cs",
+  "Tweening/TweenClipSerialization.cs",
     "Tweening/TweenBindings.cs",
     "Tweening/TweenClipBridge.cs",
     "Tweening/TweenPlayback.cs",
