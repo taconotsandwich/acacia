@@ -354,49 +354,9 @@ impl AcaciaApp {
                     self.update_window_state(id, |state| state.vsync = vsync);
                     self.surface_work.entry(id).or_default().reconfigured();
                 }
-                WindowCommand::SetCursorVisible { id, visible } => {
-                    if let Some(window) = self.windows.get(&id) {
-                        window.set_cursor_visible(visible);
-                    }
-                    self.update_window_state(id, |state| state.cursor_visible = visible);
-                }
-                WindowCommand::SetCursorGrab { id, mode } => {
-                    if let Some(window) = self.windows.get(&id) {
-                        let grab = match mode {
-                            CursorLockMode::None => CursorGrabMode::None,
-                            CursorLockMode::Locked => CursorGrabMode::Locked,
-                            CursorLockMode::Confined => CursorGrabMode::Confined,
-                        };
-                        let _ = window.set_cursor_grab(grab);
-                    }
-                    self.update_window_state(id, |state| state.cursor_grab = mode);
-                }
-                // Only a change into or out of `Hidden` touches visibility, so
-                // asking for a shape never reveals a pointer something else
-                // hid, and a UI that hid it is the one that brings it back.
-                WindowCommand::SetCursorIcon { id, icon } => {
-                    let mut reveal = false;
-                    self.update_window_state(id, |state| {
-                        reveal = state.cursor_icon == WindowCursorIcon::Hidden
-                            && icon != WindowCursorIcon::Hidden;
-                        state.cursor_icon = icon;
-                        if icon == WindowCursorIcon::Hidden {
-                            state.cursor_visible = false;
-                        } else if reveal {
-                            state.cursor_visible = true;
-                        }
-                    });
-                    if let Some(window) = self.windows.get(&id) {
-                        if icon == WindowCursorIcon::Hidden {
-                            window.set_cursor_visible(false);
-                        } else {
-                            if reveal {
-                                window.set_cursor_visible(true);
-                            }
-                            window.set_cursor(winit_cursor_icon(icon));
-                        }
-                    }
-                }
+                WindowCommand::SetCursorVisible { id, .. }
+                | WindowCommand::SetCursorGrab { id, .. }
+                | WindowCommand::SetCursorIcon { id, .. } => self.apply_pointer_command(id, &cmd),
                 WindowCommand::SetTextInputEnabled { id, enabled } => {
                     self.update_window_state(id, |state| state.text_input_enabled = enabled);
                     self.apply_text_capture(id);
@@ -433,41 +393,6 @@ impl AcaciaApp {
             }
         }
         self.window_command_scratch = drained;
-    }
-
-    fn apply_cursor_state(&mut self) {
-        let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) else {
-            return;
-        };
-        let window = window.clone();
-
-        let (lock_mode, visible) = {
-            let Some(cursor) = self.app.world.get_resource_mut::<CursorState>() else {
-                return;
-            };
-            if !cursor.dirty {
-                return;
-            }
-            cursor.dirty = false;
-            (cursor.lock_mode, cursor.visible)
-        };
-
-        let grab = match lock_mode {
-            InputCursorLockMode::None => CursorGrabMode::None,
-            InputCursorLockMode::Locked => CursorGrabMode::Locked,
-            InputCursorLockMode::Confined => CursorGrabMode::Confined,
-        };
-        let _ = window.set_cursor_grab(grab);
-        window.set_cursor_visible(visible);
-
-        self.update_window_state(PRIMARY_WINDOW_ID, |state| {
-            state.cursor_visible = visible;
-            state.cursor_grab = match lock_mode {
-                InputCursorLockMode::None => CursorLockMode::None,
-                InputCursorLockMode::Locked => CursorLockMode::Locked,
-                InputCursorLockMode::Confined => CursorLockMode::Confined,
-            };
-        });
     }
 
     fn render_secondary_window(&mut self, id: AcaciaWindowId) {

@@ -1,6 +1,7 @@
 pub mod control_path;
 pub mod cursor;
 pub mod hash;
+pub mod pointer;
 pub mod provider;
 pub mod raw;
 pub mod types;

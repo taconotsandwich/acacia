@@ -8,6 +8,10 @@ impl AcaciaApp {
         if self.windows.contains_key(&id) {
             return true;
         }
+        if let Err(error) = descriptor.validate_pointer(crate::pointer::capabilities()) {
+            tracing::error!(window = id.0, %error, "unsupported window configuration");
+            return false;
+        }
 
         let fullscreen = match descriptor.fullscreen {
             FullscreenMode::Borderless => Some(Fullscreen::Borderless(None)),
@@ -85,8 +89,15 @@ impl AcaciaApp {
             }
         };
 
+        // Native defaults need no setters. In particular, touch-only backends
+        // reject even attempts to release an already-unlocked cursor.
+        if let Err(error) = initialize_pointer(&window, descriptor) {
+            tracing::error!(window = id.0, %error, "failed to configure window pointer");
+            return false;
+        }
+
         #[cfg(target_os = "ios")]
-        if let Err(error) = ios_scene::attach_window(&window, true) {
+        if let Err(error) = ios_scene::attach_window(&window, id == PRIMARY_WINDOW_ID) {
             tracing::error!(%error, "failed to attach window to UIKit scene");
             return false;
         }
@@ -115,20 +126,7 @@ impl AcaciaApp {
             window.set_visible(true);
         }
 
-        window.set_cursor_visible(descriptor.cursor_visible);
-        if let Err(error) = window.set_cursor_hittest(!descriptor.click_through) {
-            eprintln!(
-                "failed to set pointer hit testing for window {}: {error}",
-                id.0
-            );
-        }
-        let grab = match descriptor.cursor_grab {
-            CursorLockMode::None => CursorGrabMode::None,
-            CursorLockMode::Locked => CursorGrabMode::Locked,
-            CursorLockMode::Confined => CursorGrabMode::Confined,
-        };
-        let _ = window.set_cursor_grab(grab);
-
+        #[cfg(not(target_os = "ios"))]
         if id == PRIMARY_WINDOW_ID {
             // Make the launch window active so keyboard/click input works
             // immediately on platforms that separate hover tracking from focus.

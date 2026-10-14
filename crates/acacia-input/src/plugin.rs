@@ -500,7 +500,15 @@ impl Plugin for InputPlugin {
         if app.world.get_resource::<InputResource>().is_none() {
             #[allow(unused_mut)]
             let mut resource = InputResource::new();
-            #[cfg(feature = "gilrs")]
+            #[cfg(all(
+                feature = "gilrs",
+                any(
+                    target_os = "linux",
+                    target_os = "macos",
+                    target_os = "windows",
+                    target_arch = "wasm32"
+                )
+            ))]
             {
                 match crate::provider_gilrs::GilrsProvider::new() {
                     Ok(provider) => resource.add_provider(Box::new(provider)),

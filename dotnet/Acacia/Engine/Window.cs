@@ -1,3 +1,5 @@
+using static Acacia.Engine.NativeErrors;
+
 namespace Acacia.Engine;
 
 /// <summary>Runtime display mode for the main application window.</summary>
@@ -428,13 +430,5 @@ public sealed class Window
         if (value is 1)
             return true;
         throw new InvalidOperationException($"{name} returned invalid native boolean value {value}.");
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-        {
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
-        }
     }
 }

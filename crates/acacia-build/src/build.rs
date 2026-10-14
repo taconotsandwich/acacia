@@ -37,6 +37,8 @@ mod dotnet_command;
 mod embedded_host;
 #[path = "build/engine_paths.rs"]
 mod engine_paths;
+#[path = "build/gamepad.rs"]
+mod gamepad;
 #[path = "build/host_config.rs"]
 mod host_config;
 #[path = "build/import_lifetime.rs"]

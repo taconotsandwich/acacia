@@ -1,7 +1,9 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
-use acacia_window::{WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{
+    PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID,
+};
 
 use super::{
     bool_from_u8, cursor_lock_from_u8, ensure_window_resources, fullscreen_from_u8, read_string,
@@ -163,6 +165,14 @@ pub unsafe extern "C" fn acacia_window_create(
     };
 
     with_world_mut(|world| {
+        let capabilities = world
+            .get_resource::<PointerCapabilities>()
+            .map(|value| *value)
+            .unwrap_or_default();
+        if let Err(error) = descriptor.validate_pointer(capabilities) {
+            set_last_error(&error.to_string());
+            return StatusCode::Unsupported;
+        }
         ensure_window_resources(world);
         let id = world.resource_mut::<Windows>().create(&descriptor);
         if world.get_resource::<WindowCommands>().is_none() {

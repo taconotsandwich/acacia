@@ -21,6 +21,7 @@ impl Plugin for WinitPlugin {
             app.add_resource(Time::new());
         }
         let config = app.world.resource::<PlayerConfig>().clone();
+        app.add_resource(crate::pointer::capabilities());
         let primary_state = WindowState::from_descriptor(&WindowDescriptor {
             title: "Acacia".to_string(),
             width: config.default_width,

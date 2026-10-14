@@ -122,6 +122,7 @@ pub(super) fn compile_embedded_host_runtime(
     features.extend(build_features_cargo_features(
         &ctx.manifest.build.features,
         ctx.profile,
+        ctx.target,
     ));
     if ctx.uses_audio_worklet() {
         features.push("audio-web-worklet".to_string());

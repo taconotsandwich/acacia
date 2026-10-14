@@ -49,6 +49,7 @@ pub(super) fn step_compile_runtime(
     if ctx.target == TargetPlatform::Bare {
         return Err(CliError::BareHostPending);
     }
+    super::gamepad::report(&ctx.manifest.build.features, ctx.profile, ctx.target);
     if !ctx.host_plugins.is_empty() || ctx.test_host == Some(super::context::TestBuildHost::Player)
     {
         let plugins = ctx.host_plugins.clone();
@@ -146,6 +147,7 @@ pub(super) fn step_compile_runtime(
     features.extend(build_features_cargo_features(
         &ctx.manifest.build.features,
         ctx.profile,
+        ctx.target,
     ));
     if ctx.uses_audio_worklet() {
         features.push("audio-web-worklet".to_string());
@@ -358,6 +360,7 @@ pub(super) fn runtime_cargo_features_for_build(
 pub(super) fn build_features_cargo_features(
     features: &BuildFeaturesSection,
     profile: BuildProfile,
+    target: TargetPlatform,
 ) -> Vec<String> {
     let release = profile == BuildProfile::Release;
     let mut list = super::window_config::window_cargo_features(features);
@@ -372,7 +375,7 @@ pub(super) fn build_features_cargo_features(
         // that never enable the image crate.
         list.push("runtime-codecs".to_string());
     }
-    if !release || features.gamepad {
+    if super::gamepad::select(features, profile, target) == super::gamepad::GamepadBackend::Gilrs {
         // Weak forward to acacia-input's `gilrs` feature: a no-op for graphs
         // (headless server) that never enable the input crate.
         list.push("gamepad".to_string());

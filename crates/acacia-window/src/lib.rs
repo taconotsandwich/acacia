@@ -19,7 +19,7 @@ pub use accessibility::{
     WindowAccessibilityTree, WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
-pub use cursor::WindowCursorIcon;
+pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCursorIcon};
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyTransition,
     WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,

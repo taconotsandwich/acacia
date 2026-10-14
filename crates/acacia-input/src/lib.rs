@@ -21,14 +21,22 @@ pub mod processor;
 // too, or `--no-default-features` would compile this against a missing layer.
 #[cfg(any(all(test, feature = "action-maps"), feature = "test-support"))]
 pub mod provider_conformance;
-#[cfg(feature = "gilrs")]
+#[cfg(all(
+    feature = "gilrs",
+    any(
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "windows",
+        target_arch = "wasm32"
+    )
+))]
 pub mod provider_gilrs;
 #[cfg(feature = "action-maps")]
 pub mod rebind;
 #[cfg(feature = "action-maps")]
 pub mod snapshot;
 
-pub use acacia_input_core::{control_path, cursor, hash, provider, raw, types};
+pub use acacia_input_core::{control_path, cursor, hash, pointer, provider, raw, types};
 
 #[cfg(feature = "action-maps")]
 pub use context::{ContextStack, InputContext, InputContextDescriptor};

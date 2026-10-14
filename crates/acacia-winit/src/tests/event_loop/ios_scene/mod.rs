@@ -1,5 +1,27 @@
 use super::*;
 
+#[test]
+fn new_scene_attachment_activates_only_the_designated_key_window() {
+    assert_eq!(
+        WindowAttachment::for_scene(false, true),
+        WindowAttachment::KeyAndVisible
+    );
+    assert_eq!(
+        WindowAttachment::for_scene(false, false),
+        WindowAttachment::Visible
+    );
+}
+
+#[test]
+fn repeated_attachment_and_foreground_resume_preserve_native_key_status() {
+    for make_key in [false, true] {
+        assert_eq!(
+            WindowAttachment::for_scene(true, make_key),
+            WindowAttachment::Unchanged
+        );
+    }
+}
+
 fn connected(generation: u64, active: bool) -> SceneState {
     SceneState {
         connection: Some(generation),

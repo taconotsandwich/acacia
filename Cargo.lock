@@ -2893,6 +2893,7 @@ dependencies = [
  "acacia-app",
  "acacia-ecs",
  "acacia-input",
+ "acacia-input-core",
 ]
 
 [[package]]

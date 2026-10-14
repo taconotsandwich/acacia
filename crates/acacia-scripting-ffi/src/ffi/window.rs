@@ -4,7 +4,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 use acacia_window::{
-    WindowCommand, WindowCommands, WindowId, WindowState, Windows, PRIMARY_WINDOW_ID,
+    PointerCapabilities, WindowCommand, WindowCommands, WindowId, WindowState, Windows,
+    PRIMARY_WINDOW_ID,
 };
 
 pub(super) const FFI_ERROR_BOOL: u8 = 255;
@@ -67,6 +68,17 @@ pub(super) fn update_state_and_queue_by_id(
         if !world.resource::<Windows>().contains(id) {
             set_last_error("window id not found");
             return StatusCode::InvalidHandle;
+        }
+
+        if let Some(operation) = command.pointer_operation() {
+            let capabilities = world
+                .get_resource::<PointerCapabilities>()
+                .map(|value| *value)
+                .unwrap_or_default();
+            if let Err(error) = capabilities.action(operation) {
+                set_last_error(&error.to_string());
+                return StatusCode::Unsupported;
+            }
         }
 
         {

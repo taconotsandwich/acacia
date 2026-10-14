@@ -25,6 +25,8 @@ pub enum StatusCode {
     /// to answer with yet. Not an error: retry on a later frame, once the load
     /// has resolved.
     NotReady = 16,
+    /// The installed platform backend cannot perform the requested operation.
+    Unsupported = 17,
 }
 
 #[cfg(test)]

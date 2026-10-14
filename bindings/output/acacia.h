@@ -924,6 +924,7 @@ typedef enum acacia_status_code {
     ACACIA_STATUS_CODE_REFERENCE_TYPE_MISMATCH = 14,
     ACACIA_STATUS_CODE_REFERENCE_LAYOUT_MISMATCH = 15,
     ACACIA_STATUS_CODE_NOT_READY = 16,
+    ACACIA_STATUS_CODE_UNSUPPORTED = 17,
 } acacia_status_code;
 
 struct acacia_ffi_color {

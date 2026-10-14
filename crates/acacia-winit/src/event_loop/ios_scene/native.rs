@@ -149,12 +149,16 @@ pub(in super::super) fn attach_window(window: &Window, make_key: bool) -> Result
     unsafe {
         // An ordinary activation retains its window association and key
         // status. Do not refocus every window while resuming its surface.
-        if native.windowScene().as_deref() == Some(&*scene) {
+        let attachment = super::WindowAttachment::for_scene(
+            native.windowScene().as_deref() == Some(&*scene),
+            make_key,
+        );
+        if attachment == super::WindowAttachment::Unchanged {
             return Ok(());
         }
         native.setWindowScene(Some(&scene));
         native.setFrame(scene.coordinateSpace().bounds());
-        if make_key {
+        if attachment == super::WindowAttachment::KeyAndVisible {
             native.makeKeyAndVisible();
         } else {
             native.setHidden(false);

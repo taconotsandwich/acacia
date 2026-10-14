@@ -27,6 +27,7 @@ use acacia_gpu::surface::{Surface, SurfaceAlpha};
 use acacia_gpu::{Color, Extent3d, LoadOp, Operations, StoreOp, TextureStore, TextureUsages};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
+use acacia_input_core::pointer::PointerOperation;
 use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
@@ -283,6 +284,7 @@ include!("event_loop/app_state.rs");
 include!("event_loop/windows.rs");
 include!("event_loop/lifecycle.rs");
 include!("event_loop/frame.rs");
+include!("event_loop/pointer.rs");
 include!("event_loop/handler.rs");
 include!("event_loop/runner.rs");
 
