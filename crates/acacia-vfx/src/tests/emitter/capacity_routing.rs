@@ -18,8 +18,10 @@ fn default_emitter_takes_its_cap_from_the_effect() {
 
 #[test]
 fn a_non_zero_component_cap_overrides_the_effect() {
-    let mut emitter = ParticleSystem3D::default();
-    emitter.max_particles = 12;
+    let mut emitter = ParticleSystem3D {
+        max_particles: 12,
+        ..Default::default()
+    };
     assert_eq!(emitter.effective_capacity(&effect_with_cap(48)), 12);
     // Overriding upward is allowed too: the component is the instance's say.
     emitter.max_particles = 96;
@@ -53,8 +55,10 @@ fn a_node_file_without_max_particles_deserializes_to_the_effect_cap() {
 
 #[test]
 fn routing_to_the_cpu_keeps_the_authored_backend() {
-    let mut emitter = ParticleSystem3D::default();
-    emitter.backend = ParticleBackend::Gpu;
+    let mut emitter = ParticleSystem3D {
+        backend: ParticleBackend::Gpu,
+        ..Default::default()
+    };
     assert_eq!(emitter.effective_backend(), ParticleBackend::Gpu);
 
     assert!(emitter.route_to_cpu(), "first route reports the change");
@@ -74,8 +78,10 @@ fn routing_to_the_cpu_keeps_the_authored_backend() {
 
 #[test]
 fn a_routed_emitter_serializes_its_authored_backend() {
-    let mut emitter = ParticleSystem3D::default();
-    emitter.backend = ParticleBackend::Gpu;
+    let mut emitter = ParticleSystem3D {
+        backend: ParticleBackend::Gpu,
+        ..Default::default()
+    };
     emitter.route_to_cpu();
     let json = serde_json::to_string(&emitter).expect("serialize");
     let parsed: ParticleSystem3D = serde_json::from_str(&json).expect("deserialize");

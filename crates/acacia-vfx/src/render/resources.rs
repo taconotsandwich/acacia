@@ -390,6 +390,7 @@ impl VfxRenderResources {
     /// The mesh whose vertices are currently uploaded for `key`, if any. The
     /// upload phase compares this against the mesh the effect authors so a
     /// static mesh is written to the GPU once, not once per frame.
+    #[cfg(feature = "particles3d")]
     fn geometry_source(&self, key: EmitterKey) -> Option<AssetId> {
         self.emitter_instances
             .get(&key)

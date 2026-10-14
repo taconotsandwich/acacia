@@ -481,4 +481,5 @@ fn gpu_spawn_step_clamps_huge_dt() {
     assert_eq!(emitter.elapsed(), crate::simulate::MAX_DELTA_SECS);
 }
 
+#[cfg(feature = "particles3d")]
 mod capacity_routing;

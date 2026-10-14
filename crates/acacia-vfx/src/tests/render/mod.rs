@@ -485,4 +485,5 @@ fn billboard_color_format_follows_target() {
     );
 }
 
+#[cfg(feature = "particles3d")]
 mod draw_order;
