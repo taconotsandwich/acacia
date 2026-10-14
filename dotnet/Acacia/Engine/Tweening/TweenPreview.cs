@@ -15,12 +15,21 @@ public sealed class TweenPreview : IDisposable
     {
         ArgumentNullException.ThrowIfNull(clip);
         ArgumentNullException.ThrowIfNull(bindings);
-        var buffer = TweenClipBridge.Encode(clip, bindings, null, preview: true);
+        var callbacks = new List<ulong>();
         IntPtr pointer = IntPtr.Zero;
-        fixed (byte* bytes = buffer.WrittenSpan)
-            TweenLease.Check(NativeMethods.acacia_tween_preview_begin((IntPtr)bytes,
-                checked((uint)buffer.WrittenCount), (IntPtr)(&pointer)));
-        return new(pointer);
+        try
+        {
+            var buffer = TweenClipBridge.Encode(clip, bindings, callbacks, preview: true);
+            fixed (byte* bytes = buffer.WrittenSpan)
+                TweenLease.Check(NativeMethods.acacia_tween_preview_begin((IntPtr)bytes,
+                    checked((uint)buffer.WrittenCount), (IntPtr)(&pointer)));
+            return new(pointer);
+        }
+        catch
+        {
+            if (pointer == IntPtr.Zero) foreach (ulong callback in callbacks) TweenCallbackRegistry.Take(callback);
+            throw;
+        }
     }
 
     public void Seek(double positionSeconds)

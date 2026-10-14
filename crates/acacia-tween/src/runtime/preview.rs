@@ -35,6 +35,20 @@ struct PreviewEntry {
 }
 
 impl PreviewEntry {
+    fn release_outputs(&mut self, world: &mut World) {
+        let count = self.playback.output_count();
+        if count == 0 {
+            return;
+        }
+        world
+            .get_resource_mut::<crate::output::OutputQueue>()
+            .expect("initialized outputs")
+            .preview_writers -= count;
+        if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+            runtime.release_outputs(&mut self.playback);
+            runtime.flush_endings();
+        }
+    }
     fn restore_values(&self, world: &mut World) {
         // Every surviving binding is restored even if an earlier target died.
         // These are physical local fields, so parent order and reparenting do
@@ -103,6 +117,7 @@ pub(crate) fn begin(
 ) -> Result<Arc<PreviewLease>, TweenError> {
     super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
+    crate::TweenPlugin::ensure_initialized(world)?;
     let mut playback = Playback::compile_mode(
         world,
         clip,
@@ -138,6 +153,21 @@ pub(crate) fn begin(
             let original = target.read(world).map_err(|_| TweenError::MissingBinding)?;
             originals.push((target, original));
         }
+    }
+    let outputs = playback.output_count();
+    if outputs != 0 {
+        let runtime = world
+            .get_resource::<TweenRuntime>()
+            .expect("initialized runtime");
+        if runtime.marker_budget(world) < outputs * 3 {
+            return Err(TweenError::CapacityExceeded);
+        }
+        playback.marker_reservations = Some(runtime.callback_budget.reserve(outputs as u32)?);
+        drop(runtime);
+        world
+            .get_resource_mut::<crate::output::OutputQueue>()
+            .expect("initialized outputs")
+            .preview_writers += outputs;
     }
     let lease = Arc::new(PreviewLease {
         abandoned: AtomicBool::new(false),
@@ -184,6 +214,9 @@ pub(crate) fn seek(
                 .iter_mut()
                 .find(|entry| Arc::ptr_eq(lease, &entry.lease))
                 .ok_or(TweenError::InvalidHandle)?;
+            if let Some(runtime) = world.get_resource::<TweenRuntime>() {
+                runtime.require_output_space(world, entry.playback.new_outputs(world))?;
+            }
             entry.restore_values(world);
             if entry.playback.evaluate(world, time, false).is_err() {
                 entry.restore_values(world);
@@ -205,8 +238,9 @@ pub(crate) fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<()
                 .iter()
                 .position(|entry| Arc::ptr_eq(lease, &entry.lease))
                 .ok_or(TweenError::InvalidHandle)?;
-            let entry = previews.0.swap_remove(index);
+            let mut entry = previews.0.swap_remove(index);
             entry.restore_values(world);
+            entry.release_outputs(world);
             lease.restored.store(true, Ordering::Release);
             Ok(())
         })
@@ -215,11 +249,12 @@ pub(crate) fn restore(world: &mut World, lease: &Arc<PreviewLease>) -> Result<()
 
 pub(super) fn collect_abandoned(world: &mut World) {
     world.resource_scope::<Previews, _>(|world, previews| {
-        previews.0.retain(|entry| {
+        previews.0.retain_mut(|entry| {
             if !entry.lease.abandoned.load(Ordering::Acquire) {
                 return true;
             }
             entry.restore_values(world);
+            entry.release_outputs(world);
             entry.lease.restored.store(true, Ordering::Release);
             false
         });
@@ -228,8 +263,9 @@ pub(super) fn collect_abandoned(world: &mut World) {
 
 pub(super) fn restore_all(world: &mut World) {
     world.resource_scope::<Previews, _>(|world, previews| {
-        for entry in previews.0.drain(..) {
+        for mut entry in previews.0.drain(..) {
             entry.restore_values(world);
+            entry.release_outputs(world);
             entry.lease.restored.store(true, Ordering::Release);
         }
     });

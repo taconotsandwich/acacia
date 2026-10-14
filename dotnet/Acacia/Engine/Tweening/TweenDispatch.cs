@@ -97,7 +97,19 @@ internal static class TweenDispatch
     {
         foreach (var record in records)
         {
-            if (!TweenCallbackRegistry.TryGet(record.CallbackId, record.Invoke != 2, out var entry)) continue;
+            if (!TweenCallbackRegistry.TryGet(record.CallbackId, record.Invoke is not (2 or 5), out var entry)) continue;
+            if (record.Invoke == 5)
+            {
+                if (entry.Suppressed) continue;
+                state.Invoked++;
+                try
+                {
+                    if (entry.Output is not { } output) throw new InvalidOperationException("Invalid tween output registration.");
+                    output.Invoke(record.ValueKind, new(record.ValueX, record.ValueY, record.ValueZ, record.ValueW));
+                }
+                catch (Exception error) { state.Failed(entry.Owner, error); }
+                continue;
+            }
             if (entry.Playback is { } playback)
             {
                 try { playback.Deliver(entry.Suppressed || record.Invoke == 3, ref state, record.Invoke == 0); }

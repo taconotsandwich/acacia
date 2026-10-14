@@ -67,6 +67,7 @@ pub struct TweenRuntime {
     live_nodes: usize,
     live_writes: usize,
     live_callback_nodes: usize,
+    live_outputs: usize,
     scheduled: Vec<ScheduledNotification>,
 }
 
@@ -121,6 +122,7 @@ impl TweenRuntime {
             live_nodes: 0,
             live_writes: 0,
             live_callback_nodes: 0,
+            live_outputs: 0,
         })
     }
 
@@ -151,7 +153,10 @@ impl TweenRuntime {
     }
 
     fn pending_count(&self, world: &World) -> usize {
-        self.callbacks.len()
+        world
+            .get_resource::<crate::output::OutputQueue>()
+            .map_or(0, |q| q.pending_count())
+            + self.callbacks.len()
             + self.endings.len()
             + self.scheduled.len()
             + self.in_flight_notifications
@@ -160,9 +165,33 @@ impl TweenRuntime {
                 .map_or(0, |q| q.pending.len())
     }
 
+    fn require_output_space(&self, world: &World, additional: usize) -> Result<(), TweenError> {
+        if additional == 0 {
+            return Ok(());
+        }
+        let reserved = self.active_count()
+            + self.live_callback_nodes
+            + world
+                .get_resource::<crate::output::OutputQueue>()
+                .map_or(0, |q| q.preview_writers * 2);
+        if self.pending_count(world) + reserved + additional
+            > self.limits.pending_notifications as usize
+        {
+            Err(TweenError::CapacityExceeded)
+        } else {
+            Ok(())
+        }
+    }
+
     fn marker_budget(&self, world: &World) -> usize {
         (self.limits.pending_notifications as usize).saturating_sub(
-            self.pending_count(world) + self.active_count() + self.live_callback_nodes,
+            self.pending_count(world)
+                + self.active_count()
+                + self.live_callback_nodes
+                + self.live_outputs
+                + world
+                    .get_resource::<crate::output::OutputQueue>()
+                    .map_or(0, |q| q.preview_writers * 2),
         )
     }
 }
@@ -207,14 +236,19 @@ pub(crate) fn play(
                 .iter()
                 .filter(|node| matches!(node.content, playback::NodeContent::Callback(_)))
                 .count();
+            let outputs = playback.output_count();
             if roots >= limit
                 || runtime.live_nodes + playback.nodes.len()
                     > runtime.limits.timeline_nodes as usize
-                || runtime.marker_budget(world) < markers + 1
+                || runtime.marker_budget(world) < markers + outputs * 2 + 1
             {
                 return Err(TweenError::CapacityExceeded);
             }
-            playback.marker_reservations = Some(runtime.callback_budget.reserve(markers as u32)?);
+            playback.marker_reservations = Some(
+                runtime
+                    .callback_budget
+                    .reserve((markers + outputs) as u32)?,
+            );
             let next_sequence = runtime
                 .sequence
                 .checked_add(1)
@@ -232,15 +266,18 @@ pub(crate) fn play(
             Arc::get_mut(&mut playback.lease)
                 .expect("an unpublished playback exclusively owns its lease")
                 .publish_id(id);
+            playback.set_output_owners();
             let lease = playback.lease.clone();
             runtime.live_nodes += playback.nodes.len();
             runtime.live_sequences += u32::from(is_sequence);
             runtime.live_writes += playback.write_capacity();
-            runtime.live_callback_nodes += playback
-                .nodes
-                .iter()
-                .filter(|node| matches!(node.content, playback::NodeContent::Callback(_)))
-                .count();
+            runtime.live_outputs += outputs;
+            runtime.live_callback_nodes += outputs
+                + playback
+                    .nodes
+                    .iter()
+                    .filter(|node| matches!(node.content, playback::NodeContent::Callback(_)))
+                    .count();
             runtime.provision(world);
             let allocated = runtime
                 .playbacks
@@ -288,6 +325,17 @@ pub(crate) fn preflight(
     let Some(runtime) = world.get_resource::<TweenRuntime>() else {
         return Ok(());
     };
+    if runtime.live_outputs != 0 {
+        let outputs = runtime
+            .playbacks
+            .iter()
+            .filter(|(_, p)| {
+                p.advances_in(clock, phase.unwrap_or(p.nodes[0].settings.update_phase))
+            })
+            .map(|(_, p)| p.new_outputs(world))
+            .sum();
+        runtime.require_output_space(world, outputs)?;
+    }
     let mut remaining = runtime.marker_budget(world);
     for (_, playback) in runtime.playbacks.iter() {
         if !playback.nodes[0].has_callbacks
@@ -332,6 +380,30 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     runtime.reset_dispatching = reset;
     let session = runtime.session;
     let count = runtime.callbacks.len();
+    let outputs = world
+        .get_resource_mut::<crate::output::OutputQueue>()
+        .map_or(0, |q| q.begin_dispatch());
+    for _ in 0..outputs {
+        if world
+            .get_resource::<TweenRuntime>()
+            .is_none_or(|r| r.session != session)
+        {
+            break;
+        }
+        let sample = world
+            .get_resource_mut::<crate::output::OutputQueue>()
+            .and_then(|q| q.pop());
+        if let Some(sample) = sample {
+            world
+                .get_resource_mut::<TweenRuntime>()
+                .expect("dispatching runtime")
+                .in_flight_notifications += 1;
+            sample.dispatch(world, sink);
+            if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+                runtime.in_flight_notifications -= 1;
+            }
+        }
+    }
     for _ in 0..count {
         let callback = world
             .get_resource_mut::<TweenRuntime>()
@@ -414,7 +486,7 @@ fn retire_session(world: &mut World) {
                 } => {
                     *suppress_completion = true;
                 }
-                Notification::Release { .. } => {}
+                Notification::Release { .. } | Notification::OutputRelease { .. } => {}
             }
         }
         runtime.ordered.clear();
@@ -439,6 +511,14 @@ pub(crate) fn control(
         .resource_scope::<TweenRuntime, _>(|world, runtime| {
             if runtime.session != lease.session {
                 return Err(TweenError::InvalidHandle);
+            }
+            if matches!(control, Control::Seek(_) | Control::Complete) {
+                let outputs = runtime
+                    .playbacks
+                    .get(lease.id)
+                    .ok_or(TweenError::InvalidHandle)?
+                    .new_outputs(world);
+                runtime.require_output_space(world, outputs)?;
             }
             let marker_budget = runtime.marker_budget(world);
             let playback = runtime

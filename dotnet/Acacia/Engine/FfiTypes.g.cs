@@ -2493,6 +2493,11 @@ internal struct FfiTweenCompleted
     public ulong Entity;
     public ulong CallbackId;
     public byte Invoke;
+    public byte ValueKind;
+    public float ValueX;
+    public float ValueY;
+    public float ValueZ;
+    public float ValueW;
 }
 
 #endif

@@ -82,6 +82,7 @@ pub enum TransformProperty {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TargetBinding {
+    Output(crate::output::OutputTarget),
     Adapter(crate::adapters::AdapterTarget),
     Transform {
         entity: Entity,
@@ -124,6 +125,13 @@ pub struct TweenTarget<T: TweenType> {
 }
 
 impl<T: TweenType> TweenTarget<T> {
+    pub(crate) fn from_output(output: crate::output::OutputTarget) -> Self {
+        Self {
+            binding: TargetBinding::Output(output),
+            marker: PhantomData,
+        }
+    }
+
     #[cfg(any(
         feature = "audio",
         feature = "camera-2d",

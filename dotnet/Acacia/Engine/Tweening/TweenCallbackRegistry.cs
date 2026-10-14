@@ -4,7 +4,7 @@ namespace Acacia.Engine.Tweening;
 internal static class TweenCallbackRegistry
 {
     private static readonly Dictionary<ulong, Entry> _callbacks = new();
-    internal readonly record struct Entry(Action? Callback, TweenPlayback? Playback, TweenId Owner, bool Suppressed = false);
+    internal readonly record struct Entry(Action? Callback, TweenPlayback? Playback, TweenId Owner, bool Suppressed = false, TweenOutputBinding? Output = null);
     private static ulong _next = 1;
 
     internal static ulong Register(Action callback)
@@ -12,6 +12,8 @@ internal static class TweenCallbackRegistry
         ArgumentNullException.ThrowIfNull(callback);
         return RegisterEntry(new(callback, null, default));
     }
+
+    internal static ulong RegisterOutput(TweenOutputBinding output) => RegisterEntry(new(null, null, default, Output: output));
 
     internal static ulong RegisterPlayback(TweenPlayback playback) => RegisterEntry(new(null, playback, default));
 
@@ -38,7 +40,8 @@ internal static class TweenCallbackRegistry
     internal static void SuppressThrough(ulong lastIssued)
     {
         foreach (ulong id in _callbacks.Keys.Where(id => id <= lastIssued).ToArray())
-            _callbacks[id] = _callbacks[id] with { Suppressed = true };
+            if (_callbacks[id].Output is null || _callbacks[id].Owner.IsValid)
+                _callbacks[id] = _callbacks[id] with { Suppressed = true };
     }
 
     internal static void ReleaseThrough(ulong lastIssued, ref TweenDispatchState state)

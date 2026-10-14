@@ -9,6 +9,11 @@ pub struct TweenCompletedFfi {
     pub entity: u64,
     pub callback_id: u64,
     pub invoke: u8,
+    pub value_kind: u8,
+    pub value_x: f32,
+    pub value_y: f32,
+    pub value_z: f32,
+    pub value_w: f32,
 }
 
 mod binding;
@@ -25,7 +30,12 @@ mod error;
 #[cfg(all(feature = "test-support", feature = "material"))]
 #[path = "../tests/support/material_fixture.rs"]
 pub mod material_test_fixtures;
+mod output;
+#[cfg(feature = "test-support")]
+#[path = "../tests/support/output_fixture.rs"]
+pub mod output_test_fixtures;
 mod playback;
+pub use output::{acacia_tween_output_create, acacia_tween_output_release};
 mod preview;
 mod session;
 #[cfg(feature = "test-support")]
@@ -66,7 +76,7 @@ pub use session::{acacia_tween_reset_begin, acacia_tween_reset_end};
 acacia_scripting_core::domain_ffi_exports! {
     domain: "tween",
     exports: [
-        acacia_tween_last_error,
+        acacia_tween_last_error, acacia_tween_output_create, acacia_tween_output_release,
         acacia_tween_init_capacity, acacia_tween_get_statistics, acacia_tween_lease_observe,
         acacia_tween_reset_begin, acacia_tween_reset_end, acacia_tween_reset_dispatch,
         acacia_tween_drain_callbacks, acacia_tween_callback_failure, acacia_tween_callback_failures_release,

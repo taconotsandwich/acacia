@@ -65,7 +65,7 @@ internal static class TweenClipBridge
         {
             target = bindings?.Resolve(target, clip.ValueKind) ?? target;
             writer.WritePropertyName("target");
-            WriteTarget(writer, target, bindings is null);
+            WriteTarget(writer, target, bindings is null, callbacks);
             writer.WriteNumber("value_kind", (byte)clip.ValueKind);
             WriteValue(writer, "to", clip.ToValue);
             if (clip.From is { } from) WriteValue(writer, "from", from);
@@ -91,21 +91,28 @@ internal static class TweenClipBridge
             WriteNode(writer, child.Clip, bindings, index, child.At, depth + 1, ref next, callbacks, preview);
     }
 
-    private static void WriteTarget(Utf8JsonWriter writer, TweenTargetBinding target, bool symbolic)
+    private static void WriteTarget(Utf8JsonWriter writer, TweenTargetBinding target, bool symbolic, List<ulong>? callbacks)
     {
         writer.WriteStartObject();
         if (target.Name is { } name) writer.WriteString("name", name);
         else if (target.Source is { } source)
         {
             writer.WritePropertyName("source");
-            WriteTarget(writer, source, symbolic);
+            WriteTarget(writer, source, symbolic, callbacks);
             writer.WriteNumber("source_kind", (byte)target.SourceKind);
             writer.WriteNumber("mask", target.Mask);
         }
         else
         {
             if (symbolic) throw new TweenException(TweenError.InvalidComposition, "Serialize a named target and supply its destination through playback bindings.");
-            if (target.Adapter is { } adapter)
+            if (target.Output is { } output)
+            {
+                ulong callback = TweenCallbackRegistry.RegisterOutput(output);
+                callbacks!.Add(callback);
+                writer.WriteNumber("output", output.Id);
+                writer.WriteNumber("output_callback", callback);
+            }
+            else if (target.Adapter is { } adapter)
             {
                 writer.WriteStartObject("adapter");
                 writer.WriteString("kind", adapter.Kind);

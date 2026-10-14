@@ -2241,6 +2241,11 @@ pub struct FfiTweenCompletedFfi {
     pub entity: u64,
     pub callback_id: u64,
     pub invoke: u8,
+    pub value_kind: u8,
+    pub value_x: f32,
+    pub value_y: f32,
+    pub value_z: f32,
+    pub value_w: f32,
 }
 
 #[repr(C)]

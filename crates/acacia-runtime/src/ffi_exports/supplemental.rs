@@ -14,6 +14,8 @@ pub(super) fn retain_supplemental_ffi_exports() {
     #[cfg(feature = "internal-tween-test-support")]
     retain!(acacia_tween::ffi::test_fixtures::acacia_test_tween_audio_voice);
     #[cfg(feature = "internal-tween-test-support")]
+    retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_native_output_failure);
+    #[cfg(feature = "internal-tween-test-support")]
     retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_create);
     #[cfg(feature = "internal-tween-test-support")]
     retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_resize);

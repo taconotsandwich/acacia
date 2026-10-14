@@ -15,7 +15,7 @@ internal sealed record TweenTargetBinding(
     EntityRef Entity, TweenTransformProperty? Transform = null,
     TweenBinding? Field = null, string? Name = null,
     TweenTargetBinding? Source = null, TweenValueKind SourceKind = default, byte Mask = 0,
-    uint Component = 0, string? FieldPath = null, TweenAdapterBinding? Adapter = null)
+    uint Component = 0, string? FieldPath = null, TweenAdapterBinding? Adapter = null, TweenOutputBinding? Output = null)
 {
     internal bool IsConcrete => Name is null && (Source?.IsConcrete ?? true);
 }
@@ -129,6 +129,23 @@ internal static class TweenTypedValue<T> where T : unmanaged
         };
         TweenGuards.RequireVector4(packed, nameof(value));
         return packed;
+    }
+
+    internal static T Unpack(Vector4 value)
+    {
+        if (typeof(T) == typeof(Color))
+        {
+            // Color's public range is bounded; Vector4 exposes unrestricted RGBA.
+            value = Vector4.Clamp(value, Vector4.Zero, Vector4.One);
+            var color = new Color(value.X, value.Y, value.Z, value.W);
+            return Unsafe.As<Color, T>(ref color);
+        }
+        if (typeof(T) == typeof(float)) { float v = value.X; return Unsafe.As<float, T>(ref v); }
+        if (typeof(T) == typeof(Vector2)) { var v = new Vector2(value.X, value.Y); return Unsafe.As<Vector2, T>(ref v); }
+        if (typeof(T) == typeof(Vector3)) { var v = new Vector3(value.X, value.Y, value.Z); return Unsafe.As<Vector3, T>(ref v); }
+        if (typeof(T) == typeof(Vector4)) return Unsafe.As<Vector4, T>(ref value);
+        if (typeof(T) == typeof(Quaternion)) { var v = new Quaternion(value.X, value.Y, value.Z, value.W); return Unsafe.As<Quaternion, T>(ref v); }
+        throw TweenErrors.Create(TweenError.TypeMismatch);
     }
 
     private static Vector4 PackQuaternion(Quaternion value)

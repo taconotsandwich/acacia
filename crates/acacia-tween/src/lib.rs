@@ -16,6 +16,7 @@ pub mod ffi;
 pub mod handle;
 pub mod id;
 pub mod lifecycle;
+mod output;
 pub mod registry;
 pub mod repeat;
 pub mod runtime;
@@ -120,6 +121,9 @@ impl TweenPlugin {
         }
         if world.get_resource::<CompletionQueueFfi>().is_none() {
             world.insert_resource(CompletionQueueFfi::default());
+        }
+        if world.get_resource::<output::OutputQueue>().is_none() {
+            world.insert_resource(output::OutputQueue::new(capacity.callbacks as usize));
         }
         world.register_event::<TweenCompleted>();
         world.register_event::<TweenTerminated>();

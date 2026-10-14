@@ -15,6 +15,10 @@ use crate::{
 use super::{TweenRuntime, playback::NodeContent};
 
 pub(super) enum Notification {
+    OutputRelease {
+        callback: crate::output::OutputCallback,
+        reservation: crate::capacity::CallbackReservation,
+    },
     Marker {
         playback: TweenId,
         callback: ResolvedCallback,
@@ -60,11 +64,13 @@ impl TweenRuntime {
         self.live_sequences -=
             u32::from(matches!(playback.nodes[0].content, NodeContent::Sequence));
         self.live_writes -= playback.write_capacity();
-        self.live_callback_nodes -= playback
-            .nodes
-            .iter()
-            .filter(|node| matches!(node.content, NodeContent::Callback(_)))
-            .count();
+        self.live_outputs -= playback.output_count();
+        self.live_callback_nodes -= playback.output_count()
+            + playback
+                .nodes
+                .iter()
+                .filter(|node| matches!(node.content, NodeContent::Callback(_)))
+                .count();
         playback.lease.terminate(outcome);
         let entity = playback
             .nodes
@@ -92,6 +98,7 @@ impl TweenRuntime {
             lease: playback.lease.clone(),
             suppress_completion: false,
         });
+        self.release_outputs(&mut playback);
         for node in &playback.nodes {
             if let NodeContent::Callback(callback) = &node.content {
                 self.endings.push(Notification::Release {
@@ -106,6 +113,23 @@ impl TweenRuntime {
         }
     }
 
+    pub(super) fn release_outputs(&mut self, playback: &mut super::playback::Playback) {
+        for node in &playback.nodes {
+            if let NodeContent::Leaf { target, .. } = &node.content {
+                if let Some(output) = target.output() {
+                    self.endings.push(Notification::OutputRelease {
+                        callback: output.callback.clone(),
+                        reservation: playback
+                            .marker_reservations
+                            .as_mut()
+                            .expect("admitted outputs reserved")
+                            .split_one(),
+                    });
+                }
+            }
+        }
+    }
+
     pub(super) fn flush_endings(&mut self) {
         self.callbacks.extend(self.endings.drain(..));
     }
@@ -114,6 +138,17 @@ impl TweenRuntime {
 impl Notification {
     pub(super) fn dispatch(self, world: &mut World, sink: &mut impl Sink) {
         match self {
+            Self::OutputRelease {
+                callback,
+                reservation,
+            } => {
+                drop(reservation);
+                match callback {
+                    crate::output::OutputCallback::Native(_) => sink.released(1),
+                    #[cfg(feature = "ffi")]
+                    crate::output::OutputCallback::Managed(id) => managed(world, id, 0),
+                }
+            }
             Self::Marker {
                 suppressed: true, ..
             } => {}
@@ -187,6 +222,8 @@ fn managed(world: &mut World, callback_id: u64, invoke: u8) {
             entity_bits: 0,
             callback_id,
             invoke,
+            value_kind: 0,
+            value: [0.; 4],
         });
     }
 }

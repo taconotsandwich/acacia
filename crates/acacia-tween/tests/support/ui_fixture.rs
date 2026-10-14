@@ -99,7 +99,7 @@ pub extern "C" fn acacia_test_tween_ui_value(
                     } else {
                         style.object_position
                     };
-                    let axis = if field % 2 == 0 {
+                    let axis = if field.is_multiple_of(2) {
                         position.x
                     } else {
                         position.y

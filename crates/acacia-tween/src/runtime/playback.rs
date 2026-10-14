@@ -161,6 +161,35 @@ impl Playback {
                 .sum::<usize>()
     }
 
+    pub(super) fn new_outputs(&self, world: &World) -> usize {
+        let queue = world.get_resource::<crate::output::OutputQueue>();
+        self.nodes
+            .iter()
+            .filter(|node| match &node.content {
+                NodeContent::Leaf { target, .. } => target.output().is_some_and(|output| {
+                    queue.as_ref().is_none_or(|q| !q.contains(output.state.id))
+                }),
+                _ => false,
+            })
+            .count()
+    }
+    pub(super) fn output_count(&self) -> usize {
+        self.nodes.iter().filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some())).count()
+    }
+    pub(super) fn set_output_owners(&mut self) {
+        for node in &mut self.nodes {
+            if let NodeContent::Leaf {
+                target,
+                restore_target,
+                ..
+            } = &mut node.content
+            {
+                target.set_output_owner(self.lease.identity());
+                restore_target.set_output_owner(self.lease.identity());
+            }
+        }
+    }
+
     pub(super) fn prepare_targets(&mut self, world: &mut World) -> Result<(), TweenError> {
         for node in &mut self.nodes {
             if let NodeContent::Leaf {

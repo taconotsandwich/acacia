@@ -227,7 +227,7 @@ pub unsafe extern "C" fn acacia_tween_lease_control(
     })
 }
 
-/// Advance a native timeline domain and enqueue managed deliveries.
+/// Advance one native timeline domain. Notifications remain queued until dispatch.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_advance(delta: f64, clock: u8, phase: u8) -> StatusCode {
@@ -241,14 +241,7 @@ pub extern "C" fn acacia_tween_advance(delta: f64, clock: u8, phase: u8) -> Stat
             Err(e) => return status(e),
         };
         write_world(|world| {
-            if let Err(error) = runtime::advance(world, delta, clock, phase) {
-                return status(error);
-            }
-            if runtime::dispatch(world).is_empty() {
-                StatusCode::Ok
-            } else {
-                StatusCode::InternalError
-            }
+            runtime::advance(world, delta, clock, phase).map_or_else(status, |()| StatusCode::Ok)
         })
         .unwrap_or(StatusCode::InternalError)
     })

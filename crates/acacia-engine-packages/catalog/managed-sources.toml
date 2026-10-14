@@ -1062,6 +1062,7 @@ files = [
   "Tweening/TweenEase.cs",
   "Tweening/TweenCurve.cs",
   "Tweening/TweenTarget.cs",
+  "Tweening/TweenTargets.Output.cs",
 ]
 
 [[projects.groups]]

@@ -29,6 +29,14 @@ impl ResolvedTarget {
         kind: TweenValueKind,
     ) -> Result<Self, crate::TweenError> {
         let access = match &binding {
+            TargetBinding::Output(output) => {
+                if output.state.read().kind() != kind {
+                    return Err(crate::TweenError::TypeMismatch);
+                }
+                TargetAccess::Output(Box::new(crate::output::ResolvedOutput {
+                    owner: crate::TweenId::INVALID,
+                }))
+            }
             TargetBinding::Channels {
                 source,
                 source_kind,
@@ -100,6 +108,21 @@ impl ResolvedTarget {
         self.read(world)
     }
 
+    pub(super) fn output(&self) -> Option<&crate::output::OutputTarget> {
+        if let TargetBinding::Output(output) = &self.binding {
+            Some(output)
+        } else {
+            self.source().and_then(|source| source.output())
+        }
+    }
+    pub(super) fn set_output_owner(&mut self, id: crate::TweenId) {
+        match &mut self.access {
+            TargetAccess::Output(output) => output.owner = id,
+            TargetAccess::Source(source) => source.set_output_owner(id),
+            _ => {}
+        }
+    }
+
     fn source(&self) -> Option<&ResolvedTarget> {
         if let TargetAccess::Source(source) = &self.access {
             Some(source)
@@ -155,6 +178,9 @@ impl ResolvedTarget {
             _ => self.binding.clone(),
         };
         let mut target = Self::new(world, binding, self.kind)?;
+        if let TargetAccess::Output(output) = &self.access {
+            target.set_output_owner(output.owner);
+        }
         if let TargetAccess::Adapter(adapter) = &mut target.access {
             adapter.restore_physical_field(world);
         }
@@ -184,7 +210,7 @@ impl ResolvedTarget {
             TargetBinding::Transform { entity, .. }
             | TargetBinding::Field { entity, .. }
             | TargetBinding::Component { entity, .. } => *entity,
-            TargetBinding::Named(_) => Entity::PLACEHOLDER,
+            TargetBinding::Named(_) | TargetBinding::Output(_) => Entity::PLACEHOLDER,
             TargetBinding::Adapter(_) => self
                 .adapter()
                 .map_or(Entity::PLACEHOLDER, |adapter| adapter.entity()),
@@ -205,7 +231,9 @@ impl ResolvedTarget {
     }
 
     pub fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
-        let value = if let Some(adapter) = self.adapter() {
+        let value = if let TargetBinding::Output(output) = &self.binding {
+            Some(output.state.read())
+        } else if let Some(adapter) = self.adapter() {
             Some(adapter.read(world)?)
         } else if let TargetBinding::Channels { mask, .. } = self.binding {
             Some(TweenValue::F32(
@@ -268,6 +296,7 @@ impl ResolvedTarget {
             #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
             TargetBinding::Transform { .. } => None,
             TargetBinding::Named(_)
+            | TargetBinding::Output(_)
             | TargetBinding::Adapter(_)
             | TargetBinding::Channels { .. } => None,
         }
@@ -276,6 +305,14 @@ impl ResolvedTarget {
     pub fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
         if value.kind() != self.kind {
             return Err(TweenOutcome::BindingInvalidated);
+        }
+        if let (TargetBinding::Output(output), TargetAccess::Output(access)) =
+            (&self.binding, &self.access)
+        {
+            return world
+                .get_resource_mut::<crate::output::OutputQueue>()
+                .ok_or(TweenOutcome::BindingInvalidated)?
+                .write(output, value, access.owner);
         }
         if let Some(adapter) = self.adapter() {
             return adapter.write(world, value);
@@ -355,6 +392,7 @@ impl ResolvedTarget {
             #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
             TargetBinding::Transform { .. } => None,
             TargetBinding::Named(_)
+            | TargetBinding::Output(_)
             | TargetBinding::Adapter(_)
             | TargetBinding::Channels { .. } => None,
         }
@@ -395,6 +433,11 @@ impl ResolvedTarget {
 
     fn physical_range(&self) -> Option<(PhysicalOwner<'_>, u64, u64)> {
         match &self.binding {
+            TargetBinding::Output(output) => Some((
+                PhysicalOwner::Resource(2, output.state.id.into()),
+                0,
+                self.byte_count() as u64,
+            )),
             TargetBinding::Adapter(target) => {
                 let adapter = self.adapter()?;
                 if let Some((kind, id, start, length)) = adapter.resource_range() {
@@ -508,6 +551,7 @@ enum PhysicalOwner<'a> {
 
 #[derive(Debug)]
 enum TargetAccess {
+    Output(Box<crate::output::ResolvedOutput>),
     Direct,
     Source(Box<ResolvedTarget>),
     Field(std::sync::Arc<crate::typed_binding::RegisteredField>),

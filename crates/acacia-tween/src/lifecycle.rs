@@ -28,6 +28,9 @@ impl Event for TweenTerminated {}
 pub(crate) fn reset(world: &mut World) {
     if let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() {
         for record in &mut queue.pending {
+            if record.invoke == 5 && record.entity_bits == 0 {
+                continue;
+            }
             record.invoke = if matches!(record.invoke, 3 | 4) { 3 } else { 0 };
         }
     }

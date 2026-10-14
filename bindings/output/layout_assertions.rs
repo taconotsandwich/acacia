@@ -1334,12 +1334,17 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiShapePoint, corner) == 33);
     assert!(std::mem::offset_of!(FfiFfiShapePoint, reserved0) == 34);
     assert!(std::mem::offset_of!(FfiFfiShapePoint, reserved1) == 35);
-    assert!(std::mem::size_of::<FfiTweenCompletedFfi>() == 32);
+    assert!(std::mem::size_of::<FfiTweenCompletedFfi>() == 48);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, tween_id_index) == 0);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, tween_id_generation) == 4);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, entity) == 8);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, callback_id) == 16);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, invoke) == 24);
+    assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_kind) == 25);
+    assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_x) == 28);
+    assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_y) == 32);
+    assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_z) == 36);
+    assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_w) == 40);
     assert!(std::mem::size_of::<FfiTweenSnapshotFfi>() == 72);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, elapsed) == 0);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, duration) == 8);

@@ -39,6 +39,11 @@ fields = [
     { name = "entity", type = "u64" },
     { name = "callback_id", type = "u64" },
     { name = "invoke", type = "u8" },
+    { name = "value_kind", type = "u8" },
+    { name = "value_x", type = "f32" },
+    { name = "value_y", type = "f32" },
+    { name = "value_z", type = "f32" },
+    { name = "value_w", type = "f32" },
 ]
 
 [[functions]]
@@ -364,3 +369,21 @@ variants = ["InvalidTime", "InvalidValue", "TypeMismatch", "InvalidComposition",
 name = "acacia_tween_last_error"
 returns = "u8"
 params = []
+
+[[functions]]
+name = "acacia_tween_output_create"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+    { name = "lease", type = "*mut *mut u8" },
+    { name = "id", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_tween_output_release"
+returns = "StatusCode"
+params = [{ name = "lease", type = "*mut u8" }]

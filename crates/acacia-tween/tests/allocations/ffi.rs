@@ -64,10 +64,16 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
         entity: 0,
         callback_id: 0,
         invoke: 0,
+        value_kind: 0,
+        value_x: 0.,
+        value_y: 0.,
+        value_z: 0.,
+        value_w: 0.,
     }; 64];
     let mut dispositions = [0_usize; 5];
     let (_, allocations) = allocations_during(|| {
         assert_eq!(acacia_tween_advance(1., 2, 0), StatusCode::Ok);
+        assert_eq!(acacia_tween::ffi::acacia_tween_dispatch(), StatusCode::Ok);
         loop {
             let mut count = 0;
             // SAFETY: complete writable batch and aligned count storage.

@@ -925,6 +925,7 @@
     <Compile Include="Tweening/TweenEase.cs" />
     <Compile Include="Tweening/TweenCurve.cs" />
     <Compile Include="Tweening/TweenTarget.cs" />
+    <Compile Include="Tweening/TweenTargets.Output.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))))">
     <Compile Include="Tweening/TweenTargets.Audio.cs" />

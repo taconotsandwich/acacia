@@ -102,7 +102,12 @@ fn drain() -> Vec<acacia_tween::ffi::TweenCompletedFfi> {
             tween_id_generation: 0,
             entity: 0,
             callback_id: 0,
-            invoke: 0
+            invoke: 0,
+            value_kind: 0,
+            value_x: 0.,
+            value_y: 0.,
+            value_z: 0.,
+            value_w: 0.,
         };
         16
     ];

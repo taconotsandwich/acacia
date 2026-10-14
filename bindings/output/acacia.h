@@ -1844,6 +1844,11 @@ struct acacia_tween_completed_ffi {
     uint64_t entity;
     uint64_t callback_id;
     uint8_t invoke;
+    uint8_t value_kind;
+    float value_x;
+    float value_y;
+    float value_z;
+    float value_w;
 };
 
 struct acacia_audio_reverb_zone {
@@ -4431,6 +4436,8 @@ acacia_status_code acacia_tween_init_capacity(const acacia_tween_capacity_ffi* c
 acacia_status_code acacia_tween_get_statistics(acacia_tween_statistics_ffi* output);
 acacia_status_code acacia_tween_lease_observe(const uint8_t* lease, uint8_t kind, uint8_t* applied);
 uint8_t acacia_tween_last_error(void);
+acacia_status_code acacia_tween_output_create(uint8_t kind, float x, float y, float z, float w, uint8_t** lease, uint64_t* id);
+acacia_status_code acacia_tween_output_release(uint8_t* lease);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

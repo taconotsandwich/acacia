@@ -24,6 +24,8 @@ pub struct TweenCompletedFfiEntry {
     pub callback_id: u64,
     /// One invokes the callback; zero releases it without invocation.
     pub invoke: u8,
+    pub value_kind: u8,
+    pub value: [f32; 4],
 }
 
 /// World-side queue of completed-tween records exposed to FFI. The tween system

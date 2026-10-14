@@ -106,7 +106,7 @@ public static class TweenPlugin
         TweenErrors.RequireEnum(clock, nameof(clock));
         TweenErrors.RequireEnum(phase, nameof(phase));
         TweenLease.Check(NativeMethods.acacia_tween_advance(deltaSeconds, (byte)clock, (byte)phase));
-        DrainQueuedCompletions();
+        TweenDispatch.Run().ThrowFailures();
     }
 
     internal static void DrainQueuedCompletions() => TweenDispatch.Run(false).ThrowFailures();

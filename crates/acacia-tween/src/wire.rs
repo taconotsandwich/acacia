@@ -70,6 +70,8 @@ impl WireEffect {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireTarget {
+    output: Option<u64>,
+    output_callback: Option<u64>,
     adapter: Option<crate::adapters::AdapterTarget>,
     name: Option<String>,
     #[serde(default)]
@@ -144,7 +146,45 @@ pub(crate) fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
 }
 
 impl WireTarget {
+    fn output_callback_id(&self) -> Option<u64> {
+        self.output_callback.or_else(|| {
+            self.source
+                .as_ref()
+                .and_then(|source| source.output_callback_id())
+        })
+    }
     fn decode(&self) -> Result<TargetBinding, TweenError> {
+        if self.output.is_some() || self.output_callback.is_some() {
+            if self.name.is_some()
+                || self.adapter.is_some()
+                || self.entity != 0
+                || self.transform.is_some()
+                || self.component.is_some()
+                || self.offset.is_some()
+                || self.field.is_some()
+                || self.source.is_some()
+                || self.source_kind.is_some()
+                || self.mask.is_some()
+            {
+                return Err(TweenError::InvalidComposition);
+            }
+            #[cfg(feature = "ffi")]
+            {
+                let state = crate::output::registry::resolve(
+                    self.output.ok_or(TweenError::MissingBinding)?,
+                )?;
+                let callback = self
+                    .output_callback
+                    .filter(|&id| id != 0)
+                    .ok_or(TweenError::MissingBinding)?;
+                return Ok(TargetBinding::Output(crate::output::OutputTarget {
+                    state,
+                    callback: crate::output::OutputCallback::Managed(callback),
+                }));
+            }
+            #[cfg(not(feature = "ffi"))]
+            return Err(TweenError::MissingBinding);
+        }
         if let Some(name) = &self.name {
             if name.trim().is_empty()
                 || self.adapter.is_some()
@@ -308,6 +348,15 @@ pub(crate) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
                 return Err(TweenError::InvalidComposition);
             }
             children[parent].push(i);
+        }
+        if let Some(id) = node
+            .target
+            .as_ref()
+            .and_then(|target| target.output_callback_id())
+        {
+            if id == 0 || !callbacks.insert(id) {
+                return Err(TweenError::InvalidValue);
+            }
         }
         if let Some(id) = node.callback {
             if id == 0 || !callbacks.insert(id) {

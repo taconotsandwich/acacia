@@ -46,6 +46,11 @@ pub unsafe extern "C" fn acacia_tween_drain_completions(
                     entity: entry.entity_bits,
                     callback_id: entry.callback_id,
                     invoke: entry.invoke,
+                    value_kind: entry.value_kind,
+                    value_x: entry.value[0],
+                    value_y: entry.value[1],
+                    value_z: entry.value[2],
+                    value_w: entry.value[3],
                 });
             }
             out_count.write(take as u32);

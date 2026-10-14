@@ -440,6 +440,8 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
             entity_bits: 0,
             callback_id,
             invoke: 1,
+            value_kind: 0,
+            value: [0.; 4],
         });
     }
     let tail_address = &queue.pending[1023] as *const _;
@@ -468,6 +470,11 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
         entity: 0,
         callback_id: 0,
         invoke: 0,
+        value_kind: 0,
+        value_x: 0.,
+        value_y: 0.,
+        value_z: 0.,
+        value_w: 0.,
     }; 64];
     let (_, allocations) = allocations_during(|| {
         for batch in 0..16 {
