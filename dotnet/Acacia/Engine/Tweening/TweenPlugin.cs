@@ -1,10 +1,7 @@
 namespace Acacia.Engine.Tweening;
 
 /// <summary>
-/// Lifecycle hooks for the tweening subsystem. The spec describes this as an
-/// <c>IPlugin : Build</c>, but no such interface exists in C# today; for now
-/// this is a plain static class with explicit <see cref="Initialize"/> and
-/// <see cref="DrainCompletions"/> entry points.
+/// Initialization, manual advancement, callback dispatch, and session teardown.
 /// </summary>
 public static class TweenPlugin
 {
@@ -53,21 +50,23 @@ public static class TweenPlugin
     /// End the current session, releasing callbacks without invoking completion
     /// handlers. Capacity is retained and handles from the old session stay stale.
     /// </summary>
-    public static void Reset()
+    public static unsafe TweenDispatchReport Reset()
     {
         ulong endingCallbacks = TweenCallbackRegistry.LastIssued;
-        StatusCode status = NativeMethods.acacia_tween_reset();
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("TweenPlugin.Reset failed", status));
-
-        TweenCallbackRegistry.SuppressThrough(endingCallbacks);
+        byte started = 0;
+        TweenLease.Check(NativeMethods.acacia_tween_reset_begin((IntPtr)(&started)));
+        if (started == 0) return new(0, 0, Array.Empty<TweenCallbackFailure>());
         try
         {
-            DrainCompletions();
+            TweenCallbackRegistry.SuppressThrough(endingCallbacks);
+            var state = TweenDispatch.Run(reset: true);
+            TweenCallbackRegistry.ReleaseThrough(endingCallbacks, ref state);
+            return state.Report;
         }
         finally
         {
             TweenBindingCache.ResetForPlayExit();
+            TweenLease.Check(NativeMethods.acacia_tween_reset_end());
         }
     }
 

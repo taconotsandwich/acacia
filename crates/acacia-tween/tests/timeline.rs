@@ -300,21 +300,23 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
 }
 
 #[test]
-fn reset_preserves_reentrant_playback_and_paused_cancellation_is_prompt() {
+fn reset_rejects_reentrant_creation_and_paused_cancellation_is_prompt() {
     let mut world = world(1);
     let target = entity(&mut world);
-    let fresh = Arc::new(Mutex::new(None));
-    let stored = fresh.clone();
     let handle = to(target, 1.0, 1.0).play(&mut world).unwrap();
     handle
         .on_terminated(move |world, result| {
             assert_eq!(result.outcome, TweenOutcome::SessionReset);
-            *stored.lock().unwrap() = Some(to(target, 2.0, 1.0).play(world).unwrap());
+            assert_eq!(
+                to(target, 2.0, 1.0).play(world).unwrap_err(),
+                acacia_tween::TweenError::SessionResetInProgress
+            );
         })
         .unwrap();
-    runtime::reset(&mut world);
-    assert!(runtime::dispatch(&mut world).is_empty());
-    let fresh = fresh.lock().unwrap().take().unwrap();
+    let report = acacia_tween::TweenPlugin::reset(&mut world);
+    assert!(report.failures.is_empty());
+    assert_eq!(report.invoked, 1);
+    let fresh = to(target, 2., 1.).play(&mut world).unwrap();
     assert!(fresh.is_active());
     fresh.pause(&mut world).unwrap();
     fresh.request_cancel();

@@ -101,6 +101,7 @@ pub(crate) fn begin(
     clip: &TweenClip,
     bindings: &TweenBindings,
 ) -> Result<Arc<PreviewLease>, TweenError> {
+    super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
     let playback = Playback::compile_mode(
         world,

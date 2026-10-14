@@ -103,6 +103,7 @@ impl Traversal<'_> {
                         notification: Notification::Marker {
                             playback: self.playback.lease.identity(),
                             callback: callback.clone(),
+                            suppressed: false,
                         },
                     });
                 }

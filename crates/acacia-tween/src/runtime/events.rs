@@ -18,6 +18,7 @@ pub(super) enum Notification {
     Marker {
         playback: TweenId,
         callback: ResolvedCallback,
+        suppressed: bool,
     },
     Termination {
         lease: Arc<PlaybackLease>,
@@ -106,8 +107,12 @@ impl Notification {
     pub(super) fn dispatch(self, world: &mut World, sink: &mut impl Sink) {
         match self {
             Self::Marker {
+                suppressed: true, ..
+            } => {}
+            Self::Marker {
                 playback,
                 callback: ResolvedCallback::Native(callback),
+                ..
             } => invoke(sink, playback, || callback(world)),
             #[cfg(feature = "ffi")]
             Self::Marker {

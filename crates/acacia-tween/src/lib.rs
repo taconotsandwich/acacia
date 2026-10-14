@@ -94,9 +94,8 @@ impl TweenPlugin {
 
     /// Terminate this world's playbacks and release queued callback ownership.
     /// Arena generations and capacities survive so old handles remain stale.
-    pub fn reset(world: &mut acacia_ecs::world::World) {
-        lifecycle::reset(world);
-        runtime::reset(world);
+    pub fn reset(world: &mut acacia_ecs::world::World) -> TweenDispatchReport {
+        runtime::session::reset(world)
     }
 }
 

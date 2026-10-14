@@ -33,6 +33,23 @@ pub struct TweenCallbackFailureFfi {
 pub unsafe extern "C" fn acacia_tween_drain_callbacks(
     output: *mut TweenDispatchReportFfi,
 ) -> StatusCode {
+    // SAFETY: forwards the caller's writable output contract.
+    unsafe { dispatch_report(output, false) }
+}
+
+/// Dispatch reset notifications while retaining the reset creation guard.
+/// # Safety
+/// `output` points to writable aligned report storage.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_tween_reset_dispatch(
+    output: *mut TweenDispatchReportFfi,
+) -> StatusCode {
+    // SAFETY: forwards the caller's writable output contract.
+    unsafe { dispatch_report(output, true) }
+}
+
+unsafe fn dispatch_report(output: *mut TweenDispatchReportFfi, reset: bool) -> StatusCode {
     boundary(|| {
         if output.is_null() || !output.is_aligned() {
             return StatusCode::InvalidArgument;
@@ -47,7 +64,11 @@ pub unsafe extern "C" fn acacia_tween_drain_callbacks(
             });
         }
         write_world(|world| {
-            let report = crate::TweenPlugin::drain_callbacks(world);
+            let report = if reset {
+                crate::runtime::session::drain_reset(world)
+            } else {
+                crate::TweenPlugin::drain_callbacks(world)
+            };
             let failure_count = report.failures.len() as u32;
             let failures = if failure_count == 0 {
                 core::ptr::null_mut()

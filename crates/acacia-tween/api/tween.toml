@@ -291,3 +291,18 @@ params = [
 name = "acacia_tween_callback_failures_release"
 returns = "StatusCode"
 params = [{ name = "failures", type = "*mut u8" }]
+
+[[functions]]
+name = "acacia_tween_reset_begin"
+returns = "StatusCode"
+params = [{ name = "started", type = "*mut u8" }]
+
+[[functions]]
+name = "acacia_tween_reset_end"
+returns = "StatusCode"
+params = []
+
+[[functions]]
+name = "acacia_tween_reset_dispatch"
+returns = "StatusCode"
+params = [{ name = "output", type = "*mut TweenDispatchReportFfi" }]

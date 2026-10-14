@@ -92,18 +92,19 @@ public sealed partial class TweenNativeTimelineTests
     }
 
     [Fact]
-    public void ResetSettlesWaitersAndPreservesWorkCreatedByTerminationHandlers()
+    public void ResetSettlesWaitersAndRejectsCreationUntilTerminationDeliveryEnds()
     {
         WithWorld(() =>
         {
             var entity = Entity();
-            TweenHandle fresh = default;
             int completions = 0;
             var old = Move(entity, 10).With(Manual).Play().OnComplete(() => completions++)
-                .OnTerminated(_ => fresh = Move(entity, 20).With(Manual).Play().OnComplete(() => completions++));
+                .OnTerminated(_ => Assert.Throws<InvalidOperationException>(() => Move(entity, 20).With(Manual).Play()));
             var wait = old.WaitAsync();
-            TweenPlugin.Reset();
+            var report = TweenPlugin.Reset();
+            Assert.Empty(report.Failures);
             Assert.Equal(TweenOutcome.SessionReset, wait.Result.Outcome);
+            var fresh = Move(entity, 20).With(Manual).Play().OnComplete(() => completions++);
             Assert.True(fresh.IsActive);
             TweenPlugin.Advance(1);
             Assert.Equal(1, completions);

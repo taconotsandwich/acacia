@@ -96,6 +96,7 @@ impl Playback {
                         notification: super::Notification::Marker {
                             playback: self.lease.identity(),
                             callback: callback.clone(),
+                            suppressed: false,
                         },
                     });
                 }

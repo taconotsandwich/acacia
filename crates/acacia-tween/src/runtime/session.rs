@@ -1,0 +1,62 @@
+use crate::{TweenDispatchReport, TweenError};
+use acacia_ecs::{Resource, World};
+
+#[derive(Default)]
+struct ResetState {
+    active: bool,
+}
+impl Resource for ResetState {}
+
+pub(crate) fn ensure_creation_allowed(world: &World) -> Result<(), TweenError> {
+    if world
+        .get_resource::<ResetState>()
+        .is_some_and(|state| state.active)
+    {
+        Err(TweenError::SessionResetInProgress)
+    } else {
+        Ok(())
+    }
+}
+
+pub(crate) fn begin_reset(world: &mut World) -> bool {
+    if world.get_resource::<ResetState>().is_none() {
+        world.insert_resource(ResetState::default());
+    }
+    let state = world
+        .get_resource_mut::<ResetState>()
+        .expect("reset state installed");
+    if state.active {
+        return false;
+    }
+    state.active = true;
+    super::preview::restore_all(world);
+    crate::lifecycle::reset(world);
+    super::retire_session(world);
+    true
+}
+
+pub(crate) fn end_reset(world: &mut World) {
+    if let Some(state) = world.get_resource_mut::<ResetState>() {
+        state.active = false;
+    }
+}
+
+pub(crate) fn drain_reset(world: &mut World) -> TweenDispatchReport {
+    let mut report = TweenDispatchReport::default();
+    if world
+        .get_resource::<ResetState>()
+        .is_some_and(|state| state.active)
+    {
+        super::dispatch_mode(world, &mut report, true);
+    }
+    report
+}
+
+pub(crate) fn reset(world: &mut World) -> TweenDispatchReport {
+    if !begin_reset(world) {
+        return TweenDispatchReport::default();
+    }
+    let report = drain_reset(world);
+    end_reset(world);
+    report
+}

@@ -17,6 +17,7 @@ use crate::{
 mod advancement;
 mod capture;
 mod sampling;
+pub(crate) mod session;
 mod warp;
 mod warped_callbacks;
 mod writes;
@@ -49,6 +50,7 @@ pub struct TweenRuntime {
     session: u64,
     sequence: u64,
     dispatching: bool,
+    reset_dispatching: bool,
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
     callbacks: VecDeque<Notification>,
@@ -90,6 +92,7 @@ impl TweenRuntime {
             session: NEXT_SESSION.fetch_add(1, Ordering::Relaxed),
             sequence: 0,
             dispatching: false,
+            reset_dispatching: false,
             playbacks: Arena::new(capacity),
             ordered: Vec::with_capacity(capacity as usize),
             callbacks: VecDeque::with_capacity(capacity as usize),
@@ -122,6 +125,7 @@ pub(crate) fn play(
     clip: &TweenClip,
     bindings: &TweenBindings,
 ) -> Result<TweenHandle, TweenError> {
+    session::ensure_creation_allowed(world)?;
     preview::collect_abandoned(world);
     crate::TweenPlugin::initialize(world, 4096)?;
     world
@@ -228,17 +232,25 @@ pub fn dispatch(world: &mut World) -> Vec<Box<dyn core::any::Any + Send>> {
 }
 
 pub(crate) fn dispatch_into(world: &mut World, sink: &mut impl crate::dispatch::Sink) {
+    dispatch_mode(world, sink, false);
+}
+
+pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::Sink, reset: bool) {
     let Some(runtime) = world.get_resource_mut::<TweenRuntime>() else {
         return;
     };
-    if runtime.dispatching {
+    if runtime.dispatching && !reset || runtime.reset_dispatching {
         return;
     }
+    let was_dispatching = runtime.dispatching;
     runtime.dispatching = true;
+    runtime.reset_dispatching = reset;
+    let session = runtime.session;
     let count = runtime.callbacks.len();
     for _ in 0..count {
         let callback = world
             .get_resource_mut::<TweenRuntime>()
+            .filter(|r| r.session == session)
             .and_then(|r| r.callbacks.pop_front());
         let Some(callback) = callback else {
             break;
@@ -246,7 +258,8 @@ pub(crate) fn dispatch_into(world: &mut World, sink: &mut impl crate::dispatch::
         callback.dispatch(world, sink);
     }
     if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
-        runtime.dispatching = false;
+        runtime.dispatching = was_dispatching;
+        runtime.reset_dispatching = false;
     }
 }
 
@@ -288,23 +301,27 @@ pub fn active_count(world: &World) -> u32 {
         .map_or(0, |r| r.active_count() as u32)
 }
 
-pub fn reset(world: &mut World) {
-    preview::restore_all(world);
+pub fn reset(world: &mut World) -> crate::TweenDispatchReport {
+    crate::TweenPlugin::reset(world)
+}
+
+fn retire_session(world: &mut World) {
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         runtime.session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         // Keep releases and terminal delivery, suppress user markers and pending
         // completion handlers from the ending session. Waiters still settle.
-        runtime.callbacks.retain_mut(|event| match event {
-            Notification::Marker { .. } => false,
-            Notification::Termination {
-                suppress_completion,
-                ..
-            } => {
-                *suppress_completion = true;
-                true
+        for event in &mut runtime.callbacks {
+            match event {
+                Notification::Marker { suppressed, .. } => *suppressed = true,
+                Notification::Termination {
+                    suppress_completion,
+                    ..
+                } => {
+                    *suppress_completion = true;
+                }
+                Notification::Release { .. } => {}
             }
-            Notification::Release { .. } => true,
-        });
+        }
         runtime.ordered.clear();
         runtime.ordered.extend_from_slice(runtime.playbacks.ids());
         for i in 0..runtime.ordered.len() {

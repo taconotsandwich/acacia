@@ -41,6 +41,22 @@ internal static class TweenCallbackRegistry
             _callbacks[id] = _callbacks[id] with { Suppressed = true };
     }
 
+    internal static void ReleaseThrough(ulong lastIssued, ref TweenDispatchState state)
+    {
+        // A reentrant reset may own records already copied into an outer batch.
+        // Remove their registrations now; that batch will subsequently skip them.
+        foreach (ulong id in _callbacks.Keys.Where(id => id <= lastIssued).ToArray())
+        {
+            if (!_callbacks.Remove(id, out var entry)) continue;
+            if (entry.Playback is { } playback)
+            {
+                try { playback.Deliver(true, ref state); }
+                catch (Exception error) { state.Failed(entry.Owner, error); }
+            }
+            else state.Released++;
+        }
+    }
+
     internal static int LiveCount => _callbacks.Count;
 
     internal static void ResetForPlayExit()

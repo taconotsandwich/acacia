@@ -19,6 +19,7 @@ mod diagnostics;
 mod dispatch;
 mod playback;
 mod preview;
+mod session;
 pub use binding::{acacia_tween_binding_register, acacia_tween_binding_resolve};
 pub use completion::acacia_tween_drain_completions;
 pub use control::{acacia_tween_active_count, acacia_tween_kill_all_for_entity};
@@ -30,6 +31,7 @@ pub use diagnostics::acacia_tween_copy_snapshots;
 pub use dispatch::{
     TweenCallbackFailureFfi, TweenDispatchReportFfi, acacia_tween_callback_failure,
     acacia_tween_callback_failures_release, acacia_tween_drain_callbacks,
+    acacia_tween_reset_dispatch,
 };
 pub use playback::{
     TweenSnapshotFfi, acacia_tween_advance, acacia_tween_advance_manual, acacia_tween_clip_play,
@@ -40,10 +42,12 @@ pub use preview::{
     acacia_tween_preview_begin, acacia_tween_preview_release, acacia_tween_preview_restore,
     acacia_tween_preview_seek,
 };
+pub use session::{acacia_tween_reset_begin, acacia_tween_reset_end};
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "tween",
     exports: [
+        acacia_tween_reset_begin, acacia_tween_reset_end, acacia_tween_reset_dispatch,
         acacia_tween_drain_callbacks, acacia_tween_callback_failure, acacia_tween_callback_failures_release,
         acacia_tween_clip_validate_definition, acacia_tween_copy_snapshots,
         acacia_tween_preview_begin, acacia_tween_preview_seek, acacia_tween_preview_restore, acacia_tween_preview_release,
@@ -70,8 +74,11 @@ pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_reset() -> StatusCode {
     write_world(|world| {
-        crate::TweenPlugin::reset(world);
-        StatusCode::Ok
+        if crate::TweenPlugin::reset(world).failures.is_empty() {
+            StatusCode::Ok
+        } else {
+            StatusCode::InternalError
+        }
     })
     .unwrap_or(StatusCode::InternalError)
 }

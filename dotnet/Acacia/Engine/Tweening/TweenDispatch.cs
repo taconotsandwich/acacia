@@ -35,16 +35,20 @@ internal struct TweenDispatchState
 internal static class TweenDispatch
 {
     [ThreadStatic] private static bool _dispatching;
+    [ThreadStatic] private static ulong _epoch;
     private const int BatchSize = 64;
 
-    internal static unsafe TweenDispatchState Run(bool dispatchNative = true)
+    internal static unsafe TweenDispatchState Run(bool dispatchNative = true, bool reset = false)
     {
         TweenDispatchState state = default;
-        if (_dispatching) return state;
+        if (_dispatching && !reset) return state;
+        bool wasDispatching = _dispatching;
         _dispatching = true;
+        if (reset) _epoch++;
+        ulong epoch = _epoch;
         try
         {
-            if (dispatchNative) Native(ref state);
+            if (dispatchNative) Native(ref state, reset);
             uint remaining = 0;
             TweenLease.Check(NativeMethods.acacia_tween_drain_completions(IntPtr.Zero, 0, (IntPtr)(&remaining)));
             Span<FfiTweenCompleted> buffer = stackalloc FfiTweenCompleted[BatchSize];
@@ -57,16 +61,18 @@ internal static class TweenDispatch
                 if (count == 0) break;
                 Batch(buffer[..checked((int)count)], ref state);
                 remaining -= count;
+                if (_epoch != epoch) break;
             }
         }
-        finally { _dispatching = false; }
+        finally { _dispatching = wasDispatching; }
         return state;
     }
 
-    private static unsafe void Native(ref TweenDispatchState state)
+    private static unsafe void Native(ref TweenDispatchState state, bool reset)
     {
         FfiTweenDispatchReport report = default;
-        TweenLease.Check(NativeMethods.acacia_tween_drain_callbacks((IntPtr)(&report)));
+        TweenLease.Check(reset ? NativeMethods.acacia_tween_reset_dispatch((IntPtr)(&report))
+            : NativeMethods.acacia_tween_drain_callbacks((IntPtr)(&report)));
         try
         {
             state.Invoked += report.Invoked;
