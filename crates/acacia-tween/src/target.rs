@@ -82,6 +82,7 @@ pub enum TransformProperty {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TargetBinding {
+    Adapter(crate::adapters::AdapterTarget),
     Transform {
         entity: Entity,
         property: TransformProperty,
@@ -123,6 +124,13 @@ pub struct TweenTarget<T: TweenType> {
 }
 
 impl<T: TweenType> TweenTarget<T> {
+    #[cfg(feature = "audio")]
+    pub(crate) fn adapter(target: crate::adapters::AdapterTarget) -> Self {
+        Self {
+            binding: TargetBinding::Adapter(target),
+            marker: PhantomData,
+        }
+    }
     pub fn component(entity: Entity, binding: crate::TweenBinding<T>) -> Result<Self, TweenError> {
         if entity.generation() == 0 {
             return Err(TweenError::MissingBinding);

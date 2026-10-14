@@ -70,6 +70,7 @@ impl WireEffect {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireTarget {
+    adapter: Option<crate::adapters::AdapterTarget>,
     name: Option<String>,
     #[serde(default)]
     entity: u64,
@@ -146,6 +147,7 @@ impl WireTarget {
     fn decode(&self) -> Result<TargetBinding, TweenError> {
         if let Some(name) = &self.name {
             if name.trim().is_empty()
+                || self.adapter.is_some()
                 || self.entity != 0
                 || self.transform.is_some()
                 || self.component.is_some()
@@ -161,6 +163,7 @@ impl WireTarget {
         }
         if let Some(source) = &self.source {
             if self.entity != 0
+                || self.adapter.is_some()
                 || self.transform.is_some()
                 || self.component.is_some()
                 || self.offset.is_some()
@@ -185,6 +188,17 @@ impl WireTarget {
         }
         if self.mask.is_some() || self.source_kind.is_some() {
             return Err(TweenError::InvalidValue);
+        }
+        if let Some(adapter) = &self.adapter {
+            if self.entity != 0
+                || self.transform.is_some()
+                || self.component.is_some()
+                || self.offset.is_some()
+                || self.field.is_some()
+            {
+                return Err(TweenError::InvalidValue);
+            }
+            return Ok(TargetBinding::Adapter(adapter.clone()));
         }
         let entity = Entity::new(self.entity as u32, (self.entity >> 32) as u32);
         if entity.generation() == 0 {

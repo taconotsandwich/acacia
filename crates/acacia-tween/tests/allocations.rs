@@ -5,6 +5,39 @@ use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
+#[cfg(feature = "audio")]
+#[test]
+fn audio_target_updates_and_completion_allocate_nothing() {
+    use acacia_audio::{AudioClip, AudioConfig, AudioState, PlayOptions};
+    use acacia_tween::{TweenClip, TweenTarget};
+    let mut world = World::new();
+    let (sender, receiver) = crossbeam_channel::bounded(4096);
+    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let clip = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
+    let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
+    world.insert_resource(audio);
+    let handle = TweenClip::to(TweenTarget::audio_volume(voice), 0., 1., Default::default())
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    receiver.try_iter().for_each(drop);
+    let (_, allocations) = allocations_during(|| {
+        for _ in 0..128 {
+            runtime::advance(
+                &mut world,
+                1. / 128.,
+                TweenClock::Scaled,
+                TweenUpdatePhase::Update,
+            )
+            .unwrap();
+            assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
+            receiver.try_iter().for_each(drop);
+        }
+    });
+    assert!(!handle.is_active());
+    assert_eq!(allocations, 0);
+}
+
 #[test]
 fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
     use acacia_tween::{TweenCapacity, TweenClip, TweenError, TweenRepeat, TweenSettings};

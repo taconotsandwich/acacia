@@ -15,8 +15,9 @@ case "$*" in
 "") ;;
 --network) profile=network ;;
 --tween) profile=tween ;;
+--tween-adapters) profile=tween-adapters ;;
 *)
-    echo "usage: .config/just/managed-native-ffi [--network|--tween]" >&2
+    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters]" >&2
     exit 2
     ;;
 esac
@@ -90,9 +91,13 @@ stage acacia_net -p acacia-net-cdylib --features acacia-net/ffi
 if [ "$profile" = network ]; then
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
         acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/scripting-rs,acacia-runtime/acacia-networking,acacia-runtime/acacia-http,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel
-elif [ "$profile" = tween ]; then
+elif [ "$profile" = tween ] || [ "$profile" = tween-adapters ]; then
+    tween_features=acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/internal-navigation,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d
+    if [ "$profile" = tween-adapters ]; then
+        tween_features=$tween_features,acacia-runtime/internal-tween-test-support
+    fi
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
-        acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/internal-navigation,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d
+        "$tween_features"
 else
     stage acacia_runtime -p acacia-runtime-cdylib --features "$runtime_features"
 fi

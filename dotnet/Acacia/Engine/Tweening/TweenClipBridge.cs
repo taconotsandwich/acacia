@@ -105,17 +105,27 @@ internal static class TweenClipBridge
         else
         {
             if (symbolic) throw new TweenException(TweenError.InvalidComposition, "Serialize a named target and supply its destination through playback bindings.");
-            writer.WriteNumber("entity", target.Entity.Inner.Bits);
-            if (target.Transform is { } transform) writer.WriteNumber("transform", (byte)transform);
-            if (target.Field is { } field)
+            if (target.Adapter is { } adapter)
             {
-                writer.WriteNumber("component", field.ComponentType);
-                writer.WriteNumber("offset", field.ByteOffset);
+                writer.WriteStartObject("adapter");
+                writer.WriteString("kind", adapter.Kind);
+                writer.WriteNumber("voice", adapter.Voice);
+                writer.WriteEndObject();
             }
-            if (target.FieldPath is { } fieldPath)
+            else
             {
-                writer.WriteNumber("component", target.Component);
-                writer.WriteString("field", fieldPath);
+                writer.WriteNumber("entity", target.Entity.Inner.Bits);
+                if (target.Transform is { } transform) writer.WriteNumber("transform", (byte)transform);
+                if (target.Field is { } field)
+                {
+                    writer.WriteNumber("component", field.ComponentType);
+                    writer.WriteNumber("offset", field.ByteOffset);
+                }
+                if (target.FieldPath is { } fieldPath)
+                {
+                    writer.WriteNumber("component", target.Component);
+                    writer.WriteString("field", fieldPath);
+                }
             }
         }
         writer.WriteEndObject();

@@ -1,5 +1,6 @@
 //! Immutable tween definitions and shared native playback for Rust and C#.
 
+mod adapters;
 mod arena;
 pub mod bindings;
 mod capacity;

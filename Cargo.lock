@@ -3536,6 +3536,7 @@ name = "acacia-tween"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-audio",
  "acacia-benchmark-support",
  "acacia-core",
  "acacia-derive",
@@ -3544,6 +3545,7 @@ dependencies = [
  "acacia-profiler",
  "acacia-scripting-core",
  "criterion",
+ "crossbeam-channel",
  "glam 0.34.2",
  "hashbrown 0.17.1",
  "insta",

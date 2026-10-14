@@ -15,10 +15,12 @@ internal sealed record TweenTargetBinding(
     EntityRef Entity, TweenTransformProperty? Transform = null,
     TweenBinding? Field = null, string? Name = null,
     TweenTargetBinding? Source = null, TweenValueKind SourceKind = default, byte Mask = 0,
-    uint Component = 0, string? FieldPath = null)
+    uint Component = 0, string? FieldPath = null, TweenAdapterBinding? Adapter = null)
 {
     internal bool IsConcrete => Name is null && (Source?.IsConcrete ?? true);
 }
+
+internal sealed record TweenAdapterBinding(string Kind, uint Voice);
 
 public enum TweenAxis : byte { X, Y, Z }
 
@@ -48,7 +50,7 @@ public readonly struct TweenTarget<T> where T : unmanaged
     }
 }
 
-public static class TweenTargets
+public static partial class TweenTargets
 {
     public static TweenTarget<T> Component<T>(EntityRef entity, TweenBinding<T> binding) where T : unmanaged
     {

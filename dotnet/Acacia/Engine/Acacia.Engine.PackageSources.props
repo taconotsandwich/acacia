@@ -926,6 +926,9 @@
     <Compile Include="Tweening/TweenCurve.cs" />
     <Compile Include="Tweening/TweenTarget.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))))">
+    <Compile Include="Tweening/TweenTargets.Audio.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
     <Compile Include="UI/FontAsset.cs" />
     <Compile Include="UI/TextRenderer.cs" />

@@ -1065,6 +1065,10 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-tweening"], ["acacia-audio"]]
+files = ["Tweening/TweenTargets.Audio.cs"]
+
+[[projects.groups]]
 requirements = [["acacia-ui"]]
 files = [
   "UI/FontAsset.cs",

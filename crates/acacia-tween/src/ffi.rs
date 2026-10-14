@@ -22,6 +22,9 @@ mod error;
 mod playback;
 mod preview;
 mod session;
+#[cfg(feature = "test-support")]
+#[path = "../tests/support/audio_fixture.rs"]
+pub mod test_fixtures;
 pub use binding::{acacia_tween_binding_register, acacia_tween_binding_resolve};
 pub use capacity::{
     TweenCapacityFfi, TweenStatisticsFfi, acacia_tween_get_statistics, acacia_tween_init_capacity,

@@ -447,6 +447,11 @@ fn compile_node(
             ..
         } => {
             let target = ResolvedTarget::new(world, bindings.target(target, *kind)?, *kind)?;
+            if effect.is_none()
+                && (!target.accepts(*to) || from.is_some_and(|value| !target.accepts(value)))
+            {
+                return Err(TweenError::InvalidValue);
+            }
             let initial = target.read(world).map_err(|_| TweenError::MissingBinding)?;
             if initial.kind() != *kind {
                 return Err(TweenError::TypeMismatch);

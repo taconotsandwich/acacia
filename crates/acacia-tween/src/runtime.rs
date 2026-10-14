@@ -357,6 +357,9 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
 /// Terminate each root that contains a writer for this entity, including paused
 /// and not-yet-activated children. Uses the runtime's retained index scratch.
 pub fn kill_all(world: &mut World, entity: acacia_core::Entity) {
+    if entity == acacia_core::Entity::PLACEHOLDER {
+        return;
+    }
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         runtime.ordered.clear();
         for (id, playback) in runtime.playbacks.iter_mut() {

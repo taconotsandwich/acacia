@@ -11,6 +11,8 @@ macro_rules! retain {
 pub(super) fn retain_supplemental_ffi_exports() {
     retain_application_path_exports();
     retain_script_quarantine_exports();
+    #[cfg(feature = "internal-tween-test-support")]
+    retain!(acacia_tween::ffi::test_fixtures::acacia_test_tween_audio_voice);
     #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
     #[cfg(feature = "acacia-input")]

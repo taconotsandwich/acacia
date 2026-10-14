@@ -17,8 +17,7 @@ use crate::{
 pub(crate) struct ResolvedTarget {
     pub binding: TargetBinding,
     pub kind: TweenValueKind,
-    source: Option<Box<ResolvedTarget>>,
-    field: Option<std::sync::Arc<crate::typed_binding::RegisteredField>>,
+    access: TargetAccess,
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub ancestors: std::sync::Mutex<Vec<Entity>>,
 }
@@ -29,66 +28,83 @@ impl ResolvedTarget {
         binding: TargetBinding,
         kind: TweenValueKind,
     ) -> Result<Self, crate::TweenError> {
-        let source = if let TargetBinding::Channels {
-            source,
-            source_kind,
-            mask,
-        } = &binding
-        {
-            let full = match source_kind {
-                TweenValueKind::Vector2 => 3,
-                TweenValueKind::Vector3 => 7,
-                _ => 0,
-            };
-            if kind != TweenValueKind::Scalar
-                || full == 0
-                || *mask == 0
-                || mask & !full != 0
-                || !mask.is_power_of_two() && *mask != full
-                || matches!(**source, TargetBinding::Channels { .. })
-            {
-                return Err(crate::TweenError::TypeMismatch);
+        let access = match &binding {
+            TargetBinding::Channels {
+                source,
+                source_kind,
+                mask,
+            } => {
+                let full = match source_kind {
+                    TweenValueKind::Vector2 => 3,
+                    TweenValueKind::Vector3 => 7,
+                    _ => 0,
+                };
+                if kind != TweenValueKind::Scalar
+                    || full == 0
+                    || *mask == 0
+                    || mask & !full != 0
+                    || !mask.is_power_of_two() && *mask != full
+                    || matches!(**source, TargetBinding::Channels { .. })
+                {
+                    return Err(crate::TweenError::TypeMismatch);
+                }
+                TargetAccess::Source(Box::new(Self::new(
+                    world,
+                    (**source).clone(),
+                    *source_kind,
+                )?))
             }
-            Some(Box::new(Self::new(
-                world,
-                (**source).clone(),
-                *source_kind,
-            )?))
-        } else {
-            None
-        };
-        let field = if let TargetBinding::Component {
-            component,
-            field_path,
-            ..
-        } = &binding
-        {
-            Some(crate::typed_binding::resolve(
+            TargetBinding::Component {
+                component,
+                field_path,
+                ..
+            } => TargetAccess::Field(crate::typed_binding::resolve(
                 world, *component, field_path, kind,
-            )?)
-        } else if let TargetBinding::Field {
-            component,
-            byte_offset,
-            ..
-        } = &binding
-        {
-            Some(crate::typed_binding::resolve_offset(
+            )?),
+            TargetBinding::Field {
+                component,
+                byte_offset,
+                ..
+            } => TargetAccess::Field(crate::typed_binding::resolve_offset(
                 world,
                 *component,
                 *byte_offset,
                 kind,
-            )?)
-        } else {
-            None
+            )?),
+            TargetBinding::Adapter(target) => TargetAccess::Adapter(Box::new(
+                crate::adapters::ResolvedAdapter::new(world, target, kind)?,
+            )),
+            _ => TargetAccess::Direct,
         };
         Ok(Self {
             binding,
             kind,
-            source,
-            field,
+            access,
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             ancestors: std::sync::Mutex::new(Vec::new()),
         })
+    }
+
+    fn source(&self) -> Option<&ResolvedTarget> {
+        if let TargetAccess::Source(source) = &self.access {
+            Some(source)
+        } else {
+            None
+        }
+    }
+    fn field(&self) -> Option<&crate::typed_binding::RegisteredField> {
+        if let TargetAccess::Field(field) = &self.access {
+            Some(field)
+        } else {
+            None
+        }
+    }
+    fn adapter(&self) -> Option<&crate::adapters::ResolvedAdapter> {
+        if let TargetAccess::Adapter(adapter) = &self.access {
+            Some(adapter)
+        } else {
+            None
+        }
     }
 
     pub(super) fn restoration_target(&self, world: &World) -> Result<Self, crate::TweenError> {
@@ -96,8 +112,7 @@ impl ResolvedTarget {
         if let TargetBinding::Channels { mask, .. } = &self.binding {
             if self.is_world() || mask.count_ones() > 1 {
                 return self
-                    .source
-                    .as_ref()
+                    .source()
                     .expect("resolved source")
                     .restoration_target(world);
             }
@@ -121,7 +136,7 @@ impl ResolvedTarget {
     }
 
     pub(super) fn is_world(&self) -> bool {
-        self.source.as_ref().is_some_and(|source| source.is_world())
+        self.source().is_some_and(|source| source.is_world())
             || matches!(self.binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
     }
 
@@ -143,32 +158,43 @@ impl ResolvedTarget {
             TargetBinding::Transform { entity, .. }
             | TargetBinding::Field { entity, .. }
             | TargetBinding::Component { entity, .. } => *entity,
-            TargetBinding::Named(_) => Entity::PLACEHOLDER,
-            TargetBinding::Channels { .. } => self
-                .source
-                .as_ref()
-                .map_or(Entity::PLACEHOLDER, |s| s.entity()),
+            TargetBinding::Named(_) | TargetBinding::Adapter(_) => Entity::PLACEHOLDER,
+            TargetBinding::Channels { .. } => {
+                self.source().map_or(Entity::PLACEHOLDER, |s| s.entity())
+            }
         }
     }
 
     pub fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
-        if !world.is_alive(self.entity()) {
-            return Err(TweenOutcome::TargetDestroyed);
-        }
-        self.read_value(world)
+        let value = if let Some(adapter) = self.adapter() {
+            Some(adapter.read(world)?)
+        } else if let TargetBinding::Channels { mask, .. } = self.binding {
+            Some(TweenValue::F32(
+                self.source()
+                    .expect("resolved source")
+                    .read(world)?
+                    .components()[mask.trailing_zeros() as usize],
+            ))
+        } else {
+            if !world.is_alive(self.entity()) {
+                return Err(TweenOutcome::TargetDestroyed);
+            }
+            self.read_value(world)
+        };
+        value
             .and_then(TweenValue::validated)
             .filter(|value| value.kind() == self.kind)
             .ok_or(TweenOutcome::BindingInvalidated)
     }
 
+    pub fn accepts(&self, value: TweenValue) -> bool {
+        value.kind() == self.kind && self.adapter().is_none_or(|adapter| adapter.accepts(value))
+    }
+
     fn read_value(&self, world: &World) -> Option<TweenValue> {
         match &self.binding {
-            TargetBinding::Component { entity, .. } => self.field.as_ref()?.read(world, *entity),
-            TargetBinding::Channels { mask, .. } => Some(TweenValue::F32(
-                self.source.as_ref()?.read(world).ok()?.components()
-                    [mask.trailing_zeros() as usize],
-            )),
-            TargetBinding::Field { entity, .. } => self.field.as_ref()?.read(world, *entity),
+            TargetBinding::Component { entity, .. } => self.field()?.read(world, *entity),
+            TargetBinding::Field { entity, .. } => self.field()?.read(world, *entity),
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => match property {
                 #[cfg(feature = "dimension-2d")]
@@ -202,15 +228,40 @@ impl ResolvedTarget {
             },
             #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
             TargetBinding::Transform { .. } => None,
-            TargetBinding::Named(_) => None,
+            TargetBinding::Named(_)
+            | TargetBinding::Adapter(_)
+            | TargetBinding::Channels { .. } => None,
         }
     }
 
     pub fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+        if value.kind() != self.kind {
+            return Err(TweenOutcome::BindingInvalidated);
+        }
+        if let Some(adapter) = self.adapter() {
+            return adapter.write(world, value);
+        }
+        if let TargetBinding::Channels { mask, .. } = self.binding {
+            let TweenValue::F32(value) = value else {
+                return Err(TweenOutcome::BindingInvalidated);
+            };
+            let source = self.source().expect("resolved source");
+            let mut parts = source.read(world)?.components();
+            for (index, part) in parts.iter_mut().enumerate() {
+                if mask & (1 << index) != 0 {
+                    *part = value;
+                }
+            }
+            return source.write(
+                world,
+                TweenValue::from_components(source.kind as u8, parts)
+                    .ok_or(TweenOutcome::BindingInvalidated)?,
+            );
+        }
         if !world.is_alive(self.entity()) {
             return Err(TweenOutcome::TargetDestroyed);
         }
-        if value.kind() != self.kind || self.write_value(world, value).is_none() {
+        if self.write_value(world, value).is_none() {
             return Err(TweenOutcome::BindingInvalidated);
         }
         Ok(())
@@ -218,74 +269,56 @@ impl ResolvedTarget {
 
     fn write_value(&self, world: &mut World, value: TweenValue) -> Option<()> {
         match &self.binding {
-            TargetBinding::Component { entity, .. } => {
-                return self.field.as_ref()?.write(world, *entity, value);
-            }
-            TargetBinding::Channels { mask, .. } => {
-                let TweenValue::F32(value) = value else {
-                    return None;
-                };
-                let source = self.source.as_ref()?;
-                let mut parts = source.read(world).ok()?.components();
-                for (index, part) in parts.iter_mut().enumerate() {
-                    if mask & (1 << index) != 0 {
-                        *part = value;
-                    }
-                }
-                source
-                    .write(
-                        world,
-                        TweenValue::from_components(source.kind as u8, parts)?,
-                    )
-                    .ok()?;
-            }
-            TargetBinding::Field { entity, .. } => {
-                return self.field.as_ref()?.write(world, *entity, value);
-            }
+            TargetBinding::Component { entity, .. } => self.field()?.write(world, *entity, value),
+            TargetBinding::Field { entity, .. } => self.field()?.write(world, *entity, value),
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-            TargetBinding::Transform { entity, property } => match (*property, value) {
-                #[cfg(feature = "dimension-2d")]
-                (TransformProperty::LocalPosition2D, TweenValue::Vec2(v)) => {
-                    world
-                        .get_component_mut::<LocalTransform2D>(*entity)?
-                        .position = v
+            TargetBinding::Transform { entity, property } => {
+                match (*property, value) {
+                    #[cfg(feature = "dimension-2d")]
+                    (TransformProperty::LocalPosition2D, TweenValue::Vec2(v)) => {
+                        world
+                            .get_component_mut::<LocalTransform2D>(*entity)?
+                            .position = v
+                    }
+                    #[cfg(feature = "dimension-2d")]
+                    (TransformProperty::LocalRotation2D, TweenValue::F32(v)) => {
+                        world
+                            .get_component_mut::<LocalTransform2D>(*entity)?
+                            .rotation = v
+                    }
+                    #[cfg(feature = "dimension-2d")]
+                    (TransformProperty::LocalScale2D, TweenValue::Vec2(v)) => {
+                        world.get_component_mut::<LocalTransform2D>(*entity)?.scale = v
+                    }
+                    #[cfg(feature = "dimension-3d")]
+                    (TransformProperty::LocalPosition3D, TweenValue::Vec3(v)) => {
+                        world
+                            .get_component_mut::<LocalTransform3D>(*entity)?
+                            .position = v
+                    }
+                    #[cfg(feature = "dimension-3d")]
+                    (TransformProperty::LocalRotation3D, TweenValue::Quat(v)) => {
+                        world
+                            .get_component_mut::<LocalTransform3D>(*entity)?
+                            .rotation = v
+                    }
+                    #[cfg(feature = "dimension-3d")]
+                    (TransformProperty::LocalScale3D, TweenValue::Vec3(v)) => {
+                        world.get_component_mut::<LocalTransform3D>(*entity)?.scale = v
+                    }
+                    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+                    _ => return self.write_world(world, *entity, *property, value),
+                    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+                    _ => return None,
                 }
-                #[cfg(feature = "dimension-2d")]
-                (TransformProperty::LocalRotation2D, TweenValue::F32(v)) => {
-                    world
-                        .get_component_mut::<LocalTransform2D>(*entity)?
-                        .rotation = v
-                }
-                #[cfg(feature = "dimension-2d")]
-                (TransformProperty::LocalScale2D, TweenValue::Vec2(v)) => {
-                    world.get_component_mut::<LocalTransform2D>(*entity)?.scale = v
-                }
-                #[cfg(feature = "dimension-3d")]
-                (TransformProperty::LocalPosition3D, TweenValue::Vec3(v)) => {
-                    world
-                        .get_component_mut::<LocalTransform3D>(*entity)?
-                        .position = v
-                }
-                #[cfg(feature = "dimension-3d")]
-                (TransformProperty::LocalRotation3D, TweenValue::Quat(v)) => {
-                    world
-                        .get_component_mut::<LocalTransform3D>(*entity)?
-                        .rotation = v
-                }
-                #[cfg(feature = "dimension-3d")]
-                (TransformProperty::LocalScale3D, TweenValue::Vec3(v)) => {
-                    world.get_component_mut::<LocalTransform3D>(*entity)?.scale = v
-                }
-                #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-                _ => return self.write_world(world, *entity, *property, value),
-                #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-                _ => return None,
-            },
+                Some(())
+            }
             #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-            TargetBinding::Transform { .. } => return None,
-            TargetBinding::Named(_) => return None,
+            TargetBinding::Transform { .. } => None,
+            TargetBinding::Named(_)
+            | TargetBinding::Adapter(_)
+            | TargetBinding::Channels { .. } => None,
         }
-        Some(())
     }
 
     fn byte_count(&self) -> usize {
@@ -321,15 +354,18 @@ impl ResolvedTarget {
         }
     }
 
-    fn physical_range(&self) -> Option<(ComponentTypeId, u64, u64)> {
+    fn physical_range(&self) -> Option<(PhysicalOwner<'_>, u64, u64)> {
         match &self.binding {
+            TargetBinding::Adapter(target) => {
+                Some((PhysicalOwner::Adapter(target), 0, self.byte_count() as u64))
+            }
             TargetBinding::Component { component, .. } => Some((
-                *component,
-                self.field.as_ref()?.byte_offset.into(),
+                PhysicalOwner::Component(*component),
+                self.field()?.byte_offset.into(),
                 self.byte_count() as u64,
             )),
             TargetBinding::Channels { mask, .. } => {
-                let source = self.source.as_ref()?;
+                let source = self.source()?;
                 let (component, start, length) = source.physical_range()?;
                 // Parent rotation can make one world position axis touch several
                 // local coordinates. Preserve that ownership against local writers.
@@ -355,7 +391,7 @@ impl ResolvedTarget {
                 byte_offset,
                 ..
             } => Some((
-                *component,
+                PhysicalOwner::Component(*component),
                 u64::from(*byte_offset),
                 self.byte_count() as u64,
             )),
@@ -402,11 +438,25 @@ impl ResolvedTarget {
                     #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]
                     _ => return None,
                 };
-                Some((component, offset as u64, bytes))
+                Some((PhysicalOwner::Component(component), offset as u64, bytes))
             }
             #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
             TargetBinding::Transform { .. } => None,
             TargetBinding::Named(_) => None,
         }
     }
+}
+
+#[derive(PartialEq, Eq)]
+enum PhysicalOwner<'a> {
+    Component(ComponentTypeId),
+    Adapter(&'a crate::adapters::AdapterTarget),
+}
+
+#[derive(Debug)]
+enum TargetAccess {
+    Direct,
+    Source(Box<ResolvedTarget>),
+    Field(std::sync::Arc<crate::typed_binding::RegisteredField>),
+    Adapter(Box<crate::adapters::ResolvedAdapter>),
 }
