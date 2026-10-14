@@ -1,0 +1,116 @@
+// ---------------------------------------------------------------------------
+// Per-frame instance prep scratch
+// ---------------------------------------------------------------------------
+
+struct VfxInstanceUpload {
+    key: EmitterKey,
+    max_particles: u32,
+    instances: Vec<ParticleInstance3D>,
+    /// Texture asset id authored by this emitter's effect, carried through to
+    /// the cached [`EmitterInstances`] so the draw loop can bind it.
+    texture: Option<AssetId>,
+    /// What this emitter draws, decided from its effect's render mode.
+    draw: EmitterDraw,
+    /// This frame's ribbon vertices for an [`EmitterDraw::Trail`] emitter.
+    /// Empty for every other draw — a mesh's vertices come from the asset, not
+    /// from per-frame particle state, so they are uploaded straight from the
+    /// resolved [`Mesh`](acacia_mesh::Mesh) instead of being staged here.
+    vertices: Vec<VfxGeometryVertex>,
+    /// Index list matching [`Self::vertices`].
+    indices: Vec<u32>,
+    /// Squared camera distance this emitter sorts by against the others, or
+    /// `None` when its effect sorts nothing (see [`emitter_draw_order`]).
+    depth: Option<f32>,
+}
+
+impl Default for VfxInstanceUpload {
+    fn default() -> Self {
+        #[cfg(feature = "particles3d")]
+        let key = EmitterKey::three_d(Entity::new(0, 0));
+        #[cfg(all(not(feature = "particles3d"), feature = "particles2d"))]
+        let key = EmitterKey::two_d(Entity::new(0, 0));
+        #[cfg(not(any(feature = "particles3d", feature = "particles2d")))]
+        let key: EmitterKey =
+            unreachable!("VfxInstanceUpload::default needs a particle-view feature");
+        Self {
+            key,
+            max_particles: 0,
+            instances: Vec::new(),
+            texture: None,
+            draw: EmitterDraw::Billboard,
+            vertices: Vec::new(),
+            indices: Vec::new(),
+            depth: None,
+        }
+    }
+}
+
+impl VfxInstanceUpload {
+    fn reset(&mut self) {
+        self.max_particles = 0;
+        self.texture = None;
+        self.draw = EmitterDraw::Billboard;
+        self.instances.clear();
+        self.vertices.clear();
+        self.indices.clear();
+        self.depth = None;
+    }
+}
+
+#[derive(Default)]
+struct VfxInstancePrepScratch {
+    uploads: Vec<VfxInstanceUpload>,
+    upload_count: usize,
+    existing: HashSet<EmitterKey>,
+    live: HashSet<EmitterKey>,
+    /// Effects already warned about for authoring `Mesh` without a mesh.
+    ///
+    /// Deliberately **not** cleared per frame: the warning names an authoring
+    /// hole that will not fix itself, so it is emitted once per effect rather
+    /// than once per effect per frame.
+    warned_meshless: HashSet<AssetId>,
+}
+
+impl Resource for VfxInstancePrepScratch {}
+
+impl VfxInstancePrepScratch {
+    fn begin_frame(&mut self) {
+        self.upload_count = 0;
+        self.existing.clear();
+        self.live.clear();
+        for upload in &mut self.uploads {
+            upload.reset();
+        }
+    }
+
+    fn next_upload(&mut self, key: EmitterKey) -> &mut VfxInstanceUpload {
+        let index = self.upload_count;
+        self.upload_count += 1;
+        if index == self.uploads.len() {
+            self.uploads.push(VfxInstanceUpload::default());
+        }
+        let upload = &mut self.uploads[index];
+        upload.key = key;
+        upload.reset();
+        upload
+    }
+
+    fn active_uploads(&self) -> &[VfxInstanceUpload] {
+        &self.uploads[..self.upload_count]
+    }
+
+    fn active_uploads_empty(&self) -> bool {
+        self.upload_count == 0
+    }
+
+    /// The keys uploaded this frame in draw order.
+    fn draw_order(&self) -> Vec<EmitterKey> {
+        let mut entries: Vec<(EmitterKey, Option<f32>)> = self
+            .active_uploads()
+            .iter()
+            .map(|upload| (upload.key, upload.depth))
+            .collect();
+        emitter_draw_order(&mut entries);
+        entries.into_iter().map(|(key, _)| key).collect()
+    }
+}

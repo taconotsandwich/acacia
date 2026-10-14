@@ -120,27 +120,6 @@ fn compact_bind_group_layout(
     })
 }
 
-// ---------------------------------------------------------------------------
-// Effect resolution (shared shape with render.rs)
-// ---------------------------------------------------------------------------
-
-fn resolve_effect(world: &World, emitter: &ParticleSystem3D) -> ParticleEffect {
-    let id = emitter.effect.id();
-    if !emitter.effect.is_nil() {
-        if let Some(server) = world.get_resource::<AssetServer>() {
-            let handle = server
-                .get_handle::<ParticleEffect>(id)
-                .or_else(|| server.has_catalog_entry(id).then(|| server.load(id)));
-            if let Some(handle) = handle {
-                if let Some(effect) = handle.get() {
-                    return (*effect).clone();
-                }
-            }
-        }
-    }
-    ParticleEffect::default()
-}
-
 /// For a `MeshSurface` effect, resolve the referenced mesh through the
 /// [`AssetServer`] and build its [`MeshSampleData`], returning `(mesh_id, data)`.
 ///
@@ -159,46 +138,6 @@ fn resolve_mesh_sample_data(
     let id = mesh.id();
     let server = world.get_resource::<AssetServer>()?;
     crate::shape::resolve_mesh_sample_data(&server, id).map(|data| (id, data))
-}
-
-// ---------------------------------------------------------------------------
-// CPU-only admission
-// ---------------------------------------------------------------------------
-
-/// Why an authored effect cannot be simulated by the GPU backend.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CpuOnlyReason {
-    /// Releasing a sub-emitter needs the parent particle's position at its
-    /// birth/death/collision — CPU-side state the GPU sim only has in device
-    /// memory, so honoring it here would mean a per-frame readback.
-    SubEmitters,
-    /// The GPU draw is a vertex-pull billboard: a ribbon needs each particle's
-    /// recent positions and an instanced mesh needs the authored mesh's
-    /// geometry, neither of which this path builds.
-    RenderMode,
-    /// The swept collision query runs against the physics world through a
-    /// [`CollisionProvider`](crate::events::CollisionProvider), which the GPU
-    /// sim has no way to call from a compute kernel — so neither collision
-    /// events nor the contact response would ever fire there.
-    Collision,
-}
-
-/// Decide whether an effect must be handed to the CPU backend, and why.
-///
-/// Every reason is a capability the GPU path does not have. Rather than drop
-/// the authored behavior on the floor, the caller hands the whole emitter to the
-/// CPU backend through the deferred lossless fallback and warns once.
-fn cpu_only_reason(effect: &ParticleEffect) -> Option<CpuOnlyReason> {
-    if !effect.sub_emitters.is_empty() {
-        return Some(CpuOnlyReason::SubEmitters);
-    }
-    if matches!(effect.render_mode, RenderMode::Trail | RenderMode::Mesh) {
-        return Some(CpuOnlyReason::RenderMode);
-    }
-    if effect.events.collision || effect.collision.response {
-        return Some(CpuOnlyReason::Collision);
-    }
-    None
 }
 
 // ---------------------------------------------------------------------------
@@ -241,9 +180,32 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         world.insert_resource(GpuParticleState::default());
     }
 
+    // Release the slots of emitters that stopped running on the GPU and reset
+    // the ones cleared since last frame, before anything is dispatched or
+    // drawn from them.
+    {
+        let mut state = world
+            .remove_resource::<GpuParticleState>()
+            .expect("GpuParticleState inserted above");
+        let gpu = world
+            .get_resource::<GpuDevice>()
+            .expect("GpuDevice confirmed present above")
+            .clone();
+        reconcile_gpu_slots(world, &mut state, &gpu);
+        world.insert_resource(state);
+    }
+
     let dt = world
         .get_resource::<acacia_app::Time>()
         .map_or(0.0, |t| t.delta_secs());
+
+    let camera = {
+        let mut cameras: Vec<(Camera3D, GlobalTransform3D)> = Vec::new();
+        world.query_each::<(&Camera3D, &GlobalTransform3D), Active, ()>(|(camera, transform)| {
+            cameras.push((camera.clone(), *transform));
+        });
+        CameraView3D::resolve(cameras.iter().map(|(camera, transform)| (camera, transform)))
+    };
 
     let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
     // Snapshot the entity list so we can take the emitter component mutably later.
@@ -275,38 +237,32 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
             continue;
         };
-        if emitter.backend != ParticleBackend::Gpu || emitter.state() == EmitterState::Stopped {
+        if emitter.effective_backend() != ParticleBackend::Gpu
+            || emitter.state() == EmitterState::Stopped
+        {
             continue;
         }
-        let effect = resolve_effect(world, &emitter);
+        // Like the CPU path, an emitter whose effect is nil or still loading
+        // simulates nothing this frame.
+        let Some(effect) = crate::render::try_resolve_effect_ref(world, emitter.effect) else {
+            continue;
+        };
         if let Some(reason) = cpu_only_reason(&effect) {
-            match reason {
-                CpuOnlyReason::SubEmitters => tracing::warn!(
-                    entity = ?entity,
-                    sub_emitters = effect.sub_emitters.len(),
-                    "particle effect authors sub-emitters, which only the CPU backend releases; simulating this emitter on the CPU"
-                ),
-                CpuOnlyReason::RenderMode => tracing::warn!(
-                    entity = ?entity,
-                    render_mode = ?effect.render_mode,
-                    "particle effect authors a render mode only the CPU backend draws; simulating this emitter on the CPU"
-                ),
-                CpuOnlyReason::Collision => tracing::warn!(
-                    entity = ?entity,
-                    events = effect.events.collision,
-                    response = effect.collision.response,
-                    "particle effect collides with the world, which only the CPU backend queries; simulating this emitter on the CPU"
-                ),
-            }
+            warn_cpu_route(entity, &effect, reason);
             fall_back_to_cpu.push(entity);
             continue;
         }
-        let world_pos = world
+        let transform = world
             .get_component::<GlobalTransform3D>(entity)
-            .map(|t| t.position)
-            .unwrap_or(Vec3::ZERO);
+            .map(|t| *t)
+            .unwrap_or_default();
+        let (distance, visible) = emitter_lod_inputs_3d(
+            camera.as_ref(),
+            transform.position,
+            gpu_effect_bound_radius(&effect),
+        );
         let variant = ParticleVariantKey::from_modifiers(&effect.modifiers);
-        let requested_max = emitter.max_particles.max(effect.max_particles);
+        let requested_max = emitter.effective_capacity(&effect);
         // Resolve mesh-surface sampling data while the AssetServer is in scope (a
         // no-op for non-MeshSurface shapes). Done here, before the device borrow,
         // so the dispatch pass can build/cache the GPU triangle buffer.
@@ -314,7 +270,11 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         pending.push(Pending {
             entity,
             effect,
-            world_pos,
+            world_pos: transform.position,
+            world_rot: transform.rotation,
+            distance,
+            visible,
+            clear_generation: emitter.clear_generation(),
             variant,
             requested_max,
             mesh,
@@ -352,7 +312,13 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         for (i, p) in pending.iter().enumerate() {
             if !state.has_emitter(p.entity) {
                 match state.admit_emitter(&gpu, p.entity, p.requested_max) {
-                    Ok(Some(_)) => {}
+                    Ok(Some(_)) => {
+                        // Fresh buffers hold no particles: they match the
+                        // emitter's clear generation as of now.
+                        if let Some(buffers) = state.emitter_buffers_mut(p.entity) {
+                            buffers.clear_generation = p.clear_generation;
+                        }
+                    }
                     Ok(None) => {
                         fall_back_to_cpu.push(p.entity);
                         continue;
@@ -388,14 +354,22 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             let Some(emitter) = world.get_component_mut::<ParticleSystem3D>(p.entity) else {
                 continue;
             };
-            emitter.gpu_spawn_step(&p.effect, dt, p.world_pos, None, true, budget.as_mut())
+            emitter.gpu_spawn_step(
+                &p.effect,
+                dt,
+                p.world_pos,
+                p.distance,
+                p.visible,
+                budget.as_mut(),
+            )
         };
         let Some(step) = step else {
             continue;
         };
         steps.push(Step {
             entity: p.entity,
-            effect: p.effect.clone(),
+            effect: Arc::clone(&p.effect),
+            world_rot: p.world_rot,
             variant: p.variant.clone(),
             spawn_count: step.spawn_count,
             world_pos: step.world_pos,
@@ -432,21 +406,6 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     apply_cpu_fallbacks(world, fall_back_to_cpu);
 }
 
-/// Apply the deferred CPU fallbacks once the device borrow is gone.
-///
-/// These emitters were never spawn-stepped, so their `pending_emit` / `elapsed`
-/// are intact and the CPU simulate path resumes them losslessly next frame.
-/// Flipping the backend is also what makes the pre-pass's sub-emitter warning
-/// fire once per emitter rather than every frame: a CPU-backed emitter is
-/// skipped by this system entirely.
-fn apply_cpu_fallbacks(world: &mut World, entities: Vec<Entity>) {
-    for entity in entities {
-        if let Some(emitter) = world.get_component_mut::<ParticleSystem3D>(entity) {
-            emitter.backend = ParticleBackend::Cpu;
-        }
-    }
-}
-
 /// A GPU emitter's immutable per-frame inputs, gathered in the prepare system's
 /// pre-pass (before any spawn bookkeeping is consumed) and used by the admission
 /// pass. Kept separate from [`Step`] so an emitter that fails GPU admission is
@@ -454,8 +413,15 @@ fn apply_cpu_fallbacks(world: &mut World, entities: Vec<Entity>) {
 /// fallback (S1).
 struct Pending {
     entity: Entity,
-    effect: ParticleEffect,
+    effect: Arc<ParticleEffect>,
     world_pos: Vec3,
+    world_rot: Quat,
+    /// Camera distance for spawn LOD (`None` without a camera).
+    distance: Option<f32>,
+    /// Whether the emitter's conservative bound is in the camera frustum.
+    visible: bool,
+    /// The emitter's clear generation, stamped on freshly admitted buffers.
+    clear_generation: u32,
     variant: ParticleVariantKey,
     requested_max: u32,
     /// Resolved mesh-surface sampling data for a `MeshSurface` emitter, `None`
@@ -469,7 +435,9 @@ struct Pending {
 /// spawn-step pass, then consumed by [`dispatch_emitter`].
 struct Step {
     entity: Entity,
-    effect: ParticleEffect,
+    effect: Arc<ParticleEffect>,
+    /// Emitter world rotation, applied to the sampled spawn shape.
+    world_rot: Quat,
     variant: ParticleVariantKey,
     spawn_count: u32,
     world_pos: Vec3,
@@ -511,8 +479,8 @@ fn dispatch_emitter(
         None => (state.dummy_mesh_buffer(gpu)?, 0),
     };
 
-    // Immutable: the buffer set is used in place and persists across frames (no
-    // ping-pong swap), so no mutation of the buffer set is needed here.
+    // Immutable: the buffer set is used in place and persists across frames, so
+    // no mutation of the buffer set is needed here.
     let Some(buffers) = state.emitter_buffers(entity) else {
         return Ok(());
     };
@@ -534,6 +502,7 @@ fn dispatch_emitter(
         step.seed,
     );
     params.mesh_triangle_count = mesh_triangle_count;
+    params.emitter_rotation = step.world_rot.to_array();
     let params_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
         label: Some("acacia.particles.gpu.sim_params"),
         size: std::mem::size_of::<SimParams>() as u64,
@@ -574,9 +543,9 @@ fn dispatch_emitter(
     )?;
     gpu.submit(encoder.finish())?;
 
-    // No ping-pong swap: the particle buffer + dead_indices free list persist
-    // in place so next frame's spawn sees the list this frame's compact built
-    // (see `record_emitter_frame`'s in-place rationale — W4/G1).
+    // The particle buffer + dead_indices free list persist in place so next
+    // frame's spawn sees the list this frame's compact built (see
+    // `record_emitter_frame`'s in-place rationale — W4/G1).
     Ok(())
 }
 

@@ -120,7 +120,7 @@ impl RenderFeature for VfxBillboardFeature {
                     acacia_gpu::api::IndexFormat::Uint16,
                 );
 
-                for (key, entry) in &resources.emitter_instances {
+                for (key, entry) in resources.ordered_instances() {
                     if entry.count == 0 || entry.draw != EmitterDraw::Billboard {
                         continue;
                     }
@@ -147,7 +147,7 @@ impl RenderFeature for VfxBillboardFeature {
                 // draws one identity instance over the emitter's whole strip
                 // set; a mesh draws one instance per particle.
                 pass.set_pipeline(&resources.geometry_pipeline);
-                for (key, entry) in &resources.emitter_instances {
+                for (key, entry) in resources.ordered_instances() {
                     let Some(geometry) = entry.geometry.as_ref() else {
                         continue;
                     };

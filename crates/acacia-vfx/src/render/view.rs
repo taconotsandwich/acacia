@@ -162,6 +162,46 @@ impl VfxViewBuffer {
 // Camera3D selection + view uniform math
 // ---------------------------------------------------------------------------
 
+/// Whether an emitter on `entity` shows through a camera whose culling mask is
+/// `mask`. An entity without a [`RenderLayers`](acacia_ecs::RenderLayers)
+/// component sits on the default layer, exactly like a mesh renderer.
+pub(crate) fn emitter_on_camera_layers(world: &World, entity: Entity, mask: u32) -> bool {
+    world
+        .get_component::<acacia_ecs::RenderLayers>(entity)
+        .map(|layers| *layers)
+        .unwrap_or_default()
+        .intersects(mask)
+}
+
+/// The culling mask of the camera 3D particles render for (the same camera
+/// the view uniform is built from); every layer when there is none.
+#[cfg(feature = "particles3d")]
+pub(crate) fn vfx_camera_mask_3d(world: &World) -> u32 {
+    main_camera3d(world).map_or(u32::MAX, |(_, camera, _)| camera.culling_mask)
+}
+
+/// The culling mask of the camera 2D particles render for; every layer when
+/// there is none.
+#[cfg(feature = "particles2d")]
+fn vfx_camera_mask_2d(world: &World) -> u32 {
+    active_camera_2d(world).map_or(u32::MAX, |(camera, _)| camera.culling_mask)
+}
+
+/// The squared camera distance an emitter sorts by against other emitters, or
+/// `None` when its effect sorts nothing.
+fn emitter_sort_depth(
+    sorting: crate::effect::SortMode,
+    emitter_pos: Vec3,
+    camera_pos: Vec3,
+) -> Option<f32> {
+    match sorting {
+        crate::effect::SortMode::None => None,
+        crate::effect::SortMode::PerEmitter | crate::effect::SortMode::PerParticle => {
+            Some(emitter_pos.distance_squared(camera_pos))
+        }
+    }
+}
+
 /// Pick the active 2D camera using the same priority and entity-index rule as
 /// the sprite renderer.
 #[cfg(feature = "particles2d")]
@@ -227,21 +267,37 @@ fn camera2d_world_position(position: Vec2) -> Vec3 {
 /// Resolve a [`ParticleEffect`] for an emitter's effect reference via the
 /// asset server, returning a default effect if unresolved (so the emitter
 /// still renders with sensible billboard defaults rather than vanishing).
-fn resolve_effect_ref(world: &World, effect_ref: AssetRef<ParticleEffect>) -> ParticleEffect {
-    let id = effect_ref.id();
-    if !effect_ref.is_nil() {
-        if let Some(server) = world.get_resource::<AssetServer>() {
-            let handle = server
-                .get_handle::<ParticleEffect>(id)
-                .or_else(|| server.has_catalog_entry(id).then(|| server.load(id)));
-            if let Some(handle) = handle {
-                if let Some(effect) = handle.get() {
-                    return (*effect).clone();
-                }
-            }
-        }
+pub(crate) fn resolve_effect_ref(
+    world: &World,
+    effect_ref: AssetRef<ParticleEffect>,
+) -> Arc<ParticleEffect> {
+    try_resolve_effect_ref(world, effect_ref).unwrap_or_else(default_effect)
+}
+
+/// Resolve an effect reference through the asset server, `None` when the
+/// reference is nil, unknown, or still loading. Simulation uses this (an
+/// emitter without a loaded effect spawns nothing on either backend); drawing
+/// falls back to [`resolve_effect_ref`]'s default.
+pub(crate) fn try_resolve_effect_ref(
+    world: &World,
+    effect_ref: AssetRef<ParticleEffect>,
+) -> Option<Arc<ParticleEffect>> {
+    if effect_ref.is_nil() {
+        return None;
     }
-    ParticleEffect::default()
+    let id = effect_ref.id();
+    let server = world.get_resource::<AssetServer>()?;
+    let handle = server
+        .get_handle::<ParticleEffect>(id)
+        .or_else(|| server.has_catalog_entry(id).then(|| server.load(id)))?;
+    handle.get()
+}
+
+/// The shared default effect drawn for an unresolved reference, built once so
+/// a missing effect costs no allocation per emitter per frame.
+fn default_effect() -> Arc<ParticleEffect> {
+    static DEFAULT: std::sync::OnceLock<Arc<ParticleEffect>> = std::sync::OnceLock::new();
+    Arc::clone(DEFAULT.get_or_init(|| Arc::new(ParticleEffect::default())))
 }
 
 /// The particle texture an effect authored, `None` when it authored none. A nil
@@ -278,12 +334,12 @@ pub(crate) fn resolve_effect_texture(
 }
 
 #[cfg(feature = "particles3d")]
-fn resolve_effect(world: &World, emitter: &ParticleSystem3D) -> ParticleEffect {
+fn resolve_effect(world: &World, emitter: &ParticleSystem3D) -> Arc<ParticleEffect> {
     resolve_effect_ref(world, emitter.effect)
 }
 
 #[cfg(feature = "particles2d")]
-fn resolve_effect_2d(world: &World, emitter: &ParticleSystem2D) -> ParticleEffect {
+fn resolve_effect_2d(world: &World, emitter: &ParticleSystem2D) -> Arc<ParticleEffect> {
     resolve_effect_ref(world, emitter.effect)
 }
 
@@ -422,7 +478,7 @@ fn max_active_stretch_3d(world: &World) -> f32 {
             let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
                 continue;
             };
-            if emitter.backend != ParticleBackend::Cpu
+            if emitter.effective_backend() != ParticleBackend::Cpu
                 || emitter.state() == EmitterState::Stopped
                 || emitter.particle_count() == 0
             {
@@ -451,7 +507,7 @@ fn max_active_stretch_2d(world: &World) -> f32 {
             let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
                 continue;
             };
-            if emitter.backend != ParticleBackend::Cpu
+            if emitter.effective_backend() != ParticleBackend::Cpu
                 || emitter.state() == EmitterState::Stopped
                 || emitter.particle_count() == 0
             {

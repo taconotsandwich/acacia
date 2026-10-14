@@ -33,7 +33,9 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
-use crate::effect::{EmitterShapeDesc, ParticleEffect, RenderMode};
+use crate::effect::{
+    EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
+};
 use crate::emitter::{EmitterState, ParticleBackend, ParticleSystem3D};
 use crate::gpu::variant::WORKGROUP_SIZE;
 use crate::gpu::{
@@ -45,6 +47,7 @@ use crate::render::{
     UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, VFX_COLOR_TARGET, VFX_DEPTH_TARGET,
 };
 use crate::shape::MeshSampleData;
+use crate::simulate::{emitter_lod_inputs_3d, CameraView3D};
 use acacia_app::App;
 use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
@@ -55,10 +58,12 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
-use glam::Vec3;
+use acacia_render3d::Camera3D;
+use glam::{Quat, Vec3};
 
 include!("render_gpu/pipelines.rs");
 include!("render_gpu/compute.rs");
+include!("render_gpu/routing.rs");
 include!("render_gpu/billboard.rs");
 include!("render_gpu/feature.rs");
 #[cfg(test)]

@@ -23,12 +23,20 @@ public sealed partial class ParticleSystem3D : Component3D
     }
 
     /// <summary>The effect asset that describes this emitter's behavior.</summary>
+    /// <remarks>
+    /// <see cref="AssetRef{T}.Empty"/> when the emitter names no effect; an
+    /// emitter without an effect spawns nothing. Assign
+    /// <see cref="AssetRef{T}.Empty"/> to clear it.
+    /// </remarks>
     public AssetRef<ParticleEffect> Effect
     {
-        get => AssetRef<ParticleEffect>.From(ReadData().Effect.ToGuid());
+        get
+        {
+            Guid id = ReadData().Effect.ToGuid();
+            return id == Guid.Empty ? AssetRef<ParticleEffect>.Empty : AssetRef<ParticleEffect>.From(id);
+        }
         set
         {
-            RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             FfiParticleEmitter data = ReadData();
             data.Effect = FfiAssetRef.FromGuid(value.Id.Value);
             WriteData(data);
@@ -65,7 +73,11 @@ public sealed partial class ParticleSystem3D : Component3D
         }
     }
 
-    /// <summary>Per-emitter cap on simultaneously live particles.</summary>
+    /// <summary>
+    /// Per-emitter cap on simultaneously live particles. <c>0</c> (the
+    /// default) takes the cap from the effect asset; any other value overrides
+    /// it for this emitter on both backends.
+    /// </summary>
     /// <remarks>
     /// The native cap is an unsigned 32-bit value; values above
     /// <see cref="int.MaxValue"/> are invalid for the managed API.
@@ -116,7 +128,11 @@ public sealed partial class ParticleSystem3D : Component3D
         }
     }
 
-    /// <summary>The live particle count (CPU backend).</summary>
+    /// <summary>The live particle count.</summary>
+    /// <remarks>
+    /// An emitter running on the GPU backend keeps its particles in device
+    /// memory, which is not read back, so its count reads <c>0</c>.
+    /// </remarks>
     /// <remarks>
     /// The native count is an unsigned 32-bit value; values above
     /// <see cref="int.MaxValue"/> are invalid for the managed API.

@@ -1,6 +1,6 @@
 use acacia_core::AssetRef;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{read_component_or_report, write_component_or_report};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_vfx::emitter::ParticleBackend;
 #[cfg(feature = "acacia-particles2d")]
@@ -100,17 +100,6 @@ impl FfiParticleEmitter {
         emitter.backend = backend_from_u8(self.backend);
         emitter.auto_play = self.auto_play != 0;
     }
-
-    #[cfg(feature = "acacia-particles2d")]
-    fn into_2d(self) -> ParticleSystem2D {
-        ParticleSystem2D::from_authored(
-            AssetRef::from_bytes(self.effect),
-            backend_from_u8(self.backend),
-            self.seed,
-            self.max_particles,
-            self.auto_play != 0,
-        )
-    }
 }
 
 #[cfg(feature = "acacia-particles3d")]
@@ -201,28 +190,19 @@ pub unsafe extern "C" fn acacia_particle_emitter_set(
         return status;
     }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        // Update authored fields in place when the emitter already exists so the
-        // live simulation state survives; otherwise insert a fresh component.
-        if let Some(emitter) = world.get_component_mut::<ParticleSystem3D>(e) {
+    // Update the authored fields in place so the live simulation state
+    // survives. Never inserts: adding a component is a structural change that
+    // goes through the managed component path, and a missing emitter is
+    // reported rather than created behind the caller's back.
+    write_component_or_report::<ParticleSystem3D, _>(
+        acacia_core::Entity::from(entity),
+        "entity has no ParticleSystem3D",
+        |emitter| {
             ffi.apply_to(emitter);
-        } else {
-            let emitter: ParticleSystem3D = ffi.into();
-            world.add_component(e, emitter);
-        }
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+            StatusCode::Ok
+        },
+    )
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
@@ -244,23 +224,13 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_set(
         return status;
     }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        if let Some(emitter) = world.get_component_mut::<ParticleSystem2D>(e) {
+    write_component_or_report::<ParticleSystem2D, _>(
+        acacia_core::Entity::from(entity),
+        "entity has no ParticleSystem2D",
+        |emitter| {
             ffi.apply_to_2d(emitter);
-        } else {
-            world.add_component(e, ffi.into_2d());
-        }
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+            StatusCode::Ok
+        },
+    )
+    .unwrap_or_else(|status| status)
 }

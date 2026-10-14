@@ -34,7 +34,12 @@ const fn default_true() -> bool {
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec3>`] and runs in the 3D particle phases.
     ParticleSystem3D, Vec3, "3D",
-    shadow = ParticleSystem3DAuthored = "ParticleSystem3DAuthored",
+    shadow = ParticleSystem3DAuthored = "ParticleSystem3DAuthored"
+}
+
+#[cfg(feature = "particles3d")]
+define_emitter_simulation! {
+    ParticleSystem3D, Vec3,
     shape_method = to_shape_3d,
     modifiers_method = modifiers_3d,
     sampler = crate::simulate::sample_shape_3d,
@@ -55,7 +60,12 @@ define_emitter_sub_emitters! {
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec2>`] and runs in the 2D particle phases.
     ParticleSystem2D, Vec2, "2D",
-    shadow = ParticleSystem2DAuthored = "ParticleSystem2DAuthored",
+    shadow = ParticleSystem2DAuthored = "ParticleSystem2DAuthored"
+}
+
+#[cfg(feature = "particles2d")]
+define_emitter_simulation! {
+    ParticleSystem2D, Vec2,
     shape_method = to_shape_2d,
     modifiers_method = modifiers_2d,
     sampler = crate::simulate::sample_shape_2d,

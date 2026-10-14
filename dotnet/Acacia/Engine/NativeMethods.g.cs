@@ -15465,13 +15465,13 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_get", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Write the ParticleSystem3D component on an entity.</summary>
+    /// <summary>Update the authored fields of an entity's ParticleSystem3D; never inserts the component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_set_native(Entity entity, IntPtr data);
@@ -15489,7 +15489,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_set", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_set", __ffiStart);
         }
     }
 
@@ -15513,7 +15513,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_play", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_play", __ffiStart);
         }
     }
 
@@ -15537,7 +15537,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_pause", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_pause", __ffiStart);
         }
     }
 
@@ -15561,7 +15561,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_stop", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_stop", __ffiStart);
         }
     }
 
@@ -15585,7 +15585,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_restart", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_restart", __ffiStart);
         }
     }
 
@@ -15609,7 +15609,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_emit", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_emit", __ffiStart);
         }
     }
 
@@ -15633,7 +15633,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_clear", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_clear", __ffiStart);
         }
     }
 
@@ -15657,7 +15657,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_is_playing", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_is_playing", __ffiStart);
         }
     }
 
@@ -15681,7 +15681,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_get_particle_count", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_get_particle_count", __ffiStart);
         }
     }
 
@@ -15705,13 +15705,13 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_get", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Write the ParticleSystem2D component on an entity.</summary>
+    /// <summary>Update the authored fields of an entity's ParticleSystem2D; never inserts the component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_set_native(Entity entity, IntPtr data);
@@ -15729,7 +15729,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_set", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_set", __ffiStart);
         }
     }
 
@@ -15753,7 +15753,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_play", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_play", __ffiStart);
         }
     }
 
@@ -15777,7 +15777,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_pause", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_pause", __ffiStart);
         }
     }
 
@@ -15801,7 +15801,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_stop", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_stop", __ffiStart);
         }
     }
 
@@ -15825,7 +15825,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_restart", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_restart", __ffiStart);
         }
     }
 
@@ -15849,7 +15849,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_emit", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_emit", __ffiStart);
         }
     }
 
@@ -15873,7 +15873,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_clear", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_clear", __ffiStart);
         }
     }
 
@@ -15897,7 +15897,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_is_playing", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_is_playing", __ffiStart);
         }
     }
 
@@ -15921,7 +15921,7 @@ internal static partial class NativeMethods
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_get_particle_count", __ffiStart);
+            FfiCallProfiler.Record("Particles", FfiCallMode.Direct, "acacia_particle_emitter_2d_get_particle_count", __ffiStart);
         }
     }
 

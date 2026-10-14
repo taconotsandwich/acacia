@@ -5,11 +5,12 @@ use glam::Vec3;
 // -- SimParams layout --
 
 #[test]
-fn sim_params_is_176_bytes() {
-    assert_eq!(std::mem::size_of::<SimParams>(), 176);
+fn sim_params_is_192_bytes() {
+    assert_eq!(std::mem::size_of::<SimParams>(), 192);
     // 16-byte alignment is satisfied by the field grouping (the shape vec4
-    // lands at offset 112, kind + padding round to 144, then the start_color
-    // vec4 at 144 with start_size/rotation + padding rounding to 176).
+    // lands at offset 112, kind + padding round to 144, the start_color vec4
+    // at 144 with start_size/rotation + padding rounding to 176, then the
+    // emitter rotation vec4 at 176).
     assert_eq!(std::mem::size_of::<SimParams>() % 16, 0);
 }
 
@@ -286,7 +287,7 @@ fn wgsl_sim_params_layout_matches_rust() {
         std::mem::size_of::<SimParams>(),
         "WGSL SimParams size must equal the Rust SimParams size"
     );
-    assert_eq!(layout.size, 176, "WGSL SimParams must be 176 bytes");
+    assert_eq!(layout.size, 192, "WGSL SimParams must be 192 bytes");
 
     let naga::TypeInner::Struct { members, .. } = &ty.inner else {
         panic!("SimParams must be a struct");
@@ -318,6 +319,8 @@ fn wgsl_sim_params_layout_matches_rust() {
     assert_eq!(offset_of("start_size"), 160);
     assert_eq!(offset_of("start_rotation"), 164);
     assert_eq!(offset_of("_pad_start_0"), 168);
+    // The emitter rotation quaternion takes the next 16-aligned slot.
+    assert_eq!(offset_of("emitter_rotation"), 176);
 }
 
 /// The WGSL `OverLifetimeLuts` uniform layout MUST stay byte-identical to the

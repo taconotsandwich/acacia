@@ -72,7 +72,9 @@ macro_rules! define_emitter_sub_emitters {
                 // emitter neither releases nor advances them (a stopped one has
                 // already had them cleared by `stop()`), and the GPU backend
                 // never releases on the CPU at all.
-                if self.backend != ParticleBackend::Gpu && self.state == EmitterState::Playing {
+                if self.effective_backend() != ParticleBackend::Gpu
+                    && self.state == EmitterState::Playing
+                {
                     let sources = crate::sub_emitter::TriggerSources {
                         births: &self.births,
                         deaths: &self.death_events,

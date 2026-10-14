@@ -104,6 +104,7 @@ use glam::Vec3;
 
 include!("render/targets.rs");
 include!("render/resources.rs");
+include!("render/scratch.rs");
 include!("render/textures.rs");
 include!("render/view.rs");
 include!("render/prepare.rs");

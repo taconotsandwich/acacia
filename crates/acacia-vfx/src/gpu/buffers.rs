@@ -1,6 +1,6 @@
 //! GPU particle storage: the packed per-particle struct, per-emitter buffer
-//! set (ping-pong + bookkeeping buffers), a warm/cool buffer pool, and the
-//! budget-enforcement decision logic.
+//! set (one in-place particle buffer + bookkeeping buffers), a warm/cool buffer
+//! pool, and the budget-enforcement decision logic.
 //!
 //! The buffer *handles* are real [`acacia_gpu::api::Buffer`]s, so the pool's reuse and the
 //! per-emitter allocation are only exercised end-to-end with a GPU. The pieces
@@ -18,7 +18,7 @@ use bytemuck::{Pod, Zeroable};
 /// `shaders/vfx/particle_common.wgsl` byte-for-byte (64 bytes, 16-aligned).
 ///
 /// An AoS packed layout is used (rather than SoA) so each particle buffer is a
-/// single storage binding — simpler bind groups and one ping-pong copy. The
+/// single storage binding — simpler bind groups and one buffer per emitter. The
 /// fields mirror the CPU [`ParticleBuffer`](crate::buffer::ParticleBuffer)
 /// (position/velocity/age/lifetime required; color/size/rotation optional).
 // `align(16)` matches the WGSL `array<Particle>` element alignment (its max
@@ -152,20 +152,18 @@ pub fn indirect_args_usage() -> acacia_gpu::api::BufferUsages {
 
 /// The full set of GPU buffers backing one GPU-simulated emitter.
 ///
-/// Two particle buffers (`buffer_a`/`buffer_b`) form the ping-pong pair, plus
-/// the bookkeeping buffers from the spec table (dead_indices, alive_indices,
-/// indirect_args). Buffers are persistent across frames; only `SimParams` is
-/// re-uploaded each frame. The alive count lives in `indirect_args.instance_count`
-/// (no separate buffer) so the compact pass stays within the 4-storage-buffer
-/// downlevel limit.
+/// One particle buffer, updated in place by the spawn/simulate/compact kernels,
+/// plus the bookkeeping buffers from the spec table (dead_indices,
+/// alive_indices, indirect_args). Buffers are persistent across frames; only
+/// `SimParams` is re-uploaded each frame. The alive count lives in
+/// `indirect_args.instance_count` (no separate buffer) so the compact pass stays
+/// within the 4-storage-buffer downlevel limit.
 ///
 /// COMPILE-VERIFIED ONLY: allocation requires a [`acacia_gpu::api::Device`]; the dispatch
 /// that consumes these buffers cannot run without a GPU.
 pub struct ParticleGpuBuffers {
-    /// Ping particle buffer (read source for simulate).
-    pub buffer_a: Arc<acacia_gpu::api::Buffer>,
-    /// Pong particle buffer (write target for simulate).
-    pub buffer_b: Arc<acacia_gpu::api::Buffer>,
+    /// The particle slots, read and written in place by every kernel.
+    pub particles: Arc<acacia_gpu::api::Buffer>,
     /// Free-list of dead slots for the spawn pass to reclaim.
     pub dead_indices: Arc<acacia_gpu::api::Buffer>,
     /// Compacted alive-slot index list (instance N -> alive_indices[N]).
@@ -175,20 +173,23 @@ pub struct ParticleGpuBuffers {
     pub indirect_args: Arc<acacia_gpu::api::Buffer>,
     /// Slot capacity these buffers were sized for (== emitter max_particles).
     pub capacity: u32,
-    /// Which buffer is the current read source (`false` = A, `true` = B). The
-    /// orchestrator flips this each simulated frame.
-    pub read_is_b: bool,
+    /// The emitter's clear generation these buffers last matched. When the
+    /// emitter is cleared (stop, restart, clear) its generation moves on and the
+    /// orchestrator [`reset`](Self::reset)s the buffers before the next use.
+    pub clear_generation: u32,
 }
+
+/// Indirect args with no live instances: six quad indices, zero instances.
+const EMPTY_INDIRECT_ARGS: [u32; 5] = [6, 0, 0, 0, 0];
 
 impl ParticleGpuBuffers {
     /// Allocate a fresh buffer set for `capacity` particles from `pool`.
     ///
-    /// The particle buffers start zero-initialized (every slot's `flags` clear =
-    /// dead), and the `dead_indices` free list is **seeded full** via
-    /// [`seed_free_list`] so frame 1's spawn already has all `capacity` slots
-    /// available (W3): without this seed a fresh — or pool-recycled, hence
-    /// possibly stale — `dead_indices` buffer would report zero free slots and a
-    /// new emitter would spawn nothing until a compact happened to push slots.
+    /// Every slot starts dead and the `dead_indices` free list is **seeded
+    /// full** (see [`reset`](Self::reset)), so frame 1's spawn already has all
+    /// `capacity` slots available (W3): without this seed a fresh — or
+    /// pool-recycled, hence possibly stale — buffer set would report zero free
+    /// slots, or replay a previous owner's particles.
     ///
     /// COMPILE-VERIFIED ONLY (needs a device + queue).
     pub fn acquire(
@@ -197,21 +198,20 @@ impl ParticleGpuBuffers {
         capacity: u32,
     ) -> Result<Self, GpuError> {
         let cap = capacity.max(1);
-        let pbytes = particle_buffer_size(cap);
         let usage = particle_storage_usage();
-        let dead_indices = pool.acquire(
-            gpu,
-            dead_indices_size(cap),
-            usage,
-            "acacia.particles.gpu.dead_indices",
-        )?;
-        // Seed the free list so spawn sees `cap` free slots on the very first
-        // frame (and to scrub any stale contents of a pool-recycled buffer).
-        seed_free_list(gpu, &dead_indices, cap)?;
-        Ok(Self {
-            buffer_a: pool.acquire(gpu, pbytes, usage, "acacia.particles.gpu.particles_a")?,
-            buffer_b: pool.acquire(gpu, pbytes, usage, "acacia.particles.gpu.particles_b")?,
-            dead_indices,
+        let buffers = Self {
+            particles: pool.acquire(
+                gpu,
+                particle_buffer_size(cap),
+                usage,
+                "acacia.particles.gpu.particles",
+            )?,
+            dead_indices: pool.acquire(
+                gpu,
+                dead_indices_size(cap),
+                usage,
+                "acacia.particles.gpu.dead_indices",
+            )?,
             alive_indices: pool.acquire(
                 gpu,
                 alive_indices_size(cap),
@@ -225,20 +225,37 @@ impl ParticleGpuBuffers {
                 "acacia.particles.gpu.indirect_args",
             )?,
             capacity: cap,
-            read_is_b: false,
-        })
+            clear_generation: 0,
+        };
+        buffers.reset(gpu)?;
+        Ok(buffers)
+    }
+
+    /// Kill every particle: zero the particle slots (every `flags` clear =
+    /// dead), seed the free list full, and zero the drawn instance count so a
+    /// paused emitter that is cleared also stops drawing at once.
+    ///
+    /// COMPILE-VERIFIED ONLY (needs a queue).
+    pub fn reset(&self, gpu: &GpuDevice) -> Result<(), GpuError> {
+        let zeros = vec![0u8; particle_buffer_size(self.capacity) as usize];
+        gpu.write_buffer(&self.particles, 0, &zeros)?;
+        seed_free_list(gpu, &self.dead_indices, self.capacity)?;
+        gpu.write_buffer(
+            &self.indirect_args,
+            0,
+            bytemuck::cast_slice(&EMPTY_INDIRECT_ARGS),
+        )?;
+        Ok(())
     }
 
     /// Return every owned buffer to `pool`'s warm pool for reuse.
     ///
-    /// Called when an emitter flips GPU->CPU or is despawned. Existing particles
-    /// are dropped (per spec). COMPILE-VERIFIED ONLY.
+    /// Called when an emitter stops, leaves the GPU backend, or is despawned.
+    /// Existing particles are dropped (per spec). COMPILE-VERIFIED ONLY.
     pub fn release(self, pool: &mut BufferPool) {
         let cap = self.capacity;
         let usage = particle_storage_usage();
-        let pbytes = particle_buffer_size(cap);
-        pool.release(pbytes, usage, self.buffer_a);
-        pool.release(pbytes, usage, self.buffer_b);
+        pool.release(particle_buffer_size(cap), usage, self.particles);
         pool.release(dead_indices_size(cap), usage, self.dead_indices);
         pool.release(alive_indices_size(cap), usage, self.alive_indices);
         pool.release(
@@ -248,29 +265,9 @@ impl ParticleGpuBuffers {
         );
     }
 
-    /// `(read, write)` particle buffers for this frame's simulate pass, honoring
-    /// the ping-pong flag.
-    pub fn read_write(&self) -> (&Arc<acacia_gpu::api::Buffer>, &Arc<acacia_gpu::api::Buffer>) {
-        if self.read_is_b {
-            (&self.buffer_b, &self.buffer_a)
-        } else {
-            (&self.buffer_a, &self.buffer_b)
-        }
-    }
-
-    /// Flip the ping-pong: the buffer written this frame becomes next frame's
-    /// read source.
-    pub fn swap(&mut self) {
-        self.read_is_b = !self.read_is_b;
-    }
-
     /// Total GPU bytes this emitter's buffers occupy (for budget accounting).
     pub fn byte_size(&self) -> u64 {
-        let cap = self.capacity;
-        particle_buffer_size(cap) * 2
-            + dead_indices_size(cap)
-            + alive_indices_size(cap)
-            + INDIRECT_ARGS_SIZE
+        super::budget::emitter_byte_size(self.capacity)
     }
 }
 

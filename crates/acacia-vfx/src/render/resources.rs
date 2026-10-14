@@ -2,7 +2,7 @@
 // Cached GPU resources
 // ---------------------------------------------------------------------------
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
 enum VfxEmitterView {
     #[cfg(feature = "particles3d")]
     ThreeD,
@@ -10,7 +10,7 @@ enum VfxEmitterView {
     TwoD,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
 struct EmitterKey {
     entity: Entity,
     view: VfxEmitterView,
@@ -184,6 +184,10 @@ pub struct VfxRenderResources {
     texture_bind_groups: HashMap<AssetId, acacia_gpu::api::BindGroup>,
     /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
     emitter_instances: HashMap<EmitterKey, EmitterInstances>,
+    /// The keys drawn this frame, in draw order (see [`emitter_draw_order`]).
+    /// The draw loops walk this list rather than the map, whose iteration
+    /// order is arbitrary.
+    draw_order: Vec<EmitterKey>,
     /// Color format the pipeline was built against.
     color_format: acacia_gpu::api::TextureFormat,
     /// Depth format the pipeline was built against.
@@ -265,6 +269,7 @@ impl VfxRenderResources {
             default_texture_bind_group,
             texture_bind_groups: HashMap::new(),
             emitter_instances: HashMap::new(),
+            draw_order: Vec::new(),
             color_format,
             depth_format,
             sample_count,
@@ -306,6 +311,11 @@ impl VfxRenderResources {
     /// build's layout + sampler.
     fn has_texture_bind_group(&self, texture: AssetId) -> bool {
         self.texture_bind_groups.contains_key(&texture)
+    }
+
+    /// Drop the cached bind group over an evicted particle texture.
+    fn remove_texture_bind_group(&mut self, texture: AssetId) {
+        self.texture_bind_groups.remove(&texture);
     }
 
     /// Build and cache the `@group(1)` bind group over an uploaded particle
@@ -472,6 +482,7 @@ impl VfxRenderResources {
         live: &HashSet<EmitterKey>,
         existing: &HashSet<EmitterKey>,
     ) {
+        self.draw_order.retain(|key| live.contains(key));
         // Drop buffers for emitters that no longer exist (despawned / removed).
         self.emitter_instances
             .retain(|key, _| keep_cache_entry(*key, existing));
@@ -481,6 +492,29 @@ impl VfxRenderResources {
             entry.count = reconciled_draw_count(*key, entry.count, live);
         }
     }
+}
+
+impl VfxRenderResources {
+    /// This frame's drawn emitters with their cached buffers, in draw order.
+    fn ordered_instances(&self) -> impl Iterator<Item = (EmitterKey, &EmitterInstances)> {
+        self.draw_order
+            .iter()
+            .filter_map(|key| self.emitter_instances.get(key).map(|entry| (*key, entry)))
+    }
+}
+
+/// Order this frame's draws. Emitters that sort nothing (`SortMode::None`,
+/// `depth == None`) draw first, in a stable key order; emitters that sort
+/// (`PerEmitter`, `PerParticle`) follow back to front by their squared
+/// distance to the camera, ties broken by key. Pure, so the order the draw
+/// loops replay is unit-testable without a device.
+fn emitter_draw_order(entries: &mut [(EmitterKey, Option<f32>)]) {
+    entries.sort_by(|(a_key, a_depth), (b_key, b_depth)| match (a_depth, b_depth) {
+        (None, None) => a_key.cmp(b_key),
+        (None, Some(_)) => std::cmp::Ordering::Less,
+        (Some(_), None) => std::cmp::Ordering::Greater,
+        (Some(a), Some(b)) => b.total_cmp(a).then_with(|| a_key.cmp(b_key)),
+    });
 }
 
 /// Whether a cached emitter entry should be retained: keep it iff its emitter
@@ -518,101 +552,4 @@ fn select_texture_bind_group<'a, T>(
     authored
         .and_then(|texture| built.get(&texture))
         .unwrap_or(default)
-}
-
-struct VfxInstanceUpload {
-    key: EmitterKey,
-    max_particles: u32,
-    instances: Vec<ParticleInstance3D>,
-    /// Texture asset id authored by this emitter's effect, carried through to
-    /// the cached [`EmitterInstances`] so the draw loop can bind it.
-    texture: Option<AssetId>,
-    /// What this emitter draws, decided from its effect's render mode.
-    draw: EmitterDraw,
-    /// This frame's ribbon vertices for an [`EmitterDraw::Trail`] emitter.
-    /// Empty for every other draw — a mesh's vertices come from the asset, not
-    /// from per-frame particle state, so they are uploaded straight from the
-    /// resolved [`Mesh`](acacia_mesh::Mesh) instead of being staged here.
-    vertices: Vec<VfxGeometryVertex>,
-    /// Index list matching [`Self::vertices`].
-    indices: Vec<u32>,
-}
-
-impl Default for VfxInstanceUpload {
-    fn default() -> Self {
-        #[cfg(feature = "particles3d")]
-        let key = EmitterKey::three_d(Entity::new(0, 0));
-        #[cfg(all(not(feature = "particles3d"), feature = "particles2d"))]
-        let key = EmitterKey::two_d(Entity::new(0, 0));
-        #[cfg(not(any(feature = "particles3d", feature = "particles2d")))]
-        let key: EmitterKey =
-            unreachable!("VfxInstanceUpload::default needs a particle-view feature");
-        Self {
-            key,
-            max_particles: 0,
-            instances: Vec::new(),
-            texture: None,
-            draw: EmitterDraw::Billboard,
-            vertices: Vec::new(),
-            indices: Vec::new(),
-        }
-    }
-}
-
-impl VfxInstanceUpload {
-    fn reset(&mut self) {
-        self.max_particles = 0;
-        self.texture = None;
-        self.draw = EmitterDraw::Billboard;
-        self.instances.clear();
-        self.vertices.clear();
-        self.indices.clear();
-    }
-}
-
-#[derive(Default)]
-struct VfxInstancePrepScratch {
-    uploads: Vec<VfxInstanceUpload>,
-    upload_count: usize,
-    existing: HashSet<EmitterKey>,
-    live: HashSet<EmitterKey>,
-    /// Effects already warned about for authoring `Mesh` without a mesh.
-    ///
-    /// Deliberately **not** cleared per frame: the warning names an authoring
-    /// hole that will not fix itself, so it is emitted once per effect rather
-    /// than once per effect per frame.
-    warned_meshless: HashSet<AssetId>,
-}
-
-impl Resource for VfxInstancePrepScratch {}
-
-impl VfxInstancePrepScratch {
-    fn begin_frame(&mut self) {
-        self.upload_count = 0;
-        self.existing.clear();
-        self.live.clear();
-        for upload in &mut self.uploads {
-            upload.reset();
-        }
-    }
-
-    fn next_upload(&mut self, key: EmitterKey) -> &mut VfxInstanceUpload {
-        let index = self.upload_count;
-        self.upload_count += 1;
-        if index == self.uploads.len() {
-            self.uploads.push(VfxInstanceUpload::default());
-        }
-        let upload = &mut self.uploads[index];
-        upload.key = key;
-        upload.reset();
-        upload
-    }
-
-    fn active_uploads(&self) -> &[VfxInstanceUpload] {
-        &self.uploads[..self.upload_count]
-    }
-
-    fn active_uploads_empty(&self) -> bool {
-        self.upload_count == 0
-    }
 }

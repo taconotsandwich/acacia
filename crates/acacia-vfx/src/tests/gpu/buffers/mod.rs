@@ -112,10 +112,10 @@ fn buffer_set_byte_size_matches_components() {
     };
     let mut pool = BufferPool::default();
     let buffers = ParticleGpuBuffers::acquire(&gpu, &mut pool, 100).unwrap();
-    // 2 particle buffers + dead_indices + alive_indices + indirect_args
+    // One particle buffer + dead_indices + alive_indices + indirect_args
     // (the alive count lives in indirect_args.instance_count, no separate
     // buffer).
-    let expected = particle_buffer_size(100) * 2
+    let expected = particle_buffer_size(100)
         + dead_indices_size(100)
         + alive_indices_size(100)
         + INDIRECT_ARGS_SIZE;
@@ -123,22 +123,6 @@ fn buffer_set_byte_size_matches_components() {
     // Releasing returns every buffer to the warm pool.
     buffers.release(&mut pool);
     assert_eq!(pool.warm_bytes(), expected);
-}
-
-#[test]
-fn ping_pong_swaps_read_write() {
-    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
-        return;
-    };
-    let mut pool = BufferPool::default();
-    let mut buffers = ParticleGpuBuffers::acquire(&gpu, &mut pool, 8).unwrap();
-    let (r0, w0) = buffers.read_write();
-    let (r0p, w0p) = (Arc::as_ptr(r0), Arc::as_ptr(w0));
-    buffers.swap();
-    let (r1, w1) = buffers.read_write();
-    // After a swap, read/write are exchanged.
-    assert!(std::ptr::eq(Arc::as_ptr(r1), w0p));
-    assert!(std::ptr::eq(Arc::as_ptr(w1), r0p));
 }
 
 #[test]

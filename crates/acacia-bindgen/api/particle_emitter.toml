@@ -1,3 +1,5 @@
+ffi_group = "Particles"
+
 [[types]]
 name = "ParticleEmitter"
 kind = "struct"
@@ -29,7 +31,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const ParticleEmitter" },
 ]
-doc = "Write the ParticleSystem3D component on an entity."
+doc = "Update the authored fields of an entity's ParticleSystem3D; never inserts the component."
 
 [[functions]]
 name = "acacia_particle_emitter_play"
@@ -124,7 +126,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const ParticleEmitter" },
 ]
-doc = "Write the ParticleSystem2D component on an entity."
+doc = "Update the authored fields of an entity's ParticleSystem2D; never inserts the component."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_play"

@@ -71,9 +71,9 @@ type Entry = (&'static str, Claim);
 /// same five).
 const EMITTER_CLAIMS: &[Entry] = &[
     ("auto_play", Claim::Consumed("from_authored derives the initial EmitterState, the one construction chokepoint the serde shadow routes through")),
-    ("backend", Claim::Consumed("simulate::core skips GPU emitters, render::prepare skips non-CPU emitters, render_gpu::compute admits the GPU ones")),
+    ("backend", Claim::Consumed("emitter::components::effective_backend routes it at runtime without rewriting it: simulate::core skips GPU emitters, render::prepare skips non-CPU emitters, render_gpu::compute admits the GPU ones")),
     ("effect", Claim::Consumed("render::view::resolve_effect_ref and the simulate systems resolve the asset every frame")),
-    ("max_particles", Claim::Consumed("simulate::core sizes the particle buffer and caps spawns with it; render_gpu::compute requests GPU capacity from it")),
+    ("max_particles", Claim::Consumed("emitter::components::effective_capacity overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),
     ("seed", Claim::Consumed("simulate::core seeds the per-step Rng; the GPU spawn step carries it into SimParams")),
 ];
 
@@ -85,15 +85,15 @@ const EFFECT_CLAIMS: &[Entry] = &[
     ("events", Claim::Consumed("simulate::core fills the emitter's death and collision event queues")),
     ("lifetime_range", Claim::Consumed("spawn sampling on the CPU, gpu::SimParams::from_effect on the GPU")),
     ("lod", Claim::Consumed("lod::lod_spawn_scale scales the spawn rate in simulate::core and in the GPU spawn step")),
-    ("max_particles", Claim::Partial("max_particles raises the GPU buffer request in render_gpu::compute and caps a child in emitter::sub_emitters; a top-level CPU emitter is capped by the component field of the same name, never by the asset's")),
+    ("max_particles", Claim::Consumed("emitter::components::effective_capacity caps every emitter whose own cap is 0 on both backends, and emitter::sub_emitters caps a child with it")),
     ("modifiers", Claim::Partial("modifiers drive simulate::core and gpu::SimParams/OverLifetimeLuts; TextureSheetAnimation has no GPU sim block (gpu::variant::modifier_define) and the GPU billboard samples the whole texture, so sheet animation is CPU-only")),
-    ("render_mode", Claim::Partial("render_mode picks the draw in render::view::emitter_draw_for_mode and sends Trail and Mesh back to the CPU backend; the StretchedBillboard stretch is collected from CPU emitters only (render::view::max_active_stretch_3d), so a GPU-backed StretchedBillboard emitter draws unstretched")),
+    ("render_mode", Claim::Partial("render_mode picks the draw in render::view::emitter_draw_for_mode, and render_gpu::routing sends Trail, Mesh and StretchedBillboard to the CPU backend; the stretch is one view-wide value (render::view::max_active_stretch_3d), so once any emitter is StretchedBillboard every billboard in that view stretches")),
     ("shape", Claim::Consumed("spawn position sampling on the CPU, gpu::SimParams::from_effect plus shape::resolve_mesh_sample_data on the GPU")),
     ("soft_distance", Claim::Gap("soft_distance has no reader at all: the depth fade needs the scene depth texture bound to the particle pass, which render.rs records as an open TODO")),
-    ("sorting", Claim::Partial("sorting reorders instances back-to-front in render::prepare for PerParticle only; PerEmitter draws in insertion order exactly like None, which render::prepare records as a follow-up")),
+    ("sorting", Claim::Consumed("render::prepare sorts PerParticle instances back-to-front, render::resources::emitter_draw_order draws PerEmitter and PerParticle emitters back-to-front against each other, and render_gpu::routing hands PerParticle to the CPU backend")),
     ("spawn_rate", Claim::Consumed("spawn::rate_spawn_count, from both the CPU simulate step and the GPU spawn step")),
     ("speed_range", Claim::Consumed("spawn sampling on the CPU, gpu::SimParams::from_effect on the GPU")),
-    ("sub_emitters", Claim::Consumed("emitter::sub_emitters releases the children; render_gpu::compute hands an effect that authors any to the CPU backend")),
+    ("sub_emitters", Claim::Consumed("emitter::sub_emitters releases the children; render_gpu::routing hands an effect that authors any to the CPU backend")),
     ("texture", Claim::Consumed("render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency")),
 ];
 
@@ -163,7 +163,7 @@ const COLLISION_CLAIMS: &[Entry] = &[
     ("dampen", Claim::Consumed("simulate::collision::apply_collision_response removes that share of the speed at a contact")),
     ("layers", Claim::Consumed("the swept raycast in simulate::core masks colliders with it")),
     ("lifetime_loss", Claim::Consumed("simulate::collision::apply_collision_response ages the particle by that share of its lifetime per contact")),
-    ("response", Claim::Consumed("simulate::core applies the contact response only when set, and render_gpu::compute reads it to hand the emitter to the CPU backend")),
+    ("response", Claim::Consumed("simulate::core applies the contact response only when set, and render_gpu::routing reads it to hand the emitter to the CPU backend")),
 ];
 
 const CULLING_CLAIMS: &[Entry] = &[(
@@ -178,11 +178,9 @@ const CULLING_CLAIMS: &[Entry] = &[(
 /// letting a new one in — has to be written down here.
 const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[
     ("LodConfig", "far", "partial"),
-    ("ParticleEffect", "max_particles", "partial"),
     ("ParticleEffect", "modifiers", "partial"),
     ("ParticleEffect", "render_mode", "partial"),
     ("ParticleEffect", "soft_distance", "gap"),
-    ("ParticleEffect", "sorting", "partial"),
 ];
 
 /// One authored surface: what it is called, the field names an author can set,

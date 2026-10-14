@@ -113,7 +113,19 @@ struct SimParams {
     start_rotation: f32,
     _pad_start_0: u32,
     _pad_start_1: u32,
+
+    // --- Emitter transform (read by the spawn kernel) ---
+    // Emitter world rotation as a unit quaternion (x, y, z, w), applied to the
+    // sampled spawn position and direction like the CPU spawn path's `rotate`.
+    // Offset 176; the struct ends at 192.
+    emitter_rotation: vec4<f32>,
 };
+
+// Rotate `v` by the unit quaternion `q` (x, y, z, w): v + 2w(q×v) + 2q×(q×v).
+fn quat_rotate(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
+    let t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
 
 // Baked over-lifetime curve/gradient lookup tables (spec §10 `sample_gradient` /
 // `sample_curve`). Uploaded in a DEDICATED UNIFORM buffer (bound by the sim pass

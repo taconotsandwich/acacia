@@ -263,12 +263,14 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // the per-particle hashed seed). MeshSurface samples the bound mesh-triangle
     // buffer; 2D-only shapes fall back to Point (origin + random unit-sphere dir).
     let sampled = sample_shape(seed);
-    let local_pos = sampled[0];
-    let dir = sampled[1];
+    // Rotate the local sample into the emitter's world frame (the CPU spawn
+    // path rotates both the position and the direction).
+    let local_pos = quat_rotate(params.emitter_rotation, sampled[0]);
+    let dir = quat_rotate(params.emitter_rotation, sampled[1]);
 
     var p: Particle;
-    // Local shape position translated into the emitter's world frame (the CPU
-    // spawn path adds the emitter world position to the local sample).
+    // Rotated shape position translated into the emitter's world frame (the
+    // CPU spawn path adds the emitter world position to the rotated sample).
     p.position = params.emitter_position + local_pos;
     p.age = 0.0;
     // Initial inherited velocity, folded in once at spawn (InheritMode::Initial).

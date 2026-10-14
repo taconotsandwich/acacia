@@ -81,6 +81,7 @@ pub enum ParticleBackend {
 }
 
 include!("emitter/components.rs");
+include!("emitter/simulation.rs");
 include!("emitter/sub_emitters.rs");
 include!("emitter/runtime.rs");
 #[cfg(test)]

@@ -4,8 +4,8 @@ use super::*;
 fn byte_size_grows_with_capacity() {
     // capacity 0 is just the fixed overhead (dead header + indirect args).
     assert_eq!(emitter_byte_size(0), 4 + INDIRECT_ARGS_SIZE);
-    // capacity 1 adds exactly the per-particle cost (136 bytes).
-    assert_eq!(emitter_byte_size(1) - emitter_byte_size(0), 136);
+    // capacity 1 adds exactly the per-particle cost (72 bytes).
+    assert_eq!(emitter_byte_size(1) - emitter_byte_size(0), 72);
 }
 
 #[test]
@@ -43,7 +43,8 @@ fn reclaim_then_admit_full_when_pool_frees_enough() {
     let want = emitter_byte_size(100);
     let state = BudgetState {
         budget_bytes: want,
-        used_bytes: 10, // 10 bytes occupied -> free is `want - 10` (short)
+        used_bytes: 0,
+        // 10 pooled bytes still count -> free is `want - 10` (short).
         reclaimable_bytes: 10,
     };
     assert_eq!(
@@ -91,12 +92,38 @@ fn staged_order_reclaim_beats_reduce() {
     let want = emitter_byte_size(100);
     let state = BudgetState {
         budget_bytes: want,
-        // Used = full budget (no free space) but ALL of it is reclaimable.
-        used_bytes: want,
+        // The whole budget sits in the warm pool: no free space, but ALL of it
+        // is reclaimable.
+        used_bytes: 0,
         reclaimable_bytes: want,
     };
     assert_eq!(
         decide_admission(state, 100),
         AdmissionDecision::ReclaimThenAdmit { max_particles: 100 }
     );
+}
+
+#[test]
+fn warm_pool_counts_against_the_budget() {
+    // Pooled buffers are still allocated: a pool that fills the budget leaves
+    // nothing free until it is reclaimed.
+    let state = BudgetState {
+        budget_bytes: 1000,
+        used_bytes: 400,
+        reclaimable_bytes: 600,
+    };
+    assert_eq!(state.free_bytes(), 0);
+    assert_eq!(state.free_after_reclaim(), 600);
+}
+
+#[test]
+fn live_buffers_are_never_reclaimable() {
+    // Reclaiming drops only the pool: live emitter bytes stay committed.
+    let state = BudgetState {
+        budget_bytes: 1000,
+        used_bytes: 900,
+        reclaimable_bytes: 50,
+    };
+    assert_eq!(state.free_bytes(), 50);
+    assert_eq!(state.free_after_reclaim(), 100);
 }

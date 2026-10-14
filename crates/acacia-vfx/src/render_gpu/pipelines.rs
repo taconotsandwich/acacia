@@ -148,16 +148,13 @@ impl VfxGpuPipelines {
     /// ## Single-buffered, in-place, persistent (W4/G1 + W1/W3)
     ///
     /// The spawn/sim/compact kernels each bind ONE `read_write` `particles` array
-    /// and update it in place (the ping-pong `_read` buffer is never bound), so
-    /// the live particle state and the `dead_indices` free list MUST persist
-    /// unchanged across frames: this frame's spawn reclaims the slots last frame's
-    /// compact pushed. Accordingly the buffers are **not** ping-ponged — there is
-    /// no swap here or in the caller. (The spec §10 describes an A<->B ping-pong,
-    /// but that assumes sim reads A and writes B via two bindings; these kernels
-    /// are in-place, so a true ping-pong would need an extra per-frame read->write
-    /// copy with no behavioral gain. The `ParticleGpuBuffers` A/B pair +
-    /// `swap()`/`read_write()` are retained, still unit-tested, for a future
-    /// ping-pong port, but this always operates on the same `write` buffer.)
+    /// and update it in place, so the live particle state and the
+    /// `dead_indices` free list MUST persist unchanged across frames: this
+    /// frame's spawn reclaims the slots last frame's compact pushed. (The spec
+    /// §10 describes an A<->B ping-pong, but that assumes sim reads A and
+    /// writes B via two bindings; these kernels are in-place, so a ping-pong
+    /// would need an extra per-frame copy with no behavioral gain, and
+    /// `ParticleGpuBuffers` holds one particle buffer.)
     ///
     /// The reset is dispatched as one thread BETWEEN sim and compact: it zeroes
     /// `indirect_args.instance_count` (the atomic alive counter) AND the
@@ -186,9 +183,8 @@ impl VfxGpuPipelines {
         spawn_count: u32,
         capacity: u32,
     ) -> Result<(), GpuError> {
-        // Always the same in-place particle buffer (no ping-pong; see above).
-        let (_read, write) = buffers.read_write();
-        let particle_buffer = write.clone();
+        // The one in-place particle buffer (no ping-pong; see above).
+        let particle_buffer = &buffers.particles;
 
         let spawn_groups = dispatch_size(spawn_count, WORKGROUP_SIZE);
         let sim_groups = dispatch_size(capacity, WORKGROUP_SIZE);
@@ -199,7 +195,7 @@ impl VfxGpuPipelines {
             layout: &self.spawn_layout,
             entries: &[
                 bind(0, params_buffer),
-                bind(1, &particle_buffer),
+                bind(1, particle_buffer),
                 bind(2, &buffers.dead_indices),
                 bind(3, mesh_triangles),
             ],
@@ -209,7 +205,7 @@ impl VfxGpuPipelines {
             layout: &self.sim_layout,
             entries: &[
                 bind(0, params_buffer),
-                bind(1, &particle_buffer),
+                bind(1, particle_buffer),
                 bind(2, luts_buffer),
             ],
         })?;
@@ -218,7 +214,7 @@ impl VfxGpuPipelines {
             layout: &self.compact_layout,
             entries: &[
                 bind(0, params_buffer),
-                bind(1, &particle_buffer),
+                bind(1, particle_buffer),
                 bind(2, &buffers.alive_indices),
                 bind(3, &buffers.dead_indices),
                 bind(4, &buffers.indirect_args),

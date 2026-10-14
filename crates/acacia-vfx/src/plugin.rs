@@ -167,13 +167,16 @@ impl Plugin for VfxRenderPlugin {
         // Record the same target in `VfxBillboardTarget` so the cached-pipeline
         // lazy-init builds a pipeline whose color format matches the pass.
         let billboard = VfxBillboardFeature::new();
-        app.add_resource(VfxBillboardTarget::new(billboard.target().to_string()));
+        let billboard_target = billboard.target().to_string();
+        app.add_resource(VfxBillboardTarget::new(billboard_target.clone()));
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
             pipeline.add_feature(Box::new(billboard));
             // GPU indirect particle pass, parallel to the CPU billboard pass
             // (compile-verified only; draws only `backend == Gpu` emitters).
             #[cfg(feature = "particles3d")]
-            pipeline.add_feature(Box::new(VfxGpuRenderFeature::new()));
+            pipeline.add_feature(Box::new(VfxGpuRenderFeature::with_target(
+                billboard_target.clone(),
+            )));
         } else {
             tracing::warn!(
                 "VfxRenderPlugin: RenderPipeline resource missing; vfx render feature not registered"

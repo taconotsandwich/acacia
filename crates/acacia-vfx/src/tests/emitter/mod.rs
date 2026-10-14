@@ -480,3 +480,5 @@ fn gpu_spawn_step_clamps_huge_dt() {
     assert_eq!(step.elapsed, crate::simulate::MAX_DELTA_SECS);
     assert_eq!(emitter.elapsed(), crate::simulate::MAX_DELTA_SECS);
 }
+
+mod capacity_routing;

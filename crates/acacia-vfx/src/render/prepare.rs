@@ -122,10 +122,15 @@ fn stage_geometry<V: ParticleVec>(
 /// visible the same frame instead of one frame late.
 ///
 /// Sorting:
-/// * [`crate::effect::SortMode::PerParticle`] → back-to-front by camera
-///   distance (correct alpha blending).
-/// * `PerEmitter` / `None` → no per-particle reorder (emitter-vs-emitter
-///   ordering is a follow-up; particle insertion order is used).
+/// * [`crate::effect::SortMode::PerParticle`] → particles back-to-front by
+///   camera distance (correct alpha blending), and the emitter sorts against
+///   other emitters like `PerEmitter`.
+/// * `PerEmitter` → the emitter draws back-to-front against the other sorted
+///   emitters by its own distance; its particles keep insertion order.
+/// * `None` → drawn before every sorted emitter, in a stable order.
+///
+/// Emitters on a render layer the particle camera's culling mask excludes
+/// draw nothing (see [`emitter_on_camera_layers`]).
 pub fn prepare_vfx_instances_system(world: &mut World) {
     if world.get_resource::<VfxRenderResources>().is_none() {
         return;
@@ -146,6 +151,10 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     let camera_pos_2d = active_camera_2d(world)
         .map(|(_, pos)| camera2d_world_position(pos))
         .unwrap_or(Vec3::ZERO);
+    #[cfg(feature = "particles3d")]
+    let camera_mask_3d = vfx_camera_mask_3d(world);
+    #[cfg(feature = "particles2d")]
+    let camera_mask_2d = vfx_camera_mask_2d(world);
     // The 2D view uniform pins right = +X and up = +Y, so the 2D view axis is
     // always +Z and ribbons widen inside the z = 0 sprite plane.
     #[cfg(feature = "particles2d")]
@@ -177,7 +186,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
                     continue;
                 };
-                if emitter.backend != ParticleBackend::Cpu {
+                if emitter.effective_backend() != ParticleBackend::Cpu {
                     continue;
                 }
                 let key = EmitterKey::three_d(entity);
@@ -190,12 +199,20 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         .existing
                         .insert(EmitterKey::three_d_sub(entity, index));
                 }
-                // Inactive emitters keep their cached buffers but draw nothing.
-                if emitter.state() == EmitterState::Stopped || !world.is_active_in_hierarchy(entity)
+                // Inactive or disabled emitters, and emitters on a layer the
+                // particle camera does not show, keep their cached buffers but
+                // draw nothing.
+                if emitter.state() == EmitterState::Stopped
+                    || !world.is_active_in_hierarchy(entity)
+                    || !world.is_component_enabled::<ParticleSystem3D>(entity)
+                    || !emitter_on_camera_layers(world, entity, camera_mask_3d)
                 {
                     continue;
                 }
 
+                let emitter_pos = world
+                    .get_component::<GlobalTransform3D>(entity)
+                    .map_or(Vec3::ZERO, |transform| transform.position);
                 if emitter.particle_count() > 0 {
                     let effect = resolve_effect(world, &emitter);
                     let grid = sheet_grid(&effect);
@@ -211,17 +228,19 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
                             sort_back_to_front(&mut upload.instances, camera_pos_3d);
                         }
+                        upload.depth = emitter_sort_depth(effect.sorting, emitter_pos, camera_pos_3d);
                         stage_geometry(upload, draw, emitter.particles(), camera_facing_3d);
                         // The authored texture the draw loop binds for this emitter
                         // (uploaded separately by the texture prep system).
                         upload.texture = effect_texture(&effect);
 
-                        // Buffer capacity tracks the emitter's max_particles (its buffer
-                        // capacity), so a single allocation serves the emitter's lifetime.
+                        // Buffer capacity tracks the emitter's effective cap (its
+                        // particle buffer capacity), so a single allocation serves
+                        // the emitter's lifetime.
                         upload.max_particles = emitter
                             .particles()
                             .capacity()
-                            .max(emitter.max_particles)
+                            .max(emitter.effective_capacity(&effect))
                             .max(upload.instances.len() as u32);
                     }
                     scratch.live.insert(key);
@@ -248,6 +267,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         if matches!(child.sorting, crate::effect::SortMode::PerParticle) {
                             sort_back_to_front(&mut upload.instances, camera_pos_3d);
                         }
+                        upload.depth = emitter_sort_depth(child.sorting, emitter_pos, camera_pos_3d);
                         stage_geometry(upload, draw, sub.particles(), camera_facing_3d);
                         upload.texture = effect_texture(&child);
                         upload.max_particles = sub
@@ -272,7 +292,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
                     continue;
                 };
-                if emitter.backend != ParticleBackend::Cpu {
+                if emitter.effective_backend() != ParticleBackend::Cpu {
                     continue;
                 }
                 let key = EmitterKey::two_d(entity);
@@ -282,12 +302,20 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         .existing
                         .insert(EmitterKey::two_d_sub(entity, index));
                 }
-                // Inactive emitters keep their cached buffers but draw nothing.
-                if emitter.state() == EmitterState::Stopped || !world.is_active_in_hierarchy(entity)
+                // Inactive or disabled emitters, and emitters on a layer the
+                // particle camera does not show, keep their cached buffers but
+                // draw nothing.
+                if emitter.state() == EmitterState::Stopped
+                    || !world.is_active_in_hierarchy(entity)
+                    || !world.is_component_enabled::<ParticleSystem2D>(entity)
+                    || !emitter_on_camera_layers(world, entity, camera_mask_2d)
                 {
                     continue;
                 }
 
+                let emitter_pos = world
+                    .get_component::<acacia_ecs::GlobalTransform2D>(entity)
+                    .map_or(Vec3::ZERO, |transform| camera2d_world_position(transform.position));
                 if emitter.particle_count() > 0 {
                     let effect = resolve_effect_2d(world, &emitter);
                     let grid = sheet_grid(&effect);
@@ -303,13 +331,14 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
                             sort_back_to_front(&mut upload.instances, camera_pos_2d);
                         }
+                        upload.depth = emitter_sort_depth(effect.sorting, emitter_pos, camera_pos_2d);
                         stage_geometry(upload, draw, emitter.particles(), camera_facing_2d);
                         upload.texture = effect_texture(&effect);
 
                         upload.max_particles = emitter
                             .particles()
                             .capacity()
-                            .max(emitter.max_particles)
+                            .max(emitter.effective_capacity(&effect))
                             .max(upload.instances.len() as u32);
                     }
                     scratch.live.insert(key);
@@ -334,6 +363,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                         if matches!(child.sorting, crate::effect::SortMode::PerParticle) {
                             sort_back_to_front(&mut upload.instances, camera_pos_2d);
                         }
+                        upload.depth = emitter_sort_depth(child.sorting, emitter_pos, camera_pos_2d);
                         stage_geometry(upload, draw, sub.particles(), camera_facing_2d);
                         upload.texture = effect_texture(&child);
                         upload.max_particles = sub
@@ -415,6 +445,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     // Zero draw counts for stopped/drained emitters and drop entries for
     // emitters that no longer exist, so the draw loop only ever issues draws
     // for buffers uploaded this frame.
+    resources.draw_order = scratch.draw_order();
     resources.reconcile_draw_counts(&scratch.live, &scratch.existing);
     world.insert_resource(resources);
     world.insert_resource(scratch);

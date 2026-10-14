@@ -26,7 +26,7 @@ pub struct GpuParticleState {
     emitters: HashMap<Entity, ParticleGpuBuffers>,
     /// Warm/cool buffer pool shared across emitters.
     pool: BufferPool,
-    /// Hard cap on total GPU bytes across all GPU emitters.
+    /// Hard cap on total GPU bytes across all GPU emitters and the warm pool.
     budget_bytes: u64,
     /// Bytes currently committed to live emitter buffers (excludes the pool).
     used_bytes: u64,
@@ -99,9 +99,9 @@ impl GpuParticleState {
         }
     }
 
-    /// Free a GPU emitter's buffers back to the pool (e.g. on a GPU->CPU flip or
-    /// despawn). Returns `true` if the emitter had buffers. COMPILE-VERIFIED
-    /// ONLY for the pool side effects.
+    /// Free a GPU emitter's buffers back to the pool (when it stops, leaves the
+    /// GPU backend, or despawns). Returns `true` if the emitter had buffers.
+    /// COMPILE-VERIFIED ONLY for the pool side effects.
     pub fn release_emitter(&mut self, entity: Entity) -> bool {
         if let Some(buffers) = self.emitters.remove(&entity) {
             self.used_bytes = self.used_bytes.saturating_sub(buffers.byte_size());
@@ -131,7 +131,8 @@ impl GpuParticleState {
     /// - `Some(granted_max)` when the emitter was admitted (possibly with a
     ///   reduced capacity), with buffers now allocated and the `dead_indices`
     ///   free list seeded full (so frame 1 spawn has slots — W3).
-    /// - `None` when the emitter must fall back to CPU (no buffers allocated).
+    /// - `None` when nothing fits even after reclaiming the pool (no buffers
+    ///   allocated); the caller routes the emitter to the CPU.
     ///
     /// COMPILE-VERIFIED ONLY (allocates GPU buffers).
     pub fn admit_emitter(
@@ -174,6 +175,15 @@ impl GpuParticleState {
     /// GPU-written `indirect_args` + compacted `alive_indices`.
     pub fn iter_emitters(&self) -> impl Iterator<Item = (Entity, &ParticleGpuBuffers)> {
         self.emitters.iter().map(|(&e, b)| (e, b))
+    }
+
+    /// Every GPU emitter's `(entity, buffers)` ordered by entity, so the draw
+    /// loop issues emitters in the same order every frame (hash-map order
+    /// would reshuffle overlapping alpha-blended emitters between runs).
+    pub(crate) fn iter_emitters_sorted(&self) -> Vec<(Entity, &ParticleGpuBuffers)> {
+        let mut emitters: Vec<_> = self.iter_emitters().collect();
+        emitters.sort_unstable_by_key(|(entity, _)| *entity);
+        emitters
     }
 
     /// The shared 1-element dummy mesh-triangle buffer, creating it on first use.

@@ -20,6 +20,29 @@ fn setup_world() -> World {
     world
 }
 
+/// Create an entity carrying a default 3D emitter: the setter updates an
+/// existing component and never inserts one.
+#[cfg(feature = "acacia-particles3d")]
+fn create_emitter_3d() -> FfiEntity {
+    let entity = acacia_entity_create();
+    acacia_scripting_core::ffi::access::write_world(|world| {
+        world.add_component(acacia_core::Entity::from(entity), ParticleSystem3D::default());
+    })
+    .expect("world pointer set");
+    entity
+}
+
+/// The 2D analogue of [`create_emitter_3d`].
+#[cfg(feature = "acacia-particles2d")]
+fn create_emitter_2d() -> FfiEntity {
+    let entity = acacia_entity_create();
+    acacia_scripting_core::ffi::access::write_world(|world| {
+        world.add_component(acacia_core::Entity::from(entity), ParticleSystem2D::default());
+    })
+    .expect("world pointer set");
+    entity
+}
+
 fn empty_ffi() -> FfiParticleEmitter {
     FfiParticleEmitter {
         effect: [0u8; 16],
@@ -36,7 +59,7 @@ fn round_trip_authored_fields() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = acacia_entity_create();
+    let entity = create_emitter_3d();
     let uuid = uuid::Uuid::new_v4();
     let emitter = FfiParticleEmitter {
         effect: *uuid.as_bytes(),
@@ -69,7 +92,7 @@ fn round_trip_2d_authored_fields_and_state() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = acacia_entity_create();
+    let entity = create_emitter_2d();
     let uuid = uuid::Uuid::new_v4();
     let emitter = FfiParticleEmitter {
         effect: *uuid.as_bytes(),
@@ -143,7 +166,7 @@ fn state_machine_play_pause_stop_restart() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = acacia_entity_create();
+    let entity = create_emitter_3d();
     let mut emitter = empty_ffi();
     emitter.max_particles = 16;
     emitter.auto_play = 1; // start playing so the state machine has somewhere to go.
@@ -191,7 +214,7 @@ fn emit_queues_and_clear_resets() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = acacia_entity_create();
+    let entity = create_emitter_3d();
     let mut emitter = empty_ffi();
     emitter.max_particles = 8;
     emitter.auto_play = 1; // playing so emit() queues (it's a no-op while Stopped).
@@ -231,7 +254,7 @@ fn set_preserves_runtime_state() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = acacia_entity_create();
+    let entity = create_emitter_3d();
     let mut emitter = empty_ffi();
     emitter.auto_play = 1; // playing so the emit() below queues.
     assert_eq!(
@@ -379,4 +402,93 @@ fn from_ffi_auto_play_false_starts_not_playing() {
     assert!(!emitter.auto_play);
     assert!(!emitter.is_playing());
     assert_eq!(emitter.state(), acacia_vfx::EmitterState::Stopped);
+}
+
+#[test]
+#[cfg(feature = "acacia-particles3d")]
+fn set_never_inserts_a_missing_emitter() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    let mut emitter = empty_ffi();
+    emitter.max_particles = 8;
+    let status =
+        unsafe { acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter) };
+    assert_eq!(status, StatusCode::ComponentNotFound);
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        assert!(world.get_component::<ParticleSystem3D>(e).is_none());
+    });
+
+    clear_world_ptr();
+}
+
+#[test]
+#[cfg(feature = "acacia-particles2d")]
+fn set_2d_never_inserts_a_missing_emitter() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    let emitter = empty_ffi();
+    let status =
+        unsafe { acacia_particle_emitter_2d_set(entity, &emitter as *const FfiParticleEmitter) };
+    assert_eq!(status, StatusCode::ComponentNotFound);
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        assert!(world.get_component::<ParticleSystem2D>(e).is_none());
+    });
+
+    clear_world_ptr();
+}
+
+/// Inside a deferred script scope, particle writes are in-place mutations of an
+/// existing component (no structural change), so they apply immediately; a
+/// missing emitter is still reported, and nothing is inserted when the scope
+/// is flushed.
+#[test]
+#[cfg(feature = "acacia-particles3d")]
+fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
+    use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
+
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let emitter_entity = create_emitter_3d();
+    let bare = acacia_entity_create();
+    let mut data = empty_ffi();
+    data.seed = 99;
+    data.max_particles = 32;
+    data.auto_play = 1;
+
+    enter_deferred();
+    assert_eq!(
+        unsafe { acacia_particle_emitter_set(emitter_entity, &data as *const FfiParticleEmitter) },
+        StatusCode::Ok
+    );
+    assert_eq!(acacia_particle_emitter_emit(emitter_entity, 3), StatusCode::Ok);
+    assert_eq!(
+        unsafe { acacia_particle_emitter_set(bare, &data as *const FfiParticleEmitter) },
+        StatusCode::ComponentNotFound
+    );
+    // Applied immediately, while the scope is still open.
+    with_world(|world| {
+        let emitter = world
+            .get_component::<ParticleSystem3D>(acacia_core::Entity::from(emitter_entity))
+            .expect("emitter");
+        assert_eq!(emitter.seed, 99);
+        assert_eq!(emitter.max_particles, 32);
+    });
+    exit_deferred();
+    crate::domain_commands::flush_domain_commands(&mut world);
+    assert_eq!(
+        acacia_scripting_core::script_commands::flush_core_commands(&mut world),
+        StatusCode::Ok
+    );
+    assert!(world
+        .get_component::<ParticleSystem3D>(acacia_core::Entity::from(bare))
+        .is_none());
+
+    clear_world_ptr();
 }

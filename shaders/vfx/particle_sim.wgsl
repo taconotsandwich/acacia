@@ -120,8 +120,10 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // matching the CPU path).
     p.position = p.position + p.velocity * dt;
 
-    // Mark expired particles dead. The compact pass reclaims their slots.
-    if (p.lifetime > 0.0 && p.age >= p.lifetime) {
+    // Mark expired particles dead. The compact pass reclaims their slots. Same
+    // rule as the CPU `kill_expired`: `age >= lifetime`, so a zero lifetime
+    // dies on its first step instead of living forever.
+    if (p.age >= p.lifetime) {
         p.flags = p.flags & ~PARTICLE_ALIVE;
     }
 

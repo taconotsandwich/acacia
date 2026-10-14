@@ -330,17 +330,3 @@ fn billboard_target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, a
         settings.sample_count(),
     )
 }
-
-// ---------------------------------------------------------------------------
-// GPU indirect render feature
-// ---------------------------------------------------------------------------
-
-/// Selected color/depth formats for the GPU particle pass (matches the CPU
-/// billboard targets so the two backends composite into the same HDR chain).
-fn target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, acacia_gpu::api::TextureFormat) {
-    let settings = world
-        .get_resource::<RenderTargetSettings>()
-        .map(|settings| *settings)
-        .unwrap_or_default();
-    (settings.hdr_format, settings.depth_format)
-}

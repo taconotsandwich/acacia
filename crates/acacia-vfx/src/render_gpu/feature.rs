@@ -18,8 +18,20 @@
 /// authoring on this backend is a documented follow-up: the GPU spawn kernel
 /// initializes `color = vec4(1, 1, 1, 1)`, so an untextured GPU emitter still
 /// renders as solid-white billboards.
-#[derive(Default)]
-pub struct VfxGpuRenderFeature;
+pub struct VfxGpuRenderFeature {
+    /// Graph resource the pass writes its color attachment into: the same
+    /// target the CPU billboard pass writes, so both backends composite into
+    /// one image with one color format.
+    target: std::borrow::Cow<'static, str>,
+}
+
+impl Default for VfxGpuRenderFeature {
+    fn default() -> Self {
+        Self {
+            target: VFX_COLOR_TARGET.into(),
+        }
+    }
+}
 
 /// The authored particle texture a GPU emitter's draw binds at `@group(2)`.
 ///
@@ -34,9 +46,24 @@ fn gpu_emitter_texture(world: &World, entity: Entity) -> Option<AssetId> {
 }
 
 impl VfxGpuRenderFeature {
-    /// Construct the feature.
+    /// Construct the feature writing the default swapchain graph output.
     pub fn new() -> Self {
-        Self
+        Self::default()
+    }
+
+    /// Construct the feature writing a specific graph color target. Use the
+    /// same target as the CPU [`VfxBillboardFeature`](crate::render::VfxBillboardFeature)
+    /// and its [`VfxBillboardTarget`] so the GPU pipeline's color format matches
+    /// the attachment.
+    pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        Self {
+            target: target.into(),
+        }
+    }
+
+    /// The graph color target this feature writes.
+    pub fn target(&self) -> &str {
+        &self.target
     }
 }
 
@@ -58,20 +85,26 @@ impl RenderFeature for VfxGpuRenderFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(VFX_COLOR_TARGET.to_string())]
+        vec![PipelineSlot::Color(self.target.to_string())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        // Color format follows the configured billboard target so the pass
-        // attachment matches the cached GPU pipeline (both via
-        // `billboard_target_formats`/`billboard_color_format`); depth tracks
-        // settings. Identical selection to the CPU billboard feature.
-        let (color_format, depth_format) = target_formats(world);
+        // Color format follows this pass's target exactly like the CPU
+        // billboard feature, and the cached GPU pipeline is built for the
+        // configured `VfxBillboardTarget` (`billboard_target_formats`), which
+        // the plugin keeps equal to this target. Depth tracks settings.
+        let color_format = billboard_color_format(world, &self.target);
+        let depth_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .depth_format;
+        let target = self.target.clone();
 
         graph.add_pass("vfx_gpu_particles", move |b| {
             // Composite over whatever earlier features wrote (LoadOp::Load); create
             // the targets if no earlier pass did, matching the CPU billboard pass.
-            b.write_color(VFX_COLOR_TARGET, color_format);
+            b.write_color(&target, color_format);
             if b.has_resource(VFX_DEPTH_TARGET) {
                 b.read_depth(VFX_DEPTH_TARGET);
             } else {
@@ -105,19 +138,25 @@ impl RenderFeature for VfxGpuRenderFeature {
                 // device comes from RenderResources). The bind groups must
                 // outlive the draw calls that reference them, so they are kept in
                 // this Vec for the whole pass. The particle buffer bound is the
-                // IN-PLACE write buffer (`read_write().1`) — the exact buffer
-                // sim/compact wrote this frame (no ping-pong; see
-                // `record_emitter_frame`), NOT a stale ping buffer.
+                // one in-place buffer sim/compact wrote this frame.
                 let mut draws: Vec<(
                     acacia_gpu::api::BindGroup,
                     &acacia_gpu::api::BindGroup,
                     &acacia_gpu::api::Buffer,
                 )> = Vec::new();
-                for (entity, buffers) in state.iter_emitters() {
-                    if !world.is_active_in_hierarchy(entity) {
+                let camera_mask = crate::render::vfx_camera_mask_3d(world);
+                for (entity, buffers) in state.iter_emitters_sorted() {
+                    // A disabled or inactive emitter keeps its buffers, frozen,
+                    // but draws nothing, and neither does one on a layer the
+                    // particle camera does not show (the CPU prep skips both
+                    // the same way).
+                    if !world.is_active_in_hierarchy(entity)
+                        || !world.is_component_enabled::<ParticleSystem3D>(entity)
+                        || !crate::render::emitter_on_camera_layers(world, entity, camera_mask)
+                    {
                         continue;
                     }
-                    let particle_buffer = buffers.read_write().1;
+                    let particle_buffer = &buffers.particles;
                     let bind_group = match res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                         label: Some("acacia.particles.gpu.billboard_storage_bg"),
                         layout: &billboard.storage_layout,

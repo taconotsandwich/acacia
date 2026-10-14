@@ -156,3 +156,26 @@ proptest! {
         prop_assert!((curve.sample(2.0) - hi).abs() < 1e-3);
     }
 }
+
+#[test]
+fn deserialize_sorts_out_of_order_keys() {
+    // A hand-edited document may list keys in any order; sampling must match
+    // the sorted curve rather than interpolate across a backwards span.
+    let json = r#"{"keys":[{"t":1.0,"value":4.0},{"t":0.0,"value":0.0},{"t":0.5,"value":1.0}]}"#;
+    let curve: Curve<f32> = serde_json::from_str(json).expect("deserialize");
+    let times: Vec<f32> = curve.keys().iter().map(|key| key.t).collect();
+    assert_eq!(times, vec![0.0, 0.5, 1.0]);
+    assert_eq!(curve.sample(0.25), 0.5);
+
+    let gradient: Gradient<f32> = serde_json::from_str(json).expect("deserialize");
+    let times: Vec<f32> = gradient.keys().iter().map(|key| key.t).collect();
+    assert_eq!(times, vec![0.0, 0.5, 1.0]);
+}
+
+#[test]
+fn deserialize_rejects_non_finite_key_times() {
+    // 1e40 overflows f32 to infinity: not a point on a normalized lifetime.
+    let json = r#"{"keys":[{"t":0.0,"value":0.0},{"t":1e40,"value":1.0}]}"#;
+    assert!(serde_json::from_str::<Curve<f32>>(json).is_err());
+    assert!(serde_json::from_str::<Gradient<f32>>(json).is_err());
+}

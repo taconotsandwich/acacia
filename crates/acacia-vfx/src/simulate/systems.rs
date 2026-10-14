@@ -263,6 +263,14 @@ pub fn particle_simulate_2d(
         ppu.as_deref(),
     );
     for (emitter, transform) in emitters.iter_mut() {
+        // The 2D GPU backend does not exist yet: run the emitter on the CPU and
+        // say so once, rather than leave it simulating nothing.
+        if emitter.backend == ParticleBackend::Gpu && emitter.route_to_cpu() {
+            tracing::warn!(
+                effect = ?emitter.effect.id(),
+                "ParticleSystem2D backend = Gpu has no GPU path yet; simulating this emitter on the CPU"
+            );
+        }
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
         };

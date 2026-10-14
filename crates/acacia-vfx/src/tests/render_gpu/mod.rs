@@ -159,7 +159,7 @@ fn fallback_emitter_is_not_spawn_stepped_so_emits_survive() {
         max_particles: 64,
         ..Default::default()
     };
-    let requested_max = emitter.max_particles.max(effect.max_particles);
+    let requested_max = emitter.effective_capacity(&effect);
 
     // Admission pass: a tiny GPU budget decides FallBackToCpu, so the prepare
     // system would NOT call gpu_spawn_step for this emitter.
@@ -172,9 +172,11 @@ fn fallback_emitter_is_not_spawn_stepped_so_emits_survive() {
     assert_eq!(emitter.pending_emit(), 11, "fallback must not drain emits");
     assert_eq!(emitter.elapsed(), 0.0, "fallback must not advance elapsed");
 
-    // Flip to CPU (as the prepare system does) and run the CPU sim: the
-    // preserved 11 emits now spawn — none were dropped in the handoff.
-    emitter.backend = ParticleBackend::Cpu;
+    // Route to the CPU (as the prepare system does, leaving the authored
+    // backend alone) and run the CPU sim: the preserved 11 emits now spawn —
+    // none were dropped in the handoff.
+    assert!(emitter.route_to_cpu());
+    assert_eq!(emitter.backend, ParticleBackend::Gpu);
     emitter.simulate_step(&effect, 0.016, Vec3::ZERO, |v| v);
     assert_eq!(
         emitter.particle_count(),
@@ -183,3 +185,5 @@ fn fallback_emitter_is_not_spawn_stepped_so_emits_survive() {
     );
     assert_eq!(emitter.pending_emit(), 0);
 }
+
+mod routing;

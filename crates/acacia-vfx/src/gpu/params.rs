@@ -32,9 +32,9 @@ pub enum ShapeKind {
 /// Layout is std140 (uniform) and must match `struct SimParams` in
 /// `shaders/vfx/particle_common.wgsl` byte-for-byte. Explicit padding fields
 /// (`_pad_*`) reproduce WGSL's vec3/vec4 16-byte alignment; the compile-time
-/// assertion below locks the total size to 176 bytes (the shape block lands at
-/// offset 112, and the spawn `start_color`/`start_size`/`start_rotation` block
-/// at 144).
+/// assertion below locks the total size to 192 bytes (the shape block lands at
+/// offset 112, the spawn `start_color`/`start_size`/`start_rotation` block at
+/// 144, and the emitter rotation at 176).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct SimParams {
@@ -126,11 +126,16 @@ pub struct SimParams {
     /// 168 / 172. Scalar `u32`s (NOT a `vec2`) for the same reason as
     /// `_pad_shape`.
     pub _pad_start: [u32; 2],
+
+    /// Emitter world rotation as a unit quaternion `(x, y, z, w)`, applied to
+    /// the sampled spawn position and direction exactly like the CPU spawn
+    /// path's `rotate`. Identity unless the caller sets it. Offset 176.
+    pub emitter_rotation: [f32; 4],
 }
 
 const _: () = assert!(
-    std::mem::size_of::<SimParams>() == 176,
-    "SimParams must be 176 bytes to match the WGSL std140 layout"
+    std::mem::size_of::<SimParams>() == 192,
+    "SimParams must be 192 bytes to match the WGSL std140 layout"
 );
 
 impl SimParams {
@@ -226,6 +231,9 @@ impl SimParams {
             start_color: [1.0, 1.0, 1.0, 1.0],
             start_size: 1.0,
             start_rotation: 0.0,
+            // Identity: a zeroed quaternion would collapse every spawn onto
+            // the emitter origin.
+            emitter_rotation: glam::Quat::IDENTITY.to_array(),
             // Both inherit factors default to 0.0: with NO InheritVelocity
             // modifier the GPU adds zero emitter velocity, exactly like the CPU
             // (`spawn::initial_inherited_velocity` sums nothing; the per-frame
