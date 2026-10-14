@@ -69,14 +69,16 @@ public sealed partial class TweenNativeTimelineTests
     }
 
     [Fact]
-    public void ReplacementAtCapacityRetainsResultsAndCancellationReapsPausedRoots()
+    public void ActivationReplacementRetainsResultsAndCancellationReapsPausedRoots()
     {
         WithWorld(() =>
         {
-            TweenPlugin.Initialize(1);
+            TweenPlugin.Initialize(2);
             var entity = Entity();
             var old = Move(entity, 10).With(Manual).Play();
             var next = Move(entity, 20).With(Manual).Play();
+            Assert.True(old.IsActive);
+            TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.Replaced, old.GetSnapshot()!.Value.Result!.Value.Outcome);
             old.Kill();
             Assert.True(next.IsActive);
@@ -168,6 +170,7 @@ public sealed partial class TweenNativeTimelineTests
             TweenPlugin.Advance(0.75);
             Assert.Equal(-1.25f, X(child), 4);
             var local = Move(child, 3).With(Manual).Play();
+            TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.Replaced, world.GetSnapshot()!.Value.Result!.Value.Outcome);
             local.Complete();
             TweenPlugin.DrainCompletions();

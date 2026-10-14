@@ -77,6 +77,13 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     .unwrap()
     .play(&mut world)
     .unwrap();
+    runtime::advance(
+        &mut world,
+        0.,
+        acacia_tween::TweenClock::Scaled,
+        acacia_tween::TweenUpdatePhase::Update,
+    )
+    .unwrap();
     assert_eq!(
         active.get_snapshot().unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced

@@ -5,17 +5,17 @@ use super::TweenRuntime;
 use crate::{TweenClock, TweenError, TweenOutcome, TweenUpdatePhase};
 
 #[derive(Clone, Copy)]
-struct Step {
-    delta: f64,
+pub(super) struct Step {
+    pub(super) delta: f64,
     offset: f64,
     frame_delta: f64,
-    clock: TweenClock,
-    phase: TweenUpdatePhase,
+    pub(super) clock: TweenClock,
+    pub(super) phase: TweenUpdatePhase,
     capture: bool,
 }
 
 impl Step {
-    fn at(self, within: f64) -> f64 {
+    pub(super) fn at(self, within: f64) -> f64 {
         if self.frame_delta == 0.0 {
             0.0
         } else {
@@ -120,13 +120,62 @@ impl TweenRuntime {
                 .get(id)
                 .is_some_and(|p| p.has_world_targets && p.advances_in(step.clock, step.phase))
         });
-        if step.capture || world_targets {
+        self.step_sequence = self.step_sequence.wrapping_add(1);
+        for &id in &self.ordered {
+            let Some(playback) = self.playbacks.get(id) else {
+                continue;
+            };
+            let outcome = if let Some(result) = playback.lease.snapshot().result {
+                Some(result.outcome)
+            } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
+                Some(TweenOutcome::Canceled)
+            } else {
+                playback.validate_targets(world).err()
+            };
+            if let Some(outcome) = outcome {
+                self.retiring.push((id, outcome, step.at(0.)));
+            }
+        }
+        self.flush_retirements(world);
+        let ending = self.ordered.iter().any(|&id| {
+            self.playbacks.get(id).is_some_and(|p| {
+                p.advances_in(step.clock, step.phase)
+                    && p.elapsed + step.delta * p.time_scale >= p.duration()
+            })
+        });
+        if step.capture || world_targets || ending {
             self.stage_writes(world, step.delta, step.clock, step.phase, step.at(0.0));
             self.flush_retirements(world);
+        }
+        // The old endpoints are already written. Completed ownership ends at
+        // this boundary before incoming children claim overlapping fields. New
+        // zero-duration children at the endpoint still activate in authored order.
+        if ending {
+            for (_, playback) in self.playbacks.iter_mut() {
+                if playback.advances_in(step.clock, step.phase)
+                    && playback.elapsed + step.delta * playback.time_scale >= playback.duration()
+                {
+                    for node in &mut playback.nodes {
+                        node.end_candidate |= node.owned;
+                        node.owned = false;
+                    }
+                }
+            }
         }
 
         for i in 0..self.ordered.len() {
             let id = self.ordered[i];
+            let through = self
+                .playbacks
+                .get(id)
+                .filter(|p| p.advances_in(step.clock, step.phase))
+                .map(|p| (p.elapsed + step.delta * p.time_scale).min(p.duration()));
+            if let Some(through) = through {
+                if !self.claim(world, id, through, Some(step)) {
+                    continue;
+                }
+            }
+            self.final_writes(id);
             let Some(playback) = self.playbacks.get_mut(id) else {
                 continue;
             };
@@ -167,11 +216,23 @@ impl TweenRuntime {
                     Err(outcome) => Some(outcome),
                 }
             };
+            playback.last_step = self.step_sequence;
             if let Some(outcome) = outcome {
-                self.retiring.push((id, outcome, retirement_at));
+                if outcome == TweenOutcome::Completed {
+                    for node in &mut playback.nodes {
+                        node.end_candidate |= node.owned;
+                        node.owned = false;
+                    }
+                    self.retiring.push((id, outcome, retirement_at));
+                } else {
+                    self.retire_scheduled(world, id, outcome, retirement_at);
+                }
             }
         }
-        if world_targets {
+        if world_targets || step.capture || ending {
+            for i in 0..self.ordered.len() {
+                self.final_writes(self.ordered[i]);
+            }
             self.stage_writes(world, 0.0, step.clock, step.phase, step.at(step.delta));
         }
         self.flush_retirements(world);

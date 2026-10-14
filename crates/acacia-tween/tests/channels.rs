@@ -96,6 +96,7 @@ fn disjoint_axes_coexist_but_whole_scale_replaces_every_overlapping_axis() {
     .unwrap()
     .play(&mut world)
     .unwrap();
+    tick(&mut world, 0.);
     assert_eq!(
         x.get_snapshot().unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
@@ -205,5 +206,6 @@ fn world_axes_preserve_each_other_and_conflict_with_affected_local_fields() {
     .unwrap()
     .play(&mut world)
     .unwrap();
+    tick(&mut world, 0.);
     assert!(!x.is_active() && !y.is_active());
 }

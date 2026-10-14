@@ -11,11 +11,12 @@ use crate::{
     handle::{PlaybackLease, TweenHandle},
     id::SlotId,
     lifecycle::TweenOutcome,
-    settings::{TweenClock, TweenConflictPolicy, TweenUpdatePhase},
+    settings::{TweenClock, TweenUpdatePhase},
 };
 
 mod advancement;
 mod capture;
+mod ownership;
 mod sampling;
 pub(crate) mod session;
 mod warp;
@@ -53,6 +54,8 @@ pub struct TweenRuntime {
     reset_dispatching: bool,
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
+    claims: Vec<SlotId>,
+    step_sequence: u64,
     callbacks: VecDeque<Notification>,
     endings: Vec<Notification>,
     writes: Vec<WriteRecord>,
@@ -95,6 +98,8 @@ impl TweenRuntime {
             reset_dispatching: false,
             playbacks: Arena::new(capacity),
             ordered: Vec::with_capacity(capacity as usize),
+            claims: Vec::with_capacity(capacity as usize),
+            step_sequence: 0,
             callbacks: VecDeque::with_capacity(capacity as usize),
             scheduled: Vec::with_capacity(capacity as usize),
             endings: Vec::with_capacity(capacity as usize),
@@ -147,27 +152,11 @@ pub(crate) fn play(
                 .sequence
                 .checked_add(1)
                 .ok_or(TweenError::CapacityExceeded)?;
-            let policy = clip.settings().conflict;
-            runtime.ordered.clear();
-            for (other_id, other) in runtime.playbacks.iter_mut() {
-                if playback.conflicts(other) {
-                    if policy == TweenConflictPolicy::Reject {
-                        return Err(TweenError::ConflictingTarget);
-                    }
-                    if policy == TweenConflictPolicy::Replace {
-                        runtime.ordered.push(other_id);
-                    }
-                }
-            }
-            if !runtime.playbacks.has_space()
-                && !runtime.ordered.iter().any(|id| id.generation != u32::MAX)
-            {
+            // Admission reserves a root only. Targets are claimed when their
+            // leaf activates; future children cannot replace existing writers.
+            if !runtime.playbacks.has_space() {
                 return Err(TweenError::CapacityExceeded);
             }
-            for i in 0..runtime.ordered.len() {
-                runtime.retire(world, runtime.ordered[i], TweenOutcome::Replaced);
-            }
-            runtime.flush_endings();
             let id = runtime
                 .playbacks
                 .next_id()
@@ -351,6 +340,21 @@ pub(crate) fn control(
                 .ok_or(TweenError::InvalidHandle)?;
             let original_duration = playback.duration();
             let completing = matches!(&control, Control::Complete);
+            let through = match control {
+                Control::Seek(seconds) => Some(seconds),
+                Control::Complete => Some(playback.completion_duration()),
+                _ => None,
+            };
+            if let Some(through) = through {
+                if !runtime.claim(world, lease.id, through, None) {
+                    runtime.flush_endings();
+                    return Ok(());
+                }
+            }
+            let playback = runtime
+                .playbacks
+                .get_mut(lease.id)
+                .ok_or(TweenError::InvalidHandle)?;
             let outcome = match control {
                 Control::Pause => {
                     playback.paused = true;
@@ -375,7 +379,7 @@ pub(crate) fn control(
                 Control::Complete => {
                     let previous = playback.elapsed;
                     let first = !playback.started;
-                    let duration = playback.completion_duration();
+                    let duration = playback.duration();
                     match playback.evaluate(world, duration, false) {
                         Ok(_) => {
                             runtime.scheduled.clear();
@@ -407,8 +411,8 @@ pub(crate) fn control(
             }
             if let Some(outcome) = outcome {
                 runtime.retire(world, lease.id, outcome);
-                runtime.flush_endings();
             }
+            runtime.flush_endings();
             Ok(())
         })
         .ok_or(TweenError::InvalidHandle)?

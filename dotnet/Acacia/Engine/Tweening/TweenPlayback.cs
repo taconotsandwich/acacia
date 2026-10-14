@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine.Tweening;
 
-public enum TweenOutcome : byte { Completed, Killed, Canceled, Replaced, TargetDestroyed, BindingInvalidated, SessionReset }
+public enum TweenOutcome : byte { Completed, Killed, Canceled, Replaced, TargetDestroyed, BindingInvalidated, SessionReset, ConflictRejected }
 public enum TweenPlaybackState : byte { Playing, Paused, Terminated, Pending, Delayed }
 public readonly struct TweenId : IEquatable<TweenId>
 {

@@ -253,6 +253,7 @@ fn registered_native_fields_conflict_with_transform_adapters_by_actual_range() {
         TweenSettings::default(),
     )
     .unwrap();
+    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert_eq!(
         old.get_snapshot().unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced

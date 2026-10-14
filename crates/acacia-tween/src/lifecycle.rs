@@ -13,6 +13,7 @@ pub enum TweenOutcome {
     TargetDestroyed,
     BindingInvalidated,
     SessionReset,
+    ConflictRejected,
 }
 
 #[derive(Clone, Copy, Debug)]

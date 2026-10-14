@@ -19,6 +19,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(new Vector3(2, 3, 1), new Transform3D(entity).LocalScale);
             Assert.True(x.IsActive && y.IsActive);
             var uniform = TweenClip.To(TweenTargets.UniformScale3D(entity), 4f, 1, Manual).Play();
+            TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.Replaced, x.GetSnapshot()!.Value.Result!.Value.Outcome);
             Assert.Equal(TweenOutcome.Replaced, y.GetSnapshot()!.Value.Result!.Value.Outcome);
             TweenPlugin.Advance(0.5);
@@ -48,6 +49,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.True(Vector3.Distance(new Vector3(10, -5, 0), new Transform3D(child).LocalPosition) < 0.0001f);
             Assert.True(x.IsActive && y.IsActive);
             TweenClip.To(TweenTargets.Axis(TweenTargets.LocalPosition3D(child), TweenAxis.Y), 1f, 1, Manual).Play();
+            TweenPlugin.Advance(0);
             Assert.False(x.IsActive || y.IsActive);
         });
     }

@@ -27,6 +27,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(TweenOutcome.Killed, scale.GetSnapshot()!.Value.Result!.Value.Outcome);
             Assert.True(active.IsActive);
             var replacement = Move(a, 0).With(Manual).Play();
+            TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.Replaced, active.GetSnapshot()!.Value.Result!.Value.Outcome);
             Tween.KillAll(a);
             TweenPlugin.DrainCompletions();

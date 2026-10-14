@@ -173,6 +173,9 @@ impl Playback {
             {
                 for leaf in index + 1..node.subtree_end {
                     let child = &self.nodes[leaf];
+                    if !child.write_enabled {
+                        continue;
+                    }
                     let Some(offset) = child.offsets.iter().find(|offset| offset.group == index)
                     else {
                         continue;
@@ -189,6 +192,9 @@ impl Playback {
                         visit(leaf, target, value)?;
                     }
                 }
+            }
+            if !node.write_enabled {
+                continue;
             }
             if let NodeContent::Leaf {
                 target,

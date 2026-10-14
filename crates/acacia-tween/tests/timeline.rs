@@ -233,11 +233,13 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
 }
 
 #[test]
-fn replace_works_at_capacity_and_retired_handles_keep_their_result() {
-    let mut world = world(1);
+fn replacement_activates_on_update_and_retired_handles_keep_their_result() {
+    let mut world = world(2);
     let target = entity(&mut world);
     let first = to(target, 10.0, 1.0).play(&mut world).unwrap();
     let second = to(target, 20.0, 1.0).play(&mut world).unwrap();
+    assert!(first.is_active());
+    tick(&mut world, 0.);
     assert_eq!(
         first.get_snapshot().unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced

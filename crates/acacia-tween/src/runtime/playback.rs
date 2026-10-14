@@ -21,6 +21,7 @@ use super::{
 pub(super) enum NodeContent {
     Leaf {
         target: ResolvedTarget,
+        restore_target: Box<ResolvedTarget>,
         baseline: TweenValue,
         from: Option<TweenValue>,
         to: TweenValue,
@@ -33,6 +34,10 @@ pub(super) enum NodeContent {
 
 pub(super) struct Node {
     pub parent: Option<usize>,
+    pub activated: bool,
+    pub owned: bool,
+    pub write_enabled: bool,
+    pub end_candidate: bool,
     pub at: f64,
     pub settings: TweenSettings,
     pub duration: f64,
@@ -57,11 +62,13 @@ pub(super) struct NodeTime {
 pub(super) struct Playback {
     pub lease: Arc<PlaybackLease>,
     pub nodes: Vec<Node>,
+    pub activation_order: Vec<usize>,
     pub(super) times: Vec<Option<NodeTime>>,
     pub(super) capture_order: Vec<CaptureEvent>,
     pub(super) capture_cursor: usize,
     pub(super) ordered_writes: Vec<(usize, TweenValue, u32, usize)>,
     pub elapsed: f64,
+    pub last_step: u64,
     pub started: bool,
     pub callback_position: f64,
     pub callbacks_started: bool,
@@ -112,14 +119,22 @@ impl Playback {
             .iter()
             .any(|n| matches!(&n.content, NodeContent::Leaf { target, .. } if target.is_world()));
         let has_warps = nodes.iter().any(|node| node.warp.is_some());
+        let mut activation_order = Vec::with_capacity(count);
+        if preview {
+            activation_order.extend(nodes.iter().enumerate().filter_map(|(i, node)| {
+                matches!(node.content, NodeContent::Leaf { .. }).then_some(i)
+            }));
+        }
         let mut playback = Self {
             lease,
             nodes,
+            activation_order,
             times: vec![None; count],
             capture_order: Vec::new(),
             capture_cursor: 0,
             ordered_writes: Vec::with_capacity(writes),
             elapsed: 0.0,
+            last_step: u64::MAX,
             started: false,
             callback_position: 0.0,
             callbacks_started: false,
@@ -164,10 +179,21 @@ impl Playback {
     }
 
     pub(super) fn next_capture_time(&self) -> Option<f64> {
-        self.capture_order
+        let capture = self
+            .capture_order
             .get(self.capture_cursor)
-            .map(|event| event.at)
+            .map(|event| event.at);
+        let activation = self
+            .nodes
+            .iter()
+            .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
+            .map(|node| node.first_start)
+            .min_by(f64::total_cmp);
+        capture
+            .into_iter()
+            .chain(activation)
             .filter(|t| t.is_finite())
+            .min_by(f64::total_cmp)
     }
 
     pub(super) fn advances_in(
@@ -221,13 +247,36 @@ impl Playback {
         }
     }
 
-    pub fn restore_baseline(&self, world: &mut World) -> Result<(), TweenOutcome> {
-        for node in &self.nodes {
+    pub fn restore_baseline(&mut self, world: &mut World) -> Result<(), TweenOutcome> {
+        self.ordered_writes.clear();
+        for &index in self.activation_order.iter().rev() {
+            let node = &self.nodes[index];
+            if !node.write_enabled {
+                continue;
+            }
             if let NodeContent::Leaf {
-                target, baseline, ..
+                restore_target,
+                baseline,
+                ..
             } = &node.content
             {
-                target.write(world, *baseline)?;
+                if self.has_world_targets {
+                    self.ordered_writes.push((
+                        index,
+                        *baseline,
+                        restore_target.hierarchy_depth(world)?,
+                        self.ordered_writes.len(),
+                    ));
+                } else {
+                    restore_target.write(world, *baseline)?;
+                }
+            }
+        }
+        self.ordered_writes
+            .sort_unstable_by_key(|&(_, _, depth, order)| (depth, order));
+        for &(index, value, _, _) in &self.ordered_writes {
+            if let NodeContent::Leaf { restore_target, .. } = &self.nodes[index].content {
+                restore_target.write(world, value)?;
             }
         }
         Ok(())
@@ -368,12 +417,22 @@ fn compile_node(
             ..
         } => {
             let target = ResolvedTarget::new(world, bindings.target(target, *kind)?, *kind)?;
-            let baseline = target.read(world).map_err(|_| TweenError::MissingBinding)?;
-            if baseline.kind() != *kind {
+            let initial = target.read(world).map_err(|_| TweenError::MissingBinding)?;
+            if initial.kind() != *kind {
                 return Err(TweenError::TypeMismatch);
             }
+            let restore_target = if matches!(&target.binding, crate::target::TargetBinding::Channels { mask, .. } if mask.count_ones() > 1)
+            {
+                target.restoration_target(world)?
+            } else {
+                ResolvedTarget::new(world, target.binding.clone(), target.kind)?
+            };
+            let baseline = restore_target
+                .read(world)
+                .map_err(|_| TweenError::MissingBinding)?;
             NodeContent::Leaf {
                 target,
+                restore_target: Box::new(restore_target),
                 baseline,
                 from: *from,
                 to: *to,
@@ -397,6 +456,10 @@ fn compile_node(
     let index = nodes.len();
     nodes.push(Node {
         parent,
+        activated: preview,
+        owned: preview,
+        write_enabled: preview,
+        end_candidate: false,
         at,
         settings,
         duration,

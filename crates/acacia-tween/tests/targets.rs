@@ -151,18 +151,22 @@ fn local_and_world_targets_share_ownership_independent_of_slot_reuse() {
         Default::default(),
     )
     .unwrap();
-    assert!(
-        second
-            .with(TweenSettings {
-                conflict: TweenConflictPolicy::Reject,
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .is_err()
+    let rejected = second
+        .with(TweenSettings {
+            conflict: TweenConflictPolicy::Reject,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    assert_eq!(
+        rejected.get_snapshot().unwrap().result.unwrap().outcome,
+        TweenOutcome::ConflictRejected
     );
     assert!(first.is_active());
     second.play(&mut world).unwrap();
+    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert_eq!(
         first.get_snapshot().unwrap().result.unwrap().outcome,
         TweenOutcome::Replaced
