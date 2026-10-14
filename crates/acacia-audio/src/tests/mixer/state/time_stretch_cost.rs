@@ -17,6 +17,8 @@ struct Case {
 #[test]
 #[ignore = "measure full time-stretched voice callback cost on the validation host"]
 fn processed_voice_callback_cost() {
+    #[cfg(target_os = "macos")]
+    crate::output::configure_render_thread().expect("production render-worker QoS");
     const RATE: u32 = 48_000;
     let samples: Vec<_> = (0..RATE as usize)
         .flat_map(|frame| {

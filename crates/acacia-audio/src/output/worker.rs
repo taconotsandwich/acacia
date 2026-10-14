@@ -9,6 +9,15 @@ use std::sync::Arc;
 mod wake;
 pub(super) use wake::RenderWake;
 
+#[cfg(target_os = "macos")]
+pub(crate) fn configure_render_thread() -> Result<(), i32> {
+    // SAFETY: QoS applies only to the calling worker thread.
+    let status = unsafe {
+        libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
+    };
+    if status == 0 { Ok(()) } else { Err(status) }
+}
+
 #[cfg(any(
     not(target_arch = "wasm32"),
     all(feature = "web-worklet", target_feature = "atomics")
@@ -64,14 +73,7 @@ impl RenderWorker {
                 {
                     // This worker must replenish short output buffers before
                     // the device consumes them, including during UI/build load.
-                    // SAFETY: QoS applies only to the calling worker thread.
-                    let status = unsafe {
-                        libc::pthread_set_qos_class_self_np(
-                            libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE,
-                            0,
-                        )
-                    };
-                    if status != 0 {
+                    if let Err(status) = configure_render_thread() {
                         eprintln!("audio render worker QoS request failed: {status}");
                     }
                 }

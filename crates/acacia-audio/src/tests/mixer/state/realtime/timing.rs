@@ -17,8 +17,17 @@ pub(super) fn report(timings: &[Callback], maximum: usize) {
             || "unavailable".into(),
             |value| format!("{:.6}", value.as_secs_f64() * 1000.0),
         );
+        let off_cpu = timing.cpu.map_or_else(
+            || "unavailable".into(),
+            |cpu| {
+                format!(
+                    "{:.6}",
+                    timing.wall.saturating_sub(cpu).as_secs_f64() * 1000.0
+                )
+            },
+        );
         println!(
-            "REALTIME_CALLBACK index={index} wall_ms={:.6} apply_ms={:.6} render_ms={:.6} thread_cpu_ms={cpu}",
+            "REALTIME_CALLBACK index={index} wall_ms={:.6} apply_ms={:.6} render_ms={:.6} thread_cpu_ms={cpu} off_cpu_ms={off_cpu}",
             timing.wall.as_secs_f64() * 1000.0,
             timing.apply.as_secs_f64() * 1000.0,
             timing.wall.saturating_sub(timing.apply).as_secs_f64() * 1000.0,

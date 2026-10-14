@@ -21,6 +21,8 @@ mod prepared;
 mod selection;
 mod worker;
 use worker::RenderWorker;
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) use worker::configure_render_thread;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod web;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]

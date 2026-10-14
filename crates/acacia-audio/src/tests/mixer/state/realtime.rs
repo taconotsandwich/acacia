@@ -119,6 +119,8 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects_and_default_
 }
 
 fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
+    #[cfg(target_os = "macos")]
+    crate::output::configure_render_thread().expect("production render-worker QoS");
     let deadline = Duration::from_secs_f64(FRAMES as f64 / RATE as f64);
     for (buffer_rate, buffer_pitch, stream_pitch) in [(96_000, 0.73, 1.137), (191_254, 4.0, 3.975)]
     {
