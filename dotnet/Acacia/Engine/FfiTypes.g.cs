@@ -2523,6 +2523,25 @@ internal struct FfiTweenCurveKey
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenDispatchReport
+{
+    public uint Invoked;
+    public uint Released;
+    public uint FailureCount;
+    public IntPtr Failures;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenCallbackFailure
+{
+    public ulong Session;
+    public uint Index;
+    public uint Generation;
+    public IntPtr Message;
+    public uint MessageLength;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {
     public ulong Bits;

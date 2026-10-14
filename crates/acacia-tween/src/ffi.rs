@@ -16,6 +16,7 @@ mod completion;
 mod control;
 mod curve;
 mod diagnostics;
+mod dispatch;
 mod playback;
 mod preview;
 pub use binding::{acacia_tween_binding_register, acacia_tween_binding_resolve};
@@ -26,6 +27,10 @@ pub use curve::{
     acacia_tween_ease_evaluate,
 };
 pub use diagnostics::acacia_tween_copy_snapshots;
+pub use dispatch::{
+    TweenCallbackFailureFfi, TweenDispatchReportFfi, acacia_tween_callback_failure,
+    acacia_tween_callback_failures_release, acacia_tween_drain_callbacks,
+};
 pub use playback::{
     TweenSnapshotFfi, acacia_tween_advance, acacia_tween_advance_manual, acacia_tween_clip_play,
     acacia_tween_clip_validate_definition, acacia_tween_dispatch, acacia_tween_lease_control,
@@ -39,6 +44,7 @@ pub use preview::{
 acacia_scripting_core::domain_ffi_exports! {
     domain: "tween",
     exports: [
+        acacia_tween_drain_callbacks, acacia_tween_callback_failure, acacia_tween_callback_failures_release,
         acacia_tween_clip_validate_definition, acacia_tween_copy_snapshots,
         acacia_tween_preview_begin, acacia_tween_preview_seek, acacia_tween_preview_restore, acacia_tween_preview_release,
         acacia_tween_binding_register, acacia_tween_binding_resolve,

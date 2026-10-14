@@ -2271,6 +2271,25 @@ pub struct FfiTweenCurveKey {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenDispatchReportFfi {
+    pub invoked: u32,
+    pub released: u32,
+    pub failure_count: u32,
+    pub failures: *mut u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenCallbackFailureFfi {
+    pub session: u64,
+    pub index: u32,
+    pub generation: u32,
+    pub message: *const u8,
+    pub message_length: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNodeSpawnOptions {
     pub parent: FfiEntity,
     pub placement: u8,

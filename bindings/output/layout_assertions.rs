@@ -1358,6 +1358,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenCurveKey, value) == 4);
     assert!(std::mem::offset_of!(FfiTweenCurveKey, in_tangent) == 8);
     assert!(std::mem::offset_of!(FfiTweenCurveKey, out_tangent) == 12);
+    assert!(std::mem::offset_of!(FfiTweenDispatchReportFfi, invoked) == 0);
+    assert!(std::mem::offset_of!(FfiTweenDispatchReportFfi, released) == 4);
+    assert!(std::mem::offset_of!(FfiTweenDispatchReportFfi, failure_count) == 8);
+    assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, session) == 0);
+    assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, index) == 8);
+    assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, generation) == 12);
     assert!(std::mem::size_of::<FfiEntity>() == 8);
     assert!(std::mem::offset_of!(FfiEntity, bits) == 0);
     assert!(std::mem::size_of::<FfiVec2>() == 8);

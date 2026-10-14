@@ -123,10 +123,12 @@ internal sealed class TweenPlayback
     internal void Abandon()
     {
         Lease.Control(8);
-        Deliver(true, true);
+        TweenDispatchState dispatch = default;
+        Deliver(true, ref dispatch, true);
+        dispatch.ThrowFailures();
     }
 
-    internal void Deliver(bool suppressCompletion, bool suppressTermination = false)
+    internal void Deliver(bool suppressCompletion, ref TweenDispatchState dispatch, bool suppressTermination = false)
     {
         Action? complete;
         Action<TweenResult>? terminated;
@@ -144,12 +146,19 @@ internal sealed class TweenPlayback
             cancellations = _cancellations;
             _cancellations = null;
         }
-        if (cancellations is not null) foreach (var registration in cancellations) registration.Dispose();
-        List<Exception>? failures = null;
-        try { if (!suppressCompletion && result.Outcome == TweenOutcome.Completed) complete?.Invoke(); }
-        catch (Exception error) { (failures ??= []).Add(error); }
-        try { if (!suppressTermination) terminated?.Invoke(result); }
-        catch (Exception error) { (failures ??= []).Add(error); }
-        if (failures is not null) throw new AggregateException("Tween observers failed.", failures);
+        dispatch.Released += (complete is null ? 0u : 1u) + (terminated is null ? 0u : 1u);
+        if (cancellations is not null) foreach (var registration in cancellations)
+        {
+            try { registration.Dispose(); }
+            catch (Exception error) { dispatch.Failed(Id, error); }
+        }
+        if (!suppressCompletion && result.Outcome == TweenOutcome.Completed && complete is not null)
+            dispatch.Invoke(Id, complete);
+        if (!suppressTermination && terminated is not null)
+        {
+            dispatch.Invoked++;
+            try { terminated(result); }
+            catch (Exception error) { dispatch.Failed(Id, error); }
+        }
     }
 }

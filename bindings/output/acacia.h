@@ -215,6 +215,8 @@ typedef struct acacia_ffi_shape_point acacia_ffi_shape_point;
 typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
 typedef struct acacia_tween_snapshot_ffi acacia_tween_snapshot_ffi;
 typedef struct acacia_tween_curve_key acacia_tween_curve_key;
+typedef struct acacia_tween_dispatch_report_ffi acacia_tween_dispatch_report_ffi;
+typedef struct acacia_tween_callback_failure_ffi acacia_tween_callback_failure_ffi;
 typedef struct acacia_entity acacia_entity;
 typedef struct acacia_vec2 acacia_vec2;
 typedef struct acacia_vec3 acacia_vec3;
@@ -991,6 +993,13 @@ struct acacia_terrain_settings {
     uint32_t memory_budget_mb;
     uint32_t max_concurrent_loads;
     uint8_t mip_streaming;
+};
+
+struct acacia_tween_dispatch_report_ffi {
+    uint32_t invoked;
+    uint32_t released;
+    uint32_t failure_count;
+    uint8_t* failures;
 };
 
 struct acacia_clip_streaming_stats {
@@ -1876,6 +1885,14 @@ struct acacia_tween_snapshot_ffi {
     uint8_t state;
     uint8_t outcome;
     uint8_t is_reversing;
+};
+
+struct acacia_tween_callback_failure_ffi {
+    uint64_t session;
+    uint32_t index;
+    uint32_t generation;
+    const uint8_t* message;
+    uint32_t message_length;
 };
 
 struct acacia_behavior_yield {
@@ -4375,6 +4392,9 @@ acacia_status_code acacia_tween_preview_restore(const uint8_t* preview);
 acacia_status_code acacia_tween_preview_release(uint8_t* preview);
 acacia_status_code acacia_tween_copy_snapshots(uint32_t offset, acacia_tween_snapshot_ffi* output, uint32_t capacity, uint32_t* out_count);
 acacia_status_code acacia_tween_advance_manual(double delta);
+acacia_status_code acacia_tween_drain_callbacks(acacia_tween_dispatch_report_ffi* output);
+acacia_status_code acacia_tween_callback_failure(const uint8_t* failures, uint32_t index, acacia_tween_callback_failure_ffi* output);
+acacia_status_code acacia_tween_callback_failures_release(uint8_t* failures);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

@@ -93,7 +93,10 @@ impl Playback {
                         at: offset,
                         root_order: self.sequence,
                         order: output.len(),
-                        notification: super::Notification::Marker(callback.clone()),
+                        notification: super::Notification::Marker {
+                            playback: self.lease.identity(),
+                            callback: callback.clone(),
+                        },
                     });
                 }
                 for &child in &node.children {

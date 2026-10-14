@@ -247,3 +247,47 @@ returns = "StatusCode"
 params = [
     { name = "delta", type = "f64" },
 ]
+
+[[types]]
+name = "TweenDispatchReportFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenDispatchReport"
+fields = [
+    { name = "invoked", type = "u32" },
+    { name = "released", type = "u32" },
+    { name = "failure_count", type = "u32" },
+    { name = "failures", type = "*mut u8" },
+]
+
+[[types]]
+name = "TweenCallbackFailureFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenCallbackFailure"
+fields = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "message", type = "*const u8" },
+    { name = "message_length", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_tween_drain_callbacks"
+returns = "StatusCode"
+params = [{ name = "output", type = "*mut TweenDispatchReportFfi" }]
+
+[[functions]]
+name = "acacia_tween_callback_failure"
+returns = "StatusCode"
+params = [
+    { name = "failures", type = "*const u8" },
+    { name = "index", type = "u32" },
+    { name = "output", type = "*mut TweenCallbackFailureFfi" },
+]
+
+[[functions]]
+name = "acacia_tween_callback_failures_release"
+returns = "StatusCode"
+params = [{ name = "failures", type = "*mut u8" }]

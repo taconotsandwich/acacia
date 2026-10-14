@@ -48,6 +48,7 @@ pub(crate) enum Control {
 pub struct TweenRuntime {
     session: u64,
     sequence: u64,
+    dispatching: bool,
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
     callbacks: VecDeque<Notification>,
@@ -88,6 +89,7 @@ impl TweenRuntime {
         Self {
             session: NEXT_SESSION.fetch_add(1, Ordering::Relaxed),
             sequence: 0,
+            dispatching: false,
             playbacks: Arena::new(capacity),
             ordered: Vec::with_capacity(capacity as usize),
             callbacks: VecDeque::with_capacity(capacity as usize),
@@ -220,10 +222,20 @@ pub fn advance(
 /// Dispatch the current callback batch, preserving every other delivery when
 /// user code panics. Reentrant work is dispatched in a later call.
 pub fn dispatch(world: &mut World) -> Vec<Box<dyn core::any::Any + Send>> {
-    let count = world
-        .get_resource::<TweenRuntime>()
-        .map_or(0, |r| r.callbacks.len());
     let mut failures = Vec::new();
+    dispatch_into(world, &mut failures);
+    failures
+}
+
+pub(crate) fn dispatch_into(world: &mut World, sink: &mut impl crate::dispatch::Sink) {
+    let Some(runtime) = world.get_resource_mut::<TweenRuntime>() else {
+        return;
+    };
+    if runtime.dispatching {
+        return;
+    }
+    runtime.dispatching = true;
+    let count = runtime.callbacks.len();
     for _ in 0..count {
         let callback = world
             .get_resource_mut::<TweenRuntime>()
@@ -231,9 +243,11 @@ pub fn dispatch(world: &mut World) -> Vec<Box<dyn core::any::Any + Send>> {
         let Some(callback) = callback else {
             break;
         };
-        callback.dispatch(world, &mut failures);
+        callback.dispatch(world, sink);
     }
-    failures
+    if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        runtime.dispatching = false;
+    }
 }
 
 /// Terminate each root that contains a writer for this entity, including paused
@@ -281,7 +295,7 @@ pub fn reset(world: &mut World) {
         // Keep releases and terminal delivery, suppress user markers and pending
         // completion handlers from the ending session. Waiters still settle.
         runtime.callbacks.retain_mut(|event| match event {
-            Notification::Marker(_) => false,
+            Notification::Marker { .. } => false,
             Notification::Termination {
                 suppress_completion,
                 ..
@@ -289,8 +303,7 @@ pub fn reset(world: &mut World) {
                 *suppress_completion = true;
                 true
             }
-            #[cfg(feature = "ffi")]
-            Notification::Release(_) => true,
+            Notification::Release { .. } => true,
         });
         runtime.ordered.clear();
         runtime.ordered.extend_from_slice(runtime.playbacks.ids());

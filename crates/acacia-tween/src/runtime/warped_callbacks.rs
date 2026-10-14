@@ -100,7 +100,10 @@ impl Traversal<'_> {
                         },
                         root_order: self.playback.sequence,
                         order: self.output.len(),
-                        notification: Notification::Marker(callback.clone()),
+                        notification: Notification::Marker {
+                            playback: self.playback.lease.identity(),
+                            callback: callback.clone(),
+                        },
                     });
                 }
                 for &child in &node.children {

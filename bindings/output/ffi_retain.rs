@@ -3233,6 +3233,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_binding_resolve();
         #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_callback_failure();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_callback_failures_release();
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_clip_play();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_clip_validate_definition();
@@ -3246,6 +3250,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tween_curve_release();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_dispatch();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_drain_callbacks();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_drain_completions();
         #[cfg(feature = "acacia-tweening")]
@@ -6649,6 +6655,10 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_binding_resolve as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_callback_failure as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_callback_failures_release as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_clip_play as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_clip_validate_definition as *const () as usize);
@@ -6662,6 +6672,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tween_curve_release as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_dispatch as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_drain_callbacks as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_drain_completions as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

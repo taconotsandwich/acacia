@@ -6,24 +6,27 @@ use acacia_ecs::world::World;
 use crate::{
     bindings::ResolvedCallback,
     completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry},
+    dispatch::{Sink, invoke},
     handle::PlaybackLease,
-    id::SlotId,
+    id::{SlotId, TweenId},
     lifecycle::{TweenOutcome, TweenTerminated},
 };
 
 use super::{TweenRuntime, playback::NodeContent};
 
 pub(super) enum Notification {
-    Marker(ResolvedCallback),
+    Marker {
+        playback: TweenId,
+        callback: ResolvedCallback,
+    },
     Termination {
         lease: Arc<PlaybackLease>,
         suppress_completion: bool,
     },
-    #[cfg(feature = "ffi")]
-    Release(u64),
+    Release {
+        callback: ResolvedCallback,
+    },
 }
-
-pub type CallbackFailure = Box<dyn core::any::Any + Send>;
 
 impl TweenRuntime {
     pub(super) fn retire_scheduled(
@@ -85,10 +88,11 @@ impl TweenRuntime {
             lease: playback.lease.clone(),
             suppress_completion: false,
         });
-        #[cfg(feature = "ffi")]
         for node in &playback.nodes {
-            if let NodeContent::Callback(ResolvedCallback::Managed(id)) = node.content {
-                self.endings.push(Notification::Release(id));
+            if let NodeContent::Callback(callback) = &node.content {
+                self.endings.push(Notification::Release {
+                    callback: callback.clone(),
+                });
             }
         }
     }
@@ -99,13 +103,26 @@ impl TweenRuntime {
 }
 
 impl Notification {
-    pub(super) fn dispatch(self, world: &mut World, failures: &mut Vec<CallbackFailure>) {
+    pub(super) fn dispatch(self, world: &mut World, sink: &mut impl Sink) {
         match self {
-            Self::Marker(ResolvedCallback::Native(callback)) => catch(failures, || callback(world)),
+            Self::Marker {
+                playback,
+                callback: ResolvedCallback::Native(callback),
+            } => invoke(sink, playback, || callback(world)),
             #[cfg(feature = "ffi")]
-            Self::Marker(ResolvedCallback::Managed(id)) => managed(world, id, 2),
+            Self::Marker {
+                callback: ResolvedCallback::Managed(id),
+                ..
+            } => managed(world, id, 2),
+            Self::Release {
+                callback: ResolvedCallback::Native(_),
+                ..
+            } => sink.released(1),
             #[cfg(feature = "ffi")]
-            Self::Release(id) => managed(world, id, 0),
+            Self::Release {
+                callback: ResolvedCallback::Managed(id),
+                ..
+            } => managed(world, id, 0),
             Self::Termination {
                 lease,
                 suppress_completion,
@@ -113,17 +130,20 @@ impl Notification {
                 let (complete, terminated) = {
                     let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
                     observers.delivered = true;
-                    failures.append(&mut observers.failures);
+                    for error in observers.failures.drain(..) {
+                        sink.failed(lease.identity(), error);
+                    }
                     (observers.complete.take(), observers.terminated.take())
                 };
+                sink.released(u32::from(complete.is_some()) + u32::from(terminated.is_some()));
                 let result = lease.snapshot().result.expect("retired lease has a result");
                 if !suppress_completion && result.outcome == TweenOutcome::Completed {
                     if let Some(callback) = complete {
-                        catch(failures, || callback(world));
+                        invoke(sink, result.id, || callback(world));
                     }
                 }
                 if let Some(callback) = terminated {
-                    catch(failures, || callback(world, result));
+                    invoke(sink, result.id, || callback(world, result));
                 }
                 let id = lease.managed_observer.swap(0, Ordering::AcqRel);
                 if id != 0 {
@@ -131,12 +151,6 @@ impl Notification {
                 }
             }
         }
-    }
-}
-
-fn catch(failures: &mut Vec<CallbackFailure>, callback: impl FnOnce()) {
-    if let Err(error) = std::panic::catch_unwind(core::panic::AssertUnwindSafe(callback)) {
-        failures.push(error);
     }
 }
 

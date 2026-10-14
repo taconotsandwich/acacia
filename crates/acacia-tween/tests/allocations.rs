@@ -369,3 +369,19 @@ fn snapshots_copy_into_caller_storage_without_allocating() {
     assert_eq!(written, 130);
     assert_eq!(allocations, 0);
 }
+
+#[test]
+fn successful_dispatch_reports_need_no_report_allocations() {
+    use acacia_tween::TweenClip;
+    let mut world = World::new();
+    for _ in 0..64 {
+        let handle = TweenClip::callback(|_| {}).play(&mut world).unwrap();
+        handle.on_complete(|_| {}).unwrap();
+        handle.on_terminated(|_, _| {}).unwrap();
+        handle.complete(&mut world).unwrap();
+    }
+    let (report, allocations) = allocations_during(|| TweenPlugin::drain_callbacks(&mut world));
+    assert_eq!((report.invoked, report.released), (192, 192));
+    assert!(report.failures.is_empty());
+    assert_eq!(allocations, 0);
+}

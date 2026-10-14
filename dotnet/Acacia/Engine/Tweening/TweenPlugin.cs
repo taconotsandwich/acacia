@@ -77,9 +77,7 @@ public static class TweenPlugin
     public static void Tick(float deltaSeconds)
     {
         TweenGuards.RequireDeltaTime(deltaSeconds, nameof(deltaSeconds));
-        List<Exception>? failures = null;
-        DrainCompletionsCore(ref failures);
-        ThrowCallbackFailures(failures);
+        TweenDispatch.Run().ThrowFailures();
     }
 
     /// <summary>
@@ -101,79 +99,16 @@ public static class TweenPlugin
         DrainQueuedCompletions();
     }
 
-    internal static void DrainQueuedCompletions()
-    {
-        List<Exception>? failures = null;
-        DrainCompletionsCore(ref failures, false);
-        ThrowCallbackFailures(failures);
-    }
+    internal static void DrainQueuedCompletions() => TweenDispatch.Run(false).ThrowFailures();
 
-    public static void DrainCompletions()
-    {
-        List<Exception>? failures = null;
-        DrainCompletionsCore(ref failures);
-        ThrowCallbackFailures(failures);
-    }
+    public static TweenDispatchReport DrainCallbacks() => TweenDispatch.Run().Report;
 
-    private static unsafe void DrainCompletionsCore(ref List<Exception>? failures, bool dispatchNative = true)
-    {
-        if (dispatchNative && !CheckDrainStatus(NativeMethods.acacia_tween_dispatch(), ref failures)) return;
-        // Snapshot the dispatch epoch. User callbacks may enqueue more work;
-        // those notifications belong to the next dispatch.
-        uint remaining = 0;
-        StatusCode status = NativeMethods.acacia_tween_drain_completions(
-            IntPtr.Zero, 0, (IntPtr)(&remaining));
-        if (!CheckDrainStatus(status, ref failures)) return;
+    public static void DrainCompletions() => TweenDispatch.Run().ThrowFailures();
 
-        Span<FfiTweenCompleted> buffer = stackalloc FfiTweenCompleted[DrainBatchSize];
-        while (remaining != 0)
-        {
-            uint count = 0;
-            uint requested = Math.Min(remaining, (uint)buffer.Length);
-            fixed (FfiTweenCompleted* ptr = buffer)
-            {
-                status = NativeMethods.acacia_tween_drain_completions(
-                    (IntPtr)ptr, requested, (IntPtr)(&count));
-            }
-            if (!CheckDrainStatus(status, ref failures)) return;
-            if (count == 0) return;
-            DispatchBatch(buffer[..checked((int)count)], ref failures);
-            remaining -= count;
-        }
-    }
-
-    internal static void DispatchBatch(
-        ReadOnlySpan<FfiTweenCompleted> records, ref List<Exception>? failures)
+    internal static void DispatchBatch(ReadOnlySpan<FfiTweenCompleted> records, ref List<Exception>? failures)
     {
-        foreach (var record in records)
-        {
-            Action? callback = record.Invoke == 2 ? TweenCallbackRegistry.Get(record.CallbackId)
-                : TweenCallbackRegistry.Take(record.CallbackId, record.Invoke == 3);
-            if (record.Invoke == 0) continue;
-            try
-            {
-                if (record.Invoke is < 1 or > 4)
-                    throw new InvalidOperationException("Invalid tween notification disposition.");
-                callback?.Invoke();
-            }
-            catch (Exception error)
-            {
-                (failures ??= new()).Add(error);
-            }
-        }
-    }
-
-    private static bool CheckDrainStatus(StatusCode status, ref List<Exception>? failures)
-    {
-        if (status == StatusCode.Ok) return true;
-        (failures ??= new()).Add(new InvalidOperationException(
-            NativeErrors.Describe("TweenPlugin.DrainCompletions failed", status)));
-        return false;
-    }
-
-    private static void ThrowCallbackFailures(List<Exception>? failures)
-    {
-        if (failures is { Count: > 0 })
-            throw new AggregateException("Tween callback dispatch failed.", failures);
+        TweenDispatchState state = new() { Exceptions = failures };
+        TweenDispatch.Batch(records, ref state);
+        failures = state.Exceptions;
     }
 }

@@ -10,7 +10,7 @@ internal static class TweenClipBridge
     {
         var playback = new TweenPlayback();
         var callbacks = new List<ulong>();
-        ulong observer = TweenCallbackRegistry.Register(() => playback.Deliver(false), () => playback.Deliver(true), playback.Abandon);
+        ulong observer = TweenCallbackRegistry.RegisterPlayback(playback);
         callbacks.Add(observer);
         IntPtr lease = IntPtr.Zero;
         try
@@ -20,7 +20,7 @@ internal static class TweenClipBridge
                 TweenLease.Check(NativeMethods.acacia_tween_clip_play((IntPtr)bytes,
                     checked((uint)buffer.WrittenCount), observer, (IntPtr)(&lease)));
             playback.Attach(lease);
-            foreach (ulong callback in callbacks) TweenCallbackRegistry.SetSession(callback, playback.Session);
+            foreach (ulong callback in callbacks) TweenCallbackRegistry.SetOwner(callback, playback.Id);
             return new(playback);
         }
         catch

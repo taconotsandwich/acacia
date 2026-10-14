@@ -5,6 +5,7 @@ pub mod bindings;
 pub mod clip;
 pub mod completion;
 pub mod curve;
+pub mod dispatch;
 pub mod ease;
 pub mod effects;
 pub mod error;
@@ -31,6 +32,7 @@ pub use bindings::TweenBindings;
 pub use clip::TweenClip;
 pub use completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry};
 pub use curve::{TweenCurve, TweenCurveInterpolation, TweenCurveKey};
+pub use dispatch::{TweenCallbackFailure, TweenDispatchReport};
 pub use effects::{TweenEffectValue, TweenEffects, TweenPunchSettings, TweenShakeSettings};
 pub use error::TweenError;
 pub use handle::{
@@ -65,6 +67,10 @@ impl Default for TweenPlugin {
 }
 
 impl TweenPlugin {
+    pub fn drain_callbacks(world: &mut acacia_ecs::World) -> TweenDispatchReport {
+        dispatch::drain_callbacks(world)
+    }
+
     /// Advance Manual playback in phase order without dispatching user callbacks.
     pub fn advance_manual(
         world: &mut acacia_ecs::World,
