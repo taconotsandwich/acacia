@@ -1,6 +1,9 @@
 use super::EditorSession;
 use crate::presentation::GameViewSize;
-#[cfg(feature = "editor-package-acacia-timeline")]
+#[cfg(any(
+    feature = "editor-package-acacia-timeline",
+    feature = "editor-package-acacia-tweening"
+))]
 use crate::state::TimelinePanelView;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use crate::state::{AnimationPanelView, ClipSourceView, SkeletonInspectionView};
@@ -18,7 +21,10 @@ use crate::{
 pub(super) struct FileFacts {
     recent_projects: Vec<RecentProjectEntry>,
     player_window_size: (u32, u32),
-    #[cfg(feature = "editor-package-acacia-timeline")]
+    #[cfg(any(
+        feature = "editor-package-acacia-timeline",
+        feature = "editor-package-acacia-tweening"
+    ))]
     timeline_panel: Option<TimelinePanelView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
     animation_panel: Option<AnimationPanelView>,
@@ -62,8 +68,11 @@ impl FileFacts {
             // selected `.acaciadata` types. Parse them here (the session can
             // reach project source files) so the panel sinks read strict
             // context data straight off the snapshot.
-            #[cfg(feature = "editor-package-acacia-timeline")]
-            timeline_panel: crate::project::selected_timeline_view(&session.workspace.state),
+            #[cfg(any(
+                feature = "editor-package-acacia-timeline",
+                feature = "editor-package-acacia-tweening"
+            ))]
+            timeline_panel: selected_timeline_panel(session),
             #[cfg(feature = "editor-package-acacia-animation3d")]
             animation_panel: crate::project::selected_animation_view(&session.workspace.state),
             #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -81,7 +90,10 @@ impl FileFacts {
         Self {
             recent_projects: snapshot.recent_projects.clone(),
             player_window_size: snapshot.player_window_size,
-            #[cfg(feature = "editor-package-acacia-timeline")]
+            #[cfg(any(
+                feature = "editor-package-acacia-timeline",
+                feature = "editor-package-acacia-tweening"
+            ))]
             timeline_panel: snapshot.timeline_panel.clone(),
             #[cfg(feature = "editor-package-acacia-animation3d")]
             animation_panel: snapshot.animation_panel.clone(),
@@ -97,7 +109,10 @@ impl FileFacts {
     pub(super) fn fill(self, snapshot: &mut EditorPanelSnapshot) {
         snapshot.recent_projects = self.recent_projects;
         snapshot.player_window_size = self.player_window_size;
-        #[cfg(feature = "editor-package-acacia-timeline")]
+        #[cfg(any(
+            feature = "editor-package-acacia-timeline",
+            feature = "editor-package-acacia-tweening"
+        ))]
         {
             snapshot.timeline_panel = self.timeline_panel;
         }
@@ -171,4 +186,19 @@ impl EditorSession {
     pub fn snapshot_from_published_files(&self) -> EditorPanelSnapshot {
         self.build_snapshot(FileFacts::of(&self.snapshots.read().snapshot))
     }
+}
+
+#[cfg(any(
+    feature = "editor-package-acacia-timeline",
+    feature = "editor-package-acacia-tweening"
+))]
+fn selected_timeline_panel(session: &EditorSession) -> Option<TimelinePanelView> {
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    if let Some(tween) = crate::project::selected_tween_view(&session.workspace.state) {
+        return Some(tween);
+    }
+    #[cfg(feature = "editor-package-acacia-timeline")]
+    return crate::project::selected_timeline_view(&session.workspace.state);
+    #[cfg(not(feature = "editor-package-acacia-timeline"))]
+    None
 }

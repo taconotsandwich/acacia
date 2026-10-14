@@ -9,6 +9,7 @@ use super::{TweenDocument, invalid};
 
 mod edit;
 mod settings;
+mod target;
 pub(in crate::project) use edit::set_inspector_field;
 
 pub(in crate::project) fn inspector_fields(
@@ -65,7 +66,7 @@ fn fields(document: &TweenDocument) -> Vec<InspectorField> {
         }
         match node["kind"].as_u64().expect("kind") {
             0 => {
-                fields.target(&node["target"], "/target");
+                target::fields(&mut fields, node);
                 fields.value("Duration (s)", "/duration", &node["duration"]);
                 fields.boolean(
                     "Capture start on activation",
@@ -117,7 +118,7 @@ fn fields(document: &TweenDocument) -> Vec<InspectorField> {
     rows
 }
 
-fn label(index: usize, node: &Value) -> String {
+pub(super) fn label(index: usize, node: &Value) -> String {
     let kind = match node["kind"].as_u64() {
         Some(0) => match node["value_kind"].as_u64() {
             Some(0) => "Float",
@@ -201,25 +202,6 @@ impl Fields<'_> {
                 _ => "quat",
             },
         );
-    }
-
-    fn target(&mut self, target: &Value, path: &str) {
-        if let Some(name) = target.get("name") {
-            self.value("Target binding", &format!("{path}/name"), name);
-        } else {
-            self.target(&target["source"], &format!("{path}/source"));
-            // Existing channel selections are retained verbatim; axis changes
-            // are an explicit destination choice, not a value conversion.
-            let mask = target["mask"].as_u64().expect("mask");
-            let selected = ["X", "Y", "Z", "W"]
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| mask & (1 << i) != 0)
-                .map(|(_, v)| *v)
-                .collect::<String>();
-            self.rows
-                .push(InspectorField::new(&self.group, "Channels", selected));
-        }
     }
 }
 

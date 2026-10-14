@@ -10,6 +10,29 @@ pub(super) struct TweenDocument {
 }
 
 impl TweenDocument {
+    pub fn subtree(&self, root: usize) -> Result<TweenClip, EditorProjectError> {
+        self.node(root)?;
+        let mut remap = vec![None; self.nodes().len()];
+        let mut nodes = Vec::new();
+        for (index, item) in self.nodes().iter().enumerate().skip(root) {
+            let parent = parent_index(item).and_then(|i| remap[i]);
+            if index == root || parent.is_some() {
+                let mut item = item.clone();
+                item["parent"] = parent.map_or((-1).into(), Value::from);
+                if index == root {
+                    item["at"] = 0.into();
+                }
+                remap[index] = Some(nodes.len());
+                nodes.push(item);
+            }
+        }
+        TweenClip::deserialize(
+            &serde_json::to_vec(&serde_json::json!({"version":1,"nodes":nodes}))
+                .map_err(invalid)?,
+        )
+        .map_err(invalid)
+    }
+
     pub fn read(bytes: &[u8]) -> Result<Self, EditorProjectError> {
         TweenClip::deserialize(bytes).map_err(invalid)?;
         let root = serde_json::from_slice(bytes).map_err(invalid)?;
@@ -168,6 +191,7 @@ impl TweenDocument {
         }
         let item = &mut self.nodes_mut()[node];
         match path {
+            "/join_at" if item["kind"] == 3 => item["join_at"] = value,
             "/from" | "/effect" => {
                 if item["kind"] != 0 {
                     return Err(invalid("only a value clip has a start value or effect"));

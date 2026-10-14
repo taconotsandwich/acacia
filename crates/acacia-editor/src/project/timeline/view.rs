@@ -228,6 +228,8 @@ fn selected_timeline_asset_view(
         markers: marker_views(&table, &choices),
         asset_id: asset.id.clone(),
         asset_name: asset.name.clone(),
+        is_tween: false,
+        revision: String::new(),
         context_label: "Timeline Asset".to_string(),
         status_label: "Editable timeline asset".to_string(),
         editable: true,

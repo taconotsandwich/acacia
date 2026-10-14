@@ -64,6 +64,7 @@ pub(super) fn apply(
             .expect("validated enum")
     };
     match path {
+        "@binding-type" | "@channels" => super::target::apply(document, index, path, value),
         "@parent" => {
             let parent = document
                 .nodes()

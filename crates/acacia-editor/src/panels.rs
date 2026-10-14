@@ -200,7 +200,7 @@ pub static PANELS: &[PanelDescriptor] = &[
         role: PanelRole::Tool,
         region: PanelRegion::Bottom,
         closable: true,
-        owner: PanelOwner::ProjectPackage("acacia-timeline"),
+        owner: PanelOwner::ProjectPackage("acacia-tweening"),
         refresh: &[EditorRefreshHint::Inspector, EditorRefreshHint::Assets],
     },
     PanelDescriptor {

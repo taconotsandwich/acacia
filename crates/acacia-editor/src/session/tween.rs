@@ -2,6 +2,28 @@ use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSe
 use acacia_tween::TweenClip;
 
 impl EditorSession {
+    pub fn tween_compose(
+        &mut self,
+        asset_id: &str,
+        parent: usize,
+        kind: &str,
+        placement: &str,
+        at: f64,
+    ) -> EditorCommandResult {
+        let outcome = self.project_import_service().and_then(|service| {
+            project::tween_compose(
+                &service,
+                &mut self.workspace.state,
+                asset_id,
+                parent,
+                kind,
+                placement,
+                at,
+            )
+        });
+        self.commit_tween_edit(outcome)
+    }
+
     pub fn create_tween(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
         let outcome = self.project_import_service().and_then(|service| {
             project::create_tween_asset(&service, &mut self.workspace.state, name)
