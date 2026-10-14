@@ -46,6 +46,7 @@ impl AssetServer {
             pending_import_refresh: std::sync::Mutex::new(HashSet::new()),
             #[cfg(feature = "authoring")]
             active_import_loads: Arc::new(std::sync::Mutex::new(HashSet::new())),
+            residency: Arc::default(),
         }
     }
 
@@ -142,7 +143,7 @@ impl AssetServer {
         // after the claim, once no lock is held.
         let mut created: Option<Handle<T>> = None;
         let (existing, inserted) = self.handles.get_or_insert_with(id, || {
-            let handle = Handle::<T>::new(id);
+            let handle = Handle::<T>::tracked(id, Arc::clone(&self.residency));
             let untyped = UntypedHandle::from_typed(&handle);
             created = Some(handle);
             untyped
@@ -226,7 +227,7 @@ impl AssetServer {
         // after the claim, once no lock is held.
         let mut created: Option<Handle<T>> = None;
         let (existing, inserted) = self.handles.get_or_insert_with(id, || {
-            let handle = Handle::<T>::new(id);
+            let handle = Handle::<T>::tracked(id, Arc::clone(&self.residency));
             let untyped = UntypedHandle::from_typed(&handle);
             created = Some(handle);
             untyped

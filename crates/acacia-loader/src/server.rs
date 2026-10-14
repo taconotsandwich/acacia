@@ -81,6 +81,12 @@ impl<L: AssetLoader> ErasedLoader for LoaderWrapper<L> {
         ctx: &mut LoadContext,
     ) -> Result<Box<dyn Any + Send + Sync>, AssetError> {
         let asset = self.loader.load(bytes, ctx)?;
+        ctx.resident_footprint = match self.loader.resident_footprint(&asset) {
+            crate::ResidentFootprint::Unknown => {
+                crate::ResidentFootprint::SerializedEstimate(bytes.len() as u64)
+            }
+            footprint => footprint,
+        };
         Ok(Box::new(asset))
     }
 }
@@ -95,6 +101,7 @@ struct PendingLoad {
     parent_id: AssetId,
     parent_handle: UntypedHandle,
     decoded_data: Box<dyn Any + Send + Sync>,
+    resident_footprint: crate::ResidentFootprint,
     dep_ids: Vec<AssetId>,
     asset_type_id: AssetTypeId,
     completion: PendingCompletion,
@@ -202,6 +209,7 @@ pub struct AssetServer {
     pending_import_refresh: std::sync::Mutex<HashSet<AssetId>>,
     #[cfg(feature = "authoring")]
     active_import_loads: Arc<std::sync::Mutex<HashSet<AssetId>>>,
+    residency: Arc<crate::memory::ResidencyLedger>,
 }
 
 impl Resource for AssetServer {}

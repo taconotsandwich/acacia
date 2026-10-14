@@ -26,6 +26,8 @@ pub mod error;
 pub mod eviction;
 pub mod group_handle;
 pub mod handle;
+mod memory;
+pub use memory::{ResidentFootprint, ResidentMemory, ResidentMemorySnapshot};
 #[cfg(feature = "hot-reload")]
 pub mod hot_reload;
 pub mod loader;

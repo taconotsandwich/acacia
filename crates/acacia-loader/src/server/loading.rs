@@ -79,7 +79,8 @@ impl AssetServer {
 
                             if dependencies.is_empty() {
                                 match boxed.downcast::<T>() { Ok(asset) => {
-                                    handle_clone.set_loaded(*asset);
+                                    handle_clone
+                                        .set_loaded_with_footprint(*asset, ctx.resident_footprint);
                                     tx.send(AssetEvent::Loaded {
                                         id,
                                         type_id: AssetTypeId::of::<T>(),
@@ -97,6 +98,7 @@ impl AssetServer {
                                     parent_id: id,
                                     parent_handle: untyped,
                                     decoded_data: boxed,
+                                    resident_footprint: ctx.resident_footprint,
                                     dep_ids: dependencies,
                                     asset_type_id: AssetTypeId::of::<T>(),
                                     completion: PendingCompletion::Load,
@@ -170,7 +172,7 @@ impl AssetServer {
 
                 if dependencies.is_empty() {
                     match boxed.downcast::<T>() { Ok(asset) => {
-                        handle.set_loaded(*asset);
+                        handle.set_loaded_with_footprint(*asset, ctx.resident_footprint);
                         self.push_event_sync(AssetEvent::Loaded {
                             id,
                             type_id: AssetTypeId::of::<T>(),
@@ -188,6 +190,7 @@ impl AssetServer {
                         parent_id: id,
                         parent_handle: untyped,
                         decoded_data: boxed,
+                        resident_footprint: ctx.resident_footprint,
                         dep_ids: dependencies,
                         asset_type_id: AssetTypeId::of::<T>(),
                         completion: PendingCompletion::Load,
@@ -331,9 +334,10 @@ impl AssetServer {
     fn complete_pending_load(&self, pending: PendingLoad) {
         match pending.completion {
             PendingCompletion::Load => {
-                pending
-                    .parent_handle
-                    .erased_set_loaded(pending.decoded_data);
+                pending.parent_handle.erased_set_loaded_with_footprint(
+                    pending.decoded_data,
+                    pending.resident_footprint,
+                );
                 self.push_event_sync(AssetEvent::Loaded {
                     id: pending.parent_id,
                     type_id: pending.asset_type_id,
@@ -342,7 +346,7 @@ impl AssetServer {
             PendingCompletion::Reload => {
                 if pending
                     .parent_handle
-                    .erased_reload_with(pending.decoded_data)
+                    .erased_reload_with_footprint(pending.decoded_data, pending.resident_footprint)
                 {
                     self.discovered_dependencies.insert(pending.parent_id, pending.dep_ids);
                     self.push_event_sync(AssetEvent::Reloaded {

@@ -85,6 +85,7 @@ impl AssetServer {
                     parent_id: asset_id,
                     parent_handle: untyped,
                     decoded_data: boxed,
+                    resident_footprint: ctx.resident_footprint,
                     dep_ids: dependencies,
                     asset_type_id: load_record.asset_type_id,
                     completion: PendingCompletion::Reload,
@@ -94,7 +95,7 @@ impl AssetServer {
             }
         }
 
-        if untyped.erased_reload_with(boxed) {
+        if untyped.erased_reload_with_footprint(boxed, ctx.resident_footprint) {
             self.discovered_dependencies.insert(asset_id, dependencies);
             self.push_event_sync(AssetEvent::Reloaded { id: asset_id });
             return Ok(());

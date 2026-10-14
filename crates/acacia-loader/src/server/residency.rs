@@ -1,4 +1,35 @@
 impl AssetServer {
+    /// Allocation census, not process RSS or GPU memory. Weak records retain
+    /// no payloads; old revisions disappear from the census after final release.
+    pub fn resident_memory(&self) -> crate::ResidentMemorySnapshot {
+        use crate::memory::ResidencyClass;
+        let current: HashMap<_, _> = self
+            .handles
+            .snapshot()
+            .into_iter()
+            .filter_map(|(id, handle)| {
+                let (address, readers) = handle.allocation_state()?;
+                let class = if self.priority_for_eviction(id) == PriorityTier::Critical {
+                    ResidencyClass::Pinned
+                } else if handle.ref_count() > 0 || readers {
+                    ResidencyClass::Referenced
+                } else {
+                    ResidencyClass::Unreferenced
+                };
+                Some(((id, address), class))
+            })
+            .collect();
+        self.residency
+            .snapshot(|id, address| current.get(&(id, address)).copied())
+    }
+
+    /// Footprint of the currently installed revision, if it has loaded.
+    pub fn resident_footprint(&self, id: AssetId) -> Option<crate::ResidentFootprint> {
+        let handle = self.handles.get(&id)?;
+        let (address, _) = handle.allocation_state()?;
+        self.residency.footprint_for(address)
+    }
+
     /// Transition a handle to `HandleState::Missing`.
     ///
     /// Called when the source file for an asset is deleted. If the handle
