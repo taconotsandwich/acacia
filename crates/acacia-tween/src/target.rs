@@ -40,6 +40,23 @@ tween_type!(Vec4, Vector4, Vec4);
 tween_type!(Quat, Quaternion, Quat);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TweenAxis {
+    X,
+    Y,
+    Z,
+}
+
+pub trait TweenVector: TweenType {
+    const DIMENSIONS: u8;
+}
+impl TweenVector for Vec2 {
+    const DIMENSIONS: u8 = 2;
+}
+impl TweenVector for Vec3 {
+    const DIMENSIONS: u8 = 3;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransformProperty {
     LocalPosition2D,
     LocalPosition3D,
@@ -67,6 +84,21 @@ pub(crate) enum TargetBinding {
         byte_offset: u32,
     },
     Named(Arc<str>),
+    Channels {
+        source: Arc<TargetBinding>,
+        source_kind: TweenValueKind,
+        mask: u8,
+    },
+}
+
+impl TargetBinding {
+    pub(crate) fn is_concrete(&self) -> bool {
+        match self {
+            Self::Named(_) => false,
+            Self::Channels { source, .. } => source.is_concrete(),
+            _ => true,
+        }
+    }
 }
 
 /// A destination description. Creating one performs no world access and
@@ -135,3 +167,34 @@ transform_targets!(Vec3;
     world_position_3d => WorldPosition3D, world_scale_3d => WorldScale3D);
 transform_targets!(f32; local_rotation_2d => LocalRotation2D, world_rotation_2d => WorldRotation2D);
 transform_targets!(Quat; local_rotation_3d => LocalRotation3D, world_rotation_3d => WorldRotation3D);
+
+impl TweenTarget<f32> {
+    pub fn axis<T: TweenVector>(
+        target: TweenTarget<T>,
+        axis: TweenAxis,
+    ) -> Result<Self, TweenError> {
+        if axis as u8 >= T::DIMENSIONS {
+            return Err(TweenError::TypeMismatch);
+        }
+        Ok(Self::channels(target, 1 << axis as u8))
+    }
+
+    pub fn uniform_scale_2d(entity: Entity) -> Result<Self, TweenError> {
+        Ok(Self::channels(TweenTarget::local_scale_2d(entity)?, 3))
+    }
+
+    pub fn uniform_scale_3d(entity: Entity) -> Result<Self, TweenError> {
+        Ok(Self::channels(TweenTarget::local_scale_3d(entity)?, 7))
+    }
+
+    fn channels<T: TweenVector>(target: TweenTarget<T>, mask: u8) -> Self {
+        Self {
+            binding: TargetBinding::Channels {
+                source: Arc::new(target.binding),
+                source_kind: T::KIND,
+                mask,
+            },
+            marker: PhantomData,
+        }
+    }
+}

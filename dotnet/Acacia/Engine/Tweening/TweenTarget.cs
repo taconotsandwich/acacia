@@ -12,7 +12,13 @@ internal enum TweenTransformProperty : byte
 
 internal sealed record TweenTargetBinding(
     EntityRef Entity, TweenTransformProperty? Transform = null,
-    TweenBinding? Field = null, string? Name = null);
+    TweenBinding? Field = null, string? Name = null,
+    TweenTargetBinding? Source = null, TweenValueKind SourceKind = default, byte Mask = 0)
+{
+    internal bool IsConcrete => Name is null && (Source?.IsConcrete ?? true);
+}
+
+public enum TweenAxis : byte { X, Y, Z }
 
 /// <summary>A typed destination description. No property value is captured until playback.</summary>
 public readonly struct TweenTarget<T> where T : unmanaged
@@ -40,6 +46,19 @@ public readonly struct TweenTarget<T> where T : unmanaged
 
 public static class TweenTargets
 {
+    public static TweenTarget<float> Axis(TweenTarget<Vector2> target, TweenAxis axis)
+    { EnumGuards.ThrowIfUndefined(axis, nameof(axis)); if (axis == TweenAxis.Z) throw new ArgumentOutOfRangeException(nameof(axis)); return Channels(target, (byte)(1 << (byte)axis)); }
+    public static TweenTarget<float> Axis(TweenTarget<Vector3> target, TweenAxis axis)
+    { EnumGuards.ThrowIfUndefined(axis, nameof(axis)); return Channels(target, (byte)(1 << (byte)axis)); }
+    public static TweenTarget<float> UniformScale2D(EntityRef entity) => Channels(LocalScale2D(entity), 3);
+    public static TweenTarget<float> UniformScale3D(EntityRef entity) => Channels(LocalScale3D(entity), 7);
+
+    private static TweenTarget<float> Channels<T>(TweenTarget<T> target, byte mask) where T : unmanaged
+    {
+        if (target.Binding is null) throw new ArgumentException("A channel target needs a valid vector source.", nameof(target));
+        return new(new(default, Source: target.Binding, SourceKind: TweenTypedValue<T>.Kind, Mask: mask));
+    }
+
     public static TweenTarget<Vector2> LocalPosition2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.LocalPosition2D);
     public static TweenTarget<Vector3> LocalPosition3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.LocalPosition3D);
     public static TweenTarget<float> LocalRotation2D(EntityRef entity) => Transform<float>(entity, TweenTransformProperty.LocalRotation2D);

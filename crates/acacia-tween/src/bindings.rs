@@ -34,7 +34,7 @@ impl TweenBindings {
         target: TweenTarget<T>,
     ) -> Result<&mut Self, TweenError> {
         let name = name.into();
-        if name.trim().is_empty() || matches!(target.binding, TargetBinding::Named(_)) {
+        if name.trim().is_empty() || !target.binding.is_concrete() {
             return Err(TweenError::MissingBinding);
         }
         self.targets.insert(name, (T::KIND, target.binding));
@@ -60,6 +60,15 @@ impl TweenBindings {
         kind: TweenValueKind,
     ) -> Result<TargetBinding, TweenError> {
         match target {
+            TargetBinding::Channels {
+                source,
+                source_kind,
+                mask,
+            } => Ok(TargetBinding::Channels {
+                source: Arc::new(self.target(source, *source_kind)?),
+                source_kind: *source_kind,
+                mask: *mask,
+            }),
             TargetBinding::Named(name) => {
                 let (bound_kind, binding) =
                     self.targets.get(name).ok_or(TweenError::MissingBinding)?;

@@ -83,3 +83,30 @@ fn malformed_wire_and_null_lease_operations_are_rejected_without_ownership_trans
         assert_eq!(acacia_tween_lease_release(ptr::null_mut()), StatusCode::Ok);
     }
 }
+
+#[test]
+fn malformed_channel_masks_and_value_types_are_rejected_before_playback() {
+    let mut world = make_world(4);
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::identity());
+    let _guard = enter(&mut world);
+    for (mask, source_kind, value_kind) in [(0, 2, 0), (8, 2, 0), (5, 2, 0), (1, 0, 0), (1, 2, 2)] {
+        let mut wire = delay();
+        let node = &mut wire["nodes"][0];
+        node["kind"] = 0.into();
+        node["value_kind"] = value_kind.into();
+        node["to"] = serde_json::json!([10, 0, 0, 0]);
+        node["target"] = serde_json::json!({
+            "source": {"entity": ffi_entity(entity).0, "transform": 1},
+            "source_kind": source_kind, "mask": mask,
+        });
+        let bytes = serde_json::to_vec(&wire).unwrap();
+        let mut lease = ptr::null_mut();
+        // SAFETY: the complete input/output buffers live through this call.
+        assert_eq!(
+            unsafe { acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, 1, &mut lease) },
+            StatusCode::InvalidArgument
+        );
+        assert!(lease.is_null());
+    }
+}

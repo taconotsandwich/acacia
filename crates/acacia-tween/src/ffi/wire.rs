@@ -36,10 +36,14 @@ struct WireNode {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireTarget {
+    #[serde(default)]
     entity: u64,
     transform: Option<u8>,
     component: Option<u32>,
     offset: Option<u32>,
+    source: Option<Box<WireTarget>>,
+    source_kind: Option<u8>,
+    mask: Option<u8>,
 }
 
 #[derive(Deserialize)]
@@ -101,6 +105,32 @@ pub(super) fn phase(value: u8) -> Result<TweenUpdatePhase, TweenError> {
 
 impl WireTarget {
     fn decode(&self) -> Result<TargetBinding, TweenError> {
+        if let Some(source) = &self.source {
+            if self.entity != 0
+                || self.transform.is_some()
+                || self.component.is_some()
+                || self.offset.is_some()
+            {
+                return Err(TweenError::InvalidValue);
+            }
+            let source_kind = match self.source_kind {
+                Some(1) => crate::TweenValueKind::Vector2,
+                Some(2) => crate::TweenValueKind::Vector3,
+                _ => return Err(TweenError::TypeMismatch),
+            };
+            let source = source.decode()?;
+            if matches!(source, TargetBinding::Channels { .. }) {
+                return Err(TweenError::TypeMismatch);
+            }
+            return Ok(TargetBinding::Channels {
+                source: Arc::new(source),
+                source_kind,
+                mask: self.mask.ok_or(TweenError::InvalidValue)?,
+            });
+        }
+        if self.mask.is_some() || self.source_kind.is_some() {
+            return Err(TweenError::InvalidValue);
+        }
         let entity = Entity::new(self.entity as u32, (self.entity >> 32) as u32);
         if entity.generation() == 0 {
             return Err(TweenError::MissingBinding);

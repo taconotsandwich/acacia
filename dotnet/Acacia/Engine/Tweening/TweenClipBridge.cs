@@ -56,15 +56,8 @@ internal static class TweenClipBridge
         if (clip.Target is { } target)
         {
             target = bindings.Resolve(target, clip.ValueKind);
-            writer.WriteStartObject("target");
-            writer.WriteNumber("entity", target.Entity.Inner.Bits);
-            if (target.Transform is { } transform) writer.WriteNumber("transform", (byte)transform);
-            if (target.Field is { } field)
-            {
-                writer.WriteNumber("component", field.ComponentType);
-                writer.WriteNumber("offset", field.ByteOffset);
-            }
-            writer.WriteEndObject();
+            writer.WritePropertyName("target");
+            WriteTarget(writer, target);
             writer.WriteNumber("value_kind", (byte)clip.ValueKind);
             WriteValue(writer, "to", clip.ToValue);
             if (clip.From is { } from) WriteValue(writer, "from", from);
@@ -79,6 +72,29 @@ internal static class TweenClipBridge
         writer.WriteEndObject();
         foreach (var child in clip.Children)
             WriteNode(writer, child.Clip, bindings, index, child.At, depth + 1, ref next, callbacks);
+    }
+
+    private static void WriteTarget(Utf8JsonWriter writer, TweenTargetBinding target)
+    {
+        writer.WriteStartObject();
+        if (target.Source is { } source)
+        {
+            writer.WritePropertyName("source");
+            WriteTarget(writer, source);
+            writer.WriteNumber("source_kind", (byte)target.SourceKind);
+            writer.WriteNumber("mask", target.Mask);
+        }
+        else
+        {
+            writer.WriteNumber("entity", target.Entity.Inner.Bits);
+            if (target.Transform is { } transform) writer.WriteNumber("transform", (byte)transform);
+            if (target.Field is { } field)
+            {
+                writer.WriteNumber("component", field.ComponentType);
+                writer.WriteNumber("offset", field.ByteOffset);
+            }
+        }
+        writer.WriteEndObject();
     }
 
     private static void WriteSettings(Utf8JsonWriter writer, TweenSettings settings)

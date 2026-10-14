@@ -8,7 +8,7 @@ public sealed class TweenBindings
     public TweenBindings BindTarget<T>(string name, TweenTarget<T> target) where T : unmanaged
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (target.Binding is null || target.Binding.Name is not null)
+        if (target.Binding is null || !target.Binding.IsConcrete)
             throw new ArgumentException("A binding must resolve to a concrete target.", nameof(target));
         _targets[name] = (TweenTypedValue<T>.Kind, target.Binding);
         return this;
@@ -24,6 +24,7 @@ public sealed class TweenBindings
 
     internal TweenTargetBinding Resolve(TweenTargetBinding target, TweenValueKind kind)
     {
+        if (target.Source is { } source) return target with { Source = Resolve(source, target.SourceKind) };
         if (target.Name is null) return target;
         if (!_targets.TryGetValue(target.Name, out var binding))
             throw new ArgumentException($"Tween target '{target.Name}' is not bound.");

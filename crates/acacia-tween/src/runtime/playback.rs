@@ -459,12 +459,7 @@ fn compile_node(
             to,
             ..
         } => {
-            let target = ResolvedTarget {
-                binding: bindings.target(target, *kind)?,
-                kind: *kind,
-                #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-                ancestors: std::sync::Mutex::new(Vec::new()),
-            };
+            let target = ResolvedTarget::new(bindings.target(target, *kind)?, *kind)?;
             let baseline = target.read(world).map_err(|_| TweenError::MissingBinding)?;
             if baseline.kind() != *kind {
                 return Err(TweenError::TypeMismatch);

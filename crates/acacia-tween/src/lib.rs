@@ -41,7 +41,7 @@ pub use settings::{
     TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase,
 };
 pub use system::{tween_system_exclusive, tween_system_tick};
-pub use target::{TweenTarget, TweenType};
+pub use target::{TweenAxis, TweenTarget, TweenType, TweenVector};
 pub use tween_ease::TweenEase;
 pub use value::TweenValueKind;
 

@@ -17,13 +17,49 @@ use crate::{
 pub(crate) struct ResolvedTarget {
     pub binding: TargetBinding,
     pub kind: TweenValueKind,
+    source: Option<Box<ResolvedTarget>>,
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub ancestors: std::sync::Mutex<Vec<Entity>>,
 }
 
 impl ResolvedTarget {
+    pub fn new(binding: TargetBinding, kind: TweenValueKind) -> Result<Self, crate::TweenError> {
+        let source = if let TargetBinding::Channels {
+            source,
+            source_kind,
+            mask,
+        } = &binding
+        {
+            let full = match source_kind {
+                TweenValueKind::Vector2 => 3,
+                TweenValueKind::Vector3 => 7,
+                _ => 0,
+            };
+            if kind != TweenValueKind::Scalar
+                || full == 0
+                || *mask == 0
+                || mask & !full != 0
+                || !mask.is_power_of_two() && *mask != full
+                || matches!(**source, TargetBinding::Channels { .. })
+            {
+                return Err(crate::TweenError::TypeMismatch);
+            }
+            Some(Box::new(Self::new((**source).clone(), *source_kind)?))
+        } else {
+            None
+        };
+        Ok(Self {
+            binding,
+            kind,
+            source,
+            #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+            ancestors: std::sync::Mutex::new(Vec::new()),
+        })
+    }
+
     pub(super) fn is_world(&self) -> bool {
-        matches!(self.binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
+        self.source.as_ref().is_some_and(|source| source.is_world())
+            || matches!(self.binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
     }
 
     pub(super) fn hierarchy_depth(&self, world: &World) -> Result<u32, TweenOutcome> {
@@ -45,6 +81,10 @@ impl ResolvedTarget {
                 *entity
             }
             TargetBinding::Named(_) => Entity::PLACEHOLDER,
+            TargetBinding::Channels { .. } => self
+                .source
+                .as_ref()
+                .map_or(Entity::PLACEHOLDER, |s| s.entity()),
         }
     }
 
@@ -54,11 +94,16 @@ impl ResolvedTarget {
         }
         self.read_value(world)
             .and_then(TweenValue::validated)
+            .filter(|value| value.kind() == self.kind)
             .ok_or(TweenOutcome::BindingInvalidated)
     }
 
     fn read_value(&self, world: &World) -> Option<TweenValue> {
         match &self.binding {
+            TargetBinding::Channels { mask, .. } => Some(TweenValue::F32(
+                self.source.as_ref()?.read(world).ok()?.components()
+                    [mask.trailing_zeros() as usize],
+            )),
             TargetBinding::Field {
                 entity,
                 component,
@@ -126,6 +171,24 @@ impl ResolvedTarget {
 
     fn write_value(&self, world: &mut World, value: TweenValue) -> Option<()> {
         match &self.binding {
+            TargetBinding::Channels { mask, .. } => {
+                let TweenValue::F32(value) = value else {
+                    return None;
+                };
+                let source = self.source.as_ref()?;
+                let mut parts = source.read(world).ok()?.components();
+                for (index, part) in parts.iter_mut().enumerate() {
+                    if mask & (1 << index) != 0 {
+                        *part = value;
+                    }
+                }
+                source
+                    .write(
+                        world,
+                        TweenValue::from_components(source.kind as u8, parts)?,
+                    )
+                    .ok()?;
+            }
             TargetBinding::Field {
                 entity,
                 component,
@@ -202,6 +265,23 @@ impl ResolvedTarget {
         if self.entity() != other.entity() {
             return false;
         }
+        if let (
+            TargetBinding::Channels {
+                source: a,
+                mask: a_mask,
+                ..
+            },
+            TargetBinding::Channels {
+                source: b,
+                mask: b_mask,
+                ..
+            },
+        ) = (&self.binding, &other.binding)
+        {
+            if a == b {
+                return a_mask & b_mask != 0;
+            }
+        }
         match (self.physical_range(), other.physical_range()) {
             (Some((a, a_start, a_len)), Some((b, b_start, b_len))) => {
                 a == b && a_start < b_start + b_len && b_start < a_start + a_len
@@ -212,6 +292,28 @@ impl ResolvedTarget {
 
     fn physical_range(&self) -> Option<(ComponentTypeId, u64, u64)> {
         match &self.binding {
+            TargetBinding::Channels { mask, .. } => {
+                let source = self.source.as_ref()?;
+                let (component, start, length) = source.physical_range()?;
+                // Parent rotation can make one world position axis touch several
+                // local coordinates. Preserve that ownership against local writers.
+                if matches!(
+                    source.binding,
+                    TargetBinding::Transform {
+                        property: crate::target::TransformProperty::WorldPosition2D
+                            | crate::target::TransformProperty::WorldPosition3D,
+                        ..
+                    }
+                ) {
+                    Some((component, start, length))
+                } else {
+                    Some((
+                        component,
+                        start + u64::from(mask.trailing_zeros()) * 4,
+                        u64::from(mask.count_ones()) * 4,
+                    ))
+                }
+            }
             TargetBinding::Field {
                 component,
                 byte_offset,
