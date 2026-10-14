@@ -26,6 +26,7 @@ fn round_trip_preserves_key_indices_and_bounds() {
         assert!(encoded.as_bytes().len() < source.len() * components * 4);
         let decoded = Keyframes::from_bytes(encoded.as_bytes()).unwrap();
         assert_eq!(decoded.len(), source.len());
+        assert!(!decoded.is_empty());
         assert_eq!(decoded.components(), components);
         for (index, expected) in source.iter().enumerate() {
             let value = decoded.key(index).unwrap();
@@ -77,11 +78,44 @@ fn clones_keep_storage_alive_across_threads() {
 #[cfg(feature = "authoring")]
 #[test]
 fn validates_authoring_inputs() {
-    assert!(Keyframes::encode(&[], 3, 0.01).is_err());
-    assert!(Keyframes::encode(&[[0.0; 4]], 0, 0.01).is_err());
-    assert!(Keyframes::encode(&[[0.0; 4]], 5, 0.01).is_err());
-    assert!(Keyframes::encode(&[[0.0; 4]], 3, f32::NAN).is_err());
-    assert!(Keyframes::encode(&[[f32::INFINITY; 4]], 3, 0.01).is_err());
+    assert_eq!(
+        Keyframes::encode(&[], 3, 0.01).unwrap_err(),
+        Error::InvalidInput
+    );
+    for components in [0, 5, usize::MAX] {
+        assert_eq!(
+            Keyframes::encode(&[[0.0; 4]], components, 0.01).unwrap_err(),
+            Error::InvalidInput
+        );
+    }
+    for precision in [f32::NAN, f32::INFINITY, -f32::INFINITY, -0.01] {
+        assert_eq!(
+            Keyframes::encode(&[[0.0; 4]], 3, precision).unwrap_err(),
+            Error::InvalidInput
+        );
+    }
+    for value in [f32::INFINITY, -f32::INFINITY, f32::NAN] {
+        assert_eq!(
+            Keyframes::encode(&[[value; 4]], 3, 0.01).unwrap_err(),
+            Error::InvalidInput
+        );
+    }
+    let lossless = Keyframes::encode(&[[1.0, 2.0, 3.0, 4.0]], 4, 0.0).unwrap();
+    assert_eq!(lossless.key(0), Some([1.0, 2.0, 3.0, 4.0]));
+}
+
+#[cfg(feature = "authoring")]
+#[test]
+fn accepts_the_key_limit_and_rejects_the_next_key_before_native_encoding() {
+    let mut values = vec![[1.0, 0.0, 0.0, 0.0]; 1_048_576];
+    let encoded = Keyframes::encode(&values, 1, 0.01).unwrap();
+    assert_eq!(encoded.len(), values.len());
+    assert_eq!(encoded.key(values.len() - 1).unwrap()[0], 1.0);
+    values.push([1.0, 0.0, 0.0, 0.0]);
+    assert_eq!(
+        Keyframes::encode(&values, 1, 0.01).unwrap_err(),
+        Error::InvalidInput
+    );
 }
 
 proptest::proptest! {
