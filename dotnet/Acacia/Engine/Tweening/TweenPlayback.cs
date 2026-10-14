@@ -83,7 +83,12 @@ internal sealed class TweenLease : SafeHandle
     internal static void Check(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Tween playback operation failed", status));
+        {
+            byte error = NativeMethods.acacia_tween_last_error();
+            string message = NativeErrors.Describe("Tween playback operation failed", status);
+            if (error <= (byte)TweenError.InitializationMismatch) throw new TweenException((TweenError)error, $"{(TweenError)error}: {message}");
+            throw new InvalidOperationException(message);
+        }
     }
 }
 

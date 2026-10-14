@@ -1,11 +1,7 @@
+use super::error::{boundary, status};
 use crate::wire::ease::{WireEase, mode};
 use crate::{TweenCurve, TweenCurveKey};
 use acacia_scripting_core::StatusCode;
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
-fn boundary(action: impl FnOnce() -> StatusCode) -> StatusCode {
-    catch_unwind(AssertUnwindSafe(action)).unwrap_or(StatusCode::InternalError)
-}
 
 /// Create immutable curve storage independent of an engine world.
 ///
@@ -33,13 +29,15 @@ pub unsafe extern "C" fn acacia_tween_curve_create(
         unsafe {
             output.write(core::ptr::null_mut());
         }
-        let Ok(mode) = mode(interpolation) else {
-            return StatusCode::InvalidArgument;
+        let mode = match mode(interpolation) {
+            Ok(mode) => mode,
+            Err(error) => return status(error),
         };
         // SAFETY: caller supplies count readable keys; bounded count fits isize.
         let keys = unsafe { core::slice::from_raw_parts(keys, count as usize) };
-        let Ok(curve) = TweenCurve::create(keys, mode) else {
-            return StatusCode::InvalidArgument;
+        let curve = match TweenCurve::create(keys, mode) {
+            Ok(curve) => curve,
+            Err(error) => return status(error),
         };
         // SAFETY: output is writable; Box transfers its unique ownership to caller.
         unsafe {
@@ -85,8 +83,9 @@ pub unsafe extern "C" fn acacia_tween_curve_evaluate(
             return StatusCode::InvalidArgument;
         }
         // SAFETY: caller keeps curve ownership alive throughout this shared read.
-        let Ok(value) = unsafe { &*curve }.evaluate(time) else {
-            return StatusCode::InvalidArgument;
+        let value = match unsafe { &*curve }.evaluate(time) {
+            Ok(value) => value,
+            Err(error) => return status(error),
         };
         // SAFETY: caller provides writable aligned output.
         unsafe {
@@ -120,8 +119,9 @@ pub unsafe extern "C" fn acacia_tween_ease_evaluate(
         let Ok(wire) = serde_json::from_slice::<WireEase>(bytes) else {
             return StatusCode::InvalidArgument;
         };
-        let Ok(value) = wire.decode().and_then(|ease| ease.evaluate(time)) else {
-            return StatusCode::InvalidArgument;
+        let value = match wire.decode().and_then(|ease| ease.evaluate(time)) {
+            Ok(value) => value,
+            Err(error) => return status(error),
         };
         // SAFETY: caller provides writable aligned output.
         unsafe {

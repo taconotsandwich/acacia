@@ -8,7 +8,7 @@ internal static class TweenClipSerialization
     internal static unsafe TweenClip Read(ReadOnlySpan<byte> data)
     {
         if (data.Length == 0 || data.Length > 16 * 1024 * 1024)
-            throw new ArgumentException("A serialized clip must contain at most 16 MiB.", nameof(data));
+            throw TweenErrors.Create(TweenError.InvalidComposition, "A serialized clip must contain at most 16 MiB.", nameof(data));
         fixed (byte* bytes = data)
             TweenLease.Check(NativeMethods.acacia_tween_clip_validate_definition((IntPtr)bytes, (uint)data.Length));
         // Validation and semantics are shared with Rust. Rebuild the immutable

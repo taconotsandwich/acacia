@@ -54,11 +54,11 @@ public sealed class TweenEffectTests
     public void EffectsRejectUnsupportedTypesAndInvalidTimingBeforeNativeCalls()
     {
         var target = TweenTarget<Vector3>.Named("position");
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenEffects.Shake(target, Vector3.One, 1, new(0, 0, 1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenEffects.Punch(target, Vector3.One, 1, new(1, float.NaN)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenEffects.Punch(target, Vector3.One, double.MaxValue, new(float.MaxValue, 0)));
-        Assert.Throws<ArgumentException>(() => TweenEffects.Punch(TweenTarget<Quaternion>.Named("rotation"), Quaternion.Identity, 1, new(1, 0)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenEffects.Punch(target, new Vector3(float.NaN), 1, new(1, 0)));
+        Assert.Throws<TweenException>(() => TweenEffects.Shake(target, Vector3.One, 1, new(0, 0, 1)));
+        Assert.Throws<TweenException>(() => TweenEffects.Punch(target, Vector3.One, 1, new(1, float.NaN)));
+        Assert.Throws<TweenException>(() => TweenEffects.Punch(target, Vector3.One, double.MaxValue, new(float.MaxValue, 0)));
+        Assert.Throws<TweenException>(() => TweenEffects.Punch(TweenTarget<Quaternion>.Named("rotation"), Quaternion.Identity, 1, new(1, 0)));
+        Assert.Throws<TweenException>(() => TweenEffects.Punch(target, new Vector3(float.NaN), 1, new(1, 0)));
     }
 
     private static void WithWorld(Action action)

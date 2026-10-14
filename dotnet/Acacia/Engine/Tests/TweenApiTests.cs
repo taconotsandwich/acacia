@@ -194,17 +194,17 @@ public class TweenApiTests : IDisposable
     [Fact]
     public void TweenCreation_RejectsInvalidInputsBeforeFfi()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<TweenException>(
             () => Tween.Position(default, new Vector3(float.NaN, 0f, 0f), 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<TweenException>(
             () => Tween.Position(default, Vector3.Zero, -1f));
-        Assert.Throws<InvalidEntityException>(
+        Assert.Throws<TweenException>(
             () => Tween.Position(default, Vector3.Zero, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<TweenException>(
             () => Tween.Rotation(default, default, 1f));
-        Assert.Throws<ArgumentException>(
+        Assert.Throws<TweenException>(
             () => Tween.Float(default, default, 1f, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<TweenException>(
             () => Tween.Color(default, default(TweenBinding<Vector4>), new Vector4(float.PositiveInfinity), 1f));
     }
 
@@ -213,17 +213,17 @@ public class TweenApiTests : IDisposable
     {
         TweenHandle handle = TweenHandle.Invalid;
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenEase.BuiltIn((Ease)200));
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.Seek(double.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetProgress(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetTimeScale(float.PositiveInfinity));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.Delay(1).With(new TweenSettings { Delay = double.NaN }));
+        Assert.Throws<TweenException>(() => TweenEase.BuiltIn((Ease)200));
+        Assert.Throws<TweenException>(() => handle.Seek(double.NaN));
+        Assert.Throws<TweenException>(() => handle.SetProgress(-1));
+        Assert.Throws<TweenException>(() => handle.SetTimeScale(float.PositiveInfinity));
+        Assert.Throws<TweenException>(() => TweenClip.Delay(1).With(new TweenSettings { Delay = double.NaN }));
     }
 
     [Fact]
     public void TweenPluginAndMath_RejectNonFiniteInputs()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenPlugin.Tick(float.NaN));
+        Assert.Throws<TweenException>(() => TweenPlugin.Tick(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.Lerp(float.NaN, 1f, 0.5f));
         Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.InverseLerp(0f, 1f, float.PositiveInfinity));
         Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.LerpUnclamped(0f, 1f, float.NaN));

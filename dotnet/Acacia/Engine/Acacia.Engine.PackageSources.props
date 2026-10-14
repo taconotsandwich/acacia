@@ -912,6 +912,7 @@
     <Compile Include="Tweening/TweenClipBridge.cs" />
     <Compile Include="Tweening/TweenDispatch.cs" />
     <Compile Include="Tweening/TweenCapacity.cs" />
+    <Compile Include="Tweening/TweenException.cs" />
     <Compile Include="Tweening/TweenPlayback.cs" />
     <Compile Include="Tweening/TweenHandle.Playback.cs" />
     <Compile Include="Tweening/TweenGuards.cs" />

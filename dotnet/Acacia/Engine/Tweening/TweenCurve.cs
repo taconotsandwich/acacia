@@ -17,8 +17,8 @@ public sealed class TweenCurve : IDisposable
 
     public static unsafe TweenCurve Create(ReadOnlySpan<TweenCurveKey> keys, TweenCurveInterpolation interpolation)
     {
-        EnumGuards.ThrowIfUndefined(interpolation, nameof(interpolation));
-        if (keys.Length < 2 || keys.Length > 65_536) throw new ArgumentOutOfRangeException(nameof(keys));
+        TweenErrors.RequireEnum(interpolation, nameof(interpolation));
+        if (keys.Length < 2 || keys.Length > 65_536) throw TweenErrors.Create(TweenError.InvalidValue, nameof(keys));
         // Freeze caller storage before validating/transferring it to native ownership.
         var copy = keys.ToArray();
         var native = new FfiTweenCurveKey[copy.Length];
@@ -31,7 +31,7 @@ public sealed class TweenCurve : IDisposable
             StatusCode status = NativeMethods.acacia_tween_curve_create((IntPtr)data,
                 (uint)native.Length, (byte)interpolation, (IntPtr)(&pointer));
             if (status == StatusCode.InvalidArgument)
-                throw new ArgumentException("Curve keys must be finite, strictly ordered from time 0 to 1, and have finite segment extrema.", nameof(keys));
+                throw TweenErrors.Create(TweenError.InvalidValue, "Curve keys must be finite, strictly ordered from time 0 to 1, and have finite segment extrema.", nameof(keys));
             TweenLease.Check(status);
         }
         return new(copy, interpolation, pointer);
@@ -40,7 +40,7 @@ public sealed class TweenCurve : IDisposable
     public static TweenCurve Bake(Func<float, float> function, int sampleCount)
     {
         ArgumentNullException.ThrowIfNull(function);
-        if (sampleCount < 2 || sampleCount > 65_536) throw new ArgumentOutOfRangeException(nameof(sampleCount));
+        if (sampleCount < 2 || sampleCount > 65_536) throw TweenErrors.Create(TweenError.InvalidValue, nameof(sampleCount));
         var keys = new TweenCurveKey[sampleCount];
         for (int i = 0; i < keys.Length; i++)
         {
@@ -52,7 +52,7 @@ public sealed class TweenCurve : IDisposable
 
     public float Evaluate(float normalizedTime)
     {
-        if (!float.IsFinite(normalizedTime)) throw new ArgumentOutOfRangeException(nameof(normalizedTime));
+        if (!float.IsFinite(normalizedTime)) throw TweenErrors.Create(TweenError.InvalidTime, nameof(normalizedTime));
         return _lease.Evaluate(normalizedTime);
     }
 

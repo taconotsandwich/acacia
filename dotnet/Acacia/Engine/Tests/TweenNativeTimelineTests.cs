@@ -101,7 +101,7 @@ public sealed partial class TweenNativeTimelineTests
             var entity = Entity();
             int completions = 0;
             var old = Move(entity, 10).With(Manual).Play().OnComplete(() => completions++)
-                .OnTerminated(_ => Assert.Throws<InvalidOperationException>(() => Move(entity, 20).With(Manual).Play()));
+                .OnTerminated(_ => Assert.Throws<TweenException>(() => Move(entity, 20).With(Manual).Play()));
             var wait = old.WaitAsync();
             var report = TweenPlugin.Reset();
             Assert.Empty(report.Failures);
@@ -122,7 +122,7 @@ public sealed partial class TweenNativeTimelineTests
             var entity = Entity();
             var target = TweenTarget<Vector3>.Named("actor");
             var clip = TweenClip.To(target, Vector3.One, 1).Append(TweenClip.Callback("done")).With(Manual);
-            Assert.Throws<ArgumentException>(() => clip.Play());
+            Assert.Throws<TweenException>(() => clip.Play());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
             int calls = 0;
             var bindings = new TweenBindings().BindTarget("actor", TweenTargets.LocalPosition3D(entity))
@@ -199,7 +199,7 @@ public sealed partial class TweenNativeTimelineTests
             Move(entity, 10).Append(Move(entity, 20).With(new TweenSettings { TimeScale = 0 }))
                 .With(Manual).Play().Complete();
             Assert.Equal(20, X(entity));
-            Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.Delay(double.MaxValue).With(new TweenSettings { Repeat = TweenRepeat.Restart(2) }));
+            Assert.Throws<TweenException>(() => TweenClip.Delay(double.MaxValue).With(new TweenSettings { Repeat = TweenRepeat.Restart(2) }));
         });
     }
 

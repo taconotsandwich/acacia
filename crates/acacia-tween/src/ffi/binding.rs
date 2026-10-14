@@ -38,21 +38,29 @@ pub unsafe extern "C" fn acacia_tween_binding_register(
     value_kind: u8,
     offset: u32,
 ) -> StatusCode {
-    // SAFETY: forwarded caller guarantee; invalid length/null pointers are rejected.
-    let (Some(path), Some(kind)) = (unsafe { path(bytes, length) }, kind(value_kind)) else {
-        return StatusCode::InvalidArgument;
-    };
-    write_world(|world| {
-        typed_binding::register_bytes(
-            world,
-            ComponentTypeId(component as usize),
-            path,
-            offset,
-            kind,
-        )
-        .map_or(StatusCode::InvalidArgument, |()| StatusCode::Ok)
+    super::error::boundary(|| {
+        // SAFETY: forwarded caller guarantee; invalid length/null pointers are rejected.
+        let (Some(path), Some(kind)) = (unsafe { path(bytes, length) }, kind(value_kind)) else {
+            return StatusCode::InvalidArgument;
+        };
+        write_world(|world| {
+            typed_binding::register_bytes(
+                world,
+                ComponentTypeId(component as usize),
+                path,
+                offset,
+                kind,
+            )
+            .map_or_else(
+                |error| {
+                    super::error::status(error);
+                    StatusCode::InvalidArgument
+                },
+                |()| StatusCode::Ok,
+            )
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }
 
 /// Resolve field metadata and validate its value type.
@@ -69,25 +77,26 @@ pub unsafe extern "C" fn acacia_tween_binding_resolve(
     value_kind: u8,
     output: *mut u32,
 ) -> StatusCode {
-    if output.is_null() || !output.is_aligned() {
-        return StatusCode::InvalidArgument;
-    }
-    // SAFETY: forwarded caller guarantee; invalid length/null pointers are rejected.
-    let (Some(path), Some(kind)) = (unsafe { path(bytes, length) }, kind(value_kind)) else {
-        return StatusCode::InvalidArgument;
-    };
-    read_world(|world| {
-        match typed_binding::resolve(world, ComponentTypeId(component as usize), path, kind) {
-            Ok(field) => {
-                // SAFETY: caller provides writable aligned storage.
-                unsafe {
-                    output.write(field.byte_offset);
-                }
-                StatusCode::Ok
-            }
-            Err(crate::TweenError::TypeMismatch) => StatusCode::InvalidArgument,
-            Err(_) => StatusCode::ComponentNotFound,
+    super::error::boundary(|| {
+        if output.is_null() || !output.is_aligned() {
+            return StatusCode::InvalidArgument;
         }
+        // SAFETY: forwarded caller guarantee; invalid length/null pointers are rejected.
+        let (Some(path), Some(kind)) = (unsafe { path(bytes, length) }, kind(value_kind)) else {
+            return StatusCode::InvalidArgument;
+        };
+        read_world(|world| {
+            match typed_binding::resolve(world, ComponentTypeId(component as usize), path, kind) {
+                Ok(field) => {
+                    // SAFETY: caller provides writable aligned storage.
+                    unsafe {
+                        output.write(field.byte_offset);
+                    }
+                    StatusCode::Ok
+                }
+                Err(error) => super::error::status(error),
+            }
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }

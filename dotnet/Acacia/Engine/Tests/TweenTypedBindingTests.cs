@@ -16,9 +16,9 @@ public sealed class TweenTypedBindingTests
             var (entity, id) = Create();
             uint offset = checked((uint)Marshal.OffsetOf<Values>(nameof(Values.V3)).ToInt64());
             var raw = new TweenBinding(id, offset);
-            Assert.Throws<InvalidOperationException>(() => TweenClip.To(TweenTarget<float>.Field(entity, raw), 1, 1).Play());
+            Assert.Throws<TweenException>(() => TweenClip.To(TweenTarget<float>.Field(entity, raw), 1, 1).Play());
             TweenBinding<Vector3>.Resolve(id, nameof(Values.V3));
-            Assert.Throws<InvalidOperationException>(() => TweenClip.To(TweenTarget<float>.Field(entity, raw), 1, 1).Play());
+            Assert.Throws<TweenException>(() => TweenClip.To(TweenTarget<float>.Field(entity, raw), 1, 1).Play());
             var handle = TweenClip.To(TweenTarget<Vector3>.Field(entity, raw), Vector3.One, 1).Play();
             handle.Complete();
             Assert.True(Ecs.TryReadData<Values>(entity, out var values));
@@ -28,7 +28,7 @@ public sealed class TweenTypedBindingTests
             scalar.Complete();
             Assert.True(Ecs.TryReadData<Values>(entity, out values));
             Assert.Equal(5, values.Scalar);
-            Assert.Throws<InvalidOperationException>(() => TweenTarget<Vector3>.Field(entity, legacy));
+            Assert.Throws<TweenException>(() => TweenTarget<Vector3>.Field(entity, legacy));
         });
     }
 
@@ -94,16 +94,16 @@ public sealed class TweenTypedBindingTests
         {
             var (entity, id) = Create();
             var field = TweenBinding<Vector3>.Resolve(id, nameof(Values.V3));
-            Assert.Throws<InvalidOperationException>(() => TweenBinding<Quaternion>.Resolve(id, nameof(Values.V3)));
-            Assert.Throws<InvalidOperationException>(() => TweenBinding<float>.Register(id, nameof(Values.V3), field.ByteOffset));
-            Assert.Throws<InvalidOperationException>(() => TweenBinding<Vector3>.Register(id, "overflow", uint.MaxValue));
-            Assert.Throws<InvalidOperationException>(() => TweenBinding<Vector3>.Register(id, "unaligned", 1));
-            Assert.Throws<ArgumentException>(() => TweenBinding<float>.Resolve(id, "absent"));
-            Assert.Throws<ArgumentException>(() => TweenBinding<float>.Of<Values>(v => v.Scalar + 1));
+            Assert.Throws<TweenException>(() => TweenBinding<Quaternion>.Resolve(id, nameof(Values.V3)));
+            Assert.Throws<TweenException>(() => TweenBinding<float>.Register(id, nameof(Values.V3), field.ByteOffset));
+            Assert.Throws<TweenException>(() => TweenBinding<Vector3>.Register(id, "overflow", uint.MaxValue));
+            Assert.Throws<TweenException>(() => TweenBinding<Vector3>.Register(id, "unaligned", 1));
+            Assert.Throws<TweenException>(() => TweenBinding<float>.Resolve(id, "absent"));
+            Assert.Throws<TweenException>(() => TweenBinding<float>.Of<Values>(v => v.Scalar + 1));
             var captured = new Values();
-            Assert.Throws<ArgumentException>(() => TweenBinding<float>.Of<Values>(v => captured.Scalar));
-            Assert.Throws<ArgumentException>(() => TweenTargets.Component(entity, default(TweenBinding<float>)));
-            Assert.Throws<ArgumentException>(() => TweenBinding<float>.Resolve(id, "Inner..Amount"));
+            Assert.Throws<TweenException>(() => TweenBinding<float>.Of<Values>(v => captured.Scalar));
+            Assert.Throws<TweenException>(() => TweenTargets.Component(entity, default(TweenBinding<float>)));
+            Assert.Throws<TweenException>(() => TweenBinding<float>.Resolve(id, "Inner..Amount"));
             Assert.Equal(0u, Tween.ActiveCount);
         });
     }

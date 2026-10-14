@@ -45,9 +45,9 @@ public sealed class TweenNativeLifecycleTests
                 new Quaternion(0, 0, 0, float.MaxValue), Quaternion.Identity, 1).Play();
             rotation.Seek(0);
             Assert.Equal(Quaternion.Identity, new Transform3D(entity).LocalRotation);
-            Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.FromTo(
+            Assert.Throws<TweenException>(() => TweenClip.FromTo(
                 TweenTargets.LocalRotation3D(entity), default(Quaternion), Quaternion.Identity, 1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.FromTo(
+            Assert.Throws<TweenException>(() => TweenClip.FromTo(
                 TweenTargets.LocalPosition3D(entity), new Vector3(float.NaN), Vector3.One, 1));
             var scale = TweenClip.FromTo(TweenTargets.UniformScale3D(entity), 0.5f, 2f, 1).Play();
             scale.Seek(0);

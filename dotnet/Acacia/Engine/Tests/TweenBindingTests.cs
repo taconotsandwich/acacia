@@ -23,7 +23,7 @@ public class TweenBindingTests
         var binding = new TweenBinding(0, 0);
         Assert.NotEqual(default, binding);
         binding.Validate(nameof(binding));
-        Assert.Throws<ArgumentException>(() => default(TweenBinding).Validate("binding"));
+        Assert.Throws<TweenException>(() => default(TweenBinding).Validate("binding"));
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -135,7 +135,7 @@ public class TweenBindingTests
     public void Of_NonFieldSelector_Throws()
     {
         // Method calls and arithmetic are not direct field accesses.
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<TweenException>(() =>
             TweenBinding.Of<Health>(h => h.Value + 1f));
     }
 

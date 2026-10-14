@@ -65,7 +65,7 @@ public sealed class TweenClip
     private static TweenClip Animation<T>(TweenTarget<T> target, Vector4? from,
         T to, double duration, TweenSettings settings) where T : unmanaged
     {
-        if (target.Binding is null) throw new ArgumentException("A target is required.", nameof(target));
+        if (target.Binding is null) throw TweenErrors.Create(TweenError.MissingBinding, "A target is required.", nameof(target));
         TweenSettings.RequireTime(duration, nameof(duration));
         settings.Validate(duration);
         return new(ContentKind.To, duration, settings, target.Binding,
@@ -82,7 +82,7 @@ public sealed class TweenClip
         TweenEffect effect) where T : unmanaged
     {
         effect.Validate<T>(duration);
-        if (target.Binding is null) throw new ArgumentException("A target is required.", nameof(target));
+        if (target.Binding is null) throw TweenErrors.Create(TweenError.MissingBinding, "A target is required.", nameof(target));
         return new(ContentKind.To, duration, TweenSettings.Default, target.Binding,
             TweenTypedValue<T>.Kind, to: TweenTypedValue<T>.Pack(amplitude), effect: effect);
     }
@@ -95,7 +95,7 @@ public sealed class TweenClip
 
     public static TweenClip Callback(string name)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        TweenErrors.RequireName(name);
         return new(ContentKind.Callback, 0, TweenSettings.Default, callbackName: name);
     }
 
@@ -132,7 +132,7 @@ public sealed class TweenClip
         TweenSettings.RequireTime(at, nameof(at));
         double end = at + child.Duration;
         if (double.IsFinite(child.Duration) && !double.IsFinite(end))
-            throw new ArgumentOutOfRangeException(nameof(at), "The placement duration overflows.");
+            throw TweenErrors.Create(TweenError.InvalidTime, nameof(at), "The placement duration overflows.");
         Settings.Validate(Math.Max(ContentDuration, end));
         var children = new Placement[Children.Length + 1];
         Children.CopyTo(children, 0);

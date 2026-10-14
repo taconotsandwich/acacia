@@ -2308,6 +2308,23 @@ pub struct FfiTweenStatisticsFfi {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiTweenError(pub u8);
+
+impl FfiTweenError {
+    pub const INVALID_TIME: Self = Self(0);
+    pub const INVALID_VALUE: Self = Self(1);
+    pub const TYPE_MISMATCH: Self = Self(2);
+    pub const INVALID_COMPOSITION: Self = Self(3);
+    pub const MISSING_BINDING: Self = Self(4);
+    pub const CAPACITY_EXCEEDED: Self = Self(5);
+    pub const INVALID_HANDLE: Self = Self(6);
+    pub const CONFLICTING_TARGET: Self = Self(7);
+    pub const SESSION_RESET_IN_PROGRESS: Self = Self(8);
+    pub const INITIALIZATION_MISMATCH: Self = Self(9);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNodeSpawnOptions {
     pub parent: FfiEntity,

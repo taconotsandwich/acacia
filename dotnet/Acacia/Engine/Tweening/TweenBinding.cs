@@ -39,7 +39,7 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
     /// <summary>
     /// Build a binding for a <c>float</c> field on the component struct <typeparamref name="T"/>.
     /// The lambda must be a direct field-access expression (<c>h =&gt; h.Field</c>).
-    /// Anything else throws <see cref="ArgumentException"/>.
+    /// Anything else throws <see cref="TweenException"/>.
     /// </summary>
     public static TweenBinding Of<T>(Expression<Func<T, float>> fieldSelector)
         where T : struct
@@ -48,7 +48,7 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
         FieldInfo field = ExtractField(fieldSelector.Body, typeof(T));
         if (field.FieldType != typeof(float))
         {
-            throw new ArgumentException(
+            throw TweenErrors.Create(TweenError.TypeMismatch,
                 $"TweenBinding.Of<{typeof(T).Name}> field '{field.Name}' must be of type float, got '{field.FieldType.FullName}'.",
                 nameof(fieldSelector));
         }
@@ -66,7 +66,7 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
         FieldInfo field = ExtractField(fieldSelector.Body, typeof(T));
         if (field.FieldType != typeof(Vector4))
         {
-            throw new ArgumentException(
+            throw TweenErrors.Create(TweenError.TypeMismatch,
                 $"TweenBinding.OfColor<{typeof(T).Name}> field '{field.Name}' must be of type System.Numerics.Vector4, got '{field.FieldType.FullName}'.",
                 nameof(fieldSelector));
         }
@@ -77,19 +77,19 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
     {
         if (body is not MemberExpression member)
         {
-            throw new ArgumentException(
+            throw TweenErrors.Create(TweenError.MissingBinding,
                 "TweenBinding selector must be a direct field-access expression, e.g. h => h.Field.",
                 nameof(body));
         }
         if (member.Member is not FieldInfo field)
         {
-            throw new ArgumentException(
+            throw TweenErrors.Create(TweenError.MissingBinding,
                 $"TweenBinding selector must target a field, not '{member.Member.MemberType}' '{member.Member.Name}'.",
                 nameof(body));
         }
         if (field.DeclaringType is null || !field.DeclaringType.IsAssignableFrom(ownerType))
         {
-            throw new ArgumentException(
+            throw TweenErrors.Create(TweenError.MissingBinding,
                 $"TweenBinding selector field '{field.Name}' does not belong to '{ownerType.FullName}'.",
                 nameof(body));
         }
@@ -102,7 +102,7 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
     internal void Validate(string name)
     {
         if (!_valid)
-            throw new ArgumentException($"{name} must reference a registered component type.", name);
+            throw TweenErrors.Create(TweenError.MissingBinding, $"{name} must reference a registered component type.", name);
     }
 
     public override bool Equals(object? obj) => obj is TweenBinding b && Equals(b);
@@ -118,7 +118,7 @@ internal static class TweenBindingCache
     internal static TweenBinding GetOrAdd(Type owner, FieldInfo field)
     {
         if (!Ecs.TryGetComponentTypeId(owner, out uint component))
-            throw new ArgumentOutOfRangeException(nameof(owner), "The component type has not been registered.");
+            throw TweenErrors.Create(TweenError.MissingBinding, "The component type has not been registered.", nameof(owner));
         return Cache.GetOrAdd((owner, field.Name, component), static key => Build(key.Owner, key.Field, key.Component));
     }
 

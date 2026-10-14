@@ -1,17 +1,14 @@
-use std::{
-    panic::{AssertUnwindSafe, catch_unwind},
-    sync::{Arc, atomic::Ordering},
-};
+use std::sync::{Arc, atomic::Ordering};
 
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
 
 use crate::{
-    error::TweenError,
     handle::{PlaybackLease, TweenHandle},
     lifecycle::TweenOutcome,
     runtime::{self, Control},
 };
 
+pub(super) use super::error::{boundary, status};
 use crate::wire;
 
 #[repr(C)]
@@ -48,19 +45,6 @@ impl From<crate::TweenSnapshot> for TweenSnapshotFfi {
             outcome: snapshot.result.map_or(255, |r| r.outcome as u8),
             is_reversing: u8::from(snapshot.is_reversing),
         }
-    }
-}
-
-pub(super) fn boundary(operation: impl FnOnce() -> StatusCode) -> StatusCode {
-    catch_unwind(AssertUnwindSafe(operation)).unwrap_or(StatusCode::InternalError)
-}
-
-pub(super) fn status(error: TweenError) -> StatusCode {
-    match error {
-        TweenError::InvalidHandle => StatusCode::InvalidHandle,
-        TweenError::CapacityExceeded => StatusCode::PoolFull,
-        TweenError::MissingBinding => StatusCode::ComponentNotFound,
-        _ => StatusCode::InvalidArgument,
     }
 }
 
@@ -223,7 +207,10 @@ pub unsafe extern "C" fn acacia_tween_lease_control(
             2 => Control::Terminate(TweenOutcome::Killed),
             3 => Control::Terminate(TweenOutcome::Canceled),
             4 => Control::Complete,
-            5 | 6 if value.is_finite() && value >= 0.0 => {
+            5 | 6 => {
+                if let Err(error) = crate::error::validate_time(value) {
+                    return status(error);
+                }
                 if operation == 5 {
                     Control::Seek(value)
                 } else {

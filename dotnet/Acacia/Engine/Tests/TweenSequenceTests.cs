@@ -44,8 +44,8 @@ public sealed partial class TweenNativeTimelineTests
             handle.Complete(); TweenPlugin.DrainCompletions();
             var replay = sequence.Play();
             Assert.NotEqual(handle, replay);
-            Assert.Throws<InvalidOperationException>(() => sequence.AppendInterval(1));
-            Assert.Throws<InvalidOperationException>(() => sequence.Play());
+            Assert.Throws<TweenException>(() => sequence.AppendInterval(1));
+            Assert.Throws<TweenException>(() => sequence.Play());
         });
     }
 
@@ -75,7 +75,7 @@ public sealed partial class TweenNativeTimelineTests
         {
             var sequence = TweenSequence.Create().With(Manual);
             Assert.Throws<ArgumentNullException>(() => sequence.Append(null!));
-            Assert.Throws<ArgumentOutOfRangeException>(() => sequence.AppendInterval(double.NaN));
+            Assert.Throws<TweenException>(() => sequence.AppendInterval(double.NaN));
             var wait = sequence.PlayAsync();
             Assert.False(wait.IsCompleted);
             TweenPlugin.Advance(0);

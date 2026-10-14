@@ -25,11 +25,11 @@ internal readonly record struct TweenEffect(byte Kind, float Frequency, float Da
     {
         if (typeof(T) != typeof(float) && typeof(T) != typeof(Vector2)
             && typeof(T) != typeof(Vector3) && typeof(T) != typeof(Vector4))
-            throw new ArgumentException("Effects support scalar and vector targets.");
+            throw TweenErrors.Create(TweenError.TypeMismatch, "Effects support scalar and vector targets.");
         TweenSettings.RequireTime(duration, nameof(duration));
         if (!float.IsFinite(Frequency) || Frequency <= 0 || !float.IsFinite(Damping) || Damping < 0
             || !double.IsFinite(Frequency * duration) || !double.IsFinite(Damping * duration))
-            throw new ArgumentOutOfRangeException(nameof(Frequency), "Effect frequency must be positive; damping must be nonnegative and finite.");
+            throw TweenErrors.Create(TweenError.InvalidValue, nameof(Frequency), "Effect frequency must be positive; damping must be nonnegative and finite.");
     }
 
     internal void Write(Utf8JsonWriter writer)

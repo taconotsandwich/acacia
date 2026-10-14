@@ -37,7 +37,7 @@ public static class TweenPlugin
     public static void Initialize(int capacity = DefaultCapacity)
     {
         if (capacity <= 0)
-            throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "Capacity must be positive.");
+            throw TweenErrors.Create(TweenError.InvalidValue, nameof(capacity), capacity, "Capacity must be positive.");
 
         Initialize(TweenCapacity.ForRoots((uint)capacity));
     }
@@ -103,8 +103,8 @@ public static class TweenPlugin
     public static void Advance(double deltaSeconds, TweenClock clock = TweenClock.Manual, TweenUpdatePhase phase = TweenUpdatePhase.Update)
     {
         TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
-        EnumGuards.ThrowIfUndefined(clock, nameof(clock));
-        EnumGuards.ThrowIfUndefined(phase, nameof(phase));
+        TweenErrors.RequireEnum(clock, nameof(clock));
+        TweenErrors.RequireEnum(phase, nameof(phase));
         TweenLease.Check(NativeMethods.acacia_tween_advance(deltaSeconds, (byte)clock, (byte)phase));
         DrainQueuedCompletions();
     }

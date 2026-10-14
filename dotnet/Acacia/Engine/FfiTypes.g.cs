@@ -2560,6 +2560,20 @@ internal struct FfiTweenStatistics
     public uint PendingNotifications;
 }
 
+internal enum FfiTweenError : byte
+{
+    InvalidTime = 0,
+    InvalidValue = 1,
+    TypeMismatch = 2,
+    InvalidComposition = 3,
+    MissingBinding = 4,
+    CapacityExceeded = 5,
+    InvalidHandle = 6,
+    ConflictingTarget = 7,
+    SessionResetInProgress = 8,
+    InitializationMismatch = 9,
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {

@@ -17,7 +17,7 @@ internal static class TweenCallbackRegistry
 
     private static ulong RegisterEntry(Entry entry)
     {
-        if (_next == ulong.MaxValue) throw new InvalidOperationException("Tween callback identity exhausted.");
+        if (_next == ulong.MaxValue) throw TweenErrors.Create(TweenError.CapacityExceeded, "Tween callback identity exhausted.");
         ulong id = _next++;
         _callbacks.Add(id, entry);
         return id;

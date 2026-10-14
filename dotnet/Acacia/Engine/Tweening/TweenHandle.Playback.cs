@@ -2,7 +2,7 @@ namespace Acacia.Engine.Tweening;
 
 public readonly partial struct TweenHandle
 {
-    private TweenPlayback Playback => _playback ?? throw new InvalidOperationException("This handle has no retained playback.");
+    private TweenPlayback Playback => _playback ?? throw TweenErrors.Create(TweenError.InvalidHandle, "This handle has no retained playback.");
 
     public TweenSnapshot? GetSnapshot() => _playback?.Snapshot();
 
@@ -17,9 +17,9 @@ public readonly partial struct TweenHandle
     public void SetProgress(double progress)
     {
         if (!double.IsFinite(progress) || progress < 0 || progress > 1)
-            throw new ArgumentOutOfRangeException(nameof(progress));
+            throw TweenErrors.Create(TweenError.InvalidTime, nameof(progress));
         double duration = Playback.Snapshot().Duration;
-        if (!double.IsFinite(duration)) throw new InvalidOperationException("Infinite playback has no normalized progress.");
+        if (!double.IsFinite(duration)) throw TweenErrors.Create(TweenError.InvalidTime, "Infinite playback has no normalized progress.");
         Seek(duration * progress);
     }
 

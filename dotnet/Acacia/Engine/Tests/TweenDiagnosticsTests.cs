@@ -18,7 +18,7 @@ public sealed class TweenDiagnosticsTests
             var handles = Enum.GetValues<TweenUpdatePhase>().Select(phase => TweenClip.Delay(1)
                 .Append(TweenClip.Callback(() => calls++))
                 .With(new() { Clock = TweenClock.Manual, UpdatePhase = phase }).Play()).ToArray();
-            Assert.Throws<ArgumentOutOfRangeException>(() => TweenPlugin.AdvanceManual(double.NaN));
+            Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(double.NaN));
             Assert.All(handles, handle => Assert.Equal(0, handle.GetSnapshot()!.Value.Elapsed));
             TweenPlugin.AdvanceManual(1);
             Assert.All(handles, handle => Assert.False(handle.IsActive));

@@ -60,9 +60,9 @@ public readonly struct TweenBinding<T> : IEquatable<TweenBinding<T>> where T : u
             current = member.Expression;
         }
         if (current != selector.Parameters[0] || names.Count == 0)
-            throw new ArgumentException("A binding selector must access fields of its component parameter.", nameof(selector));
+            throw TweenErrors.Create(TweenError.MissingBinding, "A binding selector must access fields of its component parameter.", nameof(selector));
         if (!Ecs.TryGetComponentTypeId(typeof(TComponent), out uint id))
-            throw new ArgumentException("The component type has not been registered.", nameof(selector));
+            throw TweenErrors.Create(TweenError.MissingBinding, "The component type has not been registered.", nameof(selector));
         return Resolve(id, string.Join(".", names));
     }
 
@@ -73,12 +73,12 @@ public readonly struct TweenBinding<T> : IEquatable<TweenBinding<T>> where T : u
         foreach (string part in path.Split('.'))
         {
             var field = owner.GetField(part, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (field is null) throw new ArgumentException($"Component field '{path}' could not be resolved.", nameof(path));
+            if (field is null) throw TweenErrors.Create(TweenError.MissingBinding, $"Component field '{path}' could not be resolved.", nameof(path));
             offset = checked(offset + Marshal.OffsetOf(owner, part).ToInt64());
             owner = field.FieldType;
         }
         if (owner != typeof(T))
-            throw new ArgumentException($"Field '{path}' has type {owner.Name}, not {typeof(T).Name}.", nameof(path));
+            throw TweenErrors.Create(TweenError.TypeMismatch, $"Field '{path}' has type {owner.Name}, not {typeof(T).Name}.", nameof(path));
         return checked((uint)offset);
     }
 
@@ -87,22 +87,22 @@ public readonly struct TweenBinding<T> : IEquatable<TweenBinding<T>> where T : u
         if (type.IsEnum) { RequireBlittable(Enum.GetUnderlyingType(type)); return; }
         if (type.IsPrimitive && type != typeof(bool) && type != typeof(char)) return;
         if (!type.IsValueType || type.IsAutoLayout || type == typeof(bool) || type == typeof(char))
-            throw new ArgumentException("Field resolution requires a blittable component layout.");
+            throw TweenErrors.Create(TweenError.MissingBinding, "Field resolution requires a blittable component layout.");
         foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             RequireBlittable(field.FieldType);
     }
 
     private static void ValidateName(uint component, string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        TweenErrors.RequireName(path);
         if (Encoding.UTF8.GetByteCount(path) > 4096 || path.Split('.').Any(string.IsNullOrWhiteSpace))
-            throw new ArgumentException("Invalid component field path.", nameof(path));
+            throw TweenErrors.Create(TweenError.MissingBinding, "Invalid component field path.", nameof(path));
     }
 
     internal void Validate()
     {
         if (string.IsNullOrWhiteSpace(FieldPath))
-            throw new ArgumentException("A typed binding must identify a registered component field.");
+            throw TweenErrors.Create(TweenError.MissingBinding, "A typed binding must identify a registered component field.");
     }
     public bool Equals(TweenBinding<T> other) => ComponentType == other.ComponentType && FieldPath == other.FieldPath && ByteOffset == other.ByteOffset;
     public override bool Equals(object? value) => value is TweenBinding<T> other && Equals(other);

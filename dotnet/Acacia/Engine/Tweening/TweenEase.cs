@@ -33,20 +33,20 @@ public readonly struct TweenEase
 
     private static TweenEase Back(string kind, float overshoot)
     {
-        if (!float.IsFinite(overshoot) || overshoot < 0) throw new ArgumentOutOfRangeException(nameof(overshoot));
+        if (!float.IsFinite(overshoot) || overshoot < 0) throw TweenErrors.Create(TweenError.InvalidValue, nameof(overshoot));
         return new(kind, overshoot);
     }
 
     private static TweenEase Elastic(string kind, float amplitude, float period)
     {
-        if (!float.IsFinite(amplitude) || amplitude <= 0) throw new ArgumentOutOfRangeException(nameof(amplitude));
-        if (!float.IsFinite(period) || period <= 0) throw new ArgumentOutOfRangeException(nameof(period));
+        if (!float.IsFinite(amplitude) || amplitude <= 0) throw TweenErrors.Create(TweenError.InvalidValue, nameof(amplitude));
+        if (!float.IsFinite(period) || period <= 0) throw TweenErrors.Create(TweenError.InvalidValue, nameof(period));
         return new(kind, amplitude, period);
     }
 
     public unsafe float Evaluate(float normalizedTime)
     {
-        if (!float.IsFinite(normalizedTime)) throw new ArgumentOutOfRangeException(nameof(normalizedTime));
+        if (!float.IsFinite(normalizedTime)) throw TweenErrors.Create(TweenError.InvalidTime, nameof(normalizedTime));
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer)) Write(writer);
         float value = 0;

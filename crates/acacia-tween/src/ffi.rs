@@ -18,6 +18,7 @@ mod control;
 mod curve;
 mod diagnostics;
 mod dispatch;
+mod error;
 mod playback;
 mod preview;
 mod session;
@@ -38,6 +39,7 @@ pub use dispatch::{
     acacia_tween_callback_failures_release, acacia_tween_drain_callbacks,
     acacia_tween_reset_dispatch,
 };
+pub use error::acacia_tween_last_error;
 pub use playback::{
     TweenSnapshotFfi, acacia_tween_advance, acacia_tween_advance_manual, acacia_tween_clip_play,
     acacia_tween_clip_validate_definition, acacia_tween_dispatch, acacia_tween_lease_control,
@@ -52,6 +54,7 @@ pub use session::{acacia_tween_reset_begin, acacia_tween_reset_end};
 acacia_scripting_core::domain_ffi_exports! {
     domain: "tween",
     exports: [
+        acacia_tween_last_error,
         acacia_tween_init_capacity, acacia_tween_get_statistics, acacia_tween_lease_observe,
         acacia_tween_reset_begin, acacia_tween_reset_end, acacia_tween_reset_dispatch,
         acacia_tween_drain_callbacks, acacia_tween_callback_failure, acacia_tween_callback_failures_release,
@@ -69,22 +72,26 @@ acacia_scripting_core::domain_ffi_exports! {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
-    write_world(|world| {
-        crate::TweenPlugin::initialize(world, capacity)
-            .map_or(StatusCode::InvalidArgument, |()| StatusCode::Ok)
+    error::boundary(|| {
+        write_world(|world| {
+            crate::TweenPlugin::initialize(world, capacity)
+                .map_or_else(error::status, |()| StatusCode::Ok)
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_reset() -> StatusCode {
-    write_world(|world| {
-        if crate::TweenPlugin::reset(world).failures.is_empty() {
-            StatusCode::Ok
-        } else {
-            StatusCode::InternalError
-        }
+    error::boundary(|| {
+        write_world(|world| {
+            if crate::TweenPlugin::reset(world).failures.is_empty() {
+                StatusCode::Ok
+            } else {
+                StatusCode::InternalError
+            }
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }

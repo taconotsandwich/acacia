@@ -88,10 +88,10 @@ public sealed class TweenPreviewTests
                 .Join(TweenClip.To(TweenTargets.LocalPosition3D(parent), Vector3.UnitX * 14, 1))
                 .Join(TweenClip.To(TweenTargets.UniformScale3D(child), 8, 1));
             var live = clip.Play();
-            Assert.Throws<InvalidOperationException>(() => TweenPreview.Begin(clip));
+            Assert.Throws<TweenException>(() => TweenPreview.Begin(clip));
             live.Kill();
             using var preview = TweenPreview.Begin(clip);
-            Assert.Throws<InvalidOperationException>(() => clip.Play());
+            Assert.Throws<TweenException>(() => clip.Play());
             preview.Seek(0.5);
             Assert.Equal(9, parentTransform.LocalPosition.X);
             Assert.Equal(1, childTransform.LocalPosition.X);

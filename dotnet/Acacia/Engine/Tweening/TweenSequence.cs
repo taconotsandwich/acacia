@@ -30,7 +30,7 @@ public sealed class TweenSequence : IDisposable
     public TweenHandle Play(TweenBindings bindings)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_playback is { IsActive: true }) throw new InvalidOperationException("The sequence is already playing.");
+        if (_playback is { IsActive: true }) throw TweenErrors.Create(TweenError.InvalidComposition, "The sequence is already playing.");
         var playback = _clip.Play(bindings);
         _playback = playback;
         _started = true;
@@ -54,6 +54,6 @@ public sealed class TweenSequence : IDisposable
     private void RequireEditable()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_started) throw new InvalidOperationException("A sequence builder is frozen after its first successful Play.");
+        if (_started) throw TweenErrors.Create(TweenError.InvalidComposition, "A sequence builder is frozen after its first successful Play.");
     }
 }

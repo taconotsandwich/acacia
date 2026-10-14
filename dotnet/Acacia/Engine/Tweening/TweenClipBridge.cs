@@ -45,14 +45,14 @@ internal static class TweenClipBridge
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
-        if (buffer.WrittenCount > 16 * 1024 * 1024) throw new ArgumentException("A serialized clip exceeds its byte limit.");
+        if (buffer.WrittenCount > 16 * 1024 * 1024) throw new TweenException(TweenError.InvalidComposition, "A serialized clip exceeds its byte limit.");
         return buffer;
     }
 
     private static void WriteNode(Utf8JsonWriter writer, TweenClip clip, TweenBindings? bindings,
         int parent, double at, int depth, ref int next, List<ulong>? callbacks, bool preview)
     {
-        if (depth > 64 || next >= 65_536) throw new ArgumentException("Tween composition exceeds its depth or node limit.");
+        if (depth > 64 || next >= 65_536) throw new TweenException(TweenError.InvalidComposition, "Tween composition exceeds its depth or node limit.");
         int index = next++;
         writer.WriteStartObject();
         writer.WriteNumber("parent", parent);
@@ -75,7 +75,7 @@ internal static class TweenClipBridge
         {
             if (bindings is null)
             {
-                if (clip.CallbackName is null) throw new NotSupportedException("Serialize a named callback and supply its delegate through playback bindings.");
+                if (clip.CallbackName is null) throw new TweenException(TweenError.InvalidComposition, "Serialize a named callback and supply its delegate through playback bindings.");
                 writer.WriteString("callback_name", clip.CallbackName);
             }
             else
@@ -104,7 +104,7 @@ internal static class TweenClipBridge
         }
         else
         {
-            if (symbolic) throw new NotSupportedException("Serialize a named target and supply its destination through playback bindings.");
+            if (symbolic) throw new TweenException(TweenError.InvalidComposition, "Serialize a named target and supply its destination through playback bindings.");
             writer.WriteNumber("entity", target.Entity.Inner.Bits);
             if (target.Transform is { } transform) writer.WriteNumber("transform", (byte)transform);
             if (target.Field is { } field)

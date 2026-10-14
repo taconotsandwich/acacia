@@ -23,8 +23,8 @@ public sealed class TweenResetReportTests
                 {
                     calls++;
                     Assert.Equal(index == 0 ? TweenOutcome.Completed : TweenOutcome.SessionReset, result.Outcome);
-                    Assert.Throws<InvalidOperationException>(() => TweenClip.Delay(1).Play());
-                    Assert.Throws<InvalidOperationException>(() => TweenPreview.Begin(TweenClip.Delay(1)));
+                    Assert.Throws<TweenException>(() => TweenClip.Delay(1).Play());
+                    Assert.Throws<TweenException>(() => TweenPreview.Begin(TweenClip.Delay(1)));
                     Assert.Equal(0u, TweenPlugin.Reset().Invoked);
                     if (index == 0) throw new Exception("termination failed");
                 });

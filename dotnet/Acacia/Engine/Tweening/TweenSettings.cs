@@ -20,10 +20,10 @@ public readonly record struct TweenRepeat
     public static TweenRepeat Rewind(uint roundTrips) => Count(roundTrips, TweenCycleMode.Rewind);
     public static TweenRepeat Incremental(uint iterations) => Count(iterations, TweenCycleMode.Incremental);
     public static TweenRepeat Forever(TweenCycleMode mode)
-    { EnumGuards.ThrowIfUndefined(mode, nameof(mode)); return new(0, mode, true); }
+    { TweenErrors.RequireEnum(mode, nameof(mode)); return new(0, mode, true); }
     private static TweenRepeat Count(uint count, TweenCycleMode mode)
     {
-        if (count == 0) throw new ArgumentOutOfRangeException(nameof(count), "A finite repeat count must be positive.");
+        if (count == 0) throw TweenErrors.Create(TweenError.InvalidValue, nameof(count), "A finite repeat count must be positive.");
         return new((ulong)count * (mode is TweenCycleMode.Yoyo or TweenCycleMode.Rewind ? 2UL : 1UL), mode);
     }
 }
@@ -45,17 +45,17 @@ public sealed record TweenSettings
     {
         RequireTime(Delay, nameof(Delay));
         RequireTime(TimeScale, nameof(TimeScale));
-        EnumGuards.ThrowIfUndefined(CycleMode, nameof(CycleMode));
-        EnumGuards.ThrowIfUndefined(Clock, nameof(Clock));
-        EnumGuards.ThrowIfUndefined(UpdatePhase, nameof(UpdatePhase));
-        EnumGuards.ThrowIfUndefined(Conflict, nameof(Conflict));
+        TweenErrors.RequireEnum(CycleMode, nameof(CycleMode));
+        TweenErrors.RequireEnum(Clock, nameof(Clock));
+        TweenErrors.RequireEnum(UpdatePhase, nameof(UpdatePhase));
+        TweenErrors.RequireEnum(Conflict, nameof(Conflict));
         if (double.IsNaN(duration) || duration < 0 || (duration == 0 && Cycles == 0))
-            throw new ArgumentOutOfRangeException(nameof(duration), "Infinite repetition requires positive duration.");
+            throw TweenErrors.Create(TweenError.InvalidTime, nameof(duration), "Infinite repetition requires positive duration.");
         if (double.IsFinite(duration) && Cycles != 0)
         {
             double total = Delay + duration * Cycles;
             if (!double.IsFinite(total) || TimeScale != 0 && !double.IsFinite(total / TimeScale))
-                throw new ArgumentOutOfRangeException(nameof(duration), "The total playback duration overflows.");
+                throw TweenErrors.Create(TweenError.InvalidTime, nameof(duration), "The total playback duration overflows.");
         }
     }
 
@@ -65,6 +65,6 @@ public sealed record TweenSettings
     internal static void RequireTime(double value, string name)
     {
         if (!double.IsFinite(value) || value < 0)
-            throw new ArgumentOutOfRangeException(name, value, "Time must be finite and nonnegative.");
+            throw TweenErrors.Create(TweenError.InvalidTime, name, value, "Time must be finite and nonnegative.");
     }
 }

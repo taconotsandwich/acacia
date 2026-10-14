@@ -34,7 +34,7 @@ public readonly struct TweenTarget<T> where T : unmanaged
 
     public static TweenTarget<T> Named(string name)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        TweenErrors.RequireName(name);
         return new(new(default, Name: name));
     }
 
@@ -58,15 +58,15 @@ public static class TweenTargets
     }
 
     public static TweenTarget<float> Axis(TweenTarget<Vector2> target, TweenAxis axis)
-    { EnumGuards.ThrowIfUndefined(axis, nameof(axis)); if (axis == TweenAxis.Z) throw new ArgumentOutOfRangeException(nameof(axis)); return Channels(target, (byte)(1 << (byte)axis)); }
+    { TweenErrors.RequireEnum(axis, nameof(axis)); if (axis == TweenAxis.Z) throw TweenErrors.Create(TweenError.TypeMismatch, nameof(axis)); return Channels(target, (byte)(1 << (byte)axis)); }
     public static TweenTarget<float> Axis(TweenTarget<Vector3> target, TweenAxis axis)
-    { EnumGuards.ThrowIfUndefined(axis, nameof(axis)); return Channels(target, (byte)(1 << (byte)axis)); }
+    { TweenErrors.RequireEnum(axis, nameof(axis)); return Channels(target, (byte)(1 << (byte)axis)); }
     public static TweenTarget<float> UniformScale2D(EntityRef entity) => Channels(LocalScale2D(entity), 3);
     public static TweenTarget<float> UniformScale3D(EntityRef entity) => Channels(LocalScale3D(entity), 7);
 
     private static TweenTarget<float> Channels<T>(TweenTarget<T> target, byte mask) where T : unmanaged
     {
-        if (target.Binding is null) throw new ArgumentException("A channel target needs a valid vector source.", nameof(target));
+        if (target.Binding is null) throw TweenErrors.Create(TweenError.MissingBinding, "A channel target needs a valid vector source.", nameof(target));
         return new(new(default, Source: target.Binding, SourceKind: TweenTypedValue<T>.Kind, Mask: mask));
     }
 
@@ -92,7 +92,7 @@ public static class TweenTargets
     internal static void RequireEntityIdentity(EntityRef entity)
     {
         if ((entity.Inner.Bits >> 32) == 0)
-            throw new ArgumentException("A target must identify an entity.", nameof(entity));
+            throw TweenErrors.Create(TweenError.MissingBinding, "A target must identify an entity.", nameof(entity));
     }
 }
 
@@ -103,7 +103,7 @@ internal static class TweenTypedValue<T> where T : unmanaged
         : typeof(T) == typeof(Vector3) ? TweenValueKind.Vector3
         : typeof(T) == typeof(Vector4) || typeof(T) == typeof(Color) ? TweenValueKind.Vector4
         : typeof(T) == typeof(Quaternion) ? TweenValueKind.Quaternion
-        : throw new NotSupportedException($"{typeof(T).Name} is not a supported tween value type.");
+        : throw TweenErrors.Create(TweenError.TypeMismatch, $"{typeof(T).Name} is not a supported tween value type.");
 
     internal static Vector4 Pack(T value)
     {
@@ -121,7 +121,7 @@ internal static class TweenTypedValue<T> where T : unmanaged
             TweenValueKind.Vector3 => new(Unsafe.As<T, Vector3>(ref value), 0),
             TweenValueKind.Vector4 => Unsafe.As<T, Vector4>(ref value),
             TweenValueKind.Quaternion => PackQuaternion(Unsafe.As<T, Quaternion>(ref value)),
-            _ => throw new NotSupportedException(),
+            _ => throw TweenErrors.Create(TweenError.TypeMismatch),
         };
         TweenGuards.RequireVector4(packed, nameof(value));
         return packed;

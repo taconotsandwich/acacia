@@ -16,11 +16,11 @@ public sealed class TweenRepeatTests
         Assert.Equal(6, TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Rewind(3) }).Duration);
         Assert.Equal(3, TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Incremental(3) }).Duration);
         Assert.Equal((double)uint.MaxValue * 2, TweenClip.Delay(1).With(new() { Repeat = TweenRepeat.Yoyo(uint.MaxValue) }).Duration);
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenRepeat.Restart(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenRepeat.Yoyo(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenRepeat.Rewind(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenRepeat.Incremental(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenRepeat.Forever((TweenCycleMode)99));
+        Assert.Throws<TweenException>(() => TweenRepeat.Restart(0));
+        Assert.Throws<TweenException>(() => TweenRepeat.Yoyo(0));
+        Assert.Throws<TweenException>(() => TweenRepeat.Rewind(0));
+        Assert.Throws<TweenException>(() => TweenRepeat.Incremental(0));
+        Assert.Throws<TweenException>(() => TweenRepeat.Forever((TweenCycleMode)99));
     }
 
     [Theory]

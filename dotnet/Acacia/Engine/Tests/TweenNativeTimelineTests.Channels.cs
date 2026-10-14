@@ -30,7 +30,7 @@ public sealed partial class TweenNativeTimelineTests
             TweenClip.To(named, 8f, 1, Manual).Play(new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)));
             TweenPlugin.Advance(0.5);
             Assert.Equal(new Vector3(0, 0, 4), new Transform3D(entity).LocalPosition);
-            Assert.Throws<ArgumentOutOfRangeException>(() => TweenTargets.Axis(TweenTarget<Vector2>.Named("two"), TweenAxis.Z));
+            Assert.Throws<TweenException>(() => TweenTargets.Axis(TweenTarget<Vector2>.Named("two"), TweenAxis.Z));
         });
     }
 

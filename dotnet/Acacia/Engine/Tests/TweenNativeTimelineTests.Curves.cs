@@ -54,12 +54,12 @@ public sealed partial class TweenNativeTimelineTests
             Assert.True(X(entity) > 10);
             Assert.Equal(0, TweenEase.InElastic(2, 0.5f).Evaluate(0));
             Assert.Equal(1, TweenEase.OutElastic(2, 0.5f).Evaluate(1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => TweenEase.InElastic(1, 0));
-            Assert.Throws<ArgumentException>(() => TweenCurve.Create([
+            Assert.Throws<TweenException>(() => TweenEase.InElastic(1, 0));
+            Assert.Throws<TweenException>(() => TweenCurve.Create([
                 new(0, float.MaxValue, float.MaxValue, float.MaxValue),
                 new(1, float.MaxValue, -float.MaxValue, -float.MaxValue)
             ], TweenCurveInterpolation.CubicHermite));
-            Assert.Throws<ArgumentException>(() => TweenCurve.Bake(_ => float.NaN, 2));
+            Assert.Throws<TweenException>(() => TweenCurve.Bake(_ => float.NaN, 2));
         });
     }
 }

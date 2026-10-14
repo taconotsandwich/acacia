@@ -60,14 +60,14 @@ public sealed class TweenSerializationTests
             Assert.Contains("position", document.RootElement.ToString());
             Assert.DoesNotContain("entity", document.RootElement.ToString());
             var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            Assert.Throws<NotSupportedException>(() => TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).Serialize());
-            Assert.Throws<NotSupportedException>(() => TweenClip.Callback(() => {}).Serialize());
+            Assert.Throws<TweenException>(() => TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).Serialize());
+            Assert.Throws<TweenException>(() => TweenClip.Callback(() => {}).Serialize());
             var malformed = JsonNode.Parse(Fixture)!;
             malformed["nodes"]![0]!["join_at"] = 5;
-            Assert.Throws<InvalidOperationException>(() => TweenClip.Deserialize(JsonSerializer.SerializeToUtf8Bytes(malformed)));
+            Assert.Throws<TweenException>(() => TweenClip.Deserialize(JsonSerializer.SerializeToUtf8Bytes(malformed)));
             malformed = JsonNode.Parse(Fixture)!;
             malformed["nodes"]![1]!["target"] = JsonNode.Parse("{\"entity\":4294967297,\"transform\":1}");
-            Assert.Throws<InvalidOperationException>(() => TweenClip.Deserialize(JsonSerializer.SerializeToUtf8Bytes(malformed)));
+            Assert.Throws<TweenException>(() => TweenClip.Deserialize(JsonSerializer.SerializeToUtf8Bytes(malformed)));
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
     }

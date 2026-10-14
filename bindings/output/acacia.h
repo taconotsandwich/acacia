@@ -395,6 +395,18 @@ typedef uint8_t acacia_tween_value_kind;
 #define ACACIA_TWEEN_VALUE_KIND_VECTOR4 3
 #define ACACIA_TWEEN_VALUE_KIND_QUATERNION 4
 
+typedef uint8_t acacia_tween_error;
+#define ACACIA_TWEEN_ERROR_INVALID_TIME 0
+#define ACACIA_TWEEN_ERROR_INVALID_VALUE 1
+#define ACACIA_TWEEN_ERROR_TYPE_MISMATCH 2
+#define ACACIA_TWEEN_ERROR_INVALID_COMPOSITION 3
+#define ACACIA_TWEEN_ERROR_MISSING_BINDING 4
+#define ACACIA_TWEEN_ERROR_CAPACITY_EXCEEDED 5
+#define ACACIA_TWEEN_ERROR_INVALID_HANDLE 6
+#define ACACIA_TWEEN_ERROR_CONFLICTING_TARGET 7
+#define ACACIA_TWEEN_ERROR_SESSION_RESET_IN_PROGRESS 8
+#define ACACIA_TWEEN_ERROR_INITIALIZATION_MISMATCH 9
+
 struct acacia_audio_sidechain {
     float threshold_db;
     float ratio;
@@ -4418,6 +4430,7 @@ acacia_status_code acacia_tween_reset_dispatch(acacia_tween_dispatch_report_ffi*
 acacia_status_code acacia_tween_init_capacity(const acacia_tween_capacity_ffi* capacity);
 acacia_status_code acacia_tween_get_statistics(acacia_tween_statistics_ffi* output);
 acacia_status_code acacia_tween_lease_observe(const uint8_t* lease, uint8_t kind, uint8_t* applied);
+uint8_t acacia_tween_last_error(void);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

@@ -350,3 +350,17 @@ params = [
     { name = "kind", type = "u8" },
     { name = "applied", type = "*mut u8" },
 ]
+
+[[types]]
+name = "TweenError"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+csharp_name = "FfiTweenError"
+public = false
+variants = ["InvalidTime", "InvalidValue", "TypeMismatch", "InvalidComposition", "MissingBinding", "CapacityExceeded", "InvalidHandle", "ConflictingTarget", "SessionResetInProgress", "InitializationMismatch"]
+
+[[functions]]
+name = "acacia_tween_last_error"
+returns = "u8"
+params = []

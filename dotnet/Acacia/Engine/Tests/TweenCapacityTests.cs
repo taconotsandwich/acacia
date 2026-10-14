@@ -16,7 +16,7 @@ public sealed class TweenCapacityTests
             int calls = 0;
             var handle = TweenClip.Delay(1).Play().OnComplete(() => calls++);
             TweenPlugin.Initialize(Capacity);
-            Assert.Throws<InvalidOperationException>(() => TweenPlugin.Initialize(Capacity with { Callbacks = 5 }));
+            Assert.Throws<TweenException>(() => TweenPlugin.Initialize(Capacity with { Callbacks = 5 }));
             handle.Complete();
             var report = TweenPlugin.DrainCallbacks();
             Assert.Equal(1, calls);
@@ -31,9 +31,9 @@ public sealed class TweenCapacityTests
         WithWorld(Capacity with { Tweens = 1, Sequences = 1, TimelineNodes = 4 }, () =>
         {
             var root = TweenClip.Delay(1).Play();
-            Assert.Throws<InvalidOperationException>(() => TweenClip.Delay(1).Play());
+            Assert.Throws<TweenException>(() => TweenClip.Delay(1).Play());
             var large = TweenClip.Sequence().Append(TweenClip.Delay(1)).Append(TweenClip.Delay(1)).Append(TweenClip.Delay(1));
-            Assert.Throws<InvalidOperationException>(() => large.Play());
+            Assert.Throws<TweenException>(() => large.Play());
             var sequence = TweenClip.Sequence().Append(TweenClip.Callback(() => { })).Play();
             Assert.Equal(new TweenStatistics(1, 1, 1, 0), TweenPlugin.GetStatistics());
             root.Kill(); sequence.Kill();
@@ -55,7 +55,7 @@ public sealed class TweenCapacityTests
             {
                 var handle = TweenClip.Delay(1).Play().OnComplete(() => throw new Exception("old handler"));
                 handle.OnComplete(() => calls++);
-                Assert.Throws<InvalidOperationException>(() => handle.OnTerminated(_ => { }));
+                Assert.Throws<TweenException>(() => handle.OnTerminated(_ => { }));
                 Assert.Equal(1u, TweenPlugin.GetStatistics().ReservedCallbacks);
                 if (i % 2 == 0) handle.Complete(); else handle.Kill();
                 Assert.Equal(1u, TweenPlugin.GetStatistics().ReservedCallbacks);
@@ -80,13 +80,13 @@ public sealed class TweenCapacityTests
             var handle = TweenClip.Delay(1).Append(TweenClip.Callback(() => calls++))
                 .With(Manual with { Repeat = TweenRepeat.Restart(10) }).Play();
             var before = handle.GetSnapshot();
-            Assert.Throws<InvalidOperationException>(() => TweenPlugin.AdvanceManual(10));
+            Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(10));
             Assert.Equal(before, handle.GetSnapshot());
             Assert.Equal(0u, TweenPlugin.GetStatistics().PendingNotifications);
             TweenPlugin.AdvanceManual(3);
             Assert.Equal(3u, TweenPlugin.GetStatistics().PendingNotifications);
             var atThree = handle.GetSnapshot();
-            Assert.Throws<InvalidOperationException>(() => TweenPlugin.AdvanceManual(1));
+            Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(1));
             Assert.Equal(atThree, handle.GetSnapshot());
             handle.Kill();
             Assert.Equal(5u, TweenPlugin.GetStatistics().PendingNotifications);
@@ -107,8 +107,8 @@ public sealed class TweenCapacityTests
             var handle = TweenClip.Callback(() => throw new Exception("overflow callback"))
                 .With(Manual with { Repeat = TweenRepeat.Restart(1_000_000_000) }).Play();
             var before = handle.GetSnapshot();
-            Assert.Throws<InvalidOperationException>(() => TweenPlugin.AdvanceManual(0));
-            Assert.Throws<InvalidOperationException>(handle.Complete);
+            Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(0));
+            Assert.Throws<TweenException>(handle.Complete);
             Assert.Equal(before, handle.GetSnapshot());
             Assert.Equal(1u, TweenPlugin.Reset().Released);
             Assert.Equal(TweenOutcome.SessionReset, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
@@ -125,7 +125,7 @@ public sealed class TweenCapacityTests
             var early = TweenClip.Delay(10).With(Manual with { UpdatePhase = TweenUpdatePhase.EarlyUpdate }).Play();
             var late = TweenClip.Callback(() => { }).With(Manual with {
                 UpdatePhase = TweenUpdatePhase.LateUpdate, Repeat = TweenRepeat.Restart(4) }).Play();
-            Assert.Throws<InvalidOperationException>(() => TweenPlugin.AdvanceManual(1));
+            Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(1));
             Assert.Equal(0, early.GetSnapshot()!.Value.Elapsed);
             Assert.True(late.IsActive);
         });
@@ -141,7 +141,7 @@ public sealed class TweenCapacityTests
                 clip = clip.Insert(at, TweenClip.Callback(() => { }));
             var handle = clip.With(Manual with { Repeat = TweenRepeat.Forever(TweenCycleMode.Restart) }).Play();
             var before = handle.GetSnapshot();
-            Assert.Throws<InvalidOperationException>(handle.Complete);
+            Assert.Throws<TweenException>(handle.Complete);
             Assert.Equal(before, handle.GetSnapshot());
             TweenPlugin.AdvanceManual(0.125);
             Assert.True(double.IsPositiveInfinity(handle.GetSnapshot()!.Value.Duration));
@@ -161,7 +161,7 @@ public sealed class TweenCapacityTests
             var transform = new Transform3D(entity);
             var handle = TweenClip.To(TweenTargets.LocalPosition3D(entity), System.Numerics.Vector3.UnitX * 10, 1, Manual).Play();
             var burst = TweenClip.Callback(() => { }).With(Manual with { Repeat = TweenRepeat.Restart(3) }).Play();
-            Assert.Throws<InvalidOperationException>(() => TweenPlugin.AdvanceManual(1));
+            Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(1));
             Assert.Equal(System.Numerics.Vector3.Zero, transform.LocalPosition);
             Assert.Equal(0, handle.GetSnapshot()!.Value.Elapsed);
             burst.Kill();
