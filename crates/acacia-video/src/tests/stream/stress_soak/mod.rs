@@ -64,16 +64,20 @@ fn settle_player(player: &mut PlaybackSession) {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         player.tick(0.0, no_audio!());
-        if player
-            .stream()
-            .is_some_and(|stream| stream.settled() && stream.current().is_some())
-        {
-            player
-                .stream_mut()
-                .expect("settled player keeps its stream")
+        // Each tick is answered and drained before the next one asks, so at
+        // most two requests -- the caller's tick and this one -- are ever in
+        // flight against a response queue that holds two, and the worker's
+        // send never waits on a full queue. The first send that ever waits
+        // makes std allocate the channel's sender wait list, 160 bytes kept for
+        // the stream's life, so ticks left to race the worker added it at
+        // whichever wrap scheduling picked.
+        if let Some(stream) = player.stream_mut() {
+            stream
                 .wait_for_latest_response()
-                .expect("settled player's final decode request completes");
-            return;
+                .expect("player's latest decode request completes");
+            if stream.settled() && stream.current().is_some() {
+                return;
+            }
         }
         assert!(Instant::now() < deadline, "player did not settle");
         std::thread::sleep(Duration::from_millis(1));
