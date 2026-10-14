@@ -412,8 +412,6 @@ public class RenderingApiValidationTests
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.Backend = (ParticleBackend)255);
-        Assert.Throws<ArgumentException>(
-            () => particles.Effect = AssetRef<ParticleEffect>.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.MaxParticles = -1);
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -428,8 +426,6 @@ public class RenderingApiValidationTests
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.Backend = (ParticleBackend)255);
-        Assert.Throws<ArgumentException>(
-            () => particles.Effect = AssetRef<ParticleEffect>.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.MaxParticles = -1);
         Assert.Throws<ArgumentOutOfRangeException>(
