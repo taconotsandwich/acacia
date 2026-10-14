@@ -4374,6 +4374,7 @@ acacia_status_code acacia_tween_preview_seek(const uint8_t* preview, double time
 acacia_status_code acacia_tween_preview_restore(const uint8_t* preview);
 acacia_status_code acacia_tween_preview_release(uint8_t* preview);
 acacia_status_code acacia_tween_copy_snapshots(uint32_t offset, acacia_tween_snapshot_ffi* output, uint32_t capacity, uint32_t* out_count);
+acacia_status_code acacia_tween_advance_manual(double delta);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

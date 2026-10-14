@@ -65,6 +65,23 @@ impl Default for TweenPlugin {
 }
 
 impl TweenPlugin {
+    /// Advance Manual playback in phase order without dispatching user callbacks.
+    pub fn advance_manual(
+        world: &mut acacia_ecs::World,
+        delta_seconds: f64,
+    ) -> Result<(), TweenError> {
+        error::validate_time(delta_seconds)?;
+        for phase in [
+            TweenUpdatePhase::EarlyUpdate,
+            TweenUpdatePhase::FixedUpdate,
+            TweenUpdatePhase::Update,
+            TweenUpdatePhase::LateUpdate,
+        ] {
+            runtime::advance(world, delta_seconds, TweenClock::Manual, phase)?;
+        }
+        Ok(())
+    }
+
     pub fn copy_snapshots(world: &acacia_ecs::World, destination: &mut [TweenSnapshot]) -> usize {
         runtime::copy_snapshots(world, destination)
     }

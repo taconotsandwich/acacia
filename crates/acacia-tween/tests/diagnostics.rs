@@ -111,3 +111,51 @@ fn copying_snapshots_observes_only_live_roots_and_preserves_unused_storage() {
     TweenPlugin::reset(&mut world);
     assert_eq!(TweenPlugin::copy_snapshots(&world, &mut output), 0);
 }
+
+#[test]
+fn manual_advance_updates_every_manual_phase_and_defers_user_code() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    let mut world = World::new();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let scaled = TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
+    let mut manual = Vec::new();
+    for update_phase in [
+        TweenUpdatePhase::EarlyUpdate,
+        TweenUpdatePhase::FixedUpdate,
+        TweenUpdatePhase::Update,
+        TweenUpdatePhase::LateUpdate,
+    ] {
+        let calls = calls.clone();
+        manual.push(
+            TweenClip::delay(1.)
+                .unwrap()
+                .append(TweenClip::callback(move |_| {
+                    calls.fetch_add(1, Ordering::Relaxed);
+                }))
+                .unwrap()
+                .with(TweenSettings {
+                    clock: TweenClock::Manual,
+                    update_phase,
+                    ..Default::default()
+                })
+                .unwrap()
+                .play(&mut world)
+                .unwrap(),
+        );
+    }
+    assert!(TweenPlugin::advance_manual(&mut world, f64::NAN).is_err());
+    assert!(
+        manual
+            .iter()
+            .all(|h| h.get_snapshot().unwrap().elapsed == 0.)
+    );
+    TweenPlugin::advance_manual(&mut world, 1.).unwrap();
+    assert!(manual.iter().all(|h| !h.is_active()));
+    assert_eq!(scaled.get_snapshot().unwrap().elapsed, 0.);
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    assert!(runtime::dispatch(&mut world).is_empty());
+    assert_eq!(calls.load(Ordering::Relaxed), 4);
+}

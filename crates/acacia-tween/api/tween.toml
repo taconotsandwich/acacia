@@ -240,3 +240,10 @@ params = [
     { name = "capacity", type = "u32" },
     { name = "out_count", type = "*mut u32" },
 ]
+
+[[functions]]
+name = "acacia_tween_advance_manual"
+returns = "StatusCode"
+params = [
+    { name = "delta", type = "f64" },
+]

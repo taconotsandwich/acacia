@@ -6,6 +6,31 @@ namespace Acacia.Engine.Tests;
 public sealed class TweenDiagnosticsTests
 {
     [Fact]
+    public void ManualAdvanceUpdatesEveryManualPhaseAndDefersUserCode()
+    {
+        if (!NativeFfiFixture.IsAvailable("manual tween advancement", "acacia_tween_advance_manual", "acacia_test_world_install")) return;
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            int calls = 0;
+            var scaled = TweenClip.Delay(1).Play();
+            var handles = Enum.GetValues<TweenUpdatePhase>().Select(phase => TweenClip.Delay(1)
+                .Append(TweenClip.Callback(() => calls++))
+                .With(new() { Clock = TweenClock.Manual, UpdatePhase = phase }).Play()).ToArray();
+            Assert.Throws<ArgumentOutOfRangeException>(() => TweenPlugin.AdvanceManual(double.NaN));
+            Assert.All(handles, handle => Assert.Equal(0, handle.GetSnapshot()!.Value.Elapsed));
+            TweenPlugin.AdvanceManual(1);
+            Assert.All(handles, handle => Assert.False(handle.IsActive));
+            Assert.Equal(0, scaled.GetSnapshot()!.Value.Elapsed);
+            Assert.Equal(0, calls);
+            TweenPlugin.DrainCompletions();
+            Assert.Equal(4, calls);
+        }
+        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+    }
+
+    [Fact]
     public void SnapshotTracksPendingDelayPauseAndReverseLegs()
     {
         if (!NativeFfiFixture.IsAvailable("tween diagnostics", "acacia_tween_copy_snapshots", "acacia_test_world_install")) return;

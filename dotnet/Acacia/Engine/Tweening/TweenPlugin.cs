@@ -83,11 +83,15 @@ public static class TweenPlugin
     }
 
     /// <summary>
-    /// Drain pending completion delegates, invoke each <see cref="Action"/> on
-    /// the calling thread, and remove them from the callback registry. Call
-    /// once per frame after the engine's Update phase. Zero managed allocation
-    /// when no completions are pending.
+    /// Advance Manual playback in phase order without dispatching user callbacks.
     /// </summary>
+    public static void AdvanceManual(double deltaSeconds)
+    {
+        TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
+        TweenLease.Check(NativeMethods.acacia_tween_advance_manual(deltaSeconds));
+    }
+
+    /// <summary>Advance one domain and phase, then dispatch its callbacks.</summary>
     public static void Advance(double deltaSeconds, TweenClock clock = TweenClock.Manual, TweenUpdatePhase phase = TweenUpdatePhase.Update)
     {
         TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));

@@ -282,3 +282,16 @@ pub extern "C" fn acacia_tween_dispatch() -> StatusCode {
         .unwrap_or(StatusCode::InternalError)
     })
 }
+
+/// Advance Manual playback without invoking callbacks or draining notifications.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tween_advance_manual(delta: f64) -> StatusCode {
+    boundary(|| {
+        write_world(|world| {
+            crate::TweenPlugin::advance_manual(world, delta)
+                .map_or_else(status, |()| StatusCode::Ok)
+        })
+        .unwrap_or(StatusCode::InternalError)
+    })
+}
