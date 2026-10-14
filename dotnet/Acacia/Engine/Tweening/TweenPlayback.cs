@@ -95,7 +95,13 @@ internal sealed class TweenPlayback
         }
     }
 
-    internal void Deliver(bool suppressCompletion)
+    internal void Abandon()
+    {
+        Lease.Control(8);
+        Deliver(true, true);
+    }
+
+    internal void Deliver(bool suppressCompletion, bool suppressTermination = false)
     {
         Action? complete;
         Action<TweenResult>? terminated;
@@ -117,7 +123,7 @@ internal sealed class TweenPlayback
         List<Exception>? failures = null;
         try { if (!suppressCompletion && result.Outcome == TweenOutcome.Completed) complete?.Invoke(); }
         catch (Exception error) { (failures ??= []).Add(error); }
-        try { terminated?.Invoke(result); }
+        try { if (!suppressTermination) terminated?.Invoke(result); }
         catch (Exception error) { (failures ??= []).Add(error); }
         if (failures is not null) throw new AggregateException("Tween observers failed.", failures);
     }

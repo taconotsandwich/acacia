@@ -175,6 +175,10 @@ pub unsafe extern "C" fn acacia_tween_lease_control(
         }
         // SAFETY: consumes only the additional reference created immediately above.
         let lease = unsafe { Arc::from_raw(pointer) };
+        if operation == 8 {
+            lease.terminate(TweenOutcome::SessionReset);
+            return StatusCode::Ok;
+        }
         if operation == 7 {
             lease.cancel_requested.store(true, Ordering::Release);
             return StatusCode::Ok;

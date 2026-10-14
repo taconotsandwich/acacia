@@ -132,6 +132,27 @@ public sealed class TweenNativeTimelineTests
         });
     }
 
+    [Fact]
+    public void PlayExitSettlesWaitersWithoutCallingUserObservers()
+    {
+        WithWorld(() =>
+        {
+            var entity = Entity();
+            int calls = 0;
+            var handle = Move(entity, 10).With(Manual).Play()
+                .OnComplete(() => calls++).OnTerminated(_ => calls++);
+            var wait = handle.WaitAsync();
+            TweenCallbackRegistry.ResetForPlayExit();
+            Assert.True(wait.IsCompletedSuccessfully);
+            Assert.Equal(TweenOutcome.SessionReset, wait.Result.Outcome);
+            Assert.Equal(TweenOutcome.SessionReset, handle.GetSnapshot().Result!.Value.Outcome);
+            TweenPlugin.Advance(1);
+            Assert.Equal(0, X(entity));
+            Assert.Equal(0, calls);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        });
+    }
+
     private static TweenClip Move(EntityRef entity, float x) => TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * x, 1);
     private static EntityRef Entity() => new(NativeMethods.acacia_node_create_with_dimension(2));
     private static float X(EntityRef entity) => new Transform3D(entity).LocalPosition.X;

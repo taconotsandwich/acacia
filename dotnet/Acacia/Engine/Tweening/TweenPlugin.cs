@@ -82,7 +82,14 @@ public static class TweenPlugin
         EnumGuards.ThrowIfUndefined(clock, nameof(clock));
         EnumGuards.ThrowIfUndefined(phase, nameof(phase));
         TweenLease.Check(NativeMethods.acacia_tween_advance(deltaSeconds, (byte)clock, (byte)phase));
-        DrainCompletions();
+        DrainQueuedCompletions();
+    }
+
+    internal static void DrainQueuedCompletions()
+    {
+        List<Exception>? failures = null;
+        DrainCompletionsCore(ref failures, false);
+        ThrowCallbackFailures(failures);
     }
 
     public static void DrainCompletions()
@@ -92,9 +99,9 @@ public static class TweenPlugin
         ThrowCallbackFailures(failures);
     }
 
-    private static unsafe void DrainCompletionsCore(ref List<Exception>? failures)
+    private static unsafe void DrainCompletionsCore(ref List<Exception>? failures, bool dispatchNative = true)
     {
-        if (!CheckDrainStatus(NativeMethods.acacia_tween_dispatch(), ref failures)) return;
+        if (dispatchNative && !CheckDrainStatus(NativeMethods.acacia_tween_dispatch(), ref failures)) return;
         // Snapshot the dispatch epoch. User callbacks may enqueue more work;
         // those notifications belong to the next dispatch.
         uint remaining = 0;

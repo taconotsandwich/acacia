@@ -10,7 +10,7 @@ internal static class TweenClipBridge
     {
         var playback = new TweenPlayback();
         var callbacks = new List<ulong>();
-        ulong observer = TweenCallbackRegistry.Register(() => playback.Deliver(false), () => playback.Deliver(true));
+        ulong observer = TweenCallbackRegistry.Register(() => playback.Deliver(false), () => playback.Deliver(true), playback.Abandon);
         callbacks.Add(observer);
         IntPtr lease = IntPtr.Zero;
         try

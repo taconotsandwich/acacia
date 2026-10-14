@@ -62,6 +62,10 @@ impl TweenPlugin {
 impl Plugin for TweenPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_event::<completion::TweenCompleted>();
+        if app.world.get_resource::<runtime::TweenRuntime>().is_none() {
+            app.add_resource(runtime::TweenRuntime::new(self.capacity));
+        }
+        runtime::schedule::install(app);
         if app.world.get_resource::<pool::TweenPool>().is_none() {
             app.add_resource(pool::TweenPool::new(self.capacity));
         }
@@ -86,7 +90,12 @@ impl Plugin for TweenPlugin {
         {
             app.add_resource(completion::CompletionQueueFfi::default());
         }
-        app.add_exclusive_system(Phase::Update, system::tween_system_exclusive);
+        app.schedule.upsert_exclusive_system(
+            Phase::Update,
+            acacia_ecs::ScheduleNodeKey::new(u64::from_be_bytes(*b"ACTWEEN1"), 4),
+            "acacia_tween_legacy",
+            system::tween_system_exclusive,
+        );
     }
 }
 

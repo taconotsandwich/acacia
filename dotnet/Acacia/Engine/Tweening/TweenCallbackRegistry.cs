@@ -8,7 +8,7 @@ namespace Acacia.Engine.Tweening;
 internal static class TweenCallbackRegistry
 {
     private static readonly Dictionary<ulong, Entry> _callbacks = new();
-    private readonly record struct Entry(Action Callback, Action? Suppressed, ulong Session);
+    private readonly record struct Entry(Action Callback, Action? Suppressed, Action? Teardown, ulong Session);
     private static ulong _next = 1;
 
     /// <summary>
@@ -16,11 +16,11 @@ internal static class TweenCallbackRegistry
     /// "no callback" so it is never returned. Wrap-around is not handled --
     /// a 64-bit counter at 1B registrations per second exhausts in 584 years.
     /// </summary>
-    internal static ulong Register(Action callback, Action? suppressed = null)
+    internal static ulong Register(Action callback, Action? suppressed = null, Action? teardown = null)
     {
         ArgumentNullException.ThrowIfNull(callback);
         ulong id = _next++;
-        _callbacks[id] = new(callback, suppressed, 0);
+        _callbacks[id] = new(callback, suppressed, teardown, 0);
         return id;
     }
 
@@ -56,7 +56,15 @@ internal static class TweenCallbackRegistry
 
     internal static void ResetForPlayExit()
     {
+        var entries = _callbacks.Values.ToArray();
         _callbacks.Clear();
+        List<Exception>? failures = null;
+        foreach (var entry in entries)
+        {
+            try { entry.Teardown?.Invoke(); }
+            catch (Exception error) { (failures ??= []).Add(error); }
+        }
+        if (failures is not null) throw new AggregateException("Tween teardown failed.", failures);
     }
 
     internal static void Clear()

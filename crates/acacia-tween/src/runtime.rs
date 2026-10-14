@@ -18,6 +18,7 @@ mod callbacks;
 mod events;
 use events::Notification;
 mod playback;
+pub(crate) mod schedule;
 mod target;
 use callbacks::ScheduledCallback;
 use playback::Playback;
@@ -155,7 +156,9 @@ pub fn advance(
             };
             let invalid = playback.validate_targets(world).err();
             let root = &playback.nodes[0];
-            let outcome = if playback.lease.cancel_requested.load(Ordering::Acquire) {
+            let outcome = if let Some(result) = playback.lease.snapshot().result {
+                Some(result.outcome)
+            } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
                 Some(TweenOutcome::Canceled)
             } else if invalid.is_some() {
                 invalid
