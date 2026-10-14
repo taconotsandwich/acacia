@@ -82,6 +82,16 @@ fn check_report(report: &TestRunReport, languages: &[TestLanguage]) {
                     < 1e-6
             );
             assert_eq!(observation("signal")["clock_pause_verified"], true);
+            let processing = observation("time_pitch");
+            assert_eq!(processing["qualities"], 3);
+            for field in [
+                "tempo_and_pitch_independent",
+                "live_controls_rendered",
+                "stereo_balance_preserved",
+                "effect_pitch_and_removal_rendered",
+            ] {
+                assert_eq!(processing[field], true, "{field}: {processing}");
+            }
         }
     }
     assert!(report.artifact_root.join("results.json").is_file());
@@ -120,6 +130,10 @@ fn write_project(project: &Path) {
         (
             "scripts/src/offline.rs",
             include_str!("audio_project/offline.rs.in"),
+        ),
+        (
+            "scripts/src/time_pitch.rs",
+            include_str!("audio_project/time_pitch.rs.in"),
         ),
     ] {
         fs::write(project.join(name), contents).unwrap();

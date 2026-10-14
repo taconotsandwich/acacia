@@ -117,6 +117,7 @@ public sealed class ManagedOfflineAudio
             ["dsp_start_seconds"] = start, ["dsp_end_seconds"] = Audio.DspTime,
             ["clock_pause_verified"] = true, ["left"] = 0.125, ["right"] = -0.25,
         });
+        ManagedTimePitch.Check(test, voice!.Value);
     }
 
     [AcaciaTest(Fixture = "assets/worlds/audio.acacia", MaxFrames = 160,

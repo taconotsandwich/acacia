@@ -95,6 +95,7 @@ impl ScriptTest for OfflineSignal {
             "dsp_start": start, "dsp_end": clock.current_samples(), "drift_frames": drift,
             "left": 0.125, "right": -0.25, "clock_pause_verified": true}),
         )?;
+        super::time_pitch::check(&mut audio, test, self.voice.unwrap())?;
         Ok(TestStep::Complete)
     }
 

@@ -266,6 +266,10 @@ pub(super) fn add_to_project(project: &Path) {
             include_str!("ManagedOfflineAudio.cs"),
         ),
         ("Tests/WaveSamples.cs", include_str!("WaveSamples.cs")),
+        (
+            "Tests/ManagedTimePitch.cs",
+            include_str!("ManagedTimePitch.cs"),
+        ),
         ("Tests/ManagedPresets.cs", include_str!("ManagedPresets.cs")),
         (
             "Tests/ManagedMultiband.cs",
