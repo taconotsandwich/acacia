@@ -290,6 +290,8 @@ impl ViewportRenderer {
         world: &NodeFile,
         camera_mode: WorldCameraMode,
     ) -> Result<(), String> {
+        #[cfg(feature = "editor-package-acacia-tweening")]
+        self.clear_tween_preview();
         // Despawn only the entities spawned by the previous load. The editor
         // camera (spawned in `new`) is never tracked here, so it survives.
         for entity in std::mem::take(&mut self.world_entities) {

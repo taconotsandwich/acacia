@@ -39,6 +39,21 @@ pub struct ViewportRenderer {
 }
 
 impl ViewportRenderer {
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    pub fn set_tween_preview(
+        &mut self,
+        _clip: &acacia_tween::TweenClip,
+        _bindings: &[crate::tween_preview::TweenPreviewBinding],
+        _position: f64,
+    ) -> Result<(), String> {
+        Err("Tween viewport preview requires the rendering3d editor package".into())
+    }
+
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    pub fn clear_tween_preview(&mut self) -> bool {
+        false
+    }
+
     pub fn new(width: u32, height: u32) -> Self {
         let width = width.max(1);
         let height = height.max(1);

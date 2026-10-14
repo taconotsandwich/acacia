@@ -259,6 +259,9 @@ impl ViewportRenderer {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
             let pending_before =
                 acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread();
+            #[cfg(feature = "editor-package-acacia-tweening")]
+            let update = self.update_with_tween_preview();
+            #[cfg(not(feature = "editor-package-acacia-tweening"))]
             let update = self.app.update_guarded();
             self.pipeline_frame_pending =
                 acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread()
