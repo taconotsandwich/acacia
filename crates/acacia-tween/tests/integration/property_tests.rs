@@ -203,6 +203,7 @@ fn uniform_scale_broadcasts_f32() {
 fn float_writes_at_byte_offset() {
     let mut world = World::new();
     let type_id = register_byte_component(&mut world, 8, "DynamicHealth");
+    acacia_tween::TweenBinding::<f32>::register(&mut world, type_id, "value", 0).unwrap();
     let e = world.spawn();
     let mut initial = [0; 8];
     initial[..4].copy_from_slice(&100.0f32.to_ne_bytes());
@@ -228,6 +229,7 @@ fn float_writes_at_byte_offset() {
 fn color_writes_at_byte_offset() {
     let mut world = World::new();
     let type_id = register_byte_component(&mut world, 16, "DynamicTint");
+    acacia_tween::TweenBinding::<Vec4>::register(&mut world, type_id, "color", 0).unwrap();
     let e = world.spawn();
 
     let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
@@ -266,6 +268,7 @@ fn color_writes_at_byte_offset() {
 fn float_write_against_byte_registered_dynamic_id_round_trips() {
     let mut world = World::new();
     let type_id = register_byte_component(&mut world, 12, "DynamicFloatField");
+    acacia_tween::TweenBinding::<f32>::register(&mut world, type_id, "value", 4).unwrap();
     let e = world.spawn();
     world.add_component_by_id(e, type_id, &[0; 12]).unwrap();
 

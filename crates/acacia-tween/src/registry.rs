@@ -4,9 +4,9 @@ use acacia_core::ComponentTypeId;
 use hashbrown::HashMap;
 
 /// Records `(ComponentTypeId, byte_offset) -> debug_name` for custom property
-/// bindings registered at plugin startup. Used by the editor's tween debugger
-/// to display human-readable property names; the runtime does not consult this
-/// table on the hot path.
+/// bindings registered at plugin startup, alongside typed field metadata.
+/// Playback resolves and retains validated accessors during compilation;
+/// evaluation reacquires components without retaining raw storage pointers.
 #[derive(Default)]
 pub struct TweenRegistry {
     pub(crate) fields: HashMap<

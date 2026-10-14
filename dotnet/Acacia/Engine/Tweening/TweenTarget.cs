@@ -42,6 +42,8 @@ public readonly struct TweenTarget<T> where T : unmanaged
     {
         TweenTargets.RequireEntityIdentity(entity);
         field.Validate(nameof(field));
+        if (field.FieldPath is { } path)
+            return TweenTargets.Component(entity, TweenBinding<T>.Resolve(field.ComponentType, path));
         return new(new(entity, Field: field));
     }
 }

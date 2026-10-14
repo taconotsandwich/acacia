@@ -17,6 +17,15 @@ namespace Acacia.Engine.Tests;
 
 public class TweenBindingTests
 {
+    [Fact]
+    public void CompatibilityDescriptorsAllowComponentZeroAndDistinguishDefaults()
+    {
+        var binding = new TweenBinding(0, 0);
+        Assert.NotEqual(default, binding);
+        binding.Validate(nameof(binding));
+        Assert.Throws<ArgumentException>(() => default(TweenBinding).Validate("binding"));
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Health
     {

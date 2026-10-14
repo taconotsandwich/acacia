@@ -66,6 +66,18 @@ impl ResolvedTarget {
             Some(crate::typed_binding::resolve(
                 world, *component, field_path, kind,
             )?)
+        } else if let TargetBinding::Field {
+            component,
+            byte_offset,
+            ..
+        } = &binding
+        {
+            Some(crate::typed_binding::resolve_offset(
+                world,
+                *component,
+                *byte_offset,
+                kind,
+            )?)
         } else {
             None
         };
@@ -156,24 +168,7 @@ impl ResolvedTarget {
                 self.source.as_ref()?.read(world).ok()?.components()
                     [mask.trailing_zeros() as usize],
             )),
-            TargetBinding::Field {
-                entity,
-                component,
-                byte_offset,
-            } => {
-                let bytes = world.get_component_bytes_by_id(*entity, *component)?;
-                let start = *byte_offset as usize;
-                let mut components = [0.0; 4];
-                for (part, bytes) in components.iter_mut().zip(
-                    bytes
-                        .get(start..start.checked_add(self.byte_count())?)?
-                        .as_chunks::<4>()
-                        .0,
-                ) {
-                    *part = f32::from_ne_bytes(*bytes);
-                }
-                TweenValue::from_components(self.kind as u8, components)
-            }
+            TargetBinding::Field { entity, .. } => self.field.as_ref()?.read(world, *entity),
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => match property {
                 #[cfg(feature = "dimension-2d")]
@@ -244,22 +239,8 @@ impl ResolvedTarget {
                     )
                     .ok()?;
             }
-            TargetBinding::Field {
-                entity,
-                component,
-                byte_offset,
-            } => {
-                let bytes = world.get_component_bytes_mut_by_id(*entity, *component)?;
-                let start = *byte_offset as usize;
-                for (bytes, part) in bytes
-                    .get_mut(start..start.checked_add(self.byte_count())?)?
-                    .as_chunks_mut::<4>()
-                    .0
-                    .iter_mut()
-                    .zip(value.components())
-                {
-                    bytes.copy_from_slice(&part.to_ne_bytes());
-                }
+            TargetBinding::Field { entity, .. } => {
+                return self.field.as_ref()?.write(world, *entity, value);
             }
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => match (*property, value) {

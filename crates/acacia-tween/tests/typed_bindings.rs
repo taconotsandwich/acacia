@@ -7,6 +7,49 @@ use acacia_tween::{
 use glam::{Quat, Vec2, Vec3, Vec4};
 use std::{alloc::Layout, mem::offset_of};
 
+#[test]
+fn offset_destinations_require_registered_metadata_and_match_its_value_type() {
+    let mut world = World::new();
+    let id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        id,
+        Layout::from_size_align(32, 4).unwrap(),
+        None,
+        None,
+        "Bytes",
+    );
+    let entity = world.spawn();
+    world.add_component_by_id(entity, id, &[0; 32]).unwrap();
+    let scalar = TweenClip::to(
+        TweenTarget::<f32>::field(entity, id, 4).unwrap(),
+        10.,
+        1.,
+        Default::default(),
+    )
+    .unwrap();
+    assert!(matches!(
+        scalar.play(&mut world),
+        Err(TweenError::MissingBinding)
+    ));
+    TweenBinding::<Vec3>::register(&mut world, id, "vector", 4).unwrap();
+    assert!(matches!(
+        scalar.play(&mut world),
+        Err(TweenError::TypeMismatch)
+    ));
+    let handle = TweenClip::to(
+        TweenTarget::<Vec3>::field(entity, id, 4).unwrap(),
+        Vec3::ONE,
+        1.,
+        Default::default(),
+    )
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    handle.complete(&mut world).unwrap();
+    let bytes = world.get_component_bytes_by_id(entity, id).unwrap();
+    assert_eq!(f32::from_ne_bytes(bytes[4..8].try_into().unwrap()), 1.);
+}
+
 #[repr(C)]
 struct Values {
     scalar: f32,

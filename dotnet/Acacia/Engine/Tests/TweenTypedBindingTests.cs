@@ -8,6 +8,30 @@ namespace Acacia.Engine.Tests;
 
 public sealed class TweenTypedBindingTests
 {
+    [Fact]
+    public void OffsetCompatibilityTargetsCannotBypassNativeTypeMetadata()
+    {
+        WithWorld(() =>
+        {
+            var (entity, id) = Create();
+            uint offset = checked((uint)Marshal.OffsetOf<Values>(nameof(Values.V3)).ToInt64());
+            var raw = new TweenBinding(id, offset);
+            Assert.Throws<InvalidOperationException>(() => TweenClip.To(TweenTarget<float>.Field(entity, raw), 1, 1).Play());
+            TweenBinding<Vector3>.Resolve(id, nameof(Values.V3));
+            Assert.Throws<InvalidOperationException>(() => TweenClip.To(TweenTarget<float>.Field(entity, raw), 1, 1).Play());
+            var handle = TweenClip.To(TweenTarget<Vector3>.Field(entity, raw), Vector3.One, 1).Play();
+            handle.Complete();
+            Assert.True(Ecs.TryReadData<Values>(entity, out var values));
+            Assert.Equal(Vector3.One, values.V3);
+            var legacy = TweenBinding.Of<Values>(v => v.Scalar);
+            var scalar = TweenClip.To(TweenTarget<float>.Field(entity, legacy), 5, 1).Play();
+            scalar.Complete();
+            Assert.True(Ecs.TryReadData<Values>(entity, out values));
+            Assert.Equal(5, values.Scalar);
+            Assert.Throws<InvalidOperationException>(() => TweenTarget<Vector3>.Field(entity, legacy));
+        });
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Nested { public float Amount; }
     [StructLayout(LayoutKind.Sequential)]

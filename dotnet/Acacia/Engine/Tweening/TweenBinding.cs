@@ -23,14 +23,18 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
 
     /// <summary>Byte offset of the target field inside the component struct.</summary>
     public readonly uint ByteOffset;
+    internal string? FieldPath { get; }
+    private readonly bool _valid;
 
     public TweenBinding(uint componentType, uint byteOffset)
     {
-        if (componentType == 0)
-            throw new ArgumentOutOfRangeException(nameof(componentType), componentType, "Component type id must be non-zero.");
         ComponentType = componentType;
         ByteOffset = byteOffset;
+        FieldPath = null;
+        _valid = true;
     }
+
+    internal TweenBinding(uint componentType, uint byteOffset, string path) : this(componentType, byteOffset) => FieldPath = path;
 
     /// <summary>
     /// Build a binding for a <c>float</c> field on the component struct <typeparamref name="T"/>.
@@ -93,33 +97,36 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
     }
 
     public bool Equals(TweenBinding other)
-        => ComponentType == other.ComponentType && ByteOffset == other.ByteOffset;
+        => _valid == other._valid && ComponentType == other.ComponentType && ByteOffset == other.ByteOffset;
 
     internal void Validate(string name)
     {
-        if (ComponentType == 0)
+        if (!_valid)
             throw new ArgumentException($"{name} must reference a registered component type.", name);
     }
 
     public override bool Equals(object? obj) => obj is TweenBinding b && Equals(b);
-    public override int GetHashCode() => HashCode.Combine(ComponentType, ByteOffset);
+    public override int GetHashCode() => HashCode.Combine(_valid, ComponentType, ByteOffset);
     public static bool operator ==(TweenBinding a, TweenBinding b) => a.Equals(b);
     public static bool operator !=(TweenBinding a, TweenBinding b) => !a.Equals(b);
 }
 
 internal static class TweenBindingCache
 {
-    private static readonly ConcurrentDictionary<(Type Owner, string Field), TweenBinding> Cache = new();
+    private static readonly ConcurrentDictionary<(Type Owner, string Field, uint Component), TweenBinding> Cache = new();
 
     internal static TweenBinding GetOrAdd(Type owner, FieldInfo field)
-        => Cache.GetOrAdd((owner, field.Name), static key => Build(key.Owner, key.Field));
+    {
+        if (!Ecs.TryGetComponentTypeId(owner, out uint component))
+            throw new ArgumentOutOfRangeException(nameof(owner), "The component type has not been registered.");
+        return Cache.GetOrAdd((owner, field.Name, component), static key => Build(key.Owner, key.Field, key.Component));
+    }
 
     internal static void ResetForPlayExit() => Cache.Clear();
 
-    private static TweenBinding Build(Type owner, string fieldName)
+    private static TweenBinding Build(Type owner, string fieldName, uint componentType)
     {
-        uint componentType = Ecs.GetComponentTypeIdRaw(owner);
         uint byteOffset = (uint)Marshal.OffsetOf(owner, fieldName).ToInt64();
-        return new TweenBinding(componentType, byteOffset);
+        return new TweenBinding(componentType, byteOffset, fieldName);
     }
 }

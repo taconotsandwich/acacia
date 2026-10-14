@@ -109,6 +109,31 @@ impl<T: TweenType> TweenBinding<T> {
     }
 }
 
+pub(crate) fn resolve_offset(
+    world: &World,
+    component: ComponentTypeId,
+    offset: u32,
+    kind: TweenValueKind,
+) -> Result<Arc<RegisteredField>, TweenError> {
+    let registry = world
+        .get_resource::<TweenRegistry>()
+        .ok_or(TweenError::MissingBinding)?;
+    let mut wrong_type = false;
+    for field in registry.fields.values() {
+        if field.component == component && field.byte_offset == offset {
+            if field.kind == kind {
+                return Ok(field.clone());
+            }
+            wrong_type = true;
+        }
+    }
+    Err(if wrong_type {
+        TweenError::TypeMismatch
+    } else {
+        TweenError::MissingBinding
+    })
+}
+
 pub(crate) fn resolve(
     world: &World,
     component: ComponentTypeId,
