@@ -9,6 +9,7 @@ mod replay;
 mod rollback;
 mod rollback_assets;
 mod streaming;
+#[cfg(feature = "authoring")]
 mod workflows;
 
 #[cfg(feature = "runtime-render")]
