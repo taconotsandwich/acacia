@@ -37,17 +37,21 @@ public sealed class TweenNativeLifecycleTests
         {
             TweenPlugin.Initialize(8);
             var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            var position = Tween.Position(entity, Vector3.One, 1);
-            position.SetFrom(new Vector3(2, 3, 4));
-            Assert.Throws<ArgumentException>(() => position.SetFrom(1f));
-            Assert.Throws<ArgumentException>(() => position.SetFrom(Vector4.One));
-            Assert.Throws<ArgumentException>(() => position.SetFrom(Quaternion.Identity));
-            var rotation = Tween.Rotation(entity, Quaternion.Identity, 1);
-            rotation.SetFrom(Quaternion.Identity);
-            rotation.SetFrom(new Quaternion(0, 0, 0, float.MaxValue));
-            Assert.Throws<ArgumentOutOfRangeException>(() => rotation.SetFrom(default(Quaternion)));
-            Assert.Throws<ArgumentException>(() => rotation.SetFrom(Vector3.Zero));
-            Tween.UniformScale(entity, 2, 1).SetFrom(0.5f);
+            var position = TweenClip.FromTo(TweenTargets.LocalPosition3D(entity),
+                new Vector3(2, 3, 4), Vector3.One, 1).Play();
+            position.Seek(0);
+            Assert.Equal(new Vector3(2, 3, 4), new Transform3D(entity).LocalPosition);
+            var rotation = TweenClip.FromTo(TweenTargets.LocalRotation3D(entity),
+                new Quaternion(0, 0, 0, float.MaxValue), Quaternion.Identity, 1).Play();
+            rotation.Seek(0);
+            Assert.Equal(Quaternion.Identity, new Transform3D(entity).LocalRotation);
+            Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.FromTo(
+                TweenTargets.LocalRotation3D(entity), default(Quaternion), Quaternion.Identity, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => TweenClip.FromTo(
+                TweenTargets.LocalPosition3D(entity), new Vector3(float.NaN), Vector3.One, 1));
+            var scale = TweenClip.FromTo(TweenTargets.UniformScale3D(entity), 0.5f, 2f, 1).Play();
+            scale.Seek(0);
+            Assert.Equal(new Vector3(0.5f), new Transform3D(entity).LocalScale);
             TweenPlugin.Reset();
         });
     }

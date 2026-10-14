@@ -178,6 +178,32 @@ pub fn dispatch(world: &mut World) -> Vec<Box<dyn core::any::Any + Send>> {
     failures
 }
 
+/// Terminate each root that contains a writer for this entity, including paused
+/// and not-yet-activated children. Uses the runtime's retained index scratch.
+pub fn kill_all(world: &mut World, entity: acacia_core::Entity) {
+    world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        runtime.ordered.clear();
+        for (id, playback) in runtime.playbacks.iter_mut() {
+            if playback.nodes.iter().any(|node| {
+                matches!(&node.content,
+                playback::NodeContent::Leaf { target, .. } if target.entity() == entity)
+            }) {
+                runtime.ordered.push(id);
+            }
+        }
+        for i in 0..runtime.ordered.len() {
+            runtime.retire(world, runtime.ordered[i], TweenOutcome::Killed);
+        }
+        runtime.flush_endings();
+    });
+}
+
+pub fn active_count(world: &World) -> u32 {
+    world
+        .get_resource::<TweenRuntime>()
+        .map_or(0, |r| r.active_count() as u32)
+}
+
 pub fn reset(world: &mut World) {
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         runtime.session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);

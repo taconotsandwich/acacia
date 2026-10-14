@@ -83,17 +83,16 @@ pub extern "C" fn acacia_tween_is_active(
 pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusCode {
     let target = Entity::from(entity);
     let result = with_world_mut(|world| {
-        let Some(mut pool) = world.remove_resource::<TweenPool>() else {
-            return StatusCode::InternalError;
-        };
-        let to_free: Vec<TweenId> = pool
-            .iter_live_mut()
-            .filter_map(|(id, data)| (data.entity == target).then_some(id))
-            .collect();
-        for id in to_free {
-            retire(world, &mut pool, id, TweenOutcome::Killed);
-        }
-        world.insert_resource(pool);
+        world.resource_scope::<TweenPool, _>(|world, pool| {
+            let to_free: Vec<TweenId> = pool
+                .iter_live_mut()
+                .filter_map(|(id, data)| (data.entity == target).then_some(id))
+                .collect();
+            for id in to_free {
+                retire(world, pool, id, TweenOutcome::Killed);
+            }
+        });
+        crate::runtime::kill_all(world, target);
         StatusCode::Ok
     });
     result.unwrap_or(StatusCode::InternalError)
@@ -107,10 +106,13 @@ pub extern "C" fn acacia_tween_active_count(out_count: Out<'_, u32>) -> StatusCo
         return report("out_count", ArgError::Null { len: None });
     }
     let result = with_world_mut(|world| {
-        let count = world
+        let legacy = world
             .get_resource::<TweenPool>()
             .map(|pool| pool.live_count())
             .unwrap_or(0);
+        let Some(count) = legacy.checked_add(crate::runtime::active_count(world)) else {
+            return StatusCode::InternalError;
+        };
         out_count.write(count);
         StatusCode::Ok
     });

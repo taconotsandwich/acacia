@@ -20,6 +20,7 @@ pub mod settings;
 pub mod system;
 pub mod target;
 mod time;
+pub mod tween;
 pub mod tween_ease;
 pub mod value;
 
@@ -42,6 +43,7 @@ pub use settings::{
 };
 pub use system::{tween_system_exclusive, tween_system_tick};
 pub use target::{TweenAxis, TweenTarget, TweenType, TweenVector};
+pub use tween::Tween;
 pub use tween_ease::TweenEase;
 pub use value::TweenValueKind;
 

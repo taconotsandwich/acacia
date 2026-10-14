@@ -1,0 +1,86 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
+use glam::{Quat, Vec3};
+
+use crate::{TweenClip, TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, runtime};
+
+/// Immediate playback conveniences over the same immutable clip definitions.
+pub struct Tween;
+
+impl Tween {
+    pub fn to<T: TweenType>(
+        world: &mut World,
+        target: TweenTarget<T>,
+        to: T,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        TweenClip::to(target, to, duration, settings)?.play(world)
+    }
+    pub fn position(
+        world: &mut World,
+        entity: Entity,
+        to: Vec3,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        Self::to(
+            world,
+            TweenTarget::local_position_3d(entity)?,
+            to,
+            duration,
+            settings,
+        )
+    }
+    pub fn rotation(
+        world: &mut World,
+        entity: Entity,
+        to: Quat,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        Self::to(
+            world,
+            TweenTarget::local_rotation_3d(entity)?,
+            to,
+            duration,
+            settings,
+        )
+    }
+    pub fn scale(
+        world: &mut World,
+        entity: Entity,
+        to: Vec3,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        Self::to(
+            world,
+            TweenTarget::local_scale_3d(entity)?,
+            to,
+            duration,
+            settings,
+        )
+    }
+    pub fn uniform_scale(
+        world: &mut World,
+        entity: Entity,
+        to: f32,
+        duration: f64,
+        settings: TweenSettings,
+    ) -> Result<TweenHandle, TweenError> {
+        Self::to(
+            world,
+            TweenTarget::uniform_scale_3d(entity)?,
+            to,
+            duration,
+            settings,
+        )
+    }
+    pub fn kill_all(world: &mut World, entity: Entity) {
+        runtime::kill_all(world, entity);
+    }
+    pub fn active_count(world: &World) -> u32 {
+        runtime::active_count(world)
+    }
+}
