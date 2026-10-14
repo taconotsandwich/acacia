@@ -6,7 +6,8 @@ fn process(input: &[f32], tempo: f64, pitch: f64, window: usize) -> Vec<f32> {
     let mut processor =
         TimePitchProcessor::new(1, RATE as u32, window, &AudioMemory::default()).unwrap();
     let mut result = Vec::new();
-    for i in 0..input.len() + window * 2 {
+    let drain = window * 2 + (MAX_FILTER_LOOKAHEAD + 1) * MAX_STRETCH as usize;
+    for i in 0..input.len() + drain {
         assert!(processor.push(&[input.get(i).copied().unwrap_or(0.0)], tempo, pitch));
         let mut output = [0.0];
         while let Some(position) = processor.pop(&mut output) {
@@ -57,12 +58,30 @@ fn unity_core_reconstructs_tones_dc_nyquist_and_attacks_without_a_dry_bypass() {
             core.render(1.0, &mut chunk);
             output.extend_from_slice(&chunk);
         }
-        let error = source[window..]
+        let error = source
             .iter()
-            .zip(&output[window..])
+            .zip(&output)
             .map(|(a, b)| (a - b).abs())
             .fold(0.0_f32, f32::max);
         assert!(error < 0.002, "window {window}, peak error {error}");
+    }
+}
+
+#[test]
+fn the_first_frame_survives_stretching_even_when_the_clip_is_shorter_than_a_window() {
+    for window in [512, 2048, 4096] {
+        for length in [1, 17, window / 2] {
+            let mut input = vec![0.0; length];
+            input[0] = 0.5;
+            for tempo in [0.25, 0.75, 1.0, 1.25, 4.0] {
+                let output = process(&input, tempo, 1.0, window);
+                assert!(
+                    output[0] > 0.4,
+                    "window {window}, length {length}, tempo {tempo}: lost attack {}",
+                    output[0]
+                );
+            }
+        }
     }
 }
 
@@ -96,6 +115,19 @@ fn fractional_tempo_and_pitch_preserve_a_harmonic_voice_spectrum() {
                 .iter()
                 .all(|value| value.is_finite() && value.abs() < 1.0)
         );
+    }
+}
+
+#[test]
+fn stretching_preserves_dc_gain_after_the_initial_window() {
+    let source = vec![0.5; RATE / 2];
+    for tempo in [0.75, 1.25, 4.0] {
+        let output = process(&source, tempo, 1.0, WINDOW);
+        let error = output[WINDOW..output.len() - WINDOW]
+            .iter()
+            .map(|sample| (sample - 0.5).abs())
+            .fold(0.0_f32, f32::max);
+        assert!(error < 1e-5, "tempo {tempo}, DC gain error {error}");
     }
 }
 

@@ -71,8 +71,8 @@ impl Vocoder {
     pub(super) fn analyze(&mut self, input: &[f32]) {
         let length = self.window.len();
         assert_eq!(input.len(), length);
-        for ((sample, input), window) in self.time.iter_mut().zip(input).zip(&self.window) {
-            *sample = input * window;
+        for (i, input) in input.iter().enumerate() {
+            self.time[i] = input * self.window_value(i);
         }
         self.forward
             .process_with_scratch(&mut self.time, &mut self.spectrum, &mut self.scratch)
@@ -114,8 +114,9 @@ impl Vocoder {
             .process_with_scratch(&mut self.spectrum, &mut self.time, &mut self.scratch)
             .expect("prepared inverse FFT buffers");
         for i in 0..length {
-            self.overlap[i] += self.time[i] * self.window[i] / length as f32;
-            self.weight[i] += self.window[i] * self.window[i];
+            let window = self.window_value(i);
+            self.overlap[i] += self.time[i] * window / length as f32;
+            self.weight[i] += window * window;
         }
 
         // Emit integer samples on one fractional clock. Using the actual
@@ -139,6 +140,17 @@ impl Vocoder {
         self.fraction = next.fract();
         self.advance = frames;
         self.initialized = true;
+    }
+
+    fn window_value(&self, index: usize) -> f32 {
+        // No earlier window covers the beginning of a new source. Keep its
+        // leading half open so a first-frame attack survives, and normalize
+        // with the same window during overlap-add. Subsequent windows use Hann.
+        if !self.initialized && index < self.window.len() / 2 {
+            1.0
+        } else {
+            self.window[index]
+        }
     }
 
     fn propagate_phase(&mut self) {
@@ -172,6 +184,9 @@ impl Vocoder {
     fn lock_peaks(&mut self) {
         self.peaks.clear();
         let last = self.magnitudes.len() - 1;
+        if self.magnitudes[0] > 1e-12 && self.magnitudes[0] > self.magnitudes[1] {
+            self.peaks.push(0);
+        }
         for i in 1..last {
             if self.magnitudes[i] > 1e-12
                 && self.magnitudes[i] > self.magnitudes[i - 1]
@@ -179,6 +194,9 @@ impl Vocoder {
             {
                 self.peaks.push(i);
             }
+        }
+        if self.magnitudes[last] > 1e-12 && self.magnitudes[last] > self.magnitudes[last - 1] {
+            self.peaks.push(last);
         }
         let mut nearest = 0;
         for i in 0..=last {
