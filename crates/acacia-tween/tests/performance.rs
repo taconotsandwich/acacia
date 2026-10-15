@@ -217,3 +217,7 @@ fn playback_costs() {
         );
     }
 }
+
+#[cfg(feature = "ffi")]
+#[path = "performance/bridge.rs"]
+mod bridge;
