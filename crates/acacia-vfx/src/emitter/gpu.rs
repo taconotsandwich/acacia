@@ -44,8 +44,6 @@ macro_rules! define_emitter_gpu {
                     }
                     if released || !core.is_spent() {
                         core.gpu.idle = 0.0;
-                    } else {
-                        core.gpu.idle += plan.steps.iter().map(|step| step.dt).sum::<f32>();
                     }
                 }
                 core.gpu.plan = plan;
@@ -197,6 +195,17 @@ macro_rules! define_emitter_gpu {
                     self.core.gpu.main_admissions.advance(frame, dt);
                 }
                 self.core.gpu.child_admissions.advance(frame, child_dt);
+                if self.core.is_spent() && frame > self.core.gpu.last_spawn {
+                    let dt = steps.iter().sum::<f32>();
+                    // Seeking can advance the parent while its children are
+                    // paused. Completion must wait for both device clocks.
+                    let dt = if self.core.gpu.child_lifetime > 0.0 {
+                        dt.min(child_dt)
+                    } else {
+                        dt
+                    };
+                    self.core.gpu.idle += dt;
+                }
             }
         }
     };

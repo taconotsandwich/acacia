@@ -307,7 +307,7 @@ fn prepare_slot(
                     .map_or(0.0, |step| step.dt)
             })
             .reduce(f32::min)
-            .unwrap_or(0.0),
+            .unwrap_or_else(|| plan.steps.iter().map(|step| step.dt).sum()),
         clear: None,
         steps: Vec::with_capacity(plan.steps.len()),
         children: Vec::new(),
