@@ -266,7 +266,7 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
                     let a = if input.try_parse(|i| i.expect_comma()).is_ok()
                         || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
                     {
-                        input.expect_number().unwrap_or(1.0)
+                        parse_alpha_value(input)
                     } else {
                         1.0
                     };
@@ -292,7 +292,7 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
                     let a = if input.try_parse(|i| i.expect_comma()).is_ok()
                         || input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_ok()
                     {
-                        input.expect_number().unwrap_or(1.0)
+                        parse_alpha_value(input)
                     } else {
                         1.0
                     };
@@ -303,6 +303,15 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
         }
         _ => Err(()),
     }
+}
+
+/// A colour's alpha after its `,` or `/`: a number, or a percentage of
+/// opaque, as CSS Color 4 allows both.
+fn parse_alpha_value(input: &mut Parser<'_, '_>) -> f32 {
+    input
+        .try_parse(|i| i.expect_percentage())
+        .or_else(|_| input.expect_number())
+        .unwrap_or(1.0)
 }
 
 /// Convert HSL to RGB.

@@ -208,6 +208,21 @@ fn parse_hsla_with_alpha() {
 }
 
 #[test]
+fn a_colour_alpha_reads_as_a_number_or_a_percentage() {
+    for (css, alpha) in [
+        (".x { color: rgb(255 0 0 / 40%); }", 0.4),
+        (".x { color: rgba(255, 0, 0, 25%); }", 0.25),
+        (".x { color: hsl(0 100% 50% / 60%); }", 0.6),
+        (".x { color: rgb(255 0 0 / 0.75); }", 0.75),
+    ] {
+        match single_property(css) {
+            CssProperty::Color(c) => assert!((c.a - alpha).abs() < 1e-4, "{css}: a={}", c.a),
+            other => panic!("expected Color from {css}, got {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn parse_grid_template() {
     let css = ".x { grid-template-columns: 100px 1fr auto; }";
     let sheet = parse_stylesheet(css).unwrap();
