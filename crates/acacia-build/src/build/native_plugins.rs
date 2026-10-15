@@ -213,10 +213,15 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             profile_subdir,
         )?;
         let filename = dylib_filename_for_target(library_name, ctx.target)?;
-        snapshot_native_plugin_artifact(src.as_std_path(), &plugins_out.join(&filename))
-            .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
-        outputs.insert(key.clone(), format!("plugins/{filename}"));
-        eprintln!("  built native plugin '{key}' -> plugins/{filename}");
+        let relative = stage_native_plugin_artifact(
+            src.as_std_path(),
+            &ctx.build_dir.join("data"),
+            key,
+            &filename,
+        )
+        .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
+        eprintln!("  built native plugin '{key}' -> {relative}");
+        outputs.insert(key.clone(), relative);
         drop(artifact_lock);
     }
 
@@ -339,6 +344,20 @@ pub(super) fn snapshot_native_plugin_artifact(
         ))
     })?;
     Ok(destination.to_path_buf())
+}
+
+pub(super) fn stage_native_plugin_artifact(
+    source: &Path,
+    data_dir: &Path,
+    key: &str,
+    filename: &str,
+) -> Result<String, CliError> {
+    // Hex encodes the logical identity without collisions on case-insensitive
+    // filesystems, while preserving the library's own filename.
+    let identity: String = key.bytes().map(|byte| format!("{byte:02x}")).collect();
+    let relative = format!("plugins/{identity}/{filename}");
+    snapshot_native_plugin_artifact(source, &data_dir.join(&relative))?;
+    Ok(relative)
 }
 
 pub(super) fn native_plugin_dylib_output_path(
