@@ -75,11 +75,11 @@ collect run:
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
         pods=$(kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json)
         while IFS= read -r name; do
-            for container in seed-home worker; do kube logs "$name" -n "$CI_NAMESPACE" -c "$container" >"$evidence/$name-$container.log" 2>&1 || true; done
+            for container in seed-home worker; do retained_log "$evidence/$name-$container.log" kube logs "$name" -n "$CI_NAMESPACE" -c "$container" || true; done
         done < <(jq -r '.items[].metadata.name' <<<"$pods")
         kube get events -n "$CI_NAMESPACE" -o json | atomic "$evidence/events.json"
     else
-        podman logs "$1" >"$evidence/container.log" 2>&1 || true
+        retained_log "$evidence/container.log" podman logs "$1" || true
     fi
     files=$(inventory "$CI_RUN/results" | jq -s .)
     jq --argjson spec "$CI_SPEC" --argjson files "$files" --argjson retained_at "$(now)" \
@@ -125,7 +125,7 @@ cancel run:
     printf '%s\n' "$state" | atomic "$CI_RUN/results/controller/before-cancel.json"
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
         kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json | atomic "$CI_RUN/results/controller/cancel-pods.json"
-        while IFS= read -r name; do kube logs "$name" -n "$CI_NAMESPACE" -c worker >"$CI_RUN/results/controller/$name-cancel.log" 2>&1 || true; done < <(jq -r '.items[].metadata.name' "$CI_RUN/results/controller/cancel-pods.json")
+        while IFS= read -r name; do retained_log "$CI_RUN/results/controller/$name-cancel.log" kube logs "$name" -n "$CI_NAMESPACE" -c worker || true; done < <(jq -r '.items[].metadata.name' "$CI_RUN/results/controller/cancel-pods.json")
         kube delete job "$1" -n "$CI_NAMESPACE" --ignore-not-found --cascade=foreground --wait=false >&2
     else
         podman stop --time 20 "$1" >&2

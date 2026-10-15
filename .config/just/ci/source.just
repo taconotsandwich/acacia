@@ -1,6 +1,6 @@
 # Options: --source commit|worktree, --revision REF, --root PATH, --image DIGEST,
 # --backend kubernetes|podman, --tier NAME, --only FILTER, --artifact PATH,
-# --cpus N, --memory-mib N, --disk-mib N, --jobs N, --deadline SECONDS,
+# --cpus N, --memory-mib N, --disk-mib N, --output-mib N, --jobs N, --deadline SECONDS,
 # --iterations N, --cache-prefix PREFIX, --command ARGV...
 # Capture an immutable source snapshot and enqueue one verification workload.
 submit *args:
@@ -17,7 +17,7 @@ _capture *args:
     source "$ACACIA_CI_RECIPES/common.sh"
     config
     root=$PWD; mode=commit; revision=HEAD
-    spec='{"schema":1,"backend":"kubernetes","cpus":2,"memory_mib":4096,"disk_mib":16384,"jobs":1,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"only":[],"artifacts":[],"command":null}'
+    spec='{"schema":1,"backend":"kubernetes","cpus":2,"memory_mib":4096,"disk_mib":16384,"output_mib":64,"jobs":1,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"only":[],"artifacts":[],"command":null}'
     image=
     [[ ! -f $CI_STATE/worker-image.json ]] || image=$(jq -r .reference "$CI_STATE/worker-image.json")
     name=$(identity)
@@ -29,7 +29,7 @@ _capture *args:
             --image) image=${2:?}; shift 2 ;;
             --name) name=${2:?}; shift 2 ;;
             --backend|--cache-prefix) key=${1#--}; key=${key//-/_}; spec=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$spec"); shift 2 ;;
-            --cpus|--memory-mib|--disk-mib|--jobs|--deadline|--iterations)
+            --cpus|--memory-mib|--disk-mib|--output-mib|--jobs|--deadline|--iterations)
                 positive "$1" "${2:?}"; key=${1#--}; key=${key//-/_}
                 spec=$(jq -c --arg key "$key" --argjson value "$2" '.[$key]=$value' <<<"$spec"); shift 2 ;;
             --tier|--only|--artifact)
@@ -44,6 +44,7 @@ _capture *args:
     [[ $mode == commit || $mode == worktree ]] || die "source must be commit or worktree"
     jq -e --argjson config "$CI_CONFIG" '.backend == "kubernetes" or .backend == "podman"' <<<"$spec" >/dev/null || die "unknown backend"
     jq -e --argjson config "$CI_CONFIG" '.cpus <= $config.cpus and .memory_mib <= $config.memory_mib and .jobs <= .cpus' <<<"$spec" >/dev/null || die "worker or verifier exceeds configured resources"
+    jq -e '.output_mib <= .disk_mib' <<<"$spec" >/dev/null || die "output reservation exceeds the disk budget"
     mkdir -p "$CI_STATE/runs"
     directory=$CI_STATE/runs/$name
     mkdir "$directory"

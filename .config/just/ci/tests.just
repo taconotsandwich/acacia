@@ -6,6 +6,7 @@ test:
     trap 'rm -rf -- "$temporary"' EXIT
     export ACACIA_CI_STATE=$temporary/state
     CI_STATE=$ACACIA_CI_STATE
+    export ACACIA_EXTRA_DISK_PATHS=$temporary
     passed=0
     check() { "$@" >/dev/null || die "assertion failed: $*"; }
     reject() { if ( "$@" ) >"$temporary/rejected.log" 2>&1; then die "unexpected success: $*"; fi; }
@@ -58,7 +59,7 @@ test:
     record 'nested repositories require their own source contract'
     mkdir "$temporary/artifacts"
     printf '<testsuite/>\n' >"$temporary/artifacts/report.xml"
-    artifact=$(ci _artifacts "$temporary/artifacts" "$temporary/results.tar" 1000 '["report.xml","missing"]')
+    artifact=$(ci _artifacts "$temporary/artifacts" "$temporary/results.tar" 16384 '["report.xml","missing"]')
     check jq -e '.missing == ["missing"] and (.sha256|length) == 64' <<<"$artifact"
     check test "$(tar -xOf "$temporary/results.tar" report.xml)" = '<testsuite/>'
     record 'artifact receipt records content and missing outputs'
@@ -138,6 +139,40 @@ test:
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "infrastructure-failed" and .artifacts.missing == ["absent"]' "${result[0]}"
     record 'missing required artifacts fail an otherwise passing worker'
+    spec=$(ci _capture --root "$root" --output-mib 1 --command bash -c 'head -c 33554432 /dev/zero; sleep 3')
+    name=$(jq -r .id <<<"$spec")
+    export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/noisy-workspace
+    reject ci _worker
+    result=("$ACACIA_RESULTS"/*/result.json)
+    check jq -e '.outcome == "infrastructure-failed" and (.error | contains("output"))' "${result[0]}"
+    log=("$ACACIA_RESULTS"/*/workload-0.log)
+    check test "$(stat -c %s "${log[0]}")" -lt 1048576
+    overflow=("$ACACIA_RESULTS"/*/output-overflow.json)
+    check jq -e '.truncated == true' "${overflow[0]}"
+    check test "$(du -sb "$ACACIA_RESULTS" | cut -f1)" -lt 1048576
+    record 'fast output is bounded while writing and cannot pass after truncation'
+    reject ci _artifacts "$temporary/artifacts" "$temporary/headers.tar" 1000 '["report.xml"]'
+    check test ! -e "$temporary/headers.tar"
+    record 'archive headers and padding must fit the storage reservation'
+    (
+        source "$CI_RECIPES/output.sh"
+        workspace=$temporary/live-output
+        spec='{"output_mib":1}'
+        output_init
+        mkfifo "$workspace/pipe"
+        capture_output "$workspace/captured" <"$workspace/pipe" &
+        reader=$!
+        exec 6>"$workspace/pipe"
+        printf 'visible while the writer is still running\n' >&6
+        until=$((SECONDS+3))
+        until [[ -s $workspace/captured ]]; do
+            ((SECONDS < until)) || die 'bounded log capture delayed a short write until EOF'
+            sleep 0.05
+        done
+        exec 6>&-
+        wait "$reader"
+    )
+    record 'bounded logs expose short writes before the producer exits'
     spec=$(ci _capture --root "$root" --command true)
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/tampered-workspace

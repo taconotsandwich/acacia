@@ -115,7 +115,7 @@ _stage-evidence stage:
     current=$(kube get namespace "$1" -o json --ignore-not-found)
     if [[ -n $current ]]; then
         owned "$(jq -r '.metadata.labels["acacia.ci.owner"]' <<<"$current")"
-        kube logs deployment/acacia-server -n "$1" >"$directory/server.log" 2>&1 || true
+        retained_log "$directory/server.log" kube logs deployment/acacia-server -n "$1" || true
         kube get pods,services,deployments -n "$1" -o json | atomic "$directory/resources.json"
     fi
 

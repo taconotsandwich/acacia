@@ -3,6 +3,7 @@
 _worker:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
+    source "$ACACIA_CI_RECIPES/output.sh"
     inputs=${ACACIA_INPUT:-/input}
     outputs=${ACACIA_RESULTS:-/results}
     workspace=${ACACIA_WORKSPACE:-/workspace}
@@ -12,6 +13,7 @@ _worker:
     directory=$outputs/$attempt
     mkdir -p "$outputs" "$workspace"
     mkdir "$directory"
+    output_init
     started=$(now)
     until=$((SECONDS + $(jq -r .deadline <<<"$spec")))
     outcome=infrastructure-failed
@@ -20,6 +22,7 @@ _worker:
     disk_bytes=0
     child=
     monitor=
+    readers=()
     interrupted=false
     root=$workspace/source
     trap 'interrupted=true; [[ -z $child ]] || kill -TERM -- "-$child" 2>/dev/null || true' TERM INT
@@ -28,6 +31,7 @@ _worker:
         if (($1 != 0)) && [[ $outcome == passed ]]; then outcome=infrastructure-failed; error='"worker bookkeeping failed"'; fi
         [[ -z $monitor ]] || { kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true; }
         [[ -z $child ]] || { kill -KILL -- "-$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; }
+        for reader in "${readers[@]}"; do wait "$reader" 2>/dev/null || true; done
         if $interrupted; then outcome=cancelled; fi
         if [[ -f $directory/disk-exceeded ]]; then outcome=infrastructure-failed; error='"worker exceeded its disk budget"'; fi
         if [[ -r /sys/fs/cgroup/memory.events ]] && awk '$1 == "oom_kill" && $2 > 0 {found=1} END {exit !found}' /sys/fs/cgroup/memory.events; then
@@ -35,6 +39,14 @@ _worker:
             error='"worker exceeded its memory limit"'
         fi
         artifacts=null
+        retain_step_logs
+        # Reserve the archive's actual on-disk bytes, in addition to the
+        # source artifacts already charged to the workspace budget.
+        disk_bytes=$(disk_usage)
+        read -r logged_bytes <"$output_control/bytes"
+        archive_limit=$((output_limit - metadata_reserve - log_limit))
+        disk_remaining=$(( $(jq -r .disk_mib <<<"$spec") * 1048576 - disk_bytes - metadata_reserve - log_limit + logged_bytes ))
+        ((archive_limit <= disk_remaining)) || archive_limit=$disk_remaining
         if [[ -d $root ]]; then
             paths=$(jq -c '.artifacts // []' <<<"$spec")
             [[ ! -d $root/target/nextest ]] || paths=$(jq -c '. + ["target/nextest"]' <<<"$paths")
@@ -42,7 +54,7 @@ _worker:
                 while IFS= read -r -d '' path; do paths=$(jq -c --arg path "${path#"$root"/}" '. + [$path]' <<<"$paths"); done < <(find "$root/dotnet" -type d -name TestResults -print0)
             fi
             if [[ $paths != '[]' ]]; then
-                if ! artifacts=$(ci _artifacts "$root" "$directory/artifacts.tar" "$(jq -r '.disk_mib * 1048576' <<<"$spec")" "$paths" 2>"$directory/artifacts.log"); then
+                if ((archive_limit <= 0)) || ! artifacts=$(ci _artifacts "$root" "$directory/artifacts.tar" "$archive_limit" "$paths" 2> >(capture_output "$directory/artifacts.log")); then
                     artifacts=null; outcome=infrastructure-failed; error='"artifact collection failed"'
                 elif [[ $(jq '.missing | length' <<<"$artifacts") != 0 && $outcome == passed ]]; then
                     outcome=infrastructure-failed; error='"required artifacts were not produced"'
@@ -50,27 +62,35 @@ _worker:
             fi
         fi
         if command -v sccache >/dev/null; then
-            timeout 10 sccache --show-stats --stats-format json >"$directory/sccache.json" 2>"$directory/sccache.log" || true
-            timeout 10 sccache --stop-server >>"$directory/sccache.log" 2>&1 || true
+            timeout 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache.json" || true
+            timeout 10 sccache --stop-server 2>&1 | capture_output "$directory/sccache.log" || true
         fi
         peak=null
         [[ ! -r /sys/fs/cgroup/memory.peak ]] || read -r peak </sys/fs/cgroup/memory.peak
-        [[ ! -f $directory/disk-bytes ]] || read -r disk_bytes <"$directory/disk-bytes"
+        disk_bytes=$(disk_usage)
+        if ((disk_bytes + metadata_reserve > $(jq -r .disk_mib <<<"$spec") * 1048576)); then outcome=infrastructure-failed; error='"worker exceeded its disk budget"'; fi
+        if [[ -f $output_control/exceeded ]] || (( $(du -sb "$directory" | cut -f1) + metadata_reserve > output_limit )); then output_failure; fi
         jq -n --argjson spec "$spec" --arg attempt "$attempt" --arg outcome "$outcome" --argjson started "$started" --argjson finished "$(now)" \
             --argjson metrics "$metrics" --argjson error "$error" --argjson peak "$peak" --argjson disk "$disk_bytes" --argjson artifacts "$artifacts" \
             '{schema: 1, run: $spec.id, attempt: $attempt, source: $spec.source, image: $spec.image, outcome: $outcome, started: $started, finished: $finished,
-              metrics: $metrics, error: $error, peak_memory_bytes: $peak, sampled_disk_bytes: $disk, artifacts: $artifacts}' | atomic "$directory/result.json"
+              metrics: $metrics, error: $error, peak_memory_bytes: $peak, sampled_disk_bytes: $disk, artifacts: $artifacts}' >"$output_control/result.json"
+        if (( $(stat -c %s "$output_control/result.json") > metadata_reserve / 2 )); then
+            jq '.metrics=[] | .outcome="infrastructure-failed" | .error="result metadata exceeded its reservation"' "$output_control/result.json" >"$output_control/small.json"
+            mv "$output_control/small.json" "$output_control/result.json"
+            outcome=infrastructure-failed
+        fi
+        atomic "$directory/result.json" <"$output_control/result.json"
         if [[ $outcome == passed ]]; then exit 0; else exit 1; fi
     }
     trap 'finish "$?"' EXIT
     jq -n --arg run "$(jq -r .id <<<"$spec")" --arg attempt "$attempt" --argjson started "$started" '{run: $run, attempt: $attempt, started: $started}' | atomic "$directory/started.json"
     [[ $(digest "$inputs/source.tar") == "$(jq -r .source.sha256 <<<"$spec")" ]] || die "source archive digest mismatch"
-    tar -tf "$inputs/source.tar" >"$directory/archive-members"
+    tar -tf "$inputs/source.tar" >"$output_control/archive-members"
     while IFS= read -r member; do
         [[ $member == source || $member == source/* ]] || die "unexpected archive member: $member"
         [[ /$member/ != */../* ]] || die "unsafe archive member: $member"
-    done <"$directory/archive-members"
-    rm "$directory/archive-members"
+    done <"$output_control/archive-members"
+    rm "$output_control/archive-members"
     tar -xf "$inputs/source.tar" -C "$workspace" --no-same-owner --no-same-permissions
     git config --global --add safe.directory "$root"
     cd "$root"
@@ -82,19 +102,26 @@ _worker:
         if $interrupted; then outcome=cancelled; return; fi
         if ((remaining <= 0)); then outcome=timed-out; return; fi
         # timeout owns a process group; cancellation and disk limits signal it.
+        mkfifo "$output_control/stdout" "$output_control/stderr"
+        capture_output "$output" <"$output_control/stdout" &
+        readers=("$!")
         if [[ $errors == - ]]; then
-            setsid timeout --kill-after=10 "$remaining" "$@" >"$output" 2>&1 &
+            setsid timeout --kill-after=10 "$remaining" "$@" >"$output_control/stdout" 2>&1 &
         else
-            setsid timeout --kill-after=10 "$remaining" "$@" >"$output" 2>"$errors" &
+            capture_output "$errors" <"$output_control/stderr" &
+            readers+=("$!")
+            setsid timeout --kill-after=10 "$remaining" "$@" >"$output_control/stdout" 2>"$output_control/stderr" &
         fi
         child=$!
         (
+            trap 'exit 0' TERM INT
             while kill -0 "$child" 2>/dev/null; do
                 sleep 2
-                usage=$(du -sx --block-size=1 "$workspace" "$HOME" /tmp /var/tmp 2>/dev/null | awk '{sum += $1} END {printf "%.0f", sum}')
-                printf '%s\n' "$usage" >"$directory/disk-bytes"
-                if ((usage > $(jq -r .disk_mib <<<"$spec") * 1048576)); then
-                    touch "$directory/disk-exceeded"
+                retain_step_logs
+                usage=$(disk_usage)
+                printf '%s\n' "$usage" >"$output_control/disk-bytes"
+                if ((usage > $(jq -r .disk_mib <<<"$spec") * 1048576)) || [[ -f $output_control/exceeded ]]; then
+                    ((usage <= $(jq -r .disk_mib <<<"$spec") * 1048576)) || touch "$directory/disk-exceeded"
                     kill -TERM -- "-$child" 2>/dev/null || true
                     sleep 10
                     kill -KILL -- "-$child" 2>/dev/null || true
@@ -113,10 +140,16 @@ _worker:
         elif ((SECONDS >= until && (code == 124 || code == 137))); then reason='"timed-out"'; fi
         kill "$monitor" 2>/dev/null || true
         wait "$monitor" 2>/dev/null || true
+        # Stop descendants holding a pipe open after the leader exited.
+        kill -TERM -- "-$child" 2>/dev/null || true
+        for reader in "${readers[@]}"; do wait "$reader" || touch "$output_control/exceeded"; done
+        readers=()
+        rm -f "$output_control/stdout" "$output_control/stderr"
         child=; monitor=
         metrics=$(jq -c --argjson command "$(jq -cn --args '$ARGS.positional' -- "$@")" --argjson start "$beginning" --argjson end "$(now)" --argjson code "$code" --argjson reason "$reason" \
             '. + [{command: $command, seconds: ($end-$start), exit_code: $code, reason: $reason}]' <<<"$metrics")
         if [[ $reason != null ]]; then outcome=$(jq -r . <<<"$reason"); elif ((code)); then outcome=failed; else outcome=passed; fi
+        [[ ! -f $output_control/exceeded ]] || output_failure
     }
     mapfile -d '' -t command < <(jq -j '(.command // [])[] | ., "\u0000"' <<<"$spec")
     selection=()
@@ -130,9 +163,9 @@ _worker:
         if ! jq -e '.steps | length > 0' "$directory/plan.json" >/dev/null; then outcome=infrastructure-failed; die "verification plan contains no steps"; fi
     fi
     for ((index=0; index<$(jq -r .iterations <<<"$spec"); index++)); do
-        if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --jobs "$(jq -r .jobs <<<"$spec")" --log-dir "$directory/steps-$index"); fi
+        if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --jobs "$(jq -r .jobs <<<"$spec")" --log-dir "$scratch/steps-$index"); fi
         execute "$directory/workload-$index.log" - "${workload[@]}"
-        timeout 10 sccache --show-stats --stats-format json >"$directory/sccache-$index.json" 2>/dev/null || true
+        timeout 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache-$index.json" || true
         [[ $outcome == passed ]] || exit 1
     done
 
@@ -160,7 +193,13 @@ _artifacts root destination limit paths:
         ((size <= limit)) || die "artifacts exceed the disk budget"
         printf '%s\0' "${entry#"$root"/}"
     done <"$temporary/sorted" >"$temporary/files"
-    tar -cf "$destination" -C "$root" --null --verbatim-files-from --no-recursion -T "$temporary/files"
+    # Bound the archive stream itself: headers, padding and files growing
+    # during collection must fit the reservation too.
+    if ! tar -cf - -C "$root" --null --verbatim-files-from --no-recursion -T "$temporary/files" | {
+        head -c "$limit" >"$destination"
+        extra=$(dd bs=1 count=1 status=none | wc -c)
+        if ((extra)); then cat >/dev/null; exit 1; fi
+    }; then rm -f "$destination"; die "artifact archive exceeds its storage reservation"; fi
     jq -n --arg path "${destination##*/}" --arg sha256 "$(digest "$destination")" --argjson bytes "$(stat -c %s "$destination")" --argjson missing "$missing" '{path: $path, sha256: $sha256, bytes: $bytes, missing: $missing}'
 
 [private]

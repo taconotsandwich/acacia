@@ -44,6 +44,8 @@ verify *args:
         run=$(submit --backend "$backend" --artifact report.txt --command bash -c 'printf "failure evidence\n" > report.txt; printf "failure log\n"; exit 7')
         verify_run "$run" failed
         record "$backend failure retains artifacts" "[\"$run\"]"
+        run=$(ci _verify-output "$directory/source" "$backend" "$name")
+        record "$backend bounds fast output while retaining overflow evidence" "[\"$run\"]"
         run=$(submit --backend "$backend" --deadline 2 --command bash -c 'printf "timeout evidence\n"; sleep 120')
         verify_run "$run" timed-out
         record "$backend deadline retains logs" "[\"$run\"]"
@@ -90,6 +92,24 @@ verify *args:
     fi
     jq --arg first "$first" '.complete=true | .source_run=$first' "$report" | atomic "$report"
     cat "$report"
+
+[private]
+_verify-output root backend prefix:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    spec=$(ci submit --root "$1" --backend "$2" --cache-prefix "$3" --cpus 1 --memory-mib 1024 \
+        --disk-mib 1024 --output-mib 1 --deadline 30 --command bash -c 'head -c 33554432 /dev/zero; sleep 30')
+    run=$(jq -r .id <<<"$spec")
+    result=$(ci wait "$run" --timeout 180) || true
+    jq -e '.outcome == "infrastructure-failed" and (.attempts|length) > 0 and all(.attempts[]; .outcome == "infrastructure-failed" and (.error|contains("output")))' <<<"$result" >/dev/null || die "output overflow was not reported: $run"
+    for path in "$CI_STATE/runs/$run"/results/*/result.json; do
+        directory=${path%/result.json}
+        jq -e '.truncated == true' "$directory/output-overflow.json" >/dev/null
+        (( $(du -sb "$directory" | cut -f1) < 1048576 )) || die "worker exceeded retained-output reservation: $run"
+    done
+    ci cleanup "$run" >/dev/null
+    printf '%s\n' "$run"
 
 [private]
 _fixture directory:

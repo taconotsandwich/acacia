@@ -59,3 +59,17 @@ inventory() {
         jq -nc --arg path "${path#"$directory"/}" --arg sha256 "$(digest "$path")" --argjson bytes "$(stat -c %s -- "$path")" '{path: $path, sha256: $sha256, bytes: $bytes}'
     done < <(find "$directory" -mindepth 1 -print0 | sort -z)
 }
+
+# Runtime diagnostics have a separate 1 MiB cap per stream. A long single
+# line is bounded too; --tail alone cannot enforce a byte reservation.
+retained_log() {
+    local destination=$1
+    shift
+    "$@" 2>&1 | {
+        head -c 1048576 >"$destination"
+        if [[ $(dd bs=1 count=1 status=none | wc -c) != 0 ]]; then
+            printf '{"truncated":true,"limit_bytes":1048576}\n' >"$destination.overflow.json"
+        fi
+        cat >/dev/null
+    }
+}
