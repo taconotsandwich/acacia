@@ -444,6 +444,9 @@ fn refreshing_reports_an_unresolvable_project() {
     );
     let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
     let manifest_path = write_stale_manifest(project.path(), previous);
+    // Only a project with a published image resolves its plugins; an unbuilt
+    // one stops at NotBuilt before it looks for them.
+    published_document(project.path(), project.path());
 
     let error = refresh_native_script_manifest(project.path())
         .expect_err("an unresolvable native plugin must fail the refresh");
