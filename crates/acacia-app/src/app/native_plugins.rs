@@ -18,6 +18,12 @@ pub struct DylibRegistry(pub acacia_dylib::FunctionRegistry);
 impl Resource for DylibRegistry {}
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
+#[derive(Default)]
+struct PluginImportNames(std::collections::HashMap<String, String>);
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
+impl Resource for PluginImportNames {}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 impl core::ops::Deref for DylibRegistry {
     type Target = acacia_dylib::FunctionRegistry;
     fn deref(&self) -> &Self::Target {
@@ -71,7 +77,25 @@ impl App {
     /// The shared library must export an `_acacia_manifest` symbol.
     /// Returns the library name on success.
     #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-    pub fn load_dylib_plugin(&mut self, path: &Path) -> Result<String, acacia_dylib::DylibError> {
+    pub fn load_dylib_plugin(
+        &mut self,
+        import_name: &str,
+        path: &Path,
+    ) -> Result<String, acacia_dylib::DylibError> {
+        if self.world.get_resource::<PluginImportNames>().is_none() {
+            self.world.insert_resource(PluginImportNames::default());
+        }
+        if self
+            .world
+            .resource::<PluginImportNames>()
+            .0
+            .values()
+            .any(|name| name == import_name)
+        {
+            return Err(acacia_dylib::DylibError::DuplicateName {
+                name: import_name.into(),
+            });
+        }
         if self.world.get_resource::<DylibRegistry>().is_none() {
             self.world
                 .insert_resource(DylibRegistry(acacia_dylib::FunctionRegistry::new()));
@@ -80,7 +104,11 @@ impl App {
             let registry = self.world.resource_mut::<DylibRegistry>();
             registry.load(path)?.metadata().name.clone()
         };
-        self.notify_plugin_registered(&name, path);
+        self.world
+            .resource_mut::<PluginImportNames>()
+            .0
+            .insert(name.clone(), import_name.into());
+        self.notify_plugin_registered(import_name, path);
         Ok(name)
     }
 
@@ -90,9 +118,19 @@ impl App {
     /// No-op (returns `Ok`) if no `DylibRegistry` resource is present.
     #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
     pub fn unload_native_plugin(&mut self, name: &str) -> Result<(), acacia_dylib::DylibError> {
-        self.notify_plugin_unregistered(name);
         if self.world.get_resource::<DylibRegistry>().is_none() {
             return Ok(());
+        }
+        let import_name = self
+            .world
+            .get_resource::<PluginImportNames>()
+            .and_then(|names| names.0.get(name).cloned());
+        if let Some(import_name) = import_name {
+            self.notify_plugin_unregistered(&import_name);
+            self.world
+                .resource_mut::<PluginImportNames>()
+                .0
+                .remove(name);
         }
         let registry = self.world.resource_mut::<DylibRegistry>();
         registry.unload(name)
@@ -239,7 +277,13 @@ impl App {
         // Notify outside the raw-pointer/registry-borrow region to avoid
         // conflicting borrows of `self`.
         for (name, path) in reloaded {
-            self.notify_plugin_registered(&name, &path);
+            if let Some(import_name) = self
+                .world
+                .get_resource::<PluginImportNames>()
+                .and_then(|names| names.0.get(&name).cloned())
+            {
+                self.notify_plugin_registered(&import_name, &path);
+            }
         }
     }
 }

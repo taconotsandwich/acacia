@@ -26,7 +26,7 @@ pub(crate) fn load_native_plugins(
     let mut failures = Vec::new();
     for (name, rel_path) in plugins {
         let path = data_dir.join(rel_path);
-        match app.load_dylib_plugin(&path) {
+        match app.load_dylib_plugin(name, &path) {
             Ok(loaded) => {
                 tracing::info!("loaded native plugin '{loaded}' from {}", path.display());
                 #[cfg(feature = "hot-reload")]

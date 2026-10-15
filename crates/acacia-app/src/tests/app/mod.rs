@@ -4,6 +4,8 @@ use super::*;
 use crate::plugin::{Plugin, PluginGroup};
 
 mod exit;
+#[cfg(feature = "native-plugin-dylib")]
+mod native_plugins;
 mod shutdown;
 mod signals;
 
