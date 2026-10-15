@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// One editor startup declaration document.
@@ -38,7 +40,15 @@ pub struct ManagedEditorDeclarations {
 }
 
 impl ManagedEditorDeclarations {
-    pub fn append(&mut self, other: Self) {
+    pub fn append(
+        &mut self,
+        other: Self,
+        producer: &str,
+        other_producer: &str,
+    ) -> Result<(), DeclarationError> {
+        validate_declaration_values(self)?;
+        validate_declaration_values(&other)?;
+        validate_declaration_identities([(self as &Self, producer), (&other, other_producer)])?;
         self.windows.extend(other.windows);
         self.commands.extend(other.commands);
         self.menu_items.extend(other.menu_items);
@@ -55,6 +65,7 @@ impl ManagedEditorDeclarations {
             .extend(other.loaded_plugin_assemblies);
         self.loaded_plugin_assemblies.sort();
         self.loaded_plugin_assemblies.dedup();
+        Ok(())
     }
 }
 
@@ -199,6 +210,13 @@ pub fn parse_declarations(json: &str) -> Result<ManagedEditorDeclarations, Decla
 pub fn validate_declarations(
     declarations: &ManagedEditorDeclarations,
 ) -> Result<(), DeclarationError> {
+    validate_declaration_values(declarations)?;
+    validate_declaration_identities([(declarations, "startup document")])
+}
+
+fn validate_declaration_values(
+    declarations: &ManagedEditorDeclarations,
+) -> Result<(), DeclarationError> {
     for declaration in &declarations.node_creations {
         if !matches!(declaration.dimension.as_str(), "general" | "2d" | "3d") {
             return Err(DeclarationError::UnsupportedDimension {
@@ -221,6 +239,100 @@ pub fn validate_declarations(
     Ok(())
 }
 
+fn validate_declaration_identities<'a>(
+    documents: impl IntoIterator<Item = (&'a ManagedEditorDeclarations, &'a str)>,
+) -> Result<(), DeclarationError> {
+    let mut owners = BTreeMap::new();
+    for (declarations, producer) in documents {
+        for (kind, id) in declaration_identities(declarations) {
+            if let Some(first_producer) = owners.insert((kind, id), producer) {
+                return Err(DeclarationError::DuplicateIdentity {
+                    kind,
+                    id: id.to_string(),
+                    first_producer: first_producer.to_string(),
+                    second_producer: producer.to_string(),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn declaration_identities(
+    declarations: &ManagedEditorDeclarations,
+) -> impl Iterator<Item = (&'static str, &str)> {
+    declarations
+        .windows
+        .iter()
+        .map(|entry| ("window", entry.id.as_str()))
+        .chain(
+            declarations
+                .commands
+                .iter()
+                .map(|entry| ("command", entry.id.as_str())),
+        )
+        .chain(
+            declarations
+                .menu_items
+                .iter()
+                .map(|entry| ("menu item", entry.path.as_str())),
+        )
+        .chain(
+            declarations
+                .shortcuts
+                .iter()
+                .map(|entry| ("shortcut command", entry.command_id.as_str())),
+        )
+        .chain(
+            declarations
+                .shortcuts
+                .iter()
+                .map(|entry| ("shortcut chord", entry.shortcut.as_str())),
+        )
+        .chain(
+            declarations
+                .node_creations
+                .iter()
+                .map(|entry| ("node creation", entry.id.as_str())),
+        )
+        .chain(
+            declarations
+                .tools
+                .iter()
+                .map(|entry| ("tool", entry.id.as_str())),
+        )
+        .chain(
+            declarations
+                .asset_actions
+                .iter()
+                .map(|entry| ("asset action", entry.id.as_str())),
+        )
+        .chain(
+            declarations
+                .asset_preview_providers
+                .iter()
+                .map(|entry| ("asset preview provider", entry.id.as_str())),
+        )
+        .chain(
+            declarations
+                .overlays
+                .iter()
+                .map(|entry| ("overlay", entry.id.as_str())),
+        )
+        .chain(
+            declarations
+                .inspector_editors
+                .iter()
+                .map(|entry| ("inspector editor", entry.id.as_str())),
+        )
+        .chain(
+            declarations
+                .build_processors
+                .iter()
+                .map(|entry| ("build processor", entry.type_name.as_str())),
+        )
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum DeclarationError {
     #[error("editor declaration JSON was invalid: {0}")]
@@ -229,4 +341,15 @@ pub enum DeclarationError {
     UnsupportedDimension { id: String, dimension: String },
     #[error("editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
+    #[error("duplicate editor {kind} identity '{id}' declared by '{first_producer}' and '{second_producer}'")]
+    DuplicateIdentity {
+        kind: &'static str,
+        id: String,
+        first_producer: String,
+        second_producer: String,
+    },
 }
+
+#[cfg(test)]
+#[path = "tests/editor_collisions.rs"]
+mod collision_tests;

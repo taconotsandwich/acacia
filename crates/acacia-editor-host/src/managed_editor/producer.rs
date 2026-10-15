@@ -18,6 +18,7 @@ pub trait DeclarationProducer {
     fn startup_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
+        validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError>;
 }
 
@@ -29,8 +30,9 @@ impl DeclarationProducer for CoreClrDeclarationProducer {
     fn startup_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
+        validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-        coreclr_startup_declarations(extra_plugin_assembly)
+        coreclr_startup_declarations(extra_plugin_assembly, validate)
     }
 }
 

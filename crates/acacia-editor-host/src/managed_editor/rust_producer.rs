@@ -44,10 +44,13 @@ impl DeclarationProducer for RustDeclarationProducer {
     fn startup_declarations(
         &self,
         _extra_plugin_assembly: Option<&Path>,
+        validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         let json = std::fs::read_to_string(&self.artifact).map_err(|error| {
             ManagedEditorLoadError::Project(format!("read {}: {error}", self.artifact.display()))
         })?;
-        Ok(parse_declarations(&json)?)
+        let declarations = parse_declarations(&json)?;
+        validate(&declarations)?;
+        Ok(declarations)
     }
 }

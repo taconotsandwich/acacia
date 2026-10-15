@@ -12,14 +12,18 @@ pub fn load_project_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let rust = match RustDeclarationProducer::for_project(project_root)? {
-        Some(producer) => producer.startup_declarations(None)?,
+        Some(producer) => producer.startup_declarations(None, &|_| Ok(()))?,
         None => ManagedEditorDeclarations::default(),
     };
     let mut declarations = match managed {
-        Some(producer) => producer.startup_declarations(extra_plugin_assembly)?,
+        Some(producer) => producer.startup_declarations(extra_plugin_assembly, &|candidate| {
+            let mut composed = candidate.clone();
+            composed.append(rust.clone(), "managed editor", "Rust editor")?;
+            Ok(())
+        })?,
         None => ManagedEditorDeclarations::default(),
     };
-    declarations.append(rust);
+    declarations.append(rust, "managed editor", "Rust editor")?;
     Ok(declarations)
 }
 

@@ -22,7 +22,7 @@ pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());
 pub fn load_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    default_declaration_producer().startup_declarations(extra_plugin_assembly)
+    default_declaration_producer().startup_declarations(extra_plugin_assembly, &|_| Ok(()))
 }
 
 /// The CoreCLR producer's body. `extra_plugin_assembly` is appended to the
@@ -36,6 +36,7 @@ pub fn load_startup_declarations(
 /// session, so a failed candidate leaves its declarations and callbacks intact.
 pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
+    validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let _load = STARTUP_LOAD_GATE
         .lock()
@@ -92,6 +93,7 @@ pub(super) fn coreclr_startup_declarations(
             std::str::from_utf8(slice)?
         };
         let declarations = parse_declarations(json)?;
+        validate(&declarations)?;
         let code = unsafe { commit() };
         if code != 0 {
             return Err(ManagedEditorLoadError::BootstrapFailed {

@@ -57,10 +57,11 @@ fn rebuild(project: &Path) -> Result<(), String> {
     let cargo_file = source.join("Cargo.toml");
     let mut cargo: toml::Value =
         toml::from_str(&std::fs::read_to_string(&cargo_file).unwrap()).unwrap();
-    cargo["dependencies"]["acacia-play-child"]
+    let child = cargo["dependencies"]["acacia-play-child"]
         .as_table_mut()
-        .unwrap()
-        .insert("default-features".to_owned(), false.into());
+        .unwrap();
+    child.insert("default-features".to_owned(), false.into());
+    child.remove("features");
     std::fs::write(cargo_file, toml::to_string(&cargo).unwrap()).unwrap();
     std::fs::write(
         source.join("src/main.rs"),
@@ -155,11 +156,11 @@ fn invalid_artifact_does_not_replace_loaded_inspector_declarations() {
     let artifact = directory.path().join("editor-declarations.json");
     acacia_play_child::emit_editor_declarations(&artifact).unwrap();
     let producer = RustDeclarationProducer::new(artifact.clone());
-    let current = producer.startup_declarations(None).unwrap();
+    let current = producer.startup_declarations(None, &|_| Ok(())).unwrap();
     let mut session = acacia_editor::session::EditorSession::new();
     apply_startup_inspector_editors(&mut session, &current);
     let inspectors = session.inspector_editors();
     std::fs::write(artifact, "invalid json").unwrap();
-    assert!(producer.startup_declarations(None).is_err());
+    assert!(producer.startup_declarations(None, &|_| Ok(())).is_err());
     assert_eq!(session.inspector_editors(), inspectors);
 }

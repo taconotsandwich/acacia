@@ -49,7 +49,9 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let source = plugin_source(&marker, "Before rebuild", true, false);
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source);
     let producer = CoreClrDeclarationProducer;
-    let first = producer.startup_declarations(Some(&assembly)).unwrap();
+    let first = producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .unwrap();
     assert!(first
         .commands
         .iter()
@@ -62,7 +64,9 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         &plugin_source(&marker, "After rebuild", false, false),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
-    let next = producer.startup_declarations(Some(&assembly)).unwrap();
+    let next = producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .unwrap();
     assert!(!next
         .commands
         .iter()
@@ -80,10 +84,39 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
 
     write(
         &fixture.path().join("FixturePlugin.cs"),
+        &plugin_source(&marker, "Conflicting candidate", false, false),
+    );
+    dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
+    let error = producer
+        .startup_declarations(Some(&assembly), &|candidate| {
+            let mut composed = candidate.clone();
+            let mut rust = ManagedEditorDeclarations::default();
+            rust.commands.push(
+                candidate
+                    .commands
+                    .iter()
+                    .find(|command| command.id == "fixture.reload.keep")
+                    .unwrap()
+                    .clone(),
+            );
+            composed.append(rust, "managed editor", "Rust editor")?;
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(error.to_string().contains("managed editor"));
+    assert!(error.to_string().contains("Rust editor"));
+    std::fs::remove_file(&marker).unwrap();
+    execute_command("fixture.reload.keep").unwrap();
+    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
+
+    write(
+        &fixture.path().join("FixturePlugin.cs"),
         &plugin_source(&marker, "Failed candidate", true, true),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
-    assert!(producer.startup_declarations(Some(&assembly)).is_err());
+    assert!(producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .is_err());
     std::fs::remove_file(&marker).unwrap();
     execute_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
@@ -94,7 +127,9 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
             .replace("DockArea.Right", "(DockArea)999"),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
-    assert!(producer.startup_declarations(Some(&assembly)).is_err());
+    assert!(producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .is_err());
     std::fs::remove_file(&marker).unwrap();
     execute_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
@@ -107,12 +142,14 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
         ),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
-    assert!(producer.startup_declarations(Some(&assembly)).is_err());
+    assert!(producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .is_err());
     std::fs::remove_file(&marker).unwrap();
     execute_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
-    let without_plugin = producer.startup_declarations(None).unwrap();
+    let without_plugin = producer.startup_declarations(None, &|_| Ok(())).unwrap();
     assert!(!without_plugin
         .commands
         .iter()
@@ -124,7 +161,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     assert!(execute_command("fixture.reload.keep").is_err());
     assert_eq!(
         std::fs::read_to_string(marker.with_extension("disabled")).unwrap(),
-        "Before rebuild\nFailed candidate\nInvalid declaration\nNull declaration\nAfter rebuild\n",
+        "Before rebuild\nConflicting candidate\nFailed candidate\nInvalid declaration\nNull declaration\nAfter rebuild\n",
     );
 }
 
@@ -167,7 +204,9 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
         .path()
         .join(format!("bin/Debug/net10.0/{FIXTURE_ASSEMBLY}.dll"));
     let producer = CoreClrDeclarationProducer;
-    producer.startup_declarations(Some(&assembly)).unwrap();
+    producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .unwrap();
     assert!(!marker.exists());
 
     write(
@@ -179,8 +218,10 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
         &plugin_source(&marker, "Rejected dependency", false, true),
     );
     dotnet_build(&project, fixture.path(), &[]);
-    assert!(producer.startup_declarations(Some(&assembly)).is_err());
+    assert!(producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .is_err());
     execute_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "original helper");
-    producer.startup_declarations(None).unwrap();
+    producer.startup_declarations(None, &|_| Ok(())).unwrap();
 }
