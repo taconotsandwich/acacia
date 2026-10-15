@@ -13,6 +13,7 @@ use acacia_window::{WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY
 mod actions;
 mod drag;
 #[cfg(test)]
+#[path = "tests/native_windows/mod.rs"]
 mod tests;
 
 struct FloatingWindow {

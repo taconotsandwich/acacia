@@ -4,6 +4,7 @@ use acacia_editor_ui::dock::DockAction;
 use acacia_window::{WindowId, WindowState, PRIMARY_WINDOW_ID};
 
 #[cfg(test)]
+#[path = "../tests/native_windows/actions/mod.rs"]
 mod tests;
 
 pub(super) fn translate(

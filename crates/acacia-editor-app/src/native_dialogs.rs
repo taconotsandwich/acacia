@@ -22,6 +22,7 @@ use acacia_window::{WindowCloseRequests, WindowCommands, PRIMARY_WINDOW_ID};
 mod projects;
 mod requests;
 #[cfg(test)]
+#[path = "tests/native_dialogs/mod.rs"]
 mod tests;
 use requests::{FileAction, PendingDialog};
 
