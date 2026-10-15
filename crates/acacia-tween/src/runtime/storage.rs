@@ -63,7 +63,7 @@ impl StoragePool {
         let storage = self.spare.swap_remove(index);
         self.retained_nodes -= storage.nodes.capacity();
         self.retained_bytes -= storage.retained_bytes();
-        self.report();
+        self.update_measurements();
         storage
     }
     pub fn recycle(&mut self, playback: &mut Playback) {
@@ -96,20 +96,24 @@ impl StoragePool {
         self.retained_nodes += nodes;
         self.retained_bytes += bytes;
         self.spare.push(storage);
-        self.report();
+        self.update_measurements();
     }
     pub fn trim(&mut self) {
         self.spare.clear();
         self.retained_nodes = 0;
         self.retained_bytes = 0;
-        self.report();
+        self.update_measurements();
     }
-    pub fn report(&self) {
+    fn update_measurements(&self) {
         #[cfg(feature = "measurement")]
         crate::measurement::count(|metrics| {
             metrics.retained_storage_bytes = self.retained_bytes as u64;
             metrics.retained_storage_limit_bytes = self.byte_limit as u64;
         });
+    }
+    #[cfg(any(feature = "measurement", feature = "profiler"))]
+    pub fn report(&self) {
+        self.update_measurements();
         #[cfg(feature = "profiler")]
         {
             acacia_profiler::scope::counter(
