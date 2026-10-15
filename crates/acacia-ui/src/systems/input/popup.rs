@@ -176,7 +176,7 @@ pub(super) fn dismiss(
         && keyboard
             .chords
             .iter()
-            .any(|key| key.eq_ignore_ascii_case(ESCAPE));
+            .any(|key| key.key.eq_ignore_ascii_case(ESCAPE));
     let away = presses.away();
     if !escaped && !away {
         return;

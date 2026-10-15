@@ -418,3 +418,38 @@ fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator
             .modifiers
             .contains(acacia_ui_api::UiActionModifiers::META)));
 }
+
+#[test]
+fn a_released_chord_publishes_the_modifiers_held_at_its_key_press() {
+    let (mut world, _) = navigation_world(COMMAND_PAGE);
+    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    for (key, pressed) in [
+        ("LeftCtrl", true),
+        ("S", true),
+        ("S", false),
+        ("LeftCtrl", false),
+    ] {
+        frames.ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::KeyboardInput {
+                control_path: format!("Keyboard/{key}"),
+                pressed,
+            },
+        });
+    }
+    route_frame(&mut world);
+    assert_eq!(
+        command_action(&world),
+        Some(acacia_ui_api::UiActionId::from_name("save"))
+    );
+    assert!(world
+        .resource::<UiActionStream>()
+        .current_frame_actions()
+        .iter()
+        .filter(|record| record.event.kind == UiActionKind::Command)
+        .all(|record| record
+            .event
+            .modifiers
+            .contains(acacia_ui_api::UiActionModifiers::CONTROL)));
+}

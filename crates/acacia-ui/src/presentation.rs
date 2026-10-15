@@ -191,13 +191,17 @@ pub fn presentation_state(
 /// The semantic command a click on `node_index` stands for: the nearest
 /// authored `data-action` at or above it.
 pub fn action_id_for_node(dom: &DomTree, node_index: u32) -> Option<UiActionId> {
+    action_owner_for_node(dom, node_index).map(|(_, action)| action)
+}
+
+pub(crate) fn action_owner_for_node(dom: &DomTree, node_index: u32) -> Option<(u32, UiActionId)> {
     let mut current = Some(node_index);
     while let Some(index) = current {
         let node = dom.nodes.get(index as usize)?;
         if let Some(action) = node.attribute("data-action") {
             let id = UiActionId::from_name(action);
             if !id.is_zero() {
-                return Some(id);
+                return Some((index, id));
             }
         }
         current = node.parent;

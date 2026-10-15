@@ -14,6 +14,8 @@ use crate::action_stream::UiActionStream;
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::CompiledUiDocument;
 
+mod commands;
+
 #[test]
 fn plugin_installs_the_image_seam_paint_owns() {
     let mut app = App::new();

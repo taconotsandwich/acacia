@@ -106,9 +106,9 @@ pub(super) fn keyboard(
     let vertical = split::axis(state.view(), owner) == 1;
     if keyboard.chords.iter().any(|chord| {
         if vertical {
-            matches!(chord.as_str(), "ArrowLeft" | "ArrowRight")
+            matches!(chord.key.as_str(), "ArrowLeft" | "ArrowRight")
         } else {
-            matches!(chord.as_str(), "ArrowUp" | "ArrowDown")
+            matches!(chord.key.as_str(), "ArrowUp" | "ArrowDown")
         }
     }) {
         return None;

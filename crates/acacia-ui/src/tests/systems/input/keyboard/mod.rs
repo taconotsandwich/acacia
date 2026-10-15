@@ -58,6 +58,64 @@ fn super_modifiers_preserve_meta_without_becoming_shortcut_keys() {
         let frame = keys(&[name, "S"], false);
         assert!(frame.modifiers.contains(UiActionModifiers::META));
         assert!(!frame.modifiers.contains(UiActionModifiers::CONTROL));
-        assert_eq!(frame.chords, ["S"]);
+        assert_eq!(frame.chords.len(), 1);
+        assert_eq!(frame.chords[0].key, "S");
+        assert!(frame.chords[0].modifiers.contains(UiActionModifiers::META));
     }
+}
+
+#[test]
+fn editing_accelerators_survive_release_before_the_frame_runs() {
+    for (macos, accelerator) in [(false, "LeftCtrl"), (true, "LeftSuper")] {
+        for key in ["A", "C", "V", "Z"] {
+            let mut input = WindowInputFrame::new(WindowId(2));
+            for (name, pressed) in [
+                (accelerator, true),
+                (key, true),
+                (key, false),
+                (accelerator, false),
+            ] {
+                input.ingest(&WindowEventKind::KeyboardInput {
+                    control_path: format!("Keyboard/{name}"),
+                    pressed,
+                });
+            }
+            let frame = from_window(&input, macos);
+            match key {
+                "A" => assert!(frame.select_all),
+                "C" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Copy)),
+                "V" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Paste)),
+                "Z" => assert_eq!(frame.history, Some(HistoryStep::Back)),
+                _ => unreachable!(),
+            }
+        }
+    }
+}
+
+#[test]
+fn later_modifiers_do_not_turn_an_earlier_letter_into_an_accelerator() {
+    let frame = keys(&["A", "LeftCtrl"], false);
+    assert!(!frame.select_all);
+    assert_eq!(frame.chords[0].modifiers, UiActionModifiers::EMPTY);
+}
+
+#[test]
+fn word_selection_keeps_shift_and_control_when_released_in_the_same_frame() {
+    let mut input = WindowInputFrame::new(WindowId(2));
+    for (name, pressed) in [
+        ("LeftCtrl", true),
+        ("RightShift", true),
+        ("ArrowLeft", true),
+        ("ArrowLeft", false),
+        ("RightShift", false),
+        ("LeftCtrl", false),
+    ] {
+        input.ingest(&WindowEventKind::KeyboardInput {
+            control_path: format!("Keyboard/{name}"),
+            pressed,
+        });
+    }
+    let frame = from_window(&input, false);
+    assert!(frame.edit_keys.word && frame.edit_keys.extend && frame.edit_keys.left);
+    assert_eq!(frame.modifiers, UiActionModifiers::EMPTY);
 }

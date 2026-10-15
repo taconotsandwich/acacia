@@ -38,20 +38,16 @@ pub(super) fn pointer_facts(
 pub(super) fn keyboard_target(
     state: &MountedUiInstance,
     keyboard: &super::frame::KeyboardFrame,
-) -> Option<u32> {
+) -> Option<(u32, UiActionModifiers)> {
     let row = state
         .focused_node
         .and_then(|node| state.collection_focus_at(node))
         .is_some_and(|focus| focus.local == 0);
-    if (keyboard.modifiers != UiActionModifiers::default() && !row)
-        || keyboard.modifiers.contains(UiActionModifiers::ALT)
-        || !keyboard
-            .chords
-            .iter()
-            .any(|key| key.eq_ignore_ascii_case("Enter") || key.eq_ignore_ascii_case("Space"))
-    {
-        return None;
-    }
+    let press = keyboard.chords.iter().find(|key| {
+        (key.modifiers == UiActionModifiers::EMPTY || row)
+            && !key.modifiers.contains(UiActionModifiers::ALT)
+            && (key.key.eq_ignore_ascii_case("Enter") || key.key.eq_ignore_ascii_case("Space"))
+    })?;
     let target = state.focused_node?;
     ((state.collection_focus_at(target).is_some()
         || state.table_column(target).is_some()
@@ -68,7 +64,7 @@ pub(super) fn keyboard_target(
         ))
         && !is_within_disabled_control(state.view(), target)
         && state.view().is_displayed(target))
-    .then_some(target)
+    .then_some((target, press.modifiers))
 }
 
 pub(super) fn invoke_pointer(
@@ -100,11 +96,11 @@ pub(super) fn invoke(
     // The authored `data-action` name is the semantic command an invocation
     // stands for. It is published as its own action, so a consumer reads the
     // command it subscribed to rather than re-deriving it from the pointer.
-    if let Some(action) = crate::action_id_for_node(state.dom(), target) {
+    if let Some((owner, action)) = crate::presentation::action_owner_for_node(state.dom(), target) {
         push_ui_action(
             stream.as_deref_mut(),
             canvas,
-            UiActionSource::new(state, target),
+            UiActionSource::new(state, owner),
             window,
             UiActionKind::Command,
             modifiers,

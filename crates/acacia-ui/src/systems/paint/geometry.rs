@@ -69,12 +69,17 @@ pub(super) fn emit_node_geometry_with_opacity(
     // matching the pre-per-corner behaviour.
     let shadow_corner_radius = corner_radii[0];
 
-    // Outset box shadows (rendered behind the element)
-    for shadow in &style.box_shadow {
+    // CSS lists the frontmost shadow first; draw back-to-front.
+    for shadow in style.box_shadow.iter().rev() {
         if shadow.inset {
             continue;
         }
         let sc = shadow.color;
+        let shape_width = layout.width + 2.0 * shadow.spread_radius;
+        let shape_height = layout.height + 2.0 * shadow.spread_radius;
+        if shape_width <= 0.0 || shape_height <= 0.0 {
+            continue;
+        }
         let expand = shadow.spread_radius + shadow.blur_radius;
         let sx = layout.x + shadow.offset_x - expand;
         let sy = layout.y + shadow.offset_y - expand;
@@ -84,7 +89,9 @@ pub(super) fn emit_node_geometry_with_opacity(
             position: [sx, sy],
             size: [sw, sh],
             color: linear_rgba(sc, opacity),
-            corner_radius: shadow_corner_radius,
+            corner_radius: spread_shadow_radius(shadow_corner_radius, shadow.spread_radius)
+                .min(shape_width * 0.5)
+                .min(shape_height * 0.5),
             blur_radius: shadow.blur_radius,
             inset: 0.0,
             _padding: 0.0,
@@ -174,7 +181,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     push_outline(style, layout, opacity, corner_radii, &mut geo.outline_rects);
 
     // Inset box shadows (rendered inside the element, after background/borders)
-    for shadow in &style.box_shadow {
+    for shadow in style.box_shadow.iter().rev() {
         if !shadow.inset {
             continue;
         }
@@ -208,6 +215,17 @@ pub(super) fn emit_node_geometry_with_opacity(
     }
 
     geo
+}
+
+fn spread_shadow_radius(radius: f32, spread: f32) -> f32 {
+    // CSS Backgrounds 3, shadow shape: small corners approach sharp corners
+    // continuously as the authored radius approaches zero.
+    let adjustment = if radius < spread {
+        spread * (1.0 + (radius / spread - 1.0).powi(3))
+    } else {
+        spread
+    };
+    (radius + adjustment).max(0.0)
 }
 
 #[allow(clippy::too_many_arguments)]

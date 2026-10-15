@@ -94,7 +94,7 @@ pub(super) fn keyboard(
         keyboard
             .chords
             .iter()
-            .any(|chord| chord.eq_ignore_ascii_case(key))
+            .any(|chord| chord.key.eq_ignore_ascii_case(key))
     };
     let up = state.popups.is_open(popup);
     if pressed("Tab") && up {
