@@ -39,18 +39,28 @@ _available name cpus memory:
     source "$ACACIA_CI_RECIPES/common.sh"
     config
     cpu=0; memory=0; count=0
+    reserved_tests=()
+    for path in "$CI_STATE"/stages/*/stage.json; do
+        [[ $(jq -r .phase "$path") != cleaned ]] || continue
+        test_run=$(jq -r .test_run "$path")
+        reserved_tests+=("$test_run")
+        cpu=$((cpu+2)); memory=$((memory+1536)); count=$((count+1))
+        # The verifier spends its own reserved allocation; other callers
+        # must leave the entire compound reservation available to it.
+        if [[ $test_run == "$1" ]]; then cpu=$((cpu-1)); memory=$((memory-1024)); count=$((count-1)); fi
+    done
     for path in "$CI_STATE"/runs/*/input/spec.json; do
         [[ $(jq -r .id "$path") != "$1" ]] || continue
         [[ ! -f ${path%/input/spec.json}/cleaned.json ]] || continue
+        reserved=false
+        for test_run in "${reserved_tests[@]}"; do [[ $(jq -r .id "$path") != "$test_run" ]] || reserved=true; done
+        $reserved && continue
         state=$(ci status "$(jq -r .id "$path")")
         if [[ -f ${path%/input/spec.json}/submitted.json || $(jq -r .outcome <<<"$state") == running || $(jq -r .outcome <<<"$state") == unknown ]]; then
             cpu=$((cpu + $(jq -r .cpus "$path")))
             memory=$((memory + $(jq -r .memory_mib "$path")))
             count=$((count+1))
         fi
-    done
-    for path in "$CI_STATE"/stages/*/stage.json; do
-        if [[ $(jq -r .phase "$path") != cleaned && $(jq -r .id "$path") != "$1" ]]; then cpu=$((cpu+1)); memory=$((memory+512)); fi
     done
     if ((count < $(jq -r .max_runs <<<"$CI_CONFIG") && cpu + $2 <= $(jq -r .cpus <<<"$CI_CONFIG") && memory + $3 <= $(jq -r .memory_mib <<<"$CI_CONFIG"))); then echo true; else echo false; fi
 

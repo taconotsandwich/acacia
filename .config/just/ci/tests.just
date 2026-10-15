@@ -188,4 +188,6 @@ test:
     record 'cleanup refuses missing or changed retained evidence'
     ci _test-runtime
     record 'unknown Podman state retains capacity and cleanup recovers after confirmed absence'
+    ci _test-staging
+    record 'concurrent stages reserve their verifier capacity and worker slots atomically'
     printf '%s checks passed\n' "$passed"

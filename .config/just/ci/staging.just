@@ -13,19 +13,30 @@ stage receipt *args:
         esac
     done
     [[ -n $variant ]] || die "stage requires --variant"
-    image=$(ci _approved "$receipt" "$variant")
+    name=$(ci _stage-reserve "$receipt" "$variant" "$root")
+    ci stage-resume "$name"
+
+[private]
+_stage-reserve receipt variant root:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    receipt=$1; root=$3
+    image=$(ci _approved "$receipt" "$2")
+    # Reserve the server, verifier, and verifier slot as one admission unit.
+    jq -e '.cpus >= 2 and .memory_mib >= 1536 and .max_runs >= 1' <<<"$CI_CONFIG" >/dev/null || die "staging needs 2 CPUs, 1536 MiB and one verifier slot"
     name=$(identity stage); directory=$CI_STATE/stages/$name
     exec 8>"$CI_STATE/.admission.lock"
     flock 8
-    available=$(ci _available "$name" 1 512)
+    available=$(ci _available "$name" 2 1536)
     [[ $available == true ]] || die "no staging resource budget is available"
     mkdir -p "$directory"
     cat "$receipt" | atomic "$directory/published.json"
     jq -n --arg id "$name" --arg owner "$CI_OWNER" --argjson image "$image" --arg hash "$(digest "$directory/published.json")" \
         --arg root "$(realpath "$root")" --arg revision "$(git -C "$root" rev-parse HEAD)" --arg worker "$(jq -r .reference "$CI_STATE/worker-image.json")" --arg test "$(identity)" \
-        '{id:$id,owner:$owner,image:$image,receipt_sha256:$hash,root:$root,revision:$revision,worker_image:$worker,test_run:$test,phase:"created"}' | atomic "$directory/stage.json"
+        '{id:$id,owner:$owner,image:$image,receipt_sha256:$hash,root:$root,revision:$revision,worker_image:$worker,test_run:$test,phase:"created",reservation:{cpus:2,memory_mib:1536,runs:1}}' | atomic "$directory/stage.json"
     flock -u 8
-    ci stage-resume "$name"
+    printf '%s\n' "$name"
 
 [private]
 _approved receipt variant:
@@ -61,6 +72,7 @@ stage-resume stage:
         exit
     fi
     [[ ! -f $directory/cancelled.json ]] || die "staging cancellation pending; complete it with stage-cancel"
+    jq -e '.reservation == {cpus:2,memory_mib:1536,runs:1}' <<<"$stage" >/dev/null || die "stage has no compound reservation; cancel it and submit a new stage"
     current=$(kube get namespace "$name" -o json --ignore-not-found)
     [[ -z $current ]] || owned "$(jq -r '.metadata.labels["acacia.ci.owner"]' <<<"$current")"
     jq -n --arg name "$name" --arg owner "$CI_OWNER" '{apiVersion:"v1",kind:"Namespace",metadata:{name:$name,labels:{"acacia.ci.owner":$owner}}}' | kube apply -f - >&2
