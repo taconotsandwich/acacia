@@ -57,6 +57,8 @@ def parser():
     stage.add_argument("--root", default=".")
     resume = commands.add_parser("stage-resume", help="reconnect to an interrupted staging verification")
     resume.add_argument("stage")
+    cancel = commands.add_parser("stage-cancel", help="retain evidence and remove interrupted staging resources")
+    cancel.add_argument("stage")
     return cli
 
 
@@ -69,10 +71,12 @@ def main():
                                       max_runs=args.max_runs, node_image=args.node_image)
         else:
             config = config_at(args.state)
-            if args.action in ("stage", "stage-resume"):
+            if args.action in ("stage", "stage-resume", "stage-cancel"):
                 if args.action == "stage":
                     image = read_json(Path(config["state"]) / "worker-image.json")["reference"]
                     value = staging.create(config, args.receipt, args.variant, args.root, image)
+                elif args.action == "stage-cancel":
+                    value = staging.cancel(config, args.stage)
                 else:
                     value = staging.resume(config, args.stage)
                 print(json.dumps(value, indent=2))

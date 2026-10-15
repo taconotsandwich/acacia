@@ -52,8 +52,12 @@ def resume(config, name):
         if stage["phase"] == "cleaned":
             return read_json(directory / "result.json")
         if stage["phase"] == "verified":
+            if (Path(config["state"]) / "runs" / stage["test_run"] / "retained.json").exists():
+                lifecycle.cleanup(config, stage["test_run"])
             cleanup(config, stage, directory)
             return read_json(directory / "result.json")
+        if (directory / "cancelled.json").exists():
+            raise Error("staging cancellation is pending; complete it with stage-cancel")
         namespace = {"apiVersion": "v1", "kind": "Namespace", "metadata": {
             "name": name, "labels": {LABEL: config["owner"]}}}
         apply(config, namespace)
@@ -91,9 +95,11 @@ def resume(config, name):
         deadline = time.monotonic() + 180
         pod = None
         while time.monotonic() < deadline:
+            if (directory / "cancelled.json").exists():
+                raise Error("staging cancellation requested")
             pods = json.loads(kube(config, "get", "pods", "-n", name, "-o", "json").stdout)["items"]
             pod = next((p for p in pods if p.get("status", {}).get("podIP") and
-                        p.get("status", {}).get("containerStatuses", [{}])[0].get("state", {}).get("running")), None)
+                        (p.get("status", {}).get("containerStatuses") or [{}])[0].get("state", {}).get("running")), None)
             if pod:
                 break
             time.sleep(1)
@@ -114,7 +120,10 @@ def resume(config, name):
             specifications.create(stage["root"], test_dir.parent, stage["worker_image"],
                                   revision=stage["revision"], name=stage["test_run"], cpus=1,
                                   memory_mib=1024, deadline=300, command=command)
-        executor.launch(config, stage["test_run"])
+        if (directory / "cancelled.json").exists():
+            raise Error("staging cancellation requested")
+        if not (test_dir / "retained.json").exists():
+            executor.launch(config, stage["test_run"])
         outcome = lifecycle.wait(config, stage["test_run"], timeout=600)
         if outcome["outcome"] == "passed":
             kube(config, "rollout", "status", "deployment/acacia-server", "-n", name, "--timeout=60s")
@@ -142,3 +151,42 @@ def cleanup(config, stage, directory):
         kube(config, "delete", "namespace", stage["id"], "--wait=true", "--timeout=90s")
     stage["phase"] = "cleaned"
     atomic_json(directory / "stage.json", stage)
+
+
+def cancel(config, name):
+    directory = Path(config["state"]) / "stages" / safe_name(name)
+    stage = read_json(directory / "stage.json")
+    if stage["owner"] != config["owner"]:
+        raise Error("staging ownership mismatch")
+    if stage["phase"] != "cleaned":
+        atomic_json(directory / "cancelled.json", {"requested_at": time.time()})
+        test_dir = Path(config["state"]) / "runs" / stage["test_run"]
+        if (test_dir / "input/spec.json").exists():
+            lifecycle.cancel(config, stage["test_run"])
+    with lock(directory / ".stage.lock"):
+        stage = read_json(directory / "stage.json")
+        if stage["owner"] != config["owner"]:
+            raise Error("staging ownership mismatch")
+        if stage["phase"] == "cleaned":
+            return read_json(directory / "result.json")
+        test_dir = Path(config["state"]) / "runs" / stage["test_run"]
+        if (test_dir / "input/spec.json").exists():
+            lifecycle.cancel(config, stage["test_run"])
+            lifecycle.wait(config, stage["test_run"], timeout=120)
+            lifecycle.cleanup(config, stage["test_run"])
+        namespace = kube(config, "get", "namespace", name, "-o", "json", "--ignore-not-found")
+        if namespace.stdout.strip():
+            obj = json.loads(namespace.stdout)
+            if obj["metadata"].get("labels", {}).get(LABEL) != config["owner"]:
+                raise Error("refusing to cancel an unrelated namespace")
+            resources = kube(config, "get", "pods,services,deployments", "-n", name, "-o", "json")
+            atomic_json(directory / "resources.json", json.loads(resources.stdout))
+            log = kube(config, "logs", "deployment/acacia-server", "-n", name, check=False)
+            (directory / "server.log").write_text(log.stdout + log.stderr)
+        result = {"id": name, "outcome": "cancelled", "image": stage["image"],
+                  "receipt_sha256": stage["receipt_sha256"], "test_run": stage["test_run"]}
+        atomic_json(directory / "result.json", result)
+        stage["phase"] = "verified"
+        atomic_json(directory / "stage.json", stage)
+        cleanup(config, stage, directory)
+        return result
