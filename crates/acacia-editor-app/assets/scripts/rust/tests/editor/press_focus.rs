@@ -158,3 +158,50 @@ fn a_press_on_an_asset_tile_leaves_focus_where_it_was() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Slint's channel input starts 14 px in, past its axis label, and nothing
+/// handles a press on the label: a press or a drag on it leaves focus where
+/// it was.
+#[test]
+fn a_press_or_drag_on_a_channel_axis_label_leaves_focus_where_it_was() {
+    let (mut app, thread, entity) = fixture();
+    assert!(thread
+        .handle()
+        .command(|session| session.new_world(None))
+        .unwrap()
+        .is_success());
+    assert!(thread
+        .handle()
+        .command(|session| session.create_node())
+        .unwrap()
+        .is_success());
+    settle(&mut app);
+    let filter = focus_the_filter(&mut app, entity);
+    let row = fields::panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.field_key == "position")
+        .unwrap();
+    let label = fields::element(&app, entity, &row, "field-axis-0");
+    let at = hierarchy::center(&app, entity, label);
+    pointer_frame(&mut app, at, true);
+    let to = [at[0] + 60.0, at[1]];
+    pointer_frame(&mut app, to, true);
+    pointer_frame(&mut app, to, false);
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .begin_frame();
+    settle(&mut app);
+    assert_eq!(focused(&app), Some(filter), "an axis label takes no press");
+
+    let input = fields::element(&app, entity, &row, "field-channel-0");
+    let at = hierarchy::center(&app, entity, input);
+    click_at(&mut app, at);
+    assert_eq!(
+        focused(&app),
+        Some(input),
+        "the channel input takes a press"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

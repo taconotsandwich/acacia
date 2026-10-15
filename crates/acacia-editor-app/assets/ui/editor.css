@@ -273,7 +273,7 @@ input::selection { background-color: #0078d4; }
 .field-end { width: 6px; flex-shrink: 0; }
 .field-channels { gap: 2px; align-items: center; }
 .field-channel { position: relative; flex-grow: 1; width: 0; min-width: 0; height: 20px; }
-.field-channel label { position: absolute; left: 2px; top: 0; width: 10px; height: 20px; align-content: center; text-align: center; font-size: 10px; color: #9a9a9a; pointer-events: none; z-index: 1; }
+.field-channel label { position: absolute; left: 0; top: 0; width: 14px; height: 20px; align-content: center; text-align: center; font-size: 10px; color: #9a9a9a; z-index: 1; }
 .inspector-field input { height: 20px; padding: 0 2px; overflow: hidden; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
 .inspector-field .field-channel input { width: 100%; min-width: 0; padding: 0 1px 0 13px; }
 .inspector-field input:focus { border-color: #ffffff; }
