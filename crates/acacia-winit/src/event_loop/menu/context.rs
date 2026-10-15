@@ -55,7 +55,12 @@ impl AcaciaApp {
                 .into_iter()
                 .map(|(id, (window, command))| (id, (window, request.id, command))),
         );
-        let position = muda::dpi::LogicalPosition::new(request.position[0], request.position[1]);
+        let view_height = window
+            .inner_size()
+            .to_logical::<f64>(window.scale_factor())
+            .height;
+        let [x, y] = appkit_context_menu_position(request.position, view_height);
+        let position = muda::dpi::LogicalPosition::new(x, y);
         // The Arc keeps this winit window and its NSView alive throughout
         // AppKit's synchronous menu tracking loop on the event-loop thread.
         unsafe {
@@ -100,3 +105,19 @@ impl AcaciaApp {
         self.request_frame();
     }
 }
+
+/// The point to hand muda for a context menu opening at `position`, logical
+/// pixels down from the top-left of a view `view_height` logical pixels tall.
+///
+/// muda flips the point by the view's height, which places it right in an
+/// unflipped NSView, measured up from the bottom. winit's view is flipped and
+/// measured down from the top, so the point is flipped here first, as Slint's
+/// winit backend does.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn appkit_context_menu_position(position: [f64; 2], view_height: f64) -> [f64; 2] {
+    [position[0], view_height - position[1]]
+}
+
+#[cfg(test)]
+#[path = "../../tests/event_loop/menu/context/mod.rs"]
+mod tests;
