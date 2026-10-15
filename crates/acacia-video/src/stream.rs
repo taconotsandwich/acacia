@@ -182,6 +182,7 @@ struct DecodeResponse {
 
 impl StreamState {
     pub fn for_clip(clip: Arc<VideoClip>, budget: &Arc<DecodeBudget>) -> Result<Self, VideoError> {
+        crate::worker::reap();
         // Before the decoder, not after: a decoder opened and then refused room
         // would have spawned its threads to be torn down again, which is the
         // spike the budget exists to prevent.
@@ -457,7 +458,7 @@ impl Drop for StreamState {
         let (Some(worker), Some(responses)) = (self.worker.take(), self.responses.take()) else {
             return;
         };
-        if worker_finished(&responses, SHUTDOWN_BUDGET) {
+        if worker_finished(&worker, &responses, SHUTDOWN_BUDGET) {
             let _ = worker.join();
         } else {
             // Detached rather than joined. The thread owns everything it still
@@ -468,15 +469,13 @@ impl Drop for StreamState {
     }
 }
 
-/// Wait for the worker to drop its end of the response channel, draining what
-/// it publishes on the way.
-///
-/// Draining is not tidiness: the response queue is bounded, so a worker part
-/// way through a send is held by the queue rather than by its decoder, and
-/// taking what is in it is what lets that send complete. Emptying the channel
-/// and detecting the worker's exit are the same operation, which is why there
-/// is no second channel to say so.
-fn worker_finished(responses: &Mutex<mpsc::Receiver<DecodeResponse>>, budget: Duration) -> bool {
+/// Drain bounded sends while waiting for actual thread completion. The sender
+/// can drop before the decoder, so disconnection alone never authorizes join.
+fn worker_finished(
+    worker: &JoinHandle<()>,
+    responses: &Mutex<mpsc::Receiver<DecodeResponse>>,
+    budget: Duration,
+) -> bool {
     let deadline = Instant::now() + budget;
     // A poisoned lock means a panic while a response was being read, which is
     // not something to wait on.
@@ -484,12 +483,18 @@ fn worker_finished(responses: &Mutex<mpsc::Receiver<DecodeResponse>>, budget: Du
         return false;
     };
     loop {
-        match responses.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-            // At most `DECODED_QUEUE_CAPACITY` of these can arrive: the request
-            // channel is already gone, so nothing new is being asked for.
+        if worker.is_finished() {
+            return true;
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return false;
+        }
+        let interval = remaining.min(Duration::from_millis(1));
+        match responses.recv_timeout(interval) {
             Ok(_) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => return true,
-            Err(mpsc::RecvTimeoutError::Timeout) => return false,
+            Err(mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(interval),
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
 }

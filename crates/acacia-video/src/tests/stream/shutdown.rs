@@ -67,10 +67,14 @@ struct BlockingDecoder {
     /// Where to report how many decoders the budget still counts as this one
     /// drops -- which has to include this one.
     live_at_drop: Option<(Arc<DecodeBudget>, mpsc::Sender<u32>)>,
+    drop_gate: Option<Arc<Gate>>,
 }
 
 impl Drop for BlockingDecoder {
     fn drop(&mut self) {
+        if let Some(gate) = &self.drop_gate {
+            gate.block();
+        }
         if let Some((budget, report)) = &self.live_at_drop {
             let _ = report.send(budget.live_decoders());
         }
@@ -149,6 +153,7 @@ fn blocking_stream_over(
         frame_after_release,
         returned_frame: Arc::clone(&returned_frame),
         live_at_drop: live_at_drop.map(|report| (Arc::clone(budget), report)),
+        drop_gate: None,
     };
     let stream = StreamState::over_decoder(
         clip,
@@ -303,6 +308,57 @@ fn a_detached_worker_returns_its_lease_after_its_decoder() {
     );
 }
 
+#[test]
+fn response_disconnect_does_not_join_a_blocked_decoder_destructor() {
+    let decode_budget = budget();
+    let decode_gate = Arc::new(Gate::default());
+    decode_gate.release();
+    let drop_gate = Arc::new(Gate::default());
+    let dropped = Arc::new(AtomicBool::new(false));
+    let decoder = BlockingDecoder {
+        gate: decode_gate,
+        dropped: Arc::clone(&dropped),
+        interruptible: false,
+        failure_count: None,
+        frame_after_release: None,
+        returned_frame: Arc::new(AtomicBool::new(false)),
+        live_at_drop: None,
+        drop_gate: Some(Arc::clone(&drop_gate)),
+    };
+    let mut stream = StreamState::over_decoder(
+        clip(),
+        decode_budget.reserve().expect("reserve decoder"),
+        Box::new(decoder),
+        Selection {
+            chosen: BackendId::Av1Software,
+            declined: Vec::new(),
+        },
+    )
+    .expect("start worker");
+    stream.frame_at_blocking(0.0).expect("decode returns immediately");
+    let (completed_tx, completed_rx) = mpsc::channel();
+    let dropper = std::thread::spawn(move || {
+        let started = Instant::now();
+        drop(stream);
+        let _ = completed_tx.send(started.elapsed());
+    });
+    drop_gate.wait_until_entered();
+    let completion = completed_rx.recv_timeout(SHUTDOWN_BUDGET + Duration::from_secs(1));
+    let live_while_blocked = decode_budget.live_decoders();
+    let destroyed_while_blocked = dropped.load(Ordering::Acquire);
+    // Release even on regression so a failed assertion leaves no stuck worker.
+    drop_gate.release();
+    dropper.join().expect("dropper exits");
+    wait_for_budget(&decode_budget);
+    crate::worker::reap();
+
+    let elapsed = completion.expect("stream drop waited for decoder destruction");
+    assert!(elapsed <= SHUTDOWN_BUDGET + Duration::from_secs(1));
+    assert_eq!(live_while_blocked, 1, "lease escaped a live destructor");
+    assert!(!destroyed_while_blocked);
+    assert!(dropped.load(Ordering::Acquire));
+}
+
 /// One hundred drops alternate a failure produced by the shutdown interrupt
 /// with a failure already returning as shutdown begins.
 #[test]
@@ -328,6 +384,7 @@ fn decoder_failure_during_shutdown_is_bounded_across_100_races() {
             frame_after_release: None,
             returned_frame: Arc::new(AtomicBool::new(false)),
             live_at_drop: None,
+            drop_gate: None,
         };
         let mut stream = StreamState::over_decoder(
             clip(),
