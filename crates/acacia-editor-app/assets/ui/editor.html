@@ -125,7 +125,8 @@
         <label class="field-name" data-bind-text="$item.name"></label>
         <div id="field-swatch" class="field-swatch" data-bind-class="$item.swatch-class" data-bind-visible="$item.color"></div>
         <input id="field-value" class="field-value" data-bind-class="$item.value-tone" data-bind-visible="$item.scalar" data-bind-readonly="$item.readonly" data-bind-digits-only="$item.digits-only" data-bind-value="$item.value">
-        <ui-use component="bound-tooltip" text="$item.value-tooltip" anchor="field-value" align="start"></ui-use>
+        <label id="field-fixed" class="field-value field-fixed" data-bind-visible="$item.fixed" data-bind-text="$item.value"></label>
+        <ui-use component="bound-tooltip" text="$item.value-tooltip" anchor="field-fixed" align="start"></ui-use>
         <toggle id="field-toggle" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked"></toggle>
         <ui-use component="bound-tooltip" text="$item.tooltip" anchor="field-toggle" align="start"></ui-use>
         <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-class="$item.picker-kind" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-drop="asset">
@@ -201,7 +202,7 @@
   <ui-template name="menu-row">
     <div id="menu-row" class="menu-row" data-item-key="$key">
       <div class="menu-separator" data-bind-visible="$item.separator"></div>
-      <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" pointer-events="box-only" focusable="false">
+      <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
         <div class="menu-check"><img class="menu-check-mark" src="project://assets/ui/icons/menu-check.png" data-bind-visible="$item.checked"></div>
         <label class="menu-label" data-bind-text="$item.label"></label>
         <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
@@ -230,7 +231,7 @@
           <div id="hierarchy-blank"></div>
         </div>
           <div id="world-panel" class="panel">
-            <div id="world-input" class="viewport" tab-index="0" accessibility-label="World viewport" data-drop="asset">
+            <div id="world-input" class="viewport" tab-index="2" accessibility-label="World viewport" data-drop="asset">
               <img id="world-surface">
               <img id="world-overlay">
               <!-- Slint's World View tool pill: the transform tools, the 3D and

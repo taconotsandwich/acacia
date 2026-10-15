@@ -49,6 +49,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let reference = matches!(kind, "asset" | "node");
     let combo = matches!(kind, "enum" | "reference-type" | "ui-style-enum");
     let picker = reference || combo || kind == "flags";
+    let fixed = kind == "none";
     let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
     let removable = section && cx.node && row.is_removable && !cx.multi;
     let check = section && cx.node && !row.component.is_empty();
@@ -128,16 +129,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("w", &row.value_w)
         .flag("editable", row.editable)
         .flag("readonly", !row.editable)
-        .text(
-            "value-tone",
-            if kind == "none" {
-                "fixed"
-            } else if !row.editable {
-                "readonly"
-            } else {
-                ""
-            },
-        )
+        .text("value-tone", if !row.editable { "readonly" } else { "" })
         .text(
             "value-tooltip",
             if kind == "none" {
@@ -201,8 +193,9 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .flag("field", field)
         .flag(
             "scalar",
-            field && !array && !toggle && !picker && !ui_element && channels == 0,
+            field && !array && !toggle && !picker && !ui_element && !fixed && channels == 0,
         )
+        .flag("fixed", fixed)
         .flag("ui-element", ui_element)
         .flag("ui-selectable", !row.field_key.is_empty())
         .text(

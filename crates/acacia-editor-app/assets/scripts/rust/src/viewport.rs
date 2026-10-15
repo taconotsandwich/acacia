@@ -104,13 +104,10 @@ impl Viewport {
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         let view = View::named(event.authored_id());
-        // The tool pill floats in the World View and takes no focus, so a
-        // press on it leaves the view its keys.
-        let on_pill = event.authored_id().starts_with("viewport-");
-        if matches!(
-            event.kind(),
-            UiActionKind::PointerDown | UiActionKind::Focus
-        ) && !on_pill
+        // Only another element taking focus ends the claim: a press on
+        // something that takes no focus, such as the tool pill or a
+        // hierarchy row, leaves the World View its keys, as in Slint.
+        if matches!(event.kind(), UiActionKind::Focus)
             && self
                 .focus
                 .as_ref()

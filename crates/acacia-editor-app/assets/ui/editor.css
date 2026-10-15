@@ -279,7 +279,7 @@ input::selection { background-color: #0078d4; }
 .inspector-field input:focus { border-color: #ffffff; }
 .inspector-field.invalid input { border-color: #ff6b6b; }
 .inspector-field input.readonly { background-color: #0a0a0a; color: #9a9a9a; }
-.inspector-field input.fixed { padding: 0 5px; background-color: #0a0a0a; color: #eeeeee; text-overflow: ellipsis; }
+.field-fixed { height: 20px; padding: 0 5px; align-content: center; border-width: 1px; border-color: #202020; border-radius: 2px; background-color: #0a0a0a; color: #eeeeee; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .field-swatch { width: 14px; height: 14px; margin-right: 4px; align-self: center; flex-shrink: 0; border-width: 1px; border-color: #343434; border-radius: 0; }
 .field-swatch.css-color { width: 16px; height: 16px; margin-right: 8px; }
 toggle#field-toggle { width: 22px; height: 26px; flex-shrink: 0; }

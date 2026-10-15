@@ -271,8 +271,9 @@ fn escape_clears_the_selection_unless_a_field_has_focus() {
     thread.stop().unwrap();
 }
 
-/// The filter is the first stop of the tab chain, so one Tab after a row
-/// click lands in it.
+/// The filter is the first stop of the tab chain and the World View the
+/// second, so one Tab after a row click lands in the filter and the next in
+/// the view.
 #[test]
 fn tab_after_a_row_click_focuses_the_filter() {
     let (mut app, thread, entity) = fixture();
@@ -283,6 +284,8 @@ fn tab_after_a_row_click_focuses_the_filter() {
     assert_eq!(selected(&thread), vec![ids[0].clone()]);
     viewport::keys(&mut app, &[("Tab", true), ("Tab", false)]);
     assert_eq!(focused(&app), Some(named(&app, entity, "hierarchy-filter")));
+    viewport::keys(&mut app, &[("Tab", true), ("Tab", false)]);
+    assert_eq!(focused(&app), Some(named(&app, entity, "world-input")));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -471,6 +474,46 @@ fn releasing_a_drag_on_its_own_row_changes_nothing() {
 
 /// While the filter has text the rows still select on release, but a row
 /// cannot be dragged.
+/// Dropping a node onto its own child is refused without a word: nothing
+/// moves and no toast reports it, as in Slint.
+#[test]
+fn dropping_a_node_onto_its_own_child_changes_nothing() {
+    let (mut app, thread, entity) = fixture();
+    let (outer, inner) = thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+            let outer = session.snapshot().selected_node_id;
+            assert!(session.create_node().is_success());
+            let inner = session.snapshot().selected_node_id;
+            session.clear_selection();
+            (outer, inner)
+        })
+        .unwrap();
+    settle(&mut app);
+    assert_eq!(parent(&thread, &inner).as_deref(), Some(outer.as_str()));
+    let source = middle(row(&app, entity, &outer));
+    let target = middle(row(&app, entity, &inner));
+    pointer_frame(&mut app, source, true);
+    pointer_frame(&mut app, target, true);
+    release(&mut app, target);
+    assert_eq!(parent(&thread, &inner).as_deref(), Some(outer.as_str()));
+    assert_eq!(parent(&thread, &outer), None);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    assert!(document
+        .collection_item_handle(
+            document.element_handle("notifications").unwrap(),
+            &acacia_ui::UiSelectionKey::Text("0".into()),
+            "notification",
+        )
+        .is_none());
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[test]
 fn a_filtered_hierarchy_selects_on_release_but_does_not_drag() {
     let (mut app, thread, entity) = fixture();

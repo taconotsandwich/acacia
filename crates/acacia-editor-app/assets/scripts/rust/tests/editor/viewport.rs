@@ -47,6 +47,15 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
         thread.handle().read().snapshot.active_tool,
         EditorTool::Rotate
     );
+    let status = menus::point(&app, entity, "status", None);
+    click_at(&mut app, status);
+    keys(&mut app, &[("R", true), ("R", false)]);
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool,
+        EditorTool::Rotate,
+        "a press on bare chrome focuses the window root, as Slint's root FocusScope does"
+    );
+    click_at(&mut app, world);
     let tool = menus::point(&app, entity, "viewport-tool-move", None);
     click_at(&mut app, tool);
     assert_eq!(
@@ -72,6 +81,39 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
         EditorTool::Scale
+    );
+    let node = thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+            session.snapshot().selected_node_id
+        })
+        .unwrap();
+    settle(&mut app);
+    click_at(&mut app, world);
+    let row = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let element = document
+            .collection_item_handle(
+                document.element_handle("hierarchy").unwrap(),
+                &acacia_ui::UiSelectionKey::Text(node),
+                "hierarchy-row",
+            )
+            .unwrap();
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        [
+            rect.x + rect.width.get() / 2.0,
+            rect.y + rect.height.get() / 2.0,
+        ]
+    };
+    click_at(&mut app, row);
+    keys(&mut app, &[("E", true), ("E", false)]);
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool,
+        EditorTool::Rotate,
+        "a row press leaves the World View its keys, as Slint's row touch area does"
     );
     app.shutdown().unwrap();
     thread.stop().unwrap();

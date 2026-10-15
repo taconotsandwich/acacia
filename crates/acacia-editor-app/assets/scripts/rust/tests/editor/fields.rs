@@ -313,7 +313,7 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
 }
 
 #[test]
-fn read_only_inspector_values_remain_focusable_without_accepting_typing() {
+fn fixed_inspector_values_show_their_text_and_take_no_focus() {
     let (mut app, thread, entity) = fixture();
     thread
         .handle()
@@ -329,13 +329,11 @@ fn read_only_inspector_values_remain_focusable_without_accepting_typing() {
         .into_iter()
         .find(|row| row.group == "Node" && row.name == "Id")
         .unwrap();
-    let field = element(&app, entity, &row, "field-value");
+    assert_eq!(row.editor_kind, "none");
+    let field = element(&app, entity, &row, "field-fixed");
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = document.resolve(field).unwrap();
-        assert!(!document.view().is_disabled(node));
-        assert_eq!(document.view().value(node, "readonly"), Some("true"));
         let rect = acacia_ui::presentation_element_rect(&app.world, document, field).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
@@ -359,7 +357,7 @@ fn read_only_inspector_values_remain_focusable_without_accepting_typing() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        assert_eq!(
+        assert_ne!(
             document.focused_node,
             Some(document.resolve(field).unwrap())
         );
