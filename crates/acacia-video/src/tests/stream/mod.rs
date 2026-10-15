@@ -134,9 +134,13 @@ fn stream_with_worker(
     worker: JoinHandle<()>,
 ) -> (StreamState, DecodeLease) {
     let lease = budget().reserve().expect("budget room for a test stream");
+    // Hand-built workers have no decoder destructor to wait for.
+    let (finished_tx, finished_rx) = mpsc::channel();
+    drop(finished_tx);
     let stream = StreamState {
         requests: Some(requests),
         responses: Some(Mutex::new(responses)),
+        finished: Mutex::new(finished_rx),
         worker: Some(worker),
         interrupt: None,
         clip: clip(),

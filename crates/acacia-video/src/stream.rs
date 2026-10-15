@@ -125,6 +125,7 @@ const SHUTDOWN_BUDGET: Duration = Duration::from_millis(50);
 pub struct StreamState {
     requests: Option<mpsc::SyncSender<FrameRequest>>,
     responses: Option<Mutex<mpsc::Receiver<DecodeResponse>>>,
+    finished: Mutex<mpsc::Receiver<()>>,
     worker: Option<JoinHandle<()>>,
     /// Pulled by teardown, if this stream's backend has one.
     ///
@@ -214,6 +215,7 @@ impl StreamState {
         // half: it is what makes a presenter that stops draining stop the
         // decoder rather than accumulate its output.
         let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+        let (finished_tx, finished_rx) = mpsc::channel::<()>();
         #[cfg(test)]
         let completed_sequence = Arc::new(AtomicU64::new(0));
         #[cfg(test)]
@@ -221,6 +223,9 @@ impl StreamState {
         let worker = std::thread::Builder::new()
             .name("acacia-video-decode".to_string())
             .spawn(move || {
+                // Keep this sender through decoder and lease destruction,
+                // including unwind. Closing it wakes teardown without polling.
+                let finished = finished_tx;
                 decode_worker(
                     lease,
                     decoder,
@@ -228,12 +233,14 @@ impl StreamState {
                     response_tx,
                     #[cfg(test)]
                     worker_completed_sequence,
-                )
+                );
+                drop(finished);
             })
             .map_err(|error| VideoError::Decode(format!("spawn decoder worker: {error}")))?;
         Ok(Self {
             requests: Some(request_tx),
             responses: Some(Mutex::new(response_rx)),
+            finished: Mutex::new(finished_rx),
             worker: Some(worker),
             interrupt,
             clip,
@@ -458,7 +465,11 @@ impl Drop for StreamState {
         let (Some(worker), Some(responses)) = (self.worker.take(), self.responses.take()) else {
             return;
         };
-        if worker_finished(&worker, &responses, SHUTDOWN_BUDGET) {
+        let finished = self
+            .finished
+            .get_mut()
+            .expect("worker completion mutex is not poisoned");
+        if worker_finished(&worker, &responses, finished, SHUTDOWN_BUDGET) {
             let _ = worker.join();
         } else {
             // Detached rather than joined. The thread owns everything it still
@@ -474,6 +485,7 @@ impl Drop for StreamState {
 fn worker_finished(
     worker: &JoinHandle<()>,
     responses: &Mutex<mpsc::Receiver<DecodeResponse>>,
+    finished: &mpsc::Receiver<()>,
     budget: Duration,
 ) -> bool {
     let deadline = Instant::now() + budget;
@@ -493,7 +505,14 @@ fn worker_finished(
         let interval = remaining.min(Duration::from_millis(1));
         match responses.recv_timeout(interval) {
             Ok(_) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(interval),
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                // Publication ends before decoder destruction. Wait for that
+                // destruction's notification, not a coalesced sleep per stream.
+                let _ = finished.recv_timeout(deadline.saturating_duration_since(Instant::now()));
+                // Even completion of the closure is not proof that TLS cleanup
+                // has finished. Only the thread handle authorizes a join.
+                return worker.is_finished();
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
