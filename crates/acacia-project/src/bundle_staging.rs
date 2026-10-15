@@ -10,11 +10,10 @@
 use std::io::{Error, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
-use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
-
 use crate::manifest::{BundleNativeLibrary, BundleResource, BundleSection};
 
 mod destinations;
+mod sources;
 pub use destinations::{reserve_destination, reserve_directory, reserve_tree, StagedDestinations};
 
 /// Copy every declared native library that applies to `platform` into
@@ -108,18 +107,24 @@ pub fn stage_resources(
         let destination = resources_dir.join(destination);
         let owner = format!("bundle resource source '{}'", resource.source);
         if metadata.is_dir() {
-            reserve_directory(destinations, &destination, &owner)?;
-            for source_file in walk_files(&source, WalkOptions::default().missing_dir_empty())? {
-                let relative = source_file.strip_prefix(&source).map_err(|error| {
-                    Error::other(format!(
-                        "failed to map bundle resource source '{}': {error}",
-                        resource.source
-                    ))
-                })?;
-                destinations.validate_relative_destination(relative)?;
-                reserve_destination(destinations, &destination.join(relative), &owner)?;
+            let entries = sources::resource_tree(project_dir, &source)?;
+            for entry in &entries {
+                destinations.validate_relative_destination(&entry.relative)?;
+                let path = destination.join(&entry.relative);
+                if entry.directory {
+                    reserve_directory(destinations, &path, &owner)?;
+                } else {
+                    reserve_destination(destinations, &path, &owner)?;
+                }
             }
-            copy_dir_recursive(&source, &destination)?;
+            for entry in entries {
+                let path = destination.join(entry.relative);
+                if entry.directory {
+                    std::fs::create_dir_all(path)?;
+                } else {
+                    std::fs::copy(entry.source, path)?;
+                }
+            }
             staged.push(destination);
         } else if metadata.is_file() {
             reserve_destination(destinations, &destination, &owner)?;
@@ -247,7 +252,16 @@ pub fn declared_source_path(
             ),
         ));
     }
-    Ok(project_dir.join(path))
+    sources::contained_source(project_dir, &project_dir.join(path)).map_err(|error| {
+        if error.kind() == ErrorKind::NotFound {
+            Error::new(
+                ErrorKind::NotFound,
+                format!("bundle {declaration} source does not exist: '{source}'"),
+            )
+        } else {
+            error
+        }
+    })
 }
 
 /// Inspect a declared source, reporting a missing file by the name the project
