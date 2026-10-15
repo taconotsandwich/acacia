@@ -67,6 +67,33 @@ fn resolves_plugins_in_manifest_key_order() {
 }
 
 #[test]
+fn reserved_engine_import_keys_fail_before_plugin_path_access() {
+    let project = tempfile::tempdir().unwrap();
+    for key in ["acacia_ffi", "acacia_net", "acacia_http"] {
+        let manifest = importer_manifest(&format!(
+            "{key} = {{ path = \"plugins/not-present\", importers = false }}"
+        ));
+
+        let error = resolve_native_plugins_for_target(
+            project.path(),
+            &manifest,
+            "x86_64-unknown-linux-gnu",
+            false,
+            None,
+            &|| false,
+        )
+        .unwrap_err();
+
+        assert!(
+            matches!(&error, NativePluginError::ReservedImportName { key: rejected } if rejected == key),
+            "reserved identity must be rejected before resolving its missing path: {error}"
+        );
+        assert!(error.to_string().contains("choose a different project key"));
+        assert!(!project.path().join("plugins").exists());
+    }
+}
+
+#[test]
 fn builds_declared_importer_for_the_rust_host() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-importer");

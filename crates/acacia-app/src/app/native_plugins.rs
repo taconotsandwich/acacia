@@ -84,6 +84,11 @@ impl App {
         import_name: &str,
         path: &Path,
     ) -> Result<String, acacia_dylib::DylibError> {
+        if acacia_dylib::is_engine_import_name(import_name) {
+            return Err(acacia_dylib::DylibError::ReservedImportName {
+                name: import_name.into(),
+            });
+        }
         if self.world.get_resource::<PluginLibraries>().is_none() {
             self.world.insert_resource(PluginLibraries::default());
         }

@@ -23,6 +23,8 @@ pub fn format_error_chain(err: &dyn core::error::Error) -> String {
 
 #[derive(Debug, thiserror::Error)]
 pub enum DylibError {
+    #[error("native plugin import name '{name}' is reserved by the engine; choose a different project key")]
+    ReservedImportName { name: String },
     #[cfg(feature = "native-importer")]
     #[error(transparent)]
     ImporterDependencies(#[from] crate::importer_dependencies::ImporterDependencyError),

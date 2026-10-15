@@ -101,6 +101,11 @@ pub enum NativePluginError {
     )]
     InvalidKey { key: String },
 
+    #[error(
+        "native plugin key '{key}' is reserved for an engine managed import; choose a different project key"
+    )]
+    ReservedImportName { key: String },
+
     #[error("failed to resolve project directory {path}: {source}")]
     ResolveProjectDirectory {
         path: PathBuf,
@@ -521,6 +526,11 @@ fn host_artifact_digest(plugin: &str, path: &Path) -> Result<Sha256Digest, Nativ
 }
 
 fn validate_plugin_key(key: &str) -> Result<(), NativePluginError> {
+    if acacia_dylib::is_engine_import_name(key) {
+        return Err(NativePluginError::ReservedImportName {
+            key: key.to_string(),
+        });
+    }
     let mut chars = key.chars();
     let valid_start = chars
         .next()
