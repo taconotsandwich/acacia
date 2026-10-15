@@ -57,13 +57,12 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
         return null_pointer();
     }
     with_cpu_particle_system!(read_component_or_report, entity, system_kind, |system| {
-        let mut live = Vec::new();
-        system.read_particles(&mut live);
-        let copied = live.len().min(capacity as usize);
-        for (index, particle) in live.iter().take(copied).enumerate() {
-            unsafe { *out_particles.add(index) = encode(particle) };
+        let live = system.live_particles();
+        let count = live.len();
+        for (index, particle) in live.take(capacity as usize).enumerate() {
+            unsafe { *out_particles.add(index) = encode(&particle) };
         }
-        unsafe { *out_count = i32::try_from(live.len()).unwrap_or(i32::MAX) };
+        unsafe { *out_count = i32::try_from(count).unwrap_or(i32::MAX) };
         StatusCode::Ok
     })
 }
@@ -94,8 +93,7 @@ pub unsafe extern "C" fn acacia_particle_system_set_particles(
         unsafe { std::slice::from_raw_parts(particles, count as usize) }
     };
     with_cpu_particle_system!(write_component_or_report, entity, system_kind, |system| {
-        let decoded: Vec<_> = written.iter().map(decode).collect();
-        let written = system.write_particles(&decoded);
+        let written = system.write_particles_from(written.iter().map(decode));
         if !out_written.is_null() {
             unsafe { *out_written = i32::try_from(written).unwrap_or(i32::MAX) };
         }

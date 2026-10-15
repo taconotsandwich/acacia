@@ -103,6 +103,8 @@ macro_rules! lock_cpu_emitter {
         let _: fn(&$name) -> &[ParticleCollisionEvent] = <$name>::collision_events;
         let _: fn(&$name, &mut Vec<Particle<$vec>>) = <$name>::read_particles;
         let _: fn(&mut $name, &[Particle<$vec>]) -> u32 = <$name>::write_particles;
+        let _: fn(&mut $name, Vec<Particle<$vec>>) -> u32 = <$name>::write_particles_from;
+        let _ = |system: &$name| -> usize { system.live_particles().len() };
     }};
 }
 

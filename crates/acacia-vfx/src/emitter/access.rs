@@ -51,52 +51,51 @@ impl<V> Particle<V> {
 }
 
 impl<V: SimVec> EmitterCore<V> {
-    /// Append every live particle, in world space, to `out`.
-    pub(crate) fn read_particles(&self, out: &mut Vec<Particle<V>>) {
+    /// The live particles in world space, converted one at a time.
+    pub(crate) fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<V>> + '_ {
         let buffer = &self.particles;
-        let count = buffer.count() as usize;
-        out.reserve(count);
         let colors = buffer.colors();
         let sizes = buffer.sizes();
         let rotations = buffer.rotations();
         let spins = buffer.angular_velocities();
-        for i in 0..count {
-            out.push(Particle {
-                position: self.position_to_world(buffer.positions()[i]),
-                velocity: self.vector_to_world(buffer.velocities()[i]),
-                age: buffer.ages()[i],
-                lifetime: buffer.lifetimes()[i],
-                color: colors.map_or(buffer.start_colors()[i], |lane| lane[i]),
-                size: sizes.map_or(buffer.start_sizes()[i], |lane| lane[i]),
-                rotation: rotations.map_or(buffer.start_rotations()[i], |lane| lane[i]),
-                angular_velocity: spins.map_or(0.0, |lane| lane[i]),
-            });
-        }
+        (0..buffer.count() as usize).map(move |i| Particle {
+            position: self.position_to_world(buffer.positions()[i]),
+            velocity: self.vector_to_world(buffer.velocities()[i]),
+            age: buffer.ages()[i],
+            lifetime: buffer.lifetimes()[i],
+            color: colors.map_or(buffer.start_colors()[i], |lane| lane[i]),
+            size: sizes.map_or(buffer.start_sizes()[i], |lane| lane[i]),
+            rotation: rotations.map_or(buffer.start_rotations()[i], |lane| lane[i]),
+            angular_velocity: spins.map_or(0.0, |lane| lane[i]),
+        })
     }
 
-    /// Replace the live particles with the first `capacity` of `particles`
-    /// (world space), keeping the random seed of every slot that stays alive
-    /// so its per-particle draws do not change. Returns how many were
-    /// written: at most `capacity` and [`MAX_PARTICLE_CAPACITY`].
-    pub(crate) fn write_particles(
-        &mut self,
-        particles: &[Particle<V>],
-        seed: u32,
-        capacity: u32,
-    ) -> u32 {
+    /// Replace the live particles with the first `capacity` that `particles`
+    /// yields (world space), decoded straight into the buffer. The `i`-th
+    /// written particle takes slot `i` and, when that slot was alive, its
+    /// random seed, so its per-particle draws do not change; slots past the
+    /// old live count draw fresh seeds. Returns how many were written: at
+    /// most `capacity` and [`MAX_PARTICLE_CAPACITY`].
+    pub(crate) fn write_particles<I>(&mut self, particles: I, seed: u32, capacity: u32) -> u32
+    where
+        I: IntoIterator<Item = Particle<V>>,
+        I::IntoIter: ExactSizeIterator,
+    {
+        let particles = particles.into_iter();
         let wanted = particles
             .len()
-            .min(capacity.min(MAX_PARTICLE_CAPACITY) as usize) as u32;
-        self.particles.reserve_total(wanted);
-        let keep = self.particles.count().min(wanted) as usize;
-        let mut seeds = self.particles.seeds()[..keep].to_vec();
-        while seeds.len() < wanted as usize {
-            let index = self.playback.spawned;
-            self.playback.spawned = index.wrapping_add(1);
-            seeds.push(particle_seed(seed, index));
-        }
+            .min(capacity.min(MAX_PARTICLE_CAPACITY) as usize);
+        self.particles.reserve_total(wanted as u32);
+        let alive = self.particles.count() as usize;
         self.particles.clear();
-        for (particle, seed) in particles.iter().zip(seeds) {
+        for (slot, particle) in particles.take(wanted).enumerate() {
+            let seed = if slot < alive {
+                self.particles.slot_seed(slot)
+            } else {
+                let index = self.playback.spawned;
+                self.playback.spawned = index.wrapping_add(1);
+                particle_seed(seed, index)
+            };
             let init = ParticleInit {
                 position: self.position_from_world(particle.position),
                 velocity: self.vector_from_world(particle.velocity),

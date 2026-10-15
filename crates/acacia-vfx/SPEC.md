@@ -228,7 +228,9 @@ hashed `ParameterId`.
 
 A script can read the live particles of a CPU system (`read_particles`, C#
 `GetParticles`) and replace them (`write_particles`, C# `SetParticles`), in
-world space. Written particles keep their random seeds where they stay alive,
+world space; Rust can also iterate them (`live_particles`) and write them from
+an iterator (`write_particles_from`) without an intermediate buffer. Written
+particles keep their random seeds where they stay alive,
 so per-particle random values do not change; a written color, size or
 rotation becomes the particle's start value, which over-lifetime modifiers
 keep scaling. The first `max_particles` written are kept (the effect's cap

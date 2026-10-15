@@ -179,6 +179,7 @@ impl CpuParticleSystem2D {
     pub fn is_paused(&self) -> bool {}
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
+    pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec2>> + '_ {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
     pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
     pub fn particle_count(&self) -> u32 {}
@@ -203,6 +204,11 @@ impl CpuParticleSystem2D {
     pub fn stop_with(&mut self, behavior: StopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
     pub fn write_particles(&mut self, particles: &[Particle<Vec2>]) -> u32 {}
+    pub fn write_particles_from<I>(&mut self, particles: I) -> u32
+    where
+        I: IntoIterator<Item = Particle<Vec2>>,
+        I::IntoIter: ExactSizeIterator,
+    {}
 }
 #[cfg(feature = "particles2d")]
 impl Default for CpuParticleSystem2D {}
@@ -254,6 +260,7 @@ impl CpuParticleSystem3D {
     pub fn is_paused(&self) -> bool {}
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
+    pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec3>> + '_ {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
     pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
     pub fn particle_count(&self) -> u32 {}
@@ -278,6 +285,11 @@ impl CpuParticleSystem3D {
     pub fn stop_with(&mut self, behavior: StopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
     pub fn write_particles(&mut self, particles: &[Particle<Vec3>]) -> u32 {}
+    pub fn write_particles_from<I>(&mut self, particles: I) -> u32
+    where
+        I: IntoIterator<Item = Particle<Vec3>>,
+        I::IntoIter: ExactSizeIterator,
+    {}
 }
 #[cfg(feature = "particles3d")]
 impl Default for CpuParticleSystem3D {}

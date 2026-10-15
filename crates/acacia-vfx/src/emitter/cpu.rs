@@ -96,17 +96,36 @@ macro_rules! define_emitter_cpu {
             /// clearing it.
             pub fn read_particles(&self, out: &mut Vec<Particle<$vec>>) {
                 out.clear();
-                self.core.read_particles(out);
+                out.extend(self.core.live_particles());
+            }
+
+            /// The live particles, in world space, one at a time: what
+            /// [`read_particles`](Self::read_particles) collects, with no
+            /// buffer to fill.
+            pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec>> + '_ {
+                self.core.live_particles()
             }
 
             /// Replace the live particles with `particles` (world space),
             /// keeping the first [`max_particles`](Self::max_particles) of
             /// them (the effect's cap when that is `0`), and none before the
-            /// effect has loaded. Particles that stay alive keep their random
-            /// seeds; written colors, sizes and rotations become the
-            /// particles' start values, which over-lifetime modifiers keep
-            /// scaling. Returns how many were written.
+            /// effect has loaded. The `i`-th particle written keeps the random
+            /// seed of the `i`-th live one, so a read-modify-write that keeps
+            /// the order keeps every survivor's per-particle random values;
+            /// written colors, sizes and rotations become the particles' start
+            /// values, which over-lifetime modifiers keep scaling. Returns how
+            /// many were written.
             pub fn write_particles(&mut self, particles: &[Particle<$vec>]) -> u32 {
+                self.write_particles_from(particles.iter().copied())
+            }
+
+            /// [`write_particles`](Self::write_particles) from an iterator,
+            /// so the particles need not be collected first.
+            pub fn write_particles_from<I>(&mut self, particles: I) -> u32
+            where
+                I: IntoIterator<Item = Particle<$vec>>,
+                I::IntoIter: ExactSizeIterator,
+            {
                 let seed = fold_seed(self.active_seed());
                 let capacity = self
                     .core

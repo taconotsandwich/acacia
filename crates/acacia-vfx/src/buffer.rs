@@ -337,6 +337,13 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         self.trail_clock = 0.0;
     }
 
+    /// The seed slot `index` holds, live or not: clearing keeps each slot's
+    /// seed until the slot is written again.
+    #[inline]
+    pub(crate) fn slot_seed(&self, index: usize) -> u32 {
+        self.seed[index]
+    }
+
     /// Live particle positions.
     #[inline]
     pub fn positions(&self) -> &[V] {
