@@ -6,6 +6,35 @@ namespace Acacia.Engine.Tests;
 public sealed class TweenNotificationOrderTests
 {
     [Fact]
+    public void PendingManagedWaitSettlesAtDispatchButTerminalSnapshotIsImmediate()
+    {
+        if (!NativeFfiFixture.IsAvailable("tween wait timing", "acacia_tween_definition_play", "acacia_test_world_install")) return;
+        TweenCallbackRegistry.Clear();
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            int called = 0;
+            var handle = TweenClip.Delay(1).With(new() { Clock = TweenClock.Manual })
+                .Play().OnComplete(() => called++);
+            var pending = handle.WaitAsync();
+            TweenPlugin.AdvanceManual(1);
+            Assert.Equal(TweenOutcome.Completed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
+            Assert.False(pending.IsCompleted);
+            Assert.Equal(0, called);
+            var terminal = handle.WaitAsync();
+            Assert.True(terminal.IsCompletedSuccessfully);
+            Assert.Equal(TweenOutcome.Completed, terminal.Result.Outcome);
+            Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
+            Assert.True(pending.IsCompletedSuccessfully);
+            Assert.Equal(terminal.Result, pending.Result);
+            Assert.Equal(1, called);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        }
+        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+    }
+
+    [Fact]
     public void MarkersAndTerminationPreserveOrderAcrossLargeAndSmallNativeTicks()
     {
         if (!NativeFfiFixture.IsAvailable("tween notifications", "acacia_tween_clip_play", "acacia_test_world_install")) return;

@@ -101,6 +101,7 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
     )
     .unwrap();
     assert_eq!(second.calls.load(Ordering::Relaxed), 1);
+    assert_eq!(called.load(Ordering::Relaxed), 0);
     assert!(
         matches!(b.as_mut().poll(&mut Context::from_waker(&second_waker)), Poll::Ready(result) if result.outcome == TweenOutcome::Completed)
     );
