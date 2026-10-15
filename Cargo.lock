@@ -3567,6 +3567,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "tracing",
  "uuid",
 ]
 

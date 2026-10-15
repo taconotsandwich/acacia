@@ -129,6 +129,68 @@ fn scheduled_callbacks_dispatch_in_the_next_frame_epoch() {
 }
 
 #[test]
+fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
+    use acacia_tween::{TweenCapacity, TweenRepeat};
+    let mut app = App::new();
+    let mut time = Time::new();
+    time.advance_seconds_before_schedule(2.);
+    app.add_resource(time);
+    TweenPlugin {
+        capacity: TweenCapacity {
+            tweens: 1,
+            sequences: 1,
+            timeline_nodes: 4,
+            callbacks: 1,
+            pending_notifications: 8,
+        },
+    }
+    .build(&mut app);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let observed = calls.clone();
+    let handle = TweenClip::delay(0.125)
+        .unwrap()
+        .append(TweenClip::callback(move |_| {
+            observed.fetch_add(1, Ordering::Relaxed);
+        }))
+        .unwrap()
+        .with(TweenSettings {
+            repeat: TweenRepeat::restart(16).unwrap(),
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut app.world)
+        .unwrap();
+    let unscaled = TweenClip::delay(1.)
+        .unwrap()
+        .with(TweenSettings {
+            clock: TweenClock::Unscaled,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut app.world)
+        .unwrap();
+    app.update();
+    assert!(handle.is_active());
+    assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.);
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    assert!(!unscaled.is_active());
+    app.world
+        .get_resource_mut::<Time>()
+        .unwrap()
+        .advance_seconds_before_schedule(0.125);
+    for _ in 0..16 {
+        app.update();
+    }
+    TweenPlugin::drain_callbacks(&mut app.world);
+    assert!(!handle.is_active());
+    assert_eq!(calls.load(Ordering::Relaxed), 16);
+    assert_eq!(
+        TweenPlugin::get_statistics(&app.world).reserved_callbacks,
+        0
+    );
+}
+
+#[test]
 fn handle_time_scale_uses_the_shared_float_contract_without_moving_the_playhead() {
     let mut world = acacia_ecs::World::new();
     let handle = TweenClip::delay(1.)

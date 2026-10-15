@@ -69,8 +69,28 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
     let scale = world
         .get_resource::<acacia_scripting_core::time::TimeResource>()
         .map_or(1.0, |time| f64::from(time.scale));
-    super::advance(world, raw * scale, TweenClock::Scaled, phase)
-        .expect("engine tween update rejected its clock or notification capacity");
-    super::advance(world, raw, TweenClock::Unscaled, phase)
-        .expect("engine tween update rejected its clock or notification capacity");
+    for (index, clock, delta) in [
+        (0, TweenClock::Scaled, raw * scale),
+        (1, TweenClock::Unscaled, raw),
+    ] {
+        // Preflight rejects the whole domain step before moving its playheads.
+        // The next scheduled step retries from that state with its own delta.
+        let error = super::advance(world, delta, clock, phase).err();
+        let report = world
+            .get_resource_mut::<super::TweenRuntime>()
+            .is_some_and(|runtime| {
+                let previous = &mut runtime.scheduled_errors[phase as usize * 2 + index];
+                let changed = error.is_some() && *previous != error;
+                *previous = error;
+                changed
+            });
+        if report {
+            tracing::error!(
+                ?clock,
+                ?phase,
+                ?error,
+                "Tween update rejected; playback state retained for the next scheduled step"
+            );
+        }
+    }
 }
