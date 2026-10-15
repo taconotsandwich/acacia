@@ -35,6 +35,9 @@ fn advance(world: &mut World, delta: f64) {
     runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
 }
 fn report<T>(name: &str, mut setup: impl FnMut() -> T, mut run: impl FnMut(&mut T)) {
+    if std::env::var("ACACIA_TWEEN_PERF_CASE").is_ok_and(|filter| !name.contains(&filter)) {
+        return;
+    }
     let mut fixture = setup();
     #[cfg(feature = "measurement")]
     measurement::take();
@@ -99,6 +102,10 @@ fn playback_costs() {
     }
     for count in [32, 256, 2048] {
         for mode in [
+            "active-replace",
+            "active-reject",
+            "active-coexist",
+            "adjacent-active",
             "unrelated",
             "crowded",
             "component",
@@ -111,13 +118,46 @@ fn playback_costs() {
                 &format!("native.{mode}.{count}"),
                 || {
                     let (mut world, shared) = world();
+                    if mode.starts_with("active-") || mode == "adjacent-active" {
+                        for _ in 0..count {
+                            let settings = TweenSettings {
+                                conflict: TweenConflictPolicy::Coexist,
+                                ..Default::default()
+                            };
+                            let clip = if mode == "adjacent-active" {
+                                TweenClip::to(
+                                    TweenTarget::axis(
+                                        TweenTarget::local_position_3d(shared).unwrap(),
+                                        TweenAxis::X,
+                                    )
+                                    .unwrap(),
+                                    1.,
+                                    100.,
+                                    settings,
+                                )
+                                .unwrap()
+                            } else {
+                                movement(shared, settings)
+                            };
+                            clip.play(&mut world).unwrap();
+                        }
+                        advance(&mut world, 0.);
+                    }
                     for i in 0..count {
-                        let target = if matches!(mode, "crowded" | "component") {
+                        let target = if matches!(mode, "crowded" | "component" | "adjacent-active")
+                            || mode.starts_with("active-")
+                        {
                             shared
                         } else {
                             entity(&mut world)
                         };
                         let mut settings = TweenSettings::default();
+                        if mode == "active-reject" {
+                            settings.conflict = TweenConflictPolicy::Reject;
+                        }
+                        if mode == "active-coexist" {
+                            settings.conflict = TweenConflictPolicy::Coexist;
+                        }
                         if mode == "delayed" {
                             settings.delay = 1.;
                         }
@@ -134,7 +174,19 @@ fn playback_costs() {
                                 TweenUpdatePhase::EarlyUpdate,
                             ][i % 4];
                         }
-                        let clip = if mode == "component" {
+                        let clip = if mode == "adjacent-active" {
+                            TweenClip::to(
+                                TweenTarget::axis(
+                                    TweenTarget::local_position_3d(target).unwrap(),
+                                    TweenAxis::Y,
+                                )
+                                .unwrap(),
+                                1.,
+                                100.,
+                                settings,
+                            )
+                            .unwrap()
+                        } else if mode == "component" {
                             TweenClip::to(
                                 TweenTarget::axis(
                                     TweenTarget::local_position_3d(target).unwrap(),

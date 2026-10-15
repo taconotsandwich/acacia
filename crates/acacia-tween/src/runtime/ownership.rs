@@ -76,6 +76,9 @@ impl TweenRuntime {
                             self.claim_seen[other_id.index as usize] = self.claim_epoch;
                             measure_count!(conflicts);
                             self.claims.push(other_id);
+                            if policy == TweenConflictPolicy::Reject {
+                                break;
+                            }
                         }
                     }
                 }

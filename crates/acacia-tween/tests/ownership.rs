@@ -130,6 +130,41 @@ fn rejected_deferred_claim_has_an_outcome_and_does_not_replace_the_owner() {
 }
 
 #[test]
+fn rejection_preserves_all_coexisting_owners_and_their_ordered_writes() {
+    let (mut world, entity) = setup();
+    let settings = TweenSettings {
+        conflict: TweenConflictPolicy::Coexist,
+        ..Default::default()
+    };
+    let first = movement(entity, 10., 2.)
+        .with(settings.clone())
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    let second = movement(entity, 20., 2.)
+        .with(settings)
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    tick(&mut world, 0.25);
+    let rejected = movement(entity, 30., 1.)
+        .with(TweenSettings {
+            conflict: TweenConflictPolicy::Reject,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    tick(&mut world, 0.25);
+    assert!(first.is_active() && second.is_active());
+    assert_eq!(x(&world, entity), 5.);
+    assert_eq!(
+        rejected.get_snapshot().unwrap().result.unwrap().outcome,
+        TweenOutcome::ConflictRejected
+    );
+}
+
+#[test]
 fn seek_claims_only_reached_fields_and_captures_their_actual_start() {
     let (mut world, entity) = setup();
     let next = movement(entity, 10., 1.)

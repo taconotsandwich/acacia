@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --no-project --script
 """Execute tween acceptance and performance gates with external evidence."""
 import argparse
 import datetime
@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import platform
+import resource
 import subprocess
 import sys
 import time
@@ -51,6 +52,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--acceptance", action="store_true")
     parser.add_argument("--performance", action="store_true")
+    parser.add_argument("--cpu", type=int, help="Pin performance runs to one allowed logical CPU")
     args = parser.parse_args()
     if not (args.acceptance or args.performance):
         args.acceptance = args.performance = True
@@ -82,6 +84,7 @@ def main():
                         if key.startswith("CARGO_PROFILE_") or key in (
                             "RUSTFLAGS", "CARGO_INCREMENTAL", "CARGO_BUILD_JOBS",
                             "ACACIA_REQUIRE_NATIVE_FFI", "DOTNET_TieredCompilation")},
+        "affinity_cpu": args.cpu,
         "steps": [],
     }
     evidence_path = output / "execution.json"
@@ -91,11 +94,21 @@ def main():
 
     def run(name, command, extra=None):
         print(f"Running {name}; log: {output / (name + '.log')}", flush=True)
+        if name.startswith("performance-") and args.cpu is not None:
+            if args.cpu not in os.sched_getaffinity(0):
+                raise RuntimeError("selected performance CPU is unavailable")
+            command = ["taskset", "-c", str(args.cpu)] + command
         started = time.monotonic()
+        cpu_before = resource.getrusage(resource.RUSAGE_CHILDREN)
+        load_before = os.getloadavg()
         with (output / (name + ".log")).open("w") as log:
             result = subprocess.run(command, cwd=ROOT, env=environment | (extra or {}),
                                     stdout=log, stderr=subprocess.STDOUT)
+        cpu_after = resource.getrusage(resource.RUSAGE_CHILDREN)
         evidence["steps"].append({"name": name, "command": command,
+                                  "load_before": load_before, "load_after": os.getloadavg(),
+                                  "user_seconds": cpu_after.ru_utime - cpu_before.ru_utime,
+                                  "system_seconds": cpu_after.ru_stime - cpu_before.ru_stime,
                                   "exit_code": result.returncode,
                                   "seconds": time.monotonic() - started})
         save()

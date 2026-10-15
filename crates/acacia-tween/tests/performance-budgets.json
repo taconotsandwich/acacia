@@ -7,7 +7,8 @@
     "measurement_feature": false,
     "timing_policy": "p95 per isolated operation; no concurrent builds; three runs must pass",
     "allocation_policy": "exact current-thread requests and bytes; GC counts include cleanup",
-    "scope": "local workload budgets; no claim of PrimeTween parity"
+    "scope": "local workload budgets; no claim of PrimeTween parity",
+    "affinity": "Optional --cpu pins the entire performance child process; selected CPU is retained in execution.json"
   },
   "budgets": {
     "native.play.warm.1": {
@@ -108,6 +109,22 @@
     "managed.delivery.64": {
       "p95_ns": 1000000,
       "managed_bytes": 0
+    },
+    "native.active-replace.2048": {
+      "p95_ns": 8000000,
+      "allocations": 0
+    },
+    "native.active-reject.2048": {
+      "p95_ns": 8000000,
+      "allocations": 0
+    },
+    "native.active-coexist.2048": {
+      "p95_ns": 8000000,
+      "allocations": 0
+    },
+    "native.adjacent-active.2048": {
+      "p95_ns": 8000000,
+      "allocations": 0
     }
   }
 }
