@@ -20,6 +20,7 @@ mod gallery;
 mod glyph_alpha;
 mod modes;
 mod resize;
+mod shadows;
 mod world_entries;
 mod world_text;
 pub use modes::CanvasMode;

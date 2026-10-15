@@ -60,7 +60,7 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
     }
 }
 
-fn authored(css: &str, suffix: &str, dynamic: bool, width: u32) -> World {
+pub(super) fn authored(css: &str, suffix: &str, dynamic: bool, width: u32) -> World {
     let markup = format!(
         r#"<html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
