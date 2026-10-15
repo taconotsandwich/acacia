@@ -137,9 +137,9 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     app.add_resource(time);
     TweenPlugin {
         capacity: TweenCapacity {
-            tweens: 1,
+            tweens: 2,
             sequences: 1,
-            timeline_nodes: 4,
+            timeline_nodes: 5,
             callbacks: 1,
             pending_notifications: 8,
         },
@@ -169,7 +169,10 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
         .unwrap()
         .play(&mut app.world)
         .unwrap();
+    let same_domain = TweenClip::delay(1.).unwrap().play(&mut app.world).unwrap();
     app.update();
+    app.update();
+    assert_eq!(same_domain.get_snapshot().unwrap().elapsed, 0.);
     assert!(handle.is_active());
     assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.);
     assert_eq!(calls.load(Ordering::Relaxed), 0);
@@ -178,7 +181,10 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
         .get_resource_mut::<Time>()
         .unwrap()
         .advance_seconds_before_schedule(0.125);
-    for _ in 0..16 {
+    app.update();
+    assert_eq!(handle.get_snapshot().unwrap().elapsed, 0.125);
+    assert_eq!(same_domain.get_snapshot().unwrap().elapsed, 0.125);
+    for _ in 1..16 {
         app.update();
     }
     TweenPlugin::drain_callbacks(&mut app.world);
