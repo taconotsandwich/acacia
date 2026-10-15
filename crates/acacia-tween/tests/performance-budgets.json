@@ -194,6 +194,14 @@
     "native.adjacent-active.2048": {
       "p95_ns": 8000000,
       "allocations": 0
+    },
+    "native.hierarchy.steady.256": {
+      "p95_ns": 250000,
+      "allocations": 0
+    },
+    "native.hierarchy.reparent.256": {
+      "p95_ns": 250000,
+      "allocated_bytes": 16384
     }
   }
 }
