@@ -15,3 +15,5 @@ mod native_project;
 #[cfg(feature = "build")]
 mod player_project;
 mod support;
+#[cfg(feature = "build")]
+mod video_project;

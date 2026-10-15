@@ -1,0 +1,22 @@
+[node_file]
+id = "24000000-0000-0000-0000-000000000001"
+name = "Video player"
+format_version = 1
+[[node]]
+id = "24000000-0000-0000-0000-000000000002"
+name = "Video"
+dimension = "general"
+[node.components.UICanvas]
+Document = "project://assets/ui/video.html"
+RenderMode = "ScreenSpaceOverlay"
+ScaleMode = "ConstantPixelSize"
+TargetWindow = 0
+SortOrder = 0
+ReferenceResolution = [960.0, 640.0]
+ScreenMatchMode = "MatchWidthOrHeight"
+MatchWidthOrHeight = 0.5
+PixelsPerUnit = 100.0
+WorldSize = [1.0, 1.0]
+DepthTest = false
+FaceCamera = false
+[node.scripts."video_player_acceptance::Gameplay"]
