@@ -22,11 +22,11 @@ use acacia_vfx::{
 };
 use glam::{Quat, Vec3, Vec4};
 
-const DT: f32 = 1.0 / 30.0;
-const FRAMES: usize = 45;
-const SEED: u64 = 0x5eed;
+pub(super) const DT: f32 = 1.0 / 30.0;
+pub(super) const FRAMES: usize = 45;
+pub(super) const SEED: u64 = 0x5eed;
 
-fn library(gpu: &acacia_gpu::GpuDevice) -> Arc<ShaderLibrary> {
+pub(super) fn library(gpu: &acacia_gpu::GpuDevice) -> Arc<ShaderLibrary> {
     let backend = match gpu.backend().id {
         acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
         acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
@@ -103,7 +103,7 @@ fn fixture(
     (app, entity)
 }
 
-fn step(app: &mut App) {
+pub(super) fn step(app: &mut App) {
     app.world
         .resource_mut::<Time>()
         .advance_seconds_before_schedule(DT);
@@ -130,7 +130,7 @@ fn sorted(mut particles: Vec<Particle3D>) -> Vec<Particle3D> {
     particles
 }
 
-fn close(a: f32, b: f32) -> bool {
+pub(super) fn close(a: f32, b: f32) -> bool {
     (a - b).abs() <= 2e-3 * (1.0 + a.abs().max(b.abs()))
 }
 

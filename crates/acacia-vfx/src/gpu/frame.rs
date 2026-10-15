@@ -14,11 +14,12 @@ use std::sync::Arc;
 use glam::{Quat, Vec3, Vec4};
 
 use crate::budget::VfxBudget;
-use crate::buffer::TrailTick;
+use crate::buffer::{ParticleVec, TrailTick};
 use crate::compiled::CompiledEffect;
 use crate::effect::SubEmitterEventDesc;
 use crate::emitter::{EmitParams, EmitterCore, PlanInputs};
 use crate::simulate::{StepContext, StepRunner};
+use crate::space::SimVec;
 
 use super::program::{
     SpawnRecord, SPAWN_HAS_ANGULAR_VELOCITY, SPAWN_HAS_COLOR, SPAWN_HAS_LIFETIME,
@@ -154,14 +155,20 @@ impl GpuTracking {
     }
 }
 
-/// Records steps for the GPU executor (3D).
+/// Records steps for the GPU executor (either dimension; a 2D emitter's
+/// vectors are recorded with `z = 0`).
 pub(crate) struct GpuRunner<'a> {
     pub plan: &'a mut GpuFramePlan,
     /// Whether any step this frame could release particles.
     pub released: bool,
 }
 
-fn emit_record(first: u32, count: u32, x: f32, params: Option<&EmitParams<Vec3>>) -> SpawnRecord {
+fn emit_record<V: ParticleVec>(
+    first: u32,
+    count: u32,
+    x: f32,
+    params: Option<&EmitParams<V>>,
+) -> SpawnRecord {
     let mut record = SpawnRecord {
         head: [first, count, 0, 0],
         values: [x, 0.0, 0.0, 0.0],
@@ -176,11 +183,11 @@ fn emit_record(first: u32, count: u32, x: f32, params: Option<&EmitParams<Vec3>>
         if params.apply_shape_to_position {
             flags |= SPAWN_SHAPE_OFFSET;
         }
-        record.position = position.extend(0.0).to_array();
+        record.position = position.to_vec3().extend(0.0).to_array();
     }
     if let Some(velocity) = params.velocity {
         flags |= SPAWN_HAS_VELOCITY;
-        record.velocity = velocity.extend(0.0).to_array();
+        record.velocity = velocity.to_vec3().extend(0.0).to_array();
     }
     if let Some(lifetime) = params.lifetime {
         flags |= SPAWN_HAS_LIFETIME;
@@ -206,12 +213,12 @@ fn emit_record(first: u32, count: u32, x: f32, params: Option<&EmitParams<Vec3>>
     record
 }
 
-impl StepRunner<Vec3> for GpuRunner<'_> {
-    fn all_dead(&self, core: &EmitterCore<Vec3>, effect: &CompiledEffect) -> bool {
+impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
+    fn all_dead(&self, core: &EmitterCore<V>, effect: &CompiledEffect) -> bool {
         core.gpu.all_dead(effect)
     }
 
-    fn prepare(&mut self, core: &mut EmitterCore<Vec3>, effect: &CompiledEffect, capacity: u32) {
+    fn prepare(&mut self, core: &mut EmitterCore<V>, effect: &CompiledEffect, capacity: u32) {
         self.plan.capacity = capacity;
         // Particles left from running on the CPU backend never draw again.
         if !core.particles.is_empty() {
@@ -226,8 +233,8 @@ impl StepRunner<Vec3> for GpuRunner<'_> {
 
     fn step(
         &mut self,
-        core: &mut EmitterCore<Vec3>,
-        ctx: StepContext<'_, Vec3>,
+        core: &mut EmitterCore<V>,
+        ctx: StepContext<'_, V>,
         capacity: u32,
         budget: Option<&mut VfxBudget>,
     ) {
@@ -251,7 +258,7 @@ impl StepRunner<Vec3> for GpuRunner<'_> {
         for batch in batches.iter().filter(|batch| batch.count > 0) {
             self.plan
                 .records
-                .push(emit_record(total, batch.count, batch.x, None));
+                .push(emit_record::<V>(total, batch.count, batch.x, None));
             total = total.saturating_add(batch.count);
         }
         core.batches = batches;
@@ -284,7 +291,7 @@ impl StepRunner<Vec3> for GpuRunner<'_> {
             spawn,
             trail,
             capture: ctx.capture,
-            emitter_velocity: ctx.emitter_velocity,
+            emitter_velocity: ctx.emitter_velocity.to_vec3(),
         });
     }
 }

@@ -9,7 +9,7 @@ const READBACK_INTERVAL: u64 = 4;
 /// and how many sub-emitter pools follow its own.
 #[derive(Debug, Clone, Copy)]
 struct ReadbackEntry {
-    entity: Entity,
+    id: GpuEmitterId,
     frame: u64,
     children: u32,
 }
@@ -98,7 +98,7 @@ impl AliveReadback {
     }
 
     /// The samples of a finished readback, if one finished.
-    fn drain(&mut self) -> Vec<(Entity, AliveSample)> {
+    fn drain(&mut self) -> Vec<(GpuEmitterId, AliveSample)> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let Some(worker) = self.worker.as_ref() else {
@@ -154,7 +154,7 @@ impl AliveReadback {
 
 /// Split a readback's counts into per-emitter samples. Counts above a
 /// pool's capacity cannot happen; a short buffer yields no samples.
-fn samples(entries: &[ReadbackEntry], counts: &[u32]) -> Vec<(Entity, AliveSample)> {
+fn samples(entries: &[ReadbackEntry], counts: &[u32]) -> Vec<(GpuEmitterId, AliveSample)> {
     let mut at = 0usize;
     let mut out = Vec::with_capacity(entries.len());
     for entry in entries {
@@ -164,7 +164,7 @@ fn samples(entries: &[ReadbackEntry], counts: &[u32]) -> Vec<(Entity, AliveSampl
         };
         at += pools;
         out.push((
-            entry.entity,
+            entry.id,
             AliveSample {
                 frame: entry.frame,
                 alive: window[0],

@@ -172,7 +172,7 @@ pub(crate) fn vfx_camera_mask_3d(world: &World) -> u32 {
 /// The culling mask of the camera 2D particles render for; every layer when
 /// there is none.
 #[cfg(feature = "particles2d")]
-fn vfx_camera_mask_2d(world: &World) -> u32 {
+pub(crate) fn vfx_camera_mask_2d(world: &World) -> u32 {
     active_camera_2d(world).map_or(u32::MAX, |(camera, _)| camera.culling_mask)
 }
 
@@ -238,6 +238,13 @@ fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
 #[cfg(feature = "particles2d")]
 fn camera2d_world_position(position: Vec2) -> Vec3 {
     Vec3::new(position.x, position.y, 0.0)
+}
+
+/// The position 2D particles sort against: the active 2D camera's, on the
+/// z = 0 sprite plane.
+#[cfg(feature = "particles2d")]
+pub(crate) fn vfx_camera_position_2d(world: &World) -> Option<Vec3> {
+    active_camera_2d(world).map(|(_, position)| camera2d_world_position(position))
 }
 
 // ---------------------------------------------------------------------------

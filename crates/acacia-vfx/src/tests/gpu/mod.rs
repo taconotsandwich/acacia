@@ -1,4 +1,3 @@
-use super::program::GpuParticle;
 use super::*;
 
 /// One composed kernel module, parsed and laid out by naga.
@@ -37,7 +36,7 @@ fn parsed_modules() -> Vec<Parsed> {
 #[cfg(feature = "shader-authoring")]
 #[test]
 fn wgsl_structs_match_their_rust_layouts() {
-    use crate::gpu::program::{GpuOp, GpuShape, GpuValue};
+    use crate::gpu::program::{GpuOp, GpuParticle, GpuShape, GpuValue};
     let expected: &[(&str, usize)] = &[
         ("Particle", std::mem::size_of::<GpuParticle>()),
         ("GpuValue", std::mem::size_of::<GpuValue>()),

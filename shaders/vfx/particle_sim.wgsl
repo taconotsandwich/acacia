@@ -106,6 +106,12 @@ fn record_trail(slot: u32, position: vec3<f32>) {
     trails[base] = vec4<f32>(position, 0.0);
 }
 
+// A 2D emitter's authored vectors lose their Z, as `ParticleVec::from_vec3`
+// truncates them on the CPU, so its particles stay in the XY plane.
+fn in_plane(planar: bool, v: vec3<f32>) -> vec3<f32> {
+    return select(v, vec3<f32>(v.xy, 0.0), planar);
+}
+
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let slot = gid.x;
@@ -121,6 +127,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let local = program_is_local(program);
     let seed = p.seed;
     let flags = program.flags.x;
+    let planar = (flags & PROGRAM_PLANAR) != 0u;
 
     if ((p.flags & PARTICLE_NEW) != 0u) {
         // Born this step: its spawn position and velocity.
@@ -157,23 +164,30 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let op_local = (op.head.w & OP_LOCAL) != 0u;
         switch (kind) {
             case OP_GRAVITY: {
-                let acceleration = value_vec3(value, t, seed, channel);
+                let acceleration = in_plane(planar, value_vec3(value, t, seed, channel));
                 p.velocity = p.velocity + vector_from_world(local, step, acceleration) * dt;
             }
             case OP_FORCE: {
-                let force = value_vec3(value, t, seed, channel);
+                let force = in_plane(planar, value_vec3(value, t, seed, channel));
                 p.velocity = p.velocity + spaced_vector(local, op_local, force) * dt;
             }
             case OP_VELOCITY_OFFSET: {
-                let velocity = value_vec3(value, t, seed, channel);
+                let velocity = in_plane(planar, value_vec3(value, t, seed, channel));
                 offset = offset + spaced_vector(local, op_local, velocity);
             }
             case OP_NOISE: {
                 // f.x = frequency, f.y = scroll speed; octaves in head.w >> 8.
                 let amplitude = value_scalar(value, t, seed, channel);
-                let point = p.position * op.f.x + vec3<f32>(step.time.y * op.f.y);
-                let push = curl_noise3(point, op.head.w >> 8u) * (amplitude * dt);
-                p.velocity = p.velocity + push;
+                let scroll = step.time.y * op.f.y;
+                if (planar) {
+                    let point = p.position.xy * op.f.x + vec2<f32>(scroll);
+                    let push = curl_noise2(point, op.head.w >> 8u) * (amplitude * dt);
+                    p.velocity = p.velocity + vec3<f32>(push, 0.0);
+                } else {
+                    let point = p.position * op.f.x + vec3<f32>(scroll);
+                    let push = curl_noise3(point, op.head.w >> 8u) * (amplitude * dt);
+                    p.velocity = p.velocity + push;
+                }
             }
             case OP_DRAG: {
                 let drag = value_scalar(value, t, seed, channel);

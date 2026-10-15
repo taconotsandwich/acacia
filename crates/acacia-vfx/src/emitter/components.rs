@@ -217,29 +217,8 @@ macro_rules! define_emitter {
                 }
             }
 
-            /// The backend this emitter actually runs on: the authored
-            /// [`backend`](Self::backend), unless the runtime routed a GPU
-            /// emitter to the CPU.
-            pub(crate) fn effective_backend(&self) -> ParticleBackend {
-                if self.core.cpu_route {
-                    ParticleBackend::Cpu
-                } else {
-                    self.backend
-                }
-            }
-
-            /// Run this emitter on the CPU from now on without touching the
-            /// authored [`backend`](Self::backend).
-            // Only 2D GPU emitters are routed, until the 2D GPU backend lands.
-            #[allow(dead_code)]
-            pub(crate) fn route_to_cpu(&mut self) {
-                self.core.cpu_route = true;
-            }
-
             /// How many times this emitter has been cleared. The GPU backend
             /// compares it with the generation its buffers last matched.
-            // Only the 3D GPU backend reads it until the 2D GPU backend lands.
-            #[allow(dead_code)]
             pub(crate) fn clear_generation(&self) -> u32 {
                 self.core.clear_generation
             }

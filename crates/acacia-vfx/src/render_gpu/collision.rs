@@ -148,11 +148,11 @@ pub(crate) fn add_depth_collision_pass(graph: &mut RenderGraph, world: &World) {
             else {
                 return;
             };
-            let mut entities: Vec<&Entity> = state.slots.keys().collect();
-            entities.sort();
+            let mut ids: Vec<&GpuEmitterId> = state.slots.keys().collect();
+            ids.sort();
             let pass = ctx.pass();
-            for entity in entities {
-                let slot = &state.slots[entity];
+            for id in ids {
+                let slot = &state.slots[id];
                 let Some(collision) = slot.collision.as_ref().filter(|c| c.active) else {
                     continue;
                 };

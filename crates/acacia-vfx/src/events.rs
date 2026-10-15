@@ -54,7 +54,7 @@ use serde::{Deserialize, Serialize};
 /// Which emitter component an event came from.
 ///
 /// The discriminants match the engine's FFI dimension codes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[repr(u8)]
 #[non_exhaustive]
 pub enum ParticleDimension {

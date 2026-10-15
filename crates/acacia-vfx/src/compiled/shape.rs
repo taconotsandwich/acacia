@@ -135,7 +135,10 @@ impl CompiledShape {
 
     /// The farthest a spawn point can be from the emitter origin, or `None`
     /// when it depends on a mesh.
-    #[cfg_attr(not(feature = "particles3d"), allow(dead_code))]
+    #[cfg_attr(
+        not(any(feature = "particles2d", feature = "particles3d")),
+        allow(dead_code)
+    )]
     pub(crate) fn extent(&self) -> Option<f32> {
         let form = match self.form {
             ShapeForm::Point => 0.0,

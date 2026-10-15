@@ -72,14 +72,14 @@ gpu-software-video-presentation:
 gpu-software-phase-gate:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- gpu_phase_gate::
 
-# GPU particle kernels against the CPU backend
+# GPU particle kernels against the CPU backend, in 3D and 2D
 [group("gpu-software"), group("linux")]
 [metadata("id=gpu-software.particle-parity", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-particle-parity:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- vfx_particles::
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- vfx_particles
 
 # GPU resource stress tests
 [group("gpu-software"), group("linux")]

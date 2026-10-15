@@ -237,7 +237,7 @@ macro_rules! stage_emitters {
                 let Some(emitter) = world.get_component::<$component>(entity) else {
                     continue;
                 };
-                if emitter.effective_backend() != ParticleBackend::Cpu {
+                if emitter.backend != ParticleBackend::Cpu {
                     continue;
                 }
                 // The emitter exists (it's a CPU emitter we track), so it must
@@ -367,7 +367,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             key: EmitterKey::three_d, sub_key: EmitterKey::three_d_sub,
             camera: camera, mask: mask, position: position,
         );
-        stage_gpu_draws(world, &mut scratch, camera.position);
+        let view = GpuStageView {
+            dimension: ParticleDimension::D3,
+            key: EmitterKey::three_d,
+            sub_key: EmitterKey::three_d_sub,
+            camera: camera.position,
+        };
+        stage_gpu_draws(world, &mut scratch, &view);
     }
 
     #[cfg(feature = "particles2d")]
@@ -393,6 +399,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             key: EmitterKey::two_d, sub_key: EmitterKey::two_d_sub,
             camera: camera, mask: mask, position: position,
         );
+        let view = GpuStageView {
+            dimension: ParticleDimension::D2,
+            key: EmitterKey::two_d,
+            sub_key: EmitterKey::two_d_sub,
+            camera: camera.position,
+        };
+        stage_gpu_draws(world, &mut scratch, &view);
     }
     world.insert_resource(cache);
 
@@ -405,7 +418,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     let mut resources = world
         .remove_resource::<VfxRenderResources>()
         .expect("VfxRenderResources confirmed present above");
-    #[cfg(feature = "particles3d")]
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     {
         if !scratch.gpu.is_empty() {
             if let Some(shaders) = world

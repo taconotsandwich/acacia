@@ -17,12 +17,14 @@ fn trail_indices() -> Vec<u16> {
 }
 
 /// A `MeshSurface` shape's triangles, uploaded once per mesh.
+#[cfg_attr(not(feature = "particles3d"), allow(dead_code))]
 struct SpawnMesh {
     buffer: acacia_gpu::api::Buffer,
     triangles: u32,
 }
 
 /// A `Mesh` render mode's geometry, uploaded once per mesh.
+#[cfg(feature = "particles3d")]
 pub(crate) struct DrawMesh {
     pub vertices: acacia_gpu::api::Buffer,
     pub indices: acacia_gpu::api::Buffer,
@@ -36,7 +38,10 @@ pub(crate) enum GpuDrawShape {
     Billboard,
     /// A ribbon through each particle's trail history.
     Trail,
-    /// The named mesh, once per particle.
+    /// The named mesh, once per particle. Meshes exist only in builds with
+    /// 3D particles; elsewhere a `Mesh` effect draws billboards, as on the
+    /// CPU backend.
+    #[cfg(feature = "particles3d")]
     Mesh(AssetId),
 }
 
@@ -45,6 +50,7 @@ impl GpuDrawShape {
     pub(crate) fn of(effect: &CompiledEffect) -> Self {
         match effect.render.mode {
             RenderMode::Trail => Self::Trail,
+            #[cfg(feature = "particles3d")]
             RenderMode::Mesh if !effect.render.mesh.is_nil() => Self::Mesh(effect.render.mesh.id()),
             _ => Self::Billboard,
         }
@@ -53,7 +59,7 @@ impl GpuDrawShape {
 
 /// One GPU pool the particle render pass draws this frame.
 pub(crate) struct GpuDrawItem {
-    pub entity: Entity,
+    pub id: GpuEmitterId,
     /// `None` for the emitter's own particles, `Some(i)` for its `i`-th
     /// sub-emitter's.
     pub sub: Option<u32>,
@@ -87,7 +93,7 @@ pub(crate) struct GpuDrawBinding<'a> {
 /// buffers they bind. Created once a device and the baked kernels exist.
 pub(crate) struct GpuParticleState {
     pipelines: VfxGpuPipelines,
-    slots: HashMap<Entity, GpuEmitterSlot>,
+    slots: HashMap<GpuEmitterId, GpuEmitterSlot>,
     pool: BufferPool,
     ring: UniformRing,
     /// Bound as the events of a pool that records none.
@@ -95,13 +101,14 @@ pub(crate) struct GpuParticleState {
     /// Bound as the mesh of a pool that samples none.
     no_mesh: acacia_gpu::api::Buffer,
     spawn_meshes: HashMap<AssetId, SpawnMesh>,
+    #[cfg(feature = "particles3d")]
     draw_meshes: HashMap<AssetId, DrawMesh>,
     trail_indices: acacia_gpu::api::Buffer,
     readback: AliveReadback,
     /// Frames executed, for the readback cadence.
     frame: u64,
     /// Emitters already warned about not fitting the memory budget.
-    rejected: HashSet<Entity>,
+    rejected: HashSet<GpuEmitterId>,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -127,9 +134,10 @@ impl GpuParticleState {
             contents: bytemuck::cast_slice(&header),
             usage: acacia_gpu::api::BufferUsages::STORAGE,
         })?;
+        // One zeroed `MeshTriangle` (96 bytes).
         let no_mesh = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.gpu.no_mesh"),
-            contents: bytemuck::bytes_of(&MeshTriangleGpu::default()),
+            contents: &[0u8; 96],
             usage: acacia_gpu::api::BufferUsages::STORAGE,
         })?;
         let trail_indices = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -145,6 +153,7 @@ impl GpuParticleState {
             no_events,
             no_mesh,
             spawn_meshes: HashMap::new(),
+            #[cfg(feature = "particles3d")]
             draw_meshes: HashMap::new(),
             trail_indices,
             readback: AliveReadback::default(),
@@ -166,14 +175,15 @@ impl GpuParticleState {
         }
     }
 
-    /// Return `entity`'s pools to the warm pool.
-    fn release(&mut self, entity: Entity) {
-        if let Some(slot) = self.slots.remove(&entity) {
+    /// Return `id`'s pools to the warm pool.
+    fn release(&mut self, id: GpuEmitterId) {
+        if let Some(slot) = self.slots.remove(&id) {
             slot.release(&mut self.pool);
         }
     }
 
     /// The `MeshSurface` triangles of `mesh`, uploaded on first use.
+    #[cfg(feature = "particles3d")]
     fn spawn_mesh(
         &mut self,
         gpu: &GpuDevice,
@@ -203,6 +213,7 @@ impl GpuParticleState {
 
     /// The `Mesh` draw geometry of `mesh`, uploaded on first use once it
     /// loaded.
+    #[cfg(feature = "particles3d")]
     fn draw_mesh(&mut self, gpu: &GpuDevice, world: &World, mesh: AssetId) -> Option<&DrawMesh> {
         if let std::collections::hash_map::Entry::Vacant(entry) = self.draw_meshes.entry(mesh) {
             let mut vertices: Vec<VfxGeometryVertex> = Vec::new();
@@ -250,23 +261,26 @@ impl GpuParticleState {
     /// Indices one particle of `effect` draws (`indirect_args[0]`); `0`
     /// while a `Mesh` draw's mesh loads.
     fn index_count(&mut self, gpu: &GpuDevice, world: &World, effect: &CompiledEffect) -> u32 {
+        #[cfg(not(feature = "particles3d"))]
+        let _ = (gpu, world);
         match GpuDrawShape::of(effect) {
             GpuDrawShape::Billboard => 6,
             GpuDrawShape::Trail => TRAIL_INDEX_COUNT,
+            #[cfg(feature = "particles3d")]
             GpuDrawShape::Mesh(mesh) => self
                 .draw_mesh(gpu, world, mesh)
                 .map_or(0, |mesh| mesh.index_count),
         }
     }
 
-    /// What the render pass binds to draw `entity`'s pool (`sub`: one of its
+    /// What the render pass binds to draw `id`'s pool (`sub`: one of its
     /// sub-emitters').
     pub(crate) fn draw_binding(
         &self,
-        entity: Entity,
+        id: GpuEmitterId,
         sub: Option<u32>,
     ) -> Option<GpuDrawBinding<'_>> {
-        let slot = self.slots.get(&entity)?;
+        let slot = self.slots.get(&id)?;
         let pool = match sub {
             None => &slot.main,
             Some(index) => &slot.children.get(index as usize)?.as_ref()?.slot,
@@ -278,6 +292,7 @@ impl GpuParticleState {
     }
 
     /// The uploaded geometry of a `Mesh` draw.
+    #[cfg(feature = "particles3d")]
     pub(crate) fn mesh_geometry(&self, mesh: AssetId) -> Option<&DrawMesh> {
         self.draw_meshes.get(&mesh)
     }

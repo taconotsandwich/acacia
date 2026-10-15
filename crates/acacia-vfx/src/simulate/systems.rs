@@ -261,7 +261,7 @@ pub(crate) fn particle_simulate_3d(
             .shape
             .mesh
             .and_then(|mesh| mesh_cache.get_or_build(&server, mesh));
-        let radius = if emitter.effective_backend() == ParticleBackend::Gpu {
+        let radius = if emitter.backend == ParticleBackend::Gpu {
             gpu_effect_bound_radius(&compiled)
         } else {
             emitter_bounding_radius(emitter.core(), transform.position)
@@ -292,7 +292,8 @@ pub(crate) fn particle_simulate_3d(
     }
 }
 
-/// `Update`-phase system: simulate every 2D CPU particle emitter.
+/// `Update`-phase system: simulate every 2D particle emitter (a GPU one
+/// records its frame plan).
 ///
 /// The 2D analogue of [`particle_simulate_3d`], reading `&GlobalTransform2D`
 /// for the emitter world position and (scalar) rotation. Spawned particle
@@ -344,11 +345,6 @@ pub(crate) fn particle_simulate_2d(
         ppu.as_deref(),
     );
     for (entity, emitter, transform) in emitters.iter_mut() {
-        // The 2D GPU backend does not exist yet: the emitter runs on the CPU,
-        // and the capability report below says so once.
-        if emitter.backend == ParticleBackend::Gpu {
-            emitter.route_to_cpu();
-        }
         let id = emitter.effect.id();
         let Some(effect) = resolve_effect(&server, id) else {
             continue;
@@ -356,7 +352,11 @@ pub(crate) fn particle_simulate_2d(
         let compiled = effect_cache.get(id, &effect);
         let target = ValidationTarget::new(emitter.backend, ParticleDimension::D2);
         effect_cache.report_capabilities(id, &effect, target);
-        let radius = emitter_bounding_radius(emitter.core(), transform.position);
+        let radius = if emitter.backend == ParticleBackend::Gpu {
+            gpu_effect_bound_radius(&compiled)
+        } else {
+            emitter_bounding_radius(emitter.core(), transform.position)
+        };
         let (distance, visible) =
             emitter_lod_inputs_2d(camera.as_ref(), transform.position, radius);
         let inputs = StepInputs {

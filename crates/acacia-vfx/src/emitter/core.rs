@@ -51,15 +51,13 @@ pub(crate) struct EmitterCore<V: SimVec> {
     pub finished: bool,
     /// What the CPU knows about a GPU emitter's particles, and its next
     /// frame plan.
-    #[cfg(feature = "particles3d")]
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     pub gpu: GpuTracking,
     /// Particles born in the last step, for `Birth` sub-emitters (world
     /// space).
     pub births: Vec<TriggerPoint<V>>,
     /// Live particles of each authored sub-emitter.
     pub sub_emitters: Vec<SubEmitterState<V>>,
-    /// Set when the runtime runs a GPU emitter on the CPU.
-    pub cpu_route: bool,
     /// Bumped by every clear, so the GPU backend can reset its particles.
     pub clear_generation: u32,
     /// The current step's spawn plan.
@@ -93,11 +91,10 @@ impl<V: SimVec> EmitterCore<V> {
             collision_events: Vec::new(),
             collision_seeds: Vec::new(),
             finished: false,
-            #[cfg(feature = "particles3d")]
+            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             gpu: GpuTracking::default(),
             births: Vec::new(),
             sub_emitters: Vec::new(),
-            cpu_route: false,
             clear_generation: 0,
             batches: Vec::new(),
             scratch: StepScratch::default(),
@@ -115,14 +112,14 @@ impl<V: SimVec> EmitterCore<V> {
     fn restart_spawn_count(&mut self) {
         if self.playback.run == RunState::Stopped {
             self.clear_generation = self.clear_generation.wrapping_add(1);
-            #[cfg(feature = "particles3d")]
+            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
             self.gpu.clear();
         }
     }
 
     /// Drop a GPU emitter's particles: the executor resets the device
     /// buffers before its next step.
-    #[cfg(feature = "particles3d")]
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     pub(crate) fn clear_gpu_particles(&mut self) {
         self.clear_generation = self.clear_generation.wrapping_add(1);
         self.gpu.clear();
@@ -166,7 +163,7 @@ impl<V: SimVec> EmitterCore<V> {
         for sub in &mut self.sub_emitters {
             sub.clear();
         }
-        #[cfg(feature = "particles3d")]
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         self.gpu.clear();
     }
 
@@ -213,7 +210,7 @@ impl<V: SimVec> EmitterCore<V> {
     /// backend last read back (a few frames behind the device).
     pub(crate) fn live_count(&self) -> u32 {
         let count = self.particles.count();
-        #[cfg(feature = "particles3d")]
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         let count = count.max(self.gpu.alive());
         count
     }
@@ -225,7 +222,7 @@ impl<V: SimVec> EmitterCore<V> {
             .sub_emitters
             .iter()
             .fold(0u32, |sum, sub| sum.saturating_add(sub.particles().count()));
-        #[cfg(feature = "particles3d")]
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         let count = count.max(self.gpu.sample.map_or(0, |sample| sample.children));
         count
     }
@@ -233,7 +230,7 @@ impl<V: SimVec> EmitterCore<V> {
     /// Forget what the GPU backend reported, once the emitter runs on the
     /// CPU.
     pub(crate) fn leave_gpu(&mut self) {
-        #[cfg(feature = "particles3d")]
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         if self.gpu.sample.is_some() || self.gpu.planned > 0 {
             self.gpu = GpuTracking::default();
         }

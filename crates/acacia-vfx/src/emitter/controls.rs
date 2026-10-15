@@ -189,7 +189,7 @@ macro_rules! define_emitter_controls {
                 out: &mut Vec<Particle<$vec>>,
             ) -> Result<(), ParticleAccessError> {
                 out.clear();
-                if self.effective_backend() == ParticleBackend::Gpu {
+                if self.backend == ParticleBackend::Gpu {
                     return Err(ParticleAccessError::GpuBackend);
                 }
                 self.core.read_particles(out);
@@ -205,7 +205,7 @@ macro_rules! define_emitter_controls {
                 &mut self,
                 particles: &[Particle<$vec>],
             ) -> Result<u32, ParticleAccessError> {
-                if self.effective_backend() == ParticleBackend::Gpu {
+                if self.backend == ParticleBackend::Gpu {
                     return Err(ParticleAccessError::GpuBackend);
                 }
                 let seed = fold_seed(self.active_seed());

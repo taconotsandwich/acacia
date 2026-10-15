@@ -19,17 +19,17 @@ fn run_frames(
     frames: &[EmitterFrame],
     draws: &mut GpuDrawList,
 ) {
-    let live: HashSet<Entity> = frames.iter().map(|frame| frame.entity).collect();
-    let gone: Vec<Entity> = state
+    let live: HashSet<GpuEmitterId> = frames.iter().map(|frame| frame.id).collect();
+    let gone: Vec<GpuEmitterId> = state
         .slots
         .keys()
         .copied()
-        .filter(|entity| !live.contains(entity))
+        .filter(|id| !live.contains(id))
         .collect();
-    for entity in gone {
-        state.release(entity);
+    for id in gone {
+        state.release(id);
     }
-    state.rejected.retain(|entity| live.contains(entity));
+    state.rejected.retain(|id| live.contains(id));
     state.pool.tick_idle();
     state.frame += 1;
     if frames.is_empty() {
@@ -40,31 +40,35 @@ fn run_frames(
         .map_or(crate::budget::DEFAULT_GPU_BUDGET_BYTES, |budget| {
             budget.gpu_budget_bytes
         });
-    let camera = frame_camera(world);
+    let cameras = FrameCameras::of(world);
+    #[cfg(feature = "particles3d")]
     let mut mesh_cache = world
         .remove_resource::<MeshSampleDataCache>()
         .unwrap_or_default();
+    #[cfg(not(feature = "particles3d"))]
+    let mut mesh_cache = ();
     state.ring.begin();
     let mut scripts = Vec::with_capacity(frames.len());
     {
         let inputs = SlotInputs {
             world,
             budget_bytes,
-            camera,
+            cameras,
         };
         for frame in frames {
             match prepare_slot(gpu, state, &mut mesh_cache, frame, &inputs) {
                 Ok(Some(script)) => scripts.push(script),
                 Ok(None) => {}
                 Err(error) => {
-                    tracing::warn!(%error, entity = ?frame.entity, "failed to prepare a GPU particle emitter");
-                    state.release(frame.entity);
+                    tracing::warn!(%error, entity = ?frame.id.entity, "failed to prepare a GPU particle emitter");
+                    state.release(frame.id);
                 }
             }
         }
     }
+    #[cfg(feature = "particles3d")]
     world.insert_resource(mesh_cache);
-    scripts.retain(|script| state.slots.contains_key(&script.entity));
+    scripts.retain(|script| state.slots.contains_key(&script.id));
     if scripts.is_empty() {
         return;
     }
@@ -99,7 +103,7 @@ fn bind_slots(
         no_mesh: &state.no_mesh,
     };
     for script in scripts {
-        let Some(slot) = state.slots.get_mut(&script.entity) else {
+        let Some(slot) = state.slots.get_mut(&script.id) else {
             continue;
         };
         let mesh = slot
@@ -245,12 +249,12 @@ fn encode_frame(
     state: &mut GpuParticleState,
     scripts: &[SlotScript],
 ) -> Result<(), GpuError> {
-    let slot = |entity: Entity| state.slots.get(&entity);
+    let slot = |id: GpuEmitterId| state.slots.get(&id);
     let mut encoder = gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
         label: Some("acacia.particles.gpu.frame"),
     });
     for script in scripts {
-        if let (Some(slot), Some(bytes)) = (slot(script.entity), script.clear_events) {
+        if let (Some(slot), Some(bytes)) = (slot(script.id), script.clear_events) {
             encoder.clear_buffer(&slot.events, 0, Some(bytes));
         }
     }
@@ -260,7 +264,7 @@ fn encode_frame(
             timestamp_writes: None,
         });
         for script in scripts {
-            if let Some(slot) = slot(script.entity) {
+            if let Some(slot) = slot(script.id) {
                 encode_slot(&mut pass, &state.pipelines, slot, script);
             }
         }
@@ -268,7 +272,7 @@ fn encode_frame(
     // The release above consumed the collisions the previous frame's depth
     // pass recorded; this frame's pass records afresh.
     for script in scripts.iter().filter(|script| script.released) {
-        if let Some(slot) = slot(script.entity) {
+        if let Some(slot) = slot(script.id) {
             encoder.clear_buffer(&slot.events, 8, Some(4));
         }
     }
@@ -278,7 +282,7 @@ fn encode_frame(
             timestamp_writes: None,
         });
         for script in scripts {
-            if let Some(slot) = slot(script.entity) {
+            if let Some(slot) = slot(script.id) {
                 encode_sorts(&mut pass, &state.pipelines, slot, script);
             }
         }
@@ -312,7 +316,7 @@ fn copy_alive_counts(
     for script in scripts {
         let Some(slot) = state
             .slots
-            .get(&script.entity)
+            .get(&script.id)
             .filter(|slot| slot.last_frame > 0)
         else {
             continue;
@@ -324,7 +328,7 @@ fn copy_alive_counts(
             .map(|child| &*child.slot.pool.indirect)
             .collect();
         entries.push(ReadbackEntry {
-            entity: script.entity,
+            id: script.id,
             frame: slot.last_frame,
             children: children.len() as u32,
         });

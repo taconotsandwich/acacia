@@ -44,23 +44,23 @@ use glam::Vec4;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-#[cfg(feature = "particles3d")]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::buffer::TrailTick;
 use crate::buffer::{ParticleBuffer, ParticleInit, MAX_PARTICLE_CAPACITY};
 use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
-#[cfg(feature = "particles3d")]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::gpu::{AliveSample, GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
 use crate::parameters::{
     resolve_parameters, ParameterDecl, ParameterId, ParameterOverrides, ParameterValue,
 };
 use crate::random::{channel, event_seed, fold_seed, particle_seed, ParticleRandom};
-#[cfg(feature = "particles3d")]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::simulate::{drive_emitter, sanitize_dt};
 use crate::simulate::{simulate_emitter, StepInputs};
 use crate::space::{EmitterTransform, SimVec};
-#[cfg(feature = "particles3d")]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 use crate::sub_emitter::sub_emitter_seed;
 use crate::sub_emitter::{
     advance, release, sync_states, SubEmitterState, TriggerPoint, TriggerSources,

@@ -79,11 +79,13 @@ use crate::emitter::ParticleSystem2D;
 #[cfg(feature = "particles3d")]
 use crate::emitter::ParticleSystem3D;
 use crate::emitter::{EmitterCore, EmitterState, ParticleBackend};
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::events::ParticleDimension;
 use crate::geometry::{build_trail_ribbons, TrailStyle, VfxGeometryVertex};
 use crate::instance::{self, ParticleInstance3D};
 use crate::random::{channel, ParticleRandom};
-#[cfg(feature = "particles3d")]
-use crate::render_gpu::{GpuDrawList, GpuDrawShape, GpuParticleState};
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::render_gpu::{GpuDrawList, GpuDrawShape, GpuEmitterId, GpuParticleState};
 use crate::space::SimVec;
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
@@ -122,7 +124,7 @@ include!("render/textures.rs");
 include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/feature.rs");
-#[cfg(feature = "particles3d")]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 include!("render/gpu_draw.rs");
 #[cfg(test)]
 #[path = "tests/render/geometry_tests/mod.rs"]

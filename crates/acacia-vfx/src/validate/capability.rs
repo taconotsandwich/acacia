@@ -20,14 +20,14 @@ impl ValidationTarget {
     }
 }
 
-/// A feature only some backends run.
+/// A feature only some backends or dimensions run.
 ///
-/// Every backend runs the shared feature set (emission, shapes, values,
-/// modifiers, rendering, sub-emitters, lifecycle). The entries of
-/// [`CAPABILITIES`] are the exceptions: an effect that turns one on for a
-/// backend without it fails [`validate_effect_for`], and at runtime the
-/// feature is skipped with a one-time warning. The runtime never moves an
-/// emitter to another backend to run it.
+/// All four backends (2D and 3D, CPU and GPU) run the shared feature set
+/// (emission, shapes, values, modifiers, rendering, sub-emitters,
+/// lifecycle). The entries of [`CAPABILITIES`] are the exceptions: an effect
+/// that turns one on for a target without it fails [`validate_effect_for`],
+/// and at runtime the feature is skipped with a one-time warning. The
+/// runtime never moves an emitter to another backend to run it.
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
 pub struct Capability {
@@ -39,6 +39,9 @@ pub struct Capability {
     pub cpu: bool,
     /// Whether the GPU backend runs it.
     pub gpu: bool,
+    /// Whether 2D emitters run it (3D emitters run every feature their
+    /// backend does).
+    pub two_d: bool,
     uses: fn(&ParticleEffect) -> bool,
 }
 
@@ -55,6 +58,11 @@ impl Capability {
             ParticleBackend::Gpu => self.gpu,
         }
     }
+
+    /// Whether emitters on `target` run the feature.
+    pub fn runs_for(&self, target: ValidationTarget) -> bool {
+        self.runs_on(target.backend) && (self.two_d || target.dimension == ParticleDimension::D3)
+    }
 }
 
 /// The backend-specific features (see [`Capability`]).
@@ -64,6 +72,7 @@ pub const CAPABILITIES: &[Capability] = &[
         feature: "world collision (physics queries whose hits name the collider)",
         cpu: true,
         gpu: false,
+        two_d: true,
         uses: uses_world_collision,
     },
     Capability {
@@ -71,6 +80,7 @@ pub const CAPABILITIES: &[Capability] = &[
         feature: "depth-buffer collision",
         cpu: false,
         gpu: true,
+        two_d: false,
         uses: uses_depth_collision,
     },
     Capability {
@@ -78,6 +88,7 @@ pub const CAPABILITIES: &[Capability] = &[
         feature: "death events for game code",
         cpu: true,
         gpu: false,
+        two_d: true,
         uses: uses_death_events,
     },
     Capability {
@@ -85,6 +96,7 @@ pub const CAPABILITIES: &[Capability] = &[
         feature: "collision events for game code",
         cpu: true,
         gpu: false,
+        two_d: true,
         uses: uses_collision_events,
     },
 ];
@@ -112,12 +124,12 @@ fn uses_collision_events(effect: &ParticleEffect) -> bool {
 /// one about the target as a whole names `backend`.
 pub fn validate_effect_for(effect: &ParticleEffect, target: ValidationTarget) -> EffectReport {
     let mut report = validate_effect(effect);
-    #[cfg(feature = "particles3d")]
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     let compiled = (target.backend == ParticleBackend::Gpu)
         .then(|| crate::compiled::CompiledEffect::compile(effect));
-    #[cfg(feature = "particles3d")]
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     let compiled = compiled.as_ref();
-    #[cfg(not(feature = "particles3d"))]
+    #[cfg(not(any(feature = "particles2d", feature = "particles3d")))]
     let compiled = None;
     report
         .diagnostics
@@ -136,34 +148,31 @@ pub(crate) fn capability_errors(
         decls: &effect.parameters,
         diagnostics: Vec::new(),
     };
-    let mut backend = target.backend;
-    // The 2D GPU backend does not exist yet: its emitters run on the CPU,
-    // so the rest is checked as the CPU sees it.
-    if backend == ParticleBackend::Gpu && target.dimension == ParticleDimension::D2 {
-        checker.error(
-            "backend",
-            "the 2D GPU backend is not available yet; the emitter runs on the CPU",
-        );
-        backend = ParticleBackend::Cpu;
-    }
     for capability in CAPABILITIES {
-        if capability.is_used_by(effect) && !capability.runs_on(backend) {
-            let only = if capability.cpu { "CPU" } else { "GPU" };
-            checker.error(
-                capability.path,
-                format!("{} runs on the {only} backend only", capability.feature),
-            );
+        if !capability.is_used_by(effect) || capability.runs_for(target) {
+            continue;
         }
+        let message = if capability.runs_on(target.backend) {
+            format!("{} runs on 3D emitters only", capability.feature)
+        } else {
+            let only = if capability.cpu { "CPU" } else { "GPU" };
+            format!("{} runs on the {only} backend only", capability.feature)
+        };
+        checker.error(capability.path, message);
     }
-    if backend == ParticleBackend::Gpu {
-        program_limits(&mut checker, compiled);
+    if target.backend == ParticleBackend::Gpu {
+        program_limits(&mut checker, compiled, target.dimension);
     }
     checker.diagnostics
 }
 
 /// Whether the effect fits the GPU kernels' fixed-size program.
-#[cfg(feature = "particles3d")]
-fn program_limits(checker: &mut Checker<'_>, compiled: Option<&CompiledEffect>) {
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+fn program_limits(
+    checker: &mut Checker<'_>,
+    compiled: Option<&CompiledEffect>,
+    dimension: ParticleDimension,
+) {
     use crate::gpu::{GpuProgram, ProgramOverflow, ProgramRole};
     let Some(compiled) = compiled else {
         return;
@@ -172,7 +181,10 @@ fn program_limits(checker: &mut Checker<'_>, compiled: Option<&CompiledEffect>) 
         compiled,
         &compiled.default_parameters,
         0,
-        ProgramRole::default(),
+        ProgramRole {
+            child: false,
+            planar: dimension == ParticleDimension::D2,
+        },
     );
     if let Err(overflow) = encoded {
         let path = match overflow {
@@ -184,5 +196,10 @@ fn program_limits(checker: &mut Checker<'_>, compiled: Option<&CompiledEffect>) 
     }
 }
 
-#[cfg(not(feature = "particles3d"))]
-fn program_limits(_checker: &mut Checker<'_>, _compiled: Option<&CompiledEffect>) {}
+#[cfg(not(any(feature = "particles2d", feature = "particles3d")))]
+fn program_limits(
+    _checker: &mut Checker<'_>,
+    _compiled: Option<&CompiledEffect>,
+    _dimension: ParticleDimension,
+) {
+}

@@ -40,7 +40,7 @@ fn emitter_bounding_radius<V: SimVec>(core: &EmitterCore<V>, world_pos: V) -> f3
 /// further than that (forces, velocity offsets, noise, inherited velocity)
 /// makes the bound unbounded, so such an emitter is never culled. World-space
 /// particles left behind by a moving emitter can fall outside the bound.
-#[cfg(feature = "particles3d")]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 fn gpu_effect_bound_radius(effect: &CompiledEffect) -> f32 {
     let Some(shape) = effect.shape.extent() else {
         return f32::INFINITY;

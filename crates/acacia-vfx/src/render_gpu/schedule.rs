@@ -22,7 +22,7 @@ struct SortScript {
 /// What one emitter's slot runs this frame, recorded before the uniform
 /// ring is uploaded and encoded after.
 struct SlotScript {
-    entity: Entity,
+    id: GpuEmitterId,
     /// Dynamic offset of the emitter pool's clear, when it needs one.
     clear: Option<u32>,
     /// Each step's dynamic offset and spawn threads.
@@ -136,7 +136,40 @@ fn push_sort(
 struct SlotInputs<'a> {
     world: &'a World,
     budget_bytes: u64,
-    camera: Option<FrameCamera>,
+    cameras: FrameCameras,
+}
+
+/// The `MeshSurface` triangles `frame`'s spawn kernel samples, uploaded on
+/// first use: the mesh and its triangle count. A 2D emitter samples none
+/// (its shapes are the planar ones).
+#[cfg(feature = "particles3d")]
+fn spawn_mesh_of(
+    gpu: &GpuDevice,
+    state: &mut GpuParticleState,
+    mesh_cache: &mut MeshSampleDataCache,
+    world: &World,
+    frame: &EmitterFrame,
+) -> Option<(AssetId, u32)> {
+    if frame.planar() {
+        return None;
+    }
+    let mesh = frame.effect.shape.mesh?;
+    let server = world.get_resource::<AssetServer>()?;
+    let samples = mesh_cache.get_or_build(&server, mesh)?;
+    state
+        .spawn_mesh(gpu, mesh, samples)
+        .map(|uploaded| (mesh, uploaded.triangles))
+}
+
+#[cfg(not(feature = "particles3d"))]
+fn spawn_mesh_of(
+    _gpu: &GpuDevice,
+    _state: &mut GpuParticleState,
+    _mesh_cache: &mut MeshSampleDataCache,
+    _world: &World,
+    _frame: &EmitterFrame,
+) -> Option<(AssetId, u32)> {
+    None
 }
 
 /// Get `frame`'s slot ready for this frame (admitted, its sub-emitter pools
@@ -149,24 +182,18 @@ fn prepare_slot(
     frame: &EmitterFrame,
     inputs: &SlotInputs<'_>,
 ) -> Result<Option<SlotScript>, GpuError> {
-    let entity = frame.entity;
+    let id = frame.id;
     let effect = &frame.effect;
-    let spawn_mesh = match (
-        effect.shape.mesh,
-        inputs.world.get_resource::<AssetServer>(),
-    ) {
-        (Some(mesh), Some(server)) => mesh_cache
-            .get_or_build(&server, mesh)
-            .and_then(|samples| state.spawn_mesh(gpu, mesh, samples))
-            .map(|uploaded| (mesh, uploaded.triangles)),
-        _ => None,
-    };
+    let planar = frame.planar();
+    let spawn_mesh = spawn_mesh_of(gpu, state, mesh_cache, inputs.world, frame);
     let triangles = spawn_mesh.map_or(0, |(_, triangles)| triangles);
-    let Ok(program) =
-        GpuProgram::encode(effect, &frame.parameters, triangles, ProgramRole::default())
-    else {
+    let role = ProgramRole {
+        child: false,
+        planar,
+    };
+    let Ok(program) = GpuProgram::encode(effect, &frame.parameters, triangles, role) else {
         // The capability report named the limit it exceeds.
-        state.release(entity);
+        state.release(id);
         return Ok(None);
     };
     let index_count = state.index_count(gpu, inputs.world, effect);
@@ -181,20 +208,20 @@ fn prepare_slot(
         .collect();
     if !state
         .slots
-        .get(&entity)
+        .get(&id)
         .is_some_and(|slot| slot.fits(effect, frame.requested))
     {
-        state.release(entity);
+        state.release(id);
         let Some(slot) = admit(gpu, state, frame, inputs.budget_bytes)? else {
             return Ok(None);
         };
-        state.slots.insert(entity, slot);
+        state.slots.insert(id, slot);
     }
-    let slot = state.slots.get_mut(&entity).expect("admitted above");
-    sync_children(gpu, &mut state.pool, slot, &frame.children)?;
+    let slot = state.slots.get_mut(&id).expect("admitted above");
+    sync_children(gpu, &mut state.pool, slot, &frame.children, planar)?;
     for (entry, child) in slot.children.iter_mut().zip(&frame.children) {
         if let (Some(existing), Some(child)) = (entry.as_mut(), child) {
-            if !refresh_child(gpu, existing, child)? {
+            if !refresh_child(gpu, existing, child, planar)? {
                 if let Some(dropped) = entry.take() {
                     dropped.slot.pool.release(&mut state.pool);
                 }
@@ -247,7 +274,7 @@ fn prepare_slot(
     let ring = &mut state.ring;
     let capacity = slot.capacity();
     let mut script = SlotScript {
-        entity,
+        id,
         clear: None,
         steps: Vec::with_capacity(plan.steps.len()),
         children: Vec::new(),
@@ -304,14 +331,14 @@ fn prepare_slot(
     }
 
     let capture = plan.steps.iter().rev().find(|step| step.capture);
-    let collision = match (capture, inputs.camera) {
+    let collision = match (capture, inputs.cameras.depth(id.dimension)) {
         (Some(step), Some(camera)) => depth_collision_step(effect, frame, slot, step.dt, camera),
         _ => None,
     };
     update_collision(gpu, slot, collision)?;
 
     if frame.drawn {
-        let camera = inputs.camera.map_or(Vec3::ZERO, |camera| camera.position);
+        let camera = inputs.cameras.sort_position(id.dimension);
         if let Some(mode) = sort_mode(effect.render.sort).filter(|_| slot.main.layout().sorted) {
             let count = slot.main.layout().sort_count();
             script.sorts.push(SortScript {
@@ -320,7 +347,7 @@ fn prepare_slot(
             });
         }
         script.draws.push(GpuDrawItem {
-            entity,
+            id,
             sub: None,
             effect: Arc::clone(effect),
             shape: GpuDrawShape::of(effect),
@@ -341,7 +368,7 @@ fn prepare_slot(
                 });
             }
             script.draws.push(GpuDrawItem {
-                entity,
+                id,
                 sub: Some(index as u32),
                 effect: Arc::clone(child_effect),
                 shape: GpuDrawShape::of(child_effect),

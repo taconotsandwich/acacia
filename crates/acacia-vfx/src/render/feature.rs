@@ -88,7 +88,7 @@ impl RenderFeature for VfxBillboardFeature {
         let target = self.target.clone();
 
         // GPU particles collide with the scene depth before they draw.
-        #[cfg(feature = "particles3d")]
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         crate::render_gpu::add_depth_collision_pass(graph, world);
 
         graph.add_pass("vfx_billboard", move |b| {
@@ -117,7 +117,7 @@ impl RenderFeature for VfxBillboardFeature {
                 if !resources.has_draws() {
                     return;
                 }
-                #[cfg(feature = "particles3d")]
+                #[cfg(any(feature = "particles2d", feature = "particles3d"))]
                 let gpu_state = world.get_resource::<GpuParticleState>();
 
                 let _ = res; // RenderResources unused: all GPU state is cached.
@@ -128,10 +128,16 @@ impl RenderFeature for VfxBillboardFeature {
                 // the shape or blend does.
                 let mut bound: Option<(PipelineShape, BlendMode)> = None;
                 for &key in &resources.draw_order {
-                    #[cfg(feature = "particles3d")]
+                    let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
+                        #[cfg(feature = "particles3d")]
+                        VfxEmitterView::ThreeD => view.bind_group(),
+                        #[cfg(feature = "particles2d")]
+                        VfxEmitterView::TwoD => view.bind_group_2d(),
+                    };
+                    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
                     if let Some(entry) = resources.gpu_draws.get(&key) {
                         if let Some(state) = gpu_state.as_deref() {
-                            draw_gpu_pool(pass, &resources, view.bind_group(), state, key, entry);
+                            draw_gpu_pool(pass, &resources, view_bind_group, state, key, entry);
                             bound = None;
                         }
                         continue;
@@ -157,12 +163,6 @@ impl RenderFeature for VfxBillboardFeature {
                         pass.set_pipeline(resources.pipeline(shape, entry.blend));
                         bound = Some((shape, entry.blend));
                     }
-                    let view_bind_group: &acacia_gpu::api::BindGroup = match key.view {
-                        #[cfg(feature = "particles3d")]
-                        VfxEmitterView::ThreeD => view.bind_group(),
-                        #[cfg(feature = "particles2d")]
-                        VfxEmitterView::TwoD => view.bind_group_2d(),
-                    };
                     pass.set_bind_group(0, view_bind_group, &[]);
                     // Per emitter, not once per pass: each effect's authored
                     // texture has its own group-1 bind group. Emitters with no
@@ -242,7 +242,7 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_particle_textures_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_view_uniform_system);
-    #[cfg(feature = "particles3d")]
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     crate::render_gpu::register_vfx_gpu_systems(app);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_instances_system);
 }

@@ -24,6 +24,13 @@
 //! Depth-buffer collision runs later in the frame, inside the render graph,
 //! once the scene depth exists ([`add_depth_collision_pass`]).
 //!
+//! 2D and 3D emitters share every kernel. A 2D emitter's slot (keyed by
+//! [`GpuEmitterId`]) runs its program with `PROGRAM_PLANAR`: the kernels
+//! sample the planar shapes, curl noise in the plane and keep `z` at zero,
+//! and its transform is the 2D node's, turned about `+Z`. It sorts against
+//! the 2D camera, draws with the 2D view, and never collides with the depth
+//! buffer.
+//!
 //! Everything here is a silent no-op without a `GpuDevice` or without the
 //! baked kernels, so the module is safe in headless builds. The decisions it
 //! takes without a device (budget admission, pool layouts, encodings, frame
@@ -36,19 +43,25 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform3D, IncludeInactive, Phase};
+use acacia_ecs::{IncludeInactive, Phase};
 use acacia_gpu::{GpuDevice, GpuError};
+#[cfg(feature = "particles3d")]
 use acacia_loader::AssetServer;
 use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 
-use crate::buffer::MAX_PARTICLE_CAPACITY;
+use crate::buffer::{ParticleVec, MAX_PARTICLE_CAPACITY};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, LUT_WIDTH};
-use crate::effect::{RenderMode, SubEmitterEventDesc};
-use crate::emitter::{EmitterState, ParticleBackend, ParticleSystem3D};
-use crate::events::CollisionMode;
+use crate::effect::{ParticleEffect, RenderMode, SubEmitterEventDesc};
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleSystem2D;
+#[cfg(feature = "particles3d")]
+use crate::emitter::ParticleSystem3D;
+use crate::emitter::{EmitterCore, EmitterState, ParticleBackend};
+use crate::events::{CollisionMode, ParticleDimension};
+#[cfg(feature = "particles3d")]
 use crate::geometry::VfxGeometryVertex;
 use crate::gpu::program::{
     EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE, STEP_TRAIL_TIMED,
@@ -60,9 +73,19 @@ use crate::gpu::{
 };
 use crate::render::{
     draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,
-    resolve_mesh_geometry, try_resolve_effect_ref, vfx_camera_mask_3d,
+    try_resolve_effect_ref,
 };
-use crate::shape::{MeshSampleDataCache, MeshTriangleGpu};
+#[cfg(feature = "particles3d")]
+use crate::render::{resolve_mesh_geometry, vfx_camera_mask_3d};
+#[cfg(feature = "particles2d")]
+use crate::render::{vfx_camera_mask_2d, vfx_camera_position_2d};
+#[cfg(feature = "particles3d")]
+use crate::shape::MeshSampleDataCache;
+use crate::space::SimVec;
+
+/// The spawn-mesh samples the executor reads; 2D-only builds sample none.
+#[cfg(not(feature = "particles3d"))]
+type MeshSampleDataCache = ();
 
 include!("render_gpu/pipelines.rs");
 include!("render_gpu/slot.rs");

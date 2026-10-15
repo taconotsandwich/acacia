@@ -46,7 +46,7 @@ macro_rules! define_emitter_sub_emitters {
                 sync_states(&mut self.core.sub_emitters, &effect.sub_emitters);
                 // A GPU emitter's children release on the device: record
                 // their steps for the GPU executor.
-                if self.effective_backend() == ParticleBackend::Gpu {
+                if self.backend == ParticleBackend::Gpu {
                     self.plan_gpu_children(effect, children, dt);
                     return;
                 }

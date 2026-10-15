@@ -74,7 +74,7 @@ type Entry = (&'static str, Claim);
 /// same ten).
 const EMITTER_CLAIMS: &[Entry] = &[
     ("auto_play", Claim::Consumed("from_authored derives the initial playback state, the one construction chokepoint the serde shadow routes through")),
-    ("backend", Claim::Consumed("emitter::components::effective_backend routes it at runtime without rewriting it: simulate::core skips GPU emitters, render::prepare skips non-CPU emitters, render_gpu::compute admits the GPU ones")),
+    ("backend", Claim::Consumed("simulate::systems runs every emitter on its authored backend: CPU emitters step in simulate::core, GPU emitters record a gpu::frame plan that render_gpu replays on the device; render::prepare draws only the CPU ones")),
     ("effect", Claim::Consumed("render::view::try_resolve_effect_ref and the simulate systems resolve the asset every frame")),
     ("finished_action", Claim::Consumed("simulate::systems::report_finished deactivates or despawns the node when the emitter finishes")),
     ("max_particles", Claim::Consumed("emitter::components::effective_capacity overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),
@@ -95,21 +95,21 @@ const EFFECT_CLAIMS: &[Entry] = &[
     ("initial", Claim::Consumed("compiled::CompiledEffect::compile lowers it for the spawn step; its fields are claimed under InitialValues")),
     ("lifecycle", Claim::Consumed("compiled::CompiledEffect::compile lowers it for emitter::playback; its fields are claimed under LifecycleConfig")),
     ("lod", Claim::Consumed("lod::lod_spawn_scale scales the spawn rate in simulate::core and in the GPU spawn step")),
-    ("modifiers", Claim::Consumed("compiled::ops lowers them to ops simulate::execute runs in authored order; render_gpu::routing hands an emitter whose ops the GPU kernel cannot run to the CPU backend")),
+    ("modifiers", Claim::Consumed("compiled::ops lowers them to ops that both backends run in authored order: simulate::execute on the CPU, the particle_sim kernel through gpu::program on the GPU")),
     ("parameters", Claim::Consumed("compiled::CompiledEffect lays them out as the default values every Binding reads")),
     ("render", Claim::Consumed("render::view and render::prepare read it; its fields are claimed under RenderConfig")),
     ("schema", Claim::Consumed("effect::decode_effect dispatches on it: absent runs the version-1 upgrade, 2 reads strictly, anything newer is refused")),
     ("shape", Claim::Consumed("compiled::shape samples spawn positions on the CPU, gpu::SimParams::from_compiled carries it to the GPU, shape::resolve_mesh_sample_data feeds MeshSurface on both")),
-    ("shape_options", Claim::Consumed("compiled::shape applies them; render_gpu::routing hands an emitter that sets any to the CPU backend")),
-    ("sub_emitters", Claim::Consumed("emitter::sub_emitters releases the children; render_gpu::routing hands an effect that authors any to the CPU backend")),
+    ("shape_options", Claim::Consumed("compiled::shape applies them on the CPU; gpu::program encodes them for the particle_shape sampler of the GPU spawn kernels")),
+    ("sub_emitters", Claim::Consumed("emitter::sub_emitters releases the children on the CPU; render_gpu releases them from the kernels' event buffers on the GPU")),
 ];
 
 const LIFECYCLE_CLAIMS: &[Entry] = &[
     ("duration", Claim::Consumed("emitter::playback::plan ends each emission cycle at it on both backends")),
     ("looping", Claim::Consumed("emitter::playback::plan restarts the cycle or stops emitting at its end")),
     ("max_particles", Claim::Consumed("emitter::components::effective_capacity caps every emitter whose own cap is 0 on both backends, and sub_emitter::release caps a child with it")),
-    ("prewarm", Claim::Consumed("simulate::core runs one cycle before the first step; render_gpu::routing hands a prewarmed emitter to the CPU backend")),
-    ("simulation_space", Claim::Consumed("simulate::core stores Local particles in the emitter frame and render::prepare maps them to world; render_gpu::routing hands Local to the CPU backend")),
+    ("prewarm", Claim::Consumed("simulate::core runs one cycle before the first step on both backends (a GPU emitter records the prewarm steps in its frame plan)")),
+    ("simulation_space", Claim::Consumed("simulate::core stores Local particles in the emitter frame and render::prepare maps them to world; the GPU kernels read PROGRAM_LOCAL and the step transform")),
     ("start_delay", Claim::Consumed("emitter::playback::begin draws it once per play and plan holds emission back by it")),
 ];
 
@@ -198,10 +198,10 @@ const INITIAL_CLAIMS: &[Entry] = &[
 ];
 
 const RENDER_CLAIMS: &[Entry] = &[
-    ("blend", Claim::Consumed("render::targets::blend_pipeline_state builds a pipeline pair per mode and the CPU pass binds the emitter's; render_gpu::routing runs non-Alpha blends on the CPU backend")),
+    ("blend", Claim::Consumed("render::targets::blend_pipeline_state builds a pipeline per mode; the CPU draws and render::gpu_draw bind the emitter's")),
     ("mesh", Claim::Consumed("render::view::effect_mesh instances it for RenderMode::Mesh, and the loader registers it as a load dependency")),
-    ("mode", Claim::Consumed("mode picks the draw in render::view::emitter_draw_for_mode, StretchedBillboard turns on the emitter's own render::targets::VfxDrawUniform stretch, and render_gpu::routing runs Trail, Mesh and StretchedBillboard on the CPU backend")),
-    ("sort", Claim::Consumed("sort orders emitters in render::resources::compare_draws and particles in render::view::particle_draw_order (distance or age); render_gpu::routing runs sorted effects on the CPU backend")),
+    ("mode", Claim::Consumed("mode picks the draw in render::view::emitter_draw_for_mode on the CPU and render_gpu::state::GpuDrawShape on the GPU; StretchedBillboard turns on the emitter's own render::targets::VfxDrawUniform stretch on both")),
+    ("sort", Claim::Consumed("sort orders emitters in render::draw_order::compare_draws and particles in render::view::particle_draw_order on the CPU and the particle_sort kernel on the GPU")),
     ("stretch", Claim::Consumed("render::targets::VfxDrawUniform::for_render reads the section; its fields are claimed under StretchConfig")),
     ("texture", Claim::Consumed("render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency")),
     ("trail", Claim::Consumed("compiled::CompiledEffect compiles the section; its fields are claimed under TrailConfig")),
@@ -271,8 +271,8 @@ const COLLISION_CLAIMS: &[Entry] = &[
     ("dampen", Claim::Consumed("simulate::collision::apply_collision_response removes that share of the speed at a contact")),
     ("layers", Claim::Consumed("the swept raycast in simulate::core masks colliders with it")),
     ("lifetime_loss", Claim::Consumed("simulate::collision::apply_collision_response ages the particle by that share of its lifetime per contact")),
-    ("mode", Claim::Partial("mode World runs the swept query in simulate::core and routes the emitter to the CPU backend; Depth has no reader until the GPU depth-collision kernel lands")),
-    ("response", Claim::Consumed("simulate::core applies the contact response only when set, and render_gpu::routing reads it to hand the emitter to the CPU backend")),
+    ("mode", Claim::Consumed("World runs the swept physics query in simulate::core (CPU); Depth runs the particle_collision kernel against the scene depth in render_gpu::collision (3D GPU); validate::capability rejects either on a backend without it")),
+    ("response", Claim::Consumed("simulate::core and the particle_collision kernel apply the contact response only when set")),
 ];
 
 const CULLING_CLAIMS: &[Entry] = &[(
@@ -285,10 +285,7 @@ const CULLING_CLAIMS: &[Entry] = &[(
 /// The authored surface that is not fully consumed today, as
 /// `(subject, field, category)`. Pinned so that closing one of these — or
 /// letting a new one in — has to be written down here.
-const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[
-    ("CollisionConfig", "mode", "partial"),
-    ("LodConfig", "far", "partial"),
-];
+const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[("LodConfig", "far", "partial")];
 
 /// An effect with every optional section filled in, so serializing it
 /// writes every key an author can set.

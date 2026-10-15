@@ -20,7 +20,7 @@ mod effect;
 mod emitter;
 mod events;
 mod geometry;
-#[cfg(feature = "particles3d")]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 mod gpu;
 mod instance;
 mod kill;
@@ -31,7 +31,7 @@ mod parameters;
 mod plugin;
 mod random;
 mod render;
-#[cfg(feature = "particles3d")]
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
 mod render_gpu;
 #[cfg(feature = "shader-authoring")]
 mod shader_registry;
@@ -100,7 +100,7 @@ pub mod unstable {
 
     /// Run the GPU particle executor once, as `PreRender` does: replay every
     /// GPU emitter's recorded frame plan on the world's device.
-    #[cfg(feature = "particles3d")]
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     pub fn run_gpu_particles(world: &mut acacia_ecs::world::World) {
         crate::render_gpu::prepare_gpu_particles_system(world);
     }
@@ -114,6 +114,15 @@ pub mod unstable {
         entity: Entity,
     ) -> Option<Vec<crate::Particle3D>> {
         crate::render_gpu::read_gpu_particles(world, entity)
+    }
+
+    /// [`read_gpu_particles`] for a GPU 2D emitter.
+    #[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
+    pub fn read_gpu_particles_2d(
+        world: &acacia_ecs::world::World,
+        entity: Entity,
+    ) -> Option<Vec<crate::Particle2D>> {
+        crate::render_gpu::read_gpu_particles_2d(world, entity)
     }
 
     use crate::{ParticleCollisionEvent, ParticleDeathEvent};

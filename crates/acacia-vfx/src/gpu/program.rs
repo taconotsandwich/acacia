@@ -59,6 +59,9 @@ const SHAPE_HEMISPHERE: u32 = 2;
 const SHAPE_CONE: u32 = 3;
 const SHAPE_BOX: u32 = 4;
 const SHAPE_MESH_SURFACE: u32 = 5;
+const SHAPE_CIRCLE: u32 = 6;
+const SHAPE_EDGE: u32 = 7;
+const SHAPE_RECTANGLE: u32 = 8;
 
 const EMIT_FROM_VOLUME: u32 = 0;
 const EMIT_FROM_SHELL: u32 = 1;
@@ -71,6 +74,8 @@ pub(crate) const PROGRAM_TRAIL: u32 = 8;
 pub(crate) const PROGRAM_FIRES_BIRTH: u32 = 16;
 pub(crate) const PROGRAM_FIRES_DEATH: u32 = 32;
 pub(crate) const PROGRAM_FIRES_COLLISION: u32 = 64;
+/// The emitter is 2D: its shapes, noise and forces stay in the XY plane.
+pub(crate) const PROGRAM_PLANAR: u32 = 128;
 
 /// Step flag: trail samples are taken on a timer.
 pub(crate) const STEP_TRAIL_TIMED: u32 = 1;
@@ -114,7 +119,7 @@ pub(crate) struct GpuShape {
     /// form, emit_from, placed, mesh triangle count.
     pub head: [u32; 4],
     pub size: [f32; 4],
-    /// arc, randomize, spherize, unused.
+    /// arc, randomize, spherize, 2D placement angle.
     pub options: [f32; 4],
     pub rotation: [f32; 4],
     pub offset: [f32; 4],
@@ -284,6 +289,8 @@ impl std::fmt::Display for ProgramOverflow {
 pub(crate) struct ProgramRole {
     /// A released sub-emitter: world space and no sub-emitters of its own.
     pub child: bool,
+    /// Played by a 2D emitter (`PROGRAM_PLANAR`).
+    pub planar: bool,
 }
 
 struct Encoder {
@@ -405,7 +412,12 @@ fn shape(shape: &CompiledShape) -> GpuShape {
         ShapeForm::Cone { angle, radius } => (SHAPE_CONE, [angle, radius, 0.0, 0.0]),
         ShapeForm::Box { half_extents } => (SHAPE_BOX, half_extents.extend(0.0).to_array()),
         ShapeForm::MeshSurface => (SHAPE_MESH_SURFACE, [0.0; 4]),
-        _ => (SHAPE_POINT, [0.0; 4]),
+        ShapeForm::Circle { radius } => (SHAPE_CIRCLE, [radius, 0.0, 0.0, 0.0]),
+        ShapeForm::Edge { length } => (SHAPE_EDGE, [length, 0.0, 0.0, 0.0]),
+        ShapeForm::Rectangle { half_extents } => {
+            (SHAPE_RECTANGLE, [half_extents.x, half_extents.y, 0.0, 0.0])
+        }
+        ShapeForm::Point => (SHAPE_POINT, [0.0; 4]),
     };
     let emit_from = match shape.emit_from {
         EmitFrom::Volume => EMIT_FROM_VOLUME,
@@ -415,7 +427,12 @@ fn shape(shape: &CompiledShape) -> GpuShape {
     GpuShape {
         head: [form, emit_from, u32::from(shape.placed), 0],
         size,
-        options: [shape.arc, shape.randomize, shape.spherize, 0.0],
+        options: [
+            shape.arc,
+            shape.randomize,
+            shape.spherize,
+            shape.rotation_2d,
+        ],
         rotation: shape.rotation.to_array(),
         offset: shape.offset.extend(0.0).to_array(),
         scale: shape.scale.extend(0.0).to_array(),
@@ -562,6 +579,9 @@ impl GpuProgram {
             if effect.fires.collision {
                 flags |= PROGRAM_FIRES_COLLISION;
             }
+        }
+        if role.planar {
+            flags |= PROGRAM_PLANAR;
         }
         program.flags = [flags, trail_width, 0, 0];
 

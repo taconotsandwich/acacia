@@ -138,7 +138,11 @@ fn a_child_program_is_world_space_and_fires_nothing() {
     effect.lifecycle.simulation_space = SimulationSpace::Local;
     let parent = encode(&effect, ProgramRole::default()).unwrap();
     assert_ne!(parent.flags[0] & PROGRAM_LOCAL, 0);
-    let child = encode(&effect, ProgramRole { child: true }).unwrap();
+    let role = ProgramRole {
+        child: true,
+        planar: false,
+    };
+    let child = encode(&effect, role).unwrap();
     assert_eq!(child.flags[0] & PROGRAM_LOCAL, 0);
     assert_eq!(
         child.flags[0] & (PROGRAM_FIRES_BIRTH | PROGRAM_FIRES_DEATH | PROGRAM_FIRES_COLLISION),
@@ -169,4 +173,22 @@ fn only_ordered_sorts_run_on_the_device() {
     assert_eq!(sort_mode(SortMode::OldestFirst), Some(1));
     assert_eq!(sort_mode(SortMode::YoungestFirst), Some(2));
     assert_eq!(sort_mode(SortMode::None), None);
+}
+
+#[test]
+fn a_2d_program_is_planar_and_encodes_its_planar_shape() {
+    let mut effect = ParticleEffect::default();
+    effect.shape = crate::effect::EmitterShapeDesc::Rectangle {
+        half_extents: glam::Vec2::new(2.0, 0.5),
+    };
+    let role = ProgramRole {
+        child: false,
+        planar: true,
+    };
+    let program = encode(&effect, role).unwrap();
+    assert_ne!(program.flags[0] & PROGRAM_PLANAR, 0);
+    assert_eq!(program.shape.head[0], SHAPE_RECTANGLE);
+    assert_eq!(&program.shape.size[..2], &[2.0, 0.5]);
+    let three_d = encode(&effect, ProgramRole::default()).unwrap();
+    assert_eq!(three_d.flags[0] & PROGRAM_PLANAR, 0);
 }

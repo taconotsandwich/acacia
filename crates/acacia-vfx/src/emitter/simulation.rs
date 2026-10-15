@@ -52,7 +52,7 @@ macro_rules! define_emitter_simulation {
             ) {
                 let dt = self.scaled_dt(dt);
                 inputs.seed = self.active_seed();
-                if self.effective_backend() == ParticleBackend::Gpu {
+                if self.backend == ParticleBackend::Gpu {
                     self.plan_gpu_frame(effect, dt, inputs);
                     return;
                 }

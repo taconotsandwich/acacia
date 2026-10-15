@@ -51,43 +51,6 @@ fn a_node_file_without_max_particles_deserializes_to_the_effect_cap() {
 }
 
 #[test]
-fn routing_to_the_cpu_keeps_the_authored_backend() {
-    let mut emitter = ParticleSystem3D {
-        backend: ParticleBackend::Gpu,
-        ..Default::default()
-    };
-    assert_eq!(emitter.effective_backend(), ParticleBackend::Gpu);
-
-    emitter.route_to_cpu();
-    assert_eq!(
-        emitter.backend,
-        ParticleBackend::Gpu,
-        "authored field untouched"
-    );
-    assert_eq!(emitter.effective_backend(), ParticleBackend::Cpu);
-
-    // The CPU simulate path now runs it, and nothing is planned for the
-    // device.
-    emitter.emit(3);
-    emitter.simulate_step(&effect_with_cap(16), 0.016, Vec3::ZERO, Quat::IDENTITY);
-    assert_eq!(emitter.particle_count(), 3);
-    assert!(emitter.take_gpu_plan().is_empty());
-}
-
-#[test]
-fn a_routed_emitter_serializes_its_authored_backend() {
-    let mut emitter = ParticleSystem3D {
-        backend: ParticleBackend::Gpu,
-        ..Default::default()
-    };
-    emitter.route_to_cpu();
-    let json = serde_json::to_string(&emitter).expect("serialize");
-    let parsed: ParticleSystem3D = serde_json::from_str(&json).expect("deserialize");
-    assert_eq!(parsed.backend, ParticleBackend::Gpu);
-    assert_eq!(parsed.effective_backend(), ParticleBackend::Gpu);
-}
-
-#[test]
 fn every_clear_moves_the_clear_generation_on() {
     let mut emitter = ParticleSystem3D::default();
     let start = emitter.clear_generation();

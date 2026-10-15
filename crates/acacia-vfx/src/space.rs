@@ -43,6 +43,10 @@ pub(crate) trait SimVec:
     /// for a zero or non-finite `dir`).
     fn rotation_from_dir(dir: Self) -> Self::Rotation;
 
+    /// `rotation` as a quaternion: itself in 3D, a turn about `+Z` in 2D
+    /// (the GPU kernels rotate both dimensions this way).
+    fn rotation_quat(rotation: Self::Rotation) -> Quat;
+
     /// Sample a `(position, direction)` pair from `shape` in the emitter's
     /// frame, with the shape options applied.
     fn sample_shape(
@@ -64,6 +68,11 @@ impl SimVec for Vec3 {
     #[inline]
     fn unrotate(rotation: Quat, v: Vec3) -> Vec3 {
         rotation.inverse() * v
+    }
+
+    #[inline]
+    fn rotation_quat(rotation: Quat) -> Quat {
+        rotation
     }
 
     fn rotation_from_dir(dir: Vec3) -> Quat {
@@ -95,6 +104,11 @@ impl SimVec for Vec2 {
     #[inline]
     fn unrotate(angle: f32, v: Vec2) -> Vec2 {
         Vec2::from_angle(-angle).rotate(v)
+    }
+
+    #[inline]
+    fn rotation_quat(angle: f32) -> Quat {
+        Quat::from_rotation_z(angle)
     }
 
     fn rotation_from_dir(dir: Vec2) -> f32 {

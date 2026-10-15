@@ -6,8 +6,9 @@
 //   var<uniform> program: GpuProgram;                     the spawning effect
 //   var<storage, read> mesh_triangles: array<MeshTriangle>;   its surface mesh
 //
-// Mirrors `CompiledShape::sample_3d` (`compiled/shape.rs`) and
-// `SurfaceSamples::sample_hashed` (`shape.rs`).
+// Mirrors `CompiledShape::sample_3d` and `CompiledShape::sample_2d`
+// (`compiled/shape.rs`) and `SurfaceSamples::sample_hashed` (`shape.rs`).
+// A 2D program (`PROGRAM_PLANAR`) samples in the XY plane with `z = 0`.
 
 // One packed mesh-surface triangle (`MeshTriangleGpu` in `shape.rs`).
 struct MeshTriangle {
@@ -40,6 +41,15 @@ fn pick_weighted3(weights: vec3<f32>, u: f32) -> u32 {
         target_value = target_value - weights[i];
     }
     return 2u;
+}
+
+// `compiled::pick_weighted` over two weights.
+fn pick_weighted2(weights: vec2<f32>, u: f32) -> u32 {
+    let total = weights.x + weights.y;
+    if (total <= 0.0 || !is_finite_f32(total)) {
+        return 0u;
+    }
+    return select(1u, 0u, u * total < weights.x);
 }
 
 // The six box face normals in `BOX_FACES` order.
@@ -129,8 +139,113 @@ fn sample_mesh_surface(seed: u32) -> ShapeSample {
     return ShapeSample(position, normal);
 }
 
-// `CompiledShape::sample_3d`.
+// `compiled::sample_rectangle`.
+fn sample_rectangle(half: vec2<f32>, volume: bool, seed: u32) -> ShapeSample {
+    var position = vec2<f32>(
+        rand_range(seed, 0xC1u, -half.x, half.x),
+        rand_range(seed, 0xC2u, -half.y, half.y),
+    );
+    if (volume) {
+        return ShapeSample(vec3<f32>(position, 0.0), box_face(rand_bits(seed, 0xC3u) % 4u));
+    }
+    // A side, picked in proportion to its length: the vertical sides (pinned
+    // in x) are `2 * half.y` long, the horizontal ones `2 * half.x`.
+    let axis = pick_weighted2(vec2<f32>(half.y, half.x), rand_channel(seed, CHANNEL_EMIT_FROM));
+    let positive = (rand_bits(seed, CHANNEL_EMIT_FROM + 1u) & 1u) == 0u;
+    let sign = select(-1.0, 1.0, positive);
+    position[axis] = half[axis] * sign;
+    return ShapeSample(vec3<f32>(position, 0.0), box_face(axis * 2u + select(1u, 0u, positive)));
+}
+
+// `v` normalized, or `fallback` when it is (near) zero; `Vec2::normalize_or`.
+fn normalize2_or(v: vec2<f32>, fallback: vec2<f32>) -> vec2<f32> {
+    let length_squared = dot(v, v);
+    if (length_squared > 0.0 && is_finite_f32(length_squared)) {
+        let n = v * inverseSqrt(length_squared);
+        if (is_finite_f32(n.x) && is_finite_f32(n.y)) {
+            return n;
+        }
+    }
+    return fallback;
+}
+
+// `v` rotated counterclockwise by `angle`; `Vec2::from_angle(angle).rotate(v)`.
+fn rotate2(angle: f32, v: vec2<f32>) -> vec2<f32> {
+    let c = cos(angle);
+    let s = sin(angle);
+    return vec2<f32>(c * v.x - s * v.y, s * v.x + c * v.y);
+}
+
+// `CompiledShape::sample_2d`. Shapes with no 2D form spawn like `Point`.
+fn sample_shape_2d(seed: u32) -> ShapeSample {
+    let shape = program.shape;
+    let volume = shape.head.y == EMIT_FROM_VOLUME;
+    var position = vec2<f32>(0.0);
+    var direction: vec2<f32>;
+    switch (shape.head.x) {
+        case SHAPE_CIRCLE: {
+            let angle = rand_channel(seed, 0xA1u) * shape.options.x;
+            var r = shape.size.x;
+            if (volume) {
+                r = shape.size.x * sqrt(rand_channel(seed, 0xA2u));
+            }
+            let rim = vec2<f32>(cos(angle), sin(angle));
+            position = rim * r;
+            direction = normalize2_or(position, rim);
+        }
+        case SHAPE_EDGE: {
+            let half = shape.size.x * 0.5;
+            position = vec2<f32>(rand_range(seed, 0xB1u, -half, half), 0.0);
+            direction = vec2<f32>(0.0, 1.0);
+        }
+        case SHAPE_RECTANGLE: {
+            let sample = sample_rectangle(shape.size.xy, volume, seed);
+            position = sample.position.xy;
+            direction = sample.direction.xy;
+        }
+        default: {
+            direction = rand_unit_circle(seed, 0x41u);
+        }
+    }
+    if (shape.head.z != 0u) {
+        let angle = shape.options.w;
+        position = rotate2(angle, position * shape.scale.xy) + shape.offset.xy;
+        direction = normalize2_or(rotate2(angle, direction), direction);
+        let spherize = shape.options.z;
+        if (spherize > 0.0) {
+            let out = normalize2_or(position, vec2<f32>(0.0));
+            if (!(out.x == 0.0 && out.y == 0.0)) {
+                direction = normalize2_or(direction + (out - direction) * spherize, out);
+            }
+        }
+        let randomize = shape.options.y;
+        if (randomize > 0.0) {
+            let other = rand_unit_circle(seed, CHANNEL_RANDOMIZE_DIRECTION);
+            direction = normalize2_or(direction + (other - direction) * randomize, other);
+        }
+    }
+    return ShapeSample(vec3<f32>(position, 0.0), vec3<f32>(direction, 0.0));
+}
+
+// The orientation a sub-emitter release takes from its trigger's direction:
+// `SimVec::rotation_from_dir` of the emitter's dimension, as a quaternion.
+fn release_basis(direction: vec3<f32>) -> vec4<f32> {
+    if ((program.flags.x & PROGRAM_PLANAR) == 0u) {
+        return rotation_from_dir(direction);
+    }
+    let d = direction.xy;
+    let length_squared = dot(d, d);
+    if (!is_finite_f32(length_squared) || length_squared <= 1.0e-12) {
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    return quat_from_rotation_z(atan2(d.y, d.x) - PI * 0.5);
+}
+
+// `CompiledShape::sample_3d`, or `sample_2d` for a 2D program.
 fn sample_shape(seed: u32) -> ShapeSample {
+    if ((program.flags.x & PROGRAM_PLANAR) != 0u) {
+        return sample_shape_2d(seed);
+    }
     let shape = program.shape;
     let volume = shape.head.y == EMIT_FROM_VOLUME;
     let arc = shape.options.x;

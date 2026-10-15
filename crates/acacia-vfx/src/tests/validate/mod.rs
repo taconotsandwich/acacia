@@ -162,3 +162,71 @@ fn diagnostics_display_their_severity_and_path() {
         "{text}"
     );
 }
+
+const TARGETS: [ValidationTarget; 4] = [
+    ValidationTarget::new(ParticleBackend::Cpu, ParticleDimension::D2),
+    ValidationTarget::new(ParticleBackend::Cpu, ParticleDimension::D3),
+    ValidationTarget::new(ParticleBackend::Gpu, ParticleDimension::D2),
+    ValidationTarget::new(ParticleBackend::Gpu, ParticleDimension::D3),
+];
+
+fn messages(report: &EffectReport) -> Vec<String> {
+    report
+        .errors()
+        .map(|diagnostic| format!("{}: {}", diagnostic.path, diagnostic.message))
+        .collect()
+}
+
+#[test]
+fn every_backend_runs_the_shared_core_in_both_dimensions() {
+    let mut effect = ParticleEffect::default();
+    effect.shape = crate::effect::EmitterShapeDesc::Circle { radius: 1.0 };
+    effect.modifiers = vec![ModifierDesc::Noise(NoiseModifier::default())];
+    for target in TARGETS {
+        let report = validate_effect_for(&effect, target);
+        assert!(report.is_clean(), "{target:?}: {:?}", report.diagnostics());
+    }
+}
+
+#[test]
+fn depth_collision_runs_on_3d_gpu_emitters_only() {
+    let mut effect = ParticleEffect::default();
+    effect.collision.mode = crate::events::CollisionMode::Depth;
+    let [cpu_2d, cpu_3d, gpu_2d, gpu_3d] = TARGETS.map(|target| {
+        let report = validate_effect_for(&effect, target);
+        messages(&report)
+    });
+    assert!(gpu_3d.is_empty(), "{gpu_3d:?}");
+    assert_eq!(
+        gpu_2d,
+        ["collision.mode: depth-buffer collision runs on 3D emitters only"]
+    );
+    for errors in [cpu_2d, cpu_3d] {
+        assert_eq!(
+            errors,
+            ["collision.mode: depth-buffer collision runs on the GPU backend only"]
+        );
+    }
+}
+
+#[test]
+fn script_events_and_world_collision_run_on_the_cpu_in_both_dimensions() {
+    let mut effect = ParticleEffect::default();
+    effect.collision.mode = crate::events::CollisionMode::World;
+    effect.events.death = true;
+    for target in TARGETS {
+        let errors = messages(&validate_effect_for(&effect, target));
+        if target.backend == ParticleBackend::Cpu {
+            assert!(errors.is_empty(), "{target:?}: {errors:?}");
+        } else {
+            assert_eq!(
+                errors,
+                [
+                    "collision.mode: world collision (physics queries whose hits name the collider) runs on the CPU backend only",
+                    "events.death: death events for game code runs on the CPU backend only",
+                ],
+                "{target:?}"
+            );
+        }
+    }
+}

@@ -121,6 +121,9 @@ const SHAPE_HEMISPHERE: u32 = 2u;
 const SHAPE_CONE: u32 = 3u;
 const SHAPE_BOX: u32 = 4u;
 const SHAPE_MESH_SURFACE: u32 = 5u;
+const SHAPE_CIRCLE: u32 = 6u;
+const SHAPE_EDGE: u32 = 7u;
+const SHAPE_RECTANGLE: u32 = 8u;
 
 const EMIT_FROM_VOLUME: u32 = 0u;
 const EMIT_FROM_SHELL: u32 = 1u;
@@ -139,6 +142,8 @@ const PROGRAM_TRAIL: u32 = 8u;
 const PROGRAM_FIRES_BIRTH: u32 = 16u;
 const PROGRAM_FIRES_DEATH: u32 = 32u;
 const PROGRAM_FIRES_COLLISION: u32 = 64u;
+// The emitter is 2D: shapes, noise and forces stay in the XY plane.
+const PROGRAM_PLANAR: u32 = 128u;
 
 // The compiled effect plus this instance's parameters. Must match
 // `GpuProgram` in `gpu/program.rs` byte for byte.
@@ -279,6 +284,12 @@ fn rand_unit_sphere(seed: u32, channel_z: u32, channel_azimuth: u32) -> vec3<f32
     let angle = rand_channel(seed, channel_azimuth) * TAU;
     let r = sqrt(max(1.0 - z * z, 0.0));
     return vec3<f32>(r * cos(angle), r * sin(angle), z);
+}
+
+// `ParticleRandom::unit_circle`.
+fn rand_unit_circle(seed: u32, channel: u32) -> vec2<f32> {
+    let angle = rand_channel(seed, channel) * TAU;
+    return vec2<f32>(cos(angle), sin(angle));
 }
 
 // --- Small helpers ---
@@ -488,4 +499,59 @@ fn curl_noise3(p: vec3<f32>, octaves: u32) -> vec3<f32> {
     let dp2_dy = (p2_y1 - p2_y0) * inv;
 
     return vec3<f32>(dp2_dy - dp1_dz, dp0_dz - dp2_dx, dp1_dx - dp0_dy);
+}
+
+// --- 2D noise (`ParticleVec::curl_noise` for Vec2) ---
+
+fn lattice_value2(ix: i32, iy: i32) -> f32 {
+    let h = hash_u32((u32(ix) * 0x8da6b343u) ^ (u32(iy) * 0xd8163841u));
+    return rand_unit(h) * 2.0 - 1.0;
+}
+
+// A single octave of 2D value noise in roughly [-1, 1].
+fn value_noise2(p: vec2<f32>) -> f32 {
+    let pf = floor(p);
+    let i = vec2<i32>(pf);
+    let f = p - pf;
+    let ux = fade(f.x);
+    let uy = fade(f.y);
+    let c00 = lattice_value2(i.x, i.y);
+    let c10 = lattice_value2(i.x + 1, i.y);
+    let c01 = lattice_value2(i.x, i.y + 1);
+    let c11 = lattice_value2(i.x + 1, i.y + 1);
+    let x0 = lerp_f32(c00, c10, ux);
+    let x1 = lerp_f32(c01, c11, ux);
+    return lerp_f32(x0, x1, uy);
+}
+
+fn fbm2(p: vec2<f32>, octaves: u32) -> f32 {
+    let oct = clamp(octaves, 1u, 8u);
+    var freq = 1.0;
+    var amp = 1.0;
+    var sum = 0.0;
+    var total = 0.0;
+    for (var i = 0u; i < oct; i = i + 1u) {
+        sum = sum + value_noise2(p * freq) * amp;
+        total = total + amp;
+        freq = freq * 2.0;
+        amp = amp * 0.5;
+    }
+    return sum / total;
+}
+
+// The curl of a scalar value-noise potential: (dpsi/dy, -dpsi/dx).
+fn curl_noise2(p: vec2<f32>, octaves: u32) -> vec2<f32> {
+    let eps = 1.0e-3;
+    let psi_x1 = fbm2(p + vec2<f32>(eps, 0.0), octaves);
+    let psi_x0 = fbm2(p - vec2<f32>(eps, 0.0), octaves);
+    let psi_y1 = fbm2(p + vec2<f32>(0.0, eps), octaves);
+    let psi_y0 = fbm2(p - vec2<f32>(0.0, eps), octaves);
+    let inv = 1.0 / (2.0 * eps);
+    return vec2<f32>((psi_y1 - psi_y0) * inv, -(psi_x1 - psi_x0) * inv);
+}
+
+// A rotation by `angle` about +Z, as a quaternion (`Quat::from_rotation_z`).
+fn quat_from_rotation_z(angle: f32) -> vec4<f32> {
+    let half = angle * 0.5;
+    return vec4<f32>(0.0, 0.0, sin(half), cos(half));
 }

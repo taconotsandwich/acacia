@@ -1,0 +1,202 @@
+//! CPU/GPU particle parity for 2D emitters on a real device.
+//!
+//! The 2D counterpart of [`super::vfx_particles`]: the planar shapes, the
+//! in-plane curl noise and a node turned about `+Z` must release and move
+//! the same particles on both backends.
+
+use std::sync::Arc;
+
+use acacia_app::App;
+use acacia_binary::binary_value::encode as encode_binary_value;
+use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_ecs::GlobalTransform2D;
+use acacia_loader::{AssetServer, HandleState};
+use acacia_shader::{ShaderLibrary, ShaderVariantCache};
+use acacia_vfx::{
+    ColorModifier, DragModifier, EmitterShapeDesc, Gradient, GravityModifier, ModifierDesc,
+    NoiseModifier, Particle2D, ParticleBackend, ParticleColor, ParticleEffect, ParticleSystem2D,
+    ParticleValue, SimulationSpace, VfxPlugin,
+};
+use glam::{Vec2, Vec3, Vec4};
+
+use super::vfx_particles::{close, library, step, FRAMES, SEED};
+
+/// A looping 2D spray from `shape`: rate emission, random initial values,
+/// gravity, drag, in-plane noise and color over lifetime.
+fn spray(shape: EmitterShapeDesc, space: SimulationSpace) -> ParticleEffect {
+    let mut effect = ParticleEffect::default();
+    effect.lifecycle.max_particles = 256;
+    effect.lifecycle.looping = true;
+    effect.lifecycle.simulation_space = space;
+    effect.emission.rate_over_time = ParticleValue::constant(45.0);
+    effect.shape = shape;
+    effect.shape_options.rotation = Vec3::new(0.0, 0.0, 0.4);
+    effect.initial.lifetime = ParticleValue::range(0.4, 1.2);
+    effect.initial.speed = ParticleValue::range(1.0, 3.0);
+    effect.initial.size = ParticleValue::range(0.1, 0.3);
+    effect.initial.rotation = ParticleValue::range(0.0, 6.0);
+    effect.initial.angular_velocity = ParticleValue::range(-1.0, 1.0);
+    effect.initial.color = ParticleColor::constant(Vec4::new(0.2, 0.6, 1.0, 1.0));
+    let mut noise = NoiseModifier::default();
+    noise.amplitude = ParticleValue::constant(2.0);
+    noise.frequency = 0.8;
+    noise.octaves = 2;
+    noise.scroll_speed = 0.5;
+    effect.modifiers = vec![
+        ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -4.0, 0.0))),
+        ModifierDesc::LinearDrag(DragModifier::new(0.3)),
+        ModifierDesc::Noise(noise),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
+            Gradient::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(0.0, 0.0, 1.0, 0.0))]),
+        ))),
+    ];
+    effect
+}
+
+/// One world playing `effect` on `backend`, the 2D emitter at `transform`.
+fn fixture(
+    gpu: &acacia_gpu::GpuDevice,
+    shaders: &Arc<ShaderLibrary>,
+    effect: &ParticleEffect,
+    backend: ParticleBackend,
+    transform: GlobalTransform2D,
+) -> (App, Entity) {
+    let mut app = App::new();
+    app.add_resource(gpu.clone());
+    app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
+    app.world.insert_resource(acacia_app::Time::new());
+    app.add_plugin(VfxPlugin);
+    app.world
+        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    let id = AssetId::new();
+    let value = acacia_binary::to_value(effect).expect("the effect serializes");
+    let server = app.world.resource_mut::<AssetServer>();
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value));
+    assert_eq!(
+        handle.state(),
+        HandleState::Loaded,
+        "the effect loads synchronously"
+    );
+    let mut emitter = ParticleSystem2D::from_ref(AssetRef::new(id));
+    emitter.backend = backend;
+    emitter.seed = SEED;
+    let entity = app.world.spawn();
+    app.world.add_component(entity, emitter);
+    app.world.add_component(entity, transform);
+    (app, entity)
+}
+
+fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle2D> {
+    let mut out = Vec::new();
+    app.world
+        .get_component::<ParticleSystem2D>(entity)
+        .expect("the CPU emitter exists")
+        .read_particles(&mut out)
+        .expect("CPU particles are readable");
+    out
+}
+
+fn sorted(mut particles: Vec<Particle2D>) -> Vec<Particle2D> {
+    particles.sort_by(|a, b| {
+        a.lifetime
+            .total_cmp(&b.lifetime)
+            .then(a.age.total_cmp(&b.age))
+    });
+    particles
+}
+
+fn assert_same(frame: usize, cpu: &Particle2D, gpu: &Particle2D) {
+    let pairs = [
+        ("lifetime", cpu.lifetime, gpu.lifetime),
+        ("age", cpu.age, gpu.age),
+        ("position.x", cpu.position.x, gpu.position.x),
+        ("position.y", cpu.position.y, gpu.position.y),
+        ("velocity.x", cpu.velocity.x, gpu.velocity.x),
+        ("velocity.y", cpu.velocity.y, gpu.velocity.y),
+        ("size", cpu.size, gpu.size),
+        ("rotation", cpu.rotation, gpu.rotation),
+        (
+            "angular_velocity",
+            cpu.angular_velocity,
+            gpu.angular_velocity,
+        ),
+        ("color.r", cpu.color.x, gpu.color.x),
+        ("color.g", cpu.color.y, gpu.color.y),
+        ("color.b", cpu.color.z, gpu.color.z),
+        ("color.a", cpu.color.w, gpu.color.w),
+    ];
+    for (name, expected, actual) in pairs {
+        assert!(
+            close(expected, actual),
+            "frame {frame}: {name} differs: CPU {expected}, GPU {actual}\nCPU {cpu:?}\nGPU {gpu:?}"
+        );
+    }
+}
+
+fn assert_parity(effect: &ParticleEffect, transform: GlobalTransform2D) {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = library(&gpu);
+    let (mut cpu_app, cpu) = fixture(&gpu, &shaders, effect, ParticleBackend::Cpu, transform);
+    let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, effect, ParticleBackend::Gpu, transform);
+    let mut peak = 0;
+    for frame in 0..FRAMES {
+        step(&mut cpu_app);
+        step(&mut gpu_app);
+        let expected = sorted(cpu_particles(&cpu_app, cpu));
+        let actual = sorted(
+            acacia_vfx::unstable::read_gpu_particles_2d(&gpu_app.world, on_gpu)
+                .unwrap_or_else(|| panic!("frame {frame}: the GPU emitter holds a device slot")),
+        );
+        assert_eq!(
+            expected.len(),
+            actual.len(),
+            "frame {frame}: the backends hold different live sets"
+        );
+        for (cpu, gpu) in expected.iter().zip(&actual) {
+            assert_same(frame, cpu, gpu);
+        }
+        peak = peak.max(expected.len());
+    }
+    assert!(peak > 20, "the fixture spawned particles ({peak} at most)");
+}
+
+#[test]
+fn gpu_2d_particles_match_the_cpu_backend_from_a_circle() {
+    let effect = spray(
+        EmitterShapeDesc::Circle { radius: 0.5 },
+        SimulationSpace::World,
+    );
+    assert_parity(&effect, GlobalTransform2D::identity());
+}
+
+#[test]
+fn gpu_2d_particles_match_the_cpu_backend_from_a_rectangle_in_a_turned_frame() {
+    let effect = spray(
+        EmitterShapeDesc::Rectangle {
+            half_extents: Vec2::new(1.0, 0.25),
+        },
+        SimulationSpace::Local,
+    );
+    let transform = GlobalTransform2D {
+        position: Vec2::new(3.0, -1.0),
+        rotation: 0.7,
+        scale: Vec2::ONE,
+    };
+    assert_parity(&effect, transform);
+}
+
+#[test]
+fn gpu_2d_particles_match_the_cpu_backend_from_an_edge() {
+    let effect = spray(
+        EmitterShapeDesc::Edge { length: 2.0 },
+        SimulationSpace::World,
+    );
+    let transform = GlobalTransform2D {
+        position: Vec2::new(-2.0, 1.0),
+        rotation: -0.5,
+        scale: Vec2::ONE,
+    };
+    assert_parity(&effect, transform);
+}

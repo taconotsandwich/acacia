@@ -91,14 +91,22 @@ fn a_child_step_names_its_trigger_event() {
 
 #[test]
 fn readback_counts_split_into_emitter_samples() {
+    let first = GpuEmitterId {
+        entity: Entity::new(1, 0),
+        dimension: ParticleDimension::D3,
+    };
+    let second = GpuEmitterId {
+        entity: Entity::new(1, 0),
+        dimension: ParticleDimension::D2,
+    };
     let entries = [
         ReadbackEntry {
-            entity: Entity::new(1, 0),
+            id: first,
             frame: 8,
             children: 2,
         },
         ReadbackEntry {
-            entity: Entity::new(2, 0),
+            id: second,
             frame: 4,
             children: 0,
         },
@@ -108,7 +116,7 @@ fn readback_counts_split_into_emitter_samples() {
         samples_read,
         vec![
             (
-                Entity::new(1, 0),
+                first,
                 AliveSample {
                     frame: 8,
                     alive: 10,
@@ -116,7 +124,7 @@ fn readback_counts_split_into_emitter_samples() {
                 }
             ),
             (
-                Entity::new(2, 0),
+                second,
                 AliveSample {
                     frame: 4,
                     alive: 7,

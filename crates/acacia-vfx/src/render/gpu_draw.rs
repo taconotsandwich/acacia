@@ -51,6 +51,7 @@ pub(crate) fn gpu_emitter_bind_group_layout(
 /// Built the first frame a GPU emitter draws.
 pub(crate) struct GpuDrawPipelines {
     billboard: Vec<acacia_gpu::api::RenderPipeline>,
+    #[cfg(feature = "particles3d")]
     mesh: Vec<acacia_gpu::api::RenderPipeline>,
     trail: Vec<acacia_gpu::api::RenderPipeline>,
 }
@@ -84,6 +85,7 @@ impl GpuDrawPipelines {
             ..*inputs
         };
         let quad = [quad_vertex_buffer_layout()];
+        #[cfg(feature = "particles3d")]
         let mesh = [geometry_vertex_buffer_layout()];
         let build = |label, vertex_entry, buffers| {
             let stage = ParticleStage {
@@ -98,6 +100,7 @@ impl GpuDrawPipelines {
         };
         Ok(Self {
             billboard: build("acacia.particles.gpu.billboard", "vs_billboard", &quad)?,
+            #[cfg(feature = "particles3d")]
             mesh: build("acacia.particles.gpu.mesh", "vs_mesh", &mesh)?,
             trail: build("acacia.particles.gpu.trail", "vs_trail", &[])?,
         })
@@ -107,6 +110,7 @@ impl GpuDrawPipelines {
     fn get(&self, shape: GpuDrawShape, blend: BlendMode) -> &acacia_gpu::api::RenderPipeline {
         let pipelines = match shape {
             GpuDrawShape::Billboard => &self.billboard,
+            #[cfg(feature = "particles3d")]
             GpuDrawShape::Mesh(_) => &self.mesh,
             GpuDrawShape::Trail => &self.trail,
         };
@@ -144,16 +148,41 @@ struct GpuStaged {
     rank: DrawRank,
 }
 
-/// Stage the GPU pools [`GpuDrawList`] published this frame for the shared
-/// draw order.
-fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, camera: Vec3) {
+impl VfxEmitterView {
+    /// The emitter dimension this view draws.
+    fn dimension(self) -> ParticleDimension {
+        match self {
+            #[cfg(feature = "particles3d")]
+            Self::ThreeD => ParticleDimension::D3,
+            #[cfg(feature = "particles2d")]
+            Self::TwoD => ParticleDimension::D2,
+        }
+    }
+}
+
+/// How one dimension's GPU pools join the draw order: the keys they draw
+/// under and the camera they sort against.
+struct GpuStageView {
+    dimension: ParticleDimension,
+    key: fn(Entity) -> EmitterKey,
+    sub_key: fn(Entity, u32) -> EmitterKey,
+    camera: Vec3,
+}
+
+/// Stage the GPU pools of `view`'s dimension that [`GpuDrawList`] published
+/// this frame for the shared draw order.
+fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &GpuStageView) {
     let Some(list) = world.get_resource::<GpuDrawList>() else {
         return;
     };
+    let camera = view.camera;
     for item in &list.items {
+        if item.id.dimension != view.dimension {
+            continue;
+        }
         let key = match item.sub {
-            None => EmitterKey::three_d(item.entity),
-            Some(index) => EmitterKey::three_d_sub(item.entity, index),
+            None => (view.key)(item.id.entity),
+            Some(index) => (view.sub_key)(item.id.entity, index),
         };
         let render = &item.effect.render;
         scratch.gpu.push(GpuStaged {
@@ -231,7 +260,11 @@ fn draw_gpu_pool(
     let GpuPipelinesState::Built(pipelines) = &resources.gpu_pipelines else {
         return;
     };
-    let Some(binding) = state.draw_binding(key.entity, key.sub) else {
+    let id = GpuEmitterId {
+        entity: key.entity,
+        dimension: key.view.dimension(),
+    };
+    let Some(binding) = state.draw_binding(id, key.sub) else {
         return;
     };
     pass.set_pipeline(pipelines.get(entry.shape, entry.blend));
@@ -251,6 +284,7 @@ fn draw_gpu_pool(
             state.trail_index_buffer().slice(..),
             acacia_gpu::api::IndexFormat::Uint16,
         ),
+        #[cfg(feature = "particles3d")]
         GpuDrawShape::Mesh(mesh) => {
             let Some(geometry) = state.mesh_geometry(mesh) else {
                 return;

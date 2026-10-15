@@ -75,7 +75,7 @@ fn cs_release(@builtin(global_invocation_id) gid: vec3<u32>) {
     );
 
     let seed = particle_seed(step.misc.x, hash_u32(parent_seed) + child);
-    let basis = rotation_from_dir(direction);
+    let basis = release_basis(direction);
     let shape = sample_shape(seed);
     let speed = finite_or_zero(value_scalar(program.initial.y, 0.0, seed, CHANNEL_SPEED));
     var inherit = 0.0;
