@@ -15,6 +15,10 @@ default:
     @just --list
     @printf '\nRecipe details: just --show <task>\n'
 
+# Manage the optional host-side local CI executor and its retained runs.
+ci *args:
+    @uv run --offline --no-project python {{ quote(justfile_directory() / "containers/ci/ci") }} "$@"
+
 # Run fast checks; optionally select tiers (mac and linux add general) or a check.
 check *args:
     #!/bin/sh

@@ -7,7 +7,7 @@ import shlex
 import sys
 
 from .common import Error, config_at, read_json
-from . import executor, results, lifecycle, staging, scheduler
+from . import executor, results, lifecycle, staging, acceptance, benchmark, scheduler
 from . import infrastructure
 
 
@@ -59,6 +59,10 @@ def parser():
     resume.add_argument("stage")
     cancel = commands.add_parser("stage-cancel", help="retain evidence and remove interrupted staging resources")
     cancel.add_argument("stage")
+    verify = commands.add_parser("verify", help="exercise real worker isolation, failures and cleanup")
+    verify.add_argument("--recreate", action="store_true", help="also recreate idle cluster nodes to check storage survival")
+    bench = commands.add_parser("benchmark", help="compare both executors using one captured source and workload")
+    bench.add_argument("run")
     commands.add_parser("drain", help="reconcile the queue until all submitted runs finish")
     return cli
 
@@ -76,6 +80,13 @@ def main():
             if args.action == "drain":
                 scheduler.drain(config)
                 value = {"queue": "reconciled"}
+            elif args.action == "verify":
+                image = read_json(Path(config["state"]) / "worker-image.json")["reference"]
+                value = acceptance.verify(config, image, args.recreate)
+            elif args.action == "benchmark":
+                value = benchmark.compare(config, args.run)
+                print(json.dumps(value, indent=2))
+                return 0 if value["complete"] else 1
             elif args.action in ("stage", "stage-resume", "stage-cancel"):
                 if args.action == "stage":
                     image = read_json(Path(config["state"]) / "worker-image.json")["reference"]
@@ -85,7 +96,7 @@ def main():
                 else:
                     value = staging.resume(config, args.stage)
                 print(json.dumps(value, indent=2))
-                return 0 if value["outcome"] == "passed" else 1
+                return 0 if value["outcome"] == "passed" or args.action == "stage-cancel" else 1
             elif args.action == "resume":
                 executor.launch(config, args.run)
                 scheduler.ensure(config)

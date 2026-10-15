@@ -44,3 +44,22 @@ def create(root, runs, image, *, backend="kubernetes", mode="commit", revision="
     except BaseException:
         shutil.rmtree(directory)
         raise
+
+
+def repeat(config, previous, *, backend=None, cache_prefix=None, iterations=None):
+    from .common import read_json, run_at
+    original = run_at(config, previous)
+    spec = read_json(original / "input/spec.json")
+    spec["id"], spec["parent_run"] = identity(), previous
+    if backend is not None:
+        spec["backend"] = backend
+    if cache_prefix is not None:
+        spec["cache_prefix"] = cache_prefix
+    if iterations is not None:
+        spec["iterations"] = iterations
+    directory = original.parent / spec["id"]
+    directory.mkdir()
+    shutil.copytree(original / "input", directory / "input")
+    (directory / "results").mkdir()
+    atomic_json(directory / "input/spec.json", spec)
+    return spec
