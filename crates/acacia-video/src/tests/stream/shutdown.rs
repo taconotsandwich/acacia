@@ -213,10 +213,9 @@ fn wait_until_dropped(dropped: &AtomicBool) {
     }
 }
 
-/// An interruptible worker blocked inside decode is interrupted and joined,
-/// so its decoder has already gone away when stream teardown returns.
+/// Dropping an interruptible worker wakes its blocked decode.
 #[test]
-fn dropping_an_interruptible_stream_joins_its_blocked_worker() {
+fn dropping_an_interruptible_stream_releases_its_blocked_worker() {
     let (mut stream, gate, dropped, _budget) = blocking_stream(true);
     enter_blocked_decode(&mut stream, &gate);
 
@@ -224,9 +223,9 @@ fn dropping_an_interruptible_stream_joins_its_blocked_worker() {
     drop(stream);
     let elapsed = started.elapsed();
 
-    assert!(dropped.load(Ordering::Acquire), "worker was detached");
+    wait_until_dropped(&dropped);
     assert!(
-        elapsed < SHUTDOWN_BUDGET / 2,
+        elapsed < Duration::from_millis(25),
         "interruptible teardown took {elapsed:?}"
     );
 }
@@ -255,13 +254,42 @@ fn shutdown_discards_a_seek_queued_behind_the_interrupted_decode() {
     drop(stream);
     wait_until_dropped(&dropped);
     assert_eq!(calls.load(Ordering::SeqCst), 1, "shutdown started a queued decode");
+    wait_for_budget(&budget);
     assert_eq!(budget.live_decoders(), 0);
 }
 
-/// A worker with no interrupt handle is detached after the shutdown budget,
+#[test]
+fn dropping_a_scene_retires_all_workers_before_waiting_for_any_decoder() {
+    let budget = budget();
+    let mut streams = Vec::new();
+    let mut gates = Vec::new();
+    for _ in 0..4 {
+        let (mut stream, gate, _, _) =
+            blocking_stream_over(clip(), &budget, false, None, None);
+        enter_blocked_decode(&mut stream, &gate);
+        streams.push(stream);
+        gates.push(gate);
+    }
+    let (done_tx, done_rx) = mpsc::channel();
+    let dropper = std::thread::spawn(move || {
+        drop(streams);
+        done_tx.send(()).unwrap();
+    });
+    let returned = done_rx.recv_timeout(Duration::from_millis(100));
+    let retained = budget.live_decoders();
+    for gate in gates {
+        gate.release();
+    }
+    dropper.join().unwrap();
+    wait_for_budget(&budget);
+    assert!(returned.is_ok(), "scene drop waited for individual decoders");
+    assert_eq!(retained, 4, "unfinished decoders lost their leases");
+}
+
+/// A worker with no interrupt handle is retired immediately,
 /// then finishes normally once the decode it was blocked in is released.
 #[test]
-fn dropping_a_deaf_stream_walks_away_after_the_shutdown_budget() {
+fn dropping_a_deaf_stream_does_not_wait_for_its_decoder() {
     let (mut stream, gate, dropped, _budget) = blocking_stream(false);
     enter_blocked_decode(&mut stream, &gate);
 
@@ -273,14 +301,7 @@ fn dropping_a_deaf_stream_walks_away_after_the_shutdown_budget() {
     gate.release();
     wait_until_dropped(&dropped);
 
-    assert!(
-        elapsed >= SHUTDOWN_BUDGET,
-        "deaf worker was abandoned after only {elapsed:?}"
-    );
-    assert!(
-        elapsed <= SHUTDOWN_BUDGET + Duration::from_secs(1),
-        "bounded teardown took {elapsed:?}"
-    );
+    assert!(elapsed < Duration::from_millis(25), "stream drop waited: {elapsed:?}");
     assert!(!dropped_before_release, "deaf worker was joined");
 }
 
@@ -305,9 +326,9 @@ fn a_detached_worker_keeps_its_decode_budget_lease() {
     assert_eq!(budget.live_decoders(), 0, "worker did not return its lease");
 }
 
-/// A joined worker drops its decoder while its lease still counts it.
+/// A worker drops its decoder while its lease still counts it.
 #[test]
-fn a_joined_worker_returns_its_lease_after_its_decoder() {
+fn an_idle_worker_returns_its_lease_after_its_decoder() {
     let (stream, _gate, live_at_drop) = witnessed_stream(true);
 
     drop(stream);
@@ -370,7 +391,7 @@ fn response_disconnect_does_not_join_a_blocked_decoder_destructor() {
         let _ = completed_tx.send(started.elapsed());
     });
     drop_gate.wait_until_entered();
-    let completion = completed_rx.recv_timeout(SHUTDOWN_BUDGET + Duration::from_secs(1));
+    let completion = completed_rx.recv_timeout(Duration::from_secs(1));
     let live_while_blocked = decode_budget.live_decoders();
     let destroyed_while_blocked = dropped.load(Ordering::Acquire);
     // Release even on regression so a failed assertion leaves no stuck worker.
@@ -380,7 +401,7 @@ fn response_disconnect_does_not_join_a_blocked_decoder_destructor() {
     crate::worker::reap();
 
     let elapsed = completion.expect("stream drop waited for decoder destruction");
-    assert!(elapsed <= SHUTDOWN_BUDGET + Duration::from_secs(1));
+    assert!(elapsed <= Duration::from_secs(1));
     assert_eq!(live_while_blocked, 1, "lease escaped a live destructor");
     assert!(!destroyed_while_blocked);
     assert!(dropped.load(Ordering::Acquire));

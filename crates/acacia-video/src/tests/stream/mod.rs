@@ -132,13 +132,9 @@ fn stream_with_worker(
     worker: JoinHandle<()>,
 ) -> (StreamState, DecodeLease) {
     let lease = budget().reserve().expect("budget room for a test stream");
-    // Hand-built workers have no decoder destructor to wait for.
-    let (finished_tx, finished_rx) = mpsc::channel();
-    drop(finished_tx);
     let stream = StreamState {
         requests: Some(requests),
         responses: Some(Mutex::new(responses)),
-        finished: Mutex::new(finished_rx),
         worker: Some(worker),
         shutdown: Arc::new(AtomicBool::new(false)),
         interrupt: None,
@@ -433,7 +429,7 @@ fn stale_seek_generation_cannot_replace_current_frame() {
 }
 
 #[test]
-fn drop_unblocks_and_joins_saturated_worker() {
+fn drop_unblocks_saturated_worker() {
     let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
     let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
     let (saturated_tx, saturated_rx) = mpsc::sync_channel(1);
@@ -457,7 +453,7 @@ fn drop_unblocks_and_joins_saturated_worker() {
                 generation: 0,
                 update: Ok(DecodeUpdate::Unchanged),
             })
-            .expect("teardown drains the response queue");
+            .expect_err("teardown closes the response queue");
         worker_finished.store(true, Ordering::Release);
     });
     let (stream, _lease) = stream_with_worker(request_tx, response_rx, worker);
@@ -472,9 +468,9 @@ fn drop_unblocks_and_joins_saturated_worker() {
     });
     dropped_rx
         .recv_timeout(Duration::from_secs(5))
-        .expect("stream drop joins worker");
+        .expect("stream drop returns");
     dropper.join().expect("dropper exits");
-    assert!(finished.load(Ordering::Acquire));
+    wait_until_dropped(&finished);
 }
 
 #[test]
