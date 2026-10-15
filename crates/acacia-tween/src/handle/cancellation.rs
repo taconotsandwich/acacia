@@ -1,3 +1,4 @@
+use hashbrown::HashMap;
 use std::sync::{Arc, Mutex, Weak, atomic::Ordering};
 
 use super::PlaybackLease;
@@ -7,7 +8,7 @@ use crate::TweenError;
 struct State {
     canceled: bool,
     next: u64,
-    playbacks: Vec<(u64, Weak<PlaybackLease>)>,
+    playbacks: HashMap<u64, Weak<PlaybackLease>>,
 }
 
 /// Thread-safe cancellation shared by any number of playback waits. Cancellation
@@ -22,6 +23,10 @@ impl TweenCancellationToken {
 
     pub fn is_cancellation_requested(&self) -> bool {
         self.0.lock().unwrap_or_else(|p| p.into_inner()).canceled
+    }
+
+    pub(super) fn identity(&self) -> usize {
+        Arc::as_ptr(&self.0) as usize
     }
 
     pub fn cancel(&self) {
@@ -51,7 +56,7 @@ impl TweenCancellationToken {
             .checked_add(1)
             .ok_or(TweenError::CapacityExceeded)?;
         state.next = id;
-        state.playbacks.push((id, Arc::downgrade(lease)));
+        state.playbacks.insert(id, Arc::downgrade(lease));
         Ok(Some(Subscription {
             token: self.clone(),
             id,
@@ -67,8 +72,68 @@ pub(super) struct Subscription {
 impl Drop for Subscription {
     fn drop(&mut self) {
         let mut state = self.token.0.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(index) = state.playbacks.iter().position(|(id, _)| *id == self.id) {
-            state.playbacks.swap_remove(index);
+        state.playbacks.remove(&self.id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{TweenClip, TweenOutcome, TweenPlugin};
+
+    #[test]
+    fn repeated_abandoned_waits_share_playback_owned_subscriptions() {
+        let mut world = acacia_ecs::World::new();
+        let handle = TweenClip::delay(10.).unwrap().play(&mut world).unwrap();
+        let token = TweenCancellationToken::new();
+        let same_token = token.clone();
+        for _ in 0..4096 {
+            drop(handle.wait_async(Some(&token)).unwrap());
+            drop(handle.wait_async(Some(&same_token)).unwrap());
+        }
+        assert_eq!(token.0.lock().unwrap().playbacks.len(), 1);
+        assert_eq!(Arc::strong_count(&token.0), 3); // two callers, one subscription
+        let second = TweenCancellationToken::new();
+        drop(handle.wait_async(Some(&second)).unwrap());
+        second.cancel();
+        TweenPlugin::advance_manual(&mut world, 0.).unwrap();
+        assert_eq!(
+            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            TweenOutcome::Canceled
+        );
+        assert!(token.0.lock().unwrap().playbacks.is_empty());
+        assert_eq!(Arc::strong_count(&token.0), 2);
+        assert_eq!(Arc::strong_count(&second.0), 1);
+    }
+
+    #[test]
+    fn shared_token_entries_release_independently_on_retirement_and_world_drop() {
+        let mut world = acacia_ecs::World::new();
+        let token = TweenCancellationToken::new();
+        let handles: Vec<_> = (0..512)
+            .map(|_| {
+                let handle = TweenClip::delay(10.).unwrap().play(&mut world).unwrap();
+                drop(handle.wait_async(Some(&token)).unwrap());
+                handle
+            })
+            .collect();
+        for index in (0..handles.len()).step_by(2).rev() {
+            handles[index].complete(&mut world).unwrap();
+        }
+        assert_eq!(token.0.lock().unwrap().playbacks.len(), 256);
+        drop(world);
+        assert!(token.0.lock().unwrap().playbacks.is_empty());
+        assert_eq!(Arc::strong_count(&token.0), 1);
+        token.cancel();
+        for (index, handle) in handles.iter().enumerate() {
+            assert_eq!(
+                handle.get_snapshot().unwrap().result.unwrap().outcome,
+                if index % 2 == 0 {
+                    TweenOutcome::Completed
+                } else {
+                    TweenOutcome::SessionReset
+                }
+            );
         }
     }
 }

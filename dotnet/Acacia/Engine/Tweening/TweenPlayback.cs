@@ -105,7 +105,7 @@ internal sealed class TweenPlayback
     private Action? _complete;
     private Action<TweenResult>? _terminated;
     private TaskCompletionSource<TweenResult>? _wait;
-    private List<CancellationTokenRegistration>? _cancellations;
+    private Dictionary<CancellationToken, CancellationTokenRegistration>? _cancellations;
     private bool _delivered;
 
     internal void Attach(IntPtr lease)
@@ -137,7 +137,11 @@ internal sealed class TweenPlayback
             if (Snapshot().Result is { } result) return ValueTask.FromResult(result);
             _wait ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
             if (token.CanBeCanceled)
-                (_cancellations ??= []).Add(token.Register(static state => ((TweenLease)state!).Control(7), Lease));
+            {
+                var cancellations = _cancellations ??= [];
+                if (!cancellations.ContainsKey(token))
+                    cancellations.Add(token, token.UnsafeRegister(static state => ((TweenLease)state!).Control(7), Lease));
+            }
             return new(_wait.Task);
         }
     }
@@ -154,7 +158,7 @@ internal sealed class TweenPlayback
     {
         Action? complete;
         Action<TweenResult>? terminated;
-        List<CancellationTokenRegistration>? cancellations;
+        Dictionary<CancellationToken, CancellationTokenRegistration>? cancellations;
         TweenResult result = Snapshot().Result ?? throw new InvalidOperationException("A terminal notification needs a result.");
         lock (_gate)
         {
@@ -169,7 +173,7 @@ internal sealed class TweenPlayback
             _cancellations = null;
         }
         dispatch.Released += (complete is null ? 0u : 1u) + (terminated is null ? 0u : 1u);
-        if (cancellations is not null) foreach (var registration in cancellations)
+        if (cancellations is not null) foreach (var registration in cancellations.Values)
         {
             try { registration.Dispose(); }
             catch (Exception error) { dispatch.Failed(Id, error); }

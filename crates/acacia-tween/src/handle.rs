@@ -227,22 +227,22 @@ impl TweenHandle {
                 .next_waiter
                 .checked_add(1)
                 .ok_or(TweenError::CapacityExceeded)?;
+            // Tokens belong to playback, including after a particular future
+            // is dropped. One subscription per token avoids accumulating work
+            // when callers repeatedly obtain a wait for the same playback.
+            if lease.snapshot().result.is_none() {
+                if let Some(token) = cancellation {
+                    if let hashbrown::hash_map::Entry::Vacant(entry) =
+                        observers.cancellations.entry(token.identity())
+                    {
+                        if let Some(subscription) = token.register(&lease)? {
+                            entry.insert(subscription);
+                        }
+                    }
+                }
+            }
             observers.next_waiter
         };
-        let subscription = if lease.snapshot().result.is_none() {
-            cancellation
-                .map(|token| token.register(&lease))
-                .transpose()?
-                .flatten()
-        } else {
-            None
-        };
-        if let Some(subscription) = subscription {
-            let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
-            if lease.snapshot().result.is_none() {
-                observers.cancellations.push(subscription);
-            }
-        }
         Ok(TweenWait { lease, id })
     }
 

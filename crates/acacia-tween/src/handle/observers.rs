@@ -22,7 +22,7 @@ pub(crate) struct Observers {
     pub delivered: bool,
     pub waiters: Vec<(u64, Waker)>,
     pub next_waiter: u64,
-    pub(super) cancellations: Vec<super::cancellation::Subscription>,
+    pub(super) cancellations: hashbrown::HashMap<usize, super::cancellation::Subscription>,
     pub failures: Vec<Box<dyn core::any::Any + Send>>,
 }
 
