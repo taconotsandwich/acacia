@@ -68,10 +68,12 @@ pub fn bundle_ios(
     })?;
     let runtime_destination = libraries_dir.join("libacacia_runtime.a");
     std::fs::copy(runtime, &runtime_destination)?;
-    let mut destinations = StagedDestinations::from([(
-        runtime_destination,
-        "Acacia iOS runtime archive".to_string(),
-    )]);
+    let mut destinations = StagedDestinations::new(target.package_token());
+    reserve_destination(
+        &mut destinations,
+        &runtime_destination,
+        "Acacia iOS runtime archive",
+    )?;
     // iOS app bundles are flat: resources must land at the `.app` root, not in a
     // `Resources/` subdirectory (that is the macOS layout, which MobileInstallation
     // rejects with "bundle format unrecognized"). Stage `data`/`scripts` directly
@@ -123,7 +125,7 @@ pub fn bundle_ios(
         bundle,
         target.package_token(),
         &bundle_resources_dir,
-        &mut StagedDestinations::new(),
+        &mut StagedDestinations::new(target.package_token()),
     )?;
     let bundle_resources =
         ios_bundle_resource_references(&bundle_resources_dir, &staged_resources, app_name)?;

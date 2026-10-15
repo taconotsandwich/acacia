@@ -461,6 +461,13 @@ impl ProjectManifest {
                 );
             }
             if let Some(destination) = resource.destination.as_deref() {
+                crate::bundle_staging::validate_resource_destination(destination).map_err(
+                    |_| ManifestError::InvalidBundlePath {
+                        field: format!("bundle.resource[{index}].destination"),
+                        path: destination.to_owned(),
+                        reason: "destination must be relative without parent components",
+                    },
+                )?;
                 validate_bundle_path(format!("bundle.resource[{index}].destination"), destination)?;
             }
         }

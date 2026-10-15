@@ -7,7 +7,6 @@
 //! declarations it reads is what stops the two from drifting into subtly
 //! different notions of which library applies to which platform.
 
-use std::collections::HashMap;
 use std::io::{Error, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
@@ -15,10 +14,8 @@ use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
 
 use crate::manifest::{BundleNativeLibrary, BundleResource, BundleSection};
 
-/// Destinations already claimed during one staging pass, mapped to the
-/// declaration that claimed them, so a second declaration writing to the same
-/// path is reported instead of silently overwriting the first.
-pub type StagedDestinations = HashMap<PathBuf, String>;
+mod destinations;
+pub use destinations::{reserve_destination, reserve_directory, StagedDestinations};
 
 /// Copy every declared native library that applies to `platform` into
 /// `destination_dir`, flat, under its own file name.
@@ -58,6 +55,7 @@ pub fn stage_native_libraries(
                     ),
                 )
             })?;
+        destinations.validate_relative_destination(Path::new(&file_name))?;
         if !destination_created {
             std::fs::create_dir_all(destination_dir)?;
             destination_created = true;
@@ -92,7 +90,7 @@ pub fn stage_resources(
         let source = declared_source_path(project_dir, "resource", &resource.source)?;
         let metadata = declared_source_metadata("resource", &resource.source, &source)?;
         let destination = match resource.destination.as_deref() {
-            Some(destination) => portable_bundle_path(destination),
+            Some(destination) => validate_resource_destination(destination)?,
             None => portable_bundle_path(&resource.source)
                 .file_name()
                 .map(PathBuf::from)
@@ -106,10 +104,11 @@ pub fn stage_resources(
                     )
                 })?,
         };
+        destinations.validate_relative_destination(&destination)?;
         let destination = resources_dir.join(destination);
         let owner = format!("bundle resource source '{}'", resource.source);
         if metadata.is_dir() {
-            reject_reserved_destination(destinations, &destination, &owner)?;
+            reserve_directory(destinations, &destination, &owner)?;
             for source_file in walk_files(&source, WalkOptions::default().missing_dir_empty())? {
                 let relative = source_file.strip_prefix(&source).map_err(|error| {
                     Error::other(format!(
@@ -117,6 +116,7 @@ pub fn stage_resources(
                         resource.source
                     ))
                 })?;
+                destinations.validate_relative_destination(relative)?;
                 reserve_destination(destinations, &destination.join(relative), &owner)?;
             }
             copy_dir_recursive(&source, &destination)?;
@@ -160,7 +160,7 @@ pub fn stage_editor_play_native_payload(
         Err(error) if error.kind() == ErrorKind::NotFound => {}
         Err(error) => return Err(error),
     }
-    let mut destinations = StagedDestinations::new();
+    let mut destinations = StagedDestinations::new(platform);
     stage_native_libraries(
         project_dir,
         bundle,
@@ -272,39 +272,31 @@ pub fn declared_source_metadata(
     })
 }
 
-/// Claim `destination` for `owner`, failing if another declaration already
-/// claimed it.
-pub fn reserve_destination(
-    destinations: &mut StagedDestinations,
-    destination: &Path,
-    owner: &str,
-) -> Result<(), Error> {
-    reject_reserved_destination(destinations, destination, owner)?;
-    destinations.insert(destination.to_path_buf(), owner.to_string());
-    Ok(())
-}
-
-/// Fail if `destination` is already claimed, without claiming it.
-pub fn reject_reserved_destination(
-    destinations: &StagedDestinations,
-    destination: &Path,
-    owner: &str,
-) -> Result<(), Error> {
-    let Some(existing) = destinations.get(destination) else {
-        return Ok(());
-    };
-    Err(Error::new(
-        ErrorKind::InvalidInput,
-        format!(
-            "{owner} stages to '{}' which is already used by {existing}",
-            destination.display()
-        ),
-    ))
-}
-
 /// Interpret a declared path with either separator as a portable path.
 pub fn portable_bundle_path(path: &str) -> PathBuf {
     PathBuf::from(path.replace('\\', "/"))
+}
+
+pub(crate) fn validate_resource_destination(value: &str) -> Result<PathBuf, Error> {
+    let path = portable_bundle_path(value);
+    if value.is_empty()
+        || value.contains(':')
+        || path.is_absolute()
+        || path
+            .components()
+            .any(|part| !matches!(part, Component::Normal(_) | Component::CurDir))
+        || !path
+            .components()
+            .any(|part| matches!(part, Component::Normal(_)))
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "bundle resource destination must be relative without parent components: '{value}'"
+            ),
+        ));
+    }
+    Ok(path)
 }
 
 #[cfg(test)]

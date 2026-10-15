@@ -4,6 +4,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::manifest::{BundleNativeLibrary, BundleResource, BundleSection};
+mod collisions;
 
 fn write(path: &Path, contents: &str) {
     if let Some(parent) = path.parent() {

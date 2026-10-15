@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_fs::copy_dir_if_exists;
 use acacia_project::bundle_staging::{
-    declared_source_metadata, declared_source_path, stage_native_libraries, stage_resources,
-    StagedDestinations,
+    declared_source_metadata, declared_source_path, reserve_destination, stage_native_libraries,
+    stage_resources, StagedDestinations,
 };
 use acacia_project::manifest::{BundleSection, ProjectManifest};
 
@@ -56,10 +56,12 @@ pub fn bundle_macos(
         std::fs::create_dir_all(&resources)?;
 
         std::fs::copy(executable, &executable_destination)?;
-        let mut destinations = StagedDestinations::from([(
-            executable_destination.clone(),
-            "bundle executable".to_string(),
-        )]);
+        let mut destinations = StagedDestinations::new("macos");
+        reserve_destination(
+            &mut destinations,
+            &executable_destination,
+            "bundle executable",
+        )?;
         copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &resources.join("data"),
@@ -116,8 +118,12 @@ pub fn bundle_windows(
     replace_bundle_dir(output_dir, app_name, |bundle_dir| {
         let executable_destination = bundle_dir.join(format!("{}.exe", app_name));
         std::fs::copy(executable, &executable_destination)?;
-        let mut destinations =
-            StagedDestinations::from([(executable_destination, "bundle executable".to_string())]);
+        let mut destinations = StagedDestinations::new("windows");
+        reserve_destination(
+            &mut destinations,
+            &executable_destination,
+            "bundle executable",
+        )?;
         copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &bundle_dir.join("data"),
@@ -169,13 +175,17 @@ pub fn bundle_linux(
         if let Some(target) = strip_annotations_target {
             linux::strip_annotations(&executable_destination, target)?;
         }
-        let mut destinations = StagedDestinations::from([
-            (executable_destination, "bundle executable".to_string()),
-            (
-                script_path.clone(),
-                "generated Linux launch script".to_string(),
-            ),
-        ]);
+        let mut destinations = StagedDestinations::new(platform);
+        reserve_destination(
+            &mut destinations,
+            &executable_destination,
+            "bundle executable",
+        )?;
+        reserve_destination(
+            &mut destinations,
+            &script_path,
+            "generated Linux launch script",
+        )?;
         copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &bundle_dir.join("data"),
