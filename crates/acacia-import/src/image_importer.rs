@@ -24,7 +24,7 @@ use crate::image_import_settings::{
 pub struct ImageImporter;
 
 /// Importer algorithm identity for ATEX textures and binary-value sprite metadata.
-pub const IMAGE_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
+pub const IMAGE_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata-aligned-base";
 
 impl Importer for ImageImporter {
     fn metadata(&self) -> ImporterMetadata {

@@ -5,7 +5,7 @@ use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-typed-fonts";
+pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-typed-fonts-css";
 
 pub struct CopyImporter;
 
@@ -17,7 +17,7 @@ impl Importer for CopyImporter {
         #[cfg(feature = "acacia-ui")]
         let extensions = {
             let mut extensions = extensions;
-            extensions.extend(["ttf", "otf"]);
+            extensions.extend(["ttf", "otf", "css"]);
             extensions
         };
         ImporterMetadata::new(
@@ -63,6 +63,10 @@ impl Importer for CopyImporter {
         let type_name = match extension.as_str() {
             "txt" | "json" | "toml" | "yaml" => {
                 <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME.to_string()
+            }
+            #[cfg(feature = "acacia-ui")]
+            "css" => {
+                <acacia_ui_core::CascadingStyleSheets as acacia_core::Asset>::TYPE_NAME.to_string()
             }
             #[cfg(feature = "acacia-ui")]
             "ttf" | "otf" => {

@@ -55,3 +55,34 @@ fn copied_fonts_are_validated_typed_and_keep_their_source_id() {
         assert!(CopyImporter.execute(&ctx, &mut ()).is_err());
     }
 }
+
+#[cfg(feature = "acacia-ui")]
+#[test]
+fn stylesheet_sources_are_discovered_and_load_as_runtime_stylesheets() {
+    assert!(CopyImporter
+        .metadata()
+        .extensions
+        .iter()
+        .any(|ext| ext == "css"));
+    let source_dir = tempfile::tempdir().unwrap();
+    let output_dir = tempfile::tempdir().unwrap();
+    let source = source_dir.path().join("theme.css");
+    let css = b".panel { width: 123px; color: red; }";
+    fs::write(&source, css).unwrap();
+    let ctx = make_ctx(output_dir.path(), &source);
+    let imported = CopyImporter.execute(&ctx, &mut ()).unwrap();
+    let output = &imported.outputs[0];
+    assert_eq!(output.asset_id, ctx.asset_id());
+    assert_eq!(
+        output.type_name,
+        <acacia_ui_core::CascadingStyleSheets as acacia_core::Asset>::TYPE_NAME,
+    );
+    let bytes = fs::read(&output.output_path).unwrap();
+    assert_eq!(bytes, css);
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(acacia_ui_core::CssLoader);
+    let loaded =
+        server.load_from_bytes::<acacia_ui_core::CascadingStyleSheets>(output.asset_id, &bytes);
+    assert_eq!(loaded.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(loaded.get().unwrap().stylesheet.rules.len(), 1);
+}

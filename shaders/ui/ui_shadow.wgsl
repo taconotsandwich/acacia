@@ -70,16 +70,26 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
 // Negative inside. The `min(max(p.x, p.y), 0.0)` term carries the interior
 // distance; without it the result is a constant `-r`, which is `0.0` for a
 // square-cornered shadow and leaves the sharp-edge `fwidth` below degenerate.
-fn sdf_rounded_rect(uv: vec2<f32>, size: vec2<f32>, radius: f32) -> f32 {
+fn sdf_rounded_rect(point: vec2<f32>, size: vec2<f32>, radius: f32) -> f32 {
     let half = max(size * 0.5, vec2<f32>(0.0));
     let r = clamp(radius, 0.0, min(half.x, half.y));
-    let p = abs(uv * size - half) - half + vec2<f32>(r);
+    let p = abs(point - half) - half + vec2<f32>(r);
     return min(max(p.x, p.y), 0.0) + length(max(p, vec2<f32>(0.0))) - r;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let d = sdf_rounded_rect(in.uv, in.size, in.corner_radius);
+    // Outset geometry includes blur padding around the spread shape. Measure
+    // coverage from that shape, not from the quad's outer edge: otherwise the
+    // shadow is still half opaque where rasterization stops. Inset geometry
+    // has no outer padding and retains the element's own bounds.
+    let padding = select(max(in.blur_radius, 0.0), 0.0, in.inset > 0.5);
+    let shape_size = in.size - vec2<f32>(2.0 * padding);
+    if any(shape_size <= vec2<f32>(0.0)) {
+        return vec4<f32>(0.0);
+    }
+    let point = in.uv * in.size - vec2<f32>(padding);
+    let d = sdf_rounded_rect(point, shape_size, in.corner_radius);
 
     // sigma controls the blur falloff; when blur_radius is 0 use sharp edge
     let sigma = max(
