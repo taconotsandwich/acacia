@@ -14,6 +14,7 @@ pub const SIZE: u32 = 64;
 mod atlas_growth;
 mod backdrop;
 mod canvas_scale;
+mod canvas_lifecycle;
 mod colors;
 mod gallery;
 mod glyph_alpha;

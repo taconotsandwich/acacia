@@ -195,6 +195,15 @@ impl UiGpuBuffers {
         let Some(buffer) = &self.view_buffer else {
             return;
         };
+        // Pass-local projections overwrite the same slots as canvas uploads.
+        // A later frame may assign this slot back to a canvas, so its cached
+        // upload no longer describes the buffer. Do not cache the recorded
+        // value either: the encoder has not necessarily been submitted yet.
+        self.upload_cache
+            .lock()
+            .expect("ui upload cache poisoned")
+            .view_matrices
+            .remove(&index);
         pass.write_buffer_before(
             buffer,
             u64::from(self.view_dynamic_offset(index)),
