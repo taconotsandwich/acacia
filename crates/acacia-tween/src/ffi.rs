@@ -24,6 +24,10 @@ mod capacity;
 mod completion;
 mod control;
 mod curve;
+mod definition;
+pub use definition::{
+    acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release,
+};
 mod diagnostics;
 mod dispatch;
 mod error;
@@ -76,6 +80,7 @@ pub use session::{acacia_tween_reset_begin, acacia_tween_reset_end};
 acacia_scripting_core::domain_ffi_exports! {
     domain: "tween",
     exports: [
+        acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release,
         acacia_tween_last_error, acacia_tween_output_create, acacia_tween_output_release,
         acacia_tween_init_capacity, acacia_tween_get_statistics, acacia_tween_lease_observe,
         acacia_tween_reset_begin, acacia_tween_reset_end, acacia_tween_reset_dispatch,

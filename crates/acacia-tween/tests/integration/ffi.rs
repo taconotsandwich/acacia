@@ -10,6 +10,7 @@ use std::path::Path;
 
 mod binding;
 mod capacity;
+mod definition;
 mod dispatch;
 mod lifecycle;
 mod playback;

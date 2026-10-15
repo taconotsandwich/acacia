@@ -43,12 +43,11 @@ pub(super) struct Node {
     pub duration: f64,
     pub first_start: f64,
     pub content: NodeContent,
-    pub children: Vec<usize>,
+    pub children: Arc<[usize]>,
     pub has_callbacks: bool,
     pub subtree_end: usize,
     pub offsets: Vec<GroupOffset>,
-    pub warp: Option<super::warp::TimeWarp>,
-    depth: u8,
+    pub warp: Option<Arc<super::warp::TimeWarp>>,
 }
 
 #[derive(Clone, Copy)]
@@ -100,20 +99,11 @@ impl Playback {
         sequence: u64,
         preview: bool,
     ) -> Result<Self, TweenError> {
-        let mut nodes = Vec::new();
-        compile_node(
-            world,
-            clip,
-            bindings,
-            &mut nodes,
-            preview,
-            CompilePlacement {
-                parent: None,
-                at: 0.0,
-                start: 0.0,
-                scale: 1.0,
-            },
-        )?;
+        let prepared = clip.prepared()?;
+        let mut nodes = Vec::with_capacity(prepared.nodes.len());
+        for template in &prepared.nodes {
+            nodes.push(instantiate_node(world, template, bindings, preview)?);
+        }
         super::capture::prepare_offsets(&mut nodes);
         let count = nodes.len();
         let writes = count + nodes.iter().map(|node| node.offsets.len()).sum::<usize>();
@@ -442,46 +432,13 @@ fn root_cycle(root: &Node, elapsed: f64) -> u64 {
     .leg
 }
 
-struct CompilePlacement {
-    parent: Option<usize>,
-    at: f64,
-    start: f64,
-    scale: f64,
-}
-
-fn compile_node(
+fn instantiate_node(
     world: &World,
-    clip: &TweenClip,
+    template: &super::definition::PreparedNode,
     bindings: &TweenBindings,
-    nodes: &mut Vec<Node>,
     preview: bool,
-    placement: CompilePlacement,
-) -> Result<usize, TweenError> {
-    let CompilePlacement {
-        parent,
-        at,
-        start: parent_start,
-        scale: parent_scale,
-    } = placement;
-    let depth = parent.map_or(0, |p| nodes[p].depth + 1);
-    if depth > 64 || nodes.len() >= 65_536 {
-        return Err(TweenError::InvalidComposition);
-    }
-    let settings = clip.settings().clone();
-    let scale = parent_scale
-        * if parent.is_none() {
-            1.0
-        } else {
-            settings.time_scale
-        };
-    let start = if scale == 0.0 {
-        f64::INFINITY
-    } else {
-        parent_start + settings.delay / scale
-    };
-    let duration = clip.content_duration();
-    settings.validate(duration)?;
-    let content = match &clip.node.content {
+) -> Result<Node, TweenError> {
+    let content = match &template.content {
         ClipContent::To {
             target,
             kind,
@@ -523,58 +480,21 @@ fn compile_node(
         ClipContent::Callback(callback) => NodeContent::Callback(bindings.callback(callback)?),
         ClipContent::Sequence { .. } => NodeContent::Sequence,
     };
-    let warp = if matches!(content, NodeContent::Sequence) {
-        super::warp::TimeWarp::compile(&settings.ease)?
-    } else {
-        None
-    };
-    if warp.is_some() && !duration.is_finite() {
-        return Err(TweenError::InvalidTime);
-    }
-    let has_callbacks = matches!(content, NodeContent::Callback(_));
-    let index = nodes.len();
-    nodes.push(Node {
-        parent,
+    Ok(Node {
+        parent: template.parent,
         activated: preview,
         owned: preview,
         write_enabled: preview,
         end_candidate: false,
-        at,
-        settings,
-        duration,
-        first_start: start,
+        at: template.at,
+        settings: template.settings.clone(),
+        duration: template.duration,
+        first_start: 0., // Rebuilt from the prepared hierarchy below.
         content,
-        children: Vec::new(),
-        has_callbacks,
-        subtree_end: 0,
+        children: template.children.clone(),
+        has_callbacks: !preview && template.has_callbacks,
+        subtree_end: template.subtree_end,
         offsets: Vec::new(),
-        warp,
-        depth,
-    });
-    if let ClipContent::Sequence { children, .. } = &clip.node.content {
-        for placement in children.iter() {
-            let child_start = if scale == 0.0 {
-                f64::INFINITY
-            } else {
-                start + placement.at / scale
-            };
-            let child = compile_node(
-                world,
-                &placement.clip,
-                bindings,
-                nodes,
-                preview,
-                CompilePlacement {
-                    parent: Some(index),
-                    at: placement.at,
-                    start: child_start,
-                    scale,
-                },
-            )?;
-            nodes[index].children.push(child);
-            nodes[index].has_callbacks |= nodes[child].has_callbacks;
-        }
-    }
-    nodes[index].subtree_end = nodes.len();
-    Ok(index)
+        warp: template.warp.clone(),
+    })
 }

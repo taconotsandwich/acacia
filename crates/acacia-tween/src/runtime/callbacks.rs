@@ -129,7 +129,7 @@ impl Playback {
                 if let NodeContent::Callback(callback) = &node.content {
                     output.emit(offset, self.sequence, self.lease.identity(), callback)?;
                 }
-                for &child in &node.children {
+                for &child in node.children.iter() {
                     self.collect_node(child, 0.0, 0.0, true, factor, offset, output)?;
                 }
             }
@@ -191,7 +191,7 @@ impl Playback {
                         offset + start * factor,
                     )
                 };
-                for &child in &node.children {
+                for &child in node.children.iter() {
                     let at = self.nodes[child].at;
                     self.collect_node(
                         child,

@@ -59,6 +59,8 @@ pub(crate) enum ClipContent {
 pub(crate) struct ClipNode {
     pub content: ClipContent,
     pub settings: TweenSettings,
+    pub prepared:
+        std::sync::OnceLock<Result<Arc<crate::runtime::definition::PreparedClip>, TweenError>>,
 }
 
 /// Immutable, reusable animation description. Construction neither captures
@@ -69,6 +71,15 @@ pub struct TweenClip {
 }
 
 impl TweenClip {
+    pub(crate) fn prepared(
+        &self,
+    ) -> Result<&Arc<crate::runtime::definition::PreparedClip>, TweenError> {
+        self.node
+            .prepared
+            .get_or_init(|| crate::runtime::definition::PreparedClip::compile(self))
+            .as_ref()
+            .map_err(|error| *error)
+    }
     pub fn play(&self, world: &mut World) -> Result<crate::handle::TweenHandle, TweenError> {
         self.play_with(world, &crate::bindings::TweenBindings::new())
     }
@@ -208,7 +219,11 @@ impl TweenClip {
 
     fn new(content: ClipContent, settings: TweenSettings) -> Self {
         Self {
-            node: Arc::new(ClipNode { content, settings }),
+            node: Arc::new(ClipNode {
+                content,
+                settings,
+                prepared: Default::default(),
+            }),
         }
     }
 

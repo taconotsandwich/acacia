@@ -6,7 +6,8 @@ use crate::{
 
 /// Critical points split a sequence's easing into monotonic spans. Values use
 /// the original ease, so scheduling and sampling share the same function.
-pub(super) struct TimeWarp {
+#[derive(Debug)]
+pub(crate) struct TimeWarp {
     points: Vec<f64>,
 }
 

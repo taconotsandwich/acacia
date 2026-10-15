@@ -137,6 +137,7 @@ impl TweenEffects {
             .ok_or(TweenError::InvalidValue)?;
         Ok(TweenClip {
             node: Arc::new(ClipNode {
+                prepared: Default::default(),
                 settings: TweenSettings::default(),
                 content: ClipContent::To {
                     target: target.binding,

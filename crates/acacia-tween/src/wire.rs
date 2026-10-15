@@ -1,4 +1,6 @@
 use std::sync::Arc;
+#[cfg(feature = "ffi")]
+pub(crate) mod bindings;
 pub(crate) mod ease;
 
 use acacia_core::{ComponentTypeId, Entity};
@@ -472,7 +474,11 @@ pub(crate) fn decode(bytes: &[u8], observer: u64) -> Result<TweenClip, TweenErro
             _ => return Err(TweenError::InvalidComposition),
         };
         let clip = TweenClip {
-            node: Arc::new(ClipNode { content, settings }),
+            node: Arc::new(ClipNode {
+                content,
+                settings,
+                prepared: Default::default(),
+            }),
         };
         clip.settings().validate(clip.content_duration())?;
         clips[i] = Some(clip);

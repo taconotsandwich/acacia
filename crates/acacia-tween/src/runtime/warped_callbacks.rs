@@ -102,7 +102,7 @@ impl Traversal<'_, '_> {
                         callback,
                     )?;
                 }
-                for &child in &node.children {
+                for &child in node.children.iter() {
                     self.node(child, 0., 0., true, inherited_mirror, depth + 1)?;
                 }
             }
@@ -214,7 +214,7 @@ impl Traversal<'_, '_> {
         mirror: bool,
         depth: usize,
     ) -> Result<(), TweenError> {
-        for &child in &self.playback.nodes[index].children {
+        for &child in self.playback.nodes[index].children.iter() {
             let at = self.playback.nodes[child].at;
             self.node(child, from - at, to - at, include, mirror, depth + 1)?;
         }

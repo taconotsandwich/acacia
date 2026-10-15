@@ -19,8 +19,8 @@ pub(crate) enum ResolvedCallback {
 
 #[derive(Clone, Default)]
 pub struct TweenBindings {
-    targets: HashMap<Arc<str>, (TweenValueKind, TargetBinding)>,
-    callbacks: HashMap<Arc<str>, NativeCallback>,
+    pub(crate) targets: HashMap<Arc<str>, (TweenValueKind, TargetBinding)>,
+    pub(crate) callbacks: HashMap<Arc<str>, ResolvedCallback>,
 }
 
 impl TweenBindings {
@@ -50,7 +50,8 @@ impl TweenBindings {
         if name.trim().is_empty() {
             return Err(TweenError::MissingBinding);
         }
-        self.callbacks.insert(name, Arc::new(callback));
+        self.callbacks
+            .insert(name, ResolvedCallback::Native(Arc::new(callback)));
         Ok(self)
     }
 
@@ -90,7 +91,6 @@ impl TweenBindings {
                 .callbacks
                 .get(name)
                 .cloned()
-                .map(ResolvedCallback::Native)
                 .ok_or(TweenError::MissingBinding),
         }
     }

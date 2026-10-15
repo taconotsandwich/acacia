@@ -51,7 +51,6 @@ impl OwnershipIndex {
 
 #[cfg(all(test, feature = "dimension-3d"))]
 mod tests {
-    use super::*;
     use crate::{TweenClip, TweenPlugin, TweenTarget};
     use acacia_ecs::{World, transform3d::LocalTransform3D};
 

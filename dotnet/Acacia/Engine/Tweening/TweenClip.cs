@@ -5,6 +5,20 @@ namespace Acacia.Engine.Tweening;
 /// <summary>An immutable, reusable description. Nothing runs before Play.</summary>
 public sealed class TweenClip
 {
+    private TweenPreparedClip? _prepared;
+    internal TweenPreparedClip Prepared
+    {
+        get
+        {
+            var existing = Volatile.Read(ref _prepared);
+            if (existing is not null) return existing;
+            var candidate = new TweenPreparedClip(this);
+            existing = Interlocked.CompareExchange(ref _prepared, candidate, null);
+            if (existing is null) return candidate;
+            candidate.Dispose();
+            return existing;
+        }
+    }
     internal enum ContentKind : byte { To, Delay, Callback, Sequence }
     internal readonly record struct Placement(double At, TweenClip Clip);
 
@@ -43,7 +57,7 @@ public sealed class TweenClip
         Effect = effect;
     }
 
-    public TweenHandle Play() => Play(new TweenBindings());
+    public TweenHandle Play() => TweenClipBridge.Play(this, TweenBindings.Empty);
 
     public byte[] Serialize() => TweenClipBridge.Encode(this, null, null).WrittenSpan.ToArray();
     public static TweenClip Deserialize(ReadOnlySpan<byte> data) => TweenClipSerialization.Read(data);

@@ -15,10 +15,7 @@ internal static class TweenClipBridge
         IntPtr lease = IntPtr.Zero;
         try
         {
-            var buffer = Encode(clip, bindings, callbacks);
-            fixed (byte* bytes = buffer.WrittenSpan)
-                TweenLease.Check(NativeMethods.acacia_tween_clip_play((IntPtr)bytes,
-                    checked((uint)buffer.WrittenCount), observer, (IntPtr)(&lease)));
+            lease = clip.Prepared.Play(bindings, callbacks, observer);
             playback.Attach(lease);
             foreach (ulong callback in callbacks) TweenCallbackRegistry.SetOwner(callback, playback.Id);
             return new(playback);
@@ -32,7 +29,8 @@ internal static class TweenClipBridge
         }
     }
 
-    internal static ArrayBufferWriter<byte> Encode(TweenClip clip, TweenBindings? bindings, List<ulong>? callbacks, bool preview = false)
+    internal static ArrayBufferWriter<byte> Encode(TweenClip clip, TweenBindings? bindings, List<ulong>? callbacks, bool preview = false,
+        List<TweenClip>? preparedNodes = null)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -41,7 +39,7 @@ internal static class TweenClipBridge
             writer.WriteNumber("version", 1);
             writer.WriteStartArray("nodes");
             int next = 0;
-            WriteNode(writer, clip, bindings, -1, 0, 0, ref next, callbacks, preview);
+            WriteNode(writer, clip, bindings, -1, 0, 0, ref next, callbacks, preview, preparedNodes);
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
@@ -50,10 +48,11 @@ internal static class TweenClipBridge
     }
 
     private static void WriteNode(Utf8JsonWriter writer, TweenClip clip, TweenBindings? bindings,
-        int parent, double at, int depth, ref int next, List<ulong>? callbacks, bool preview)
+        int parent, double at, int depth, ref int next, List<ulong>? callbacks, bool preview, List<TweenClip>? preparedNodes)
     {
         if (depth > 64 || next >= 65_536) throw new TweenException(TweenError.InvalidComposition, "Tween composition exceeds its depth or node limit.");
         int index = next++;
+        preparedNodes?.Add(clip);
         writer.WriteStartObject();
         writer.WriteNumber("parent", parent);
         writer.WriteNumber("at", at);
@@ -63,9 +62,14 @@ internal static class TweenClipBridge
         WriteSettings(writer, clip.Settings);
         if (clip.Target is { } target)
         {
-            target = bindings?.Resolve(target, clip.ValueKind) ?? target;
             writer.WritePropertyName("target");
-            WriteTarget(writer, target, bindings is null, callbacks);
+            if (preparedNodes is not null)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("name", TweenPreparedClip.Name(index));
+                writer.WriteEndObject();
+            }
+            else WriteTarget(writer, bindings?.Resolve(target, clip.ValueKind) ?? target, bindings is null, callbacks);
             writer.WriteNumber("value_kind", (byte)clip.ValueKind);
             WriteValue(writer, "to", clip.ToValue);
             if (clip.From is { } from) WriteValue(writer, "from", from);
@@ -73,7 +77,9 @@ internal static class TweenClipBridge
         }
         if (!preview && clip.Kind == TweenClip.ContentKind.Callback)
         {
-            if (bindings is null)
+            if (preparedNodes is not null)
+                writer.WriteString("callback_name", TweenPreparedClip.Name(index));
+            else if (bindings is null)
             {
                 if (clip.CallbackName is null) throw new TweenException(TweenError.InvalidComposition, "Serialize a named callback and supply its delegate through playback bindings.");
                 writer.WriteString("callback_name", clip.CallbackName);
@@ -88,10 +94,10 @@ internal static class TweenClipBridge
         }
         writer.WriteEndObject();
         foreach (var child in clip.Children)
-            WriteNode(writer, child.Clip, bindings, index, child.At, depth + 1, ref next, callbacks, preview);
+            WriteNode(writer, child.Clip, bindings, index, child.At, depth + 1, ref next, callbacks, preview, preparedNodes);
     }
 
-    private static void WriteTarget(Utf8JsonWriter writer, TweenTargetBinding target, bool symbolic, List<ulong>? callbacks)
+    internal static void WriteTarget(Utf8JsonWriter writer, TweenTargetBinding target, bool symbolic, List<ulong>? callbacks)
     {
         writer.WriteStartObject();
         if (target.Name is { } name) writer.WriteString("name", name);

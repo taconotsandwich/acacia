@@ -16,6 +16,7 @@ use crate::{
 
 mod advancement;
 mod capture;
+pub(crate) mod definition;
 mod ownership;
 mod ownership_index;
 mod sampling;

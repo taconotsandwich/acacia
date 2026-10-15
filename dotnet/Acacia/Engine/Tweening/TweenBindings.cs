@@ -2,6 +2,7 @@ namespace Acacia.Engine.Tweening;
 
 public sealed class TweenBindings
 {
+    internal static TweenBindings Empty { get; } = new();
     private readonly Dictionary<string, (TweenValueKind Kind, TweenTargetBinding Target)> _targets = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Action> _callbacks = new(StringComparer.Ordinal);
 

@@ -4437,6 +4437,9 @@ acacia_status_code acacia_tween_init_capacity(const acacia_tween_capacity_ffi* c
 acacia_status_code acacia_tween_get_statistics(acacia_tween_statistics_ffi* output);
 acacia_status_code acacia_tween_lease_observe(const uint8_t* lease, uint8_t kind, uint8_t* applied);
 uint8_t acacia_tween_last_error(void);
+acacia_status_code acacia_tween_definition_create(const uint8_t* bytes, uint32_t length, uint8_t** output);
+acacia_status_code acacia_tween_definition_play(const uint8_t* definition, const uint8_t* bytes, uint32_t length, uint64_t observer, uint8_t** output);
+acacia_status_code acacia_tween_definition_release(uint8_t* definition);
 acacia_status_code acacia_tween_output_create(uint8_t kind, float x, float y, float z, float w, uint8_t** lease, uint64_t* id);
 acacia_status_code acacia_tween_output_release(uint8_t* lease);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);

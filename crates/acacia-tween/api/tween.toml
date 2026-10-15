@@ -371,6 +371,31 @@ returns = "u8"
 params = []
 
 [[functions]]
+name = "acacia_tween_definition_create"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "output", type = "*mut *mut u8" },
+]
+
+[[functions]]
+name = "acacia_tween_definition_play"
+returns = "StatusCode"
+params = [
+    { name = "definition", type = "*const u8" },
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "observer", type = "u64" },
+    { name = "output", type = "*mut *mut u8" },
+]
+
+[[functions]]
+name = "acacia_tween_definition_release"
+returns = "StatusCode"
+params = [{ name = "definition", type = "*mut u8" }]
+
+[[functions]]
 name = "acacia_tween_output_create"
 returns = "StatusCode"
 params = [
