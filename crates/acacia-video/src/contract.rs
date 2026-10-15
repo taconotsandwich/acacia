@@ -264,6 +264,8 @@
 //! The release qualification workload is four concurrent 1920x1080 AV1/Opus
 //! sessions plus four Balanced time-stretched voices, 48 kHz stereo, 512-frame
 //! render blocks, with pause, seek, rate changes and thirty scene replacements.
+//! The manual driver uses the production render worker's USER_INTERACTIVE QoS
+//! on macOS. Thread CPU time is reported for diagnosis; wall time is the gate.
 //! On a named qualification host it requires zero render calls over 10.667 ms,
 //! zero soundtrack underrun frames, exactly four peak decoder leases, and at
 //! most 50 ms for each complete scene unload. Unload timing begins before stop,

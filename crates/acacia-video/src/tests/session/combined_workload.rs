@@ -38,6 +38,18 @@ fn full_hd_video_and_time_stretch_release_soak() {
         std::env::consts::ARCH,
         std::thread::available_parallelism().unwrap().get()
     );
+    #[cfg(target_os = "macos")]
+    {
+        // The native audio render worker uses this QoS. A normal libtest
+        // thread can inherit background scheduling and timer coalescing from
+        // its launcher, which is not the production renderer's policy.
+        // SAFETY: this changes only the calling qualification thread's QoS.
+        let status = unsafe {
+            libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
+        };
+        assert_eq!(status, 0, "production render-worker QoS");
+        println!("qualification driver QoS=USER_INTERACTIVE (native render-worker policy)");
+    }
     run(&[media], 30, true);
 }
 
@@ -80,6 +92,9 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
     let mut pictures = 0u64;
     let mut max_teardown = Duration::ZERO;
     let mut max_decoders = 0;
+    let mut max_render_cpu = Duration::ZERO;
+    let mut slow_blocks = Vec::with_capacity(cycles * 96);
+    let mut slow_unloads = Vec::with_capacity(cycles);
     let started = Instant::now();
     for cycle in 0..cycles {
         let mut sessions: Vec<_> = (0..surfaces)
@@ -154,9 +169,17 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             }
             max_decoders = max_decoders.max(budget.live_decoders());
             assert!(budget.live_decoders() <= surfaces as u32);
+            let cpu_start = thread_cpu_time();
             let render_start = Instant::now();
             state.render_into(&mut output).unwrap();
             let elapsed = render_start.elapsed();
+            let cpu = thread_cpu_time()
+                .zip(cpu_start)
+                .map(|(end, start)| end.saturating_sub(start));
+            max_render_cpu = max_render_cpu.max(cpu.unwrap_or_default());
+            if elapsed > BLOCK {
+                slow_blocks.push((cycle, block, elapsed, cpu));
+            }
             max_render = max_render.max(elapsed);
             over_budget += u64::from(elapsed > BLOCK);
             assert!(output.iter().all(|sample| sample.is_finite()));
@@ -170,6 +193,7 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             seen.iter().all(|seen| *seen),
             "missing picture in cycle {cycle}"
         );
+        let teardown_cpu_start = thread_cpu_time();
         let teardown_start = Instant::now();
         {
             let state = app.world.resource::<AudioState>();
@@ -191,7 +215,14 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             std::thread::sleep(Duration::from_millis(1));
         }
         crate::worker::reap();
-        max_teardown = max_teardown.max(teardown_start.elapsed());
+        let teardown = teardown_start.elapsed();
+        max_teardown = max_teardown.max(teardown);
+        if teardown > TEARDOWN_LIMIT {
+            let cpu = thread_cpu_time()
+                .zip(teardown_cpu_start)
+                .map(|(end, start)| end.saturating_sub(start));
+            slow_unloads.push((cycle, teardown, cpu));
+        }
     }
     {
         let state = app.world.resource_mut::<AudioState>();
@@ -217,6 +248,9 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
         budget.threads_per_decoder().get(),
         started.elapsed()
     );
+    println!(
+        "render thread CPU maximum={max_render_cpu:?}; slow renders (cycle, block, wall, thread CPU)={slow_blocks:?}; slow unloads (cycle, wall, thread CPU)={slow_unloads:?}"
+    );
     if paced {
         assert_eq!(max_decoders, 4, "qualification must exercise four decoders");
         assert_eq!(
@@ -231,6 +265,29 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             max_teardown <= TEARDOWN_LIMIT,
             "whole scene unload exceeded 50 ms: {max_teardown:?}"
         );
+    }
+}
+
+// Wall time remains the release gate. CPU time only distinguishes processor
+// work from time descheduled or waiting when investigating a failed host run.
+fn thread_cpu_time() -> Option<Duration> {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        let mut value = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: clock_gettime writes to this valid timespec and retains no pointer.
+        let result = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut value) };
+        assert_eq!(result, 0, "qualification thread CPU clock unavailable");
+        Some(Duration::new(
+            value.tv_sec.try_into().unwrap(),
+            value.tv_nsec.try_into().unwrap(),
+        ))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        None
     }
 }
 
