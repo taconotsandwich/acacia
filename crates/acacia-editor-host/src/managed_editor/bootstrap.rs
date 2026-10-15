@@ -38,16 +38,17 @@ pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&editor_plugin_paths(extra_plugin_assembly))
+    coreclr_declarations(&editor_plugin_paths(extra_plugin_assembly), validate)
 }
 
 pub(super) fn coreclr_builtin_declarations(
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&[])
+    coreclr_declarations(&[], &|_| Ok(()))
 }
 
 fn coreclr_declarations(
     plugin_paths: &[String],
+    validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let _load = STARTUP_LOAD_GATE
         .lock()
