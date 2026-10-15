@@ -7,6 +7,63 @@ use std::{
     task::{Context, Poll, Waker},
 };
 
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
+    use crate::TweenTarget;
+    use acacia_ecs::transform3d::LocalTransform3D;
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::identity());
+    let handle = TweenClip::to(
+        TweenTarget::local_position_3d(entity).unwrap(),
+        glam::Vec3::ONE,
+        1.,
+        Default::default(),
+    )
+    .unwrap()
+    .play(&mut world)
+    .unwrap();
+    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    let lease = handle.lease.as_ref().unwrap();
+    let mut wait = handle.wait_async(None).unwrap();
+    world
+        .resource_scope::<TweenRuntime, _>(|world, runtime| {
+            let playback = runtime.playbacks.get_mut(lease.id).unwrap();
+            std::thread::scope(|scope| {
+                scope
+                    .spawn(|| lease.terminate(TweenOutcome::SessionReset))
+                    .join()
+                    .unwrap();
+            });
+            let terminal = lease.snapshot();
+            assert_eq!(
+                Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop())),
+                Poll::Ready(terminal.result.unwrap())
+            );
+            assert_eq!(
+                world
+                    .get_component::<LocalTransform3D>(entity)
+                    .unwrap()
+                    .position,
+                glam::Vec3::ZERO
+            );
+            assert!(playback.evaluate(world, 1., false).unwrap());
+            assert_eq!(
+                world
+                    .get_component::<LocalTransform3D>(entity)
+                    .unwrap()
+                    .position,
+                glam::Vec3::ONE
+            );
+            assert_eq!(lease.snapshot(), terminal);
+            runtime.retire(world, lease.id, TweenOutcome::Completed);
+            runtime.flush_endings();
+        })
+        .unwrap();
+}
+
 #[test]
 fn retirement_events_waits_and_callbacks_share_the_winning_result() {
     for winner in [
