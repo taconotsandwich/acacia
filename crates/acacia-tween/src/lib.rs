@@ -127,6 +127,9 @@ impl TweenPlugin {
         if world.get_resource::<output::OutputQueue>().is_none() {
             world.insert_resource(output::OutputQueue::new(capacity.callbacks as usize));
         }
+        // Write ordering queries hierarchy even for targets without transforms.
+        // Provision the global and thread-local type caches before advancement.
+        let _ = acacia_core::ComponentTypeId::of::<acacia_ecs::hierarchy::Parent>();
         world.register_event::<TweenCompleted>();
         world.register_event::<TweenTerminated>();
         let capacity = world
