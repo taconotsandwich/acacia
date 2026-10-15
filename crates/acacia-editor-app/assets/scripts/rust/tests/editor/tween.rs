@@ -95,6 +95,25 @@ fn button(app: &mut App, entity: acacia_core::Entity, name: &str) {
     click_at(app, point);
 }
 
+#[test]
+fn every_tween_kind_button_creates_its_native_clip() {
+    let (_temp, mut app, thread, entity, path) = tween_fixture();
+    for (index, kind) in [0, 0, 0, 0, 0, 1, 2, 3].into_iter().enumerate() {
+        button(&mut app, entity, "append");
+        let doc: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let nodes = doc["nodes"].as_array().unwrap();
+        assert_eq!(nodes.len(), index + 2, "clip type {index}");
+        assert_eq!(nodes[index + 1]["kind"], kind);
+        if kind == 0 {
+            assert_eq!(nodes[index + 1]["value_kind"], index);
+        }
+        button(&mut app, entity, "kind");
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 fn collection_point(
     app: &App,
     entity: acacia_core::Entity,

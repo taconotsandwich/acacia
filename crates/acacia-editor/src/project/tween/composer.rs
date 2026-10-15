@@ -45,7 +45,7 @@ fn compose(
             1.,
             Default::default(),
         ),
-        "Vector4 / Color" => TweenClip::to(
+        "Vector4" | "Vector4 / Color" => TweenClip::to(
             TweenTarget::named("color").map_err(invalid)?,
             glam::Vec4::ONE,
             1.,
