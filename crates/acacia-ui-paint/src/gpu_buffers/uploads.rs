@@ -209,15 +209,6 @@ impl UiGpuBuffers {
             u64::from(self.view_dynamic_offset(index)),
             bytemuck::cast_slice(matrix),
         );
-        // The slot no longer holds what an upload last put there. Slots are
-        // numbered afresh every frame, so the canvas given this one next may be
-        // a window opened since, whose view the upload would otherwise skip as
-        // already written, leaving it drawn through this matrix.
-        self.upload_cache
-            .lock()
-            .expect("ui upload cache poisoned")
-            .view_matrices
-            .remove(&index);
     }
 
     pub fn record_screen_rect_view_matrix_at(
