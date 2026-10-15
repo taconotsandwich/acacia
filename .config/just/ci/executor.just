@@ -9,29 +9,9 @@ resume run:
         jq -n --arg id "$1" '{id:$id}' | atomic "$CI_RUN/queued.json"
     fi
     flock -u 8
-    ci _launch "$1"
     ci _start
+    ci _launch "$1"
     ci status "$1"
-
-[private]
-_launch run:
-    #!/usr/bin/env bash
-    source "$ACACIA_CI_RECIPES/common.sh"
-    config; run_dir "$1"
-    exec 8>"$CI_STATE/.admission.lock" 9>"$CI_RUN/.launch.lock"
-    flock 8; flock 9
-    [[ ! -f $CI_RUN/cancelled.json && ! -f $CI_RUN/retained.json ]] || exit 0
-    state=$(ci status "$1")
-    [[ $(jq -r .outcome <<<"$state") == queued ]] || exit 0
-    available=$(ci _available "$1" "$(jq -r .cpus <<<"$CI_SPEC")" "$(jq -r .memory_mib <<<"$CI_SPEC")")
-    [[ $available == true ]] || exit 0
-    if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
-        ci _job "$1" | atomic "$CI_RUN/job.json"
-        kube create -f "$CI_RUN/job.json" >&2
-    else
-        ci _podman "$1" >&2
-    fi
-    jq '{id:.id,backend:.backend}' <<<"$CI_SPEC" | atomic "$CI_RUN/submitted.json"
 
 [private]
 _available name cpus memory:
@@ -56,7 +36,9 @@ _available name cpus memory:
         for test_run in "${reserved_tests[@]}"; do [[ $(jq -r .id "$path") != "$test_run" ]] || reserved=true; done
         $reserved && continue
         state=$(ci status "$(jq -r .id "$path")")
-        if [[ -f ${path%/input/spec.json}/submitted.json || $(jq -r .outcome <<<"$state") == running || $(jq -r .outcome <<<"$state") == unknown ]]; then
+        pending=false
+        [[ ! -f ${path%/input/spec.json}/launch.json ]] || pending=$(jq .pending "${path%/input/spec.json}/launch.json")
+        if [[ $pending == true || -f ${path%/input/spec.json}/submitted.json || $(jq -r .outcome <<<"$state") == running || $(jq -r .outcome <<<"$state") == unknown ]]; then
             cpu=$((cpu + $(jq -r .cpus "$path")))
             memory=$((memory + $(jq -r .memory_mib "$path")))
             count=$((count+1))
@@ -137,7 +119,7 @@ _coordinate:
             else
                 pending=true
                 if [[ -f $directory/cancelled.json && $(jq -r .outcome <<<"$state") != unknown ]]; then ci cancel "$name" >/dev/null || true
-                elif [[ $(jq -r .outcome <<<"$state") == queued ]]; then ci _launch "$name" || true; fi
+                elif [[ $(jq -r .outcome <<<"$state") == queued || -f $directory/launch.json && ! -f $directory/submitted.json ]]; then ci _launch "$name" || true; fi
             fi
         done
         jq -n --argjson pid "$$" --argjson checked_at "$(now)" --argjson pending "$pending" '{pid:$pid,checked_at:$checked_at,pending:$pending}' | atomic "$CI_STATE/coordinator.json"

@@ -53,6 +53,7 @@ _observe run:
     if ! $present; then
         reason='"execution object is absent"'
         if $cancelled; then outcome=cancelled; completed=true
+        elif [[ -f $CI_RUN/submission-failed.json ]]; then outcome=infrastructure-failed; completed=true; reason=$(jq .reason "$CI_RUN/submission-failed.json")
         elif $submitted; then outcome=infrastructure-failed; completed=true
         else outcome=queued; fi
     elif $completed; then
@@ -70,8 +71,10 @@ collect run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
-    exec 9>"$CI_RUN/.collect.lock"
-    flock 9
+    # A fast worker can finish before its create response arrives. Wait for
+    # that response to be recorded before freezing the launch evidence.
+    exec 8>"$CI_RUN/.launch.lock" 9>"$CI_RUN/.collect.lock"
+    flock 8; flock 9
     if [[ -f $CI_RUN/retained.json ]]; then cat "$CI_RUN/retained.json"; exit 0; fi
     result=$(ci _observe "$1")
     if [[ $(jq -r .terminal <<<"$result") != true ]]; then printf '%s\n' "$result"; exit 0; fi
@@ -79,6 +82,8 @@ collect run:
     mkdir -p "$evidence"
     jq '.runtime // {}' <<<"$result" | atomic "$evidence/runtime.json"
     [[ ! -f $CI_RUN/runtime-read.json ]] || atomic "$evidence/runtime-read.json" <"$CI_RUN/runtime-read.json"
+    [[ ! -f $CI_RUN/launch.json ]] || atomic "$evidence/launch.json" <"$CI_RUN/launch.json"
+    for path in "$CI_RUN"/launch-*.log*; do cp -- "$path" "$evidence/"; done
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
         pods=$(kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json)
         while IFS= read -r name; do
@@ -129,10 +134,10 @@ cancel run:
     exec 8>"$CI_STATE/.admission.lock" 9>"$CI_RUN/.launch.lock" 6>"$CI_RUN/.collect.lock"
     flock 8; flock 9; flock 6
     state=$(ci _observe "$1")
-    if [[ $(jq -r .terminal <<<"$state") == true ]]; then flock -u 6; ci collect "$1"; exit 0; fi
+    if [[ $(jq -r .terminal <<<"$state") == true ]]; then flock -u 6; flock -u 9; flock -u 8; ci collect "$1"; exit 0; fi
     jq -n --argjson requested_at "$(now)" '{requested_at:$requested_at}' | atomic "$CI_RUN/cancelled.json"
     if [[ $(jq -r .outcome <<<"$state") == unknown ]]; then flock -u 6; printf '%s\n' "$state"; exit 0; fi
-    if [[ $(jq -r .outcome <<<"$state") == queued ]]; then flock -u 6; ci collect "$1"; exit 0; fi
+    if [[ $(jq -r .outcome <<<"$state") == queued ]]; then flock -u 6; flock -u 9; flock -u 8; ci collect "$1"; exit 0; fi
     mkdir -p "$CI_RUN/results/controller"
     printf '%s\n' "$state" | atomic "$CI_RUN/results/controller/before-cancel.json"
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then

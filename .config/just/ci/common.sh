@@ -12,7 +12,7 @@ ci() { just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 6>&- 7>&- 8>&-
 now() { date +%s.%N; }
 identity() { printf '%s-%s-%s\n' "${1:-ci}" "$(date -u +%Y%m%d-%H%M%S)" "$(tr -d - </proc/sys/kernel/random/uuid | cut -c1-12)"; }
 digest() { local value; value=$(sha256sum -- "$1"); printf '%s\n' "${value:0:64}"; }
-name_check() { [[ $1 =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || die "invalid resource name: $1"; }
+name_check() { [[ $1 =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || die "invalid resource name: $1"; }
 image_check() { [[ $1 =~ ^[^[:space:]@]+@sha256:[a-f0-9]{64}$ ]] || die "image must be pinned by registry digest"; }
 positive() { [[ $2 =~ ^[1-9][0-9]*$ ]] || die "$1 must be a positive integer"; }
 relative_check() {

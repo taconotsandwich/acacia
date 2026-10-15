@@ -190,4 +190,6 @@ test:
     record 'unknown Podman state retains capacity and cleanup recovers after confirmed absence'
     ci _test-staging
     record 'concurrent stages reserve their verifier capacity and worker slots atomically'
+    ci _test-launch
+    record 'launch rejection settles while transient errors and lost responses reconcile safely'
     printf '%s checks passed\n' "$passed"
