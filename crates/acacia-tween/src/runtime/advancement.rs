@@ -40,15 +40,14 @@ pub(super) fn run(
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         #[cfg(feature = "profiler")]
         let initial = runtime.playbacks.len();
+        runtime.scheduled.clear();
+        runtime.reap_invalid(world);
         {
             measure_stage!(Ordering);
-            runtime.ordered.clear();
-            runtime.ordered.extend_from_slice(runtime.playbacks.ids());
             runtime
-                .ordered
-                .sort_unstable_by_key(|id| runtime.playbacks.get(*id).map(|p| p.sequence));
+                .domain_order
+                .copy(clock, phase, &mut runtime.ordered);
         }
-        runtime.scheduled.clear();
         let mut offset = 0.0;
         loop {
             let remaining = delta - offset;
@@ -122,17 +121,10 @@ pub(super) fn run(
 }
 
 impl TweenRuntime {
-    fn step(&mut self, world: &mut World, step: Step) {
-        let world_targets = self.ordered.iter().any(|&id| {
-            self.playbacks
-                .get(id)
-                .is_some_and(|p| p.has_world_targets && p.advances_in(step.clock, step.phase))
-        });
-        self.step_sequence = self.step_sequence.wrapping_add(1);
-        for &id in &self.ordered {
-            let Some(playback) = self.playbacks.get(id) else {
-                continue;
-            };
+    // Validate every domain before selecting advancing roots. Paused and delayed
+    // targets remain promptly reaped, including when another domain is stepped.
+    fn reap_invalid(&mut self, world: &mut World) {
+        for (id, playback) in self.playbacks.iter() {
             let outcome = if let Some(result) = playback.lease.snapshot().result {
                 Some(result.outcome)
             } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
@@ -141,10 +133,19 @@ impl TweenRuntime {
                 playback.validate_targets(world).err()
             };
             if let Some(outcome) = outcome {
-                self.retiring.push((id, outcome, step.at(0.)));
+                self.retiring.push((id, outcome, 0.));
             }
         }
         self.flush_retirements(world);
+    }
+
+    fn step(&mut self, world: &mut World, step: Step) {
+        let world_targets = self.ordered.iter().any(|&id| {
+            self.playbacks
+                .get(id)
+                .is_some_and(|p| p.has_world_targets && p.advances_in(step.clock, step.phase))
+        });
+        self.step_sequence = self.step_sequence.wrapping_add(1);
         let ending = self.ordered.iter().any(|&id| {
             self.playbacks.get(id).is_some_and(|p| {
                 p.advances_in(step.clock, step.phase)

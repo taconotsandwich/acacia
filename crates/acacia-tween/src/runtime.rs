@@ -18,6 +18,7 @@ mod advancement;
 mod capture;
 pub(crate) mod definition;
 pub(crate) mod diagnostics;
+mod ordering;
 mod ownership;
 mod ownership_index;
 mod sampling;
@@ -59,6 +60,7 @@ pub struct TweenRuntime {
     scheduled_diagnostics: [diagnostics::TweenAdvanceDiagnostic; 8],
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
+    domain_order: ordering::DomainOrder,
     storage: storage::StoragePool,
     claims: Vec<SlotId>,
     claim_seen: Vec<u64>,
@@ -118,6 +120,7 @@ impl TweenRuntime {
             scheduled_diagnostics: diagnostics::empty(),
             playbacks: Arena::new(capacity),
             ordered: Vec::with_capacity(capacity as usize),
+            domain_order: ordering::DomainOrder::new(capacity as usize),
             storage: storage::StoragePool::new(capacity as usize, limits.timeline_nodes as usize),
             claims: Vec::with_capacity(capacity as usize),
             claim_seen: vec![0; capacity as usize],
@@ -296,6 +299,9 @@ pub(crate) fn play(
                     .count();
             runtime.provision(world);
             runtime.ownership.insert(id, &playback);
+            runtime
+                .domain_order
+                .insert(id, clip.settings().clock, clip.settings().update_phase);
             let allocated = runtime
                 .playbacks
                 .insert(playback)

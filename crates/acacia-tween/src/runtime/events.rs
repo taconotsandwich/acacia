@@ -60,6 +60,7 @@ impl TweenRuntime {
         let Some(mut playback) = self.playbacks.remove(id) else {
             return;
         };
+        self.domain_order.remove(id);
         self.ownership.remove(id, &playback);
         self.live_nodes -= playback.nodes.len();
         self.live_sequences -=
