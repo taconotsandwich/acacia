@@ -95,18 +95,7 @@ impl TweenPlugin {
         world: &mut acacia_ecs::World,
         delta_seconds: f64,
     ) -> Result<(), TweenError> {
-        error::validate_time(delta_seconds)?;
-        runtime::maintain(world);
-        runtime::preflight(world, delta_seconds, TweenClock::Manual, None)?;
-        for phase in [
-            TweenUpdatePhase::EarlyUpdate,
-            TweenUpdatePhase::FixedUpdate,
-            TweenUpdatePhase::Update,
-            TweenUpdatePhase::LateUpdate,
-        ] {
-            runtime::advance(world, delta_seconds, TweenClock::Manual, phase)?;
-        }
-        Ok(())
+        runtime::run_manual(world, delta_seconds)
     }
 
     pub fn copy_scheduled_diagnostics(

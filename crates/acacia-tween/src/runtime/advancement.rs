@@ -30,16 +30,57 @@ pub(super) fn run(
     clock: TweenClock,
     phase: TweenUpdatePhase,
 ) -> Result<(), TweenError> {
-    crate::error::validate_time(delta)?;
-    maintain(world);
-    super::preflight(world, delta, clock, Some(phase))?;
+    traced(world, |world| run_inner(world, delta, clock, phase))
+}
+
+pub(crate) fn run_manual(world: &mut World, delta: f64) -> Result<(), TweenError> {
+    traced(world, |world| {
+        crate::error::validate_time(delta)?;
+        maintain(world);
+        super::preflight(world, delta, TweenClock::Manual, None)?;
+        for phase in [
+            TweenUpdatePhase::EarlyUpdate,
+            TweenUpdatePhase::FixedUpdate,
+            TweenUpdatePhase::Update,
+            TweenUpdatePhase::LateUpdate,
+        ] {
+            run_inner(world, delta, TweenClock::Manual, phase)?;
+        }
+        Ok(())
+    })
+}
+
+fn traced(
+    world: &mut World,
+    advance: impl FnOnce(&mut World) -> Result<(), TweenError>,
+) -> Result<(), TweenError> {
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_timeline");
     #[cfg(feature = "profiler")]
-    let mut counts = (0, 0);
+    let initial = super::active_count(world);
+    let result = advance(world);
+    #[cfg(feature = "profiler")]
+    {
+        let live = super::active_count(world);
+        acacia_profiler::scope::counter("tween_playbacks", u64::from(live));
+        acacia_profiler::scope::counter(
+            "tween_retirements",
+            u64::from(initial.saturating_sub(live)),
+        );
+    }
+    result
+}
+
+fn run_inner(
+    world: &mut World,
+    delta: f64,
+    clock: TweenClock,
+    phase: TweenUpdatePhase,
+) -> Result<(), TweenError> {
+    crate::error::validate_time(delta)?;
+    maintain(world);
+    super::preflight(world, delta, clock, Some(phase))?;
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
-        #[cfg(feature = "profiler")]
-        let initial = runtime.playbacks.len();
         {
             measure_stage!(Ordering);
             runtime
@@ -94,23 +135,13 @@ pub(super) fn run(
             offset += amount;
         }
         runtime.flush_scheduled();
-        #[cfg(feature = "profiler")]
-        {
-            counts = (
-                runtime.playbacks.len() as u64,
-                (initial - runtime.playbacks.len()) as u64,
-            );
-        }
     });
-    #[cfg(feature = "profiler")]
-    {
-        acacia_profiler::scope::counter("tween_playbacks", counts.0);
-        acacia_profiler::scope::counter("tween_retirements", counts.1);
-    }
     Ok(())
 }
 
 pub(crate) fn maintain(world: &mut World) {
+    #[cfg(feature = "profiler")]
+    let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_maintenance");
     super::preview::collect_abandoned(world);
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         // Admission reserves terminal and release notifications independently

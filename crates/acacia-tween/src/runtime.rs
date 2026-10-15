@@ -15,7 +15,7 @@ use crate::{
 mod admission;
 pub(crate) use admission::play;
 mod advancement;
-pub(crate) use advancement::maintain;
+pub(crate) use advancement::run_manual;
 mod capture;
 pub(crate) mod definition;
 pub(crate) mod diagnostics;
@@ -250,6 +250,8 @@ pub(crate) fn preflight(
     phase: Option<TweenUpdatePhase>,
 ) -> Result<(), TweenError> {
     measure_stage!(Preflight);
+    #[cfg(feature = "profiler")]
+    let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_preflight");
     let Some(runtime) = world.get_resource::<TweenRuntime>() else {
         return Ok(());
     };
