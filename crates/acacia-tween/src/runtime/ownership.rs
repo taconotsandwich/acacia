@@ -13,6 +13,9 @@ impl TweenRuntime {
         step: Option<Step>,
     ) -> bool {
         measure_stage!(Claims);
+        if self.retire_interrupted_claim(world, id, step) {
+            return false;
+        }
         let Some(playback) = self.playbacks.get(id) else {
             return false;
         };
@@ -26,6 +29,9 @@ impl TweenRuntime {
         let policy = playback.nodes[0].settings.conflict;
         let count = playback.nodes.len();
         for index in 0..count {
+            if self.retire_interrupted_claim(world, id, step) {
+                return false;
+            }
             self.claims.clear();
             self.claim_epoch = self.claim_epoch.wrapping_add(1);
             if self.claim_epoch == 0 {
@@ -83,6 +89,9 @@ impl TweenRuntime {
                     }
                 }
             }
+            if self.retire_interrupted_claim(world, id, step) {
+                return false;
+            }
             self.claims
                 .sort_unstable_by_key(|id| (id.index, id.generation));
             if policy == TweenConflictPolicy::Reject && !self.claims.is_empty() {
@@ -90,7 +99,15 @@ impl TweenRuntime {
                 return false;
             }
             for i in 0..self.claims.len() {
+                // Retirement wakes native waiters synchronously. A previous
+                // victim's waker can interrupt this claimant before the next.
+                if self.retire_interrupted_claim(world, id, step) {
+                    return false;
+                }
                 self.retire_claim(world, self.claims[i], TweenOutcome::Replaced, step);
+            }
+            if self.retire_interrupted_claim(world, id, step) {
+                return false;
             }
             let node = &mut self.playbacks.get_mut(id).expect("claimant retained").nodes[index];
             node.activated = true;
@@ -180,5 +197,22 @@ impl TweenRuntime {
         } else {
             self.retire(world, id, outcome);
         }
+    }
+
+    fn retire_interrupted_claim(
+        &mut self,
+        world: &mut World,
+        id: SlotId,
+        step: Option<Step>,
+    ) -> bool {
+        let Some(outcome) = self
+            .playbacks
+            .get(id)
+            .and_then(|playback| playback.interruption())
+        else {
+            return false;
+        };
+        self.retire_claim(world, id, outcome, step);
+        true
     }
 }

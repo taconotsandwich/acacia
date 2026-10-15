@@ -283,6 +283,20 @@ impl Playback {
             && self.time_scale > 0.0
             && self.nodes[0].settings.clock == clock
             && self.nodes[0].settings.update_phase == phase
+            && self.interruption().is_none()
+    }
+
+    pub(super) fn interruption(&self) -> Option<TweenOutcome> {
+        self.lease
+            .snapshot()
+            .result
+            .map(|result| result.outcome)
+            .or_else(|| {
+                self.lease
+                    .cancel_requested
+                    .load(std::sync::atomic::Ordering::Acquire)
+                    .then_some(TweenOutcome::Canceled)
+            })
     }
 
     pub(super) fn completion_duration(&mut self) -> f64 {

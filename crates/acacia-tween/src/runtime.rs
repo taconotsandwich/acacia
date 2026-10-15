@@ -273,8 +273,6 @@ pub(crate) fn preflight(
                 clock,
                 phase.unwrap_or(playback.nodes[0].settings.update_phase),
             )
-            || playback.lease.snapshot().result.is_some()
-            || playback.lease.cancel_requested.load(Ordering::Acquire)
             || playback.validate_targets(world).is_err()
         {
             continue;

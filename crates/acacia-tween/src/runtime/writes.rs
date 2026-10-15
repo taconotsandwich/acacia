@@ -39,14 +39,7 @@ impl TweenRuntime {
             let Some(playback) = self.playbacks.get_mut(id) else {
                 continue;
             };
-            if playback.write_failed
-                || !playback.advances_in(clock, phase)
-                || playback
-                    .lease
-                    .cancel_requested
-                    .load(std::sync::atomic::Ordering::Acquire)
-                || playback.lease.snapshot().result.is_some()
-            {
+            if playback.write_failed || !playback.advances_in(clock, phase) {
                 continue;
             }
             let next = sample_at.unwrap_or_else(|| {

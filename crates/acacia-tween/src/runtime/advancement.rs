@@ -1,8 +1,10 @@
 use acacia_ecs::World;
-use std::sync::atomic::Ordering;
 
 use super::TweenRuntime;
 use crate::{TweenClock, TweenError, TweenOutcome, TweenUpdatePhase};
+
+#[cfg(all(test, feature = "dimension-3d"))]
+mod tests;
 
 #[derive(Clone, Copy)]
 pub(super) struct Step {
@@ -182,13 +184,9 @@ impl TweenRuntime {
     fn reap_invalid(&mut self, world: &mut World) {
         for (id, playback) in self.playbacks.iter() {
             measure_count!(maintenance_roots);
-            let outcome = if let Some(result) = playback.lease.snapshot().result {
-                Some(result.outcome)
-            } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
-                Some(TweenOutcome::Canceled)
-            } else {
-                playback.validate_targets(world).err()
-            };
+            let outcome = playback
+                .interruption()
+                .or_else(|| playback.validate_targets(world).err());
             if let Some(outcome) = outcome {
                 self.retiring.push((id, outcome, 0.));
             }
@@ -254,7 +252,7 @@ impl TweenRuntime {
             if let Some(outcome) = self
                 .playbacks
                 .get(id)
-                .and_then(|p| p.validate_targets(world).err())
+                .and_then(|p| p.interruption().or_else(|| p.validate_targets(world).err()))
             {
                 self.retire_scheduled(world, id, outcome, step.at(0.0));
                 continue;
@@ -274,10 +272,8 @@ impl TweenRuntime {
                 continue;
             };
             let mut retirement_at = step.at(0.0);
-            let outcome = if let Some(result) = playback.lease.snapshot().result {
-                Some(result.outcome)
-            } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
-                Some(TweenOutcome::Canceled)
+            let outcome = if let Some(outcome) = playback.interruption() {
+                Some(outcome)
             } else if !playback.advances_in(step.clock, step.phase) {
                 None
             } else {
