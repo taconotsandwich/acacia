@@ -117,6 +117,7 @@ impl RenderCoordinator {
             asset_preview_requests,
             game_view_requests,
             viewport_measured,
+            asset_preview_measured,
             active_viewport_preview,
             active_asset_preview,
             timeline_scrub,
@@ -133,6 +134,7 @@ impl RenderCoordinator {
             asset_input,
             asset_preview,
             asset_preview_requests,
+            asset_preview_measured,
             active_asset_preview,
         );
         let game = drive_game_view_surface(
@@ -195,6 +197,22 @@ fn assert_live_surface_projection(
     );
 }
 
+/// The size the frontend measured for a visible surface, noting in `measured`
+/// once it has reported one. The editor 2D camera frames a world from the
+/// size of its first render, so a surface draws no world until `measured`.
+fn measured_render_metrics(
+    measured: &mut bool,
+    visible: bool,
+    surface: Option<ViewportSurfaceMetrics>,
+    scale: f32,
+) -> Option<RenderBufferMetrics> {
+    let metrics = visible
+        .then(|| viewport_render_metrics(surface, scale))
+        .flatten();
+    *measured |= metrics.is_some();
+    metrics
+}
+
 fn drive_world_viewport_surface(
     input: WorldViewportSurfaceDrive<'_>,
     renderer: &mut ViewportRenderer,
@@ -231,11 +249,8 @@ fn drive_world_viewport_surface(
         request_frames(frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
     }
 
-    let render_size = visible
-        .then(|| viewport_render_metrics(surface, scale))
-        .flatten();
+    let render_size = measured_render_metrics(measured, visible, surface, scale);
     if let Some(metrics) = render_size {
-        *measured = true;
         let (width, height) = metrics.size();
         let old_size = (renderer.width(), renderer.height());
         renderer.resize_display(width, height, metrics.scale_factor);
@@ -304,6 +319,7 @@ fn drive_asset_preview_surface(
     input: AssetPreviewSurfaceDrive<'_>,
     renderer: &mut ViewportRenderer,
     frame_requests: &mut u8,
+    measured: &mut bool,
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> AssetPreviewSurfaceTick {
     let AssetPreviewSurfaceDrive {
@@ -340,6 +356,7 @@ fn drive_asset_preview_surface(
 
     let drive_continuously = visible && viewport_needs_startup_render(&renderer.debug_stats());
     let mut size_changed = false;
+    let measured_size = measured_render_metrics(measured, visible, surface, scale);
     let desired_render_size =
         |active_key: &Option<ViewportPreviewKey>| -> Option<RenderBufferMetrics> {
             if !visible {
@@ -353,7 +370,7 @@ fn drive_asset_preview_surface(
                     });
                 }
             }
-            viewport_render_metrics(surface, scale)
+            measured_size
         };
 
     let render_size = desired_render_size(active_key);
@@ -403,11 +420,23 @@ fn drive_asset_preview_surface(
         }
     }
 
-    consume_frame_request(frame_requests, drive_continuously);
-
     let uses_runtime_surface = active_key
         .as_ref()
         .is_some_and(asset_preview_uses_runtime_surface);
+    // A UIDocument preview renders at its own size. Any other preview draws
+    // a world, so it waits, keeping its frame requests, for the panel's size.
+    if !uses_runtime_surface && !*measured {
+        let frame = capture_presentation(renderer, None).filter(|_| visible);
+        return AssetPreviewSurfaceTick {
+            frame,
+            image: None,
+            error,
+            advanced: false,
+        };
+    }
+
+    consume_frame_request(frame_requests, drive_continuously);
+
     let frame = if uses_runtime_surface {
         capture_presentation(renderer, Some(ViewportSurfaceKind::RuntimeGameView))
     } else {
