@@ -11,6 +11,7 @@ pub(super) struct WriteRecord {
 }
 
 impl TweenRuntime {
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn stage_writes(
         &mut self,
         world: &mut World,
@@ -18,6 +19,7 @@ impl TweenRuntime {
         clock: TweenClock,
         phase: TweenUpdatePhase,
         at: f64,
+        sample_at: Option<f64>,
     ) {
         self.writes.clear();
         for i in 0..self.ordered.len() {
@@ -34,7 +36,9 @@ impl TweenRuntime {
             {
                 continue;
             }
-            let next = (playback.elapsed + delta * playback.time_scale).min(playback.duration());
+            let next = sample_at.unwrap_or_else(|| {
+                (playback.elapsed + delta * playback.time_scale).min(playback.duration())
+            });
             let result = playback.validate_targets(world).and_then(|()| {
                 playback.sample_values(next, |node, target, value| {
                     self.writes.push(WriteRecord {

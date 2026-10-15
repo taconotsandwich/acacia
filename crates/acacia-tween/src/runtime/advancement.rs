@@ -152,8 +152,26 @@ impl TweenRuntime {
                     && p.elapsed + step.delta * p.time_scale >= p.duration()
             })
         });
+        // A sole local root already determines the final write order. Stage the
+        // exact capture instant once, then reuse it for the first leaf capture.
+        let single_local = !world_targets && self.ordered.len() == 1;
+        let staged_capture = if single_local && step.capture {
+            self.playbacks.get(self.ordered[0]).and_then(|p| {
+                p.next_capture_time()
+                    .filter(|&at| at <= p.elapsed + step.delta * p.time_scale)
+            })
+        } else {
+            None
+        };
         if step.capture || world_targets || ending {
-            self.stage_writes(world, step.delta, step.clock, step.phase, step.at(0.0));
+            self.stage_writes(
+                world,
+                step.delta,
+                step.clock,
+                step.phase,
+                step.at(0.0),
+                staged_capture,
+            );
             self.flush_retirements(world);
         }
         // The old endpoints are already written. Completed ownership ends at
@@ -176,6 +194,14 @@ impl TweenRuntime {
         for i in 0..self.ordered.len() {
             measure_count!(visited_roots);
             let id = self.ordered[i];
+            if let Some(outcome) = self
+                .playbacks
+                .get(id)
+                .and_then(|p| p.validate_targets(world).err())
+            {
+                self.retire_scheduled(world, id, outcome, step.at(0.0));
+                continue;
+            }
             let through = self
                 .playbacks
                 .get(id)
@@ -190,14 +216,11 @@ impl TweenRuntime {
             let Some(playback) = self.playbacks.get_mut(id) else {
                 continue;
             };
-            let invalid = playback.validate_targets(world).err();
             let mut retirement_at = step.at(0.0);
             let outcome = if let Some(result) = playback.lease.snapshot().result {
                 Some(result.outcome)
             } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
                 Some(TweenOutcome::Canceled)
-            } else if invalid.is_some() {
-                invalid
             } else if !playback.advances_in(step.clock, step.phase) {
                 None
             } else {
@@ -206,7 +229,7 @@ impl TweenRuntime {
                 let next = callback_end.min(playback.duration());
                 let first = !playback.started;
                 measure_stage!(Evaluation);
-                match playback.evaluate(world, next, false) {
+                match playback.evaluate_staged(world, next, false, staged_capture) {
                     Ok(completed) => {
                         if completed {
                             let within = ((playback.duration() - previous) / playback.time_scale)
@@ -242,11 +265,18 @@ impl TweenRuntime {
                 }
             }
         }
-        if world_targets || step.capture || ending {
+        if world_targets || (!single_local && (step.capture || ending)) {
             for i in 0..self.ordered.len() {
                 self.final_writes(self.ordered[i]);
             }
-            self.stage_writes(world, 0.0, step.clock, step.phase, step.at(step.delta));
+            self.stage_writes(
+                world,
+                0.0,
+                step.clock,
+                step.phase,
+                step.at(step.delta),
+                None,
+            );
         }
         self.flush_retirements(world);
     }

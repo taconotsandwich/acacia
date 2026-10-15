@@ -388,10 +388,20 @@ impl Playback {
         seek: bool,
     ) -> Result<bool, TweenOutcome> {
         self.validate_targets(world)?;
+        self.evaluate_staged(world, elapsed, seek, None)
+    }
+
+    pub(super) fn evaluate_staged(
+        &mut self,
+        world: &mut World,
+        elapsed: f64,
+        seek: bool,
+        staged_capture: Option<f64>,
+    ) -> Result<bool, TweenOutcome> {
         if seek {
             self.restore_baseline(world)?;
         }
-        self.capture_through(world, elapsed)?;
+        self.capture_through(world, elapsed, staged_capture)?;
         let old_cycle = root_cycle(&self.nodes[0], self.elapsed);
         let new_cycle = root_cycle(&self.nodes[0], elapsed);
         if new_cycle != old_cycle && self.nodes[0].settings.repeat.mode == TweenCycleMode::Restart {

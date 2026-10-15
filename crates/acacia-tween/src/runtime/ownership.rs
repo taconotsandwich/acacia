@@ -16,9 +16,12 @@ impl TweenRuntime {
         let Some(playback) = self.playbacks.get(id) else {
             return false;
         };
-        if let Err(outcome) = playback.validate_targets(world) {
-            self.retire_claim(world, id, outcome, step);
-            return false;
+        // Scheduled advancement validated this root before entering its claims.
+        if step.is_none() {
+            if let Err(outcome) = playback.validate_targets(world) {
+                self.retire_claim(world, id, outcome, step);
+                return false;
+            }
         }
         let policy = playback.nodes[0].settings.conflict;
         let count = playback.nodes.len();
@@ -50,7 +53,7 @@ impl TweenRuntime {
                         return false;
                     }
                 };
-                if policy != TweenConflictPolicy::Coexist {
+                if policy != TweenConflictPolicy::Coexist && self.playbacks.len() > 1 {
                     for (other_id, other_node) in self.ownership.candidates(target) {
                         measure_count!(candidates);
                         if other_id == id

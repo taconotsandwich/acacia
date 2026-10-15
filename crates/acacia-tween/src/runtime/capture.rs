@@ -131,6 +131,7 @@ impl Playback {
         &mut self,
         world: &mut World,
         elapsed: f64,
+        mut staged_capture: Option<f64>,
     ) -> Result<(), TweenOutcome> {
         while let Some(event) = self.capture_order.get(self.capture_cursor).copied() {
             if !event.at.is_finite() || event.at > elapsed {
@@ -138,7 +139,9 @@ impl Playback {
             }
             match event.kind {
                 CaptureKind::Leaf => {
-                    self.write_at(world, event.at)?;
+                    if staged_capture != Some(event.at) {
+                        self.write_at(world, event.at)?;
+                    }
                     if let NodeContent::Leaf { target, from, .. } =
                         &mut self.nodes[event.node].content
                     {
@@ -156,6 +159,7 @@ impl Playback {
                     self.capture_group(world, event.node, true)?;
                 }
             }
+            staged_capture = None;
             self.capture_cursor += 1;
         }
         Ok(())
