@@ -1,10 +1,11 @@
 //! Global particle budget and frustum-culling behavior.
 //!
-//! Two concerns from the particle spec live here:
+//! Two concerns live here (see
+//! [the spec](crate::spec#level-of-detail-culling-and-budgets)):
 //!
 //! - **Global particle budget** ([`VfxBudget`]): a cap on the total number of
-//!   live particles across *all* emitters (spec §15 "Global Particle Budget" and
-//!   §16 "Memory Budget"). A frame-scoped remaining counter is reset each frame
+//!   live particles across *all* emitters, plus the memory caps of each
+//!   backend. A frame-scoped remaining counter is reset each frame
 //!   and decremented as emitters report their live counts; new spawns are
 //!   clamped so the running total never exceeds the budget. Existing particles
 //!   are **never** killed to make room — only spawns are throttled.
@@ -16,10 +17,10 @@ use acacia_core::Resource;
 use serde::{Deserialize, Serialize};
 
 /// Default global particle budget when [`VfxBudget`] is registered without an
-/// explicit value (spec example: `100000`).
+/// explicit value.
 pub const DEFAULT_GLOBAL_PARTICLE_BUDGET: u32 = 100_000;
 
-/// Default informational CPU budget in bytes (spec example: `32 MB`).
+/// Default advisory CPU budget in bytes (32 MiB).
 pub const DEFAULT_CPU_BUDGET_BYTES: u64 = 32 * 1024 * 1024;
 
 /// Default cap on the GPU backend's device memory, in bytes (256 MiB).
@@ -130,7 +131,7 @@ pub struct CullingConfig {
     /// Keep simulating (advancing `elapsed`, ageing, spawning) while the emitter
     /// is frustum-culled, so particles are in the correct state on re-entry.
     /// When `false`, simulation pauses entirely while culled (the renderer skips
-    /// it either way). Defaults to `true` (the spec default).
+    /// it either way). Defaults to `true`.
     #[serde(default = "default_true")]
     pub simulate_off_screen: bool,
 }

@@ -1,7 +1,7 @@
 //! Distance-based level of detail for particle emitters.
 //!
-//! An emitter's distance to the camera selects one of three LOD bands
-//! (particle spec §15):
+//! An emitter's distance to the camera selects one of three LOD bands (see
+//! [the spec](crate::spec#level-of-detail-culling-and-budgets)):
 //!
 //! | Band    | Distance              | Spawn scale |
 //! |---------|-----------------------|-------------|
@@ -12,8 +12,10 @@
 //! [`lod_spawn_scale`] returns the multiplier; the simulate step multiplies the
 //! effect's `spawn_rate` by it *before* the fractional accumulator, so a
 //! `factor` of `0.5` halves the long-run spawn count. Beyond `far` the scale is
-//! `0.0` (no new particles) and the renderer additionally skips the emitter (a
-//! later unit).
+//! `0.0`: nothing new spawns, and the particles already alive finish their
+//! lifetimes and keep drawing, so crossing `far` never pops. LOD only scales
+//! spawning; whether an off-screen emitter keeps simulating is
+//! [`CullingConfig`](crate::CullingConfig)'s concern.
 //!
 //! LOD is opt-in: [`ParticleEffect::lod`](crate::effect::ParticleEffect) is
 //! `None` by default, in which case the simulate step skips the distance
@@ -32,7 +34,8 @@ use serde::{Deserialize, Serialize};
 pub struct LodConfig {
     /// Distance below which the emitter runs at full spawn rate.
     pub near: f32,
-    /// Distance above which the emitter is culled (no spawn, no render).
+    /// Distance above which the emitter spawns nothing; its live particles
+    /// still finish their lifetimes.
     pub far: f32,
     /// Spawn-rate multiplier applied between `near` and `far` (e.g. `0.5`).
     pub factor: f32,
@@ -40,7 +43,7 @@ pub struct LodConfig {
 
 impl Default for LodConfig {
     fn default() -> Self {
-        // Mirrors the spec's example block; effects opt in by setting `lod`.
+        // Effects opt in by setting `lod`; these are the documented defaults.
         Self {
             near: 20.0,
             far: 50.0,

@@ -1,0 +1,44 @@
+# A one-shot burst of sparks thrown out of a cone, falling and fading.
+# targets: cpu-3d gpu-3d
+type = "acacia.vfx.particleeffect"
+schema = 2
+
+[lifecycle]
+duration = 1.0
+looping = false
+max_particles = 128
+
+[emission]
+rate_over_time = 0.0
+bursts = [{ time = 0.0, count = { mode = "Range", min = 40.0, max = 60.0 } }]
+
+[shape]
+type = "Cone"
+angle = 0.5
+radius = 0.05
+
+[initial]
+lifetime = { mode = "Range", min = 0.4, max = 0.8 }
+speed = { mode = "Range", min = 4.0, max = 9.0 }
+size = 0.05
+color = [1.0, 0.85, 0.4, 1.0]
+
+[[modifiers]]
+type = "Gravity"
+acceleration = [0.0, -9.81, 0.0]
+
+[[modifiers]]
+type = "LinearDrag"
+drag = 1.5
+
+[[modifiers]]
+type = "ColorOverLifetime"
+color = { mode = "Gradient", gradient = { keys = [
+    { t = 0.0, value = [1.0, 1.0, 1.0, 1.0] },
+    { t = 1.0, value = [1.0, 0.3, 0.0, 0.0] },
+] } }
+
+[render]
+mode = "StretchedBillboard"
+blend = "Additive"
+stretch = { length_scale = 1.0, velocity_scale = 0.05 }

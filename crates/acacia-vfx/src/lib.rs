@@ -6,8 +6,8 @@
 //! the GPU ([`ParticleBackend`]); [`VfxPlugin`] simulates them and
 //! [`VfxRenderPlugin`] draws them.
 //!
-//! The crate root is the whole supported API. [`unstable`] holds engine
-//! tooling hooks that may change in any release.
+//! The crate root is the whole supported API, frozen as [`spec`] describes.
+//! [`unstable`] holds engine tooling hooks that may change in any release.
 
 #[cfg(test)]
 #[path = "tests/authored_ledger/mod.rs"]
@@ -81,6 +81,9 @@ pub use validate::{
     ValidationTarget, CAPABILITIES,
 };
 pub use value::{ParticleColor, ParticleValue, RandomMode, ValueType};
+
+#[doc = include_str!("../SPEC.md")]
+pub mod spec {}
 
 /// Engine tooling hooks: node-descriptor registration for the authoring
 /// registry and the shader sources the offline compiler bakes.

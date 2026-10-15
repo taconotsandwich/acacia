@@ -1,0 +1,26 @@
+# A short-lived comet whose particles leave tapering trails; works in 2D and 3D.
+# targets: cpu-3d gpu-3d cpu-2d gpu-2d
+type = "acacia.vfx.particleeffect"
+schema = 2
+
+[lifecycle]
+looping = true
+max_particles = 32
+
+[emission]
+rate_over_time = 6.0
+
+[initial]
+lifetime = 1.5
+speed = 3.0
+size = 0.15
+color = { mode = "Range", min = [0.6, 0.8, 1.0, 1.0], max = [1.0, 1.0, 1.0, 1.0] }
+
+[[modifiers]]
+type = "LinearDrag"
+drag = 0.5
+
+[render]
+mode = "Trail"
+blend = "Premultiplied"
+trail = { lifetime = 0.4, width = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 1.0 }, { t = 1.0, value = 0.0 }] } } }

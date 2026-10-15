@@ -1,0 +1,45 @@
+# Rain that hits the world, reports each hit to scripts and splashes.
+# World collision and script events run on the CPU backend only.
+# targets: cpu-3d
+# rejects: gpu-3d
+type = "acacia.vfx.particleeffect"
+schema = 2
+
+[lifecycle]
+looping = true
+max_particles = 1024
+
+[emission]
+rate_over_time = 200.0
+
+[shape]
+type = "Box"
+half_extents = [5.0, 0.0, 5.0]
+
+[shape_options]
+rotation = [3.1415927, 0.0, 0.0]
+
+[initial]
+lifetime = 2.0
+speed = 12.0
+size = 0.02
+color = [0.7, 0.8, 1.0, 0.5]
+
+[[modifiers]]
+type = "Gravity"
+
+[render]
+mode = "StretchedBillboard"
+stretch = { velocity_scale = 0.02 }
+
+[collision]
+mode = "World"
+lifetime_loss = 1.0
+
+[events]
+collision = true
+
+[[sub_emitters]]
+event = "Collision"
+effect = "0f8c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f"
+count = 4

@@ -43,9 +43,12 @@ enum Claim {
     /// Read by shipping code; the locus names where.
     Consumed(&'static str),
     /// Read on some paths only; the locus names where, and what is left out.
+    /// The frozen surface has no partial field; the variant stays so a new
+    /// field can be claimed as one honestly.
+    #[allow(dead_code)]
     Partial(&'static str),
     /// Authored and read nowhere; the locus says what is missing. No field
-    /// is a gap today; the variant stays so a new field can be claimed as one.
+    /// is a gap; the variant stays for the same reason.
     #[allow(dead_code)]
     Gap(&'static str),
 }
@@ -250,9 +253,22 @@ const PARAMETER_CLAIMS: &[Entry] = &[
 ];
 
 const LOD_CLAIMS: &[Entry] = &[
-    ("factor", Claim::Consumed("lod::lod_spawn_scale returns it as the spawn multiplier in the reduced band")),
-    ("far", Claim::Partial("far ends the reduced band in lod::lod_spawn_scale, so nothing spawns past it, but the renderer does not additionally skip the emitter — lod.rs records that half as a later unit")),
-    ("near", Claim::Consumed("lod::lod_spawn_scale holds the full spawn rate up to it")),
+    (
+        "factor",
+        Claim::Consumed(
+            "lod::lod_spawn_scale returns it as the spawn multiplier in the reduced band",
+        ),
+    ),
+    (
+        "far",
+        Claim::Consumed(
+            "lod::lod_spawn_scale ends the reduced band at it, so nothing spawns past it",
+        ),
+    ),
+    (
+        "near",
+        Claim::Consumed("lod::lod_spawn_scale holds the full spawn rate up to it"),
+    ),
 ];
 
 const EVENT_CLAIMS: &[Entry] = &[
@@ -282,10 +298,11 @@ const CULLING_CLAIMS: &[Entry] = &[(
     ),
 )];
 
-/// The authored surface that is not fully consumed today, as
-/// `(subject, field, category)`. Pinned so that closing one of these — or
-/// letting a new one in — has to be written down here.
-const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[("LodConfig", "far", "partial")];
+/// The authored surface that is not fully consumed, as
+/// `(subject, field, category)`. The surface is frozen with none: every
+/// authored field does what it says on every backend that runs it, and
+/// letting a partial field in has to be written down here.
+const UNCONSUMED_SURFACE: &[(&str, &str, &str)] = &[];
 
 /// An effect with every optional section filled in, so serializing it
 /// writes every key an author can set.

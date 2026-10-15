@@ -1,0 +1,1225 @@
+---
+source: crates/acacia-vfx/tests/integration/api_snapshot/mod.rs
+expression: render(&krate)
+---
+// ==== BlendMode ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum BlendMode {
+    #[default]
+    Alpha,
+    Additive,
+    Premultiplied,
+    Multiply,
+}
+impl BlendMode {
+    pub fn is_order_dependent(self) -> bool {}
+}
+
+// ==== Burst ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct Burst {
+    #[serde(default)]
+    pub time: f32,
+    pub count: ParticleValue<f32>,
+    #[serde(default = "one_cycle")]
+    pub cycles: u32,
+    #[serde(default)]
+    pub interval: f32,
+    #[serde(default = "certain")]
+    pub probability: f32,
+}
+impl Burst {
+    pub fn once(time: f32, count: u32) -> Self {}
+    pub fn repeating(time: f32, count: u32, cycles: u32, interval: f32) -> Self {}
+}
+impl Default for Burst {}
+
+// ==== CAPABILITIES ====
+pub const CAPABILITIES: &[Capability] = &[
+    Capability {
+        path: "collision.mode",
+        feature: "world collision (physics queries whose hits name the collider)",
+        cpu: true,
+        gpu: false,
+        two_d: true,
+        uses: uses_world_collision,
+    },
+    Capability {
+        path: "collision.mode",
+        feature: "depth-buffer collision",
+        cpu: false,
+        gpu: true,
+        two_d: false,
+        uses: uses_depth_collision,
+    },
+    Capability {
+        path: "events.death",
+        feature: "death events for game code",
+        cpu: true,
+        gpu: false,
+        two_d: true,
+        uses: uses_death_events,
+    },
+    Capability {
+        path: "events.collision",
+        feature: "collision events for game code",
+        cpu: true,
+        gpu: false,
+        two_d: true,
+        uses: uses_collision_events,
+    },
+];
+
+// ==== CURRENT_SCHEMA ====
+pub const CURRENT_SCHEMA: u32 = 2;
+
+// ==== Capability ====
+#[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
+/// (has private fields)
+pub struct Capability {
+    pub path: &'static str,
+    pub feature: &'static str,
+    pub cpu: bool,
+    pub gpu: bool,
+    pub two_d: bool,
+}
+impl Capability {
+    pub fn is_used_by(&self, effect: &ParticleEffect) -> bool {}
+    pub fn runs_for(&self, target: ValidationTarget) -> bool {}
+    pub fn runs_on(&self, backend: ParticleBackend) -> bool {}
+}
+
+// ==== CollisionConfig ====
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct CollisionConfig {
+    #[serde(default)]
+    pub mode: CollisionMode,
+    #[serde(default)]
+    pub response: bool,
+    #[serde(default = "default_bounce")]
+    pub bounce: f32,
+    #[serde(default)]
+    pub dampen: f32,
+    #[serde(default)]
+    pub lifetime_loss: f32,
+    #[serde(default = "all_layers")]
+    pub layers: u32,
+}
+impl Default for CollisionConfig {}
+
+// ==== CollisionMode ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum CollisionMode {
+    #[default]
+    None,
+    World,
+    Depth,
+}
+
+// ==== ColorModifier ====
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct ColorModifier {
+    pub color: ParticleColor,
+}
+impl ColorModifier {
+    pub fn new(color: impl Into<ParticleColor>) -> Self {}
+}
+
+// ==== CullingConfig ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct CullingConfig {
+    #[serde(default = "default_true")]
+    pub simulate_off_screen: bool,
+}
+impl Default for CullingConfig {}
+
+// ==== Curve ====
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "KeysRepr<T>")]
+/// (has private fields)
+pub struct Curve<T: Lerp + Copy> {}
+impl<T: Lerp + Copy> Curve<T> {
+    pub fn constant(value: T) -> Self {}
+    pub fn from_keys(mut keys: Vec<CurveKey<T>>) -> Self {}
+    pub fn from_pairs(pairs: impl IntoIterator<Item = (f32, T)>) -> Self {}
+    pub fn is_empty(&self) -> bool {}
+    pub fn keys(&self) -> &[CurveKey<T>] {}
+    pub fn sample(&self, t: f32) -> T
+    where
+        T: Default,
+    {}
+}
+
+// ==== CurveKey ====
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CurveKey<T> {
+    pub t: f32,
+    pub value: T,
+}
+impl<T> CurveKey<T> {
+    pub fn new(t: f32, value: T) -> Self {}
+}
+
+// ==== DEFAULT_CPU_BUDGET_BYTES ====
+pub const DEFAULT_CPU_BUDGET_BYTES: u64 = 32 * 1024 * 1024;
+
+// ==== DEFAULT_GLOBAL_PARTICLE_BUDGET ====
+pub const DEFAULT_GLOBAL_PARTICLE_BUDGET: u32 = 100_000;
+
+// ==== DEFAULT_GPU_BUDGET_BYTES ====
+pub const DEFAULT_GPU_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
+
+// ==== DecodedEffect ====
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct DecodedEffect {
+    pub effect: ParticleEffect,
+    pub source_schema: u32,
+    pub warnings: Vec<String>,
+}
+
+// ==== Diagnostic ====
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Diagnostic {
+    pub severity: Severity,
+    pub path: String,
+    pub message: String,
+}
+impl fmt::Display for Diagnostic {}
+
+// ==== DragModifier ====
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct DragModifier {
+    pub drag: ParticleValue<f32>,
+}
+impl DragModifier {
+    pub fn new(drag: impl Into<ParticleValue<f32>>) -> Self {}
+}
+
+// ==== EffectDecodeError ====
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum EffectDecodeError {
+    NotATable,
+    InvalidSchema(String),
+    UnsupportedSchema { found: i64 },
+    Malformed { schema: u32, message: String },
+}
+impl fmt::Display for EffectDecodeError {}
+impl std::error::Error for EffectDecodeError {}
+
+// ==== EffectReport ====
+#[derive(Debug, Clone, PartialEq, Default)]
+/// (has private fields)
+pub struct EffectReport {}
+impl EffectReport {
+    pub fn diagnostics(&self) -> &[Diagnostic] {}
+    pub fn errors(&self) -> impl Iterator<Item = &Diagnostic> {}
+    pub fn has_errors(&self) -> bool {}
+    pub fn is_clean(&self) -> bool {}
+    pub fn warnings(&self) -> impl Iterator<Item = &Diagnostic> {}
+}
+
+// ==== EmissionConfig ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct EmissionConfig {
+    #[serde(default = "default_rate")]
+    pub rate_over_time: ParticleValue<f32>,
+    #[serde(default = "zero")]
+    pub rate_over_distance: ParticleValue<f32>,
+    pub bursts: Vec<Burst>,
+}
+impl Default for EmissionConfig {}
+
+// ==== EmitFrom ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum EmitFrom {
+    #[default]
+    Volume,
+    Shell,
+    Edge,
+}
+
+// ==== EmitParams ====
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct EmitParams<V> {
+    pub position: Option<V>,
+    pub velocity: Option<V>,
+    pub lifetime: Option<f32>,
+    pub size: Option<f32>,
+    pub rotation: Option<f32>,
+    pub angular_velocity: Option<f32>,
+    pub color: Option<Vec4>,
+    pub apply_shape_to_position: bool,
+}
+impl<V> EmitParams<V> {
+    pub const fn new() -> Self {}
+    pub fn with_angular_velocity(mut self, angular_velocity: f32) -> Self {}
+    pub fn with_color(mut self, color: Vec4) -> Self {}
+    pub fn with_lifetime(mut self, lifetime: f32) -> Self {}
+    pub fn with_position(mut self, position: V) -> Self {}
+    pub fn with_rotation(mut self, rotation: f32) -> Self {}
+    pub fn with_shape_offset(mut self) -> Self {}
+    pub fn with_size(mut self, size: f32) -> Self {}
+    pub fn with_velocity(mut self, velocity: V) -> Self {}
+}
+impl<V> Default for EmitParams<V> {}
+
+// ==== EmitParams2D ====
+#[cfg(feature = "particles2d")]
+pub type EmitParams2D = EmitParams<Vec2>;
+
+// ==== EmitParams3D ====
+#[cfg(feature = "particles3d")]
+pub type EmitParams3D = EmitParams<Vec3>;
+
+// ==== EmitterShapeDesc ====
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+#[non_exhaustive]
+pub enum EmitterShapeDesc {
+    #[default]
+    Point,
+    Sphere { radius: f32 },
+    Hemisphere { radius: f32 },
+    Cone { angle: f32, radius: f32 },
+    Box { half_extents: Vec3 },
+    MeshSurface { mesh: MeshRef },
+    Circle { radius: f32 },
+    Edge { length: f32 },
+    Rectangle { half_extents: Vec2 },
+}
+impl EmitterShapeDesc {
+    pub fn mesh(&self) -> Option<MeshRef> {}
+}
+
+// ==== EmitterState ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum EmitterState {
+    #[default]
+    Playing,
+    Paused,
+    Stopped,
+    Finishing,
+}
+impl EmitterState {
+    pub const fn from_auto_play(auto_play: bool) -> Self {}
+}
+
+// ==== EventConfig ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct EventConfig {
+    #[serde(default)]
+    pub death: bool,
+    #[serde(default)]
+    pub collision: bool,
+}
+impl EventConfig {
+    pub fn any(&self) -> bool {}
+}
+
+// ==== FinishedAction ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum FinishedAction {
+    #[default]
+    None,
+    Disable,
+    Destroy,
+}
+
+// ==== ForceModifier ====
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct ForceModifier {
+    pub force: ParticleValue<Vec3>,
+    pub space: SimulationSpace,
+}
+impl ForceModifier {
+    pub fn new(force: impl Into<ParticleValue<Vec3>>) -> Self {}
+}
+
+// ==== Gradient ====
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "KeysRepr<T>")]
+/// (has private fields)
+pub struct Gradient<T: Lerp + Copy> {}
+impl<T: Lerp + Copy> Gradient<T> {
+    pub fn constant(value: T) -> Self {}
+    pub fn from_keys(mut keys: Vec<CurveKey<T>>) -> Self {}
+    pub fn from_pairs(pairs: impl IntoIterator<Item = (f32, T)>) -> Self {}
+    pub fn is_empty(&self) -> bool {}
+    pub fn keys(&self) -> &[CurveKey<T>] {}
+    pub fn sample(&self, t: f32) -> T
+    where
+        T: Default,
+    {}
+}
+
+// ==== GravityModifier ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct GravityModifier {
+    #[serde(default = "earth_gravity")]
+    pub acceleration: ParticleValue<Vec3>,
+}
+impl GravityModifier {
+    pub fn new(acceleration: impl Into<ParticleValue<Vec3>>) -> Self {}
+}
+impl Default for GravityModifier {}
+
+// ==== InheritModeDesc ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum InheritModeDesc {
+    #[default]
+    Initial,
+    Current,
+}
+
+// ==== InheritVelocityModifier ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct InheritVelocityModifier {
+    #[serde(default = "one")]
+    pub factor: ParticleValue<f32>,
+    pub mode: InheritModeDesc,
+}
+impl Default for InheritVelocityModifier {}
+
+// ==== InitialValues ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct InitialValues {
+    #[serde(default = "one")]
+    pub lifetime: ParticleValue<f32>,
+    #[serde(default = "one")]
+    pub speed: ParticleValue<f32>,
+    #[serde(default = "one")]
+    pub size: ParticleValue<f32>,
+    #[serde(default = "zero")]
+    pub rotation: ParticleValue<f32>,
+    #[serde(default = "zero")]
+    pub angular_velocity: ParticleValue<f32>,
+    pub color: ParticleColor,
+}
+impl Default for InitialValues {}
+
+// ==== Lerp ====
+pub trait Lerp {
+    fn lerp(self, other: Self, t: f32) -> Self;
+}
+
+// ==== LifecycleConfig ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct LifecycleConfig {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f32>,
+    #[serde(default = "default_looping")]
+    pub looping: bool,
+    pub start_delay: ParticleValue<f32>,
+    pub prewarm: bool,
+    pub simulation_space: SimulationSpace,
+    #[serde(default = "default_max_particles")]
+    pub max_particles: u32,
+}
+impl LifecycleConfig {
+    pub fn cycle_length(&self) -> Option<f32> {}
+}
+impl Default for LifecycleConfig {}
+
+// ==== LimitVelocityModifier ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct LimitVelocityModifier {
+    #[serde(default = "one")]
+    pub max_speed: ParticleValue<f32>,
+    #[serde(default = "unit")]
+    pub damping: f32,
+}
+impl Default for LimitVelocityModifier {}
+
+// ==== LodConfig ====
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct LodConfig {
+    pub near: f32,
+    pub far: f32,
+    pub factor: f32,
+}
+impl Default for LodConfig {}
+
+// ==== MeshRef ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct MeshRef(_);
+impl MeshRef {
+    pub const fn id(self) -> AssetId {}
+    pub const fn new(id: AssetId) -> Self {}
+    pub const fn nil() -> Self {}
+    pub fn is_nil(&self) -> bool {}
+}
+#[cfg(feature = "particles3d")]
+impl From<AssetRef<Mesh>> for MeshRef {}
+impl Default for MeshRef {}
+
+// ==== ModifierDesc ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+#[non_exhaustive]
+pub enum ModifierDesc {
+    Gravity(GravityModifier),
+    ForceOverLifetime(ForceModifier),
+    VelocityOverLifetime(VelocityModifier),
+    Noise(NoiseModifier),
+    LinearDrag(DragModifier),
+    LimitVelocity(LimitVelocityModifier),
+    InheritVelocity(InheritVelocityModifier),
+    ColorOverLifetime(ColorModifier),
+    SizeOverLifetime(SizeModifier),
+    RotationOverLifetime(RotationModifier),
+    TextureSheetAnimation(TextureSheetModifier),
+}
+impl ModifierDesc {
+    pub fn type_name(&self) -> &'static str {}
+}
+impl From<ColorModifier> for ModifierDesc {}
+impl From<DragModifier> for ModifierDesc {}
+impl From<ForceModifier> for ModifierDesc {}
+impl From<GravityModifier> for ModifierDesc {}
+impl From<InheritVelocityModifier> for ModifierDesc {}
+impl From<LimitVelocityModifier> for ModifierDesc {}
+impl From<NoiseModifier> for ModifierDesc {}
+impl From<RotationModifier> for ModifierDesc {}
+impl From<SizeModifier> for ModifierDesc {}
+impl From<TextureSheetModifier> for ModifierDesc {}
+impl From<VelocityModifier> for ModifierDesc {}
+
+// ==== NoiseModifier ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct NoiseModifier {
+    #[serde(default = "one")]
+    pub amplitude: ParticleValue<f32>,
+    #[serde(default = "unit")]
+    pub frequency: f32,
+    #[serde(default = "one_octave")]
+    pub octaves: u32,
+    pub scroll_speed: f32,
+}
+impl Default for NoiseModifier {}
+
+// ==== PARTICLE_SIMULATE_SET ====
+pub const PARTICLE_SIMULATE_SET: &str = "ParticleSimulate";
+
+// ==== ParameterDecl ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct ParameterDecl {
+    pub name: String,
+    pub default: ParameterValue,
+}
+impl ParameterDecl {
+    pub fn id(&self) -> ParameterId {}
+    pub fn kind(&self) -> ParameterKind {}
+    pub fn new(name: impl Into<String>, default: ParameterValue) -> Self {}
+}
+
+// ==== ParameterId ====
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize
+)]
+#[serde(transparent)]
+pub struct ParameterId(_);
+impl ParameterId {
+    pub const fn from_name(name: &str) -> Self {}
+    pub const fn from_raw(raw: u64) -> Self {}
+    pub const fn raw(self) -> u64 {}
+}
+
+// ==== ParameterKind ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum ParameterKind {
+    Float,
+    Int,
+    Bool,
+    Vec2,
+    Vec3,
+    Color,
+}
+
+// ==== ParameterOverrides ====
+#[derive(Debug, Clone, Default, PartialEq)]
+/// (has private fields)
+pub struct ParameterOverrides {}
+impl ParameterOverrides {
+    pub const fn new() -> Self {}
+    pub fn clear(&mut self) {}
+    pub fn get(&self, id: ParameterId) -> Option<ParameterValue> {}
+    pub fn is_empty(&self) -> bool {}
+    pub fn iter(&self) -> impl Iterator<Item = (&str, ParameterValue)> {}
+    pub fn remove(&mut self, id: ParameterId) -> bool {}
+    pub fn set(&mut self, name: &str, value: ParameterValue) {}
+}
+impl<'de> Deserialize<'de> for ParameterOverrides {}
+impl Serialize for ParameterOverrides {}
+
+// ==== ParameterValue ====
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "value")]
+#[non_exhaustive]
+pub enum ParameterValue {
+    Float(f32),
+    Int(i32),
+    Bool(bool),
+    Vec2(Vec2),
+    Vec3(Vec3),
+    Color(Vec4),
+}
+impl ParameterValue {
+    pub fn kind(&self) -> ParameterKind {}
+}
+
+// ==== Particle ====
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct Particle<V> {
+    pub position: V,
+    pub velocity: V,
+    pub age: f32,
+    pub lifetime: f32,
+    pub color: Vec4,
+    pub size: f32,
+    pub rotation: f32,
+    pub angular_velocity: f32,
+}
+impl<V> Particle<V> {
+    pub fn new(position: V, velocity: V, lifetime: f32) -> Self {}
+}
+
+// ==== Particle2D ====
+#[cfg(feature = "particles2d")]
+pub type Particle2D = Particle<Vec2>;
+
+// ==== Particle3D ====
+#[cfg(feature = "particles3d")]
+pub type Particle3D = Particle<Vec3>;
+
+// ==== ParticleAccessError ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ParticleAccessError {
+    GpuBackend,
+}
+impl std::error::Error for ParticleAccessError {}
+impl std::fmt::Display for ParticleAccessError {}
+
+// ==== ParticleBackend ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum ParticleBackend {
+    #[default]
+    Cpu,
+    Gpu,
+}
+
+// ==== ParticleCollisionEvent ====
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct ParticleCollisionEvent {
+    pub emitter: Entity,
+    pub dimension: ParticleDimension,
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub collided: Option<Entity>,
+}
+impl Event for ParticleCollisionEvent {}
+
+// ==== ParticleColor ====
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum ParticleColor {
+    Constant(Vec4),
+    Range { min: Vec4, max: Vec4, random: RandomMode },
+    Gradient { gradient: Gradient<Vec4> },
+    TwoGradients { min: Gradient<Vec4>, max: Gradient<Vec4> },
+    RandomColor { gradient: Gradient<Vec4> },
+    Binding { parameter: String, intensity: f32 },
+    Expression { source: String },
+}
+impl ParticleColor {
+    pub fn as_constant(&self) -> Option<Vec4> {}
+    pub fn constant(color: Vec4) -> Self {}
+    pub fn gradient(gradient: Gradient<Vec4>) -> Self {}
+    pub fn parameter(&self) -> Option<&str> {}
+}
+impl<'de> Deserialize<'de> for ParticleColor {}
+impl Default for ParticleColor {}
+impl From<Vec4> for ParticleColor {}
+impl Serialize for ParticleColor {}
+
+// ==== ParticleDeathEvent ====
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct ParticleDeathEvent {
+    pub emitter: Entity,
+    pub dimension: ParticleDimension,
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub lifetime: f32,
+}
+impl Event for ParticleDeathEvent {}
+
+// ==== ParticleDimension ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[repr(u8)]
+#[non_exhaustive]
+pub enum ParticleDimension {
+    D2 = 1,
+    D3 = 2,
+}
+
+// ==== ParticleEffect ====
+#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+#[serde(try_from = "acacia_binary::Value")]
+#[non_exhaustive]
+pub struct ParticleEffect {
+    pub parameters: Vec<ParameterDecl>,
+    pub lifecycle: LifecycleConfig,
+    pub emission: EmissionConfig,
+    pub shape: EmitterShapeDesc,
+    pub shape_options: ShapeOptions,
+    pub initial: InitialValues,
+    pub modifiers: Vec<ModifierDesc>,
+    pub render: RenderConfig,
+    pub collision: CollisionConfig,
+    pub events: EventConfig,
+    pub lod: Option<LodConfig>,
+    pub culling: CullingConfig,
+    pub sub_emitters: Vec<SubEmitterDesc>,
+}
+impl ParticleEffect {
+    pub fn validate(&self) -> crate::validate::EffectReport {}
+}
+impl Asset for ParticleEffect {
+    const TYPE_NAME: &'static str = "acacia.vfx.particleeffect";
+}
+impl Resource for ParticleEffect {}
+impl Serialize for ParticleEffect {}
+impl TryFrom<Value> for ParticleEffect {
+    type Error = EffectDecodeError;
+}
+
+// ==== ParticleSystem2D ====
+#[cfg(feature = "particles2d")]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[serde(from = "ParticleSystem2DAuthored")]
+/// (has private fields)
+pub struct ParticleSystem2D {
+    pub effect: AssetRef<ParticleEffect>,
+    #[serde(default)]
+    pub backend: ParticleBackend,
+    #[serde(default)]
+    pub seed: u64,
+    #[serde(default)]
+    pub seed_mode: SeedMode,
+    #[serde(default)]
+    pub max_particles: u32,
+    #[serde(default = "default_true")]
+    pub auto_play: bool,
+    #[serde(default = "default_speed")]
+    pub simulation_speed: f32,
+    #[serde(default)]
+    pub sorting_order: i32,
+    #[serde(default)]
+    pub finished_action: FinishedAction,
+    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
+    pub parameters: ParameterOverrides,
+}
+#[cfg(feature = "particles2d")]
+impl ParticleSystem2D {
+    pub fn clear(&mut self) {}
+    pub fn collision_events(&self) -> &[ParticleCollisionEvent] {}
+    pub fn death_events(&self) -> &[ParticleDeathEvent] {}
+    pub fn emit(&mut self, count: u32) {}
+    pub fn emit_with(&mut self, count: u32, params: EmitParams<Vec2>) {}
+    pub fn from_authored(
+        effect: AssetRef<ParticleEffect>,
+        backend: ParticleBackend,
+        seed: u64,
+        max_particles: u32,
+        auto_play: bool,
+    ) -> Self {}
+    pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn has_parameter(&self, name: &str) -> bool {}
+    pub fn is_alive(&self) -> bool {}
+    pub fn is_emitting(&self) -> bool {}
+    pub fn is_paused(&self) -> bool {}
+    pub fn is_playing(&self) -> bool {}
+    pub fn is_stopped(&self) -> bool {}
+    pub fn new(effect: Handle<ParticleEffect>) -> Self {}
+    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn particle_count(&self) -> u32 {}
+    pub fn pause(&mut self) {}
+    pub fn pending_emit(&self) -> u32 {}
+    pub fn play(&mut self) {}
+    pub fn playback_time(&self) -> f32 {}
+    pub fn read_particles(
+        &self,
+        out: &mut Vec<Particle<Vec2>>,
+    ) -> Result<(), ParticleAccessError> {}
+    pub fn reset_parameter(&mut self, name: &str) -> bool {}
+    pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
+    pub fn simulate_step(
+        &mut self,
+        effect: &ParticleEffect,
+        dt: f32,
+        position: Vec2,
+        rotation: f32,
+    ) {}
+    pub fn state(&self) -> EmitterState {}
+    pub fn stop(&mut self) {}
+    pub fn stop_with(&mut self, behavior: StopBehavior) {}
+    pub fn sub_emitter_particle_count(&self) -> u32 {}
+    pub fn write_particles(
+        &mut self,
+        particles: &[Particle<Vec2>],
+    ) -> Result<u32, ParticleAccessError> {}
+}
+#[cfg(feature = "particles2d")]
+impl Default for ParticleSystem2D {}
+#[cfg(feature = "particles2d")]
+impl acacia_ecs::EnableableComponent for ParticleSystem2D {}
+
+// ==== ParticleSystem3D ====
+#[cfg(feature = "particles3d")]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[serde(from = "ParticleSystem3DAuthored")]
+/// (has private fields)
+pub struct ParticleSystem3D {
+    pub effect: AssetRef<ParticleEffect>,
+    #[serde(default)]
+    pub backend: ParticleBackend,
+    #[serde(default)]
+    pub seed: u64,
+    #[serde(default)]
+    pub seed_mode: SeedMode,
+    #[serde(default)]
+    pub max_particles: u32,
+    #[serde(default = "default_true")]
+    pub auto_play: bool,
+    #[serde(default = "default_speed")]
+    pub simulation_speed: f32,
+    #[serde(default)]
+    pub sorting_order: i32,
+    #[serde(default)]
+    pub finished_action: FinishedAction,
+    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
+    pub parameters: ParameterOverrides,
+}
+#[cfg(feature = "particles3d")]
+impl ParticleSystem3D {
+    pub fn clear(&mut self) {}
+    pub fn collision_events(&self) -> &[ParticleCollisionEvent] {}
+    pub fn death_events(&self) -> &[ParticleDeathEvent] {}
+    pub fn emit(&mut self, count: u32) {}
+    pub fn emit_with(&mut self, count: u32, params: EmitParams<Vec3>) {}
+    pub fn from_authored(
+        effect: AssetRef<ParticleEffect>,
+        backend: ParticleBackend,
+        seed: u64,
+        max_particles: u32,
+        auto_play: bool,
+    ) -> Self {}
+    pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn has_parameter(&self, name: &str) -> bool {}
+    pub fn is_alive(&self) -> bool {}
+    pub fn is_emitting(&self) -> bool {}
+    pub fn is_paused(&self) -> bool {}
+    pub fn is_playing(&self) -> bool {}
+    pub fn is_stopped(&self) -> bool {}
+    pub fn new(effect: Handle<ParticleEffect>) -> Self {}
+    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn particle_count(&self) -> u32 {}
+    pub fn pause(&mut self) {}
+    pub fn pending_emit(&self) -> u32 {}
+    pub fn play(&mut self) {}
+    pub fn playback_time(&self) -> f32 {}
+    pub fn read_particles(
+        &self,
+        out: &mut Vec<Particle<Vec3>>,
+    ) -> Result<(), ParticleAccessError> {}
+    pub fn reset_parameter(&mut self, name: &str) -> bool {}
+    pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
+    pub fn simulate_step(
+        &mut self,
+        effect: &ParticleEffect,
+        dt: f32,
+        position: Vec3,
+        rotation: Quat,
+    ) {}
+    pub fn state(&self) -> EmitterState {}
+    pub fn stop(&mut self) {}
+    pub fn stop_with(&mut self, behavior: StopBehavior) {}
+    pub fn sub_emitter_particle_count(&self) -> u32 {}
+    pub fn write_particles(
+        &mut self,
+        particles: &[Particle<Vec3>],
+    ) -> Result<u32, ParticleAccessError> {}
+}
+#[cfg(feature = "particles3d")]
+impl Default for ParticleSystem3D {}
+#[cfg(feature = "particles3d")]
+impl acacia_ecs::EnableableComponent for ParticleSystem3D {}
+
+// ==== ParticleSystemFinishedEvent ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct ParticleSystemFinishedEvent {
+    pub emitter: Entity,
+    pub dimension: ParticleDimension,
+}
+impl Event for ParticleSystemFinishedEvent {}
+
+// ==== ParticleValue ====
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum ParticleValue<T: ValueType> {
+    Constant(T),
+    Range { min: T, max: T, random: RandomMode },
+    Curve { curve: Curve<T>, multiplier: f32 },
+    RangeCurve { min: Curve<T>, max: Curve<T>, multiplier: f32, random: RandomMode },
+    Binding { parameter: String, multiplier: f32 },
+    Expression { source: String },
+}
+impl<T: ValueType> ParticleValue<T> {
+    pub fn as_constant(&self) -> Option<T> {}
+    pub fn binding(parameter: impl Into<String>) -> Self {}
+    pub fn constant(value: T) -> Self {}
+    pub fn curve(curve: Curve<T>) -> Self {}
+    pub fn parameter(&self) -> Option<&str> {}
+    pub fn range(min: T, max: T) -> Self {}
+    pub fn range_curve(min: Curve<T>, max: Curve<T>) -> Self {}
+}
+impl<'de, T: ValueType> Deserialize<'de> for ParticleValue<T> {}
+impl<T: ValueType> Default for ParticleValue<T> {}
+impl<T: ValueType> From<T> for ParticleValue<T> {}
+impl<T: ValueType> Serialize for ParticleValue<T> {}
+
+// ==== RandomMode ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum RandomMode {
+    #[default]
+    Uniform,
+    PerComponent,
+}
+
+// ==== RenderConfig ====
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct RenderConfig {
+    pub mode: RenderMode,
+    pub blend: BlendMode,
+    pub sort: SortMode,
+    #[serde(skip_serializing_if = "is_nil_texture")]
+    pub texture: AssetRef<Texture>,
+    #[serde(skip_serializing_if = "MeshRef::is_nil")]
+    pub mesh: MeshRef,
+    pub stretch: StretchConfig,
+    pub trail: TrailConfig,
+}
+
+// ==== RenderMode ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum RenderMode {
+    #[default]
+    Billboard,
+    StretchedBillboard,
+    Mesh,
+    Trail,
+}
+
+// ==== RotationModifier ====
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct RotationModifier {
+    pub rotation: ParticleValue<f32>,
+}
+impl RotationModifier {
+    pub fn new(rotation: impl Into<ParticleValue<f32>>) -> Self {}
+}
+
+// ==== SeedMode ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum SeedMode {
+    #[default]
+    Fixed,
+    Random,
+}
+
+// ==== Severity ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum Severity {
+    Warning,
+    Error,
+}
+
+// ==== ShapeOptions ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct ShapeOptions {
+    pub emit_from: EmitFrom,
+    #[serde(default = "full_arc")]
+    pub arc: f32,
+    pub offset: Vec3,
+    pub rotation: Vec3,
+    #[serde(default = "unit_scale")]
+    pub scale: Vec3,
+    pub randomize_direction: f32,
+    pub spherize_direction: f32,
+}
+impl ShapeOptions {
+    pub fn is_default(&self) -> bool {}
+}
+impl Default for ShapeOptions {}
+
+// ==== SimulationSpace ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum SimulationSpace {
+    #[default]
+    World,
+    Local,
+}
+
+// ==== SizeModifier ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct SizeModifier {
+    #[serde(default = "one")]
+    pub size: ParticleValue<f32>,
+}
+impl SizeModifier {
+    pub fn new(size: impl Into<ParticleValue<f32>>) -> Self {}
+}
+impl Default for SizeModifier {}
+
+// ==== SortMode ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum SortMode {
+    #[default]
+    None,
+    ByDistance,
+    OldestFirst,
+    YoungestFirst,
+}
+
+// ==== StopBehavior ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum StopBehavior {
+    #[default]
+    StopEmitting,
+    StopEmittingAndClear,
+}
+
+// ==== StretchConfig ====
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct StretchConfig {
+    #[serde(default = "one")]
+    pub length_scale: f32,
+    pub velocity_scale: f32,
+}
+impl Default for StretchConfig {}
+
+// ==== SubEmitterDesc ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct SubEmitterDesc {
+    pub event: SubEmitterEventDesc,
+    pub effect: AssetRef<ParticleEffect>,
+    #[serde(default = "default_sub_emitter_count")]
+    pub count: u32,
+}
+impl SubEmitterDesc {
+    pub fn new(
+        event: SubEmitterEventDesc,
+        effect: AssetRef<ParticleEffect>,
+        count: u32,
+    ) -> Self {}
+}
+impl Default for SubEmitterDesc {}
+
+// ==== SubEmitterEventDesc ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum SubEmitterEventDesc {
+    Birth,
+    Death,
+    Collision,
+}
+
+// ==== TextureSheetModifier ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct TextureSheetModifier {
+    #[serde(default = "one_grid")]
+    pub grid: UVec2,
+    #[serde(default = "linear_playback")]
+    pub frame: ParticleValue<f32>,
+    #[serde(default = "one_cycle")]
+    pub cycles: u32,
+}
+impl TextureSheetModifier {
+    pub fn new(grid: UVec2) -> Self {}
+}
+impl Default for TextureSheetModifier {}
+
+// ==== TrailConfig ====
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct TrailConfig {
+    #[serde(default = "default_trail_lifetime")]
+    pub lifetime: f32,
+    #[serde(default = "full_width")]
+    pub width: ParticleValue<f32>,
+}
+impl Default for TrailConfig {}
+
+// ==== ValidationTarget ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct ValidationTarget {
+    pub backend: ParticleBackend,
+    pub dimension: ParticleDimension,
+}
+impl ValidationTarget {
+    pub const fn new(backend: ParticleBackend, dimension: ParticleDimension) -> Self {}
+}
+
+// ==== ValueType ====
+pub trait ValueType: sealed::Sealed + Copy + Default + fmt::Debug + PartialEq + Lerp + Serialize + DeserializeOwned + Send + Sync + 'static {
+    /// Number of `f32` components.
+    const COMPONENTS: usize;
+    /// Human-readable name used in diagnostics.
+    const NAME: &'static str;
+    fn to_array(self) -> [f32; 4];
+    fn from_array(values: [f32; 4]) -> Self;
+}
+
+// ==== VelocityModifier ====
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct VelocityModifier {
+    pub velocity: ParticleValue<Vec3>,
+    pub space: SimulationSpace,
+}
+impl VelocityModifier {
+    pub fn new(velocity: impl Into<ParticleValue<Vec3>>) -> Self {}
+}
+
+// ==== VfxBudget ====
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// (has private fields)
+pub struct VfxBudget {
+    pub global_particle_budget: u32,
+    pub cpu_budget_bytes: u64,
+    pub gpu_budget_bytes: u64,
+}
+impl VfxBudget {
+    pub fn account(&mut self, live: u32) {}
+    pub fn begin_frame(&mut self) {}
+    pub fn frame_remaining(&self) -> u32 {}
+    pub fn reserve(&mut self, count: u32) -> u32 {}
+    pub fn with_global_budget(global_particle_budget: u32) -> Self {}
+}
+impl Default for VfxBudget {}
+impl Resource for VfxBudget {}
+
+// ==== VfxPlugin ====
+#[derive(Debug, Clone, Copy, Default)]
+pub struct VfxPlugin;
+impl VfxPlugin {
+    pub fn new() -> Self {}
+}
+impl Plugin for VfxPlugin {}
+
+// ==== VfxRenderPlugin ====
+#[derive(Debug, Clone, Copy, Default)]
+pub struct VfxRenderPlugin;
+impl VfxRenderPlugin {
+    pub fn new() -> Self {}
+}
+impl Plugin for VfxRenderPlugin {}
+
+// ==== decode_effect ====
+pub fn decode_effect(value: Value) -> Result<DecodedEffect, EffectDecodeError> {}
+
+// ==== validate_effect ====
+pub fn validate_effect(effect: &ParticleEffect) -> EffectReport {}
+
+// ==== validate_effect_for ====
+pub fn validate_effect_for(
+    effect: &ParticleEffect,
+    target: ValidationTarget,
+) -> EffectReport {}

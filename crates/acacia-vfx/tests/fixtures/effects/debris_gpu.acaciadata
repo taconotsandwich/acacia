@@ -1,0 +1,43 @@
+# Thousands of chips that bounce off whatever the camera sees. Depth-buffer
+# collision runs on the 3D GPU backend only.
+# targets: gpu-3d
+# rejects: cpu-3d gpu-2d
+type = "acacia.vfx.particleeffect"
+schema = 2
+
+[lifecycle]
+duration = 2.0
+looping = false
+max_particles = 4096
+
+[emission]
+rate_over_time = 0.0
+bursts = [{ time = 0.0, count = 3000.0 }]
+
+[shape]
+type = "Hemisphere"
+radius = 0.2
+
+[initial]
+lifetime = { mode = "Range", min = 1.5, max = 2.0 }
+speed = { mode = "Range", min = 3.0, max = 7.0 }
+size = 0.03
+angular_velocity = { mode = "Range", min = -10.0, max = 10.0 }
+color = [0.5, 0.45, 0.4, 1.0]
+
+[[modifiers]]
+type = "Gravity"
+
+[[modifiers]]
+type = "ColorOverLifetime"
+color = { mode = "Gradient", gradient = { keys = [
+    { t = 0.0, value = [1.0, 1.0, 1.0, 1.0] },
+    { t = 0.8, value = [1.0, 1.0, 1.0, 1.0] },
+    { t = 1.0, value = [1.0, 1.0, 1.0, 0.0] },
+] } }
+
+[collision]
+mode = "Depth"
+response = true
+bounce = 0.3
+dampen = 0.4

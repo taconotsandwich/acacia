@@ -61,3 +61,9 @@ uuid = { workspace = true }
 # Parse-only WGSL validation in tests (no GPU device required). Pinned to the
 # same major as the workspace `wgpu = "=29.0.4"`, which re-exports this exact naga.
 naga = { version = "=29.0.4", features = ["wgsl-in"] }
+# The public-API snapshot walks the crate's source the way rustc resolves it.
+acacia-module-files = { path = "../acacia-module-files" }
+prettyplease = "=0.2.37"
+proc-macro2 = "=1.0.107"
+quote = "=1.0.47"
+syn = { version = "=2.0.118", features = ["full"] }
