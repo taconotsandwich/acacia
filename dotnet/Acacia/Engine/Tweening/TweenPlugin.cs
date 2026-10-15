@@ -122,8 +122,14 @@ public static class TweenPlugin
         TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
         TweenErrors.RequireEnum(clock, nameof(clock));
         TweenErrors.RequireEnum(phase, nameof(phase));
-        TweenLease.Check(NativeMethods.acacia_tween_advance(deltaSeconds, (byte)clock, (byte)phase));
-        TweenDispatch.Run().ThrowFailures();
+        var error = TweenLease.CaptureError(NativeMethods.acacia_tween_advance(deltaSeconds, (byte)clock, (byte)phase));
+        TweenDispatchState dispatch;
+        try { dispatch = TweenDispatch.Run(); }
+        catch (Exception dispatchError) when (error is not null)
+        {
+            throw new AggregateException("Tween advancement and callback dispatch failed.", error, dispatchError);
+        }
+        dispatch.ThrowFailures(error);
     }
 
     internal static void DrainQueuedCompletions() => TweenDispatch.Run(false).ThrowFailures();

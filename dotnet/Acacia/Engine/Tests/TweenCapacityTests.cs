@@ -171,6 +171,51 @@ public sealed class TweenCapacityTests
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RejectedAdvanceDeliversCleanupBeforeReportingEveryFailure(bool throwingObserver)
+    {
+        WithWorld(Capacity with { PendingNotifications = 8 }, () =>
+        {
+            var blocker = TweenClip.Delay(0.125).Append(TweenClip.Callback(() => throw new Exception("marker ran")))
+                .With(Manual with { Repeat = TweenRepeat.Restart(16) }).Play();
+            int baseline = TweenCallbackRegistry.LiveCount;
+            int delivered = 0;
+            var callbackError = new InvalidOperationException("cleanup observer failed");
+            var canceled = TweenClip.Delay(1).With(Manual).Play().OnTerminated(result =>
+            {
+                Assert.Equal(TweenOutcome.Canceled, result.Outcome);
+                delivered++;
+                // Overwrite the native thread-local error during dispatch.
+                NativeMethods.acacia_tween_advance(-1, (byte)TweenClock.Manual, (byte)TweenUpdatePhase.Update);
+                if (throwingObserver) throw callbackError;
+            });
+            canceled.Pause();
+            using var cancellation = new CancellationTokenSource();
+            var wait = canceled.WaitAsync(cancellation.Token);
+            cancellation.Cancel();
+            var before = blocker.GetSnapshot();
+            var error = Record.Exception(() => TweenPlugin.Advance(2));
+            if (throwingObserver)
+            {
+                var aggregate = Assert.IsType<AggregateException>(error);
+                Assert.Equal(2, aggregate.InnerExceptions.Count);
+                Assert.Equal(TweenError.CapacityExceeded, Assert.IsType<TweenException>(aggregate.InnerExceptions[0]).Error);
+                Assert.Same(callbackError, aggregate.InnerExceptions[1]);
+            }
+            else Assert.Equal(TweenError.CapacityExceeded, Assert.IsType<TweenException>(error).Error);
+            Assert.True(wait.IsCompletedSuccessfully);
+            Assert.Equal(TweenOutcome.Canceled, wait.Result.Outcome);
+            Assert.Equal(1, delivered);
+            Assert.Equal(before, blocker.GetSnapshot());
+            Assert.Equal(baseline, TweenCallbackRegistry.LiveCount);
+            Assert.Equal(0u, TweenPlugin.GetStatistics().PendingNotifications);
+            Assert.Equal(TweenError.CapacityExceeded, Assert.Throws<TweenException>(() => TweenPlugin.Advance(2)).Error);
+            Assert.Equal(1, delivered);
+        });
+    }
+
     private static void WithWorld(TweenCapacity capacity, Action action)
     {
         if (!NativeFfiFixture.IsAvailable("tween capacities", "acacia_tween_init_capacity", "acacia_test_world_install")) return;

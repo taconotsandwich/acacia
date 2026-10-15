@@ -26,9 +26,15 @@ internal struct TweenDispatchState
         catch (Exception error) { Failed(playback, error); }
     }
 
-    internal readonly void ThrowFailures()
+    internal readonly void ThrowFailures(Exception? operationError = null)
     {
-        if (Exceptions is { Count: > 0 }) throw new AggregateException("Tween callback dispatch failed.", Exceptions);
+        if (Exceptions is { Count: > 0 })
+        {
+            if (operationError is not null) Exceptions.Insert(0, operationError);
+            throw new AggregateException(operationError is null
+                ? "Tween callback dispatch failed." : "Tween advancement and callback dispatch failed.", Exceptions);
+        }
+        if (operationError is not null) throw operationError;
     }
 }
 
