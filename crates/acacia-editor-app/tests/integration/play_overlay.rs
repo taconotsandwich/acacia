@@ -10,9 +10,12 @@ fn play_snapshot_overlay_preserves_geometry() {
     // render components, so the snapshot has no meshes), then overlay those live
     // transforms onto the authored world. The authored render components must
     // remain in the base node file; the overlay must only patch live transforms.
+    // An empty project root: this crate's directory is the editor's own
+    // project, whose native plugins a build without native-play refuses.
+    let project = tempfile::tempdir().expect("empty project root");
     let mut backend = RuntimePlayBackend::new();
     backend
-        .enter(&cube_world(), std::path::Path::new("."))
+        .enter(&cube_world(), project.path())
         .expect("enter play");
     backend.step(5).expect("step play");
     let live = backend.snapshot().expect("snapshot play world");
