@@ -5,6 +5,8 @@ use std::sync::{
 
 mod cancellation;
 mod observers;
+#[cfg(test)]
+mod tests;
 pub use cancellation::TweenCancellationToken;
 pub(crate) use observers::Observers;
 pub use observers::TweenWait;
@@ -132,10 +134,15 @@ impl PlaybackLease {
     }
 
     pub fn store(&self, value: TweenSnapshot) {
-        *self
+        let mut snapshot = self
             .snapshot
             .lock()
-            .unwrap_or_else(|poison| poison.into_inner()) = value;
+            .unwrap_or_else(|poison| poison.into_inner());
+        // A world-independent retirement may have won after the caller read
+        // its snapshot. Terminal state and metadata belong to that winner.
+        if snapshot.result.is_none() {
+            *snapshot = value;
+        }
     }
 
     pub fn terminate(&self, outcome: TweenOutcome) -> TweenResult {
