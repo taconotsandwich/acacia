@@ -31,7 +31,7 @@ pub(super) fn run(
     phase: TweenUpdatePhase,
 ) -> Result<(), TweenError> {
     crate::error::validate_time(delta)?;
-    super::preview::collect_abandoned(world);
+    maintain(world);
     super::preflight(world, delta, clock, Some(phase))?;
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_timeline");
@@ -40,8 +40,6 @@ pub(super) fn run(
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         #[cfg(feature = "profiler")]
         let initial = runtime.playbacks.len();
-        runtime.scheduled.clear();
-        runtime.reap_invalid(world);
         {
             measure_stage!(Ordering);
             runtime
@@ -95,15 +93,7 @@ pub(super) fn run(
             }
             offset += amount;
         }
-        runtime.scheduled.sort_unstable_by(|a, b| {
-            a.at.total_cmp(&b.at)
-                .then_with(|| a.root_order.cmp(&b.root_order))
-                .then_with(|| a.order.cmp(&b.order))
-        });
-        runtime
-            .callbacks
-            .extend(runtime.scheduled.drain(..).map(|event| event.notification));
-        runtime.flush_endings();
+        runtime.flush_scheduled();
         #[cfg(feature = "profiler")]
         {
             counts = (
@@ -120,7 +110,29 @@ pub(super) fn run(
     Ok(())
 }
 
+pub(crate) fn maintain(world: &mut World) {
+    super::preview::collect_abandoned(world);
+    world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        // Admission reserves terminal and release notifications independently
+        // of marker demand. Maintenance consumes those reservations even when
+        // the requested timeline step cannot fit in the remaining queue.
+        runtime.reap_invalid(world);
+        runtime.flush_scheduled();
+    });
+}
+
 impl TweenRuntime {
+    fn flush_scheduled(&mut self) {
+        self.scheduled.sort_unstable_by(|a, b| {
+            a.at.total_cmp(&b.at)
+                .then_with(|| a.root_order.cmp(&b.root_order))
+                .then_with(|| a.order.cmp(&b.order))
+        });
+        self.callbacks
+            .extend(self.scheduled.drain(..).map(|event| event.notification));
+        self.flush_endings();
+    }
+
     // Validate every domain before selecting advancing roots. Paused and delayed
     // targets remain promptly reaped, including when another domain is stepped.
     fn reap_invalid(&mut self, world: &mut World) {

@@ -96,6 +96,7 @@ impl TweenPlugin {
         delta_seconds: f64,
     ) -> Result<(), TweenError> {
         error::validate_time(delta_seconds)?;
+        runtime::maintain(world);
         runtime::preflight(world, delta_seconds, TweenClock::Manual, None)?;
         for phase in [
             TweenUpdatePhase::EarlyUpdate,

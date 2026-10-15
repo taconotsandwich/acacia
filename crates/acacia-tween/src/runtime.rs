@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod advancement;
+pub(crate) use advancement::maintain;
 mod capture;
 pub(crate) mod definition;
 pub(crate) mod diagnostics;
