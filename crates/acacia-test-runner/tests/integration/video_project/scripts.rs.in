@@ -74,7 +74,10 @@ mod tests {
                 return Err(failure(format!("{error:?}")));
             }
             match self.stage {
-                0 if snapshot.readiness == Readiness::Ready && snapshot.position > 0.05 => {
+                0 if snapshot.readiness == Readiness::Ready
+                    && snapshot.position > 0.05
+                    && snapshot.position < 0.35 =>
+                {
                     Expect::is_true(
                         snapshot.has_audio && snapshot.width == 64 && snapshot.height == 64,
                     )?;
@@ -99,7 +102,7 @@ mod tests {
                     Expect::is_true(
                         audio.output_format().is_some() && audio.output_error().is_none(),
                     )?;
-                    test.observe("native_audio", take.status.frames)?;
+                    test.observe("mixer_pcm_with_native_output", take.status.frames)?;
                     drop(audio);
                     cx.resource_mut::<VideoState>()
                         .unwrap()
@@ -118,7 +121,7 @@ mod tests {
                     Expect::equal(snapshot.state, PlaybackState::Paused)?;
                     Expect::near(snapshot.position, self.position, 1e-9)?;
                     test.observe("pause", snapshot.position)?;
-                    self.position = snapshot.duration * 0.5;
+                    self.position = 0.75;
                     cx.resource_mut::<VideoState>()
                         .unwrap()
                         .surface(token)
@@ -129,7 +132,26 @@ mod tests {
                 4 if snapshot.readiness == Readiness::Ready
                     && (snapshot.position - self.position).abs() < 0.001 =>
                 {
-                    test.observe("seek", snapshot.position)?;
+                    let video = cx.resource::<VideoState>().unwrap();
+                    let frame = video
+                        .sessions
+                        .get(&VideoSurfaceId::authored(entity, "picture"))
+                        .and_then(|session| session.presented());
+                    let Some(frame) = frame else {
+                        return Ok(TestStep::WaitFrames(1));
+                    };
+                    let end = frame.frame.pts + frame.frame.duration;
+                    if !(frame.frame.pts <= self.position && self.position < end) {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    test.observe("seek", (self.position, frame.frame.pts, end))?;
+                    test.capture_frame("seek", None)?;
+                    drop(video);
+                    // Let the paused target reach GPU readback before resuming.
+                    self.stage = 9;
+                    return Ok(TestStep::WaitFrames(2));
+                }
+                9 => {
                     let mut video = cx.resource_mut::<VideoState>().unwrap();
                     let mut surface = video.surface(token).unwrap();
                     surface.set_looping(false);
@@ -168,16 +190,57 @@ mod tests {
                         .surface(token)
                         .unwrap()
                         .clear_source();
+                    self.stage = 8;
+                }
+                8 => {
+                    let video = cx.resource::<VideoState>().unwrap();
+                    if !video.sessions.is_empty() || video.budget().live_decoders() != 0 {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    test.observe(
+                        "decoder_cleanup",
+                        (video.sessions.len(), video.budget().live_decoders()),
+                    )?;
+                    drop(video);
+                    self.recording = Some(
+                        cx.resource_mut::<AudioMixer>()
+                            .unwrap()
+                            .start_recording(BusId(0), AudioRecordingOptions { max_frames: 8192 })
+                            .map_err(failure)?,
+                    );
+                    self.stage = 10;
+                }
+                10 if self.recording.as_ref().unwrap().status().frames >= 4096 => {
+                    let take = self.recording.take().unwrap().finish();
+                    Expect::equal(take.status.dropped_frames, 0)?;
+                    let AudioClipData::Buffer(samples) = &take.clip.data else {
+                        return Err(failure("cleanup recording is not PCM"));
+                    };
+                    Expect::is_true(
+                        samples
+                            .iter()
+                            .all(|sample| sample.is_finite() && sample.abs() < 1e-6),
+                    )?;
+                    test.observe("silent_after_cleanup", take.status.frames)?;
                     cx.resource_mut::<AudioState>()
                         .unwrap()
                         .set_output_mode(AudioOutputMode::Manual)
                         .map_err(failure)?;
-                    self.stage = 8;
+                    self.stage = 11;
                 }
-                8 if cx.resource::<AudioState>().unwrap().output_mode()
-                    == Some(AudioOutputMode::Manual) =>
-                {
-                    test.observe("cleanup", true)?;
+                11 => {
+                    let audio = cx.resource::<AudioState>().unwrap();
+                    if audio.output_mode() != Some(AudioOutputMode::Manual)
+                        || audio.output_mode_pending()
+                    {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    Expect::is_true(audio.output_format().is_none())?;
+                    Expect::equal(audio.diagnostics().commands_dropped, 0)?;
+                    test.observe(
+                        "cleanup",
+                        "zero sessions and decoder leases, silent mixer, native output closed",
+                    )?;
                     return Ok(TestStep::Complete);
                 }
                 _ => {}

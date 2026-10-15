@@ -3,9 +3,12 @@ use acacia_test::TestHost;
 use acacia_test_runner::TestRunRequest;
 use std::{fs, path::Path};
 
+mod pictures;
+
 #[test]
 #[ignore = "builds and runs the packaged desktop Player with rendered video and native audio output"]
 fn packaged_video_renders_streams_and_releases_its_output() {
+    let revision = qualification_revision();
     let directory = project_support::QualificationDirectory::new(
         "ACACIA_VIDEO_PLAYER_PROJECT",
         "video-player-acceptance",
@@ -33,7 +36,7 @@ fn packaged_video_renders_streams_and_releases_its_output() {
     let result = &report.results[0];
     assert!(result.passed(), "{result:#?}");
     for name in [
-        "native_audio",
+        "mixer_pcm_with_native_output",
         "pause",
         "seek",
         "ended",
@@ -45,13 +48,55 @@ fn packaged_video_renders_streams_and_releases_its_output() {
             "missing {name}: {result:#?}"
         );
     }
-    assert!(
-        result.artifacts.iter().any(|path| Path::new(path)
-            .extension()
-            .is_some_and(|extension| extension == "png")),
-        "the actual Player must retain GPU readback evidence"
-    );
+    for (name, colors) in pictures::CAPTURES {
+        let path = result
+            .artifacts
+            .iter()
+            .find(|path| {
+                Path::new(path)
+                    .file_name()
+                    .is_some_and(|file| file == format!("{name}.actual.png").as_str())
+            })
+            .unwrap_or_else(|| panic!("missing {name} capture"));
+        pictures::check(
+            &image::open(path).expect("read Player PNG").to_rgb8(),
+            colors,
+        )
+        .unwrap_or_else(|error| panic!("{name}: {error}"));
+    }
     assert!(report.artifact_root.join("results.json").exists());
+    assert_eq!(
+        revision,
+        qualification_revision(),
+        "source changed during qualification"
+    );
+    fs::write(report.artifact_root.join("qualification.json"), serde_json::to_vec_pretty(&serde_json::json!({
+        "revision": revision,
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "available_parallelism": std::thread::available_parallelism().unwrap().get(),
+        "rendered_content": "playing, paused seek, replacement: four quadrant interiors within 12 RGB levels",
+        "seek": "presented frame interval contains target after request",
+        "cleanup": "sessions and decoder leases zero; native mixer PCM silent; output closed",
+        "audio_evidence": "mixer PCM and healthy native backend, not physical loopback",
+    })).unwrap()).unwrap();
+}
+
+fn qualification_revision() -> String {
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    assert!(
+        git(&["status", "--porcelain", "--untracked-files=no"]).is_empty(),
+        "qualify a committed tree"
+    );
+    git(&["rev-parse", "HEAD"])
 }
 
 fn write_project(project: &Path) {
@@ -106,11 +151,10 @@ startup_world = "assets/worlds/video.acacia"
     )
     .unwrap();
     fs::write(project.join("assets/ui/video.html"), r#"<Panel style="width: 100%; height: 100%; background-color: #101010; align-items: center; justify-content: center;"><Video id="picture" src="project://assets/videos/stereo.webm" autoplay="true" loop="true" style="width: 512px; height: 512px;" /></Panel>"#).unwrap();
-    for (name, fixture) in [("stereo", "stereo_audio"), ("mono", "mono_audio")] {
+    for name in ["stereo", "mono"] {
         fs::copy(
-            root.join(format!(
-                "crates/acacia-video/src/decode/fixtures/{fixture}.webm"
-            )),
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("tests/integration/video_project/{name}.webm")),
             project.join(format!("assets/videos/{name}.webm")),
         )
         .unwrap();
