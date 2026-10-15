@@ -23,7 +23,7 @@
 .build-chip:disabled label { color: #9a9a9a; }
 .build-error { position: absolute; left: 8px; right: 8px; top: 152px; padding: 7px; border-width: 1px; border-color: #ff6b6b; border-radius: 2px; background-color: #0c0c0c; color: #ff6b6b; font-size: 11px; white-space: pre-wrap; }
 .build-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-start; height: 26px; flex-shrink: 0; padding: 0 7px; gap: 6px; border-width: 1px; border-color: #343434; background-color: #111111; }
-.build-status { flex-grow: 1; min-width: 0; align-self: stretch; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9a9a9a; font-size: 11px; }
+.build-status { min-width: 0; align-self: stretch; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9a9a9a; font-size: 11px; }
 .build-footer .flat-button { position: relative; top: -1px; flex-shrink: 0; cursor: pointer; }
 .build-footer .flat-button.prominent { padding: 0 7px; }
 .build-footer .flat-button:active { background-color: #2b2b2b; }
@@ -56,7 +56,7 @@
       <label id="build-error" class="build-error" data-bind-text="build-error" data-bind-visible="build-error-visible"></label>
     </div>
     <div class="build-footer">
-      <label class="build-status" data-bind-visible="build-running">Build running in Tasks</label>
+      <label id="build-status" class="build-status" data-bind-visible="build-running">Build running in Tasks</label>
       <button id="build-player-run" class="flat-button prominent" data-action="build-player-run" data-bind-enabled="build-run-enabled" focusable="false"><img src="project://assets/ui/icons/rocket-launch.png"><label>Build &amp; Run</label><ui-use component="bound-tooltip" text="build-run-tooltip"></ui-use></button>
       <button id="build-player" class="flat-button" data-action="build-player" data-bind-enabled="build-enabled" focusable="false"><img src="project://assets/ui/icons/wrench-screwdriver.png"><label>Build</label><ui-use component="tooltip" text="Build for the selected target without launching"></ui-use></button>
     </div>

@@ -238,3 +238,24 @@ fn missing_platform_packages_leave_an_explanation_and_disable_build_actions() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Slint's footer is a row aligned to its end: the status text sits just
+/// before Build & Run instead of filling the row from the left.
+#[test]
+fn the_build_footer_status_sits_against_its_buttons_like_slint() {
+    let (_temp, mut app, thread, entity) = build_fixture(&["acacia-platform-linux"]);
+    app.world.resource_mut::<EditorWorkflow>().is_building = true;
+    settle(&mut app);
+    let panel = rect(&app, entity, "build-panel");
+    let status = rect(&app, entity, "build-status");
+    let run = rect(&app, entity, "build-player-run");
+    let gap = run.x - (status.x + status.width.get());
+    assert!((gap - 6.0).abs() < 0.5, "{status:?} {run:?}");
+    // The footer's border and padding put its first child 8 px in.
+    assert!(
+        status.x > panel.x + 8.0 + 1.0,
+        "the status fills the row from the left: {panel:?} {status:?}"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
