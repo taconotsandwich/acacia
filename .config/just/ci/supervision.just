@@ -38,9 +38,9 @@ _worker:
     [[ ! -f $ACACIA_WORKER_CONTROL/metrics.json ]] || progress=$(cat "$ACACIA_WORKER_CONTROL/metrics.json")
     result='{}'
     [[ ! -f $directory/result.json ]] || result=$(cat "$directory/result.json")
-    jq -n --argjson result "$result" --argjson spec "$spec" --arg attempt "$ACACIA_ATTEMPT" --argjson started "$started" --argjson finished "$(now)" \
+    jq -n --arg input_sha256 "${ACACIA_CONTRACT:?}" --argjson result "$result" --argjson spec "$spec" --arg attempt "$ACACIA_ATTEMPT" --argjson started "$started" --argjson finished "$(now)" \
         --argjson metrics "$progress" --argjson code "$code" --argjson timed_out "$timed_out" --argjson cancelled "$interrupted" --argjson elapsed "$elapsed" '
-        {schema:1,run:$spec.id,attempt:$attempt,source:$spec.source,image:$spec.image,started:$started,finished:$finished,metrics:$metrics,outcome:"infrastructure-failed",error:"worker finalization did not complete",artifacts:null} + $result |
+        {schema:1,input_sha256:$input_sha256,run:$spec.id,attempt:$attempt,source:$spec.source,image:$spec.image,started:$started,finished:$finished,metrics:$metrics,outcome:"infrastructure-failed",error:"worker finalization did not complete",artifacts:null} + $result |
         .supervision={deadline_seconds:$spec.deadline,elapsed_seconds:$elapsed,timed_out:$timed_out,exit_code:$code} |
         if $cancelled then .outcome="cancelled"
         elif $timed_out then

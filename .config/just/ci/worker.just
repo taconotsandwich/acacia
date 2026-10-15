@@ -71,9 +71,9 @@ _worker-attempt:
         disk_bytes=$(disk_usage)
         if ((disk_bytes + metadata_reserve > $(jq -r .disk_mib <<<"$spec") * 1048576)); then outcome=infrastructure-failed; error='"worker exceeded its disk budget"'; fi
         if [[ -f $output_control/exceeded ]] || (( $(du -sb "$directory" | cut -f1) + metadata_reserve > output_limit )); then output_failure; fi
-        jq -n --argjson spec "$spec" --arg attempt "$attempt" --arg outcome "$outcome" --argjson started "$started" --argjson finished "$(now)" \
+        jq -n --arg input_sha256 "${ACACIA_CONTRACT:?}" --argjson spec "$spec" --arg attempt "$attempt" --arg outcome "$outcome" --argjson started "$started" --argjson finished "$(now)" \
             --argjson metrics "$metrics" --argjson error "$error" --argjson peak "$peak" --argjson disk "$disk_bytes" --argjson artifacts "$artifacts" \
-            '{schema: 1, run: $spec.id, attempt: $attempt, source: $spec.source, image: $spec.image, outcome: $outcome, started: $started, finished: $finished,
+            '{schema: 1, input_sha256:$input_sha256, run: $spec.id, attempt: $attempt, source: $spec.source, image: $spec.image, outcome: $outcome, started: $started, finished: $finished,
               metrics: $metrics, error: $error, peak_memory_bytes: $peak, sampled_disk_bytes: $disk, artifacts: $artifacts}' >"$output_control/result.json"
         if (( $(stat -c %s "$output_control/result.json") > metadata_reserve / 2 )); then
             jq '.metrics=[] | .outcome="infrastructure-failed" | .error="result metadata exceeded its reservation"' "$output_control/result.json" >"$output_control/small.json"
@@ -84,7 +84,9 @@ _worker-attempt:
         if [[ $outcome == passed ]]; then exit 0; else exit 1; fi
     }
     trap 'finish "$?"' EXIT
-    jq -n --arg run "$(jq -r .id <<<"$spec")" --arg attempt "$attempt" --argjson started "$started" '{run: $run, attempt: $attempt, started: $started}' | atomic "$directory/started.json"
+    jq -n --arg input_sha256 "${ACACIA_CONTRACT:?}" --arg run "$(jq -r .id <<<"$spec")" --arg attempt "$attempt" --argjson started "$started" '{schema:1,input_sha256:$input_sha256,run:$run,attempt:$attempt,started:$started}' | atomic "$directory/started.json"
+    source "$CI_RECIPES/inputs.sh"
+    input_check "$inputs" "$ACACIA_CONTRACT" || die "captured input contract is invalid"
     [[ $(digest "$inputs/source.tar") == "$(jq -r .source.sha256 <<<"$spec")" ]] || die "source archive digest mismatch"
     tar -tf "$inputs/source.tar" >"$output_control/archive-members"
     while IFS= read -r member; do

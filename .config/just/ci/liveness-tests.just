@@ -39,7 +39,7 @@ _test-worker-liveness root directory:
         export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$directory/$case CI_TEST_FINALIZER=false
         [[ $case != finalizer ]] || export CI_TEST_FINALIZER=true
         start=$SECONDS
-        if ci _worker >"$directory/$case.log" 2>&1; then die "worker passed after $case cleanup stalled"; fi
+        if ACACIA_CONTRACT=$(jq -r .input_sha256 "$ACACIA_INPUT/../contract.json") ci _worker >"$directory/$case.log" 2>&1; then die "worker passed after $case cleanup stalled"; fi
         check test "$((SECONDS-start))" -lt 8
         results=("$ACACIA_RESULTS"/*/result.json)
         check test "${#results[@]}" -eq 1
@@ -75,7 +75,7 @@ _test-worker-liveness root directory:
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$directory/plan CI_TEST_FINALIZER=false
     start=$SECONDS
-    if ci _worker >"$directory/plan.log" 2>&1; then die 'separate stderr reader escaped supervision'; fi
+    if ACACIA_CONTRACT=$(jq -r .input_sha256 "$ACACIA_INPUT/../contract.json") ci _worker >"$directory/plan.log" 2>&1; then die 'separate stderr reader escaped supervision'; fi
     check test "$((SECONDS-start))" -lt 8
     results=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome != "passed" and .metrics[0].exit_code == 0 and (.supervision.timed_out or .metrics[0].cleanup_forced)' "${results[0]}"

@@ -2,6 +2,7 @@
 _test-runtime:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
+    source "$CI_RECIPES/fixture.sh"
     temporary=$(mktemp -d)
     trap 'rm -rf "$temporary"' EXIT
     export ACACIA_CI_STATE=$temporary/state CI_RUNTIME_FIXTURE=$temporary
@@ -9,6 +10,7 @@ _test-runtime:
     mkdir -p "$temporary/bin" "$CI_STATE/runs/worker/input" "$CI_STATE/runs/worker/results"
     jq -n '{owner:"fixture",cpus:1,memory_mib:1024,max_runs:1}' >"$CI_STATE/config.json"
     jq -n '{id:"worker",backend:"podman",cpus:1,memory_mib:1024}' >"$CI_STATE/runs/worker/input/spec.json"
+    fixture_input worker podman
     printf '{}\n' >"$CI_STATE/runs/worker/submitted.json"
     cat >"$temporary/bin/podman" <<'SH'
     #!/usr/bin/env bash
@@ -21,7 +23,7 @@ _test-runtime:
             [[ $mode != absent ]] || exit 1 ;;
         'container inspect')
             if [[ $mode == inspect-error ]]; then echo 'inspection connection lost' >&2; exit 125; fi
-            jq -n --arg mode "$mode" '[{Config:{Labels:{"acacia.ci.owner":"fixture"}},State:{Running:($mode == "running"),Status:(if $mode == "running" then "running" else "exited" end),ExitCode:0,OOMKilled:false}}]' ;;
+            jq -n --arg mode "$mode" '[{Id:"container-worker",Config:{Env:["ACACIA_ATTEMPT=attempt"],Labels:{"acacia.ci.owner":"fixture"}},State:{Running:($mode == "running"),Status:(if $mode == "running" then "running" else "exited" end),ExitCode:0,OOMKilled:false}}]' ;;
         'stop --time') printf 'exited\n' >"$CI_RUNTIME_FIXTURE/mode" ;;
         'logs worker') echo 'retained runtime log' ;;
         'rm --volumes') printf 'absent\n' >"$CI_RUNTIME_FIXTURE/mode" ;;

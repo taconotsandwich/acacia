@@ -8,6 +8,7 @@ test:
     CI_STATE=$ACACIA_CI_STATE
     export ACACIA_EXTRA_DISK_PATHS=$temporary
     passed=0
+    worker() { ACACIA_CONTRACT=$(jq -r .input_sha256 "$ACACIA_INPUT/../contract.json") ci _worker; }
     check() { "$@" >/dev/null || die "assertion failed: $*"; }
     reject() { if ( "$@" ) >"$temporary/rejected.log" 2>&1; then die "unexpected success: $*"; fi; }
     record() { passed=$((passed+1)); printf 'ok %s - %s\n' "$passed" "$1"; }
@@ -21,6 +22,8 @@ test:
     record 'required baseline recipes match their supported host selections'
     ci _test-state
     record 'state publication and complete inventories propagate producer failures'
+    ci _test-evidence
+    record 'settled verdicts bind complete attempt identities and reject invalid evidence'
     root=$temporary/repo
     mkdir -p "$root" "$CI_STATE"
     git init --quiet --template= "$root"
@@ -94,7 +97,7 @@ test:
     chmod +x "$temporary/bin/sccache"
     export PATH="$temporary/bin:$PATH" GIT_CONFIG_GLOBAL="$temporary/gitconfig"
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/workspace
-    reject ci _worker
+    reject worker
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "failed" and .metrics[0].exit_code == 7' "${result[0]}"
     log=("$ACACIA_RESULTS"/*/workload-0.log)
@@ -105,7 +108,7 @@ test:
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/timeout-workspace
     start=$SECONDS
-    reject ci _worker
+    reject worker
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "timed-out"' "${result[0]}"
     check test "$((SECONDS-start))" -lt 10
@@ -113,7 +116,7 @@ test:
     spec=$(ci _capture --root "$root" --command bash -c 'exit 124')
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/exit124-workspace
-    reject ci _worker
+    reject worker
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "failed" and .metrics[0].exit_code == 124' "${result[0]}"
     record 'ordinary exit 124 is not confused with the worker deadline'
@@ -128,7 +131,7 @@ test:
     spec=$(ci _capture --root "$root" --source worktree --artifact report.txt)
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/plan-workspace
-    ci _worker
+    worker
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "passed" and .artifacts.missing == []' "${result[0]}"
     plans=("$ACACIA_RESULTS"/*/plan.json)
@@ -139,14 +142,14 @@ test:
     spec=$(ci _capture --root "$root" --artifact absent --command true)
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/missing-workspace
-    reject ci _worker
+    reject worker
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "infrastructure-failed" and .artifacts.missing == ["absent"]' "${result[0]}"
     record 'missing required artifacts fail an otherwise passing worker'
     spec=$(ci _capture --root "$root" --output-mib 1 --command bash -c 'head -c 33554432 /dev/zero; sleep 3')
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/noisy-workspace
-    reject ci _worker
+    reject worker
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "infrastructure-failed" and (.error | contains("output"))' "${result[0]}"
     log=("$ACACIA_RESULTS"/*/workload-0.log)
@@ -181,7 +184,7 @@ test:
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/tampered-workspace
     printf tampered >>"$ACACIA_INPUT/source.tar"
-    reject ci _worker
+    reject worker
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "infrastructure-failed"' "${result[0]}"
     check test ! -e "$ACACIA_WORKSPACE/source"

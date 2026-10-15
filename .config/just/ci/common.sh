@@ -8,7 +8,7 @@ ACACIA_CI_STATE=$(realpath -m "${ACACIA_CI_STATE:-${XDG_STATE_HOME:-$HOME/.local
 CI_STATE=$ACACIA_CI_STATE
 
 die() { printf 'acacia-ci: %s\n' "$*" >&2; exit 1; }
-ci() { just --quiet --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 6>&- 7>&- 8>&- 9>&-; }
+ci() { just --quiet --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-; }
 now() { date +%s.%N; }
 identity() { printf '%s-%s-%s\n' "${1:-ci}" "$(date -u +%Y%m%d-%H%M%S)" "$(tr -d - </proc/sys/kernel/random/uuid | cut -c1-12)"; }
 digest() {
@@ -63,6 +63,9 @@ run_dir() {
     [[ -f $CI_RUN/input/spec.json ]] || die "unknown run: $1"
     CI_SPEC=$(cat "$CI_RUN/input/spec.json")
 }
+receipt_check() {
+    jq -e -s -L "$CI_RECIPES" --argjson spec "$CI_SPEC" --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" 'include "evidence"; length==1 and (.[0]|valid_receipt($spec;$contract))' "$CI_RUN/retained.json" >/dev/null
+}
 owned() { [[ $1 == "$CI_OWNER" ]] || die "resource belongs to another CI state"; }
 node_owned() {
     local node
@@ -72,14 +75,19 @@ node_owned() {
     jq -e --arg state "$CI_STATE" '.container.Mounts | any(.Destination == "/acacia-ci" and .Source == $state)' <<<"$node" >/dev/null || die "cluster is not backed by this state directory"
 }
 inventory() (
-    local directory=$1 path temporary hash bytes before after
+    local directory=$1 exclude=${2:-} path temporary hash bytes before after
     [[ -d $directory && ! -L $directory ]] || exit 1
     temporary=$(mktemp -d) || exit 1
     trap 'rm -rf -- "$temporary"' EXIT
-    find "$directory" -mindepth 1 -print0 >"$temporary/names" || exit 1
-    sort -z "$temporary/names" >"$temporary/sorted" || exit 1
+    list() {
+        if [[ -n $exclude ]]; then find "$directory" -mindepth 1 -path "$directory/$exclude" -prune -o -print0
+        else find "$directory" -mindepth 1 -print0; fi
+    }
+    list >"$temporary/names" || exit 1
+    LC_ALL=C sort -z "$temporary/names" >"$temporary/sorted" || exit 1
     : >"$temporary/files"
     while IFS= read -r -d '' path; do
+        [[ ${path#"$directory"/} != "$exclude" ]] || continue
         [[ ! -L $path ]] || die "result contains a symlink: $path"
         [[ ! -d $path ]] || continue
         [[ -f $path ]] || die "unsupported or missing result file: $path"
@@ -90,8 +98,8 @@ inventory() (
         [[ $before == "$after" && $bytes =~ ^[0-9]+$ ]] || die "result changed during inventory: $path"
         jq -nc --arg path "${path#"$directory"/}" --arg sha256 "$hash" --argjson bytes "$bytes" '{path:$path,sha256:$sha256,bytes:$bytes}' >>"$temporary/files" || exit 1
     done <"$temporary/sorted"
-    find "$directory" -mindepth 1 -print0 >"$temporary/after" || exit 1
-    sort -z "$temporary/after" >"$temporary/after-sorted" || exit 1
+    list >"$temporary/after" || exit 1
+    LC_ALL=C sort -z "$temporary/after" >"$temporary/after-sorted" || exit 1
     cmp -s "$temporary/sorted" "$temporary/after-sorted" || die "result entries changed during inventory"
     cat "$temporary/files"
 )

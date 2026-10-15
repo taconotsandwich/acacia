@@ -2,6 +2,7 @@
 _test-controller:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
+    source "$CI_RECIPES/fixture.sh"
     temporary=$(mktemp -d)
     export ACACIA_CI_STATE=$temporary/state CI_CONTROL_FIXTURE=$temporary/runtime ACACIA_CI_HOST_TIMEOUT=2
     CI_STATE=$ACACIA_CI_STATE
@@ -30,7 +31,7 @@ _test-controller:
                 exit 1
             fi
             [[ ! -f $directory/removed ]] ;;
-        'container inspect') jq -n '[{Config:{Labels:{"acacia.ci.owner":"fixture"}},State:{Status:"exited",Running:false,ExitCode:0}}]' ;;
+        'container inspect') jq -n '[{Id:"container-fixture",Config:{Env:["ACACIA_ATTEMPT=attempt"],Labels:{"acacia.ci.owner":"fixture"}},State:{Status:"exited",Running:false,ExitCode:0}}]' ;;
         *)
             if [[ $1 == logs && $mode == logs || $1 == rm && $mode == remove ]]; then
                 echo $$ >"$directory/pid"
@@ -52,7 +53,8 @@ _test-controller:
     fixture() {
         mkdir -p "$CI_STATE/runs/$1/input" "$CI_STATE/runs/$1/results/attempt" "$CI_CONTROL_FIXTURE/$1"
         jq -n --arg id "$1" '{id:$id,backend:"podman",cpus:1,memory_mib:1024}' >"$CI_STATE/runs/$1/input/spec.json"
-        printf '{"outcome":"passed"}\n' >"$CI_STATE/runs/$1/results/attempt/result.json"
+        fixture_input "$1" podman
+        fixture_result "$1"
         printf '{}\n' >"$CI_STATE/runs/$1/submitted.json"
         printf '%s\n' "$2" >"$CI_CONTROL_FIXTURE/$1/mode"
     }
@@ -79,7 +81,8 @@ _test-controller:
     printf 'normal\n' >"$CI_CONTROL_FIXTURE/removing/mode"
     ci cleanup removing >/dev/null
     fixture queued lock
-    rm "$CI_STATE/runs/queued/submitted.json" "$CI_STATE/runs/queued/results/attempt/result.json"
+    rm "$CI_STATE/runs/queued/submitted.json"
+    rm -rf "$CI_STATE/runs/queued/results/attempt"
     ci _launch queued &
     launcher=$!
     until=$((SECONDS+5))

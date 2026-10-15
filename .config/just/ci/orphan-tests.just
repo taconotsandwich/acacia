@@ -2,6 +2,7 @@
 _test-orphans:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
+    source "$CI_RECIPES/fixture.sh"
     temporary=$(mktemp -d)
     trap 'rm -rf "$temporary"' EXIT
     export ACACIA_CI_STATE=$temporary/state CI_ORPHAN_FIXTURE=$temporary
@@ -9,6 +10,7 @@ _test-orphans:
     mkdir -p "$temporary/bin" "$CI_STATE/runs/worker/input" "$CI_STATE/runs/worker/results"
     jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture"}' >"$CI_STATE/config.json"
     jq -n '{id:"worker",backend:"kubernetes"}' >"$CI_STATE/runs/worker/input/spec.json"
+    fixture_input worker kubernetes
     printf '{}\n' >"$CI_STATE/runs/worker/submitted.json"
     cat >"$temporary/bin/kubectl" <<'SH'
     #!/usr/bin/env bash

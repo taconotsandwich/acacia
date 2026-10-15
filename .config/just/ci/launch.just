@@ -7,6 +7,11 @@ _launch run:
     # Never wait for another launcher while holding global admission.
     flock -n 9 || exit 0
     [[ ! -f $CI_RUN/cancelled.json && ! -f $CI_RUN/retained.json && ! -f $CI_RUN/submission-failed.json ]] || exit 0
+    source "$CI_RECIPES/inputs.sh"
+    if ! input_check "$CI_RUN/input" "$(jq -r .input_sha256 "$CI_RUN/contract.json")"; then
+        atomic "$CI_RUN/submission-failed.json" jq -n '{reason:"captured input contract is invalid",attempts:0}'
+        exit 0
+    fi
     launch='{"attempts":[],"pending":false,"next_retry":0}'
     [[ ! -f $CI_RUN/launch.json ]] || launch=$(cat "$CI_RUN/launch.json")
     accepted() {
@@ -36,7 +41,7 @@ _launch run:
     attempt=$(( $(jq '.attempts|length' <<<"$launch") + 1 ))
     deadline=$(jq -r '.submission_deadline // 60' <<<"$CI_SPEC")
     expires=$((timestamp+deadline+2))
-    launch=$(jq --argjson at "$timestamp" --argjson attempt "$attempt" --argjson expires "$expires" '.state="submitting" | .pending=true | .next_retry=$expires | .attempts += [{number:$attempt,started_at:$at,expires_at:$expires,classification:"unknown"}]' <<<"$launch")
+    launch=$(jq --arg execution "$(cat /proc/sys/kernel/random/uuid)" --argjson at "$timestamp" --argjson attempt "$attempt" --argjson expires "$expires" '.execution_attempt=(.execution_attempt // $execution) | .state="submitting" | .pending=true | .next_retry=$expires | .attempts += [{number:$attempt,started_at:$at,expires_at:$expires,classification:"unknown"}]' <<<"$launch")
     printf '%s\n' "$launch" | atomic "$CI_RUN/launch.json"
     flock -u 8
     # Include log capture in the timeout, then reap the submission group

@@ -54,7 +54,7 @@ _job run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
-    jq -n --argjson c "$CI_CONFIG" --argjson s "$CI_SPEC" '
+    jq -n --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" --argjson c "$CI_CONFIG" --argjson s "$CI_SPEC" '
       {"acacia.ci.owner":$c.owner,"acacia.ci.run":$s.id} as $labels |
       {cpu:($s.cpus|tostring),memory:"\($s.memory_mib)Mi","ephemeral-storage":"\($s.disk_mib)Mi"} as $resources |
       [{name:"input",mountPath:"/input",readOnly:true},{name:"results",mountPath:"/results"},
@@ -70,7 +70,7 @@ _job run:
         containers:[{name:"worker",image:$s.image,imagePullPolicy:"IfNotPresent",workingDir:"/input",volumeMounts:$mounts,
           command:["bash","/input/bootstrap","just","--tempdir","/tmp","--justfile","/input/recipes/mod.just","_worker"],
           resources:{requests:$resources,limits:$resources},securityContext:$security,
-          env:({ACACIA_OUTPUT:"/output",RUSTC_WRAPPER:"sccache",SCCACHE_IDLE_TIMEOUT:"0",SCCACHE_REDIS_ENDPOINT:$c.cache_endpoint,
+          env:({ACACIA_CONTRACT:$contract,ACACIA_OUTPUT:"/output",RUSTC_WRAPPER:"sccache",SCCACHE_IDLE_TIMEOUT:"0",SCCACHE_REDIS_ENDPOINT:$c.cache_endpoint,
             SCCACHE_REDIS_KEY_PREFIX:$s.cache_prefix,CARGO_INCREMENTAL:"0",CARGO_BUILD_JOBS:(($s.cpus/$s.jobs|floor)|tostring),
             RUST_TEST_THREADS:"1",NEXTEST_TEST_THREADS:"1"} | to_entries | map({name:.key,value:.value})) +
             [{name:"ACACIA_ATTEMPT",valueFrom:{fieldRef:{fieldPath:"metadata.uid"}}}]}],
@@ -87,7 +87,7 @@ _podman run:
         --cpus "$(jq -r .cpus <<<"$CI_SPEC")" --memory "$(jq -r .memory_mib <<<"$CI_SPEC")m" --timeout "$(jq '.deadline+60' <<<"$CI_SPEC")" \
         --read-only --read-only-tmpfs=false --security-opt label=disable --volume /root --volume /tmp --volume /var/tmp --volume /workspace --tmpfs /run \
         --tmpfs "/output:size=$(jq -r '.output_mib // 64' <<<"$CI_SPEC")m" --env ACACIA_OUTPUT=/output \
-        --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" --env "ACACIA_ATTEMPT=$(cat /proc/sys/kernel/random/uuid)" \
+        --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" --env "ACACIA_ATTEMPT=$(jq -r .execution_attempt "$CI_RUN/launch.json")" --env "ACACIA_CONTRACT=$(jq -r .input_sha256 "$CI_RUN/contract.json")" \
         --env RUSTC_WRAPPER=sccache --env SCCACHE_IDLE_TIMEOUT=0 --env "SCCACHE_REDIS_ENDPOINT=$(jq -r .podman_cache_endpoint <<<"$CI_CONFIG")" \
         --env "SCCACHE_REDIS_KEY_PREFIX=$(jq -r .cache_prefix <<<"$CI_SPEC")" --env CARGO_INCREMENTAL=0 --env RUST_TEST_THREADS=1 --env NEXTEST_TEST_THREADS=1 \
         --env "CARGO_BUILD_JOBS=$(jq '.cpus/.jobs|floor' <<<"$CI_SPEC")" --workdir /input "$(jq -r .image <<<"$CI_SPEC")" \

@@ -1,0 +1,25 @@
+def valid_attempt($spec; $contract; $attempt):
+  type == "object" and .schema == 1 and .run == $spec.id and .attempt == $attempt and
+  .source == $spec.source and .image == $spec.image and .input_sha256 == $contract and
+  (.started | type == "number") and (.finished | type == "number") and .finished >= .started and
+  (.metrics | type == "array") and (.outcome | IN("passed","failed","timed-out","cancelled","infrastructure-failed")) and
+  (if .outcome == "passed" then
+    (.metrics | length) == ($spec.iterations + (if $spec.command == null then 1 else 0 end)) and
+    all(.metrics[]; .command_outcome == "passed" and .exit_code == 0 and .cleanup_forced == false) and
+    (if $spec.command != null then all(.metrics[]; .command == $spec.command) else
+      ($spec.tiers + [$spec.only[] | "--only", .]) as $selection |
+      .metrics[0].command == (["just","plan"] + $selection + ["--json"]) and
+      all(.metrics[1:][]; .command[:-1] == (["just","check"] + $selection + ["--jobs",($spec.jobs|tostring),"--log-dir"])) end) and
+    .supervision.timed_out == false and .supervision.exit_code == 0 and
+    .supervision.deadline_seconds == $spec.deadline and .supervision.elapsed_seconds < $spec.deadline and
+    (if ($spec.artifacts | length) > 0 then .artifacts != null and .artifacts.missing == [] else true end)
+   else true end);
+
+def valid_receipt($spec; $contract):
+  .schema == 1 and .id == $spec.id and .source == $spec.source and .image == $spec.image and
+  .input_sha256 == $contract and .terminal == true and
+  (.files | type == "array") and all(.files[]; (.path|type)=="string" and (.sha256|test("^[a-f0-9]{64}$")) and (.bytes|type)=="number") and
+  (.evidence_errors | type == "array") and (.attempts | type == "array") and
+  (.outcome | IN("passed","failed","timed-out","cancelled","infrastructure-failed")) and
+  (if .outcome == "passed" then (.evidence_errors|length)==0 and (.attempts|length)>0 and
+    all(.attempts[]; .outcome == "passed" and valid_attempt($spec; $contract; .attempt)) else true end);

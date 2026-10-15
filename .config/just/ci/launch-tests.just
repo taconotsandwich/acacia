@@ -2,6 +2,7 @@
 _test-launch:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
+    source "$CI_RECIPES/fixture.sh"
     temporary=$(mktemp -d)
     export ACACIA_CI_STATE=$temporary/state CI_LAUNCH_FIXTURE=$temporary/runtime
     CI_STATE=$ACACIA_CI_STATE
@@ -25,7 +26,12 @@ _test-launch:
             if [[ -f $directory/job.json ]]; then
                 if [[ -f $directory/completed ]]; then jq '.status.conditions=[{type:"Complete",status:"True"}]' "$directory/job.json"; else cat "$directory/job.json"; fi
             fi ;;
-        'get pods'|'get events') printf '{"items":[]}\n' ;;
+        'get pods')
+            name=${*: -3:1}; name=${name#acacia.ci.run=}
+            if [[ -f $CI_LAUNCH_FIXTURE/$name/job.json ]]; then
+                jq -n --arg name "$name" '{items:[{metadata:{name:($name+"-pod"),uid:"attempt",labels:{"acacia.ci.owner":"fixture","acacia.ci.run":$name}},status:{phase:"Succeeded"}}]}'
+            else printf '{"items":[]}\n'; fi ;;
+        'get events') printf '{"items":[]}\n' ;;
         'create -f')
             name=$(jq -r .metadata.name "$3")
             directory=$CI_LAUNCH_FIXTURE/$name
@@ -37,7 +43,7 @@ _test-launch:
                 exhausted) echo 'request timeout' >&2; exit 1 ;;
                 unknown) printf 'read-error\n' >"$directory/mode"; echo 'response lost' >&2; exit 1 ;;
             esac
-            cp "$3" "$directory/job.json"
+            jq '.metadata.uid="job-fixture"' "$3" >"$directory/job.json"
             if [[ $(cat "$directory/mode") == delayed ]]; then
                 touch "$directory/accepted"
                 until=$((SECONDS+5))
@@ -59,7 +65,7 @@ _test-launch:
         'container inspect')
             running=true; status=running
             if [[ -f $CI_LAUNCH_FIXTURE/$3/completed ]]; then running=false; status=exited; fi
-            jq -n --argjson running "$running" --arg status "$status" '[{Config:{Labels:{"acacia.ci.owner":"fixture"}},State:{Running:$running,Status:$status,ExitCode:0}}]' ;;
+            jq -n --arg attempt "$(jq -r .execution_attempt "$ACACIA_CI_STATE/runs/$3/launch.json")" --argjson running "$running" --arg status "$status" '[{Id:"container-fixture",Config:{Env:[("ACACIA_ATTEMPT="+$attempt)],Labels:{"acacia.ci.owner":"fixture"}},State:{Running:$running,Status:$status,ExitCode:0}}]' ;;
         'run -d')
             while [[ $1 != --name ]]; do shift; done
             directory=$CI_LAUNCH_FIXTURE/$2
@@ -79,13 +85,13 @@ _test-launch:
     fixture() {
         mkdir -p "$CI_STATE/runs/$1/input" "$CI_STATE/runs/$1/results" "$CI_LAUNCH_FIXTURE/$1"
         jq -n --arg id "$1" '{id:$id,backend:"kubernetes",cpus:1,memory_mib:1024,disk_mib:1024,output_mib:1,jobs:1,deadline:30,image:("worker@sha256:"+("a"*64)),cache_prefix:"fixture"}' >"$CI_STATE/runs/$1/input/spec.json"
+        fixture_input "$1" kubernetes
         printf '{}\n' >"$CI_STATE/runs/$1/queued.json"
         printf '%s\n' "$2" >"$CI_LAUNCH_FIXTURE/$1/mode"
     }
     retry() { jq '.next_retry=0' "$CI_STATE/runs/$1/launch.json" | atomic "$CI_STATE/runs/$1/launch.json"; }
     complete() {
-        mkdir -p "$CI_STATE/runs/$1/results/attempt"
-        printf '{"outcome":"passed"}\n' >"$CI_STATE/runs/$1/results/attempt/result.json"
+        fixture_result "$1"
         touch "$CI_LAUNCH_FIXTURE/$1/completed"
         ci collect "$1" >/dev/null
         ci cleanup "$1" >/dev/null
@@ -129,8 +135,7 @@ _test-launch:
         ((SECONDS < until)) || die 'delayed submission did not reach the server'
         sleep 0.05
     done
-    mkdir -p "$CI_STATE/runs/delayed/results/attempt"
-    printf '{"outcome":"passed"}\n' >"$CI_STATE/runs/delayed/results/attempt/result.json"
+    fixture_result delayed
     touch "$CI_LAUNCH_FIXTURE/delayed/completed"
     ci collect delayed >/dev/null &
     collector=$!
@@ -160,6 +165,7 @@ _test-launch:
     for name in stalled accepted-stall; do
         fixture "$name" "$name"
         jq '.backend="podman" | .submission_deadline=2' "$CI_STATE/runs/$name/input/spec.json" | atomic "$CI_STATE/runs/$name/input/spec.json"
+        seal_input "$CI_STATE/runs/$name/input"
         started=$SECONDS
         ci _launch "$name" &
         launcher=$!

@@ -55,6 +55,8 @@ _capture *args:
     cp -a "$CI_RECIPES" "$directory/input/recipes"
     cp "$CI_RECIPES/../../../containers/fedora/worker" "$directory/input/bootstrap"
     printf '%s\n' "$spec" | atomic "$directory/input/spec.json"
+    source "$CI_RECIPES/inputs.sh"
+    seal_input "$directory/input"
     trap - EXIT
     printf '%s\n' "$spec"
 
@@ -108,4 +110,6 @@ _repeat previous backend prefix iterations:
     mkdir "$directory/results"
     jq --arg id "$name" --arg parent "$1" --arg backend "$2" --arg prefix "$3" --argjson iterations "$4" \
         '.id=$id | .parent_run=$parent | .backend=$backend | .cache_prefix=$prefix | .iterations=$iterations' <<<"$CI_SPEC" | atomic "$directory/input/spec.json"
+    source "$CI_RECIPES/inputs.sh"
+    seal_input "$directory/input"
     cat "$directory/input/spec.json"

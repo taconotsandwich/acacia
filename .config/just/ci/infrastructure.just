@@ -113,6 +113,7 @@ down:
     touch "$CI_STATE/.coordinator-stop"
     flock -u 8
     for spec in "$CI_STATE"/runs/*/input/spec.json; do
+        [[ ! -f ${spec%/input/spec.json}/cleaned.json ]] || continue
         name=$(jq -r .id "$spec")
         ci status "$name" | jq -e '.terminal == true' >/dev/null || die "finish or cancel queued and active runs first"
         if [[ ! -f ${spec%/input/spec.json}/cleaned.json ]]; then ci collect "$name" >/dev/null; ci cleanup "$name" >/dev/null; fi
