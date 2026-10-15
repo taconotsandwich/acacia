@@ -116,3 +116,44 @@ fn nested_drain_defers_reentrant_work_to_the_next_epoch() {
     assert_eq!((report.invoked, report.released), (1, 1));
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
+
+#[test]
+fn raw_runtime_replacement_does_not_charge_the_new_instance_for_old_dispatch() {
+    use acacia_tween::{TweenTarget, runtime::TweenRuntime};
+    for from_output in [false, true] {
+        let mut world = World::new();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let next_calls = calls.clone();
+        let replace = move |world: &mut World| {
+            world.insert_resource(TweenRuntime::new(4));
+            let next_calls = next_calls.clone();
+            TweenClip::callback(move |_| {
+                next_calls.fetch_add(1, Ordering::Relaxed);
+            })
+            .play(world)
+            .unwrap()
+            .complete(world)
+            .unwrap();
+        };
+        let clip = if from_output {
+            TweenClip::to(
+                TweenTarget::output(0_f32, move |world, _| replace(world)).unwrap(),
+                1.,
+                1.,
+                Default::default(),
+            )
+            .unwrap()
+        } else {
+            TweenClip::callback(replace)
+        };
+        clip.play(&mut world).unwrap().complete(&mut world).unwrap();
+        let report = TweenPlugin::drain_callbacks(&mut world);
+        assert!(report.failures.is_empty());
+        assert_eq!(calls.load(Ordering::Relaxed), 0);
+        assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 3);
+        let report = TweenPlugin::drain_callbacks(&mut world);
+        assert!(report.failures.is_empty());
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        assert_eq!(TweenPlugin::get_statistics(&world), Default::default());
+    }
+}

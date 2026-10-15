@@ -54,6 +54,7 @@ pub(crate) enum Control {
 }
 
 pub struct TweenRuntime {
+    instance: u64,
     session: u64,
     sequence: u64,
     dispatching: bool,
@@ -113,8 +114,10 @@ impl TweenRuntime {
         let capacity = limits.validate()?;
         #[cfg(feature = "profiler")]
         acacia_profiler::scope::reserve(8, 1024);
+        let instance = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         Ok(Self {
-            session: NEXT_SESSION.fetch_add(1, Ordering::Relaxed),
+            instance,
+            session: instance,
             sequence: 0,
             dispatching: false,
             reset_dispatching: false,
@@ -304,6 +307,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     let was_dispatching = runtime.dispatching;
     runtime.dispatching = true;
     runtime.reset_dispatching = reset;
+    let instance = runtime.instance;
     let session = runtime.session;
     let count = runtime.callbacks.len();
     let outputs = world
@@ -312,7 +316,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     for _ in 0..outputs {
         if world
             .get_resource::<TweenRuntime>()
-            .is_none_or(|r| r.session != session)
+            .is_none_or(|r| r.instance != instance || r.session != session)
         {
             break;
         }
@@ -325,7 +329,10 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
                 .expect("dispatching runtime")
                 .in_flight_notifications += 1;
             sample.dispatch(world, sink);
-            if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+            if let Some(runtime) = world
+                .get_resource_mut::<TweenRuntime>()
+                .filter(|runtime| runtime.instance == instance)
+            {
                 runtime.in_flight_notifications -= 1;
             }
         }
@@ -333,7 +340,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     for _ in 0..count {
         let callback = world
             .get_resource_mut::<TweenRuntime>()
-            .filter(|r| r.session == session)
+            .filter(|r| r.instance == instance && r.session == session)
             .and_then(|r| {
                 let event = r.callbacks.pop_front()?;
                 r.in_flight_notifications += 1;
@@ -343,11 +350,17 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
             break;
         };
         callback.dispatch(world, sink);
-        if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+        if let Some(runtime) = world
+            .get_resource_mut::<TweenRuntime>()
+            .filter(|runtime| runtime.instance == instance)
+        {
             runtime.in_flight_notifications -= 1;
         }
     }
-    if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
+    if let Some(runtime) = world
+        .get_resource_mut::<TweenRuntime>()
+        .filter(|runtime| runtime.instance == instance)
+    {
         runtime.dispatching = was_dispatching;
         runtime.reset_dispatching = false;
     }
