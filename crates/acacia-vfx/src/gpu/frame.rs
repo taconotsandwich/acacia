@@ -118,9 +118,13 @@ pub(crate) struct GpuTracking {
     pub trail_clock: f32,
     /// Seconds since the emitter last released particles.
     pub idle: f32,
-    /// The longest a released child can live: `Some(0.0)` with no
-    /// sub-emitters, `None` while unknown.
-    pub child_lifetime: Option<f32>,
+    /// The longest any particle released since the last clear can live:
+    /// the effect's lifetime with the parameters it was released with, or
+    /// an `emit_with` lifetime.
+    pub lifetime_bound: f32,
+    /// The longest a sub-emitter particle released since the last clear can
+    /// live (`0` without sub-emitters; a child still loading releases none).
+    pub child_lifetime: f32,
     /// The plan the executor runs next.
     pub plan: GpuFramePlan,
 }
@@ -131,6 +135,8 @@ impl GpuTracking {
         self.sample = None;
         self.trail_clock = 0.0;
         self.idle = 0.0;
+        self.lifetime_bound = 0.0;
+        self.child_lifetime = 0.0;
         self.last_spawn = self.planned;
     }
 
@@ -140,18 +146,27 @@ impl GpuTracking {
     }
 
     /// Whether every particle is known to have died: a readback taken after
-    /// the last release counted none, or (without readbacks) the longest
-    /// lifetime has passed since the last release.
-    pub(crate) fn all_dead(&self, effect: &CompiledEffect) -> bool {
+    /// the last release counted none, or the longest any released particle
+    /// and then its sub-emitters' particles can live has passed since the
+    /// last release. Never early; without a readback (the web) it can be
+    /// late by the difference between that bound and the real lifetimes.
+    pub(crate) fn all_dead(&self) -> bool {
         if let Some(sample) = self.sample {
             if sample.frame >= self.last_spawn {
                 return sample.alive == 0 && sample.children == 0;
             }
         }
-        match (effect.max_lifetime, self.child_lifetime) {
-            (Some(parent), Some(child)) => self.idle > parent + child,
-            _ => false,
-        }
+        self.idle > self.lifetime_bound + self.child_lifetime
+    }
+}
+
+/// A lifetime as the spawn kernel stores it: non-finite becomes `0`, and it
+/// is never negative.
+fn device_lifetime(lifetime: f32) -> f32 {
+    if lifetime.is_finite() {
+        lifetime.max(0.0)
+    } else {
+        0.0
     }
 }
 
@@ -214,8 +229,8 @@ fn emit_record<V: ParticleVec>(
 }
 
 impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
-    fn all_dead(&self, core: &EmitterCore<V>, effect: &CompiledEffect) -> bool {
-        core.gpu.all_dead(effect)
+    fn all_dead(&self, core: &EmitterCore<V>, _effect: &CompiledEffect) -> bool {
+        core.gpu.all_dead()
     }
 
     fn prepare(&mut self, _core: &mut EmitterCore<V>, _effect: &CompiledEffect, capacity: u32) {
@@ -253,6 +268,14 @@ impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
             total = total.saturating_add(batch.count);
         }
         core.batches = batches;
+        // The effect's own lifetime, as the kernel draws it with this step's
+        // parameters, bounds every particle without a lifetime override.
+        let mut longest = device_lifetime(
+            effect
+                .initial
+                .lifetime
+                .max_abs_with(&effect.luts, &core.parameters),
+        );
         if !core.emit_requests.is_empty() {
             let x = core.playback.progress(effect);
             for request in core.emit_requests.drain(..).filter(|r| r.count > 0) {
@@ -260,12 +283,18 @@ impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
                     .records
                     .push(emit_record(total, request.count, x, Some(&request.params)));
                 total = total.saturating_add(request.count);
+                if let Some(lifetime) = request.params.lifetime {
+                    longest = longest.max(device_lifetime(lifetime));
+                }
             }
         }
         let mut spawn = total.min(capacity);
         if let Some(budget) = budget {
             spawn = spawn.min(budget.frame_remaining());
             budget.reserve(spawn);
+        }
+        if spawn > 0 {
+            core.gpu.lifetime_bound = core.gpu.lifetime_bound.max(longest);
         }
         // Children are only released at this emitter's own particles'
         // events, so its releases bound theirs too.

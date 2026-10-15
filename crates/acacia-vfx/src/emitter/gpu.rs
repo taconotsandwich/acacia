@@ -34,9 +34,6 @@ macro_rules! define_emitter_gpu {
                 );
                 let released = runner.released;
                 let core = &mut self.core;
-                if effect.sub_emitters.is_empty() {
-                    core.gpu.child_lifetime = Some(0.0);
-                }
                 if !plan.steps.is_empty() {
                     core.gpu.planned += 1;
                     plan.frame = core.gpu.planned;
@@ -66,13 +63,19 @@ macro_rules! define_emitter_gpu {
                 let dt = sanitize_dt(self.scaled_dt(dt));
                 let core = &mut self.core;
                 let running = core.playback.run == RunState::Running && dt > 0.0;
-                let mut lifetime = Some(0.0f32);
+                let mut lifetime = 0.0f32;
                 for (index, sub) in core.sub_emitters.iter_mut().enumerate() {
                     let child = children.get(index).and_then(Option::as_ref);
-                    lifetime = match (lifetime, child.and_then(|child| child.max_lifetime)) {
-                        (Some(longest), Some(child)) => Some(longest.max(child)),
-                        _ => None,
-                    };
+                    if let Some(child) = child {
+                        // A child's program runs with its default parameters.
+                        let longest = child
+                            .initial
+                            .lifetime
+                            .max_abs_with(&child.luts, &child.default_parameters);
+                        if longest.is_finite() {
+                            lifetime = lifetime.max(longest);
+                        }
+                    }
                     let (Some(child), Some(desc)) = (child, effect.sub_emitters.get(index)) else {
                         continue;
                     };
@@ -95,7 +98,7 @@ macro_rules! define_emitter_gpu {
                         trail,
                     });
                 }
-                core.gpu.child_lifetime = lifetime;
+                core.gpu.child_lifetime = core.gpu.child_lifetime.max(lifetime);
             }
 
             /// How many times this emitter has been cleared. The executor

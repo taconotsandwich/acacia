@@ -474,6 +474,119 @@ fn a_gpu_emitter_counts_what_the_device_reported() {
     assert_eq!(emitter.particle_count(), 12);
 }
 
+/// [`EmitParams3D`](crate::EmitParams3D) or its 2D twin, for [`GpuEmitter`].
+#[cfg(feature = "particles3d")]
+type GpuEmitParams = crate::emitter::EmitParams3D;
+#[cfg(not(feature = "particles3d"))]
+type GpuEmitParams = crate::emitter::EmitParams2D;
+
+/// A one-shot effect: `count` particles at the start, living `lifetime`.
+fn burst_once(count: u32, lifetime: f32) -> ParticleEffect {
+    let mut effect = rate_effect(0.0, lifetime);
+    effect.emission.bursts = vec![Burst::once(0.0, count)];
+    effect.lifecycle.duration = Some(0.1);
+    effect.lifecycle.looping = false;
+    effect
+}
+
+/// Plan 0.1 s frames, with no readback, until the GPU emitter stops: the
+/// seconds that took, or `None` within ten seconds.
+fn seconds_to_finish(emitter: &mut GpuEmitter, effect: &ParticleEffect) -> Option<f32> {
+    for frame in 1..=100 {
+        gpu_plan(emitter, effect, 0.1, true, None);
+        if emitter.state() == EmitterState::Stopped {
+            return Some(frame as f32 * 0.1);
+        }
+    }
+    None
+}
+
+#[test]
+fn without_readbacks_a_gpu_system_waits_out_its_effects_lifetime() {
+    let mut emitter = gpu_emitter();
+    let finished = seconds_to_finish(&mut emitter, &burst_once(5, 0.5)).expect("finishes");
+    assert!(finished > 0.5, "finished after {finished} s");
+    assert!(finished < 1.0, "and not much later ({finished} s)");
+}
+
+#[test]
+fn without_readbacks_a_gpu_system_waits_out_an_emit_lifetime() {
+    let mut emitter = gpu_emitter();
+    emitter.emit_with(1, GpuEmitParams::new().with_lifetime(3.0));
+    let finished = seconds_to_finish(&mut emitter, &burst_once(5, 0.5)).expect("finishes");
+    assert!(finished > 3.0, "finished after {finished} s");
+}
+
+#[test]
+fn without_readbacks_a_parameter_bound_lifetime_finishes_after_its_value() {
+    let mut effect = burst_once(5, 0.5);
+    effect
+        .parameters
+        .push(crate::parameters::ParameterDecl::new(
+            "life",
+            crate::parameters::ParameterValue::Float(0.25),
+        ));
+    effect.initial.lifetime = ParticleValue::binding("life");
+    let mut emitter = gpu_emitter();
+    emitter.set_parameter("life", crate::parameters::ParameterValue::Float(2.0));
+    let finished = seconds_to_finish(&mut emitter, &effect).expect("finishes");
+    assert!(finished > 2.0, "finished after {finished} s");
+}
+
+#[test]
+fn without_readbacks_a_gpu_system_waits_for_its_sub_emitters() {
+    let mut parent = burst_once(5, 0.5);
+    parent.sub_emitters = vec![crate::effect::SubEmitterDesc::new(
+        crate::effect::SubEmitterEventDesc::Death,
+        AssetRef::new(AssetId::new()),
+        1,
+    )];
+    let effect = CompiledEffect::compile(&parent);
+    let child = Arc::new(CompiledEffect::compile(&rate_effect(0.0, 1.5)));
+    let mut emitter = gpu_emitter();
+    let transform = EmitterTransform::default();
+    let capacity = emitter.capacity_for(effect.lifecycle.max_particles);
+    let mut finished = None;
+    for frame in 1..=100 {
+        let inputs = StepInputs::standalone(transform, emitter.seed, capacity);
+        emitter.simulate_compiled(&effect, 0.1, inputs);
+        emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1);
+        emitter.take_gpu_plan();
+        if emitter.state() == EmitterState::Stopped {
+            finished = Some(frame as f32 * 0.1);
+            break;
+        }
+    }
+    let finished = finished.expect("finishes");
+    assert!(
+        finished > 2.0,
+        "the parent's 0.5 s and the child's 1.5 s ({finished} s)"
+    );
+}
+
+#[test]
+fn a_stale_readback_does_not_finish_a_gpu_system() {
+    let mut emitter = gpu_emitter();
+    let effect = burst_once(5, 2.0);
+    gpu_plan(&mut emitter, &effect, 0.1, true, None);
+    // A count from before the burst says nothing about the burst.
+    emitter.record_gpu_sample(AliveSample {
+        frame: 0,
+        alive: 0,
+        children: 0,
+    });
+    gpu_plan(&mut emitter, &effect, 0.1, true, None);
+    assert_ne!(emitter.state(), EmitterState::Stopped);
+    // One taken after it, counting none, does.
+    emitter.record_gpu_sample(AliveSample {
+        frame: 2,
+        alive: 0,
+        children: 0,
+    });
+    gpu_plan(&mut emitter, &effect, 0.1, true, None);
+    assert_eq!(emitter.state(), EmitterState::Stopped);
+}
+
 #[cfg(feature = "particles3d")]
 mod access;
 #[cfg(feature = "particles3d")]

@@ -85,8 +85,13 @@ system, and at runtime the feature is skipped with a one-time warning.
 
 The GPU backend keeps its particles on the device. Its `particle_count` is the
 device's count as of the latest readback, a few frames behind (and `0` on the
-web, where there is no readback); everything else about its lifecycle is
-exact.
+web, where there is no readback). A finishing GPU system never finishes
+before its last particle has died: it finishes once a readback taken after
+its last spawn counts none, a few frames after the CPU backend would. On the
+web it waits out the longest lifetime any particle it released could have
+(an `emit_with` lifetime and parameter values included) and then its
+sub-emitters' longest, counted from its last spawn. Everything else about
+its lifecycle is exact.
 
 A 2D system lives in the XY plane: its shapes are 2D shapes, its noise is 2D,
 and its particles never leave the plane. A `Mesh` render mode draws billboards

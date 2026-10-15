@@ -30,13 +30,22 @@ struct ReadbackResult {
 /// submission and maps the staging buffer, so the frame never blocks. At
 /// most one readback is in flight, one every [`READBACK_INTERVAL`] frames, so
 /// a count can lag by a few frames. The web has no blocking map: there a
-/// finishing emitter falls back to its longest particle lifetime.
+/// finishing emitter falls back to the longest lifetime any of its particles
+/// can have.
 #[derive(Default)]
 struct AliveReadback {
     #[cfg(not(target_arch = "wasm32"))]
     worker: Option<ReadbackWorker>,
     in_flight: bool,
+    /// Off, as on the web ([`GpuReadbackOff`]).
+    off: bool,
 }
+
+/// Turns the alive-count readback off on a native device, so tests see the
+/// completion the web gets.
+pub(crate) struct GpuReadbackOff;
+
+impl Resource for GpuReadbackOff {}
 
 #[cfg(not(target_arch = "wasm32"))]
 struct ReadbackJob {
@@ -93,6 +102,7 @@ impl AliveReadback {
     /// Whether this frame should copy the counts out.
     fn due(&self, frame: u64) -> bool {
         cfg!(not(target_arch = "wasm32"))
+            && !self.off
             && !self.in_flight
             && frame.is_multiple_of(READBACK_INTERVAL)
     }

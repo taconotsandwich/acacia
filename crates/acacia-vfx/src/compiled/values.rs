@@ -191,6 +191,21 @@ impl<T: ValueType> CompiledValue<T> {
             Self::Parameter { .. } => None,
         }
     }
+
+    /// The largest absolute component this value can take when it reads
+    /// `params`: [`max_abs`](Self::max_abs), with a parameter binding
+    /// resolved. Infinite when a parameter is.
+    pub(crate) fn max_abs_with(&self, luts: &LutAtlas, params: &[Vec4]) -> f32 {
+        match *self {
+            Self::Parameter { slot, multiplier } => {
+                let value = params.get(slot as usize).copied().unwrap_or(Vec4::ZERO);
+                scaled(value.to_array(), multiplier)[..T::COMPONENTS]
+                    .iter()
+                    .fold(0.0f32, |acc, component| acc.max(component.abs()))
+            }
+            _ => self.max_abs(luts).unwrap_or(0.0),
+        }
+    }
 }
 
 /// The slot of `name` when it is declared with a type that can drive a value

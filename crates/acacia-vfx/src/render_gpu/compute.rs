@@ -219,6 +219,7 @@ pub(crate) fn prepare_gpu_particles_system(world: &mut World) {
     if let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) {
         let mut frames = collect_frames(world);
         if let Some(mut state) = take_gpu_state(world, &gpu, !frames.is_empty()) {
+            state.readback.off = world.get_resource::<GpuReadbackOff>().is_some();
             for (id, sample) in state.readback.drain() {
                 if let Some(emitter) = emitter_mut(world, id) {
                     emitter.record_sample(sample);

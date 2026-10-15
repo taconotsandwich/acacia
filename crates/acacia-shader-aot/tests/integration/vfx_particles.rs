@@ -16,9 +16,10 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::{build_shader_library, ShaderBackend};
 use acacia_vfx::{
-    ColorModifier, CpuParticleSystem3D, Curve, DragModifier, EmitterShapeDesc, GpuParticleSystem3D,
-    Gradient, GravityModifier, ModifierDesc, Particle3D, ParticleBackend, ParticleColor,
-    ParticleEffect, ParticleValue, SimulationSpace, SizeModifier, VfxPlugin,
+    ColorModifier, CpuParticleSystem3D, Curve, DragModifier, EmitParams3D, EmitterShapeDesc,
+    EmitterState, GpuParticleSystem3D, Gradient, GravityModifier, ModifierDesc, Particle3D,
+    ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace, SizeModifier,
+    VfxPlugin,
 };
 use glam::{Quat, Vec3, Vec4};
 
@@ -285,4 +286,67 @@ fn a_changed_cap_resizes_both_backends_alike() {
         );
     }
     assert!(counts[84] <= 8, "the lowered cap drains ({})", counts[84]);
+}
+
+/// The state of the system of `backend` in a world from [`fixture`].
+fn state(app: &App, entity: Entity, backend: ParticleBackend) -> EmitterState {
+    match backend {
+        ParticleBackend::Gpu => app
+            .world
+            .get_component::<GpuParticleSystem3D>(entity)
+            .expect("the GPU emitter exists")
+            .state(),
+        _ => app
+            .world
+            .get_component::<CpuParticleSystem3D>(entity)
+            .expect("the CPU emitter exists")
+            .state(),
+    }
+}
+
+#[test]
+fn a_finite_effect_finishes_on_the_gpu_no_sooner_than_on_the_cpu() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = library(&gpu);
+    let mut effect = fountain(SimulationSpace::World);
+    effect.lifecycle.looping = false;
+    effect.lifecycle.duration = Some(0.5);
+    for readback in [true, false] {
+        let at = GlobalTransform3D::identity();
+        let (mut cpu_app, cpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Cpu, at);
+        let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, at);
+        acacia_vfx::unstable::set_gpu_particle_readback(&mut gpu_app.world, readback);
+        // One particle outlives every lifetime the effect itself draws.
+        let long = EmitParams3D::new().with_lifetime(2.0);
+        cpu_app
+            .world
+            .get_component_mut::<CpuParticleSystem3D>(cpu)
+            .expect("the CPU emitter exists")
+            .emit_with(1, long);
+        gpu_app
+            .world
+            .get_component_mut::<GpuParticleSystem3D>(on_gpu)
+            .expect("the GPU emitter exists")
+            .emit_with(1, long);
+        let (mut cpu_done, mut gpu_done) = (None, None);
+        for frame in 0..150 {
+            step(&mut cpu_app);
+            step(&mut gpu_app);
+            if state(&cpu_app, cpu, ParticleBackend::Cpu) == EmitterState::Stopped {
+                cpu_done.get_or_insert(frame);
+            }
+            if state(&gpu_app, on_gpu, ParticleBackend::Gpu) == EmitterState::Stopped {
+                gpu_done.get_or_insert(frame);
+            }
+        }
+        let cpu_done = cpu_done.expect("the CPU system finishes");
+        let gpu_done =
+            gpu_done.unwrap_or_else(|| panic!("readback {readback}: the GPU system finishes"));
+        assert!(
+            gpu_done >= cpu_done,
+            "readback {readback}: the GPU system finished at frame {gpu_done}, before the last particle died at frame {cpu_done}"
+        );
+    }
 }
