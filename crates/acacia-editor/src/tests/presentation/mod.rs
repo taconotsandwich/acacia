@@ -96,6 +96,7 @@ pub(in crate::presentation) fn no_collapsed() -> HashSet<String> {
 mod activity;
 mod assets;
 mod component_options;
+mod reference_groups;
 mod reference_options;
 
 mod inspector;
