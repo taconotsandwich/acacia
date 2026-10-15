@@ -152,17 +152,19 @@ fn window_keys(world: &mut World, window: acacia_window::WindowId, keys: &[&str]
         return;
     };
     let desired: Vec<String> = keys.iter().map(|key| format!("Keyboard/{key}")).collect();
-    let released: Vec<String> = frames
+    let held: Vec<String> = frames
         .get(window)
         .into_iter()
         .flat_map(|frame| frame.keys_held())
-        .filter(|path| !desired.iter().any(|key| key == path))
         .map(str::to_owned)
         .collect();
-    for (control_path, pressed) in released
-        .into_iter()
-        .map(|path| (path, false))
-        .chain(desired.into_iter().map(|path| (path, true)))
+    // A key already down is not reported again: a second press of a held key
+    // is its auto-repeat.
+    let releasing = held.iter().filter(|path| !desired.contains(path));
+    let pressing = desired.iter().filter(|path| !held.contains(path));
+    for (control_path, pressed) in releasing
+        .map(|path| (path.clone(), false))
+        .chain(pressing.map(|path| (path.clone(), true)))
     {
         frames.ingest(&acacia_window::WindowEvent {
             id: window,

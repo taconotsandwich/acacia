@@ -158,6 +158,25 @@ fn a_press_and_release_inside_one_frame_stays_two_edges_in_order() {
 }
 
 #[test]
+fn a_held_key_reaches_gameplay_as_one_press() {
+    // The platform's auto-repeat reports the held key going down again;
+    // gameplay reads edges, and a repeat is none.
+    let adapted = adapt(
+        PRIMARY_WINDOW_ID,
+        &[
+            key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+            key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+            key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
+        ],
+    );
+
+    assert_eq!(
+        adapted,
+        vec![("Keyboard/KeyA".to_string(), ActionValue::Bool(true))]
+    );
+}
+
+#[test]
 fn wheel_reaches_gameplay_as_one_accumulated_scroll_delta() {
     let adapted = adapt(
         PRIMARY_WINDOW_ID,

@@ -59,7 +59,7 @@ fn disabled_submenus_cannot_activate_their_children() {
 }
 
 #[test]
-fn a_shortcut_uses_modifiers_at_its_key_edge_not_at_the_end_of_the_frame() {
+fn a_shortcut_uses_modifiers_at_its_key_press_not_at_the_end_of_the_frame() {
     let mut input = WindowInputFrame::new(WindowId(0));
     for (key, pressed) in [
         ("LeftCtrl", true),
@@ -72,9 +72,42 @@ fn a_shortcut_uses_modifiers_at_its_key_edge_not_at_the_end_of_the_frame() {
             pressed,
         });
     }
-    assert!(WindowShortcut::new("Keyboard/S", true, false).matches(&input, false));
-    assert!(!WindowShortcut::new("Keyboard/S", false, false).matches(&input, false));
-    assert!(!WindowShortcut::new("Keyboard/S", true, false).matches(&input, true));
+    let press = &input.key_presses()[1];
+    assert_eq!(press.control_path, "Keyboard/S");
+    assert!(WindowShortcut::new("Keyboard/S", true, false).matches(press, false));
+    assert!(!WindowShortcut::new("Keyboard/S", false, false).matches(press, false));
+    assert!(!WindowShortcut::new("Keyboard/S", true, false).matches(press, true));
     input.begin_frame();
-    assert!(!WindowShortcut::new("Keyboard/S", true, false).matches(&input, false));
+    assert!(input.key_presses().is_empty());
+}
+
+#[test]
+fn a_held_chord_activates_its_item_once_per_repeat() {
+    let mut menus = WindowMenus::default();
+    let mut undo = WindowMenuItem::new("undo", "Undo", true);
+    undo.shortcut = Some(WindowShortcut::new("Keyboard/Z", true, false));
+    undo.allow_in_text = false;
+    menus.set(
+        WindowId(0),
+        vec![WindowMenu::new(
+            "edit",
+            "Edit",
+            vec![WindowMenuEntry::Item(undo)],
+        )],
+    );
+    // Control held, then Z going down and auto-repeating twice.
+    let mut input = WindowInputFrame::new(WindowId(0));
+    for key in ["LeftCtrl", "Z", "Z", "Z"] {
+        input.ingest(&WindowEventKind::KeyboardInput {
+            control_path: format!("Keyboard/{key}"),
+            pressed: true,
+        });
+    }
+    assert!(!menus.route_shortcut(&input, true, false));
+    assert!(
+        menus.take_actions(WindowId(0)).is_empty(),
+        "the focused text field keeps the chord, repeats and all"
+    );
+    assert!(menus.route_shortcut(&input, false, false));
+    assert_eq!(menus.take_actions(WindowId(0)), vec!["undo"; 3]);
 }

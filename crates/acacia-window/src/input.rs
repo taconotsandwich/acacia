@@ -43,7 +43,8 @@ pub struct WindowKeyTransition {
 }
 
 /// One key going down inside the frame, in arrival order, and where it came
-/// among the frame's text.
+/// among the frame's text. Each auto-repeat of a held key is one more press,
+/// though not one more edge.
 ///
 /// Consumers that act once per press read these; consumers that track what
 /// is held read [`WindowKeyTransition`]s.
@@ -155,7 +156,8 @@ impl WindowInputFrame {
         &self.key_transitions
     }
 
-    /// Keys that went down inside this frame, in arrival order.
+    /// Keys that went down inside this frame, auto-repeats included, in
+    /// arrival order.
     pub fn key_presses(&self) -> &[WindowKeyPress] {
         &self.key_presses
     }
@@ -314,15 +316,14 @@ impl WindowInputFrame {
     }
 
     fn set_key(&mut self, control_path: &str, pressed: bool) {
-        // Platform auto-repeat re-reports a held key, and a release can arrive
-        // for a key this window never saw pressed; neither is an edge.
-        if pressed {
-            if !self.keys_held.insert(control_path.to_owned()) {
-                return;
-            }
-        } else if !self.keys_held.remove(control_path) {
-            return;
-        }
+        // Platform auto-repeat re-reports a held key: one more press, but no
+        // edge. A release can arrive for a key this window never saw pressed;
+        // it is neither.
+        let edge = if pressed {
+            self.keys_held.insert(control_path.to_owned())
+        } else {
+            self.keys_held.remove(control_path)
+        };
         let modifiers = self.modifiers();
         if pressed {
             self.key_presses.push(WindowKeyPress {
@@ -330,6 +331,9 @@ impl WindowInputFrame {
                 modifiers,
                 text_before: self.text.events().len(),
             });
+        }
+        if !edge {
+            return;
         }
         self.key_transitions.push(WindowKeyTransition {
             control_path: control_path.to_owned(),

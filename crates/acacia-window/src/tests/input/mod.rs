@@ -228,10 +228,18 @@ fn repeated_press_reports_are_not_edges() {
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
 
     assert_eq!(transitions(frame), vec![("Keyboard/KeyA", true)]);
+    assert!(frame.is_key_held("Keyboard/KeyA"));
     assert_eq!(
         button_edges(frame, WindowPointerId::MOUSE),
         vec![(WindowMouseButton::Right, true)]
     );
+    // The second report of the held key is its auto-repeat: one more press.
+    let presses: Vec<_> = frame
+        .key_presses()
+        .iter()
+        .map(|press| press.control_path.as_str())
+        .collect();
+    assert_eq!(presses, vec!["Keyboard/KeyA", "Keyboard/KeyA"]);
 }
 
 #[test]

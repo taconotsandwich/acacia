@@ -6,7 +6,7 @@ use super::*;
 use acacia_window::{WindowEvent, WindowEventKind, WindowTextEvent};
 
 /// One report a frame carries.
-enum Report {
+pub(super) enum Report {
     Text(String),
     Down(String),
     Up(String),
@@ -14,7 +14,7 @@ enum Report {
 
 /// What typing `letters` reports: each letter's text, then its key going down
 /// and up.
-fn typing(letters: &str) -> Vec<Report> {
+pub(super) fn typing(letters: &str) -> Vec<Report> {
     letters
         .chars()
         .flat_map(|letter| {
@@ -47,7 +47,7 @@ fn tap(key: &str) -> Vec<Report> {
 
 /// Route one frame that carries every report in `groups`, in order, with the
 /// pointer resting at `at`.
-fn one_frame(world: &mut World, at: [f32; 2], groups: &[Vec<Report>]) {
+pub(super) fn one_frame(world: &mut World, at: [f32; 2], groups: &[Vec<Report>]) {
     world.resource_mut::<UiActionStream>().begin_frame();
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();

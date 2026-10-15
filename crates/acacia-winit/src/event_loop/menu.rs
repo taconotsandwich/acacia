@@ -13,7 +13,7 @@ impl AcaciaApp {
                 };
                 inputs
                     .iter()
-                    .filter(|(_, input)| input.focused() && !input.key_transitions().is_empty())
+                    .filter(|(_, input)| input.focused() && !input.key_presses().is_empty())
                     .map(|(id, input)| (input.clone(), self.window_text_input_enabled(id)))
                     .collect()
             };

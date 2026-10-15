@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::Resource;
 
-use crate::{WindowId, WindowInputFrame};
+use crate::{WindowId, WindowInputFrame, WindowKeyPress};
 
 mod context;
 pub use context::{WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult};
@@ -28,21 +28,20 @@ impl WindowShortcut {
         }
     }
 
-    pub fn matches(&self, input: &WindowInputFrame, macos: bool) -> bool {
-        input.key_transitions().iter().any(|edge| {
-            let modifiers = edge.modifiers;
-            let (primary, other) = if macos {
-                (modifiers.meta, modifiers.control)
-            } else {
-                (modifiers.control, modifiers.meta)
-            };
-            edge.pressed
-                && edge.control_path == self.key
-                && !other
-                && self.primary == primary
-                && self.shift == modifiers.shift
-                && self.alt == modifiers.alt
-        })
+    /// Whether `press`, with the modifiers held as it went down, is this
+    /// shortcut.
+    pub fn matches(&self, press: &WindowKeyPress, macos: bool) -> bool {
+        let modifiers = press.modifiers;
+        let (primary, other) = if macos {
+            (modifiers.meta, modifiers.control)
+        } else {
+            (modifiers.control, modifiers.meta)
+        };
+        press.control_path == self.key
+            && !other
+            && self.primary == primary
+            && self.shift == modifiers.shift
+            && self.alt == modifiers.alt
     }
 }
 
@@ -126,7 +125,7 @@ impl WindowMenu {
         })
     }
 
-    fn shortcut(&self, input: &WindowInputFrame, text_focused: bool, macos: bool) -> Option<&str> {
+    fn shortcut(&self, press: &WindowKeyPress, text_focused: bool, macos: bool) -> Option<&str> {
         if !self.enabled {
             return None;
         }
@@ -136,11 +135,11 @@ impl WindowMenu {
                     && item
                         .shortcut
                         .as_ref()
-                        .is_some_and(|shortcut| shortcut.matches(input, macos)) =>
+                        .is_some_and(|shortcut| shortcut.matches(press, macos)) =>
             {
                 Some(item.id.as_str())
             }
-            WindowMenuEntry::Menu(menu) => menu.shortcut(input, text_focused, macos),
+            WindowMenuEntry::Menu(menu) => menu.shortcut(press, text_focused, macos),
             _ => None,
         })
     }
@@ -190,6 +189,8 @@ impl WindowMenus {
         self.actions.entry(window).or_default().push(id.to_owned());
         true
     }
+    /// Activate the command each key press in `input` is the shortcut of, once
+    /// per press and in order, so a held chord's auto-repeats act again.
     pub fn route_shortcut(
         &mut self,
         input: &WindowInputFrame,
@@ -199,15 +200,19 @@ impl WindowMenus {
         if !input.focused() {
             return false;
         }
-        let Some(id) = self
-            .get(input.window())
-            .iter()
-            .find_map(|menu| menu.shortcut(input, text_focused, macos))
-            .map(str::to_owned)
-        else {
-            return false;
-        };
-        self.activate(input.window(), &id, text_focused)
+        let mut activated = false;
+        for press in input.key_presses() {
+            let Some(id) = self
+                .get(input.window())
+                .iter()
+                .find_map(|menu| menu.shortcut(press, text_focused, macos))
+                .map(str::to_owned)
+            else {
+                continue;
+            };
+            activated |= self.activate(input.window(), &id, text_focused);
+        }
+        activated
     }
     pub fn take_actions(&mut self, window: WindowId) -> Vec<String> {
         self.actions.remove(&window).unwrap_or_default()
