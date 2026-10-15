@@ -301,6 +301,107 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     thread.stop().unwrap();
 }
 
+fn menu_view(thread: &SessionThread) -> acacia_editor_host::graph_surface::GraphMenuView {
+    thread
+        .handle()
+        .with_services(|services| {
+            services
+                .graph_surface()
+                .menu_view(&acacia_editor::dock::controller::DockWindow::Main)
+        })
+        .unwrap()
+}
+
+/// `create.slint` (70-78) steps the create highlight on every `KeyPressed`,
+/// auto-repeats included: a held Down moves it once per press, in its own
+/// frame or in later ones, and Return creates the row it reached.
+#[test]
+fn a_held_down_steps_the_create_highlight_once_per_press() {
+    // The palette offers each kind the graph holds: three more make five.
+    let extra = ["mix", "scale", "clamp"]
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            format!(
+                "[[nodes]]\nid = \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa{index}\"\n\
+                 kind = \"acacia.test.node.{name}\"\nkind_version = 1\n\
+                 position = [{}.0, 400.0]\n\n",
+                10 + 200 * index
+            )
+        })
+        .collect::<String>();
+    let source = std::str::from_utf8(RICH)
+        .unwrap()
+        .replace("[[edges]]", &format!("{extra}[[edges]]"));
+    let (_temp, mut app, thread, entity, source) = project_fixture_source(source.as_bytes());
+    let before = std::fs::read(&source).unwrap();
+    focus_canvas(&mut app, entity);
+    viewport::keys(&mut app, &[("Space", true), ("Space", false)]);
+    let view = menu_view(&thread);
+    assert!(view.create_open);
+    assert_eq!(view.rows.len(), 5);
+    assert_eq!(view.highlight, 0);
+    let down = ("ArrowDown", true);
+    viewport::keys(&mut app, &[down, down]);
+    viewport::keys(&mut app, &[down]);
+    viewport::keys(&mut app, &[("ArrowDown", false)]);
+    assert_eq!(menu_view(&thread).highlight, 3);
+    let kind = view.rows[3].kind.clone();
+    let count = |thread: &SessionThread| {
+        let snapshot = thread.handle().read().snapshot;
+        let nodes = &snapshot.graph_editor.as_ref().unwrap().document.nodes;
+        let of_kind = nodes
+            .iter()
+            .filter(|node| node.kind.key.as_str() == kind)
+            .count();
+        (nodes.len(), of_kind)
+    };
+    assert_eq!(count(&thread), (5, 1));
+    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    assert_eq!(count(&thread), (6, 2));
+    thread.handle().command(|session| session.undo()).unwrap();
+    settle(&mut app);
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// `graph.slint`'s canvas deletes on every `KeyPressed` (426-429), but its
+/// repeats find nothing left and Slint drops the command's result, so a
+/// held Delete deletes once and says nothing: the canvas keeps to edges.
+#[test]
+fn a_held_delete_deletes_once_and_posts_nothing() {
+    let (_temp, mut app, thread, entity, source) = project_fixture();
+    let before = std::fs::read(&source).unwrap();
+    let toasts = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        acacia_ui::presentation_collection(
+            store.get(entity).unwrap(),
+            acacia_ui_api::UiCollectionId::from_name("notifications"),
+        )
+        .map_or(0, |rows| rows.len())
+    };
+    let nodes = |thread: &SessionThread| {
+        let snapshot = thread.handle().read().snapshot;
+        snapshot.graph_editor.as_ref().unwrap().document.nodes.len()
+    };
+    let point = node_point(&app, entity);
+    click_at(&mut app, point);
+    let count = nodes(&thread);
+    viewport::keys(&mut app, &[("Delete", true)]);
+    assert_eq!(nodes(&thread), count - 1);
+    let posted = toasts(&app);
+    viewport::keys(&mut app, &[("Delete", true)]);
+    viewport::keys(&mut app, &[("Delete", true), ("Delete", false)]);
+    assert_eq!(nodes(&thread), count - 1);
+    assert_eq!(toasts(&app), posted, "a repeat posts nothing");
+    thread.handle().command(|session| session.undo()).unwrap();
+    settle(&mut app);
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[test]
 fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     let source = std::str::from_utf8(RICH).unwrap()

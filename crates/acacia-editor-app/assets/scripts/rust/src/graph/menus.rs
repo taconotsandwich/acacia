@@ -356,29 +356,40 @@ impl Menus {
         // Slint's popovers stay open when their window loses focus: only
         // Escape, a choice or a click outside closes them.
         let frame = frames.get(WindowId(self.window))?;
-        let key = frame.key_transitions().iter().find(|key| key.pressed)?;
         let owner = self.owner.clone()?;
-        match key.control_path.as_str() {
-            "Keyboard/Escape" => {
-                self.cancel(session);
+        // Each press steps, auto-repeats included, as Slint's popovers take
+        // every `KeyPressed` (`create.slint` 70-78).
+        let mut took = false;
+        for key in frame.key_presses() {
+            match key.control_path.as_str() {
+                "Keyboard/Escape" => {
+                    self.cancel(session);
+                    return Some(Ok(()));
+                }
+                "Keyboard/ArrowDown" | "Keyboard/ArrowUp" if current == "graph-create-popup" => {
+                    let delta = if key.control_path == "Keyboard/ArrowDown" {
+                        1
+                    } else {
+                        -1
+                    };
+                    let index = self.view.highlight as i32 + delta;
+                    let owner = owner.clone();
+                    if let Some(highlight) = session.with_services(move |services| {
+                        let surface = services.graph_surface();
+                        surface.highlight_create(&owner, index);
+                        surface.menu_view(&owner).highlight
+                    }) {
+                        self.view.highlight = highlight;
+                    }
+                    took = true;
+                }
+                "Keyboard/Enter" if current == "graph-create-popup" => {
+                    return Some(self.choose(session, None))
+                }
+                _ => {}
             }
-            "Keyboard/ArrowDown" | "Keyboard/ArrowUp" if current == "graph-create-popup" => {
-                let delta = if key.control_path == "Keyboard/ArrowDown" {
-                    1
-                } else {
-                    -1
-                };
-                let index = self.view.highlight as i32 + delta;
-                session.with_services(move |services| {
-                    services.graph_surface().highlight_create(&owner, index);
-                });
-            }
-            "Keyboard/Enter" if current == "graph-create-popup" => {
-                return Some(self.choose(session, None))
-            }
-            _ => return None,
         }
-        Some(Ok(()))
+        took.then_some(Ok(()))
     }
 
     /// Slint keeps its create and enum popovers 8 px inside the canvas;

@@ -1,7 +1,7 @@
 //! The keys of an open menu, as Slint's `PopupMenuImpl` takes them.
 
 use acacia_ui::script::UiPresentationCommands;
-use acacia_window::WindowKeyTransition;
+use acacia_window::WindowKeyPress;
 
 use super::{lookup, rows::step, Menus, Row};
 use crate::elements::Elements;
@@ -11,7 +11,7 @@ impl Menus {
     /// key stops its submenu timer, and Escape is the engine's to handle.
     pub(super) fn keys(
         &mut self,
-        presses: &[WindowKeyTransition],
+        presses: &[WindowKeyPress],
         elements: &Elements,
         commands: &mut UiPresentationCommands,
     ) -> bool {

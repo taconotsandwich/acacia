@@ -5,7 +5,7 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
 use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
-use acacia_window::{WindowId, WindowInputFrames, WindowKeyTransition, WindowMenus, Windows};
+use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 
 use crate::{menus::MenuFrame, EditorShell};
 
@@ -26,13 +26,10 @@ impl EditorShell {
             .and_then(|window| {
                 let frames = cx.resource::<WindowInputFrames>()?;
                 let frame = frames.get(window)?;
-                let presses: Vec<WindowKeyTransition> = if frame.focused() && !frame.focus_lost() {
-                    frame
-                        .key_transitions()
-                        .iter()
-                        .filter(|key| key.pressed)
-                        .cloned()
-                        .collect()
+                // Every press, auto-repeats included, as Slint delivers each
+                // repeat as another `KeyPressed`.
+                let presses: Vec<WindowKeyPress> = if frame.focused() && !frame.focus_lost() {
+                    frame.key_presses().to_vec()
                 } else {
                     Vec::new()
                 };
@@ -145,7 +142,7 @@ impl EditorShell {
 
 /// The keys of Slint's `EditorShortcutScope`: Delete or Backspace, Shift
 /// allowed, delete the world selection, and a bare Escape clears it (`true`).
-fn scope_key(key: &WindowKeyTransition) -> Option<bool> {
+fn scope_key(key: &WindowKeyPress) -> Option<bool> {
     let modifiers = &key.modifiers;
     if modifiers.control || modifiers.meta || modifiers.alt {
         return None;

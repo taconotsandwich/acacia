@@ -5,7 +5,7 @@ use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiPopupCloseReason,
     UiPopupOpenReason,
 };
-use acacia_window::{WindowKeyTransition, WindowMenu, WindowMenuEntry};
+use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
 
 use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
 
@@ -57,7 +57,7 @@ enum Row {
 pub struct MenuFrame<'a> {
     pub now: f64,
     /// The keys pressed in the window this frame.
-    pub presses: &'a [WindowKeyTransition],
+    pub presses: &'a [WindowKeyPress],
     /// Whether a pointer moved in the window this frame.
     pub moved: bool,
     /// The element holding focus in the document.

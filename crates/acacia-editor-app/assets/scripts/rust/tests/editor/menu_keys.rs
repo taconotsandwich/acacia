@@ -117,6 +117,45 @@ fn arrow_keys_move_the_highlight_and_return_activates_it() {
     thread.stop().unwrap();
 }
 
+/// The row of `group` the highlight is on.
+fn highlighted(app: &App, entity: acacia_core::Entity, group: &str) -> Option<String> {
+    super::activity::rows(app, entity, group)
+        .into_iter()
+        .find(|row| {
+            matches!(
+                row.field(acacia_ui_api::UiCollectionFieldId::from_name("class")),
+                Some(acacia_ui::UiBindingValue::Text(class)) if class == "current"
+            )
+        })
+        .map(|row| format!("{:?}", row.key))
+}
+
+/// Slint's `PopupMenuImpl` steps on every `KeyPressed`, and a held key's
+/// auto-repeats are more of them: a held Down goes as far as as many taps,
+/// whether its repeats share a frame with its press or come in later ones.
+#[test]
+fn a_held_down_moves_the_highlight_once_per_press() {
+    let (mut app, thread, entity) = fixture();
+    menus::open(&mut app, entity, "menu-file");
+    key(&mut app, "ArrowDown");
+    let once = highlighted(&app, entity, "menu-file");
+    for _ in 0..3 {
+        key(&mut app, "ArrowDown");
+    }
+    let tapped = highlighted(&app, entity, "menu-file");
+    assert_ne!(tapped, once);
+    key(&mut app, "Escape");
+    menus::open(&mut app, entity, "menu-file");
+    assert_eq!(highlighted(&app, entity, "menu-file"), None);
+    let down = ("ArrowDown", true);
+    viewport::keys(&mut app, &[down, down, down]);
+    viewport::keys(&mut app, &[down]);
+    viewport::keys(&mut app, &[("ArrowDown", false)]);
+    assert_eq!(highlighted(&app, entity, "menu-file"), tapped);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// Right opens the highlighted submenu, Left closes only that submenu, and
 /// Escape closes the menu.
 #[test]
