@@ -93,6 +93,24 @@ fn frame(app: &mut App, groups: &[Vec<Report>]) {
 /// once the editor has settled. A New Project field is typed into with File >
 /// New Project open.
 fn typed_in(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> String {
+    let (mut app, thread, entity) = typed(id, first, rest);
+    let text = text(&app, entity, id);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+    text
+}
+
+fn text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+}
+
+fn typed(
+    id: &str,
+    first: &[Vec<Report>],
+    rest: &[Vec<Report>],
+) -> (App, SessionThread, acacia_core::Entity) {
     let (mut app, thread, entity) = fixture();
     if id.starts_with("new-project-") {
         menus::open(&mut app, entity, "menu-file");
@@ -108,14 +126,7 @@ fn typed_in(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> String {
     frame(&mut app, rest);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     settle(&mut app);
-    let text = {
-        let store = app.world.resource::<UiDocumentStore>();
-        let document = store.get(entity).unwrap();
-        acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
-    };
-    app.shutdown().unwrap();
-    thread.stop().unwrap();
-    text
+    (app, thread, entity)
 }
 
 #[test]
@@ -138,4 +149,38 @@ fn home_typed_between_letters_in_one_frame_puts_the_next_letter_first() {
 fn the_first_letter_typed_into_the_new_project_name_stays() {
     let typed = typed_in("new-project-name", &[typing("B")], &[typing("ad Name")]);
     assert_eq!(typed, "Bad Name");
+}
+
+/// Slint's New Project fields are `FlatField`s bound to the draft their
+/// typing edits at once (`new_project_dialog.slint` 65-99): Escape puts back
+/// the text the draft holds and lets go of the keyboard
+/// (`flat_field.slint` 115-125), and the dialog, which has no Escape of its
+/// own, stays open.
+#[test]
+fn escape_in_a_new_project_field_keeps_its_text_and_the_dialog_and_drops_focus() {
+    for id in ["new-project-name", "new-project-location"] {
+        let (mut app, thread, entity) = typed(id, &[typing("a")], &[typing("bc")]);
+        let before = text(&app, entity, id);
+        assert!(before.contains("abc"), "{id}: {before}");
+        let field = {
+            let store = app.world.resource::<UiDocumentStore>();
+            let document = store.get(entity).unwrap();
+            document.resolve(document.element_handle(id).unwrap()).ok()
+        };
+        assert_eq!(menu_keys::focused(&app, entity), field, "{id}");
+        frame(&mut app, &[tap("Escape")]);
+        app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        settle(&mut app);
+        assert_eq!(text(&app, entity, id), before, "{id}");
+        assert!(
+            app.world
+                .resource::<acacia_editor_ui::platform::EditorPlatform>()
+                .new_project
+                .open,
+            "{id}: the dialog stays open"
+        );
+        assert_eq!(menu_keys::focused(&app, entity), None, "{id}");
+        app.shutdown().unwrap();
+        thread.stop().unwrap();
+    }
 }
