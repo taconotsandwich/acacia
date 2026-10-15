@@ -46,6 +46,9 @@ macro_rules! define_emitter_sub_emitters {
                     return;
                 }
                 sync_states(&mut self.core.sub_emitters, &effect.sub_emitters);
+                if !self.core.frame_simulated {
+                    return;
+                }
                 self.release_children(effect, children, dt, budget);
             }
         }

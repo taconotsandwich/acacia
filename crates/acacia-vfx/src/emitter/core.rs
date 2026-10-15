@@ -38,6 +38,9 @@ pub(crate) struct EmitterCore<V: SimVec> {
     /// The emitter's transform at its last step (emitter velocity and
     /// distance travelled are measured against it).
     pub transform: Option<EmitterTransform<V>>,
+    /// Whether the parent's current frame advanced, allowing its children
+    /// to release and advance too.
+    pub frame_simulated: bool,
     /// Whether the particles are stored in the emitter's frame.
     pub local: bool,
     /// The effect's own particle cap, once the effect has resolved.
@@ -88,6 +91,7 @@ impl<V: SimVec> EmitterCore<V> {
             declared: Arc::from(Vec::new()),
             override_warned: false,
             transform: None,
+            frame_simulated: false,
             local: false,
             effect_max: None,
             resolved_effect: None,
@@ -160,6 +164,7 @@ impl<V: SimVec> EmitterCore<V> {
         self.pending_emit = 0;
         self.emit_requests.clear();
         self.seek = None;
+        self.frame_simulated = false;
         self.births.clear();
         self.death_events.clear();
         self.death_seeds.clear();
@@ -288,6 +293,7 @@ impl<V: SimVec> EmitterCore<V> {
     }
 
     pub(crate) fn invalidate_effect(&mut self) {
+        self.frame_simulated = false;
         #[cfg(any(feature = "particles2d", feature = "particles3d"))]
         if self.resolved_effect.is_some() {
             // The executor releases a pool whose effect is unavailable.

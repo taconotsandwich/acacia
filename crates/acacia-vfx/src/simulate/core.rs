@@ -198,6 +198,7 @@ pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
     runner: &mut R,
 ) {
     core.sync_effect(effect, overrides);
+    core.frame_simulated = false;
     core.death_events.clear();
     core.death_seeds.clear();
     core.collision_events.clear();
@@ -275,6 +276,7 @@ pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
     ctx.moved = delta.length();
     ctx.collision = inputs.collision.filter(|_| effect.queries_world());
     ctx.capture = true;
+    core.frame_simulated = true;
     runner.step(core, ctx, capacity, inputs.budget.as_deref_mut());
     for event in &mut core.death_events {
         event.emitter = inputs.owner;

@@ -69,6 +69,8 @@ macro_rules! define_emitter_simulation {
                 transform: Option<EmitterTransform<$vec>>,
             ) {
                 self.core.sync_effect(effect, &self.parameters);
+                self.core.frame_simulated = false;
+                self.core.gpu.discard_plan();
                 self.core.resolved_effect = Some(self.effect.id());
                 if let Some(transform) = transform {
                     self.core.transform = Some(transform);

@@ -121,3 +121,22 @@ fn a_plan_the_executor_could_not_submit_releases_its_reservation() {
     emitter.return_gpu_plan(plan);
     assert_eq!(emitter.core().budget_count(), 0);
 }
+
+#[test]
+fn an_unsimulated_system_discards_pending_work_but_keeps_executed_particles_charged() {
+    let mut emitter = Emitter::default();
+    let effect = CompiledEffect::compile(&crate::test_support::rate_effect(100.0, 10.0));
+    let inputs = || {
+        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100)
+    };
+    emitter.simulate_compiled(&effect, 0.1, inputs());
+    let plan = emitter.take_gpu_plan();
+    emitter.record_gpu_execution(plan.frame, &[0.1], 0.1);
+    emitter.return_gpu_plan(plan);
+    emitter.simulate_compiled(&effect, 0.1, inputs());
+    assert_eq!(emitter.core().budget_count(), 20);
+    // Disabled, inactive and unplaced systems all use this synchronization.
+    emitter.sync_unsimulated(&effect, None);
+    assert!(emitter.take_gpu_plan().is_empty());
+    assert_eq!(emitter.core().budget_count(), 10);
+}
