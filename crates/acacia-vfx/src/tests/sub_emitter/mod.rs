@@ -5,12 +5,18 @@ use acacia_core::AssetId;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::effect::{Burst, SubEmitterEventDesc};
+#[cfg(feature = "particles3d")]
 use crate::emitter::{ParticleBackend, ParticleSystem3D, StopBehavior};
+#[cfg(feature = "particles3d")]
 use crate::events::{CollisionMode, CollisionProvider};
-use crate::test_support::{rate_effect, step_colliding};
+use crate::test_support::rate_effect;
+#[cfg(feature = "particles3d")]
+use crate::test_support::step_colliding;
+#[cfg(feature = "particles3d")]
 use crate::value::ParticleValue;
 
 const STEP: f32 = 0.016;
+#[cfg(feature = "particles3d")]
 const ORIGIN: Vec3 = Vec3::new(1.0, 2.0, 3.0);
 
 /// A parent effect that releases exactly `count` particles at `t = 0` and holds
@@ -40,11 +46,13 @@ fn resolved(children: &[Option<&ParticleEffect>]) -> Vec<Option<Arc<CompiledEffe
 }
 
 /// Step `emitter` once at `ORIGIN`.
+#[cfg(feature = "particles3d")]
 fn step(emitter: &mut ParticleSystem3D, parent: &ParticleEffect) {
     emitter.simulate_step(parent, STEP, ORIGIN, Quat::IDENTITY);
 }
 
 /// Release and advance `emitter`'s sub-emitters once.
+#[cfg(feature = "particles3d")]
 fn release_children(
     emitter: &mut ParticleSystem3D,
     parent: &ParticleEffect,
@@ -63,11 +71,13 @@ fn child_ref() -> AssetRef<ParticleEffect> {
 
 /// Reports the same hit for every swept segment, so a collision firing can be
 /// tested without a physics backend.
+#[cfg(feature = "particles3d")]
 struct AlwaysHit {
     position: Vec3,
     normal: Vec3,
 }
 
+#[cfg(feature = "particles3d")]
 impl CollisionProvider for AlwaysHit {
     fn raycast(&self, _prev: Vec3, _curr: Vec3, _layers: u32) -> Option<ParticleCollisionEvent> {
         Some(ParticleCollisionEvent::new(
@@ -82,6 +92,7 @@ impl CollisionProvider for AlwaysHit {
 // Triggering
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn birth_trigger_releases_child_particles_at_the_birth_site() {
     let child_id = child_ref();
@@ -107,6 +118,7 @@ fn birth_trigger_releases_child_particles_at_the_birth_site() {
     }
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn death_trigger_releases_children_without_publishing_death_events() {
     let child_id = child_ref();
@@ -129,6 +141,7 @@ fn death_trigger_releases_children_without_publishing_death_events() {
     }
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn collision_trigger_releases_children_at_the_contact_point() {
     let child_id = child_ref();
@@ -166,6 +179,7 @@ fn collision_trigger_releases_children_at_the_contact_point() {
     }
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn one_effect_can_author_several_children_on_different_events() {
     let birth_id = child_ref();
@@ -192,6 +206,7 @@ fn one_effect_can_author_several_children_on_different_events() {
     assert_eq!(states[1].particles().count(), 6);
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn released_children_are_capped_by_the_child_effects_max_particles() {
     let child_id = child_ref();
@@ -207,6 +222,7 @@ fn released_children_are_capped_by_the_child_effects_max_particles() {
     assert_eq!(emitter.sub_emitter_particle_count(), 7);
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
     let child_id = child_ref();
@@ -238,6 +254,7 @@ fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
 // Gating
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn an_unresolved_child_effect_releases_nothing() {
     let child_id = child_ref();
@@ -254,6 +271,7 @@ fn an_unresolved_child_effect_releases_nothing() {
     assert_eq!(emitter.sub_emitter_states().len(), 1, "state still tracked");
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn a_gpu_backed_emitter_releases_nothing_on_the_cpu() {
     let child_id = child_ref();
@@ -269,6 +287,7 @@ fn a_gpu_backed_emitter_releases_nothing_on_the_cpu() {
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn stopping_the_emitter_clears_released_children() {
     let child_id = child_ref();
@@ -285,6 +304,7 @@ fn stopping_the_emitter_clears_released_children() {
     assert_eq!(emitter.birth_points().len(), 0);
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn an_effect_without_sub_emitters_captures_nothing() {
     let parent = parent_effect(2, Vec::new());
@@ -304,6 +324,7 @@ fn an_effect_without_sub_emitters_captures_nothing() {
 // Chain limit
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn a_childs_own_sub_emitters_are_not_released() {
     assert_eq!(SUB_EMITTER_CHAIN_LIMIT, 1);

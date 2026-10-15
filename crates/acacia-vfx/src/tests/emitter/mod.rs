@@ -1,9 +1,17 @@
 use super::*;
 use acacia_core::AssetId;
+use glam::Vec3;
 
 use crate::effect::Burst;
 use crate::test_support::rate_effect;
 use crate::value::ParticleValue;
+
+/// The component these tests drive. Both components share one emitter core,
+/// so the tests hold for either; this one exists in every particle build.
+#[cfg(feature = "particles3d")]
+type Emitter = ParticleSystem3D;
+#[cfg(not(feature = "particles3d"))]
+type Emitter = ParticleSystem2D;
 
 /// A `Point` effect emitting `rate` particles per second at speed 1, each
 /// living long enough to outlast the test.
@@ -17,20 +25,25 @@ fn moving_effect(rate: f32, max_particles: u32) -> ParticleEffect {
 /// Run one frame of an unrotated emitter at the origin and take the GPU
 /// plan it recorded.
 fn gpu_plan(
-    emitter: &mut ParticleSystem3D,
+    emitter: &mut Emitter,
     effect: &ParticleEffect,
     dt: f32,
     visible: bool,
     budget: Option<&mut crate::budget::VfxBudget>,
 ) -> GpuFramePlan {
     let compiled = CompiledEffect::compile(effect);
-    let transform = EmitterTransform::new(Vec3::ZERO, Quat::IDENTITY);
+    let transform = EmitterTransform::default();
     let capacity = emitter.capacity_for(compiled.lifecycle.max_particles);
     let mut inputs = StepInputs::standalone(transform, emitter.seed, capacity);
     inputs.visible = visible;
     inputs.budget = budget;
     emitter.simulate_compiled(&compiled, dt, inputs);
     emitter.take_gpu_plan()
+}
+
+/// One standalone step of an unrotated emitter at the origin.
+fn step(emitter: &mut Emitter, effect: &ParticleEffect, dt: f32) {
+    emitter.simulate_step(effect, dt, Default::default(), Default::default());
 }
 
 /// Particles a plan releases across its steps.
@@ -51,7 +64,7 @@ fn backend_default_is_cpu() {
 #[test]
 fn new_records_effect_id_and_starts_playing() {
     let id = AssetId::new();
-    let emitter = ParticleSystem3D::new(Handle::new(id));
+    let emitter = Emitter::new(Handle::new(id));
     assert_eq!(emitter.effect.id(), id);
     assert!(emitter.is_playing());
     assert!(!emitter.is_paused());
@@ -61,7 +74,7 @@ fn new_records_effect_id_and_starts_playing() {
 
 #[test]
 fn taking_event_buffers_preserves_internal_capacity() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
 
     emitter.core.death_events.reserve(4);
     let death_capacity = emitter.core.death_events.capacity();
@@ -98,7 +111,7 @@ fn taking_event_buffers_preserves_internal_capacity() {
 
 #[test]
 fn draining_event_buffers_preserves_internal_capacity() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
 
     emitter.core.death_events.reserve(4);
     let death_capacity = emitter.core.death_events.capacity();
@@ -135,7 +148,7 @@ fn draining_event_buffers_preserves_internal_capacity() {
 
 #[test]
 fn state_machine_play_pause_stop_restart() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
     emitter.max_particles = 16;
 
     // new -> playing
@@ -173,6 +186,7 @@ fn state_machine_play_pause_stop_restart() {
     assert_eq!(emitter.pending_emit(), 2);
 }
 
+#[cfg(feature = "particles2d")]
 #[test]
 fn emit_queues_pending_and_accumulates() {
     let mut emitter = ParticleSystem2D::new(Handle::new(AssetId::new()));
@@ -189,7 +203,7 @@ fn emit_queues_pending_and_accumulates() {
 
 #[test]
 fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
     emitter.stop_with(StopBehavior::StopEmittingAndClear);
     emitter.emit(4);
     assert_eq!(emitter.pending_emit(), 4);
@@ -200,7 +214,7 @@ fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
 
 #[test]
 fn clear_resets_particles_accumulator_and_pending() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
     emitter.max_particles = 8;
     emitter.emit(3);
     emitter.clear();
@@ -208,6 +222,7 @@ fn clear_resets_particles_accumulator_and_pending() {
     assert_eq!(emitter.pending_emit(), 0);
 }
 
+#[cfg(feature = "particles2d")]
 #[test]
 fn emitter_2d_constructs_and_plays() {
     let id = AssetId::new();
@@ -219,14 +234,14 @@ fn emitter_2d_constructs_and_plays() {
 #[test]
 fn emitter_serde_round_trip_authored_fields() {
     let id = AssetId::new();
-    let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(id));
+    let mut emitter = Emitter::from_ref(AssetRef::new(id));
     emitter.backend = ParticleBackend::Gpu;
     emitter.seed = 42;
     emitter.max_particles = 512;
     emitter.auto_play = false;
 
     let json = serde_json::to_string(&emitter).expect("serialize");
-    let parsed: ParticleSystem3D = serde_json::from_str(&json).expect("deserialize");
+    let parsed: Emitter = serde_json::from_str(&json).expect("deserialize");
     assert_eq!(parsed.effect.id(), id);
     assert_eq!(parsed.backend, ParticleBackend::Gpu);
     assert_eq!(parsed.seed, 42);
@@ -242,7 +257,7 @@ fn emitter_serde_round_trip_authored_fields() {
 #[test]
 fn auto_play_true_default_starts_playing() {
     // The default (and `new`/`from_ref`) keep auto_play = true -> Playing.
-    let emitter = ParticleSystem3D::default();
+    let emitter = Emitter::default();
     assert!(emitter.auto_play);
     assert!(emitter.is_playing());
     assert_eq!(emitter.state(), EmitterState::Playing);
@@ -252,8 +267,8 @@ fn auto_play_true_default_starts_playing() {
 /// Serializing a real emitter avoids hardcoding the (Uuid-string) `effect`
 /// wire format; the runtime `state` is rebuilt from `auto_play` on the way
 /// back in.
-fn deserialize_emitter_with_auto_play(auto_play: bool) -> ParticleSystem3D {
-    let emitter = ParticleSystem3D {
+fn deserialize_emitter_with_auto_play(auto_play: bool) -> Emitter {
+    let emitter = Emitter {
         auto_play,
         ..Default::default()
     };
@@ -282,13 +297,13 @@ fn auto_play_false_emits_nothing_until_play() {
 
     // Not playing -> simulate is a no-op, nothing spawns.
     assert!(!emitter.is_playing());
-    emitter.simulate_step(&effect, 0.1, Vec3::ZERO, Quat::IDENTITY);
+    step(&mut emitter, &effect, 0.1);
     assert_eq!(emitter.particle_count(), 0);
 
     // After Play() the emitter spawns on the next step.
     emitter.play();
     assert!(emitter.is_playing());
-    emitter.simulate_step(&effect, 0.1, Vec3::ZERO, Quat::IDENTITY);
+    step(&mut emitter, &effect, 0.1);
     assert!(emitter.particle_count() > 0);
 }
 
@@ -296,11 +311,11 @@ fn auto_play_false_emits_nothing_until_play() {
 fn auto_play_true_emits_immediately() {
     // The default auto_play = true emitter spawns on the first step without
     // any explicit Play() call.
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
     emitter.max_particles = 64;
     assert!(emitter.is_playing());
     let effect = moving_effect(100.0, 64);
-    emitter.simulate_step(&effect, 0.1, Vec3::ZERO, Quat::IDENTITY);
+    step(&mut emitter, &effect, 0.1);
     assert!(emitter.particle_count() > 0);
 }
 
@@ -308,8 +323,8 @@ fn auto_play_true_emits_immediately() {
 // GPU frame plans (the CPU timeline, recorded for the GPU executor)
 // -----------------------------------------------------------------------
 
-fn gpu_emitter() -> ParticleSystem3D {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+fn gpu_emitter() -> Emitter {
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     emitter.backend = ParticleBackend::Gpu;
     emitter

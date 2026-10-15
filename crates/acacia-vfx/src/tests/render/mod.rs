@@ -1,7 +1,10 @@
 use super::*;
+#[cfg(feature = "particles3d")]
 use acacia_render3d::Projection;
+#[cfg(feature = "particles3d")]
 use glam::Quat;
 
+#[cfg(feature = "particles3d")]
 fn test_camera() -> Camera3D {
     Camera3D {
         projection: Projection::Perspective {
@@ -21,6 +24,7 @@ fn view_uniform_layout_matches_shader() {
     assert_eq!(std::mem::align_of::<VfxViewUniform>() % 4, 0);
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn build_view_uniform_identity_camera_basis() {
     // Identity transform: right = +X, up = +Y.
@@ -33,6 +37,7 @@ fn build_view_uniform_identity_camera_basis() {
     assert!(u.camera_up[0].abs() < 1e-5);
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn build_view_uniform_rotated_camera_basis() {
     // Rotate the camera 90 deg about +Y: world right (+X) maps to -Z.
@@ -50,6 +55,7 @@ fn build_view_uniform_rotated_camera_basis() {
     assert!((u.camera_up[1] - 1.0).abs() < 1e-5, "up.y");
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn view_uniform_params_are_reserved_zero() {
     // Per-emitter draw settings live in each emitter's draw uniform; the view
@@ -97,6 +103,18 @@ fn instances_system_no_op_without_resources() {
     prepare_vfx_instances_system(&mut world);
 }
 
+/// A cache key for `entity`'s own particles, in a dimension this build
+/// renders; the cache bookkeeping is the same for both.
+#[cfg(feature = "particles3d")]
+fn emitter_key(entity: Entity) -> EmitterKey {
+    EmitterKey::three_d(entity)
+}
+
+#[cfg(not(feature = "particles3d"))]
+fn emitter_key(entity: Entity) -> EmitterKey {
+    EmitterKey::two_d(entity)
+}
+
 #[test]
 fn drained_or_stopped_emitter_draw_count_resets_to_zero() {
     // The crux of the ghost-particle fix: an emitter that had N instances
@@ -104,7 +122,7 @@ fn drained_or_stopped_emitter_draw_count_resets_to_zero() {
     // particles) must end up with a draw count of 0 so the billboard loop
     // does not replay its stale buffer. `reconciled_draw_count` is the
     // per-emitter decision the prep system applies to each cached entry.
-    let drained = EmitterKey::three_d(Entity::new(1, 0));
+    let drained = emitter_key(Entity::new(1, 0));
     let mut existing = HashSet::new();
     existing.insert(drained);
     // Not live this frame (no upload) -> count forced to 0 even though the
@@ -125,7 +143,7 @@ fn drained_or_stopped_emitter_draw_count_resets_to_zero() {
 #[test]
 fn live_emitter_keeps_its_uploaded_count() {
     // An emitter that uploaded instances this frame keeps its fresh count.
-    let live_e = EmitterKey::three_d(Entity::new(2, 0));
+    let live_e = emitter_key(Entity::new(2, 0));
     let mut live = HashSet::new();
     live.insert(live_e);
     assert_eq!(reconciled_draw_count(live_e, 32, &live), 32);
@@ -135,7 +153,7 @@ fn live_emitter_keeps_its_uploaded_count() {
 fn despawned_emitter_cache_entry_is_dropped() {
     // An emitter whose entity despawned / lost its component is no longer
     // in `existing`, so its cache entry is dropped (buffer freed, no leak).
-    let gone = EmitterKey::three_d(Entity::new(3, 0));
+    let gone = emitter_key(Entity::new(3, 0));
     let existing: HashSet<EmitterKey> = HashSet::new();
     assert!(
         !keep_cache_entry(gone, &existing),
@@ -143,6 +161,7 @@ fn despawned_emitter_cache_entry_is_dropped() {
     );
 }
 
+#[cfg(all(feature = "particles2d", feature = "particles3d"))]
 #[test]
 fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
     let entity = Entity::new(4, 0);
@@ -158,7 +177,7 @@ fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
 
 #[test]
 fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
-    let key = EmitterKey::three_d(Entity::new(5, 0));
+    let key = emitter_key(Entity::new(5, 0));
     let mut scratch = VfxInstancePrepScratch::default();
 
     scratch.begin_frame();

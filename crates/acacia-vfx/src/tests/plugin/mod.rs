@@ -8,9 +8,16 @@ fn plugin_registers_emitter_components_and_asset_server() {
     assert!(app.world.get_resource::<AssetServer>().is_some());
     // Components are registered (spawning + adding them does not panic).
     let e = app.world.spawn();
-    app.world.add_component(e, ParticleSystem3D::default());
-    app.world.add_component(e, ParticleSystem2D::default());
-    assert!(app.world.get_component::<ParticleSystem3D>(e).is_some());
+    #[cfg(feature = "particles3d")]
+    {
+        app.world.add_component(e, ParticleSystem3D::default());
+        assert!(app.world.get_component::<ParticleSystem3D>(e).is_some());
+    }
+    #[cfg(feature = "particles2d")]
+    {
+        app.world.add_component(e, ParticleSystem2D::default());
+        assert!(app.world.get_component::<ParticleSystem2D>(e).is_some());
+    }
 }
 
 #[test]
@@ -56,14 +63,19 @@ fn plugin_registers_emitter_node_descriptors() {
         .world
         .get_resource::<NodeComponentRegistry>()
         .expect("NodePlugin installs the registry");
-    let key = DescriptorKey::new("acacia.particles3d.ParticleSystem3D").unwrap();
-    let descriptor = registry
-        .get_by_descriptor_key(&key)
-        .expect("ParticleSystem3D resolves by acacia.particles3d.ParticleSystem3D");
-    assert_eq!(descriptor.name, "ParticleSystem3D");
-    assert!(registry.get_by_name("ParticleSystem2D").is_some());
+    let resolves = |key: &str, name: &str| {
+        let descriptor = registry
+            .get_by_descriptor_key(&DescriptorKey::new(key).unwrap())
+            .unwrap_or_else(|| panic!("{name} resolves by {key}"));
+        assert_eq!(descriptor.name, name);
+    };
+    #[cfg(feature = "particles3d")]
+    resolves("acacia.particles3d.ParticleSystem3D", "ParticleSystem3D");
+    #[cfg(feature = "particles2d")]
+    resolves("acacia.particles2d.ParticleSystem2D", "ParticleSystem2D");
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     // A ParticleSystem3D saved to a node file and loaded back must preserve

@@ -106,6 +106,7 @@ pub(crate) fn step_env<E: TestEmitter>(
 }
 
 /// [`step_env`] with the inputs spelled out positionally.
+#[cfg(feature = "particles3d")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn step_with<E: TestEmitter>(
     emitter: &mut E,
@@ -126,6 +127,7 @@ pub(crate) fn step_with<E: TestEmitter>(
 }
 
 /// [`step_with`] plus a collision provider.
+#[cfg(feature = "particles3d")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn step_colliding<E: TestEmitter>(
     emitter: &mut E,

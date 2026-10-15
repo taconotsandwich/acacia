@@ -9,6 +9,23 @@
 //! The crate root is the whole supported API, frozen as [`spec`] describes.
 //! [`unstable`] holds engine tooling hooks that may change in any release.
 
+// Without `particles2d` or `particles3d` there is no emitter component, so
+// the simulation and render paths compile with nothing to drive them; that
+// build serves effect authoring (schema, validation, loading) only.
+#![cfg_attr(
+    not(any(feature = "particles2d", feature = "particles3d")),
+    allow(
+        dead_code,
+        unused_imports,
+        unused_macros,
+        unused_mut,
+        unused_variables,
+        unreachable_code,
+        clippy::diverging_sub_expression,
+        clippy::never_loop
+    )
+)]
+
 #[cfg(test)]
 #[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;
