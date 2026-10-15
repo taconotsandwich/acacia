@@ -7,6 +7,7 @@ use acacia_loader::AssetLoaderPlugin;
 use std::time::{Duration, Instant};
 
 mod failures;
+mod qualification;
 
 const FRAMES: usize = 512;
 const RATE: u32 = 48_000;
@@ -27,13 +28,15 @@ fn full_hd_video_and_time_stretch_release_soak() {
         panic!("run this workload with --release");
     }
     let path = std::env::var_os("ACACIA_VIDEO_SOAK_MEDIA").expect("full-HD fixture path");
-    let media = std::fs::read(path).unwrap();
+    let path = std::path::PathBuf::from(path).canonicalize().unwrap();
+    let media = std::fs::read(&path).unwrap();
     let clip = VideoClip::from_bytes(&media).unwrap();
     assert_eq!((clip.width, clip.height), (1920, 1080));
     assert!(clip.audio().is_some());
     let host = std::env::var("ACACIA_VIDEO_QUALIFICATION_HOST")
         .expect("name the qualification host in ACACIA_VIDEO_QUALIFICATION_HOST");
     assert!(!host.trim().is_empty());
+    let inputs = qualification::Inputs::record(&path, media.len());
     println!(
         "qualification host={host}, os={}, arch={}, available_parallelism={}",
         std::env::consts::OS,
@@ -53,6 +56,7 @@ fn full_hd_video_and_time_stretch_release_soak() {
         println!("qualification driver QoS=USER_INTERACTIVE (native render-worker policy)");
     }
     run(&[media], 30, true);
+    inputs.verify_unchanged();
 }
 
 fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
