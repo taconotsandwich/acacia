@@ -229,14 +229,21 @@ hashed `ParameterId`.
 A script can read the live particles of a CPU system (`read_particles`, C#
 `GetParticles`) and replace them (`write_particles`, C# `SetParticles`), in
 world space; Rust can also iterate them (`live_particles`) and write them from
-an iterator (`write_particles_from`) without an intermediate buffer. Written
-particles keep their random seeds where they stay alive,
-so per-particle random values do not change; a written color, size or
-rotation becomes the particle's start value, which over-lifetime modifiers
-keep scaling. The first `max_particles` written are kept (the effect's cap
-when it is `0`), and none before the effect has loaded. GPU systems keep their
-particles on the device and have neither call; over the C ABI, a GPU system
-kind code fails both with `InvalidArgument`.
+an iterator (`write_particles_from`) without an intermediate buffer.
+
+A read is a snapshot of the particles alive at that moment, in no specified
+order; particles have no identity that lasts from one frame to the next. A
+write replaces every live particle. The `i`-th particle written takes the
+random seed of the particle a read would return `i`-th, and one written past
+the live count draws a fresh seed, so a read-modify-write that keeps the order
+and only drops or appends particles at the end keeps every survivor's
+per-particle random values. A written color, size or rotation becomes the
+particle's start value, which over-lifetime modifiers keep scaling. The first
+`max_particles` written are kept (the effect's cap when it is `0`), and none
+before the effect has loaded.
+
+GPU systems keep their particles on the device and have neither call; over the
+C ABI, a GPU system kind code fails both with `InvalidArgument`.
 
 ## Events
 
@@ -250,7 +257,8 @@ Rust systems read them as ECS events in the frame the simulation raised them.
 C# scripts receive them one frame later, as `ParticleDeathEvent`,
 `ParticleCollisionEvent` and `ParticleSystemFinishedEvent` for 3D systems and
 the `*2D` types for 2D systems. The emitter is `null` in C# once its node is
-gone.
+gone. Events of one frame arrive in no specified order, within a kind and
+across emitters.
 
 ## Drawing
 
@@ -320,14 +328,23 @@ build decodes and validates.
 | Content | effect documents (schema 2) and the components' node-file fields | this document, the authored-field ledger and the example effects |
 
 `acacia_vfx::unstable` is engine tooling (descriptor registration, shader
-variant sets, GPU test hooks) and is not covered.
+variant sets, GPU test hooks) and is not covered. Neither is anything private:
+how particles are stored, the order they are kept, read or raised in, GPU
+buffers and their layouts, shader bindings and runtime caches may all change
+in any release, so long as the behavior described here holds.
 
 ## Stability policy
 
 The surfaces above are frozen. Within this major version:
 
-- Nothing is removed or renamed, and no signature, field type, struct layout
-  or enum discriminant changes.
+- Rust and C# stay source compatible: nothing public is removed or renamed,
+  and no signature, public field type or enum discriminant changes. No Rust
+  or C# type promises a memory layout.
+- The C ABI keeps its functions' signatures and, for every record it
+  exchanges, the record's size, alignment and field offsets and the meaning
+  of each value. Nothing else about the native side is promised.
+- The components' node-file fields keep their keys and meanings; effect
+  documents keep loading, as below.
 - Additions are allowed where they cannot break a caller: a new method, a new
   field or variant on a `#[non_exhaustive]` type, a new C function, a new
   optional document key with a default. Each lands with this document and the
@@ -335,7 +352,8 @@ The surfaces above are frozen. Within this major version:
 - Behavior described here does not change. A fix that brings the code in line
   with this document is a fix, not a break.
 - Effect documents keep loading: a change to the format bumps `schema` and
-  upgrades older documents on load, as version 1 is upgraded today.
+  upgrades older documents on load, deterministically, as version 1 is
+  upgraded today.
 - A snapshot difference fails the build. Update a snapshot only for one of
   the additions above, never to make a test pass.
 
