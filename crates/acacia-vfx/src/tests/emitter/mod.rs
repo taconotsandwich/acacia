@@ -459,6 +459,7 @@ fn a_gpu_emitter_counts_what_the_device_reported() {
     let mut emitter = gpu_emitter();
     assert_eq!(emitter.particle_count(), 0);
     emitter.record_gpu_sample(AliveSample {
+        clear_generation: emitter.clear_generation(),
         frame: 3,
         alive: 12,
         children: 4,
@@ -467,6 +468,7 @@ fn a_gpu_emitter_counts_what_the_device_reported() {
     assert_eq!(emitter.sub_emitter_particle_count(), 4);
     // An older readback never replaces a newer one.
     emitter.record_gpu_sample(AliveSample {
+        clear_generation: emitter.clear_generation(),
         frame: 2,
         alive: 1,
         children: 0,
@@ -571,6 +573,7 @@ fn a_stale_readback_does_not_finish_a_gpu_system() {
     gpu_plan(&mut emitter, &effect, 0.1, true, None);
     // A count from before the burst says nothing about the burst.
     emitter.record_gpu_sample(AliveSample {
+        clear_generation: emitter.clear_generation(),
         frame: 0,
         alive: 0,
         children: 0,
@@ -579,6 +582,7 @@ fn a_stale_readback_does_not_finish_a_gpu_system() {
     assert_ne!(emitter.state(), EmitterState::Stopped);
     // One taken after it, counting none, does.
     emitter.record_gpu_sample(AliveSample {
+        clear_generation: emitter.clear_generation(),
         frame: 2,
         alive: 0,
         children: 0,

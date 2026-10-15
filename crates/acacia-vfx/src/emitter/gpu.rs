@@ -122,6 +122,9 @@ macro_rules! define_emitter_gpu {
 
             /// Record an alive-count readback of this emitter's particles.
             pub(crate) fn record_gpu_sample(&mut self, sample: AliveSample) {
+                if sample.clear_generation != self.core.clear_generation {
+                    return;
+                }
                 let newer = self
                     .core
                     .gpu

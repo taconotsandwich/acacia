@@ -4,6 +4,8 @@ use crate::effect::{ParticleEffect, SubEmitterDesc};
 use crate::gpu::{GpuChildStep, GpuStepPlan};
 use acacia_core::AssetRef;
 
+mod lifecycle;
+
 fn compiled(effect: &ParticleEffect) -> Arc<CompiledEffect> {
     Arc::new(CompiledEffect::compile(effect))
 }
@@ -96,18 +98,22 @@ fn readback_counts_split_into_emitter_samples() {
     let first = GpuEmitterId {
         entity: Entity::new(1, 0),
         dimension: ParticleDimension::D3,
+        instance: crate::gpu::GpuInstance::default(),
     };
     let second = GpuEmitterId {
         entity: Entity::new(1, 0),
         dimension: ParticleDimension::D2,
+        instance: crate::gpu::GpuInstance::default(),
     };
     let entries = [
         ReadbackEntry {
+            clear_generation: 7,
             id: first,
             frame: 8,
             children: 2,
         },
         ReadbackEntry {
+            clear_generation: 7,
             id: second,
             frame: 4,
             children: 0,
@@ -120,6 +126,7 @@ fn readback_counts_split_into_emitter_samples() {
             (
                 first,
                 AliveSample {
+                    clear_generation: 7,
                     frame: 8,
                     alive: 10,
                     children: 7,
@@ -128,6 +135,7 @@ fn readback_counts_split_into_emitter_samples() {
             (
                 second,
                 AliveSample {
+                    clear_generation: 7,
                     frame: 4,
                     alive: 7,
                     children: 0,

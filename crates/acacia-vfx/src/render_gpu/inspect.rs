@@ -30,6 +30,7 @@ fn read_gpu_pool<C: GpuEmitterComponent>(
     let id = GpuEmitterId {
         entity,
         dimension: C::DIMENSION,
+        instance: core.gpu.instance,
     };
     let pool = &state.slots.get(&id)?.main.pool;
     let capacity = pool.layout.capacity;

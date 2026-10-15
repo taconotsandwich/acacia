@@ -31,7 +31,7 @@ pub(crate) mod program;
 pub(crate) use budget::{decide_admission, AdmissionDecision, BudgetState, StorageCost};
 pub(crate) use buffers::{BufferPool, ParticlePool, PoolLayout};
 pub(crate) use frame::{
-    AliveSample, GpuChildStep, GpuFramePlan, GpuRunner, GpuStepPlan, GpuTracking,
+    AliveSample, GpuChildStep, GpuFramePlan, GpuInstance, GpuRunner, GpuStepPlan, GpuTracking,
 };
 pub(crate) use program::{
     lut_texels, sort_mode, step_frame, GpuDrawEmitter, GpuProgram, GpuSortStep, GpuStep,

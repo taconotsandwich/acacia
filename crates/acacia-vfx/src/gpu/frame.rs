@@ -97,6 +97,7 @@ impl GpuFramePlan {
 /// An alive-count readback: the device's live particles after a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct AliveSample {
+    pub clear_generation: u32,
     /// The plan frame whose work the counts include.
     pub frame: u64,
     /// The emitter's own particles.
@@ -106,8 +107,9 @@ pub(crate) struct AliveSample {
 }
 
 /// What the CPU knows about a GPU emitter's particles.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub(crate) struct GpuTracking {
+    pub instance: GpuInstance,
     /// Frames planned so far.
     pub planned: u64,
     /// The last frame whose plan could release particles.
@@ -129,9 +131,32 @@ pub(crate) struct GpuTracking {
     pub plan: GpuFramePlan,
 }
 
+/// Unique even when a component is replaced on the same living entity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct GpuInstance(u64);
+
+impl Default for GpuInstance {
+    fn default() -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self(
+            NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+                .expect("GPU particle instance IDs exhausted"),
+        )
+    }
+}
+
+impl Clone for GpuTracking {
+    fn clone(&self) -> Self {
+        // Device buffers and asynchronous results belong only to the original.
+        Self::default()
+    }
+}
+
 impl GpuTracking {
     /// Forget everything about the device's particles (they were cleared).
     pub(crate) fn clear(&mut self) {
+        self.plan.clear();
         self.sample = None;
         self.trail_clock = 0.0;
         self.idle = 0.0;
