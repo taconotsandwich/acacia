@@ -72,3 +72,67 @@ fn every_clear_moves_the_clear_generation_on() {
     emitter.play();
     assert_eq!(emitter.clear_generation(), restarted);
 }
+
+/// An effect spawning 40 particles a second that live for 100 seconds.
+fn filling_effect(max_particles: u32) -> ParticleEffect {
+    let mut effect = crate::test_support::rate_effect(40.0, 100.0);
+    effect.lifecycle.max_particles = max_particles;
+    effect
+}
+
+#[test]
+fn a_write_keeps_the_first_capped_particles() {
+    let effect = effect_with_cap(10);
+    let mut emitter = CpuParticleSystem3D::default();
+    let particles: Vec<Particle3D> = (0..100)
+        .map(|i| Particle3D::new(Vec3::new(i as f32, 0.0, 0.0), Vec3::ZERO, 50.0))
+        .collect();
+    assert_eq!(
+        emitter.write_particles(&particles),
+        0,
+        "nothing is kept before the effect is known"
+    );
+    emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
+    assert_eq!(emitter.write_particles(&particles), 10, "the effect's cap");
+    let mut kept = Vec::new();
+    emitter.read_particles(&mut kept);
+    let xs: Vec<f32> = kept.iter().map(|particle| particle.position.x).collect();
+    assert_eq!(xs, (0..10).map(|i| i as f32).collect::<Vec<_>>());
+
+    emitter.max_particles = 3;
+    assert_eq!(
+        emitter.write_particles(&particles),
+        3,
+        "the system's own cap wins"
+    );
+}
+
+#[test]
+fn raising_the_cap_while_full_keeps_every_particle() {
+    let effect = filling_effect(5);
+    let mut emitter = CpuParticleSystem3D::default();
+    emitter.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
+    assert_eq!(emitter.particle_count(), 5, "10 asked for, 5 fit");
+    let seeds = emitter.particles().seeds().to_vec();
+
+    emitter.max_particles = 20;
+    emitter.simulate_step(&effect, 0.25, Vec3::ZERO, Quat::IDENTITY);
+    assert_eq!(emitter.particle_count(), 15);
+    assert_eq!(&emitter.particles().seeds()[..5], &seeds[..]);
+}
+
+#[test]
+fn lowering_the_cap_drains_without_killing() {
+    let effect = filling_effect(20);
+    let mut emitter = CpuParticleSystem3D::default();
+    emitter.simulate_step(&effect, 0.5, Vec3::ZERO, Quat::IDENTITY);
+    assert_eq!(emitter.particle_count(), 20);
+
+    emitter.max_particles = 5;
+    emitter.simulate_step(&effect, 0.5, Vec3::ZERO, Quat::IDENTITY);
+    assert_eq!(
+        emitter.particle_count(),
+        20,
+        "none is killed and none spawns above the cap"
+    );
+}

@@ -74,12 +74,19 @@ impl<V: SimVec> EmitterCore<V> {
         }
     }
 
-    /// Replace the live particles with `particles` (world space), keeping
-    /// the random seed of every slot that stays alive so its per-particle
-    /// draws do not change. Returns how many were written: at most
-    /// [`MAX_PARTICLE_CAPACITY`].
-    pub(crate) fn write_particles(&mut self, particles: &[Particle<V>], seed: u32) -> u32 {
-        let wanted = particles.len().min(MAX_PARTICLE_CAPACITY as usize) as u32;
+    /// Replace the live particles with the first `capacity` of `particles`
+    /// (world space), keeping the random seed of every slot that stays alive
+    /// so its per-particle draws do not change. Returns how many were
+    /// written: at most `capacity` and [`MAX_PARTICLE_CAPACITY`].
+    pub(crate) fn write_particles(
+        &mut self,
+        particles: &[Particle<V>],
+        seed: u32,
+        capacity: u32,
+    ) -> u32 {
+        let wanted = particles
+            .len()
+            .min(capacity.min(MAX_PARTICLE_CAPACITY) as usize) as u32;
         self.particles.reserve_total(wanted);
         let keep = self.particles.count().min(wanted) as usize;
         let mut seeds = self.particles.seeds()[..keep].to_vec();

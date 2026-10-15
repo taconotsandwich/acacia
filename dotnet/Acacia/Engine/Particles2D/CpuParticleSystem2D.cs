@@ -53,7 +53,11 @@ public sealed class CpuParticleSystem2D : ParticleSystem2D
     }
 
     /// <summary>Replace the live particles with <paramref name="particles"/> (world space).</summary>
-    /// <returns>How many the system kept; never more than its particle capacity allows.</returns>
+    /// <returns>
+    /// How many the system kept: the first <see cref="ParticleSystem2D.MaxParticles"/>
+    /// of them (the effect's cap when that is <c>0</c>), and none before the
+    /// effect has loaded.
+    /// </returns>
     /// <remarks>
     /// Particles that stay alive keep their random seeds, so per-particle
     /// random values do not change.

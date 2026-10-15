@@ -54,9 +54,10 @@ fn a_main_step_carries_the_plan() {
         emitter_velocity: Vec3::X,
     };
     let effect = compiled(&ParticleEffect::default());
-    let gpu = main_step(&plan, &step, &effect, 100, 6);
+    let gpu = main_step(&plan, &step, &effect, (100, 40), 6);
     assert_eq!(gpu.time[..2], [0.5, 1.5]);
     assert_eq!(gpu.spawn, [100, 9, 2, 3]);
+    assert_eq!(gpu.limits, [40, 0, 0, 0], "spawns up to 40 live particles");
     assert_eq!(gpu.misc[0], 77);
     assert_eq!(gpu.misc[2], STEP_CAPTURE, "captures, no timed trail");
     assert_eq!(gpu.misc[3], 6);
@@ -84,6 +85,7 @@ fn a_child_step_names_its_trigger_event() {
         };
         let step = child_step(&child, 64, 6);
         assert_eq!(step.spawn, [64, 4, kind, 0]);
+        assert_eq!(step.limits, [0; 4], "a sub-emitter fills its pool");
         assert_eq!(step.time[..2], [0.25, 2.0]);
         assert_eq!(step.misc[0], 5);
     }
@@ -210,4 +212,60 @@ fn draw_shapes_follow_the_render_mode() {
         GpuDrawShape::of(&compiled(&effect)),
         GpuDrawShape::Billboard
     );
+}
+
+#[test]
+fn a_slot_keeps_grows_or_rebuilds_for_a_changed_cap() {
+    let effect = compiled(&ParticleEffect::default());
+    let shape = |capacity: u32, requested: u32| SlotShape {
+        layout: pool_layout(&effect, capacity),
+        events_capacity: 0,
+        requested,
+    };
+    let full = shape(100, 100);
+    assert_eq!(full.fit(&effect, 100, false), SlotFit::Keep);
+    assert_eq!(full.fit(&effect, 100, true), SlotFit::Keep);
+    assert_eq!(
+        full.fit(&effect, 40, false),
+        SlotFit::Keep,
+        "a lower cap drains"
+    );
+    assert_eq!(full.fit(&effect, 400, false), SlotFit::Grow);
+    assert_eq!(
+        full.fit(&effect, 40, true),
+        SlotFit::Rebuild,
+        "a cleared pool shrinks to the lower cap"
+    );
+    assert_eq!(
+        full.fit(&effect, 400, true),
+        SlotFit::Rebuild,
+        "a cleared pool has nothing to move"
+    );
+
+    // Admitted at 60 of 100 under the budget: the same request is not asked
+    // again, a larger one is.
+    let reduced = shape(60, 100);
+    assert_eq!(reduced.fit(&effect, 100, false), SlotFit::Keep);
+    assert_eq!(reduced.fit(&effect, 100, true), SlotFit::Keep);
+    assert_eq!(reduced.fit(&effect, 200, false), SlotFit::Grow);
+
+    let mut trail = ParticleEffect::default();
+    trail.render.mode = RenderMode::Trail;
+    assert_eq!(
+        full.fit(&compiled(&trail), 100, false),
+        SlotFit::Rebuild,
+        "a trail pool has another shape"
+    );
+}
+
+#[test]
+fn event_regions_tile_the_events_buffer() {
+    for capacity in [1, 7, 1000] {
+        assert_eq!(event_region(0, capacity), EVENT_BASE * 4);
+        assert_eq!(
+            event_region(EVENT_KINDS, capacity),
+            events_bytes(capacity),
+            "capacity {capacity}"
+        );
+    }
 }

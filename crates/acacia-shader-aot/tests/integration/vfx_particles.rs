@@ -215,3 +215,74 @@ fn gpu_particles_match_the_cpu_backend_in_a_moved_local_frame() {
     };
     assert_parity(SimulationSpace::Local, transform);
 }
+
+/// Set the system's own cap in a world from [`fixture`].
+fn set_max_particles(app: &mut App, entity: Entity, backend: ParticleBackend, max_particles: u32) {
+    match backend {
+        ParticleBackend::Gpu => {
+            app.world
+                .get_component_mut::<GpuParticleSystem3D>(entity)
+                .expect("the GPU emitter exists")
+                .max_particles = max_particles;
+        }
+        _ => {
+            app.world
+                .get_component_mut::<CpuParticleSystem3D>(entity)
+                .expect("the CPU emitter exists")
+                .max_particles = max_particles;
+        }
+    }
+}
+
+#[test]
+fn a_changed_cap_resizes_both_backends_alike() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = library(&gpu);
+    let mut effect = fountain(SimulationSpace::World);
+    effect.emission.rate_over_time = ParticleValue::constant(90.0);
+    let at = GlobalTransform3D::identity();
+    let (mut cpu_app, cpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Cpu, at);
+    let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, at);
+    // Saturate a small cap, grow it while full, then lower it below the
+    // live count.
+    let caps = [(0, 16), (20, 64), (40, 8)];
+    let mut counts = Vec::new();
+    // Every particle lives at most 1.2 s (36 frames), so the last frames
+    // hold only particles spawned under the lowered cap.
+    for frame in 0..85 {
+        if let Some(&(_, cap)) = caps.iter().find(|(at, _)| *at == frame) {
+            set_max_particles(&mut cpu_app, cpu, ParticleBackend::Cpu, cap);
+            set_max_particles(&mut gpu_app, on_gpu, ParticleBackend::Gpu, cap);
+        }
+        step(&mut cpu_app);
+        step(&mut gpu_app);
+        let expected = sorted(cpu_particles(&cpu_app, cpu));
+        let actual = sorted(
+            acacia_vfx::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
+                .unwrap_or_else(|| panic!("frame {frame}: the GPU emitter holds a device slot")),
+        );
+        assert_eq!(
+            expected.len(),
+            actual.len(),
+            "frame {frame}: the backends hold different live sets"
+        );
+        for (cpu, gpu) in expected.iter().zip(&actual) {
+            assert_same(frame, cpu, gpu);
+        }
+        counts.push(expected.len());
+    }
+    assert_eq!(counts[..20].iter().max(), Some(&16), "the first cap fills");
+    assert!(
+        counts[20..40].iter().any(|&count| count > 16),
+        "the grown cap admits more"
+    );
+    for frame in 41..85 {
+        assert!(
+            counts[frame] <= counts[frame - 1].max(8),
+            "frame {frame}: nothing spawns above the lowered cap"
+        );
+    }
+    assert!(counts[84] <= 8, "the lowered cap drains ({})", counts[84]);
+}

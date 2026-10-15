@@ -82,10 +82,12 @@ macro_rules! define_emitter {
             /// fresh one.
             #[serde(default)]
             pub seed_mode: SeedMode,
-            /// Per-emitter cap on simultaneously live particles. `0` (the
+            /// The most particles this emitter spawns up to. `0` (the
             /// default) takes the cap from the effect's
             /// `lifecycle.max_particles`; any other value overrides it for this
-            /// emitter on both backends.
+            /// emitter on both backends. Raising it while playing keeps every
+            /// live particle; lowering it kills none, and nothing spawns until
+            /// fewer are alive.
             #[serde(default)]
             pub max_particles: u32,
             /// Whether the emitter begins playing when it spawns.

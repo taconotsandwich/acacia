@@ -83,6 +83,9 @@ fn run_frames(
     match encode_frame(gpu, state, &scripts) {
         Ok(()) => {
             for script in scripts {
+                if let Some(grow) = script.grow {
+                    grow.release(&mut state.pool);
+                }
                 draws.items.extend(script.draws);
             }
         }
@@ -169,6 +172,11 @@ fn encode_slot(
         return;
     };
     let capacity = slot.capacity();
+    if let Some(grow) = &script.grow {
+        // The moved particles' alive and free lists, before anything spawns.
+        dispatch(pass, &pipelines.compact_reset, &groups.compact, grow.compact, 1);
+        dispatch(pass, &pipelines.compact, &groups.compact, grow.compact, capacity);
+    }
     if let Some(offset) = script.clear {
         dispatch(
             pass,
@@ -253,6 +261,11 @@ fn encode_frame(
     let mut encoder = gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
         label: Some("acacia.particles.gpu.frame"),
     });
+    for script in scripts {
+        if let (Some(slot), Some(grow)) = (slot(script.id), script.grow.as_ref()) {
+            grow.encode(&mut encoder, slot);
+        }
+    }
     for script in scripts {
         if let (Some(slot), Some(bytes)) = (slot(script.id), script.clear_events) {
             encoder.clear_buffer(&slot.events, 0, Some(bytes));

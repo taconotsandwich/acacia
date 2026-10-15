@@ -179,6 +179,9 @@ struct GpuStep {
     emitter_rotation: vec4<f32>,
     // World-space emitter velocity (w unused).
     emitter_velocity: vec4<f32>,
+    // x = the most live particles a spawn admits up to (0 = the capacity),
+    // yzw unused.
+    limits: vec4<u32>,
 };
 
 // Step flag: trail samples are taken on a timer (`time.w > 0`).

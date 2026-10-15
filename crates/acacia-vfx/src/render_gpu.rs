@@ -89,6 +89,7 @@ type MeshSampleDataCache = ();
 
 include!("render_gpu/pipelines.rs");
 include!("render_gpu/slot.rs");
+include!("render_gpu/resize.rs");
 include!("render_gpu/state.rs");
 include!("render_gpu/readback.rs");
 include!("render_gpu/compute.rs");

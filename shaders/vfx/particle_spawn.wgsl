@@ -3,8 +3,9 @@
 // Thread `i` of a step releases the step's `i`-th particle, in the order the
 // CPU planner laid the step's batches out (`SpawnRecord`s: the timeline's
 // batches, then `emit` / `emit_with` requests). Only the first
-// `min(requested, free slots)` threads spawn, exactly the particles the CPU
-// backend admits into its remaining room, and thread `i` takes spawn index
+// `min(requested, room)` threads spawn, the room being what the spawn limit
+// leaves of the free slots: exactly the particles the CPU backend admits
+// into its remaining room. Thread `i` takes spawn index
 // `spawned + i`, so a particle's seed (and every value drawn from it) matches
 // the CPU backend's. `cs_commit` then advances the spawn counter.
 //
@@ -38,12 +39,29 @@ fn record_for(i: u32) -> SpawnRecord {
     return record;
 }
 
+// Particles the step spawns out of the `free` slots: what it asks for, as
+// far as the spawn limit (`step.limits.x`, the most live particles; 0 for the
+// whole pool) leaves room. A pool above its limit spawns nothing and drains.
+fn admitted_count(free: u32) -> u32 {
+    let capacity = step.spawn.x;
+    var limit = capacity;
+    if (step.limits.x != 0u) {
+        limit = min(step.limits.x, capacity);
+    }
+    let live = capacity - free;
+    var room = 0u;
+    if (limit > live) {
+        room = limit - live;
+    }
+    return min(step.spawn.y, room);
+}
+
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let i = gid.x;
     let capacity = step.spawn.x;
     let free = min(dead_indices[0], capacity);
-    let admitted = min(step.spawn.y, free);
+    let admitted = admitted_count(free);
     if (i >= admitted) {
         return;
     }
@@ -137,7 +155,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
 @compute @workgroup_size(1)
 fn cs_commit() {
     let free = min(dead_indices[0], step.spawn.x);
-    let admitted = min(step.spawn.y, free);
+    let admitted = admitted_count(free);
     dead_indices[0] = free - admitted;
     dead_indices[1] = dead_indices[1] + admitted;
 }

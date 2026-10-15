@@ -1,9 +1,13 @@
 //! Parameters and per-particle access.
 
 use super::*;
+use acacia_app::{App, FrameExecution, Time};
+use acacia_core::{AssetId, AssetRef};
+use acacia_loader::{AssetServer, HandleState};
 use acacia_scripting_core::FfiParticle;
 #[cfg(feature = "acacia-particles3d")]
 use acacia_scripting_core::FfiParticleParameterValue;
+use acacia_vfx::ParticleEffect;
 
 #[cfg(feature = "acacia-particles3d")]
 fn value(kind: u8, x: f32) -> FfiParticleParameterValue {
@@ -45,6 +49,54 @@ fn particle(x: f32, age: f32) -> FfiParticle {
         rotation: 0.1,
         angular_velocity: 0.2,
     }
+}
+
+/// A headless app with an effect capped at `max_particles` loaded.
+fn effect_app(max_particles: u32) -> (App, AssetId) {
+    let mut app = App::new();
+    app.add_plugin(acacia_vfx::VfxPlugin);
+    app.world.insert_resource(Time::new());
+    #[cfg(feature = "acacia-particles3d")]
+    app.world
+        .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    #[cfg(feature = "acacia-particles2d")]
+    app.world
+        .register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+    let mut effect = ParticleEffect::default();
+    effect.lifecycle.max_particles = max_particles;
+    let value = acacia_binary::to_value(&effect).expect("the effect serializes");
+    let id = AssetId::new();
+    let handle = app
+        .world
+        .resource_mut::<AssetServer>()
+        .load_from_bytes::<ParticleEffect>(id, &acacia_binary::binary_value::encode(&value));
+    assert_eq!(handle.state(), HandleState::Loaded);
+    (app, id)
+}
+
+/// Point `entity`'s CPU system at `effect` and run a frame, so the system
+/// knows its effect. The node has no transform, so nothing simulates.
+fn sync_effect(app: &mut App, entity: FfiEntity, kind: u8, effect: AssetId) {
+    let id = acacia_core::Entity::from(entity);
+    let effect = AssetRef::new(effect);
+    match kind {
+        #[cfg(feature = "acacia-particles3d")]
+        CPU_3D => {
+            app.world
+                .get_component_mut::<CpuParticleSystem3D>(id)
+                .expect("system")
+                .effect = effect;
+        }
+        #[cfg(feature = "acacia-particles2d")]
+        CPU_2D => {
+            app.world
+                .get_component_mut::<CpuParticleSystem2D>(id)
+                .expect("system")
+                .effect = effect;
+        }
+        _ => panic!("no CPU particle system of kind {kind} in this build"),
+    }
+    app.run_frame(FrameExecution::UpdateOnly);
 }
 
 fn read(entity: FfiEntity, kind: u8, capacity: usize) -> (Vec<FfiParticle>, i32) {
@@ -159,10 +211,11 @@ fn parameter_arguments_are_checked() {
 #[test]
 #[cfg(feature = "acacia-particles3d")]
 fn cpu_particles_can_be_written_and_read_back() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    let (mut app, effect) = effect_app(16);
+    set_world_ptr(&mut app.world as *mut World);
 
     let entity = create_system(CPU_3D);
+    sync_effect(&mut app, entity, CPU_3D, effect);
     let written = [particle(1.0, 0.5), particle(2.0, 0.25), particle(3.0, 0.0)];
     let mut kept = -1;
     assert_eq!(
@@ -208,12 +261,48 @@ fn cpu_particles_can_be_written_and_read_back() {
 }
 
 #[test]
+#[cfg(feature = "acacia-particles3d")]
+fn a_write_keeps_the_first_capped_particles() {
+    let (mut app, effect) = effect_app(2);
+    set_world_ptr(&mut app.world as *mut World);
+
+    let entity = create_system(CPU_3D);
+    let written = [particle(1.0, 0.5), particle(2.0, 0.25), particle(3.0, 0.0)];
+    let write = || {
+        let mut kept = -1;
+        assert_eq!(
+            unsafe {
+                acacia_particle_system_set_particles(entity, CPU_3D, written.as_ptr(), 3, &mut kept)
+            },
+            StatusCode::Ok
+        );
+        kept
+    };
+    assert_eq!(write(), 0, "nothing is kept before the effect is known");
+
+    sync_effect(&mut app, entity, CPU_3D, effect);
+    assert_eq!(write(), 2, "the effect's cap");
+    let (kept, count) = read(entity, CPU_3D, 3);
+    assert_eq!(count, 2);
+    assert_eq!((kept[0].position.x, kept[1].position.x), (1.0, 2.0));
+
+    app.world
+        .get_component_mut::<CpuParticleSystem3D>(acacia_core::Entity::from(entity))
+        .expect("system")
+        .max_particles = 1;
+    assert_eq!(write(), 1, "the system's own cap wins");
+
+    clear_world_ptr();
+}
+
+#[test]
 #[cfg(feature = "acacia-particles2d")]
 fn particles_of_a_2d_system_lie_in_the_plane() {
-    let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    let (mut app, effect) = effect_app(16);
+    set_world_ptr(&mut app.world as *mut World);
 
     let entity = create_system(CPU_2D);
+    sync_effect(&mut app, entity, CPU_2D, effect);
     let written = [particle(1.0, 0.0)];
     assert_eq!(
         unsafe {

@@ -365,6 +365,30 @@ fn emitter_frame<C: GpuEmitterComponent>(
     })
 }
 
+/// The capacity the memory budget grants an emitter asking for `requested`
+/// particles that cost `cost`, the `held` bytes it already occupies counted
+/// as free. Reclaims the warm pool when that is what makes it fit; `None`
+/// when not even one particle fits.
+fn grant(
+    state: &mut GpuParticleState,
+    requested: u32,
+    cost: StorageCost,
+    budget_bytes: u64,
+    held: u64,
+) -> Option<u32> {
+    let mut budget = state.budget_state(budget_bytes);
+    budget.used_bytes = budget.used_bytes.saturating_sub(held);
+    match decide_admission(budget, requested, cost) {
+        AdmissionDecision::Admit { max_particles } => Some(max_particles),
+        AdmissionDecision::ReclaimThenAdmit { max_particles }
+        | AdmissionDecision::ReclaimAndReduce { max_particles } => {
+            state.pool.drain_warm();
+            Some(max_particles)
+        }
+        AdmissionDecision::Reject => None,
+    }
+}
+
 /// Admit a new emitter under the memory budget: reclaim the warm pool and
 /// reduce the capacity when needed, or leave it inactive (warning once).
 fn admit(
@@ -374,23 +398,15 @@ fn admit(
     budget_bytes: u64,
 ) -> Result<Option<GpuEmitterSlot>, GpuError> {
     let cost = storage_cost(&frame.effect, &frame.children);
-    let granted = match decide_admission(state.budget_state(budget_bytes), frame.requested, cost) {
-        AdmissionDecision::Admit { max_particles } => max_particles,
-        AdmissionDecision::ReclaimThenAdmit { max_particles }
-        | AdmissionDecision::ReclaimAndReduce { max_particles } => {
-            state.pool.drain_warm();
-            max_particles
+    let Some(granted) = grant(state, frame.requested, cost, budget_bytes, 0) else {
+        if state.rejected.insert(frame.id) {
+            tracing::warn!(
+                entity = ?frame.id.entity,
+                budget_bytes,
+                "GPU particle emitter does not fit the GPU memory budget; it stays inactive until memory frees up"
+            );
         }
-        AdmissionDecision::Reject => {
-            if state.rejected.insert(frame.id) {
-                tracing::warn!(
-                    entity = ?frame.id.entity,
-                    budget_bytes,
-                    "GPU particle emitter does not fit the GPU memory budget; it stays inactive until memory frees up"
-                );
-            }
-            return Ok(None);
-        }
+        return Ok(None);
     };
     if granted < frame.requested && !state.rejected.contains(&frame.id) {
         tracing::warn!(

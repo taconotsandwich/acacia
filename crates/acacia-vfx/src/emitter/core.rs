@@ -40,6 +40,8 @@ pub(crate) struct EmitterCore<V: SimVec> {
     pub transform: Option<EmitterTransform<V>>,
     /// Whether the particles are stored in the emitter's frame.
     pub local: bool,
+    /// The effect's own particle cap, once the effect has resolved.
+    pub effect_max: Option<u32>,
     pub death_events: Vec<ParticleDeathEvent>,
     /// The seed of the particle behind each death event.
     pub death_seeds: Vec<u32>,
@@ -86,6 +88,7 @@ impl<V: SimVec> EmitterCore<V> {
             override_warned: false,
             transform: None,
             local: false,
+            effect_max: None,
             death_events: Vec::new(),
             death_seeds: Vec::new(),
             collision_events: Vec::new(),
@@ -251,12 +254,13 @@ impl<V: SimVec> EmitterCore<V> {
 
     /// Take on what `effect` says about this instance before anything
     /// simulates: its parameters (declared and resolved against the
-    /// overrides) and its simulation space. Runs for every system whose
-    /// effect has resolved, playing or not, so a stopped, paused or disabled
-    /// system reads its effect's parameters too. A space change drops the
-    /// particles, whose stored positions are in the other space now.
+    /// overrides), its particle cap and its simulation space. Runs for every
+    /// system whose effect has resolved, playing or not, so a stopped, paused
+    /// or disabled system reads its effect's parameters too. A space change
+    /// drops the particles, whose stored positions are in the other space now.
     pub(crate) fn sync_effect(&mut self, effect: &CompiledEffect, overrides: &ParameterOverrides) {
         self.resolve_parameters(effect, overrides);
+        self.effect_max = Some(effect.lifecycle.max_particles);
         if self.local != effect.lifecycle.local {
             self.local = effect.lifecycle.local;
             self.particles.clear();

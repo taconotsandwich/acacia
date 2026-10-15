@@ -37,14 +37,18 @@ struct SlotScript {
     released: bool,
     /// The draws this slot contributes once the frame is submitted.
     draws: Vec<GpuDrawItem>,
+    /// The pool the emitter's particles move out of, when it grew this
+    /// frame.
+    grow: Option<GrowCopy>,
 }
 
-/// The step uniform of one planned emitter step.
+/// The step uniform of one planned emitter step, in a pool of `capacity`
+/// that spawns up to `limit` live particles.
 fn main_step(
     plan: &GpuFramePlan,
     step: &crate::gpu::GpuStepPlan,
     effect: &CompiledEffect,
-    capacity: u32,
+    (capacity, limit): (u32, u32),
     index_count: u32,
 ) -> GpuStep {
     let (residual, shift, timed) = step.trail.map_or((0.0, 0, false), |tick| {
@@ -61,6 +65,7 @@ fn main_step(
         time: [step.dt, step.time, residual, effect.trail_interval],
         spawn: [capacity, step.spawn, step.first_record, step.record_count],
         misc: [plan.seed, shift, flags, index_count],
+        limits: [limit, 0, 0, 0],
         ..GpuStep::default()
     };
     step_frame(
@@ -206,16 +211,23 @@ fn prepare_slot(
                 .map_or(0, |child| state.index_count(gpu, inputs.world, child))
         })
         .collect();
-    if !state
-        .slots
-        .get(&id)
-        .is_some_and(|slot| slot.fits(effect, frame.requested))
-    {
-        state.release(id);
-        let Some(slot) = admit(gpu, state, frame, inputs.budget_bytes)? else {
-            return Ok(None);
-        };
-        state.slots.insert(id, slot);
+    let fit = state.slots.get(&id).map(|slot| {
+        let cleared = slot.clear_generation != frame.clear_generation;
+        slot.shape().fit(effect, frame.requested, cleared)
+    });
+    let mut grow = None;
+    match fit {
+        Some(SlotFit::Keep) => {}
+        Some(SlotFit::Grow) => {
+            grow = grow_slot(gpu, state, frame, inputs.budget_bytes, index_count)?;
+        }
+        None | Some(SlotFit::Rebuild) => {
+            state.release(id);
+            let Some(slot) = admit(gpu, state, frame, inputs.budget_bytes)? else {
+                return Ok(None);
+            };
+            state.slots.insert(id, slot);
+        }
     }
     let slot = state.slots.get_mut(&id).expect("admitted above");
     sync_children(gpu, &mut state.pool, slot, &frame.children, planar)?;
@@ -273,6 +285,8 @@ fn prepare_slot(
 
     let ring = &mut state.ring;
     let capacity = slot.capacity();
+    // Above a lowered cap the pool drains: nothing spawns until fewer live.
+    let limit = frame.requested.min(capacity);
     let mut script = SlotScript {
         id,
         clear: None,
@@ -282,6 +296,7 @@ fn prepare_slot(
         clear_events: None,
         released: false,
         draws: Vec::new(),
+        grow,
     };
     if std::mem::take(&mut slot.main.needs_clear) {
         script.clear = Some(ring.push(&clear_step(capacity, index_count)));
@@ -290,8 +305,8 @@ fn prepare_slot(
         }
     }
     for step in &plan.steps {
-        let offset = ring.push(&main_step(plan, step, effect, capacity, index_count));
-        script.steps.push((offset, step.spawn.min(capacity)));
+        let offset = ring.push(&main_step(plan, step, effect, (capacity, limit), index_count));
+        script.steps.push((offset, step.spawn.min(limit)));
     }
     if !plan.steps.is_empty() && slot.events_capacity > 0 {
         script.clear_events.get_or_insert(8);

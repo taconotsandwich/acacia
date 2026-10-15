@@ -475,8 +475,8 @@ pub(crate) struct ChildSlot {
 /// Everything one GPU emitter holds on the device: its own pool, its spawn
 /// records and trigger events, and one pool per resolved sub-emitter.
 pub(crate) struct GpuEmitterSlot {
-    /// The capacity the emitter asked for when admitted (the pool may hold
-    /// fewer under the memory budget).
+    /// The cap the emitter last asked for. The pool may hold fewer under the
+    /// memory budget, or more once the cap was lowered (it drains instead).
     requested: u32,
     main: PoolSlot,
     records: acacia_gpu::api::Buffer,
@@ -566,14 +566,7 @@ impl GpuEmitterSlot {
     ) -> Result<Self, GpuError> {
         let main = PoolSlot::new(gpu, pool, pool_layout(effect, granted), Arc::clone(effect))?;
         let events_capacity = events_capacity(main.capacity(), effect);
-        let mut header = vec![0u32; EVENT_BASE as usize];
-        header[EVENT_CAPACITY as usize] = events_capacity;
-        let events = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.particles.gpu.events"),
-            size: events_bytes(events_capacity),
-            usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
-        gpu.write_buffer(&events, 0, bytemuck::cast_slice(&header))?;
+        let events = events_buffer(gpu, events_capacity)?;
         Ok(Self {
             requested,
             main,
@@ -589,15 +582,6 @@ impl GpuEmitterSlot {
             bytes,
             collision: None,
         })
-    }
-
-    /// Whether this slot still fits an emitter asking for `requested`
-    /// particles of `effect`: same request, same pool shape.
-    pub(crate) fn fits(&self, effect: &CompiledEffect, requested: u32) -> bool {
-        let layout = self.main.layout();
-        self.requested == requested
-            && layout == pool_layout(effect, layout.capacity)
-            && self.events_capacity == events_capacity(layout.capacity, effect)
     }
 
     pub(crate) fn bytes(&self) -> u64 {

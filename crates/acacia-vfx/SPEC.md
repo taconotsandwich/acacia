@@ -60,7 +60,7 @@ A system's authored fields are per instance, the same on all four:
 | `effect` | nil | The effect to play. A system without an effect spawns nothing. |
 | `seed` | `0` | The random seed (see [seeds](#randomness-and-seeds)). |
 | `seed_mode` | `Fixed` | Whether every play replays `seed` or draws a new one. |
-| `max_particles` | `0` | The most particles alive at once; `0` takes the effect's `lifecycle.max_particles`. |
+| `max_particles` | `0` | The most particles the system spawns up to; `0` takes the effect's `lifecycle.max_particles`. Raising it while playing keeps every live particle; lowering it kills none, and nothing spawns until fewer are alive. |
 | `auto_play` | `true` | Whether a new system starts `Playing` (otherwise `Stopped`). |
 | `simulation_speed` | `1` | How fast the system's time runs relative to the frame's; finite and not negative. |
 | `sorting_order` | `0` | Draw order among systems (see [drawing](#drawing)). |
@@ -157,7 +157,9 @@ instead of replacing it. Positions and velocities are world space.
 
 Emitting into a `Stopped` system starts it without its own emission: the
 queued particles spawn, the system is `Finishing`, and it finishes once they
-die. Every spawn respects the particle cap and the global budget.
+die. Every spawn, on either backend, respects the particle cap and the
+global budget: one cap, `max_particles` or else the effect's, sizes the CPU
+buffer and the GPU pool and limits spawns and writes.
 
 ## Randomness and seeds
 
@@ -220,7 +222,8 @@ A script can read the live particles of a CPU system (`read_particles`, C#
 world space. Written particles keep their random seeds where they stay alive,
 so per-particle random values do not change; a written color, size or
 rotation becomes the particle's start value, which over-lifetime modifiers
-keep scaling. At most the particle capacity is kept. GPU systems keep their
+keep scaling. The first `max_particles` written are kept (the effect's cap
+when it is `0`), and none before the effect has loaded. GPU systems keep their
 particles on the device and have neither call; over the C ABI, a GPU system
 kind code fails both with `InvalidArgument`.
 

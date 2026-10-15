@@ -111,9 +111,8 @@ impl<V: SimVec> StepRunner<V> for CpuRunner {
     }
 
     fn prepare(&mut self, core: &mut EmitterCore<V>, effect: &CompiledEffect, capacity: u32) {
-        if core.particles.is_empty() && core.particles.capacity() < capacity {
-            core.particles = ParticleBuffer::with_capacity(capacity);
-        }
+        // Grows in place, live particles kept; a lower cap drains instead.
+        core.particles.reserve_total(capacity);
         core.particles.apply_layout(&effect.layout);
     }
 

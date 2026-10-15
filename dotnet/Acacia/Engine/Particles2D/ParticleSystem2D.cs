@@ -82,8 +82,10 @@ public abstract partial class ParticleSystem2D : Component2D
     }
 
     /// <summary>
-    /// The most particles alive at once. <c>0</c> (the default) takes the cap
-    /// from the effect.
+    /// The most particles the system spawns up to. <c>0</c> (the default) takes
+    /// the cap from the effect. Raising it while playing keeps every live
+    /// particle; lowering it kills none, and nothing spawns until fewer are
+    /// alive than the new cap.
     /// </summary>
     public int MaxParticles
     {

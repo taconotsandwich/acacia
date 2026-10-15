@@ -5,8 +5,8 @@ namespace Acacia.Engine.Particles3D;
 
 /// <summary>One live particle of a <see cref="ParticleSystem3D"/>, in world space.</summary>
 /// <remarks>
-/// Read with <see cref="ParticleSystem3D.GetParticles"/> and written back with
-/// <see cref="ParticleSystem3D.SetParticles"/>. A written color, size or rotation
+/// Read with <see cref="CpuParticleSystem3D.GetParticles"/> and written back with
+/// <see cref="CpuParticleSystem3D.SetParticles"/>. A written color, size or rotation
 /// becomes the particle's start value, which over-lifetime modifiers keep
 /// scaling.
 /// </remarks>

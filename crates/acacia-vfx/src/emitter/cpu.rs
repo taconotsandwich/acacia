@@ -99,14 +99,20 @@ macro_rules! define_emitter_cpu {
                 self.core.read_particles(out);
             }
 
-            /// Replace the live particles with `particles` (world space).
-            /// Particles that stay alive keep their random seeds; written
-            /// colors, sizes and rotations become the particles' start
-            /// values, which over-lifetime modifiers keep scaling. Returns
-            /// how many were written.
+            /// Replace the live particles with `particles` (world space),
+            /// keeping the first [`max_particles`](Self::max_particles) of
+            /// them (the effect's cap when that is `0`), and none before the
+            /// effect has loaded. Particles that stay alive keep their random
+            /// seeds; written colors, sizes and rotations become the
+            /// particles' start values, which over-lifetime modifiers keep
+            /// scaling. Returns how many were written.
             pub fn write_particles(&mut self, particles: &[Particle<$vec>]) -> u32 {
                 let seed = fold_seed(self.active_seed());
-                self.core.write_particles(particles, seed)
+                let capacity = self
+                    .core
+                    .effect_max
+                    .map_or(0, |effect_max| self.capacity_for(effect_max));
+                self.core.write_particles(particles, seed, capacity)
             }
         }
     };

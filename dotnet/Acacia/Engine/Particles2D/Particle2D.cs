@@ -5,8 +5,8 @@ namespace Acacia.Engine.Particles2D;
 
 /// <summary>One live particle of a <see cref="ParticleSystem2D"/>, in world space.</summary>
 /// <remarks>
-/// Read with <see cref="ParticleSystem2D.GetParticles"/> and written back with
-/// <see cref="ParticleSystem2D.SetParticles"/>. A written color, size or rotation
+/// Read with <see cref="CpuParticleSystem2D.GetParticles"/> and written back with
+/// <see cref="CpuParticleSystem2D.SetParticles"/>. A written color, size or rotation
 /// becomes the particle's start value, which over-lifetime modifiers keep
 /// scaling.
 /// </remarks>

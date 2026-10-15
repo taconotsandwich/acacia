@@ -149,7 +149,7 @@ const _: () = assert!(std::mem::size_of::<GpuOp>() == 32);
 const _: () = assert!(std::mem::size_of::<GpuShape>() == 96);
 const _: () = assert!(std::mem::size_of::<GpuProgram>() == 4880);
 
-/// One simulation step (`GpuStep`, 96 bytes).
+/// One simulation step (`GpuStep`, 112 bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct GpuStep {
@@ -162,9 +162,11 @@ pub(crate) struct GpuStep {
     pub emitter_position: [f32; 4],
     pub emitter_rotation: [f32; 4],
     pub emitter_velocity: [f32; 4],
+    /// The most live particles a spawn admits up to (`0`: the capacity).
+    pub limits: [u32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<GpuStep>() == 96);
+const _: () = assert!(std::mem::size_of::<GpuStep>() == 112);
 
 /// One spawn batch (`SpawnRecord`, 96 bytes).
 #[repr(C)]
