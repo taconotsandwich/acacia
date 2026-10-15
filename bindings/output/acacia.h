@@ -394,6 +394,7 @@ typedef uint8_t acacia_tween_value_kind;
 #define ACACIA_TWEEN_VALUE_KIND_VECTOR3 2
 #define ACACIA_TWEEN_VALUE_KIND_VECTOR4 3
 #define ACACIA_TWEEN_VALUE_KIND_QUATERNION 4
+#define ACACIA_TWEEN_VALUE_KIND_COLOR 5
 
 typedef uint8_t acacia_tween_error;
 #define ACACIA_TWEEN_ERROR_INVALID_TIME 0

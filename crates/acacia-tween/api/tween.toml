@@ -4,7 +4,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["Scalar", "Vector2", "Vector3", "Vector4", "Quaternion"]
+variants = ["Scalar", "Vector2", "Vector3", "Vector4", "Quaternion", "Color"]
 
 [[functions]]
 name = "acacia_tween_binding_register"

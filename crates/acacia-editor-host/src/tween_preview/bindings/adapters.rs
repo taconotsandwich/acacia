@@ -65,8 +65,18 @@ pub(super) fn bind(
                         .bind_target(name, TweenTarget::material_float(material, parameter)?)?;
                 }
                 TweenValueKind::Vector4 => {
-                    bindings
-                        .bind_target(name, TweenTarget::material_color(material, parameter)?)?;
+                    bindings.bind_target(
+                        name,
+                        TweenTarget::<Vec4>::material_color(material, parameter)?,
+                    )?;
+                }
+                TweenValueKind::Color => {
+                    bindings.bind_target(
+                        name,
+                        TweenTarget::<acacia_tween::TweenColor>::material_color(
+                            material, parameter,
+                        )?,
+                    )?;
                 }
                 _ => return Err(TweenError::TypeMismatch),
             }
@@ -96,8 +106,18 @@ pub(super) fn bind(
                         .bind_target(name, TweenTarget::ui_vector2(entity, element, property)?)?;
                 }
                 TweenValueKind::Vector4 => {
-                    bindings
-                        .bind_target(name, TweenTarget::ui_color(entity, element, property)?)?;
+                    bindings.bind_target(
+                        name,
+                        TweenTarget::<Vec4>::ui_color(entity, element, property)?,
+                    )?;
+                }
+                TweenValueKind::Color => {
+                    bindings.bind_target(
+                        name,
+                        TweenTarget::<acacia_tween::TweenColor>::ui_color(
+                            entity, element, property,
+                        )?,
+                    )?;
                 }
                 _ => return Err(TweenError::TypeMismatch),
             }

@@ -98,7 +98,20 @@ fn button(app: &mut App, entity: acacia_core::Entity, name: &str) {
 #[test]
 fn every_tween_kind_button_creates_its_native_clip() {
     let (_temp, mut app, thread, entity, path) = tween_fixture();
-    for (index, kind) in [0, 0, 0, 0, 0, 1, 2, 3].into_iter().enumerate() {
+    for (index, (kind, value_kind)) in [
+        (0, 0),
+        (0, 1),
+        (0, 2),
+        (0, 3),
+        (0, 4),
+        (1, 0),
+        (2, 0),
+        (3, 0),
+        (0, 5),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         button(&mut app, entity, "append");
         let doc: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -106,7 +119,7 @@ fn every_tween_kind_button_creates_its_native_clip() {
         assert_eq!(nodes.len(), index + 2, "clip type {index}");
         assert_eq!(nodes[index + 1]["kind"], kind);
         if kind == 0 {
-            assert_eq!(nodes[index + 1]["value_kind"], index);
+            assert_eq!(nodes[index + 1]["value_kind"], value_kind);
         }
         button(&mut app, entity, "kind");
     }
@@ -175,7 +188,7 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
         nested,
         "nested track at {point:?}"
     );
-    for _ in 0..6 {
+    for _ in 0..7 {
         button(&mut app, entity, "kind");
     }
     let source = {

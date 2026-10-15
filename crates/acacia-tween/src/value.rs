@@ -8,6 +8,7 @@ pub enum TweenValueKind {
     Vector3,
     Vector4,
     Quaternion,
+    Color,
 }
 
 impl TweenValueKind {
@@ -16,7 +17,7 @@ impl TweenValueKind {
             Self::Scalar => 4,
             Self::Vector2 => 8,
             Self::Vector3 => 12,
-            Self::Vector4 | Self::Quaternion => 16,
+            Self::Vector4 | Self::Quaternion | Self::Color => 16,
         }
     }
 }
@@ -29,6 +30,8 @@ pub enum TweenValue {
     Vec3(Vec3),
     Vec4(Vec4),
     Quat(Quat),
+    /// Samples may overshoot; target writes saturate before storing or dispatching.
+    Color(Vec4),
 }
 
 impl TweenValue {
@@ -37,7 +40,7 @@ impl TweenValue {
             Self::F32(v) => [v, 0.0, 0.0, 0.0],
             Self::Vec2(v) => [v.x, v.y, 0.0, 0.0],
             Self::Vec3(v) => [v.x, v.y, v.z, 0.0],
-            Self::Vec4(v) => v.to_array(),
+            Self::Vec4(v) | Self::Color(v) => v.to_array(),
             Self::Quat(v) => v.to_array(),
         }
     }
@@ -56,7 +59,7 @@ impl TweenValue {
                 let start = f64::from(*part);
                 *part = (start + (f64::from(end) - start) * f64::from(progress)) as f32;
             }
-            Self::from_components(self.kind() as u8, components)?
+            Self::from_sample(self.kind() as u8, components)?
         };
         value.validated()
     }
@@ -68,6 +71,7 @@ impl TweenValue {
             Self::Vec3(_) => TweenValueKind::Vector3,
             Self::Vec4(_) => TweenValueKind::Vector4,
             Self::Quat(_) => TweenValueKind::Quaternion,
+            Self::Color(_) => TweenValueKind::Color,
         }
     }
 
@@ -79,6 +83,7 @@ impl TweenValue {
             Self::Vec2(v) if v.is_finite() => Some(self),
             Self::Vec3(v) if v.is_finite() => Some(self),
             Self::Vec4(v) if v.is_finite() => Some(self),
+            Self::Color(v) if v.is_finite() => Some(self),
             Self::Quat(q) if q.is_finite() => {
                 let scale = Vec4::from_array(q.to_array()).abs().max_element();
                 if scale == 0.0 {
@@ -92,6 +97,14 @@ impl TweenValue {
     }
 
     pub fn from_components(kind: u8, components: [f32; 4]) -> Option<Self> {
+        if kind == TweenValueKind::Color as u8 && !components.iter().all(|v| (0. ..=1.).contains(v))
+        {
+            return None;
+        }
+        Self::from_sample(kind, components)
+    }
+
+    pub(crate) fn from_sample(kind: u8, components: [f32; 4]) -> Option<Self> {
         if !components.iter().all(|v| v.is_finite()) {
             return None;
         }
@@ -102,8 +115,23 @@ impl TweenValue {
             2 => Self::Vec3(Vec3::new(x, y, z)),
             3 => Self::Vec4(Vec4::new(x, y, z, w)),
             4 => Self::Quat(Quat::from_xyzw(x, y, z, w)),
+            5 => Self::Color(Vec4::new(x, y, z, w)),
             _ => return None,
         };
         value.validated()
+    }
+
+    pub(crate) fn saturated(self) -> Self {
+        match self {
+            Self::Color(value) => Self::Color(value.clamp(Vec4::ZERO, Vec4::ONE)),
+            value => value,
+        }
+    }
+
+    pub(crate) fn adapter_value(self) -> Self {
+        match self {
+            Self::Color(value) => Self::Vec4(value),
+            value => value,
+        }
     }
 }

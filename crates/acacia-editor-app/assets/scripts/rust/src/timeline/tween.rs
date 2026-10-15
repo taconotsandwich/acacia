@@ -4,7 +4,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 
-const KINDS: [&str; 8] = [
+const KINDS: [&str; 9] = [
     "Float",
     "Vector2",
     "Vector3",
@@ -13,6 +13,7 @@ const KINDS: [&str; 8] = [
     "Delay",
     "Callback",
     "Sequence",
+    "Color",
 ];
 
 #[derive(Clone)]

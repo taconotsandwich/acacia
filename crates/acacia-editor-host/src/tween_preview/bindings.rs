@@ -96,6 +96,7 @@ fn bind(
                 TweenValueKind::Vector3 => component!(Vec3),
                 TweenValueKind::Vector4 => component!(Vec4),
                 TweenValueKind::Quaternion => component!(Quat),
+                TweenValueKind::Color => component!(acacia_tween::TweenColor),
             };
         }
         target => adapters::bind(world, bindings, &binding.name, target, entity)?,

@@ -46,7 +46,12 @@ fn compose(
             Default::default(),
         ),
         "Vector4" | "Vector4 / Color" => TweenClip::to(
-            TweenTarget::named("color").map_err(invalid)?,
+            TweenTarget::named(if kind == "Vector4" {
+                "vector4"
+            } else {
+                "color"
+            })
+            .map_err(invalid)?,
             glam::Vec4::ONE,
             1.,
             Default::default(),
@@ -54,6 +59,12 @@ fn compose(
         "Quaternion" => TweenClip::to(
             TweenTarget::named("rotation").map_err(invalid)?,
             glam::Quat::IDENTITY,
+            1.,
+            Default::default(),
+        ),
+        "Color" => TweenClip::to(
+            TweenTarget::named("color").map_err(invalid)?,
+            acacia_tween::TweenColor::WHITE,
             1.,
             Default::default(),
         ),

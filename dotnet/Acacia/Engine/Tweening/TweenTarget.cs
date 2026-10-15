@@ -98,6 +98,12 @@ public static partial class TweenTargets
         if ((entity.Inner.Bits >> 32) == 0)
             throw TweenErrors.Create(TweenError.MissingBinding, "A target must identify an entity.", nameof(entity));
     }
+
+    private static void RequireRgba<T>() where T : unmanaged
+    {
+        if (typeof(T) != typeof(Color) && typeof(T) != typeof(Vector4))
+            throw TweenErrors.Create(TweenError.TypeMismatch, "An RGBA target requires Color or Vector4.");
+    }
 }
 
 internal static class TweenTypedValue<T> where T : unmanaged
@@ -105,7 +111,8 @@ internal static class TweenTypedValue<T> where T : unmanaged
     internal static TweenValueKind Kind => typeof(T) == typeof(float) ? TweenValueKind.Scalar
         : typeof(T) == typeof(Vector2) ? TweenValueKind.Vector2
         : typeof(T) == typeof(Vector3) ? TweenValueKind.Vector3
-        : typeof(T) == typeof(Vector4) || typeof(T) == typeof(Color) ? TweenValueKind.Vector4
+        : typeof(T) == typeof(Vector4) ? TweenValueKind.Vector4
+        : typeof(T) == typeof(Color) ? TweenValueKind.Color
         : typeof(T) == typeof(Quaternion) ? TweenValueKind.Quaternion
         : throw TweenErrors.Create(TweenError.TypeMismatch, $"{typeof(T).Name} is not a supported tween value type.");
 
@@ -135,8 +142,6 @@ internal static class TweenTypedValue<T> where T : unmanaged
     {
         if (typeof(T) == typeof(Color))
         {
-            // Color's public range is bounded; Vector4 exposes unrestricted RGBA.
-            value = Vector4.Clamp(value, Vector4.Zero, Vector4.One);
             var color = new Color(value.X, value.Y, value.Z, value.W);
             return Unsafe.As<Color, T>(ref color);
         }

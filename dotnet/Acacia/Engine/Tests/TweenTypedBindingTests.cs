@@ -56,6 +56,7 @@ public sealed class TweenTypedBindingTests
             var v2 = TweenBinding<Vector2>.Resolve(id, nameof(Values.V2));
             var v3 = TweenBinding<Vector3>.Resolve(id, nameof(Values.V3));
             var v4 = TweenBinding<Vector4>.Resolve(id, nameof(Values.V4));
+            Assert.Equal(TweenError.TypeMismatch, Assert.Throws<TweenException>(() => TweenBinding<Color>.Resolve(id, nameof(Values.V4))).Error);
             var rotation = TweenBinding<Quaternion>.Resolve(id, nameof(Values.Rotation));
             var color = TweenBinding<Color>.Resolve(id, nameof(Values.Tint));
             var nested = TweenBinding<float>.Of<Values>(v => v.Inner.Amount);

@@ -16,6 +16,7 @@ mod sealed {
     impl Sealed for glam::Vec3 {}
     impl Sealed for glam::Vec4 {}
     impl Sealed for glam::Quat {}
+    impl Sealed for crate::TweenColor {}
 }
 
 pub trait TweenType: sealed::Sealed + Copy + Send + Sync + 'static {

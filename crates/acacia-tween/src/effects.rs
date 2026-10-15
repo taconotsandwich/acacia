@@ -9,6 +9,7 @@ impl TweenEffectValue for f32 {}
 impl TweenEffectValue for glam::Vec2 {}
 impl TweenEffectValue for glam::Vec3 {}
 impl TweenEffectValue for glam::Vec4 {}
+impl TweenEffectValue for crate::TweenColor {}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TweenShakeSettings {
@@ -89,7 +90,7 @@ impl Effect {
         {
             *part = (f64::from(*part) + f64::from(amplitude) * wave(channel as u32)) as f32;
         }
-        TweenValue::from_components(baseline.kind() as u8, parts)
+        TweenValue::from_sample(baseline.kind() as u8, parts)
     }
 }
 

@@ -271,6 +271,9 @@ pub(super) fn incremental(
         (TweenValue::Vec4(v), TweenValue::Vec4(a), TweenValue::Vec4(b)) => {
             TweenValue::Vec4(v + (b - a) * count)
         }
+        (TweenValue::Color(v), TweenValue::Color(a), TweenValue::Color(b)) => {
+            TweenValue::Color(v + (b - a) * count)
+        }
         (TweenValue::Quat(v), TweenValue::Quat(a), TweenValue::Quat(b)) => {
             let (axis, angle) = (a.inverse() * b).to_axis_angle();
             TweenValue::Quat(v * glam::Quat::from_axis_angle(axis, angle * count))

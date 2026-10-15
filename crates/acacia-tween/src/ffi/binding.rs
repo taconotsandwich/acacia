@@ -13,6 +13,7 @@ fn kind(value: u8) -> Option<TweenValueKind> {
         2 => TweenValueKind::Vector3,
         3 => TweenValueKind::Vector4,
         4 => TweenValueKind::Quaternion,
+        5 => TweenValueKind::Color,
         _ => return None,
     })
 }

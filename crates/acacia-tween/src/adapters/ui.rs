@@ -53,7 +53,7 @@ impl TweenTarget<glam::Vec2> {
         binding(canvas, element, property)
     }
 }
-impl TweenTarget<glam::Vec4> {
+impl<T: crate::TweenRgba> TweenTarget<T> {
     /// UI color in linear RGBA, including alpha.
     pub fn ui_color(
         canvas: Entity,

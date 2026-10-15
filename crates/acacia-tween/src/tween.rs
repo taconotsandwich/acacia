@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use glam::{Quat, Vec3, Vec4};
+use glam::{Quat, Vec3};
 
 use crate::{TweenClip, TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, runtime};
 
@@ -24,11 +24,11 @@ impl Tween {
             settings,
         )
     }
-    pub fn color(
+    pub fn color<T: crate::TweenRgba>(
         world: &mut World,
         entity: Entity,
-        binding: crate::TweenBinding<Vec4>,
-        to: Vec4,
+        binding: crate::TweenBinding<T>,
+        to: T,
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {

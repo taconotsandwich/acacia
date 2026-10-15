@@ -115,7 +115,10 @@ impl TweenPreviewTarget {
                 Self::AudioPitch,
             ]);
         }
-        if matches!(kind, TweenValueKind::Scalar | TweenValueKind::Vector4) {
+        if matches!(
+            kind,
+            TweenValueKind::Scalar | TweenValueKind::Vector4 | TweenValueKind::Color
+        ) {
             choices.push(Self::Material {
                 parameter: String::new(),
                 kind,
@@ -123,7 +126,10 @@ impl TweenPreviewTarget {
         }
         if matches!(
             kind,
-            TweenValueKind::Scalar | TweenValueKind::Vector2 | TweenValueKind::Vector4
+            TweenValueKind::Scalar
+                | TweenValueKind::Vector2
+                | TweenValueKind::Vector4
+                | TweenValueKind::Color
         ) {
             choices.push(Self::Ui {
                 element: String::new(),

@@ -79,9 +79,17 @@ impl ResolvedTarget {
                 *byte_offset,
                 kind,
             )?),
-            TargetBinding::Adapter(target) => TargetAccess::Adapter(Box::new(
-                crate::adapters::ResolvedAdapter::new(world, target, kind)?,
-            )),
+            TargetBinding::Adapter(target) => {
+                TargetAccess::Adapter(Box::new(crate::adapters::ResolvedAdapter::new(
+                    world,
+                    target,
+                    if kind == TweenValueKind::Color {
+                        TweenValueKind::Vector4
+                    } else {
+                        kind
+                    },
+                )?))
+            }
             _ => TargetAccess::Direct,
         };
         Ok(Self {
@@ -225,6 +233,9 @@ impl ResolvedTarget {
             return source.validate(world);
         }
         if let Some(adapter) = self.adapter() {
+            if self.kind == TweenValueKind::Color {
+                return self.read(world).map(|_| ());
+            }
             return adapter.validate(world);
         }
         self.read(world).map(|_| ())
@@ -234,7 +245,12 @@ impl ResolvedTarget {
         let value = if let TargetBinding::Output(output) = &self.binding {
             Some(output.state.read())
         } else if let Some(adapter) = self.adapter() {
-            Some(adapter.read(world)?)
+            let value = adapter.read(world)?;
+            if self.kind == TweenValueKind::Color {
+                TweenValue::from_components(self.kind as u8, value.components())
+            } else {
+                Some(value)
+            }
         } else if let TargetBinding::Channels { mask, .. } = self.binding {
             Some(TweenValue::F32(
                 self.source()
@@ -255,7 +271,10 @@ impl ResolvedTarget {
     }
 
     pub fn accepts(&self, value: TweenValue) -> bool {
-        value.kind() == self.kind && self.adapter().is_none_or(|adapter| adapter.accepts(value))
+        value.kind() == self.kind
+            && self
+                .adapter()
+                .is_none_or(|adapter| adapter.accepts(value.adapter_value()))
     }
 
     fn read_value(&self, world: &World) -> Option<TweenValue> {
@@ -303,6 +322,7 @@ impl ResolvedTarget {
     }
 
     pub fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+        let value = value.saturated();
         if value.kind() != self.kind {
             return Err(TweenOutcome::BindingInvalidated);
         }
@@ -315,7 +335,7 @@ impl ResolvedTarget {
                 .write(output, value, access.owner);
         }
         if let Some(adapter) = self.adapter() {
-            return adapter.write(world, value);
+            return adapter.write(world, value.adapter_value());
         }
         if let TargetBinding::Channels { mask, .. } = self.binding {
             let TweenValue::F32(value) = value else {

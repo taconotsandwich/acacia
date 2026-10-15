@@ -24,8 +24,9 @@ internal readonly record struct TweenEffect(byte Kind, float Frequency, float Da
     internal void Validate<T>(double duration) where T : unmanaged
     {
         if (typeof(T) != typeof(float) && typeof(T) != typeof(Vector2)
-            && typeof(T) != typeof(Vector3) && typeof(T) != typeof(Vector4))
-            throw TweenErrors.Create(TweenError.TypeMismatch, "Effects support scalar and vector targets.");
+            && typeof(T) != typeof(Vector3) && typeof(T) != typeof(Vector4)
+            && typeof(T) != typeof(Mathematics.Color))
+            throw TweenErrors.Create(TweenError.TypeMismatch, "Effects support scalar, vector, and color targets.");
         TweenSettings.RequireTime(duration, nameof(duration));
         if (!float.IsFinite(Frequency) || Frequency <= 0 || !float.IsFinite(Damping) || Damping < 0
             || !double.IsFinite(Frequency * duration) || !double.IsFinite(Damping * duration))

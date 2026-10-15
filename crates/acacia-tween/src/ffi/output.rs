@@ -77,6 +77,11 @@ mod tests {
         // SAFETY: all output pointers below refer to disjoint stack storage.
         unsafe {
             assert_eq!(
+                acacia_tween_output_create(5, 2., 0., 0., 1., &mut lease, &mut id),
+                StatusCode::InvalidArgument
+            );
+            assert!(lease.is_null());
+            assert_eq!(
                 acacia_tween_output_create(0, f32::NAN, 0., 0., 0., &mut lease, &mut id),
                 StatusCode::InvalidArgument
             );

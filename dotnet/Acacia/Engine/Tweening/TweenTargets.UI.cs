@@ -19,6 +19,12 @@ public static partial class TweenTargets
     public static TweenTarget<Color> UiColor(EntityRef canvas, UiElementId element, UiPropertyId property) =>
         UiTarget<Color>(canvas, element, property);
 
+    public static TweenTarget<T> UiColor<T>(EntityRef canvas, UiElementId element, UiPropertyId property) where T : unmanaged
+    {
+        RequireRgba<T>();
+        return UiTarget<T>(canvas, element, property);
+    }
+
     private static TweenTarget<T> UiTarget<T>(EntityRef canvas, UiElementId element, UiPropertyId property) where T : unmanaged
     {
         RequireEntityIdentity(canvas);

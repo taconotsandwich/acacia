@@ -26,7 +26,7 @@ impl TweenTarget<f32> {
     }
 }
 
-impl TweenTarget<glam::Vec4> {
+impl<T: crate::TweenRgba> TweenTarget<T> {
     /// RGB properties require alpha one; RGBA properties animate all four channels.
     pub fn material_color(id: MaterialId, parameter: &str) -> Result<Self, TweenError> {
         Ok(Self::adapter(binding(id, parameter)?))

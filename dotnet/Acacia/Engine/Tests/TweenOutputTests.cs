@@ -12,6 +12,23 @@ public sealed class TweenOutputTests
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
 
     [Fact]
+    public void ColorCapturesTheSameBoundedValueThatWasDelivered()
+    {
+        WithWorld(() =>
+        {
+            Color delivered = Color.Clear;
+            var target = TweenTargets.Output(Color.Clear, color => delivered = color);
+            var first = TweenClip.To(target, Color.White, 1, Manual with { Ease = TweenEase.OutBack(2) }).Play();
+            TweenPlugin.Advance(.5);
+            Assert.Equal(Color.White, delivered);
+            first.Kill();
+            TweenClip.To(target, Color.Clear, 1, Manual).Play();
+            TweenPlugin.Advance(.5);
+            Assert.Equal(new Color(.5f, .5f, .5f, .5f), delivered);
+        });
+    }
+
+    [Fact]
     public void OutputSequencesCaptureNativeValuesAndDispatchBeforeCompletion()
     {
         WithWorld(() =>

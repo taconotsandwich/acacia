@@ -2482,6 +2482,7 @@ public enum TweenValueKind : byte
     Vector3 = 2,
     Vector4 = 3,
     Quaternion = 4,
+    Color = 5,
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING

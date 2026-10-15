@@ -11,6 +11,20 @@ public sealed class TweenMaterialTargetTests
 {
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
 
+    [Fact]
+    public void VectorColorTargetsExposeHdrWithoutChangingBoundedColor()
+    {
+        WithMaterials((builtin, _) =>
+        {
+            Assert.Equal(TweenError.TypeMismatch, Assert.Throws<TweenException>(() =>
+                TweenTargets.MaterialColor<float>(builtin, "emissive_color")).Error);
+            TweenClip.To(TweenTargets.MaterialColor<Vector4>(builtin, "emissive_color"), new Vector4(4, 6, 8, 1), 1, Manual).Play();
+            TweenPlugin.Advance(1);
+            Assert.Equal(new Vector3(4, 6, 8), builtin.EmissiveColor);
+            Assert.Throws<TweenException>(() => TweenClip.To(TweenTargets.MaterialColor(builtin, "emissive_color"), Color.White, 1, Manual).Play());
+        });
+    }
+
     [Theory]
     [InlineData(false, false)] [InlineData(false, true)]
     [InlineData(true, false)] [InlineData(true, true)]

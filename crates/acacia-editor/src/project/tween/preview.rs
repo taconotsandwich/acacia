@@ -38,6 +38,7 @@ fn targets(
             2 => TweenValueKind::Vector3,
             3 => TweenValueKind::Vector4,
             4 => TweenValueKind::Quaternion,
+            5 => TweenValueKind::Color,
             _ => unreachable!("validated kind"),
         };
         let name = source["name"].as_str().expect("serializable target");

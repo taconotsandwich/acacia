@@ -2231,6 +2231,7 @@ impl FfiTweenValueKind {
     pub const VECTOR3: Self = Self(2);
     pub const VECTOR4: Self = Self(3);
     pub const QUATERNION: Self = Self(4);
+    pub const COLOR: Self = Self(5);
 }
 
 #[repr(C)]
