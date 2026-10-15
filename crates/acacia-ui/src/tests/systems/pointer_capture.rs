@@ -295,3 +295,31 @@ fn a_release_without_travel_leaves_a_held_slider_where_it_is() {
         "a pointer that let go moves nothing, got {value}"
     );
 }
+
+#[test]
+fn a_held_slider_follows_a_whole_burst_of_moves_that_ends_in_its_release() {
+    // A drag made while one frame is drawn reaches the next frame whole: every
+    // move, one report at a time, then the release, with the press in the
+    // frame before them or among them.
+    for press_alone in [true, false] {
+        let (mut world, entity) = input_canvas(HALF_SLIDER, 200, 200);
+        let slider = node_index(&world, entity, "#s");
+        if press_alone {
+            pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
+        }
+        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        for x in [50.0, 58.0, 66.0, 74.0, 82.0, 90.0, 96.0] {
+            frames.drive_pointer(PRIMARY_WINDOW_ID, [x, 5.0], &["LeftButton"]);
+        }
+        frames.drive_pointer(PRIMARY_WINDOW_ID, [96.0, 5.0], &[]);
+        interaction_frame(&mut world);
+
+        let value = slider_value(&world, entity, slider);
+        assert!(
+            (value - 0.96).abs() < 1e-3,
+            "pressed in a frame of its own: {press_alone}; the knob should end where \
+             the burst let go, got {value}"
+        );
+    }
+}
