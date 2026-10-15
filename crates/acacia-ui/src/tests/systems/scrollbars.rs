@@ -156,11 +156,26 @@ fn dragging_a_thumb_puts_the_box_where_the_thumb_now_points() {
     );
 
     // The hold ends with the button, so the pointer moving on moves nothing.
+    pointer_at(&mut world, [94.0, 17.0], &[]);
     pointer_at(&mut world, [94.0, 40.0], &[]);
     assert_eq!(
         offset_of(&world, entity, "#viewport"),
         [0.0, 10.0],
         "a pointer that let go is holding nothing"
+    );
+}
+
+#[test]
+fn a_thumb_let_go_mid_travel_puts_the_box_where_the_release_happened() {
+    let (mut world, entity) = bar_canvas("", HALF_ON_SCREEN);
+
+    pointer_at(&mut world, [94.0, 12.0], &["LeftButton"]);
+    // The travel and the release arrive in one frame.
+    pointer_at(&mut world, [94.0, 17.0], &[]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 10.0],
+        "the thumb follows the pointer to where it let go"
     );
 }
 

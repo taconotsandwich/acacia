@@ -42,6 +42,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         Some("0.75")
     );
     pointer_frame(&mut world, [75.0, 5.0], &["LeftButton", "RightButton"]);
+    pointer_frame(&mut world, [75.0, 5.0], &["RightButton"]);
     pointer_frame(&mut world, [95.0, 5.0], &["RightButton"]);
     assert_eq!(
         canvas(&world, entity).value_at(slider, "value"),

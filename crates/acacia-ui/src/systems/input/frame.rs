@@ -239,6 +239,21 @@ pub(super) fn read_pointer_frames(
             frame.position[0] - previous[0],
             frame.position[1] - previous[1],
         ];
+        if !edge.pressed && frame.delta != [0.0; 2] {
+            // Travel that arrives with a release was made with the button
+            // still down. It is routed first as a move of the held pointer, so
+            // whatever holds the pointer follows it to where it let go before
+            // the release ends the hold.
+            current[index] = PointerFrame {
+                position: frame.position,
+                delta: frame.delta,
+                away: frame.away,
+                ..current[index]
+            };
+            routed.push(PointerFrames::new(current.clone()));
+            current[index].delta = [0.0; 2];
+            frame.delta = [0.0; 2];
+        }
         if button != UiPointerButton::None {
             if edge.pressed {
                 frame.down = Some(button);
