@@ -239,3 +239,75 @@ fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Tab walks a vector property's channels and passes over the checkbox and
+/// dropdown on either side, as Slint's graph node controls take no focus. A
+/// node lists its properties by name, so `mode` and `visible` flank `position`.
+#[test]
+fn graph_tab_passes_over_checkboxes_and_dropdowns() {
+    let authored = std::str::from_utf8(RICH).unwrap().replace(
+        "[nodes.properties.factor]",
+        "[nodes.properties.visible]\nkind = \"bool\"\nvalue = true\n\n\
+         [nodes.properties.position]\nkind = \"vec3\"\nvalue = [1.0, 2.0, 3.0]\n\n\
+         [nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.a\"\n\n\
+         [nodes.properties.factor]",
+    );
+    let (_temp, mut app, thread, entity, _source) = project_fixture_source(authored.as_bytes());
+    let control = |app: &App, property: &str, local: &str| {
+        item(
+            app,
+            entity,
+            "graph-items",
+            &format!("property:{SOURCE}:{property}"),
+            local,
+        )
+    };
+    let skipped = [
+        control(&app, "visible", "graph-property-toggle"),
+        control(&app, "mode", "graph-property-enum"),
+    ];
+    let channels: Vec<_> = (0..3)
+        .map(|axis| control(&app, "position", &format!("graph-property-{axis}")))
+        .collect();
+    let focused = |app: &App| {
+        app.world
+            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .documents()
+            .iter()
+            .find(|document| document.canvas == entity)
+            .unwrap()
+            .focused
+            .get()
+    };
+    let first = point(
+        &app,
+        entity,
+        &format!("property:{SOURCE}:position"),
+        "graph-property-0",
+    );
+    let tab = |app: &mut App| viewport::keys(app, &[("Tab", true), ("Tab", false)]);
+    let shift_tab = |app: &mut App| {
+        viewport::keys(app, &[("LeftShift", true), ("Tab", true)]);
+        viewport::keys(app, &[("Tab", false), ("LeftShift", false)]);
+    };
+    let left_the_property = |landed: Option<acacia_ui_api::UiElementId>| {
+        landed.is_some_and(|element| !channels.contains(&element) && !skipped.contains(&element))
+    };
+    click_at(&mut app, first);
+    assert_eq!(focused(&app), Some(channels[0]));
+    for &channel in &channels[1..] {
+        tab(&mut app);
+        assert_eq!(focused(&app), Some(channel));
+    }
+    tab(&mut app);
+    let forward = focused(&app);
+    click_at(&mut app, first);
+    shift_tab(&mut app);
+    let backward = focused(&app);
+    assert!(
+        left_the_property(forward) && left_the_property(backward),
+        "Tab landed on {forward:?} and Shift+Tab on {backward:?}, skipped {skipped:?}"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

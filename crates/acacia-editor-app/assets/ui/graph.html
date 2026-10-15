@@ -112,8 +112,8 @@
         <div id="graph-property-swatch" class="graph-swatch" data-bind-visible="$item.color"></div>
         <input id="graph-property-value" data-bind-visible="$item.scalar" data-bind-value="$item.value">
         <div class="graph-slider" data-bind-visible="$item.slider"><ui-use component="flat-slider" id="graph-property-slider" binding="$item.slider-value" sliding="$item.slider-sliding" editing="$item.slider-editing" draft="$item.slider-draft" label="Graph property value"></ui-use></div>
-        <toggle id="graph-property-toggle" data-bind-visible="$item.toggle" data-bind-checked="$item.checked"></toggle>
-        <button id="graph-property-enum" class="graph-enum" data-action="graph-property-enum" data-bind-visible="$item.enum"><label data-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
+        <toggle id="graph-property-toggle" focusable="false" data-bind-visible="$item.toggle" data-bind-checked="$item.checked"></toggle>
+        <button id="graph-property-enum" class="graph-enum" data-action="graph-property-enum" data-bind-visible="$item.enum" focusable="false"><label data-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
         <input id="graph-property-0" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.x">
         <input id="graph-property-1" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.y">
         <input id="graph-property-2" class="graph-channel" data-bind-visible="$item.z-visible" data-bind-value="$item.z">

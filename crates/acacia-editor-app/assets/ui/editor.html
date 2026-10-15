@@ -127,9 +127,9 @@
         <input id="field-value" class="field-value" data-bind-class="$item.value-tone" data-bind-visible="$item.scalar" data-bind-readonly="$item.readonly" data-bind-digits-only="$item.digits-only" data-bind-value="$item.value">
         <label id="field-fixed" class="field-value field-fixed" data-bind-visible="$item.fixed" data-bind-text="$item.value"></label>
         <ui-use component="bound-tooltip" text="$item.value-tooltip" anchor="field-fixed" align="start"></ui-use>
-        <toggle id="field-toggle" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked"></toggle>
+        <toggle id="field-toggle" focusable="false" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked"></toggle>
         <ui-use component="bound-tooltip" text="$item.tooltip" anchor="field-toggle" align="start"></ui-use>
-        <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-class="$item.picker-kind" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-drop="asset">
+        <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-class="$item.picker-kind" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-drop="asset" focusable="false">
           <div class="asset-icon field-picker-icon" data-bind-class="$item.picker-icon" data-bind-visible="$item.picker-icon-visible"></div>
           <label class="field-picker-value" data-bind-text="$item.value"></label>
           <div id="field-open-asset" class="field-open-asset" data-action="inspector-open-reference" data-bind-visible="$item.has-open"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Show in Assets"></ui-use></div>

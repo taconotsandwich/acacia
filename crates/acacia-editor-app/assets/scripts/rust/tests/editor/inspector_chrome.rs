@@ -319,6 +319,86 @@ fn tab_from_the_name_field_walks_into_the_position_channels() {
     thread.stop().unwrap();
 }
 
+/// Tab passes over a checkbox and a dropdown to the next text field, and
+/// Shift+Tab comes back, as Slint's MonoCheck and ComboField take no focus.
+#[test]
+fn tab_passes_over_inspector_checkboxes_and_dropdowns() {
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
+    };
+    let thread = SessionThread::spawn(|| {
+        let (_, mut session) = empty_editor().unwrap();
+        let mut descriptor = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.Mixed").unwrap(),
+            "Mixed",
+            "Mixed",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        for (key, ty) in [
+            ("before", FieldType::I64),
+            ("flag", FieldType::Bool),
+            (
+                "mode",
+                FieldType::Enum {
+                    variants: vec!["One".into(), "Two".into()],
+                },
+            ),
+            ("after", FieldType::I64),
+        ] {
+            descriptor
+                .fields
+                .push(acacia_api_desc::field_descriptor!(key, key, ty));
+        }
+        let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        session.set_component_manifest(manifest);
+        assert!(session.new_world(None).is_success());
+        assert!(session.create_node().is_success());
+        let node = session.snapshot().selected_node_id;
+        assert!(session
+            .attach_component_to_node(&node, "Mixed")
+            .is_success());
+        session
+    })
+    .unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    let rows = fields::panel(&thread).rows;
+    let index = rows
+        .iter()
+        .position(|row| row.field_key == "before")
+        .unwrap();
+    fields::scroll(&mut app, entity, index as f32 * 26.0);
+    let control = |app: &App, key: &str, local: &str| {
+        let row = rows.iter().find(|row| row.field_key == key).unwrap();
+        fields::element(app, entity, row, local)
+    };
+    let before = control(&app, "before", "field-value");
+    let after = control(&app, "after", "field-value");
+    let skipped = [
+        control(&app, "flag", "field-toggle"),
+        control(&app, "mode", "field-picker"),
+    ];
+    let point = hierarchy::center(&app, entity, before);
+    click_at(&mut app, point);
+    assert_eq!(focused(&app), Some(before));
+    tab(&mut app);
+    let forward = focused(&app);
+    let point = hierarchy::center(&app, entity, after);
+    click_at(&mut app, point);
+    viewport::keys(&mut app, &[("LeftShift", true), ("Tab", true)]);
+    viewport::keys(&mut app, &[("Tab", false), ("LeftShift", false)]);
+    let backward = focused(&app);
+    assert_eq!(
+        (forward, backward),
+        (Some(after), Some(before)),
+        "skipped {skipped:?}"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// Escape in an untouched inspector field leaves it and keeps the node
 /// selected, as Slint's field clears its focus on Escape; with nothing
 /// focused, Tab starts again at the hierarchy filter.
