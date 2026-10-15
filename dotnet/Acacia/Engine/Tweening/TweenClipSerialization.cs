@@ -38,7 +38,7 @@ internal static class TweenClipSerialization
                 from: node.TryGetProperty("from", out var from) ? ReadValue(from) : null,
                 to: node.TryGetProperty("to", out var to) ? ReadValue(to) : default,
                 callbackName: node.TryGetProperty("callback_name", out var callback) ? callback.GetString() : null,
-                children: placements,
+                children: new TweenPlacements(placements),
                 joinAt: node.TryGetProperty("join_at", out var join) ? join.GetDouble() : 0,
                 effect: node.TryGetProperty("effect", out var effect) ? ReadEffect(effect) : null);
         }

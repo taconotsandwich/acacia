@@ -1,5 +1,8 @@
 use std::sync::Arc;
 
+mod placements;
+use placements::Placements;
+
 use acacia_ecs::world::World;
 
 use crate::{
@@ -49,7 +52,7 @@ pub(crate) enum ClipContent {
     Delay(f64),
     Callback(ClipCallback),
     Sequence {
-        children: Arc<[Placement]>,
+        children: Placements,
         duration: f64,
         join_at: f64,
     },
@@ -169,7 +172,7 @@ impl TweenClip {
     pub fn sequence() -> Self {
         Self::new(
             ClipContent::Sequence {
-                children: Arc::from([]),
+                children: Placements::default(),
                 duration: 0.0,
                 join_at: 0.0,
             },
@@ -233,10 +236,11 @@ impl TweenClip {
         }
         Self::new(
             ClipContent::Sequence {
-                children: Arc::from([Placement {
+                children: vec![Placement {
                     at: 0.0,
                     clip: self.clone(),
-                }]),
+                }]
+                .into(),
                 duration: self.duration(),
                 join_at: 0.0,
             },
@@ -260,10 +264,8 @@ impl TweenClip {
             return Err(TweenError::InvalidTime);
         }
         self.node.settings.validate(duration.max(end))?;
-        let mut children = children.to_vec();
-        children.push(Placement { at, clip: child });
         let content = ClipContent::Sequence {
-            children: children.into(),
+            children: children.append(Placement { at, clip: child }),
             duration: duration.max(end),
             join_at: if append { at } else { *join_at },
         };

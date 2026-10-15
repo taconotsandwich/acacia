@@ -30,7 +30,8 @@ public sealed class TweenClip
     internal TweenEffect? Effect { get; }
     internal Action? CallbackAction { get; }
     internal string? CallbackName { get; }
-    internal Placement[] Children { get; }
+    private readonly TweenPlacements _children;
+    internal Placement[] Children => _children.Items;
     internal double ContentDuration { get; }
     internal double JoinAt { get; }
 
@@ -40,7 +41,7 @@ public sealed class TweenClip
     internal TweenClip(ContentKind kind, double duration, TweenSettings settings,
         TweenTargetBinding? target = null, TweenValueKind valueKind = default,
         Vector4? from = null, Vector4 to = default, Action? callback = null,
-        string? callbackName = null, Placement[]? children = null, double joinAt = 0,
+        string? callbackName = null, TweenPlacements? children = null, double joinAt = 0,
         TweenEffect? effect = null)
     {
         Kind = kind;
@@ -52,7 +53,7 @@ public sealed class TweenClip
         ToValue = to;
         CallbackAction = callback;
         CallbackName = callbackName;
-        Children = children ?? [];
+        _children = children ?? TweenPlacements.Empty;
         JoinAt = joinAt;
         Effect = effect;
     }
@@ -120,7 +121,7 @@ public sealed class TweenClip
         ArgumentNullException.ThrowIfNull(settings);
         settings.Validate(ContentDuration);
         return new(Kind, ContentDuration, settings, Target, ValueKind, From, ToValue,
-            CallbackAction, CallbackName, Children, JoinAt, Effect);
+            CallbackAction, CallbackName, _children, JoinAt, Effect);
     }
 
     public TweenClip Append(TweenClip child)
@@ -138,7 +139,7 @@ public sealed class TweenClip
     public TweenClip Insert(double atSeconds, TweenClip child) => AsSequence().Place(atSeconds, child, false);
 
     private TweenClip AsSequence() => Kind == ContentKind.Sequence ? this
-        : new(ContentKind.Sequence, Duration, TweenSettings.Default, children: [new(0, this)]);
+        : new(ContentKind.Sequence, Duration, TweenSettings.Default, children: new([new(0, this)]));
 
     private TweenClip Place(double at, TweenClip child, bool append)
     {
@@ -148,10 +149,7 @@ public sealed class TweenClip
         if (double.IsFinite(child.Duration) && !double.IsFinite(end))
             throw TweenErrors.Create(TweenError.InvalidTime, nameof(at), "The placement duration overflows.");
         Settings.Validate(Math.Max(ContentDuration, end));
-        var children = new Placement[Children.Length + 1];
-        Children.CopyTo(children, 0);
-        children[^1] = new(at, child);
         return new(ContentKind.Sequence, Math.Max(ContentDuration, end), Settings,
-            children: children, joinAt: append ? at : JoinAt);
+            children: _children.Append(new(at, child)), joinAt: append ? at : JoinAt);
     }
 }

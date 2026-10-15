@@ -40,7 +40,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_tween_advance(0.5, (byte)TweenClock.Unscaled, (byte)TweenUpdatePhase.EarlyUpdate));
             Assert.Equal(0, root.GetSnapshot()!.Value.Elapsed);
             Assert.True(old.IsActive);
-            TweenPlugin.Advance(0.5);
+            TweenPlugin.Advance(0.5, phase: TweenUpdatePhase.LateUpdate);
             Assert.Equal(TweenOutcome.Replaced, old.GetSnapshot()!.Value.Result!.Value.Outcome);
             Assert.Equal(5, X(a)); Assert.Equal(10, X(b));
             Move(a, 30).With(Manual).Play();

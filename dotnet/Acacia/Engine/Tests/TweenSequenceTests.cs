@@ -6,6 +6,47 @@ namespace Acacia.Engine.Tests;
 public sealed partial class TweenNativeTimelineTests
 {
     [Fact]
+    public void CompositionPrefixesAndBuilderSnapshotsRemainImmutable()
+    {
+        WithWorld(() =>
+        {
+            var clip = TweenClip.Sequence();
+            using var builder = TweenSequence.Create();
+            var prefixes = new List<(TweenClip Clip, byte[] Bytes)>();
+            var calls = new List<int>();
+            var bindings = new TweenBindings();
+            for (int i = 0; i < 129; i++)
+            {
+                int index = i;
+                string name = $"marker{i}";
+                var child = TweenClip.Callback(name);
+                clip = clip.Insert(i % 2, child);
+                builder.Insert(i % 2, child);
+                bindings.BindCallback(name, () => calls.Add(index));
+                if (i is 30 or 31 or 32 or 63 or 64)
+                {
+                    prefixes.Add((clip, clip.Serialize()));
+                    var snapshot = builder.ToClip();
+                    prefixes.Add((snapshot, snapshot.Serialize()));
+                }
+            }
+            foreach (var (prefix, bytes) in prefixes) Assert.Equal(bytes, prefix.Serialize());
+            byte[] encoded = clip.Serialize();
+            Assert.Equal(encoded, builder.ToClip().Serialize());
+            var decoded = TweenClip.Deserialize(encoded);
+            Assert.Equal(encoded, decoded.Serialize());
+            foreach (var candidate in new[] { clip, decoded, builder.ToClip() })
+            {
+                calls.Clear();
+                candidate.Play(bindings).Complete();
+                Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
+                Assert.Equal(Enumerable.Range(0, 129).Where(i => i % 2 == 0)
+                    .Concat(Enumerable.Range(0, 129).Where(i => i % 2 != 0)), calls);
+            }
+        });
+    }
+
+    [Fact]
     public void SequenceFacadeSchedulesRealChildrenAndIntervals()
     {
         WithWorld(() =>
