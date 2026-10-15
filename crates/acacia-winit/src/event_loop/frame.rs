@@ -352,9 +352,12 @@ impl AcaciaApp {
                 }
             };
             self.surface_work.entry(id).or_default().waiting = false;
-            let size = self.frame_target_size(id);
-            let width = size.width.max(1);
-            let height = size.height.max(1);
+            // The image keeps the surface's configured extent until the resize
+            // event reconfigures it, so the target takes the image's size, not
+            // the window's, or the frame's attachments disagree with it.
+            let extent = frame.texture.size();
+            let width = extent.width.max(1);
+            let height = extent.height.max(1);
             let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() else {
                 if let Err(err) = Surface::present(frame) {
                     eprintln!("failed to present surface frame for window {}: {err}", id.0);
