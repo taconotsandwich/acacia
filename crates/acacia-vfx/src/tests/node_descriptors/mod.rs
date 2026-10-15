@@ -83,3 +83,34 @@ fn registration_is_idempotent() {
         assert!(registry.get_by_name(name).is_some(), "{name}");
     }
 }
+
+#[test]
+fn each_dimension_groups_its_cpu_and_gpu_systems_under_its_parent_key() {
+    let mut registry = NodeComponentRegistry::new();
+    register_emitter_descriptors(&mut registry);
+    // Twice, so a re-registration is seen not to repeat a member.
+    register_emitter_descriptors(&mut registry);
+
+    #[cfg(feature = "particles3d")]
+    assert_eq!(
+        registry.group_members(&DescriptorKey::new("acacia.particles3d.ParticleSystem3D").unwrap()),
+        ["CpuParticleSystem3D", "GpuParticleSystem3D"]
+    );
+    #[cfg(feature = "particles2d")]
+    assert_eq!(
+        registry.group_members(&DescriptorKey::new("acacia.particles2d.ParticleSystem2D").unwrap()),
+        ["CpuParticleSystem2D", "GpuParticleSystem2D"]
+    );
+    for &(name, key) in EMITTERS {
+        let descriptor = registry.get_by_name(name).unwrap();
+        assert!(descriptor.component_descriptor.validate().is_ok(), "{name}");
+        let group = key.replace("Cpu", "").replace("Gpu", "");
+        let groups: Vec<&str> = descriptor
+            .component_descriptor
+            .groups
+            .iter()
+            .map(|group| group.key.as_str())
+            .collect();
+        assert_eq!(groups, [group.as_str()], "{name}");
+    }
+}

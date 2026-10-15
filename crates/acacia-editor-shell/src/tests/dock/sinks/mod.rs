@@ -94,5 +94,6 @@ mod hint_dispatch;
 mod inspector_rows;
 mod models_and_status;
 mod profiler;
+mod reference_groups;
 mod reference_options;
 mod ui_documents;

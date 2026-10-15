@@ -16,9 +16,9 @@ namespace Acacia.Engine.Particles3D;
 /// access to the live particles.
 /// </para>
 /// <para>
-/// A node plays at most one 3D particle system. A lookup typed
-/// <see cref="ParticleSystem3D"/> finds either kind; <see cref="Of"/> returns
-/// the one on a node.
+/// A node plays at most one 3D particle system. A lookup or a component
+/// reference field typed <see cref="ParticleSystem3D"/> accepts either kind;
+/// <see cref="Of"/> returns the one on a node.
 /// </para>
 /// <para>
 /// Particles draw for the cameras that see the node's

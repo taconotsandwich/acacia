@@ -142,6 +142,9 @@ pub struct NodeComponentRegistry {
     by_type_id: HashMap<ComponentTypeId, &'static str>,
     by_descriptor_id: HashMap<DescriptorId, &'static str>,
     by_descriptor_key: HashMap<DescriptorKey, &'static str>,
+    /// Each group's members by name, sorted; see [`ComponentDescriptor::groups`].
+    group_members: HashMap<DescriptorKey, Vec<&'static str>>,
+    groups_by_id: HashMap<DescriptorId, DescriptorKey>,
 }
 
 pub struct NodeFieldDescriptor<'a> {
@@ -157,6 +160,8 @@ impl NodeComponentRegistry {
             by_type_id: HashMap::new(),
             by_descriptor_id: HashMap::new(),
             by_descriptor_key: HashMap::new(),
+            group_members: HashMap::new(),
+            groups_by_id: HashMap::new(),
         }
     }
 
@@ -243,6 +248,18 @@ impl NodeComponentRegistry {
     }
 
     pub fn register_custom(&mut self, descriptor: NodeComponentDescriptor) {
+        if self.by_name.contains_key(descriptor.name) {
+            for members in self.group_members.values_mut() {
+                members.retain(|member| *member != descriptor.name);
+            }
+        }
+        for group in &descriptor.component_descriptor.groups {
+            let members = self.group_members.entry(group.key.clone()).or_default();
+            if let Err(index) = members.binary_search(&descriptor.name) {
+                members.insert(index, descriptor.name);
+            }
+            self.groups_by_id.insert(group.id, group.key.clone());
+        }
         self.by_descriptor_id
             .insert(descriptor.descriptor.id, descriptor.name);
         self.by_descriptor_key
@@ -298,6 +315,64 @@ impl NodeComponentRegistry {
         _descriptor_key: Option<&DescriptorKey>,
     ) -> Option<&NodeComponentDescriptor> {
         descriptor_id.and_then(|id| self.get_by_descriptor_id(id))
+    }
+
+    /// The components that stand in for the group `group`, by name and sorted;
+    /// empty when no registered component is a member of `group`.
+    pub fn group_members(&self, group: &DescriptorKey) -> &[&'static str] {
+        self.group_members
+            .get(group)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    /// The group whose key derives `id`, when `id` names a group rather than a
+    /// component.
+    pub fn group_by_descriptor_id(&self, id: DescriptorId) -> Option<&DescriptorKey> {
+        self.groups_by_id.get(&id)
+    }
+
+    /// Whether `entity` has the component `key` names or, when `key` names a
+    /// group, any member of it. A group never needs a component of its own:
+    /// any member satisfies it.
+    pub fn has_component_or_member(
+        &self,
+        world: &World,
+        entity: Entity,
+        key: &DescriptorKey,
+    ) -> bool {
+        let has = |descriptor: &NodeComponentDescriptor| {
+            world.has_component_by_id(entity, descriptor.type_id)
+        };
+        match self.get_by_descriptor_key(key) {
+            Some(descriptor) => has(descriptor),
+            None => self
+                .group_members(key)
+                .iter()
+                .filter_map(|member| self.get_by_name(member))
+                .any(has),
+        }
+    }
+
+    /// The group a node file names by its short name (the last segment of its
+    /// key, such as `ParticleSystem3D`).
+    pub(crate) fn group_named(&self, name: &str) -> Option<&DescriptorKey> {
+        self.group_members
+            .keys()
+            .find(|group| group.as_str().rsplit('.').next() == Some(name))
+    }
+
+    /// The error for a node file that names the group `group` as if it were a
+    /// component, or `None` when `group` is not a group.
+    pub(crate) fn group_error(&self, group: &DescriptorKey) -> Option<NodeError> {
+        let members = self.group_members(group);
+        if members.is_empty() {
+            return None;
+        }
+        Some(NodeError::ComponentGroup {
+            group: group.as_str().to_string(),
+            members: members.join(" or "),
+        })
     }
 
     pub fn requires(&self, name: &str) -> &[&'static str] {

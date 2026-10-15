@@ -418,6 +418,30 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
     }
 }
 
+#[test]
+fn particle_systems_carry_their_parent_group_into_the_manifest() {
+    let manifest = build_builtin_manifest();
+
+    for (name, group) in [
+        ("CpuParticleSystem3D", "acacia.particles3d.ParticleSystem3D"),
+        ("GpuParticleSystem3D", "acacia.particles3d.ParticleSystem3D"),
+        ("CpuParticleSystem2D", "acacia.particles2d.ParticleSystem2D"),
+        ("GpuParticleSystem2D", "acacia.particles2d.ParticleSystem2D"),
+    ] {
+        let groups: Vec<&str> = component(&manifest, name)
+            .groups
+            .iter()
+            .map(|group| group.key.as_str())
+            .collect();
+        assert_eq!(groups, [group], "{name}");
+    }
+    // A group is not a component of its own.
+    assert!(!manifest
+        .components
+        .iter()
+        .any(|descriptor| descriptor.key.as_str() == "acacia.particles3d.ParticleSystem3D"));
+}
+
 /// Drift guard: walk every builtin descriptor and prove its package
 /// attribution is deliberate. A component may resolve to the always-enabled
 /// core package only if it is on the explicit core allowlist (`RenderLayers` /

@@ -18,6 +18,9 @@ pub enum NodeError {
     #[error("unknown component: {0}")]
     UnknownComponent(String),
 
+    #[error("'{group}' is a group of components, not a component; add one of {members}")]
+    ComponentGroup { group: String, members: String },
+
     #[error("component deserialization error: {component}: {message}")]
     ComponentDeserialize { component: String, message: String },
 

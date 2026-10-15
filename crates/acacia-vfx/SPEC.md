@@ -43,9 +43,15 @@ The component type is the backend: a system never changes backend on its own,
 and swapping one component for the other starts over with no live particles. A
 node plays at most one particle system per dimension; `acacia-build` fails a
 build whose node carries a CPU and a GPU system of the same dimension. A node
-may carry a 2D and a 3D system; they are independent. In C#,
-`ParticleSystem3D` and `ParticleSystem2D` are the abstract parents of the two
-systems of their dimension, and a lookup typed by a parent finds either.
+may carry a 2D and a 3D system; they are independent.
+
+`ParticleSystem3D` and `ParticleSystem2D` name the two systems of their
+dimension together. In C# they are the abstract parents of the CPU and GPU
+types. Their keys (`acacia.particles3d.ParticleSystem3D`,
+`acacia.particles2d.ParticleSystem2D`) are component groups: a lookup or a
+component reference typed by a parent accepts a node carrying either system,
+and a node file that names a parent as a component fails to load with the
+two systems to choose from.
 
 A system's authored fields are per instance, the same on all four:
 
