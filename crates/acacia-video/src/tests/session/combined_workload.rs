@@ -1,0 +1,211 @@
+use super::*;
+use acacia_app::App;
+use acacia_audio::{
+    AudioClip, AudioClock, AudioPlugin, AudioState, Fade, PlayOptions, TimeStretchOptions, Waveform,
+};
+use acacia_loader::AssetLoaderPlugin;
+use std::time::{Duration, Instant};
+
+const FRAMES: usize = 512;
+const RATE: u32 = 48_000;
+const BLOCK: Duration = Duration::from_nanos(FRAMES as u64 * 1_000_000_000 / RATE as u64);
+const STEREO: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
+const MONO: &[u8] = include_bytes!("../../decode/fixtures/mono_audio.webm");
+
+#[test]
+fn video_transport_and_replacement_share_the_mixer_with_time_stretch() {
+    run(&[STEREO.to_vec(), MONO.to_vec()], 4, false);
+}
+
+#[test]
+#[ignore = "30-second release workload; requires ACACIA_VIDEO_SOAK_MEDIA with a 1080p AV1/Opus clip"]
+fn full_hd_video_and_time_stretch_release_soak() {
+    if cfg!(debug_assertions) {
+        panic!("run this workload with --release");
+    }
+    let path = std::env::var_os("ACACIA_VIDEO_SOAK_MEDIA").expect("full-HD fixture path");
+    let media = std::fs::read(path).unwrap();
+    let clip = VideoClip::from_bytes(&media).unwrap();
+    assert_eq!((clip.width, clip.height), (1920, 1080));
+    assert!(clip.audio().is_some());
+    run(&[media], 30, true);
+}
+
+fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
+    let budget = Arc::new(crate::decode::budget::DecodeBudget::for_host());
+    let surfaces = 4.min(budget.max_decoders() as usize);
+    let clips: Vec<_> = media
+        .iter()
+        .map(|bytes| VideoClip::from_bytes(bytes).unwrap())
+        .collect();
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(AudioPlugin::without_output());
+    let tone = AudioClip::generated(Waveform::Sine, 220.0, 2.0, RATE);
+    let voices: Vec<_> = (0..4)
+        .map(|index| {
+            app.world
+                .resource_mut::<AudioState>()
+                .play(
+                    &tone,
+                    &PlayOptions {
+                        looping: true,
+                        volume: 0.02,
+                        time_stretch: TimeStretchOptions {
+                            tempo: 0.75 + index as f32 * 0.125,
+                            transpose_semitones: index as f32 + 1.0,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        })
+        .collect();
+    let mut output = vec![0.0; FRAMES * 2];
+    let mut max_render = Duration::ZERO;
+    let mut over_budget = 0u64;
+    let mut underruns = 0u64;
+    let mut pictures = 0u64;
+    let started = Instant::now();
+    for cycle in 0..cycles {
+        let mut sessions: Vec<_> = (0..surfaces)
+            .map(|index| {
+                let handle = Handle::new(AssetId::new());
+                assert!(handle.set_loading());
+                assert!(handle.set_loaded(clips[(cycle + index) % clips.len()].clone()));
+                let mut session = PlaybackSession::new(
+                    handle,
+                    format!("cycle-{cycle}-{index}"),
+                    Arc::clone(&budget),
+                );
+                session.set_looping(true);
+                session.play();
+                session
+            })
+            .collect();
+        let mut advanced = vec![false; surfaces];
+        let mut seen = vec![false; surfaces];
+        let mut paused = Vec::new();
+        for block in 0..96 {
+            let due = Instant::now()
+                + if paced {
+                    BLOCK
+                } else {
+                    Duration::from_millis(2)
+                };
+            if block == 24 {
+                for session in &mut sessions {
+                    session.pause();
+                }
+            }
+            if block == 25 {
+                paused = sessions.iter().map(PlaybackSession::position).collect();
+            }
+            if block == 32 {
+                for (session, position) in sessions.iter_mut().zip(&paused) {
+                    assert_eq!(
+                        session.position(),
+                        *position,
+                        "paused soundtrack clock drifted"
+                    );
+                    session.play();
+                }
+            }
+            if block == 48 {
+                for session in &mut sessions {
+                    session.seek(session.duration() * 0.5);
+                }
+            }
+            if block == 72 {
+                for session in &mut sessions {
+                    session.set_speed(1.25);
+                }
+            }
+            let state = app.world.resource::<AudioState>();
+            let clock = app.world.resource::<AudioClock>();
+            for (index, session) in sessions.iter_mut().enumerate() {
+                session.tick(BLOCK.as_secs_f64(), Some(route(&state, &clock, index)));
+                assert_ne!(
+                    session.readiness(),
+                    Readiness::Failed,
+                    "{:?}",
+                    session.last_error()
+                );
+                advanced[index] |= session.position() > 0.01;
+                if let Some(frame) = session.presented() {
+                    assert!(frame.frame.pts.is_finite());
+                    seen[index] = true;
+                    pictures += 1;
+                }
+            }
+            let render_start = Instant::now();
+            state.render_into(&mut output).unwrap();
+            let elapsed = render_start.elapsed();
+            max_render = max_render.max(elapsed);
+            over_budget += u64::from(elapsed > BLOCK);
+            assert!(output.iter().all(|sample| sample.is_finite()));
+            std::thread::sleep(due.saturating_duration_since(Instant::now()));
+        }
+        assert!(
+            advanced.iter().all(|advanced| *advanced),
+            "soundtrack cursors did not advance in cycle {cycle}"
+        );
+        assert!(
+            seen.iter().all(|seen| *seen),
+            "missing picture in cycle {cycle}"
+        );
+        {
+            let state = app.world.resource::<AudioState>();
+            let clock = app.world.resource::<AudioClock>();
+            for (index, session) in sessions.iter_mut().enumerate() {
+                underruns += session.audio_underrun_frames();
+                session.stop();
+                session.tick(0.0, Some(route(&state, &clock, index)));
+            }
+            state.render_into(&mut output).unwrap();
+        }
+        drop(sessions);
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while budget.live_decoders() != 0 {
+            assert!(
+                Instant::now() < deadline,
+                "scene teardown retained decoder leases"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        crate::worker::reap();
+    }
+    {
+        let state = app.world.resource_mut::<AudioState>();
+        for voice in voices {
+            state.stop(voice, Fade::NONE).unwrap();
+        }
+        for _ in 0..3 {
+            state.render_into(&mut output).unwrap();
+        }
+        assert!(
+            output.iter().all(|sample| sample.abs() < 1e-6),
+            "scene teardown left audible voices"
+        );
+        let diagnostics = state.diagnostics();
+        assert_eq!(diagnostics.commands_dropped, 0);
+        assert_eq!(diagnostics.voices_rejected, 0);
+        assert_eq!(diagnostics.reclaim_overflow, 0);
+    }
+    app.shutdown().unwrap();
+    println!(
+        "combined workload: cycles={cycles}, surfaces={surfaces}, threads/decoder={}, stretched_voices=4, frames/block={FRAMES}, elapsed={:?}, pictures={pictures}, max_render={max_render:?}, budget={BLOCK:?}, overruns={over_budget}, video_underrun_frames={underruns}",
+        budget.threads_per_decoder().get(),
+        started.elapsed()
+    );
+}
+
+fn route<'a>(state: &'a AudioState, clock: &'a AudioClock, index: usize) -> AudioRoute<'a> {
+    AudioRoute {
+        state: Some(state),
+        clock: Some(clock),
+        voice: 0x8000_0000 | index as u32,
+        settings: Default::default(),
+    }
+}

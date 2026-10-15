@@ -3,6 +3,9 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 
+#[cfg(feature = "audio")]
+mod combined_workload;
+
 fn session() -> PlaybackSession {
     PlaybackSession::new(
         Handle::new(AssetId::new()),
