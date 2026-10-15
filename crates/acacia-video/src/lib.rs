@@ -29,7 +29,7 @@ pub(crate) mod audio_route;
 pub mod audio_settings;
 #[cfg(feature = "audio")]
 pub(crate) mod audio_stream;
-#[cfg(feature = "authoring")]
+#[cfg(any(feature = "authoring", feature = "ui"))]
 pub mod authoring;
 pub mod clip;
 pub mod contract;
@@ -50,7 +50,7 @@ pub mod stream;
 pub mod ui;
 pub(crate) mod worker;
 
-#[cfg(feature = "authoring")]
+#[cfg(any(feature = "authoring", feature = "ui"))]
 pub use authoring::{
     VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION, VIDEO_RUNTIME_EXTENSION,
     video_authoring_fragment,
