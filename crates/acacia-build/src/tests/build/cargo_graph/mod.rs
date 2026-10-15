@@ -280,14 +280,26 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         .get_mut("acacia-dylib")
         .unwrap()
         .insert("loader".into());
-    validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std, ProjectKind::Runtime).unwrap();
+    validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime,
+    )
+    .unwrap();
 
     graph
         .packages
         .get_mut("acacia-runtime")
         .unwrap()
         .insert("native-plugin-dylib".into());
-    assert!(validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std, ProjectKind::Runtime).is_err());
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime
+    )
+    .is_err());
     graph
         .packages
         .get_mut("acacia-runtime")
@@ -298,7 +310,13 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         .get_mut("acacia-script-cs")
         .unwrap()
         .remove("dotnet");
-    assert!(validate_release_graph(&graph, TargetPlatform::Linux, BuildHostKind::Std, ProjectKind::Runtime).is_err());
+    assert!(validate_release_graph(
+        &graph,
+        TargetPlatform::Linux,
+        BuildHostKind::Std,
+        ProjectKind::Runtime
+    )
+    .is_err());
 }
 
 #[test]

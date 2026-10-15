@@ -173,7 +173,6 @@ mod desktop {
         #[cfg(all(target_os = "linux", not(feature = "x11")))]
         None
     }
-
 }
 
 #[cfg(all(

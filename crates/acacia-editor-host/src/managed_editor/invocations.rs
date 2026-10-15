@@ -50,7 +50,8 @@ impl LoadedEditorDeclarations {
         producer: &str,
         other_producer: &str,
     ) -> Result<(), DeclarationError> {
-        self.document.append(other.document, producer, other_producer)?;
+        self.document
+            .append(other.document, producer, other_producer)?;
         self.invocations.coreclr |= other.invocations.coreclr;
         for (id, provider) in other.invocations.commands {
             insert(&mut self.invocations.commands, &id, provider);

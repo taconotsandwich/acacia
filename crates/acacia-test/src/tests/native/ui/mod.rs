@@ -22,8 +22,7 @@ fn window_locators_and_raw_input_preserve_window_and_item_identity() {
     let commands = context.drain_commands();
     for command in &commands {
         assert_eq!(
-            serde_json::from_value::<TestCommand>(serde_json::to_value(command).unwrap())
-                .unwrap(),
+            serde_json::from_value::<TestCommand>(serde_json::to_value(command).unwrap()).unwrap(),
             *command
         );
     }
