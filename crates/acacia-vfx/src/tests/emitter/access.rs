@@ -101,15 +101,43 @@ fn scaled_effect() -> ParticleEffect {
 }
 
 #[test]
-fn parameters_read_the_effect_once_it_has_stepped() {
+fn a_stopped_system_reads_its_effect_parameters() {
     let effect = scaled_effect();
-    let mut emitter = emitter();
+    let mut emitter =
+        CpuParticleSystem3D::from_authored(AssetRef::new(AssetId::new()), 0, 0, false);
     assert!(!emitter.has_parameter("scale"), "not loaded yet");
     assert_eq!(emitter.parameter("scale"), None);
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
+    assert!(emitter.is_stopped(), "never played");
     assert!(emitter.has_parameter("scale"));
     assert_eq!(emitter.parameter("scale"), Some(ParameterValue::Float(1.0)));
     assert_eq!(emitter.parameter("missing"), None);
+}
+
+#[test]
+fn a_paused_system_takes_on_a_swapped_effect() {
+    let mut tinted = rate_effect(4.0, 1.0);
+    tinted.lifecycle.simulation_space = SimulationSpace::Local;
+    tinted
+        .parameters
+        .push(ParameterDecl::new("tint", ParameterValue::Color(Vec4::ONE)));
+    let mut emitter = emitter();
+    step_at(&mut emitter, &scaled_effect(), 0.25, Vec3::ZERO);
+    assert_eq!(emitter.particle_count(), 1);
+    emitter.pause();
+
+    step_at(&mut emitter, &tinted, 0.25, Vec3::ZERO);
+    assert!(emitter.is_paused());
+    assert!(!emitter.has_parameter("scale"));
+    assert_eq!(
+        emitter.parameter("tint"),
+        Some(ParameterValue::Color(Vec4::ONE))
+    );
+    assert_eq!(
+        emitter.particle_count(),
+        0,
+        "the world-space particles do not carry over into local space"
+    );
 }
 
 #[test]

@@ -234,7 +234,9 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// position (and rotation, applied to spawned particles). Threads the shared
 /// [`VfxBudget`] through each emitter so spawns are globally clamped, and
 /// forwards captured [`ParticleDeathEvent`]s to the `EventWriter`. Emitters with
-/// an unloaded effect are skipped.
+/// an unloaded effect are skipped. An emitter that does not simulate this frame
+/// (inactive in the hierarchy, disabled, or on a node without a transform)
+/// still takes on its effect's parameters and simulation space.
 ///
 /// For a [`MeshSurface`](crate::shape::EmitterShape3D::MeshSurface) emitter it
 /// resolves the referenced mesh through the [`AssetServer`] and builds (once per
@@ -249,7 +251,11 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// and is never culled.
 #[cfg(feature = "particles3d")]
 pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
-    mut emitters: Query<'_, (Entity, &'static mut C, &'static GlobalTransform3D), Active>,
+    mut emitters: Query<
+        '_,
+        (Entity, &'static mut C, Option<&'static GlobalTransform3D>),
+        IncludeInactive,
+    >,
     cameras: Query<'_, (&'static Camera3D, &'static GlobalTransform3D), Active>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
@@ -278,12 +284,22 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
     let collision_provider: Option<&dyn CollisionProvider> = None;
     effect_cache.prune();
     let camera = CameraView3D::resolve(cameras.iter());
-    for (entity, emitter, transform) in emitters.iter_mut() {
+    for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
         let id = emitter.effect_ref().id();
         let Some(effect) = resolve_effect(&server, id) else {
             continue;
         };
         let compiled = effect_cache.get(id, &effect);
+        let transform = match transform {
+            Some(transform) if activity.is_active() => transform,
+            transform => {
+                // Not simulated this frame; its effect's settings still apply.
+                let transform =
+                    transform.map(|t| EmitterTransform::new(t.position, t.rotation));
+                emitter.sync_unsimulated(&compiled, transform);
+                continue;
+            }
+        };
         let target = ValidationTarget::new(C::BACKEND, ParticleDimension::D3);
         effect_cache.report_capabilities(id, &effect, target);
         // The mesh-surface sampling data, built once per mesh and `None` while
@@ -330,7 +346,11 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
 /// viewport rectangle.
 #[cfg(feature = "particles2d")]
 pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
-    mut emitters: Query<'_, (Entity, &'static mut C, &'static GlobalTransform2D), Active>,
+    mut emitters: Query<
+        '_,
+        (Entity, &'static mut C, Option<&'static GlobalTransform2D>),
+        IncludeInactive,
+    >,
     (cameras, screen, ppu): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
@@ -362,12 +382,22 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
         screen.as_deref(),
         ppu.as_deref(),
     );
-    for (entity, emitter, transform) in emitters.iter_mut() {
+    for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
         let id = emitter.effect_ref().id();
         let Some(effect) = resolve_effect(&server, id) else {
             continue;
         };
         let compiled = effect_cache.get(id, &effect);
+        let transform = match transform {
+            Some(transform) if activity.is_active() => transform,
+            transform => {
+                // Not simulated this frame; its effect's settings still apply.
+                let transform =
+                    transform.map(|t| EmitterTransform::new(t.position, t.rotation));
+                emitter.sync_unsimulated(&compiled, transform);
+                continue;
+            }
+        };
         let target = ValidationTarget::new(C::BACKEND, ParticleDimension::D2);
         effect_cache.report_capabilities(id, &effect, target);
         let radius = culling_radius(&*emitter, &compiled, transform.position);

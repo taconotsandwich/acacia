@@ -57,6 +57,22 @@ macro_rules! define_emitter_simulation {
                 self.step_backend(effect, dt, inputs);
             }
 
+            /// Take on `effect` in a frame that does not simulate this system
+            /// (inactive, disabled or without a transform): its parameters and
+            /// simulation space become current, and `transform`, when the node
+            /// has one, is tracked so that moving while not simulated is not
+            /// read as emitter velocity on the next step.
+            pub(crate) fn sync_unsimulated(
+                &mut self,
+                effect: &CompiledEffect,
+                transform: Option<EmitterTransform<$vec>>,
+            ) {
+                self.core.sync_effect(effect, &self.parameters);
+                if let Some(transform) = transform {
+                    self.core.transform = Some(transform);
+                }
+            }
+
             pub(crate) fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent> {
                 self.core.death_events.drain(..)
             }

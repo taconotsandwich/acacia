@@ -218,13 +218,8 @@ impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
         core.gpu.all_dead(effect)
     }
 
-    fn prepare(&mut self, core: &mut EmitterCore<V>, effect: &CompiledEffect, capacity: u32) {
+    fn prepare(&mut self, _core: &mut EmitterCore<V>, _effect: &CompiledEffect, capacity: u32) {
         self.plan.capacity = capacity;
-        if core.local != effect.lifecycle.local {
-            // Stored positions are in the other space now; start over.
-            core.local = effect.lifecycle.local;
-            core.clear_gpu_particles();
-        }
     }
 
     fn step(

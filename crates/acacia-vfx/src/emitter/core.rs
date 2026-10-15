@@ -249,10 +249,26 @@ impl<V: SimVec> EmitterCore<V> {
         self.finished = true;
     }
 
+    /// Take on what `effect` says about this instance before anything
+    /// simulates: its parameters (declared and resolved against the
+    /// overrides) and its simulation space. Runs for every system whose
+    /// effect has resolved, playing or not, so a stopped, paused or disabled
+    /// system reads its effect's parameters too. A space change drops the
+    /// particles, whose stored positions are in the other space now.
+    pub(crate) fn sync_effect(&mut self, effect: &CompiledEffect, overrides: &ParameterOverrides) {
+        self.resolve_parameters(effect, overrides);
+        if self.local != effect.lifecycle.local {
+            self.local = effect.lifecycle.local;
+            self.particles.clear();
+            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+            self.clear_gpu_particles();
+        }
+    }
+
     /// Resolve this step's parameter values from the effect's declarations
     /// and the instance's overrides, warning once about any override that
     /// does not apply.
-    pub(crate) fn resolve_parameters(
+    fn resolve_parameters(
         &mut self,
         effect: &CompiledEffect,
         overrides: &ParameterOverrides,

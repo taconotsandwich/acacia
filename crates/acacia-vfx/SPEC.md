@@ -202,9 +202,12 @@ the defaults.
 A system runs with its override when one is set and has the declared type,
 otherwise the declared default. An override of the wrong type is ignored with a
 one-time warning. An override of a name the effect does not declare is kept
-and applies once an effect that declares it is played. Reading a parameter
-gives the value the system runs with; nothing is declared until the effect
-has loaded.
+and applies once the system's effect declares it. Reading a parameter gives
+the value the system runs with. A system takes on its effect's declarations
+(and simulation space) in the first frame after the effect loads or is
+swapped, whether or not it simulates: a stopped, paused or disabled system,
+or one on a node without a transform, reads them too. Nothing is declared
+before then.
 
 Parameters are addressed by name (UTF-8 over the C ABI). An effect that
 declares an empty or duplicate name fails validation. Rust also exposes the

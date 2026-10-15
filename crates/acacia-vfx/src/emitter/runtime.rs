@@ -25,6 +25,11 @@ pub(crate) trait ParticleSystemComponent:
         dt: f32,
         inputs: StepInputs<'_, Self::Vec>,
     );
+    fn sync_unsimulated(
+        &mut self,
+        effect: &CompiledEffect,
+        transform: Option<EmitterTransform<Self::Vec>>,
+    );
     fn sub_emitter_states(&self) -> &[SubEmitterState<Self::Vec>];
     fn simulate_sub_emitters(
         &mut self,
@@ -84,6 +89,14 @@ macro_rules! define_particle_system {
                 inputs: StepInputs<'_, $vec>,
             ) {
                 $name::simulate_compiled(self, effect, dt, inputs);
+            }
+
+            fn sync_unsimulated(
+                &mut self,
+                effect: &CompiledEffect,
+                transform: Option<EmitterTransform<$vec>>,
+            ) {
+                $name::sync_unsimulated(self, effect, transform);
             }
 
             fn sub_emitter_states(&self) -> &[SubEmitterState<$vec>] {

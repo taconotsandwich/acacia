@@ -21,7 +21,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "particles3d")]
 use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::{Active, Commands, EventWriter, Query, Res, ResMut};
+use acacia_ecs::{Active, Commands, EventWriter, IncludeInactive, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 #[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{

@@ -115,11 +115,6 @@ impl<V: SimVec> StepRunner<V> for CpuRunner {
             core.particles = ParticleBuffer::with_capacity(capacity);
         }
         core.particles.apply_layout(&effect.layout);
-        if core.local != effect.lifecycle.local {
-            // Stored positions are in the other space now; start over.
-            core.particles.clear();
-            core.local = effect.lifecycle.local;
-        }
     }
 
     fn step(
@@ -165,6 +160,7 @@ pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
     dt: f32,
     runner: &mut R,
 ) {
+    core.sync_effect(effect, overrides);
     core.death_events.clear();
     core.death_seeds.clear();
     core.collision_events.clear();
@@ -193,7 +189,6 @@ pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
 
     let capacity = inputs.capacity.min(MAX_PARTICLE_CAPACITY);
     runner.prepare(core, effect, capacity);
-    core.resolve_parameters(effect, overrides);
 
     let seed = fold_seed(inputs.seed);
     let previous = core.transform.unwrap_or(inputs.transform);

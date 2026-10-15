@@ -33,3 +33,4 @@ include!("culling.rs");
 #[cfg(feature = "particles3d")]
 include!("random_mesh.rs");
 include!("finished.rs");
+include!("sync.rs");
