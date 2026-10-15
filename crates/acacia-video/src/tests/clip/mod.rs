@@ -6,6 +6,8 @@ use acacia_core::AssetId;
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 
+mod residency;
+
 #[test]
 fn loader_keeps_video_compressed_and_probes_metadata() {
     let loader = VideoClipLoader;
