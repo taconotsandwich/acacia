@@ -1,101 +1,192 @@
-//! CPU-side particle storage and effects for the acacia engine.
+//! Particle effects for the acacia engine.
+//!
+//! A [`ParticleEffect`] asset describes what an emitter spawns, how its
+//! particles behave and how they draw. A particle system component plays one
+//! effect on a node: [`CpuParticleSystem3D`] or [`GpuParticleSystem3D`] in
+//! 3D, [`CpuParticleSystem2D`] or [`GpuParticleSystem2D`] in 2D, the type
+//! choosing the backend ([`ParticleBackend`]). [`VfxPlugin`] simulates them
+//! and [`VfxRenderPlugin`] draws them.
+//!
+//! The crate root is the whole supported API, frozen as [`spec`] describes.
+//! [`unstable`] holds engine tooling hooks that may change in any release.
+
+// Without `particles2d` or `particles3d` there is no emitter component, so
+// the simulation and render paths compile with nothing to drive them; that
+// build serves effect authoring (schema, validation, loading) only.
+#![cfg_attr(
+    not(any(feature = "particles2d", feature = "particles3d")),
+    allow(
+        dead_code,
+        unused_imports,
+        unused_macros,
+        unused_mut,
+        unused_variables,
+        unreachable_code,
+        clippy::diverging_sub_expression,
+        clippy::never_loop
+    )
+)]
 
 #[cfg(test)]
 #[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;
-pub mod budget;
-pub mod buffer;
-pub mod curve;
-pub mod effect;
-pub mod emitter;
-pub mod events;
-pub mod geometry;
-#[cfg(feature = "particles3d")]
-pub mod gpu;
-pub mod instance;
-pub mod kill;
-pub mod loader;
-pub mod lod;
-pub mod modifier;
-pub mod node_descriptors;
-pub mod plugin;
-pub mod render;
-#[cfg(feature = "particles3d")]
-pub mod render_gpu;
-pub mod rng;
+mod budget;
+mod buffer;
+mod compiled;
+mod curve;
+mod effect;
+mod emitter;
+mod events;
+mod geometry;
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+mod gpu;
+mod instance;
+mod kill;
+mod loader;
+mod lod;
+mod node_descriptors;
+mod parameters;
+mod plugin;
+mod random;
+mod render;
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+mod render_gpu;
 #[cfg(feature = "shader-authoring")]
-pub mod shader_registry;
-pub mod shape;
-pub mod simulate;
-pub mod spawn;
-pub mod sub_emitter;
+mod shader_registry;
+#[cfg(feature = "particles3d")]
+mod shape;
+mod simulate;
+mod space;
+mod sub_emitter;
+#[cfg(test)]
+#[path = "tests/support/mod.rs"]
+mod test_support;
+mod validate;
+mod value;
 
 pub use budget::{
-    should_simulate_while_culled, CullingConfig, VfxBudget, DEFAULT_CPU_BUDGET_BYTES,
-    DEFAULT_GLOBAL_PARTICLE_BUDGET,
+    CullingConfig, VfxBudget, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
+    DEFAULT_GPU_BUDGET_BYTES,
 };
-pub use buffer::{ParticleBuffer, ParticleVec, TRAIL_SAMPLES};
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
-    Burst, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
-    SubEmitterDesc, SubEmitterEventDesc,
+    decode_effect, BlendMode, Burst, ColorModifier, DecodedEffect, DragModifier, EffectDecodeError,
+    EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier, InheritModeDesc,
+    InheritVelocityModifier, InitialValues, LifecycleConfig, LimitVelocityModifier, MeshRef,
+    ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig, RenderMode, RotationModifier,
+    ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
+    SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, CURRENT_SCHEMA,
 };
 #[cfg(feature = "particles2d")]
-pub use emitter::ParticleSystem2D;
+pub use emitter::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
 #[cfg(feature = "particles3d")]
-pub use emitter::ParticleSystem3D;
-pub use emitter::{EmitterState, GpuSpawnStep, ParticleBackend};
+pub use emitter::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
+pub use emitter::{
+    EmitParams, EmitterState, FinishedAction, Particle, ParticleBackend, SeedMode, StopBehavior,
+};
 pub use events::{
-    CollisionConfig, CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent,
-    ParticleDeathEvent,
+    CollisionConfig, CollisionMode, EventConfig, ParticleCollisionEvent, ParticleDeathEvent,
+    ParticleDimension, ParticleSystemFinishedEvent,
 };
-#[cfg(feature = "particles3d")]
-pub use geometry::build_mesh_geometry;
-pub use geometry::{
-    build_trail_geometry, VfxGeometryVertex, TRAIL_INDICES_PER_PARTICLE,
-    TRAIL_VERTICES_PER_PARTICLE,
+pub use lod::LodConfig;
+pub use parameters::{
+    ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue,
 };
-#[cfg(feature = "particles3d")]
-pub use gpu::{
-    dispatch_size, AdmissionDecision, BudgetState, BufferPool, GpuParticleState, MeshGpuBuffer,
-    OverLifetimeLuts, ParticleGpu, ParticleGpuBuffers, ParticleVariantKey, ShapeKind, SimParams,
-    LUT_TAPS, WORKGROUP_SIZE,
-};
-pub use instance::{
-    build_instances, pack_color, uv_rect_for_frame, ParticleInstance3D, DEFAULT_PARTICLE_COLOR,
-    DEFAULT_PARTICLE_SIZE, FULL_UV_RECT,
-};
-pub use kill::{kill_distant, kill_expired, kill_expired_with_events};
-pub use loader::ParticleEffectLoader;
-pub use lod::{lod_spawn_scale, LodConfig};
-pub use modifier::{InheritMode, Modifier, ModifierContext};
-pub use node_descriptors::register_emitter_descriptors;
-#[cfg(feature = "particles2d")]
-pub use node_descriptors::register_particle_emitter_2d_descriptor;
-#[cfg(feature = "particles3d")]
-pub use node_descriptors::register_particle_emitter_descriptor;
 pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
-pub use render::{
-    VfxBillboardFeature, VfxBillboardTarget, VfxParticleTextures, VfxRenderResources,
-    VFX_COLOR_TARGET, VFX_HDR_COLOR_TARGET,
+pub use validate::{
+    validate_effect, validate_effect_for, Capability, Diagnostic, EffectReport, Severity,
+    ValidationTarget, CAPABILITIES,
 };
-#[cfg(feature = "particles3d")]
-pub use render_gpu::{VfxGpuBillboardPipeline, VfxGpuPipelines, VfxGpuRenderFeature};
-pub use rng::Rng;
-#[cfg(feature = "shader-authoring")]
-pub use shader_registry::SHADER_VARIANT_SETS;
-pub use shape::EmitterShape2D;
-#[cfg(feature = "particles3d")]
-pub use shape::{
-    resolve_mesh_sample_data, EmitterShape3D, MeshSampleData, MeshSampleDataCache, MeshTriangleGpu,
-    MESH_TRIANGLE_GPU_STRIDE,
-};
-#[cfg(feature = "particles2d")]
-pub use simulate::particle_simulate_2d;
-#[cfg(feature = "particles3d")]
-pub use simulate::particle_simulate_3d;
-pub use simulate::{simulate_emitter, vfx_budget_begin_frame};
-pub use spawn::{burst_spawn_count, rate_spawn_count};
-pub use sub_emitter::{
-    SubEmitterEvent, SubEmitterState, TriggerPoint, TriggerSources, SUB_EMITTER_CHAIN_LIMIT,
-};
+pub use value::{ParticleColor, ParticleValue, RandomMode, ValueType};
+
+#[doc = include_str!("../SPEC.md")]
+pub mod spec {}
+
+/// Engine tooling hooks: node-descriptor registration for the authoring
+/// registry and the shader sources the offline compiler bakes.
+///
+/// Nothing here is covered by the crate's stability promise; game code
+/// should not depend on it.
+#[doc(hidden)]
+pub mod unstable {
+    pub use crate::node_descriptors::register_emitter_descriptors;
+    #[cfg(feature = "particles2d")]
+    pub use crate::node_descriptors::register_particle_system_2d_descriptors;
+    #[cfg(feature = "particles3d")]
+    pub use crate::node_descriptors::register_particle_system_3d_descriptors;
+
+    #[cfg(feature = "shader-authoring")]
+    pub use crate::shader_registry::*;
+
+    /// Run the GPU particle executor once, as `PreRender` does: replay every
+    /// GPU emitter's recorded frame plan on the world's device.
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+    pub fn run_gpu_particles(world: &mut acacia_ecs::world::World) {
+        crate::render_gpu::prepare_gpu_particles_system(world);
+    }
+
+    /// Turn the GPU particle alive-count readback off (or back on), as it is
+    /// on the web: a finishing GPU system then waits out the longest lifetime
+    /// its particles can have. For the completion tests.
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+    pub fn set_gpu_particle_readback(world: &mut acacia_ecs::world::World, enabled: bool) {
+        if enabled {
+            world.remove_resource::<crate::render_gpu::GpuReadbackOff>();
+        } else {
+            world.insert_resource(crate::render_gpu::GpuReadbackOff);
+        }
+    }
+
+    /// The live particles of a [`GpuParticleSystem3D`](crate::GpuParticleSystem3D)
+    /// after the last executed frame,
+    /// in world space and draw order, read back from the device. Blocks on
+    /// the device; for the CPU/GPU parity tests.
+    #[cfg(all(feature = "particles3d", not(target_arch = "wasm32")))]
+    pub fn read_gpu_particles(
+        world: &acacia_ecs::world::World,
+        entity: Entity,
+    ) -> Option<Vec<crate::Particle3D>> {
+        crate::render_gpu::read_gpu_particles(world, entity)
+    }
+
+    /// [`read_gpu_particles`] for a
+    /// [`GpuParticleSystem2D`](crate::GpuParticleSystem2D).
+    #[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
+    pub fn read_gpu_particles_2d(
+        world: &acacia_ecs::world::World,
+        entity: Entity,
+    ) -> Option<Vec<crate::Particle2D>> {
+        crate::render_gpu::read_gpu_particles_2d(world, entity)
+    }
+
+    use crate::{
+        ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
+    };
+    use acacia_core::Entity;
+    use glam::Vec3;
+
+    /// A death event as the simulation reports it, for tests that feed the
+    /// event readers. It names [`Entity::PLACEHOLDER`] as its 3D emitter.
+    pub fn death_event(position: Vec3, velocity: Vec3, lifetime: f32) -> ParticleDeathEvent {
+        ParticleDeathEvent::new(position, velocity, lifetime)
+    }
+
+    /// A collision event as the simulation reports it, for tests that feed
+    /// the event readers. It names [`Entity::PLACEHOLDER`] as its 3D emitter.
+    pub fn collision_event(
+        position: Vec3,
+        normal: Vec3,
+        collided: Option<Entity>,
+    ) -> ParticleCollisionEvent {
+        ParticleCollisionEvent::new(position, normal, collided)
+    }
+
+    /// A finished event as the simulation reports it, for tests that feed
+    /// the event readers.
+    pub fn finished_event(
+        emitter: Entity,
+        dimension: ParticleDimension,
+    ) -> ParticleSystemFinishedEvent {
+        ParticleSystemFinishedEvent::new(emitter, dimension)
+    }
+}

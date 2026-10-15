@@ -13,9 +13,14 @@ fn moving_particles(count: u32) -> ParticleBuffer<Vec3> {
         for (i, position) in buf.positions_mut().iter_mut().enumerate() {
             *position = Vec3::new(step as f32, i as f32 * 10.0, 0.0);
         }
-        buf.record_trail();
+        // A non-positive interval shifts the history once per call.
+        buf.record_trail(1.0, 0.0);
     }
     buf
+}
+
+fn edge_width(vertices: &[VfxGeometryVertex], first: usize) -> f32 {
+    (Vec3::from(vertices[first + 1].position) - Vec3::from(vertices[first].position)).length()
 }
 
 #[test]
@@ -77,19 +82,78 @@ fn trail_ribbon_is_widened_across_the_view_axis() {
 }
 
 #[test]
-fn trail_ribbon_tapers_to_nothing_at_the_tail() {
+fn trail_ribbon_fades_out_at_the_tail() {
     let buf = moving_particles(1);
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
     build_trail_geometry(&buf, Vec3::Z, &mut vertices, &mut indices);
-    let head_width = (Vec3::from(vertices[1].position) - Vec3::from(vertices[0].position)).length();
     let tail = TRAIL_VERTICES_PER_PARTICLE - 2;
-    let tail_width =
-        (Vec3::from(vertices[tail + 1].position) - Vec3::from(vertices[tail].position)).length();
-    assert!(head_width > tail_width, "ribbon must taper toward the tail");
-    assert!(tail_width < 1e-6, "tail width must reach zero");
     assert_eq!(vertices[tail].color[3], 0.0, "tail must fade out");
     assert!(vertices[0].color[3] > 0.0, "head must be opaque");
+    assert!(
+        (edge_width(&vertices, 0) - edge_width(&vertices, tail)).abs() < 1e-5,
+        "the plain ribbon keeps its full width"
+    );
+}
+
+#[test]
+fn trail_width_follows_the_style_along_the_ribbon() {
+    let buf = moving_particles(1);
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    let style = TrailStyle {
+        facing: Vec3::Z,
+        width: &|_, t| 1.0 - t,
+        order: &[],
+        to_world: &|sample| sample,
+    };
+    build_trail_ribbons(&buf, &style, &mut vertices, &mut indices);
+    let tail = TRAIL_VERTICES_PER_PARTICLE - 2;
+    assert!((edge_width(&vertices, 0) - 1.0).abs() < 1e-5);
+    assert!(
+        edge_width(&vertices, tail) < 1e-6,
+        "tail width reaches zero"
+    );
+}
+
+#[test]
+fn trail_ribbons_follow_the_given_order() {
+    let buf = moving_particles(3);
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    let style = TrailStyle {
+        facing: Vec3::Z,
+        width: &|_, _| 1.0,
+        order: &[2, 0, 1],
+        to_world: &|sample| sample,
+    };
+    build_trail_ribbons(&buf, &style, &mut vertices, &mut indices);
+    let head_y = |ribbon: usize| {
+        let first = ribbon * TRAIL_VERTICES_PER_PARTICLE;
+        (vertices[first].position[1] + vertices[first + 1].position[1]) * 0.5
+    };
+    // Particle i sits at y = 10 * i.
+    assert!((head_y(0) - 20.0).abs() < 1e-4);
+    assert!((head_y(1) - 0.0).abs() < 1e-4);
+    assert!((head_y(2) - 10.0).abs() < 1e-4);
+}
+
+#[test]
+fn trail_samples_move_to_world_space() {
+    let buf = moving_particles(1);
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    let shift = Vec3::new(0.0, 0.0, -5.0);
+    let style = TrailStyle {
+        facing: Vec3::Z,
+        width: &|_, _| 1.0,
+        order: &[],
+        to_world: &|sample| sample + shift,
+    };
+    build_trail_ribbons(&buf, &style, &mut vertices, &mut indices);
+    for vertex in &vertices {
+        assert!((vertex.position[2] + 5.0).abs() < 1e-5);
+    }
 }
 
 #[test]

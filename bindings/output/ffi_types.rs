@@ -644,12 +644,90 @@ pub struct FfiNavMeshStatsFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiParticleEmitter {
+pub struct FfiParticleSystem {
     pub effect: [u8; 16],
     pub seed: u64,
     pub max_particles: u32,
-    pub backend: u8,
+    pub sorting_order: i32,
+    pub simulation_speed: f32,
+    pub seed_mode: u8,
     pub auto_play: u8,
+    pub finished_action: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiParticleSystemStatus {
+    pub particle_count: u32,
+    pub pending_emit: u32,
+    pub playback_time: f32,
+    pub state: u8,
+    pub emitting: u8,
+    pub alive: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiParticleEmitParams {
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub color: FfiColor,
+    pub lifetime: f32,
+    pub size: f32,
+    pub rotation: f32,
+    pub angular_velocity: f32,
+    pub flags: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiParticle {
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub color: FfiColor,
+    pub age: f32,
+    pub lifetime: f32,
+    pub size: f32,
+    pub rotation: f32,
+    pub angular_velocity: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiParticleParameterValue {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub w: f32,
+    pub int_value: i32,
+    pub kind: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiParticleDeathEvent {
+    pub emitter: FfiEntity,
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub lifetime: f32,
+    pub dimension: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiParticleCollisionEvent {
+    pub emitter: FfiEntity,
+    pub collided_entity: FfiEntity,
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub dimension: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiParticleSystemFinishedEvent {
+    pub emitter: FfiEntity,
+    pub dimension: u8,
 }
 
 #[repr(C)]

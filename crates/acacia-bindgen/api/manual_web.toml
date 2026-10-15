@@ -47,26 +47,6 @@ fields = [
     { name = "direction_y", type = "f32" },
 ]
 
-[[types]]
-name = "ParticleDeathEvent"
-kind = "struct"
-skip_csharp = true
-fields = [
-    { name = "position", type = "Vec3" },
-    { name = "velocity", type = "Vec3" },
-    { name = "lifetime", type = "f32" },
-]
-
-[[types]]
-name = "ParticleCollisionEvent"
-kind = "struct"
-skip_csharp = true
-fields = [
-    { name = "position", type = "Vec3" },
-    { name = "normal", type = "Vec3" },
-    { name = "collided_entity", type = "Entity" },
-]
-
 [[functions]]
 name = "acacia_audio_play"
 returns = "StatusCode"
@@ -338,21 +318,3 @@ name = "acacia_shadow_caster2d_clear"
 returns = "StatusCode"
 skip_csharp = true
 params = [{ name = "entity", type = "Entity" }]
-
-[[functions]]
-name = "acacia_particle_death_events_read"
-returns = "i32"
-skip_csharp = true
-params = [
-    { name = "out_events", type = "*mut ParticleDeathEvent" },
-    { name = "out_capacity", type = "i32" },
-]
-
-[[functions]]
-name = "acacia_particle_collision_events_read"
-returns = "i32"
-skip_csharp = true
-params = [
-    { name = "out_events", type = "*mut ParticleCollisionEvent" },
-    { name = "out_capacity", type = "i32" },
-]

@@ -1,276 +1,209 @@
-//! GPU particle storage: the packed per-particle struct, per-emitter buffer
-//! set (ping-pong + bookkeeping buffers), a warm/cool buffer pool, and the
-//! budget-enforcement decision logic.
+//! GPU particle storage: one particle pool's buffers, their sizes, and the
+//! warm/cool pool that recycles them.
 //!
-//! The buffer *handles* are real [`acacia_gpu::api::Buffer`]s, so the pool's reuse and the
-//! per-emitter allocation are only exercised end-to-end with a GPU. The pieces
-//! that matter for CI — buffer sizing math, pool key reuse, and the budget
-//! degradation order — are factored into pure functions / `Arc`-handle identity
-//! so they unit-test without a device.
+//! A [`ParticlePool`] holds the device side of one particle buffer: an
+//! emitter's own particles or one sub-emitter's. The buffer handles are real
+//! [`acacia_gpu::api::Buffer`]s, so allocation only runs with a device; the
+//! sizing math and the pool's reuse are pure and unit-tested.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_gpu::{GpuDevice, GpuError};
-use bytemuck::{Pod, Zeroable};
 
-/// Packed (AoS) GPU particle. Must match `struct Particle` in
-/// `shaders/vfx/particle_common.wgsl` byte-for-byte (64 bytes, 16-aligned).
-///
-/// An AoS packed layout is used (rather than SoA) so each particle buffer is a
-/// single storage binding — simpler bind groups and one ping-pong copy. The
-/// fields mirror the CPU [`ParticleBuffer`](crate::buffer::ParticleBuffer)
-/// (position/velocity/age/lifetime required; color/size/rotation optional).
-// `align(16)` matches the WGSL `array<Particle>` element alignment (its max
-// member alignment is the `vec4<f32>` color). The plain field offsets already
-// match std430 (position@0, age@12, velocity@16, lifetime@28, color@32, ...);
-// forcing 16-byte struct alignment makes the array stride identical too.
-#[repr(C, align(16))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
-pub struct ParticleGpu {
-    /// World-space position.
-    pub position: [f32; 3],
-    /// Seconds since spawn.
-    pub age: f32,
-    /// World-space velocity.
-    pub velocity: [f32; 3],
-    /// Total lifetime in seconds.
-    pub lifetime: f32,
-    /// Linear RGBA color.
-    pub color: [f32; 4],
-    /// World-space (uniform) quad size.
-    pub size: f32,
-    /// Screen-space roll in radians.
-    pub rotation: f32,
-    /// Per-particle RNG stream seed.
-    pub seed: u32,
-    /// Bit 0 (`PARTICLE_ALIVE`) set while the slot holds a live particle.
-    pub flags: u32,
+use super::program::{DEAD_LIST_BASE, INDIRECT_ARGS_SIZE, PARTICLE_STRIDE};
+use crate::buffer::TRAIL_SAMPLES;
+
+/// Bytes of one recorded trail sample (`vec4<f32>`).
+const TRAIL_SAMPLE_SIZE: u64 = 16;
+/// Bytes of one sort key (`vec2<u32>`: key, slot).
+const SORT_KEY_SIZE: u64 = 8;
+
+/// The shape of one particle pool: what its buffers hold and so how large
+/// they are.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub(crate) struct PoolLayout {
+    /// Particle slots.
+    pub capacity: u32,
+    /// Whether the pool records trail history.
+    pub trail: bool,
+    /// Whether the pool's alive list is sorted for drawing.
+    pub sorted: bool,
 }
 
-/// Stride of one [`ParticleGpu`] in bytes.
-pub const PARTICLE_STRIDE: u64 = std::mem::size_of::<ParticleGpu>() as u64;
+impl PoolLayout {
+    /// The particle slots' bytes.
+    pub(crate) fn particle_bytes(&self) -> u64 {
+        u64::from(self.capacity.max(1)) * PARTICLE_STRIDE
+    }
 
-const _: () = assert!(
-    PARTICLE_STRIDE == 64,
-    "ParticleGpu must be 64 bytes to match the WGSL Particle struct"
-);
-const _: () = assert!(
-    std::mem::align_of::<ParticleGpu>() == 16,
-    "ParticleGpu must be 16-byte aligned (vec4 color)"
-);
+    /// `dead_indices`: the two header words, then one free slot per particle.
+    pub(crate) fn dead_bytes(&self) -> u64 {
+        (u64::from(self.capacity.max(1)) + DEAD_LIST_BASE) * 4
+    }
 
-/// `flags` bit marking a slot as a live particle (matches the WGSL constant).
-pub const PARTICLE_ALIVE: u32 = 1;
+    /// `alive_indices`: one live slot per particle.
+    pub(crate) fn alive_bytes(&self) -> u64 {
+        u64::from(self.capacity.max(1)) * 4
+    }
 
-/// Size of the `indirect_args` (DrawIndexedIndirect) buffer: 5 × u32 = 20 bytes.
-///
-/// The `instance_count` field (index 1) doubles as the atomic alive counter the
-/// compact kernel increments, so there is no separate `alive_count` buffer (that
-/// keeps the compact pass within the downlevel 4-storage-buffer limit).
-pub const INDIRECT_ARGS_SIZE: u64 = 20;
+    /// Trail history, [`TRAIL_SAMPLES`] per slot; one placeholder sample
+    /// when the pool records none.
+    pub(crate) fn trail_bytes(&self) -> u64 {
+        if self.trail {
+            u64::from(self.capacity.max(1)) * TRAIL_SAMPLES as u64 * TRAIL_SAMPLE_SIZE
+        } else {
+            TRAIL_SAMPLE_SIZE
+        }
+    }
 
-/// Byte size of a particle buffer holding `max_particles` slots.
-#[inline]
-pub fn particle_buffer_size(max_particles: u32) -> u64 {
-    u64::from(max_particles) * PARTICLE_STRIDE
+    /// Entries the bitonic sort runs over: the capacity rounded up to a
+    /// power of two.
+    pub(crate) fn sort_count(&self) -> u32 {
+        self.capacity.max(1).next_power_of_two()
+    }
+
+    /// Sort keys, one per [`sort_count`](Self::sort_count) entry; none when
+    /// the pool draws unsorted.
+    pub(crate) fn key_bytes(&self) -> u64 {
+        if self.sorted {
+            u64::from(self.sort_count()) * SORT_KEY_SIZE
+        } else {
+            0
+        }
+    }
+
+    /// Every byte the pool's buffers occupy.
+    pub(crate) fn bytes(&self) -> u64 {
+        self.particle_bytes()
+            + self.dead_bytes()
+            + self.alive_bytes()
+            + INDIRECT_ARGS_SIZE
+            + self.trail_bytes()
+            + self.key_bytes()
+    }
+
+    /// Bytes each particle slot adds (the capacity-independent ones left
+    /// out), for sizing a reduced pool under the budget.
+    ///
+    /// A sorted pool's keys grow with the capacity rounded up to a power of
+    /// two, which never reaches twice the capacity, so it counts two keys per
+    /// slot: `bytes() - per_particle_bytes()` is then an upper bound on the
+    /// fixed part at every capacity.
+    pub(crate) fn per_particle_bytes(&self) -> u64 {
+        let one = Self {
+            capacity: 1,
+            ..*self
+        };
+        let two = Self {
+            capacity: 2,
+            ..*self
+        };
+        let rounding = if self.sorted { SORT_KEY_SIZE } else { 0 };
+        two.bytes() - one.bytes() + rounding
+    }
 }
 
-/// Byte size of the `dead_indices` free-list buffer for `max_particles` slots.
-///
-/// Element `[0]` is the atomic free-slot count; elements `[1..=max_particles]`
-/// hold free slot indices. So the buffer needs `(max_particles + 1)` u32s.
-#[inline]
-pub fn dead_indices_size(max_particles: u32) -> u64 {
-    (u64::from(max_particles) + 1) * 4
-}
-
-/// Byte size of the compacted `alive_indices` list for `max_particles` slots.
-#[inline]
-pub fn alive_indices_size(max_particles: u32) -> u64 {
-    u64::from(max_particles) * 4
-}
-
-/// Initial contents of the `dead_indices` free list for a fresh emitter: every
-/// slot is free.
-///
-/// Matches the spawn/compact stack protocol exactly — `[0]` is the free-slot
-/// count and `[1..=capacity]` are the free slot indices. A full list is
-/// `[capacity, 0, 1, ..., capacity-1]` (`capacity + 1` u32s): count =
-/// `capacity`, with the stack holding every slot id once. spawn pops from the
-/// top (`atomicSub` returns the old count `prev`, reading `dead_indices[prev]`),
-/// so the pop order is slot `capacity-1`, `capacity-2`, ..., `0` — every slot is
-/// handed out exactly once before the list empties.
-///
-/// Pure (no device) so the seeding convention is unit-testable.
-pub fn free_list_seed_contents(capacity: u32) -> Vec<u32> {
-    let cap = capacity.max(1);
-    let mut data = Vec::with_capacity(cap as usize + 1);
-    data.push(cap); // [0] = free-slot count (all slots free)
-    data.extend(0..cap); // [1..=cap] = slot indices 0..cap-1
-    data
-}
-
-/// Upload the full free-list seed (see [`free_list_seed_contents`]) into a
-/// `dead_indices` buffer so a fresh emitter can spawn on frame 1 (W3).
-///
-/// COMPILE-VERIFIED ONLY (needs a queue); the seed *contents* are unit-tested
-/// via [`free_list_seed_contents`].
-pub fn seed_free_list(
-    gpu: &GpuDevice,
-    dead_indices: &acacia_gpu::api::Buffer,
-    capacity: u32,
-) -> Result<(), GpuError> {
-    let seed = free_list_seed_contents(capacity);
-    gpu.write_buffer(dead_indices, 0, bytemuck::cast_slice(&seed))?;
-    Ok(())
-}
-
-// ---------------------------------------------------------------------------
-// Per-emitter buffer set
-// ---------------------------------------------------------------------------
-
-/// Storage-buffer usage flags shared by every particle storage buffer. Pulled
-/// out so the pool key (`size`, `usage`) and the actual allocation agree.
-pub fn particle_storage_usage() -> acacia_gpu::api::BufferUsages {
+/// Storage-buffer usage shared by every pool buffer, so the pool key and the
+/// allocation agree. `COPY_SRC` lets tests and the alive readback copy out.
+fn storage_usage() -> acacia_gpu::api::BufferUsages {
     acacia_gpu::api::BufferUsages::STORAGE
         | acacia_gpu::api::BufferUsages::COPY_DST
         | acacia_gpu::api::BufferUsages::COPY_SRC
 }
 
-/// Usage flags for the indirect-args buffer (read by `draw_indexed_indirect`).
-///
-/// `COPY_SRC` is included so the GPU-written `instance_count` (the alive count)
-/// can be copied to a staging buffer for readback — used by the multi-frame GPU
-/// test to verify the free-list lifecycle, and harmless for the draw path.
-pub fn indirect_args_usage() -> acacia_gpu::api::BufferUsages {
-    acacia_gpu::api::BufferUsages::INDIRECT
-        | acacia_gpu::api::BufferUsages::STORAGE
-        | acacia_gpu::api::BufferUsages::COPY_DST
-        | acacia_gpu::api::BufferUsages::COPY_SRC
+/// Usage of the indirect-args buffer: drawn from, written by the compact
+/// kernel, copied out for the alive readback.
+fn indirect_usage() -> acacia_gpu::api::BufferUsages {
+    acacia_gpu::api::BufferUsages::INDIRECT | storage_usage()
 }
 
-/// The full set of GPU buffers backing one GPU-simulated emitter.
+/// One particle pool's device buffers.
 ///
-/// Two particle buffers (`buffer_a`/`buffer_b`) form the ping-pong pair, plus
-/// the bookkeeping buffers from the spec table (dead_indices, alive_indices,
-/// indirect_args). Buffers are persistent across frames; only `SimParams` is
-/// re-uploaded each frame. The alive count lives in `indirect_args.instance_count`
-/// (no separate buffer) so the compact pass stays within the 4-storage-buffer
-/// downlevel limit.
-///
-/// COMPILE-VERIFIED ONLY: allocation requires a [`acacia_gpu::api::Device`]; the dispatch
-/// that consumes these buffers cannot run without a GPU.
-pub struct ParticleGpuBuffers {
-    /// Ping particle buffer (read source for simulate).
-    pub buffer_a: Arc<acacia_gpu::api::Buffer>,
-    /// Pong particle buffer (write target for simulate).
-    pub buffer_b: Arc<acacia_gpu::api::Buffer>,
-    /// Free-list of dead slots for the spawn pass to reclaim.
-    pub dead_indices: Arc<acacia_gpu::api::Buffer>,
-    /// Compacted alive-slot index list (instance N -> alive_indices[N]).
-    pub alive_indices: Arc<acacia_gpu::api::Buffer>,
-    /// `DrawIndexedIndirect` args (20 bytes); `instance_count` (field 1) is the
-    /// atomic alive counter written by compact.
-    pub indirect_args: Arc<acacia_gpu::api::Buffer>,
-    /// Slot capacity these buffers were sized for (== emitter max_particles).
-    pub capacity: u32,
-    /// Which buffer is the current read source (`false` = A, `true` = B). The
-    /// orchestrator flips this each simulated frame.
-    pub read_is_b: bool,
+/// Recycled buffers may hold a previous owner's particles, so a pool is
+/// always cleared (the compact kernel's `cs_clear`) before its first step.
+pub(crate) struct ParticlePool {
+    pub layout: PoolLayout,
+    /// The particle slots, updated in place by every kernel.
+    pub particles: Arc<acacia_gpu::api::Buffer>,
+    /// `[free count, spawned so far, free slots...]`.
+    pub dead: Arc<acacia_gpu::api::Buffer>,
+    /// The live slots, in draw order once sorted.
+    pub alive: Arc<acacia_gpu::api::Buffer>,
+    /// `DrawIndexedIndirect` args; `instance_count` is the live count.
+    pub indirect: Arc<acacia_gpu::api::Buffer>,
+    /// Trail history (one placeholder sample without trails).
+    pub trails: Arc<acacia_gpu::api::Buffer>,
+    /// Sort keys, when sorted.
+    pub keys: Option<Arc<acacia_gpu::api::Buffer>>,
 }
 
-impl ParticleGpuBuffers {
-    /// Allocate a fresh buffer set for `capacity` particles from `pool`.
-    ///
-    /// The particle buffers start zero-initialized (every slot's `flags` clear =
-    /// dead), and the `dead_indices` free list is **seeded full** via
-    /// [`seed_free_list`] so frame 1's spawn already has all `capacity` slots
-    /// available (W3): without this seed a fresh — or pool-recycled, hence
-    /// possibly stale — `dead_indices` buffer would report zero free slots and a
-    /// new emitter would spawn nothing until a compact happened to push slots.
-    ///
-    /// COMPILE-VERIFIED ONLY (needs a device + queue).
-    pub fn acquire(
+impl ParticlePool {
+    /// Allocate (or recycle from `pool`) a pool shaped like `layout`.
+    pub(crate) fn acquire(
         gpu: &GpuDevice,
         pool: &mut BufferPool,
-        capacity: u32,
+        layout: PoolLayout,
     ) -> Result<Self, GpuError> {
-        let cap = capacity.max(1);
-        let pbytes = particle_buffer_size(cap);
-        let usage = particle_storage_usage();
-        let dead_indices = pool.acquire(
-            gpu,
-            dead_indices_size(cap),
-            usage,
-            "acacia.particles.gpu.dead_indices",
-        )?;
-        // Seed the free list so spawn sees `cap` free slots on the very first
-        // frame (and to scrub any stale contents of a pool-recycled buffer).
-        seed_free_list(gpu, &dead_indices, cap)?;
-        Ok(Self {
-            buffer_a: pool.acquire(gpu, pbytes, usage, "acacia.particles.gpu.particles_a")?,
-            buffer_b: pool.acquire(gpu, pbytes, usage, "acacia.particles.gpu.particles_b")?,
-            dead_indices,
-            alive_indices: pool.acquire(
+        let usage = storage_usage();
+        let keys = if layout.sorted {
+            Some(pool.acquire(
                 gpu,
-                alive_indices_size(cap),
+                layout.key_bytes(),
+                usage,
+                "acacia.particles.gpu.sort_keys",
+            )?)
+        } else {
+            None
+        };
+        Ok(Self {
+            layout,
+            particles: pool.acquire(
+                gpu,
+                layout.particle_bytes(),
+                usage,
+                "acacia.particles.gpu.particles",
+            )?,
+            dead: pool.acquire(
+                gpu,
+                layout.dead_bytes(),
+                usage,
+                "acacia.particles.gpu.dead_indices",
+            )?,
+            alive: pool.acquire(
+                gpu,
+                layout.alive_bytes(),
                 usage,
                 "acacia.particles.gpu.alive_indices",
             )?,
-            indirect_args: pool.acquire(
+            indirect: pool.acquire(
                 gpu,
                 INDIRECT_ARGS_SIZE,
-                indirect_args_usage(),
+                indirect_usage(),
                 "acacia.particles.gpu.indirect_args",
             )?,
-            capacity: cap,
-            read_is_b: false,
+            trails: pool.acquire(
+                gpu,
+                layout.trail_bytes(),
+                usage,
+                "acacia.particles.gpu.trails",
+            )?,
+            keys,
         })
     }
 
-    /// Return every owned buffer to `pool`'s warm pool for reuse.
-    ///
-    /// Called when an emitter flips GPU->CPU or is despawned. Existing particles
-    /// are dropped (per spec). COMPILE-VERIFIED ONLY.
-    pub fn release(self, pool: &mut BufferPool) {
-        let cap = self.capacity;
-        let usage = particle_storage_usage();
-        let pbytes = particle_buffer_size(cap);
-        pool.release(pbytes, usage, self.buffer_a);
-        pool.release(pbytes, usage, self.buffer_b);
-        pool.release(dead_indices_size(cap), usage, self.dead_indices);
-        pool.release(alive_indices_size(cap), usage, self.alive_indices);
-        pool.release(
-            INDIRECT_ARGS_SIZE,
-            indirect_args_usage(),
-            self.indirect_args,
-        );
-    }
-
-    /// `(read, write)` particle buffers for this frame's simulate pass, honoring
-    /// the ping-pong flag.
-    pub fn read_write(&self) -> (&Arc<acacia_gpu::api::Buffer>, &Arc<acacia_gpu::api::Buffer>) {
-        if self.read_is_b {
-            (&self.buffer_b, &self.buffer_a)
-        } else {
-            (&self.buffer_a, &self.buffer_b)
+    /// Park every buffer in `pool`'s warm list for reuse.
+    pub(crate) fn release(self, pool: &mut BufferPool) {
+        let layout = self.layout;
+        let usage = storage_usage();
+        pool.release(layout.particle_bytes(), usage, self.particles);
+        pool.release(layout.dead_bytes(), usage, self.dead);
+        pool.release(layout.alive_bytes(), usage, self.alive);
+        pool.release(INDIRECT_ARGS_SIZE, indirect_usage(), self.indirect);
+        pool.release(layout.trail_bytes(), usage, self.trails);
+        if let Some(keys) = self.keys {
+            pool.release(layout.key_bytes(), usage, keys);
         }
-    }
-
-    /// Flip the ping-pong: the buffer written this frame becomes next frame's
-    /// read source.
-    pub fn swap(&mut self) {
-        self.read_is_b = !self.read_is_b;
-    }
-
-    /// Total GPU bytes this emitter's buffers occupy (for budget accounting).
-    pub fn byte_size(&self) -> u64 {
-        let cap = self.capacity;
-        particle_buffer_size(cap) * 2
-            + dead_indices_size(cap)
-            + alive_indices_size(cap)
-            + INDIRECT_ARGS_SIZE
     }
 }
 
@@ -280,7 +213,7 @@ impl ParticleGpuBuffers {
 
 /// Pool key: buffers are only interchangeable when both size and usage match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct PoolKey {
+pub(crate) struct PoolKey {
     /// Buffer size in bytes.
     pub size: u64,
     /// `acacia_gpu::api::BufferUsages` bits.
@@ -289,7 +222,7 @@ pub struct PoolKey {
 
 impl PoolKey {
     /// Build a key from a size and usage flags.
-    pub fn new(size: u64, usage: acacia_gpu::api::BufferUsages) -> Self {
+    pub(crate) fn new(size: u64, usage: acacia_gpu::api::BufferUsages) -> Self {
         Self {
             size,
             usage: usage.bits(),
@@ -303,18 +236,13 @@ struct PooledBuffer {
     idle_frames: u32,
 }
 
-/// Warm/cool buffer pool keyed by `(size, usage)` (spec §10 "Buffer Pools").
+/// Warm/cool buffer pool keyed by `(size, usage)`.
 ///
-/// `acquire` reuses a warm buffer with a matching key when one exists (returning
-/// the *same* underlying handle — no realloc), else allocates. `release` returns
-/// a buffer to the warm list. [`tick_idle`](Self::tick_idle) ages warm buffers;
-/// once a buffer has been idle for [`cool_after`](Self::cool_after) frames it is
-/// dropped (its GPU memory reclaimed).
-///
-/// The reuse path and aging are pure bookkeeping over `Arc<acacia_gpu::api::Buffer>`
-/// handles and are unit-tested via handle identity (`Arc::ptr_eq`) using a
-/// real device when one is available, and via the pure helpers otherwise.
-pub struct BufferPool {
+/// `acquire` reuses a warm buffer with a matching key when one exists (the
+/// *same* handle, no reallocation), else allocates. `release` parks a buffer
+/// in the warm list. [`tick_idle`](Self::tick_idle) ages warm buffers and
+/// drops those idle for longer than `cool_after` frames.
+pub(crate) struct BufferPool {
     warm: HashMap<PoolKey, Vec<PooledBuffer>>,
     cool_after: u32,
     /// Running total of bytes currently parked in the warm pool.
@@ -328,11 +256,11 @@ impl Default for BufferPool {
 }
 
 /// Default number of idle frames before a warm buffer is dropped from the pool.
-pub const DEFAULT_COOL_AFTER_FRAMES: u32 = 60;
+pub(crate) const DEFAULT_COOL_AFTER_FRAMES: u32 = 60;
 
 impl BufferPool {
     /// Create a pool that drops buffers idle for more than `cool_after` frames.
-    pub fn new(cool_after: u32) -> Self {
+    pub(crate) fn new(cool_after: u32) -> Self {
         Self {
             warm: HashMap::new(),
             cool_after,
@@ -340,27 +268,19 @@ impl BufferPool {
         }
     }
 
-    /// Idle-frame threshold after which warm buffers are reclaimed.
-    pub fn cool_after(&self) -> u32 {
-        self.cool_after
-    }
-
     /// Total bytes currently parked in the warm pool (reclaimable).
-    pub fn warm_bytes(&self) -> u64 {
+    pub(crate) fn warm_bytes(&self) -> u64 {
         self.warm_bytes
     }
 
     /// Number of warm buffers parked for a given key.
-    pub fn warm_len(&self, key: &PoolKey) -> usize {
+    #[cfg(test)]
+    pub(crate) fn warm_len(&self, key: &PoolKey) -> usize {
         self.warm.get(key).map(Vec::len).unwrap_or(0)
     }
 
     /// Acquire a buffer for `(size, usage)`, reusing a warm one if available.
-    ///
-    /// Returns the *same* `Arc<acacia_gpu::api::Buffer>` handle that was last released for
-    /// this key when one is warm (no realloc), else creates a new buffer.
-    /// COMPILE-VERIFIED ONLY for the allocation path (needs a device).
-    pub fn acquire(
+    pub(crate) fn acquire(
         &mut self,
         gpu: &GpuDevice,
         size: u64,
@@ -368,11 +288,9 @@ impl BufferPool {
         label: &str,
     ) -> Result<Arc<acacia_gpu::api::Buffer>, GpuError> {
         let key = PoolKey::new(size, usage);
-        if let Some(list) = self.warm.get_mut(&key) {
-            if let Some(pooled) = list.pop() {
-                self.warm_bytes = self.warm_bytes.saturating_sub(size);
-                return Ok(pooled.buffer);
-            }
+        if let Some(pooled) = self.warm.get_mut(&key).and_then(Vec::pop) {
+            self.warm_bytes = self.warm_bytes.saturating_sub(size);
+            return Ok(pooled.buffer);
         }
         Ok(Arc::new(gpu.create_buffer(
             &acacia_gpu::api::BufferDescriptor {
@@ -384,7 +302,7 @@ impl BufferPool {
     }
 
     /// Return a buffer to the warm pool, keyed by `(size, usage)`.
-    pub fn release(
+    pub(crate) fn release(
         &mut self,
         size: u64,
         usage: acacia_gpu::api::BufferUsages,
@@ -399,8 +317,8 @@ impl BufferPool {
     }
 
     /// Advance all warm buffers by one frame and drop those idle past
-    /// [`cool_after`](Self::cool_after). Returns the number of bytes reclaimed.
-    pub fn tick_idle(&mut self) -> u64 {
+    /// `cool_after`. Returns the number of bytes reclaimed.
+    pub(crate) fn tick_idle(&mut self) -> u64 {
         let cool_after = self.cool_after;
         let mut reclaimed = 0u64;
         self.warm.retain(|key, list| {
@@ -419,10 +337,9 @@ impl BufferPool {
         reclaimed
     }
 
-    /// Forcibly drop every warm buffer (e.g. under hard memory pressure),
-    /// returning the bytes reclaimed. Used by the budget's first degradation
-    /// step ("reclaim cool pool").
-    pub fn drain_warm(&mut self) -> u64 {
+    /// Drop every warm buffer, returning the bytes reclaimed (the budget's
+    /// first remedy).
+    pub(crate) fn drain_warm(&mut self) -> u64 {
         let freed = self.warm_bytes;
         self.warm.clear();
         self.warm_bytes = 0;

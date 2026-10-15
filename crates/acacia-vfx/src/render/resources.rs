@@ -2,7 +2,7 @@
 // Cached GPU resources
 // ---------------------------------------------------------------------------
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
 enum VfxEmitterView {
     #[cfg(feature = "particles3d")]
     ThreeD,
@@ -10,10 +10,13 @@ enum VfxEmitterView {
     TwoD,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
 struct EmitterKey {
     entity: Entity,
     view: VfxEmitterView,
+    /// Whether the key names the node's GPU system of this dimension rather
+    /// than its CPU one: a node may carry both.
+    gpu: bool,
     /// Which of the emitter's particle buffers this key names: `None` for the
     /// emitter's own particles, `Some(i)` for the particles released by its
     /// `i`-th sub-emitter. A sub-emitter gets its own buffer because it draws
@@ -22,11 +25,18 @@ struct EmitterKey {
 }
 
 impl EmitterKey {
+    /// The same buffer of the node's GPU system.
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+    fn on_gpu(self) -> Self {
+        Self { gpu: true, ..self }
+    }
+
     #[cfg(feature = "particles3d")]
     fn three_d(entity: Entity) -> Self {
         Self {
             entity,
             view: VfxEmitterView::ThreeD,
+            gpu: false,
             sub: None,
         }
     }
@@ -44,6 +54,7 @@ impl EmitterKey {
         Self {
             entity,
             view: VfxEmitterView::TwoD,
+            gpu: false,
             sub: None,
         }
     }
@@ -62,7 +73,7 @@ impl EmitterKey {
 ///
 /// The three variants are the three draw shapes the render path can issue, not
 /// a restatement of the authored enum: `StretchedBillboard` shares the
-/// billboard draw (it only changes the view uniform's stretch), and a `Mesh`
+/// billboard draw (its [`VfxDrawUniform`] turns the stretch on), and a `Mesh`
 /// effect that authored no mesh has nothing to instance so it also draws
 /// billboards.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -92,6 +103,10 @@ struct EmitterInstances {
     texture: Option<AssetId>,
     /// What this emitter's buffers are drawn as, recorded during prep.
     draw: EmitterDraw,
+    /// How the emitter's particles blend, recorded during prep.
+    blend: BlendMode,
+    /// The dynamic offset of this frame's [`VfxDrawUniform`] slot.
+    draw_offset: u32,
     /// CPU-built geometry for the non-billboard draws. `None` for billboards
     /// and for a mesh whose asset has not resolved yet.
     geometry: Option<EmitterGeometry>,
@@ -149,6 +164,7 @@ impl EmitterGeometry {
 /// startup (or the first frame the GPU is available) and reused every frame.
 pub struct VfxRenderResources {
     /// Compiled billboard shader module (kept alive for the pipeline).
+    #[allow(dead_code)]
     pub shader: acacia_gpu::api::ShaderModule,
     /// Group-0 (view uniform) bind group layout. Reused by [`VfxViewBuffer`].
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
@@ -156,11 +172,12 @@ pub struct VfxRenderResources {
     /// indirect billboard pipeline, which binds the same per-emitter texture
     /// bind groups at its own `@group(2)`.
     pub texture_bgl: acacia_gpu::api::BindGroupLayout,
-    /// The billboard render pipeline.
-    pub pipeline: acacia_gpu::api::RenderPipeline,
-    /// The CPU-built geometry pipeline, drawing trail ribbons and instanced
-    /// meshes from the same shader module's `vs_geometry` entry point.
-    pub geometry_pipeline: acacia_gpu::api::RenderPipeline,
+    /// Group-2 (per-emitter draw uniform, dynamic offset) layout.
+    draw_bgl: acacia_gpu::api::BindGroupLayout,
+    /// The billboard and geometry pipelines, one per blend mode.
+    pipelines: ParticlePipelines,
+    /// This frame's per-emitter draw uniforms.
+    draw_ring: DrawUniformRing,
     /// Unit quad vertex buffer (slot 0).
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer (6 u16).
@@ -173,6 +190,7 @@ pub struct VfxRenderResources {
     /// texture. Kept inline (not in a `TextureStore`) so the bind group can be
     /// built without threading the store through the render feature. Owned here
     /// to keep the view alive for `default_texture_bind_group`.
+    #[allow(dead_code)]
     pub default_texture_view: acacia_gpu::api::TextureView,
     /// Bind group for the default white texture + sampler (group 1).
     pub default_texture_bind_group: acacia_gpu::api::BindGroup,
@@ -184,6 +202,16 @@ pub struct VfxRenderResources {
     texture_bind_groups: HashMap<AssetId, acacia_gpu::api::BindGroup>,
     /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
     emitter_instances: HashMap<EmitterKey, EmitterInstances>,
+    /// The GPU draw pipelines, built the first frame a GPU pool draws.
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+    gpu_pipelines: GpuPipelinesState,
+    /// This frame's GPU pool draws, keyed like the CPU entries.
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+    gpu_draws: HashMap<EmitterKey, GpuDrawEntry>,
+    /// The keys drawn this frame, in draw order (see [`compare_draws`]).
+    /// The draw loops walk this list rather than the map, whose iteration
+    /// order is arbitrary.
+    draw_order: Vec<EmitterKey>,
     /// Color format the pipeline was built against.
     color_format: acacia_gpu::api::TextureFormat,
     /// Depth format the pipeline was built against.
@@ -211,16 +239,18 @@ impl VfxRenderResources {
         let shader = compile_billboard_shader(gpu, shaders)?;
         let view_bgl = view_bind_group_layout(gpu)?;
         let texture_bgl = texture_bind_group_layout(gpu)?;
+        let draw_bgl = draw_bind_group_layout(gpu)?;
         let inputs = ParticlePipelineInputs {
             shader: &shader,
             view_bgl: &view_bgl,
             texture_bgl: &texture_bgl,
+            draw_bgl: &draw_bgl,
             color_format,
             depth_format,
             sample_count,
         };
-        let pipeline = create_billboard_pipeline(gpu, &inputs)?;
-        let geometry_pipeline = create_geometry_pipeline(gpu, &inputs)?;
+        let pipelines = ParticlePipelines::new(gpu, &inputs)?;
+        let draw_ring = DrawUniformRing::new(gpu, &draw_bgl, DrawUniformRing::INITIAL_CAPACITY)?;
 
         let identity_instance_buffer =
             gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -229,11 +259,12 @@ impl VfxRenderResources {
                 usage: acacia_gpu::api::BufferUsages::VERTEX,
             })?;
 
-        let quad_vertex_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-            label: Some("acacia.particles.unit_quad_vb"),
-            contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
-            usage: acacia_gpu::api::BufferUsages::VERTEX,
-        })?;
+        let quad_vertex_buffer =
+            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                label: Some("acacia.particles.unit_quad_vb"),
+                contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
+                usage: acacia_gpu::api::BufferUsages::VERTEX,
+            })?;
         let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
@@ -255,8 +286,9 @@ impl VfxRenderResources {
             shader,
             view_bgl,
             texture_bgl,
-            pipeline,
-            geometry_pipeline,
+            draw_bgl,
+            pipelines,
+            draw_ring,
             quad_vertex_buffer,
             quad_index_buffer,
             identity_instance_buffer,
@@ -265,6 +297,11 @@ impl VfxRenderResources {
             default_texture_bind_group,
             texture_bind_groups: HashMap::new(),
             emitter_instances: HashMap::new(),
+            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+            gpu_pipelines: GpuPipelinesState::default(),
+            #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+            gpu_draws: HashMap::new(),
+            draw_order: Vec::new(),
             color_format,
             depth_format,
             sample_count,
@@ -306,6 +343,11 @@ impl VfxRenderResources {
     /// build's layout + sampler.
     fn has_texture_bind_group(&self, texture: AssetId) -> bool {
         self.texture_bind_groups.contains_key(&texture)
+    }
+
+    /// Drop the cached bind group over an evicted particle texture.
+    fn remove_texture_bind_group(&mut self, texture: AssetId) {
+        self.texture_bind_groups.remove(&texture);
     }
 
     /// Build and cache the `@group(1)` bind group over an uploaded particle
@@ -358,7 +400,8 @@ impl VfxRenderResources {
             let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
                 label: Some("acacia.particles.instance_buffer"),
                 size: cap as u64 * std::mem::size_of::<ParticleInstance3D>() as u64,
-                usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::VERTEX
+                    | acacia_gpu::api::BufferUsages::COPY_DST,
             })?;
             self.emitter_instances.insert(
                 key,
@@ -368,11 +411,14 @@ impl VfxRenderResources {
                     count: 0,
                     texture: None,
                     draw: EmitterDraw::Billboard,
+                    blend: BlendMode::Alpha,
+                    draw_offset: 0,
                     geometry: None,
                 },
             );
         }
-        Ok(self.emitter_instances
+        Ok(self
+            .emitter_instances
             .get_mut(&key)
             .expect("entry just inserted/confirmed"))
     }
@@ -380,6 +426,7 @@ impl VfxRenderResources {
     /// The mesh whose vertices are currently uploaded for `key`, if any. The
     /// upload phase compares this against the mesh the effect authors so a
     /// static mesh is written to the GPU once, not once per frame.
+    #[cfg(feature = "particles3d")]
     fn geometry_source(&self, key: EmitterKey) -> Option<AssetId> {
         self.emitter_instances
             .get(&key)
@@ -459,7 +506,7 @@ impl VfxRenderResources {
     ///
     /// * `live` — emitters that uploaded instances this frame (playing/paused,
     ///   with particles). Their `count` was just written and is kept as-is.
-    /// * `existing` — emitters whose `ParticleSystem3D` still exists in the
+    /// * `existing` — emitters whose particle system still exists in the
     ///   world this frame (any state).
     ///
     /// A cached entry **not** in `live` has its draw count zeroed: the emitter
@@ -472,6 +519,7 @@ impl VfxRenderResources {
         live: &HashSet<EmitterKey>,
         existing: &HashSet<EmitterKey>,
     ) {
+        self.draw_order.retain(|key| live.contains(key));
         // Drop buffers for emitters that no longer exist (despawned / removed).
         self.emitter_instances
             .retain(|key, _| keep_cache_entry(*key, existing));
@@ -518,101 +566,4 @@ fn select_texture_bind_group<'a, T>(
     authored
         .and_then(|texture| built.get(&texture))
         .unwrap_or(default)
-}
-
-struct VfxInstanceUpload {
-    key: EmitterKey,
-    max_particles: u32,
-    instances: Vec<ParticleInstance3D>,
-    /// Texture asset id authored by this emitter's effect, carried through to
-    /// the cached [`EmitterInstances`] so the draw loop can bind it.
-    texture: Option<AssetId>,
-    /// What this emitter draws, decided from its effect's render mode.
-    draw: EmitterDraw,
-    /// This frame's ribbon vertices for an [`EmitterDraw::Trail`] emitter.
-    /// Empty for every other draw — a mesh's vertices come from the asset, not
-    /// from per-frame particle state, so they are uploaded straight from the
-    /// resolved [`Mesh`](acacia_mesh::Mesh) instead of being staged here.
-    vertices: Vec<VfxGeometryVertex>,
-    /// Index list matching [`Self::vertices`].
-    indices: Vec<u32>,
-}
-
-impl Default for VfxInstanceUpload {
-    fn default() -> Self {
-        #[cfg(feature = "particles3d")]
-        let key = EmitterKey::three_d(Entity::new(0, 0));
-        #[cfg(all(not(feature = "particles3d"), feature = "particles2d"))]
-        let key = EmitterKey::two_d(Entity::new(0, 0));
-        #[cfg(not(any(feature = "particles3d", feature = "particles2d")))]
-        let key: EmitterKey =
-            unreachable!("VfxInstanceUpload::default needs a particle-view feature");
-        Self {
-            key,
-            max_particles: 0,
-            instances: Vec::new(),
-            texture: None,
-            draw: EmitterDraw::Billboard,
-            vertices: Vec::new(),
-            indices: Vec::new(),
-        }
-    }
-}
-
-impl VfxInstanceUpload {
-    fn reset(&mut self) {
-        self.max_particles = 0;
-        self.texture = None;
-        self.draw = EmitterDraw::Billboard;
-        self.instances.clear();
-        self.vertices.clear();
-        self.indices.clear();
-    }
-}
-
-#[derive(Default)]
-struct VfxInstancePrepScratch {
-    uploads: Vec<VfxInstanceUpload>,
-    upload_count: usize,
-    existing: HashSet<EmitterKey>,
-    live: HashSet<EmitterKey>,
-    /// Effects already warned about for authoring `Mesh` without a mesh.
-    ///
-    /// Deliberately **not** cleared per frame: the warning names an authoring
-    /// hole that will not fix itself, so it is emitted once per effect rather
-    /// than once per effect per frame.
-    warned_meshless: HashSet<AssetId>,
-}
-
-impl Resource for VfxInstancePrepScratch {}
-
-impl VfxInstancePrepScratch {
-    fn begin_frame(&mut self) {
-        self.upload_count = 0;
-        self.existing.clear();
-        self.live.clear();
-        for upload in &mut self.uploads {
-            upload.reset();
-        }
-    }
-
-    fn next_upload(&mut self, key: EmitterKey) -> &mut VfxInstanceUpload {
-        let index = self.upload_count;
-        self.upload_count += 1;
-        if index == self.uploads.len() {
-            self.uploads.push(VfxInstanceUpload::default());
-        }
-        let upload = &mut self.uploads[index];
-        upload.key = key;
-        upload.reset();
-        upload
-    }
-
-    fn active_uploads(&self) -> &[VfxInstanceUpload] {
-        &self.uploads[..self.upload_count]
-    }
-
-    fn active_uploads_empty(&self) -> bool {
-        self.upload_count == 0
-    }
 }

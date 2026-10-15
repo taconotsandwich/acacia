@@ -135,10 +135,39 @@ fn sort_keys<T>(keys: &mut [CurveKey<T>]) {
     keys.sort_by(|a, b| a.t.total_cmp(&b.t));
 }
 
+/// The serialized form of a [`Curve`] or [`Gradient`]: the key list exactly as
+/// authored. Deserialization goes through [`sorted_keys`], so a hand-edited
+/// document with keys out of order samples the same as a sorted one.
+#[derive(Deserialize)]
+struct KeysRepr<T> {
+    keys: Vec<CurveKey<T>>,
+}
+
+/// Validate and sort deserialized keys: every `t` must be finite (a NaN or
+/// infinite time has no place on a normalized lifetime), then keys are sorted
+/// ascending by `t` like every constructor does.
+fn sorted_keys<T>(repr: KeysRepr<T>) -> Result<Vec<CurveKey<T>>, String> {
+    let mut keys = repr.keys;
+    if let Some(key) = keys.iter().find(|key| !key.t.is_finite()) {
+        return Err(format!("curve key time must be finite, found {}", key.t));
+    }
+    sort_keys(&mut keys);
+    Ok(keys)
+}
+
 /// A keyframed scalar/vector curve evaluated over normalized lifetime.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "KeysRepr<T>")]
 pub struct Curve<T: Lerp + Copy> {
     keys: Vec<CurveKey<T>>,
+}
+
+impl<T: Lerp + Copy> TryFrom<KeysRepr<T>> for Curve<T> {
+    type Error = String;
+
+    fn try_from(repr: KeysRepr<T>) -> Result<Self, Self::Error> {
+        sorted_keys(repr).map(|keys| Self { keys })
+    }
 }
 
 impl<T: Lerp + Copy> Curve<T> {
@@ -198,8 +227,17 @@ impl<T: Lerp + Copy> Curve<T> {
 /// A keyframed gradient (e.g. color over lifetime). Identical in behavior to
 /// [`Curve`]; the distinct type documents intent at call sites.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "KeysRepr<T>")]
 pub struct Gradient<T: Lerp + Copy> {
     keys: Vec<CurveKey<T>>,
+}
+
+impl<T: Lerp + Copy> TryFrom<KeysRepr<T>> for Gradient<T> {
+    type Error = String;
+
+    fn try_from(repr: KeysRepr<T>) -> Result<Self, Self::Error> {
+        sorted_keys(repr).map(|keys| Self { keys })
+    }
 }
 
 impl<T: Lerp + Copy> Gradient<T> {

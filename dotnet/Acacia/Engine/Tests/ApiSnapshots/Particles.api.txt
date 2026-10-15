@@ -1,0 +1,220 @@
+enum Acacia.Engine.Particles.ParticleBackend : byte
+    Cpu = 0
+    Gpu = 1
+
+readonly struct Acacia.Engine.Particles.ParticleCollisionEvent
+    Node? CollidedNode { get; }
+    Node? Emitter { get; }
+    Vector3 Normal { get; }
+    Vector3 Position { get; }
+    ctor(Node? emitter, Vector3 position, Vector3 normal, Node? collidedNode)
+
+readonly struct Acacia.Engine.Particles.ParticleCollisionEvent2D
+    Node? CollidedNode { get; }
+    Node? Emitter { get; }
+    Vector2 Normal { get; }
+    Vector2 Position { get; }
+    ctor(Node? emitter, Vector2 position, Vector2 normal, Node? collidedNode)
+
+readonly struct Acacia.Engine.Particles.ParticleDeathEvent
+    Node? Emitter { get; }
+    Vector3 Position { get; }
+    Vector3 Velocity { get; }
+    ctor(Node? emitter, Vector3 position, Vector3 velocity, float lifetime)
+    float Lifetime { get; }
+
+readonly struct Acacia.Engine.Particles.ParticleDeathEvent2D
+    Node? Emitter { get; }
+    Vector2 Position { get; }
+    Vector2 Velocity { get; }
+    ctor(Node? emitter, Vector2 position, Vector2 velocity, float lifetime)
+    float Lifetime { get; }
+
+[AssetCatalogType("acacia.vfx.particleeffect")] sealed class Acacia.Engine.Particles.ParticleEffect : Asset
+    ctor()
+
+enum Acacia.Engine.Particles.ParticleFinishedAction : byte
+    Destroy = 2
+    Disable = 1
+    None = 0
+
+readonly struct Acacia.Engine.Particles.ParticleParameter : IEquatable<ParticleParameter>
+    bool Equals(ParticleParameter other)
+    bool Equals(object? obj)
+    ctor(string name)
+    int GetHashCode()
+    static ParticleParameter op_Implicit(string name)
+    static bool op_Equality(ParticleParameter left, ParticleParameter right)
+    static bool op_Inequality(ParticleParameter left, ParticleParameter right)
+    string Name { get; }
+    string ToString()
+
+readonly struct Acacia.Engine.Particles.ParticleParameters
+    Vector2 GetVector2(ParticleParameter parameter)
+    Vector3 GetVector3(ParticleParameter parameter)
+    Vector4 GetColor(ParticleParameter parameter)
+    bool GetBool(ParticleParameter parameter)
+    bool Has(ParticleParameter parameter)
+    bool Reset(ParticleParameter parameter)
+    bool TryGetBool(ParticleParameter parameter, out bool value)
+    bool TryGetColor(ParticleParameter parameter, out Vector4 value)
+    bool TryGetFloat(ParticleParameter parameter, out float value)
+    bool TryGetInt(ParticleParameter parameter, out int value)
+    bool TryGetVector2(ParticleParameter parameter, out Vector2 value)
+    bool TryGetVector3(ParticleParameter parameter, out Vector3 value)
+    float GetFloat(ParticleParameter parameter)
+    int GetInt(ParticleParameter parameter)
+    void SetBool(ParticleParameter parameter, bool value)
+    void SetColor(ParticleParameter parameter, Color value)
+    void SetColor(ParticleParameter parameter, Vector4 value)
+    void SetFloat(ParticleParameter parameter, float value)
+    void SetInt(ParticleParameter parameter, int value)
+    void SetVector2(ParticleParameter parameter, Vector2 value)
+    void SetVector3(ParticleParameter parameter, Vector3 value)
+
+enum Acacia.Engine.Particles.ParticleSeedMode : byte
+    Fixed = 0
+    Random = 1
+
+enum Acacia.Engine.Particles.ParticleStopBehavior : byte
+    StopEmitting = 0
+    StopEmittingAndClear = 1
+
+readonly struct Acacia.Engine.Particles.ParticleSystemFinishedEvent
+    Node? Emitter { get; }
+    ctor(Node? emitter)
+
+readonly struct Acacia.Engine.Particles.ParticleSystemFinishedEvent2D
+    Node? Emitter { get; }
+    ctor(Node? emitter)
+
+enum Acacia.Engine.Particles.ParticleSystemState : byte
+    Finishing = 3
+    Paused = 1
+    Playing = 0
+    Stopped = 2
+
+sealed class Acacia.Engine.Particles2D.CpuParticleSystem2D : ParticleSystem2D
+    ParticleBackend Backend { get; }
+    int GetParticles(Span<Particle2D> destination)
+    int SetParticles(ReadOnlySpan<Particle2D> particles)
+    static CpuParticleSystem2D Of(EntityRef entity)
+
+sealed class Acacia.Engine.Particles2D.GpuParticleSystem2D : ParticleSystem2D
+    ParticleBackend Backend { get; }
+    static GpuParticleSystem2D Of(EntityRef entity)
+
+struct Acacia.Engine.Particles2D.Particle2D
+    Vector2 Position
+    Vector2 Velocity
+    Vector4 Color
+    float Age
+    float AngularVelocity
+    float Lifetime
+    float Rotation
+    float Size
+
+readonly struct Acacia.Engine.Particles2D.ParticleEmitParams2D
+    Vector2? Position { get; init; }
+    Vector2? Velocity { get; init; }
+    Vector4? Color { get; init; }
+    bool ApplyShapeToPosition { get; init; }
+    float? AngularVelocity { get; init; }
+    float? Lifetime { get; init; }
+    float? Rotation { get; init; }
+    float? Size { get; init; }
+
+abstract class Acacia.Engine.Particles2D.ParticleSystem2D : Component2D, IEnableableComponent
+    AssetRef<ParticleEffect> Effect { get; set; }
+    ParticleBackend Backend { get; }
+    ParticleFinishedAction FinishedAction { get; set; }
+    ParticleParameters Parameters { get; }
+    ParticleSeedMode SeedMode { get; set; }
+    ParticleSystemState State { get; }
+    RenderLayerMask RenderLayers { get; set; }
+    bool AutoPlay { get; set; }
+    bool Enabled { get; set; }
+    bool IsAlive { get; }
+    bool IsEmitting { get; }
+    bool IsPaused { get; }
+    bool IsPlaying { get; }
+    bool IsStopped { get; }
+    float PlaybackTime { get; }
+    float SimulationSpeed { get; set; }
+    int MaxParticles { get; set; }
+    int ParticleCount { get; }
+    int PendingEmit { get; }
+    int SortingOrder { get; set; }
+    static ParticleSystem2D Of(EntityRef entity)
+    ulong Seed { get; set; }
+    void Clear()
+    void Emit(int count)
+    void Emit(int count, in ParticleEmitParams2D overrides)
+    void Pause()
+    void Play()
+    void Restart(bool keepSeed = false)
+    void Simulate(float seconds, bool restart = true)
+    void Stop(ParticleStopBehavior behavior = ParticleStopBehavior.StopEmitting)
+
+sealed class Acacia.Engine.Particles3D.CpuParticleSystem3D : ParticleSystem3D
+    ParticleBackend Backend { get; }
+    int GetParticles(Span<Particle3D> destination)
+    int SetParticles(ReadOnlySpan<Particle3D> particles)
+    static CpuParticleSystem3D Of(EntityRef entity)
+
+sealed class Acacia.Engine.Particles3D.GpuParticleSystem3D : ParticleSystem3D
+    ParticleBackend Backend { get; }
+    static GpuParticleSystem3D Of(EntityRef entity)
+
+struct Acacia.Engine.Particles3D.Particle3D
+    Vector3 Position
+    Vector3 Velocity
+    Vector4 Color
+    float Age
+    float AngularVelocity
+    float Lifetime
+    float Rotation
+    float Size
+
+readonly struct Acacia.Engine.Particles3D.ParticleEmitParams3D
+    Vector3? Position { get; init; }
+    Vector3? Velocity { get; init; }
+    Vector4? Color { get; init; }
+    bool ApplyShapeToPosition { get; init; }
+    float? AngularVelocity { get; init; }
+    float? Lifetime { get; init; }
+    float? Rotation { get; init; }
+    float? Size { get; init; }
+
+abstract class Acacia.Engine.Particles3D.ParticleSystem3D : Component3D, IEnableableComponent
+    AssetRef<ParticleEffect> Effect { get; set; }
+    ParticleBackend Backend { get; }
+    ParticleFinishedAction FinishedAction { get; set; }
+    ParticleParameters Parameters { get; }
+    ParticleSeedMode SeedMode { get; set; }
+    ParticleSystemState State { get; }
+    RenderLayerMask RenderLayers { get; set; }
+    bool AutoPlay { get; set; }
+    bool Enabled { get; set; }
+    bool IsAlive { get; }
+    bool IsEmitting { get; }
+    bool IsPaused { get; }
+    bool IsPlaying { get; }
+    bool IsStopped { get; }
+    float PlaybackTime { get; }
+    float SimulationSpeed { get; set; }
+    int MaxParticles { get; set; }
+    int ParticleCount { get; }
+    int PendingEmit { get; }
+    int SortingOrder { get; set; }
+    static ParticleSystem3D Of(EntityRef entity)
+    ulong Seed { get; set; }
+    void Clear()
+    void Emit(int count)
+    void Emit(int count, in ParticleEmitParams3D overrides)
+    void Pause()
+    void Play()
+    void Restart(bool keepSeed = false)
+    void Simulate(float seconds, bool restart = true)
+    void Stop(ParticleStopBehavior behavior = ParticleStopBehavior.StopEmitting)
+

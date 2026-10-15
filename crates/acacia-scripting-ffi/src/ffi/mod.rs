@@ -42,9 +42,9 @@ pub mod navigation_debug;
 pub mod node;
 pub mod node_asset;
 #[cfg(feature = "internal-particles")]
-pub mod particle_emitter;
-#[cfg(feature = "internal-particles")]
 pub mod particle_events;
+#[cfg(feature = "internal-particles")]
+pub mod particle_system;
 #[cfg(feature = "acacia-persistence")]
 pub mod persistence;
 pub mod profiler;

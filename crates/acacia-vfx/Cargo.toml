@@ -43,16 +43,28 @@ serde = { workspace = true }
 bytemuck = { workspace = true }
 tracing = { workspace = true }
 
+# The GPU alive-count readback waits on its worker thread (native only).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster.workspace = true
+
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 toml = { workspace = true, features = ["parse", "display"] }
 proptest = { workspace = true }
+insta = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
 # Parse-only WGSL validation in tests (no GPU device required). Pinned to the
 # same major as the workspace `wgpu = "=29.0.4"`, which re-exports this exact naga.
 naga = { version = "=29.0.4", features = ["wgsl-in"] }
+# The public-API snapshot walks the crate's source the way rustc resolves it.
+acacia-module-files = { path = "../acacia-module-files" }
+prettyplease = "=0.2.37"
+proc-macro2 = "=1.0.107"
+quote = "=1.0.47"
+syn = { version = "=2.0.118", features = ["full"] }

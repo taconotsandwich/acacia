@@ -15,20 +15,15 @@ use crate::buffer::{ParticleBuffer, ParticleVec};
 
 /// Per-instance data for one CPU particle, consumed by the billboard shader.
 ///
-/// Layout (32 bytes, alignment 4):
+/// Layout (52 bytes, alignment 4):
 /// ```text
 ///   0..12  position  [f32; 3]   world-space center
 ///  12..16  size      f32        world-space quad size (uniform)
 ///  16..20  color     u32        packed linear RGBA8 (see [`pack_color`])
 ///  20..24  rotation  f32        screen-space roll in radians
 ///  24..40  uv_rect   [f32; 4]   (u0, v0, u1, v1) atlas-normalized
+///  40..52  velocity  [f32; 3]   world-space velocity (stretched billboards)
 /// ```
-///
-/// Note: with `uv_rect` the struct is 40 bytes, not the 32 quoted in the spec
-/// prose — `[f32; 4]` for the UV rect costs 16 bytes. The fields exactly match
-/// the spec's named set (position, size, color, rotation, uv_rect); the size
-/// note in the spec ("~32 bytes") predates folding the full UV rect in. We
-/// keep the full rect so texture-sheet frames work without a second lookup.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct ParticleInstance3D {
@@ -42,12 +37,14 @@ pub struct ParticleInstance3D {
     pub rotation: f32,
     /// Atlas-normalized UV rect `(u0, v0, u1, v1)`.
     pub uv_rect: [f32; 4],
+    /// World-space velocity; a stretched billboard lengthens along it.
+    pub velocity: [f32; 3],
 }
 
 // Compile-time layout assertions.
 const _: () = assert!(
-    std::mem::size_of::<ParticleInstance3D>() == 40,
-    "ParticleInstance3D must be 40 bytes"
+    std::mem::size_of::<ParticleInstance3D>() == 52,
+    "ParticleInstance3D must be 52 bytes"
 );
 const _: () = assert!(
     std::mem::align_of::<ParticleInstance3D>() == 4,
@@ -84,6 +81,7 @@ pub fn pack_color(color: Vec4) -> u32 {
 /// Provided for round-trip testing and parity with the shader's
 /// `unpack4x8unorm`.
 #[inline]
+#[cfg(test)]
 pub fn unpack_color(packed: u32) -> Vec4 {
     let r = (packed & 0xFF) as f32 / 255.0;
     let g = ((packed >> 8) & 0xFF) as f32 / 255.0;
@@ -124,8 +122,8 @@ pub fn uv_rect_for_frame(frame: u32, columns: u32, rows: u32) -> [f32; 4] {
 /// Build a `Vec<ParticleInstance3D>` from an emitter's particle buffer.
 ///
 /// One instance per live particle (`buffer.count()`). Reads `positions`,
-/// `sizes`, `colors`, `rotations`, and `custom_data` (slot `[0]` = texture-
-/// sheet frame index). When an optional field is disabled the per-particle
+/// `velocities`, `sizes`, `colors`, `rotations`, and `custom_data` (slot `[0]`
+/// = texture-sheet frame index). When an optional field is disabled the per-particle
 /// default is used ([`DEFAULT_PARTICLE_SIZE`], [`DEFAULT_PARTICLE_COLOR`],
 /// rotation `0.0`).
 ///
@@ -137,6 +135,7 @@ pub fn uv_rect_for_frame(frame: u32, columns: u32, rows: u32) -> [f32; 4] {
 /// Positions are widened to `[f32; 3]` via [`ParticleVec::to_vec3`] so the 2D
 /// (`Vec2`) and 3D (`Vec3`) buffers share this one builder (2D particles land
 /// on the `z = 0` plane).
+#[cfg(test)]
 pub fn build_instances<V: ParticleVec>(
     buffer: &ParticleBuffer<V>,
     sheet_grid: Option<(u32, u32)>,
@@ -164,6 +163,7 @@ pub(crate) fn build_instances_into<V: ParticleVec>(
     }
 
     let positions = buffer.positions();
+    let velocities = buffer.velocities();
     let sizes = buffer.sizes();
     let colors = buffer.colors();
     let rotations = buffer.rotations();
@@ -191,6 +191,7 @@ pub(crate) fn build_instances_into<V: ParticleVec>(
             color,
             rotation,
             uv_rect,
+            velocity: velocities[i].to_vec3().to_array(),
         });
     }
 }
@@ -198,7 +199,7 @@ pub(crate) fn build_instances_into<V: ParticleVec>(
 /// wgpu vertex buffer layout for [`ParticleInstance3D`]. The shader binds it at
 /// vertex slot 1 (slot 0 is the shared unit-quad mesh, locations 0..1).
 pub fn vertex_buffer_layout() -> VertexBufferLayout<'static> {
-    // Attribute locations 2..6 (slot-0 unit quad uses 0..1).
+    // Attribute locations 2..6 and 8 (slot-0 vertices use 0..1 and 7).
     const ATTRS: &[VertexAttribute] = &[
         // position -> @location(2)
         VertexAttribute {
@@ -229,6 +230,12 @@ pub fn vertex_buffer_layout() -> VertexBufferLayout<'static> {
             format: VertexFormat::Float32x4,
             offset: 24,
             shader_location: 6,
+        },
+        // velocity -> @location(8)
+        VertexAttribute {
+            format: VertexFormat::Float32x3,
+            offset: 40,
+            shader_location: 8,
         },
     ];
 

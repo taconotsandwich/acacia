@@ -1,5 +1,61 @@
 use super::*;
 use acacia_core::AssetId;
+use glam::Vec3;
+
+use crate::effect::Burst;
+use crate::test_support::rate_effect;
+use crate::value::ParticleValue;
+
+/// The component these tests drive. Every system shares one emitter core,
+/// so the tests hold for each; this one exists in every particle build.
+#[cfg(feature = "particles3d")]
+type Emitter = CpuParticleSystem3D;
+#[cfg(not(feature = "particles3d"))]
+type Emitter = CpuParticleSystem2D;
+
+/// The GPU system of [`Emitter`]'s dimension, for the frame-plan tests.
+#[cfg(feature = "particles3d")]
+type GpuEmitter = GpuParticleSystem3D;
+#[cfg(not(feature = "particles3d"))]
+type GpuEmitter = GpuParticleSystem2D;
+
+/// A `Point` effect emitting `rate` particles per second at speed 1, each
+/// living long enough to outlast the test.
+fn moving_effect(rate: f32, max_particles: u32) -> ParticleEffect {
+    let mut effect = rate_effect(rate, 1000.0);
+    effect.initial.speed = ParticleValue::constant(1.0);
+    effect.lifecycle.max_particles = max_particles;
+    effect
+}
+
+/// Run one frame of an unrotated emitter at the origin and take the GPU
+/// plan it recorded.
+fn gpu_plan(
+    emitter: &mut GpuEmitter,
+    effect: &ParticleEffect,
+    dt: f32,
+    visible: bool,
+    budget: Option<&mut crate::budget::VfxBudget>,
+) -> GpuFramePlan {
+    let compiled = CompiledEffect::compile(effect);
+    let transform = EmitterTransform::default();
+    let capacity = emitter.capacity_for(compiled.lifecycle.max_particles);
+    let mut inputs = StepInputs::standalone(transform, emitter.seed, capacity);
+    inputs.visible = visible;
+    inputs.budget = budget;
+    emitter.simulate_compiled(&compiled, dt, inputs);
+    emitter.take_gpu_plan()
+}
+
+/// One standalone step of an unrotated emitter at the origin.
+fn step(emitter: &mut Emitter, effect: &ParticleEffect, dt: f32) {
+    emitter.simulate_step(effect, dt, Default::default(), Default::default());
+}
+
+/// Particles a plan releases across its steps.
+fn planned_spawns(plan: &GpuFramePlan) -> u32 {
+    plan.steps.iter().map(|step| step.spawn).sum()
+}
 
 #[test]
 fn emitter_state_default_is_playing() {
@@ -14,7 +70,7 @@ fn backend_default_is_cpu() {
 #[test]
 fn new_records_effect_id_and_starts_playing() {
     let id = AssetId::new();
-    let emitter = ParticleSystem3D::new(Handle::new(id));
+    let emitter = Emitter::new(Handle::new(id));
     assert_eq!(emitter.effect.id(), id);
     assert!(emitter.is_playing());
     assert!(!emitter.is_paused());
@@ -24,77 +80,81 @@ fn new_records_effect_id_and_starts_playing() {
 
 #[test]
 fn taking_event_buffers_preserves_internal_capacity() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
 
-    emitter.death_events.reserve(4);
-    let death_capacity = emitter.death_events.capacity();
+    emitter.core.death_events.reserve(4);
+    let death_capacity = emitter.core.death_events.capacity();
     emitter
+        .core
         .death_events
-        .push(crate::events::ParticleDeathEvent {
-            position: Vec3::ONE,
-            velocity: Vec3::ZERO,
-            lifetime: 1.0,
-        });
+        .push(crate::events::ParticleDeathEvent::new(
+            Vec3::ONE,
+            Vec3::ZERO,
+            1.0,
+        ));
 
     let deaths = emitter.take_death_events();
     assert_eq!(deaths.len(), 1);
-    assert!(emitter.death_events.is_empty());
-    assert_eq!(emitter.death_events.capacity(), death_capacity);
+    assert!(emitter.core.death_events.is_empty());
+    assert_eq!(emitter.core.death_events.capacity(), death_capacity);
 
-    emitter.collision_events.reserve(4);
-    let collision_capacity = emitter.collision_events.capacity();
+    emitter.core.collision_events.reserve(4);
+    let collision_capacity = emitter.core.collision_events.capacity();
     emitter
+        .core
         .collision_events
-        .push(crate::events::ParticleCollisionEvent {
-            position: Vec3::ZERO,
-            normal: Vec3::Y,
-            collided: None,
-        });
+        .push(crate::events::ParticleCollisionEvent::new(
+            Vec3::ZERO,
+            Vec3::Y,
+            None,
+        ));
 
     let collisions = emitter.take_collision_events();
     assert_eq!(collisions.len(), 1);
-    assert!(emitter.collision_events.is_empty());
-    assert_eq!(emitter.collision_events.capacity(), collision_capacity);
+    assert!(emitter.core.collision_events.is_empty());
+    assert_eq!(emitter.core.collision_events.capacity(), collision_capacity);
 }
 
 #[test]
 fn draining_event_buffers_preserves_internal_capacity() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
 
-    emitter.death_events.reserve(4);
-    let death_capacity = emitter.death_events.capacity();
+    emitter.core.death_events.reserve(4);
+    let death_capacity = emitter.core.death_events.capacity();
     emitter
+        .core
         .death_events
-        .push(crate::events::ParticleDeathEvent {
-            position: Vec3::ONE,
-            velocity: Vec3::ZERO,
-            lifetime: 1.0,
-        });
+        .push(crate::events::ParticleDeathEvent::new(
+            Vec3::ONE,
+            Vec3::ZERO,
+            1.0,
+        ));
 
     let deaths = emitter.drain_death_events().count();
     assert_eq!(deaths, 1);
-    assert!(emitter.death_events.is_empty());
-    assert_eq!(emitter.death_events.capacity(), death_capacity);
+    assert!(emitter.core.death_events.is_empty());
+    assert_eq!(emitter.core.death_events.capacity(), death_capacity);
 
-    emitter.collision_events.reserve(4);
-    let collision_capacity = emitter.collision_events.capacity();
+    emitter.core.collision_events.reserve(4);
+    let collision_capacity = emitter.core.collision_events.capacity();
     emitter
+        .core
         .collision_events
-        .push(crate::events::ParticleCollisionEvent {
-            position: Vec3::ZERO,
-            normal: Vec3::Y,
-            collided: None,
-        });
+        .push(crate::events::ParticleCollisionEvent::new(
+            Vec3::ZERO,
+            Vec3::Y,
+            None,
+        ));
 
     let collisions = emitter.drain_collision_events().count();
     assert_eq!(collisions, 1);
-    assert!(emitter.collision_events.is_empty());
-    assert_eq!(emitter.collision_events.capacity(), collision_capacity);
+    assert!(emitter.core.collision_events.is_empty());
+    assert_eq!(emitter.core.collision_events.capacity(), collision_capacity);
 }
 
 #[test]
 fn state_machine_play_pause_stop_restart() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
     emitter.max_particles = 16;
 
     // new -> playing
@@ -109,28 +169,33 @@ fn state_machine_play_pause_stop_restart() {
     // Pause retains both live particles and the pending queue.
     assert_eq!(emitter.pending_emit(), 4);
 
-    // stop -> not playing, particles cleared and pending queue reset.
-    emitter.stop();
+    // An immediate stop: not playing, particles cleared and pending queue
+    // reset.
+    emitter.stop_with(StopBehavior::StopEmittingAndClear);
     assert!(!emitter.is_playing());
     assert_eq!(emitter.state(), EmitterState::Stopped);
     assert_eq!(emitter.particle_count(), 0);
     assert_eq!(emitter.pending_emit(), 0);
 
-    // emit while stopped is a no-op.
+    // emit while stopped queues the particles and runs the emitter without
+    // its own emission.
     emitter.emit(4);
-    assert_eq!(emitter.pending_emit(), 0);
+    assert_eq!(emitter.pending_emit(), 4);
+    assert_eq!(emitter.state(), EmitterState::Finishing);
 
-    // restart -> playing again.
-    emitter.restart();
+    // restart -> playing again, the queue dropped.
+    emitter.restart(false);
     assert!(emitter.is_playing());
     assert_eq!(emitter.particle_count(), 0);
+    assert_eq!(emitter.pending_emit(), 0);
     emitter.emit(2);
     assert_eq!(emitter.pending_emit(), 2);
 }
 
+#[cfg(feature = "particles2d")]
 #[test]
 fn emit_queues_pending_and_accumulates() {
-    let mut emitter = ParticleSystem2D::new(Handle::new(AssetId::new()));
+    let mut emitter = CpuParticleSystem2D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 5;
     // emit no longer spawns directly; it accumulates a pending count that
     // the simulate step drains (and caps at max_particles).
@@ -143,16 +208,19 @@ fn emit_queues_pending_and_accumulates() {
 }
 
 #[test]
-fn emit_while_stopped_queues_nothing() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.stop();
+fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+    emitter.stop_with(StopBehavior::StopEmittingAndClear);
     emitter.emit(4);
-    assert_eq!(emitter.pending_emit(), 0);
+    assert_eq!(emitter.pending_emit(), 4);
+    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert!(!emitter.is_emitting());
+    assert!(emitter.is_alive());
 }
 
 #[test]
 fn clear_resets_particles_accumulator_and_pending() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
     emitter.max_particles = 8;
     emitter.emit(3);
     emitter.clear();
@@ -160,10 +228,11 @@ fn clear_resets_particles_accumulator_and_pending() {
     assert_eq!(emitter.pending_emit(), 0);
 }
 
+#[cfg(feature = "particles2d")]
 #[test]
 fn emitter_2d_constructs_and_plays() {
     let id = AssetId::new();
-    let emitter = ParticleSystem2D::new(Handle::new(id));
+    let emitter = CpuParticleSystem2D::new(Handle::new(id));
     assert_eq!(emitter.effect.id(), id);
     assert!(emitter.is_playing());
 }
@@ -171,16 +240,14 @@ fn emitter_2d_constructs_and_plays() {
 #[test]
 fn emitter_serde_round_trip_authored_fields() {
     let id = AssetId::new();
-    let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(id));
-    emitter.backend = ParticleBackend::Gpu;
+    let mut emitter = Emitter::from_ref(AssetRef::new(id));
     emitter.seed = 42;
     emitter.max_particles = 512;
     emitter.auto_play = false;
 
     let json = serde_json::to_string(&emitter).expect("serialize");
-    let parsed: ParticleSystem3D = serde_json::from_str(&json).expect("deserialize");
+    let parsed: Emitter = serde_json::from_str(&json).expect("deserialize");
     assert_eq!(parsed.effect.id(), id);
-    assert_eq!(parsed.backend, ParticleBackend::Gpu);
     assert_eq!(parsed.seed, 42);
     assert_eq!(parsed.max_particles, 512);
     assert!(!parsed.auto_play);
@@ -194,7 +261,7 @@ fn emitter_serde_round_trip_authored_fields() {
 #[test]
 fn auto_play_true_default_starts_playing() {
     // The default (and `new`/`from_ref`) keep auto_play = true -> Playing.
-    let emitter = ParticleSystem3D::default();
+    let emitter = Emitter::default();
     assert!(emitter.auto_play);
     assert!(emitter.is_playing());
     assert_eq!(emitter.state(), EmitterState::Playing);
@@ -204,8 +271,8 @@ fn auto_play_true_default_starts_playing() {
 /// Serializing a real emitter avoids hardcoding the (Uuid-string) `effect`
 /// wire format; the runtime `state` is rebuilt from `auto_play` on the way
 /// back in.
-fn deserialize_emitter_with_auto_play(auto_play: bool) -> ParticleSystem3D {
-    let emitter = ParticleSystem3D {
+fn deserialize_emitter_with_auto_play(auto_play: bool) -> Emitter {
+    let emitter = Emitter {
         auto_play,
         ..Default::default()
     };
@@ -230,23 +297,17 @@ fn auto_play_false_emits_nothing_until_play() {
     // step is gated off, so no particles appear; after Play() it emits.
     let mut emitter = deserialize_emitter_with_auto_play(false);
     emitter.max_particles = 64;
-    let effect = ParticleEffect {
-        spawn_rate: 100.0,
-        speed_range: (1.0, 1.0),
-        lifetime_range: (1000.0, 1000.0),
-        max_particles: 64,
-        ..Default::default()
-    };
+    let effect = moving_effect(100.0, 64);
 
     // Not playing -> simulate is a no-op, nothing spawns.
     assert!(!emitter.is_playing());
-    emitter.simulate_step(&effect, 0.1, Vec3::ZERO, |v| v);
+    step(&mut emitter, &effect, 0.1);
     assert_eq!(emitter.particle_count(), 0);
 
     // After Play() the emitter spawns on the next step.
     emitter.play();
     assert!(emitter.is_playing());
-    emitter.simulate_step(&effect, 0.1, Vec3::ZERO, |v| v);
+    step(&mut emitter, &effect, 0.1);
     assert!(emitter.particle_count() > 0);
 }
 
@@ -254,229 +315,288 @@ fn auto_play_false_emits_nothing_until_play() {
 fn auto_play_true_emits_immediately() {
     // The default auto_play = true emitter spawns on the first step without
     // any explicit Play() call.
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
     emitter.max_particles = 64;
     assert!(emitter.is_playing());
-    let effect = ParticleEffect {
-        spawn_rate: 100.0,
-        speed_range: (1.0, 1.0),
-        lifetime_range: (1000.0, 1000.0),
-        max_particles: 64,
-        ..Default::default()
-    };
-    emitter.simulate_step(&effect, 0.1, Vec3::ZERO, |v| v);
+    let effect = moving_effect(100.0, 64);
+    step(&mut emitter, &effect, 0.1);
     assert!(emitter.particle_count() > 0);
 }
 
 // -----------------------------------------------------------------------
-// GPU spawn step (CPU-side spawn-count bookkeeping for the GPU backend)
+// GPU frame plans (the CPU timeline, recorded for the GPU executor)
 // -----------------------------------------------------------------------
 
-fn gpu_point_effect(spawn_rate: f32) -> ParticleEffect {
-    ParticleEffect {
-        spawn_rate,
-        speed_range: (1.0, 1.0),
-        lifetime_range: (1000.0, 1000.0),
-        max_particles: 1000,
-        ..Default::default()
-    }
+fn gpu_emitter() -> GpuEmitter {
+    let mut emitter = GpuEmitter::new(Handle::new(AssetId::new()));
+    emitter.max_particles = 1000;
+    emitter
 }
 
 #[test]
-fn gpu_spawn_step_none_for_cpu_backend() {
-    // The GPU spawn step only drives Gpu-backed emitters.
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    assert_eq!(emitter.backend, ParticleBackend::Cpu);
-    let effect = gpu_point_effect(100.0);
-    assert!(emitter
-        .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, true, None)
-        .is_none());
+fn a_gpu_system_runs_nothing_on_the_cpu() {
+    let mut emitter = gpu_emitter();
+    let plan = gpu_plan(&mut emitter, &moving_effect(100.0, 1000), 0.1, true, None);
+    assert!(!plan.is_empty());
+    assert!(
+        emitter.core().particles.is_empty(),
+        "the device runs the step"
+    );
 }
 
 #[test]
-fn gpu_spawn_step_counts_match_cpu_rate() {
-    // rate 100, dt 0.01 => exactly 1 spawn per step (same arithmetic as the
-    // CPU spawn_rate accumulator), so 100 steps request 100 total.
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
-    let effect = gpu_point_effect(100.0);
+fn each_system_reports_its_backend() {
+    assert_eq!(Emitter::BACKEND, ParticleBackend::Cpu);
+    assert_eq!(GpuEmitter::BACKEND, ParticleBackend::Gpu);
+}
 
+#[test]
+fn gpu_plans_release_the_cpu_rate() {
+    // rate 100, dt 0.01 => exactly 1 spawn per step, as on the CPU.
+    let mut emitter = gpu_emitter();
+    let effect = moving_effect(100.0, 1000);
     let mut total = 0u32;
-    for _ in 0..100 {
-        let step = emitter
-            .gpu_spawn_step(&effect, 0.01, Vec3::ZERO, None, true, None)
-            .expect("gpu emitter yields a step");
-        total += step.spawn_count;
+    for frame in 1..=100 {
+        let plan = gpu_plan(&mut emitter, &effect, 0.01, true, None);
+        assert_eq!(plan.frame, frame, "each planned frame is numbered");
+        total += planned_spawns(&plan);
     }
     assert_eq!(total, 100);
+    assert_eq!(
+        emitter.core.particles.count(),
+        0,
+        "the CPU buffer stays empty"
+    );
 }
 
 #[test]
-fn gpu_spawn_step_includes_bursts_and_pending() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
-    emitter.emit(7); // scripted pending
-    let mut effect = gpu_point_effect(0.0);
-    effect.bursts = vec![crate::effect::Burst {
-        time: 0.0,
-        count: 50,
-        cycles: 0,
-        interval: 0.0,
-    }];
-    // First step: burst (50) at t=0 + drained pending (7) = 57.
-    let step = emitter
-        .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
-        .unwrap();
-    assert_eq!(step.spawn_count, 57);
+fn gpu_plans_include_bursts_and_queued_emits() {
+    let mut emitter = gpu_emitter();
+    emitter.emit(7);
+    let mut effect = moving_effect(0.0, 1000);
+    effect.emission.bursts = vec![Burst::once(0.0, 50)];
+    let plan = gpu_plan(&mut emitter, &effect, 0.016, true, None);
+    assert_eq!(planned_spawns(&plan), 57, "burst plus the queued emit");
     assert_eq!(emitter.pending_emit(), 0);
-    // Next step: no rate, burst already fired -> 0.
-    let step2 = emitter
-        .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
-        .unwrap();
-    assert_eq!(step2.spawn_count, 0);
+    let plan = gpu_plan(&mut emitter, &effect, 0.016, true, None);
+    assert_eq!(planned_spawns(&plan), 0, "the burst fired once");
 }
 
 #[test]
-fn gpu_spawn_step_clamped_by_budget() {
-    // A tight global budget caps the GPU spawn count (existing particles are
-    // never killed; only spawns are throttled — same rule as the CPU path).
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
-    let effect = gpu_point_effect(1000.0); // wants 100 at dt 0.1
-
+fn gpu_plans_respect_the_global_budget() {
+    // Spawns are throttled exactly as on the CPU; nothing alive is killed.
+    let mut emitter = gpu_emitter();
+    let effect = moving_effect(1000.0, 1000);
     let mut budget = crate::budget::VfxBudget::with_global_budget(30);
     budget.begin_frame();
-    let step = emitter
-        .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, true, Some(&mut budget))
-        .unwrap();
-    // Clamped to the 30 the budget allows.
-    assert_eq!(step.spawn_count, 30);
+    let plan = gpu_plan(&mut emitter, &effect, 0.1, true, Some(&mut budget));
+    assert_eq!(planned_spawns(&plan), 30);
     assert_eq!(budget.frame_remaining(), 0);
 }
 
 #[test]
-fn gpu_spawn_step_paused_returns_none() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
+fn a_paused_gpu_emitter_plans_nothing() {
+    let mut emitter = gpu_emitter();
     emitter.pause();
-    let effect = gpu_point_effect(100.0);
-    assert!(emitter
-        .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, true, None)
-        .is_none());
+    let plan = gpu_plan(&mut emitter, &moving_effect(100.0, 1000), 0.1, true, None);
+    assert!(plan.is_empty());
 }
 
 #[test]
-fn gpu_spawn_step_frozen_when_culled_offscreen_disabled() {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
-    let mut effect = gpu_point_effect(100.0);
+fn a_culled_gpu_emitter_freezes_when_off_screen_simulation_is_off() {
+    let mut emitter = gpu_emitter();
+    let mut effect = moving_effect(100.0, 1000);
     effect.culling.simulate_off_screen = false;
-    // Culled (visible = false) + off-screen sim disabled -> frozen (None).
-    assert!(emitter
-        .gpu_spawn_step(&effect, 0.1, Vec3::ZERO, None, false, None)
-        .is_none());
-    assert_eq!(emitter.elapsed(), 0.0);
+    let plan = gpu_plan(&mut emitter, &effect, 0.1, false, None);
+    assert!(plan.is_empty());
+    assert_eq!(emitter.playback_time(), 0.0);
 }
 
 #[test]
-fn gpu_spawn_step_time_zero_burst_fires_once_across_zero_dt_first_frame() {
-    // Regression (GPU-side S3): the engine delivers dt == 0 on the very first
-    // frame, so `elapsed` stays 0 across the first two steps. A one-shot
-    // `time: 0` burst must fire exactly N total (not 2N): the dt==0 first
-    // frame is SKIPPED (no spawn), and the following real frame fires it once.
+fn a_time_zero_burst_fires_once_across_a_zero_dt_first_frame() {
+    // The engine delivers dt == 0 on the first frame; it plans nothing, and
+    // the next frame fires the burst exactly once.
     const N: u32 = 50;
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
-    let mut effect = gpu_point_effect(0.0); // no continuous rate
-    effect.bursts = vec![crate::effect::Burst {
-        time: 0.0,
-        count: N,
-        cycles: 0,
-        interval: 0.0,
-    }];
-
-    // First frame: dt == 0 (the real first-frame delta). Skipped entirely:
-    // no step yielded, nothing spawned, elapsed untouched.
-    assert!(
-        emitter
-            .gpu_spawn_step(&effect, 0.0, Vec3::ZERO, None, true, None)
-            .is_none(),
-        "dt==0 first frame must be skipped (no spawn)"
-    );
-    assert_eq!(
-        emitter.elapsed(),
-        0.0,
-        "skipped dt==0 must not advance elapsed"
-    );
-
-    // Second frame: dt > 0, elapsed still 0 going in -> the burst fires once.
-    let step = emitter
-        .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
-        .expect("first advancing frame yields a step");
-    assert_eq!(step.spawn_count, N, "time:0 burst must fire exactly once");
-
-    // Third frame: elapsed > 0 now, the one-shot burst never re-fires.
-    let step3 = emitter
-        .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
-        .expect("step");
-    assert_eq!(step3.spawn_count, 0, "one-shot burst must not re-fire");
+    let mut emitter = gpu_emitter();
+    let mut effect = moving_effect(0.0, 1000);
+    effect.emission.bursts = vec![Burst::once(0.0, N)];
+    let plan = gpu_plan(&mut emitter, &effect, 0.0, true, None);
+    assert_eq!(planned_spawns(&plan), 0);
+    assert_eq!(emitter.playback_time(), 0.0);
+    let plan = gpu_plan(&mut emitter, &effect, 0.016, true, None);
+    assert_eq!(planned_spawns(&plan), N);
+    let plan = gpu_plan(&mut emitter, &effect, 0.016, true, None);
+    assert_eq!(planned_spawns(&plan), 0, "a one-shot burst never re-fires");
 }
 
 #[test]
-fn gpu_spawn_step_skips_non_positive_dt_preserving_state() {
-    // dt <= 0 (and non-finite) is skipped without draining pending or
-    // advancing elapsed/accumulator — mirrors the CPU sim's dt guard.
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
-    emitter.emit(9); // scripted pending must survive a skipped step
-    let effect = gpu_point_effect(1000.0); // would spawn ~16 at dt 0.016
-
+fn gpu_plans_skip_a_bad_dt_and_keep_the_queue() {
+    let mut emitter = gpu_emitter();
+    emitter.emit(9);
+    let effect = moving_effect(1000.0, 1000);
     for bad in [0.0_f32, -0.5, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-        assert!(
-            emitter
-                .gpu_spawn_step(&effect, bad, Vec3::ZERO, None, true, None)
-                .is_none(),
-            "dt = {bad} must skip (no step)"
-        );
-        assert_eq!(
-            emitter.elapsed(),
-            0.0,
-            "elapsed must be untouched (dt={bad})"
-        );
-        assert_eq!(
-            emitter.pending_emit(),
-            9,
-            "pending_emit must survive a skipped step (dt={bad})"
-        );
+        let plan = gpu_plan(&mut emitter, &effect, bad, true, None);
+        assert_eq!(planned_spawns(&plan), 0, "dt = {bad} releases nothing");
+        assert_eq!(emitter.playback_time(), 0.0, "dt = {bad} keeps the clock");
+        assert_eq!(emitter.pending_emit(), 9, "dt = {bad} keeps the queue");
     }
-
-    // The first real step then spawns the rate (16) + the preserved pending (9).
-    let step = emitter
-        .gpu_spawn_step(&effect, 0.016, Vec3::ZERO, None, true, None)
-        .expect("real step yields work");
-    assert_eq!(step.spawn_count, 16 + 9);
+    let plan = gpu_plan(&mut emitter, &effect, 0.016, true, None);
+    assert_eq!(planned_spawns(&plan), 16 + 9);
     assert_eq!(emitter.pending_emit(), 0);
 }
 
 #[test]
-fn gpu_spawn_step_clamps_huge_dt() {
-    // A huge dt (post-hitch) is clamped to MAX_DELTA_SECS so elapsed advances
-    // by at most the cap, not the raw delta.
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
-    let effect = gpu_point_effect(0.0);
-    let step = emitter
-        .gpu_spawn_step(&effect, 1000.0, Vec3::ZERO, None, true, None)
-        .expect("step");
-    assert_eq!(step.elapsed, crate::simulate::MAX_DELTA_SECS);
-    assert_eq!(emitter.elapsed(), crate::simulate::MAX_DELTA_SECS);
+fn gpu_plans_clamp_a_huge_dt() {
+    let mut emitter = gpu_emitter();
+    let plan = gpu_plan(&mut emitter, &moving_effect(0.0, 1000), 1000.0, true, None);
+    let planned: f32 = plan.steps.iter().map(|step| step.dt).sum();
+    assert!((planned - crate::simulate::MAX_DELTA_SECS).abs() < 1e-5);
+    assert_eq!(emitter.playback_time(), crate::simulate::MAX_DELTA_SECS);
 }
+
+#[test]
+fn a_gpu_emitter_counts_what_the_device_reported() {
+    let mut emitter = gpu_emitter();
+    assert_eq!(emitter.particle_count(), 0);
+    emitter.record_gpu_sample(AliveSample {
+        clear_generation: emitter.clear_generation(),
+        frame: 3,
+        alive: 12,
+        children: 4,
+    });
+    assert_eq!(emitter.particle_count(), 12);
+    assert_eq!(emitter.sub_emitter_particle_count(), 4);
+    // An older readback never replaces a newer one.
+    emitter.record_gpu_sample(AliveSample {
+        clear_generation: emitter.clear_generation(),
+        frame: 2,
+        alive: 1,
+        children: 0,
+    });
+    assert_eq!(emitter.particle_count(), 12);
+}
+
+/// [`EmitParams3D`](crate::EmitParams3D) or its 2D twin, for [`GpuEmitter`].
+#[cfg(feature = "particles3d")]
+type GpuEmitParams = crate::emitter::EmitParams3D;
+#[cfg(not(feature = "particles3d"))]
+type GpuEmitParams = crate::emitter::EmitParams2D;
+
+/// A one-shot effect: `count` particles at the start, living `lifetime`.
+fn burst_once(count: u32, lifetime: f32) -> ParticleEffect {
+    let mut effect = rate_effect(0.0, lifetime);
+    effect.emission.bursts = vec![Burst::once(0.0, count)];
+    effect.lifecycle.duration = Some(0.1);
+    effect.lifecycle.looping = false;
+    effect
+}
+
+/// Submit 0.1 s frames, with no readback, until the GPU emitter stops: the
+/// seconds that took, or `None` within ten seconds.
+fn seconds_to_finish(emitter: &mut GpuEmitter, effect: &ParticleEffect) -> Option<f32> {
+    for frame in 1..=100 {
+        let plan = gpu_plan(emitter, effect, 0.1, true, None);
+        gpu_completion::submit(emitter, plan);
+        if emitter.state() == EmitterState::Stopped {
+            return Some(frame as f32 * 0.1);
+        }
+    }
+    None
+}
+
+#[test]
+fn without_readbacks_a_gpu_system_waits_out_its_effects_lifetime() {
+    let mut emitter = gpu_emitter();
+    let finished = seconds_to_finish(&mut emitter, &burst_once(5, 0.5)).expect("finishes");
+    assert!(finished > 0.5, "finished after {finished} s");
+    assert!(finished < 1.0, "and not much later ({finished} s)");
+}
+
+#[test]
+fn without_readbacks_a_gpu_system_waits_out_an_emit_lifetime() {
+    let mut emitter = gpu_emitter();
+    emitter.emit_with(1, GpuEmitParams::new().with_lifetime(3.0));
+    let finished = seconds_to_finish(&mut emitter, &burst_once(5, 0.5)).expect("finishes");
+    assert!(finished > 3.0, "finished after {finished} s");
+}
+
+#[test]
+fn without_readbacks_a_parameter_bound_lifetime_finishes_after_its_value() {
+    let mut effect = burst_once(5, 0.5);
+    effect
+        .parameters
+        .push(crate::parameters::ParameterDecl::new(
+            "life",
+            crate::parameters::ParameterValue::Float(0.25),
+        ));
+    effect.initial.lifetime = ParticleValue::binding("life");
+    let mut emitter = gpu_emitter();
+    emitter.set_parameter("life", crate::parameters::ParameterValue::Float(2.0));
+    let finished = seconds_to_finish(&mut emitter, &effect).expect("finishes");
+    assert!(finished > 2.0, "finished after {finished} s");
+}
+
+#[test]
+fn without_readbacks_a_gpu_system_waits_for_its_sub_emitters() {
+    let mut parent = burst_once(5, 0.5);
+    parent.sub_emitters = vec![crate::effect::SubEmitterDesc::new(
+        crate::effect::SubEmitterEventDesc::Death,
+        AssetRef::new(AssetId::new()),
+        1,
+    )];
+    let effect = CompiledEffect::compile(&parent);
+    let child = Arc::new(CompiledEffect::compile(&rate_effect(0.0, 1.5)));
+    let mut emitter = gpu_emitter();
+    let transform = EmitterTransform::default();
+    let capacity = emitter.capacity_for(effect.lifecycle.max_particles);
+    let mut finished = None;
+    for frame in 1..=100 {
+        let inputs = StepInputs::standalone(transform, emitter.seed, capacity);
+        emitter.simulate_compiled(&effect, 0.1, inputs);
+        emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1, None);
+        let plan = emitter.take_gpu_plan();
+        gpu_completion::submit(&mut emitter, plan);
+        if emitter.state() == EmitterState::Stopped {
+            finished = Some(frame as f32 * 0.1);
+            break;
+        }
+    }
+    let finished = finished.expect("finishes");
+    assert!(
+        finished > 2.0,
+        "the parent's 0.5 s and the child's 1.5 s ({finished} s)"
+    );
+}
+
+#[test]
+fn a_stale_readback_does_not_finish_a_gpu_system() {
+    let mut emitter = gpu_emitter();
+    let effect = burst_once(5, 2.0);
+    gpu_plan(&mut emitter, &effect, 0.1, true, None);
+    // A count from before the burst says nothing about the burst.
+    emitter.record_gpu_sample(AliveSample {
+        clear_generation: emitter.clear_generation(),
+        frame: 0,
+        alive: 0,
+        children: 0,
+    });
+    gpu_plan(&mut emitter, &effect, 0.1, true, None);
+    assert_ne!(emitter.state(), EmitterState::Stopped);
+    // One taken after it, counting none, does.
+    emitter.record_gpu_sample(AliveSample {
+        clear_generation: emitter.clear_generation(),
+        frame: 2,
+        alive: 0,
+        children: 0,
+    });
+    gpu_plan(&mut emitter, &effect, 0.1, true, None);
+    assert_eq!(emitter.state(), EmitterState::Stopped);
+}
+
+#[cfg(feature = "particles3d")]
+mod access;
+#[cfg(feature = "particles3d")]
+mod capacity_routing;
+mod gpu_completion;
+#[cfg(feature = "particles3d")]
+mod lifecycle;

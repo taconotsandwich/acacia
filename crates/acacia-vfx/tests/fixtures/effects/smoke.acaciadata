@@ -1,0 +1,57 @@
+# A looping column of smoke that follows its node, thickened by a parameter.
+# targets: cpu-3d gpu-3d
+type = "acacia.vfx.particleeffect"
+schema = 2
+
+[[parameters]]
+name = "density"
+default = { type = "Float", value = 12.0 }
+
+[lifecycle]
+duration = 4.0
+looping = true
+prewarm = true
+simulation_space = "Local"
+max_particles = 256
+
+[emission]
+rate_over_time = { mode = "Binding", parameter = "density" }
+
+[shape]
+type = "Sphere"
+radius = 0.3
+
+[initial]
+lifetime = { mode = "Range", min = 2.5, max = 3.5 }
+speed = 0.6
+size = { mode = "Range", min = 0.4, max = 0.7 }
+rotation = { mode = "Range", min = 0.0, max = 6.2831855 }
+angular_velocity = { mode = "Range", min = -0.5, max = 0.5 }
+color = [0.55, 0.55, 0.55, 0.6]
+
+[[modifiers]]
+type = "Noise"
+amplitude = 0.4
+frequency = 0.8
+octaves = 2
+
+[[modifiers]]
+type = "SizeOverLifetime"
+size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 0.6 }, { t = 1.0, value = 2.0 }] } }
+
+[[modifiers]]
+type = "ColorOverLifetime"
+color = { mode = "Gradient", gradient = { keys = [
+    { t = 0.0, value = [1.0, 1.0, 1.0, 0.0] },
+    { t = 0.2, value = [1.0, 1.0, 1.0, 1.0] },
+    { t = 1.0, value = [1.0, 1.0, 1.0, 0.0] },
+] } }
+
+[render]
+blend = "Alpha"
+sort = "ByDistance"
+
+[lod]
+near = 15.0
+far = 60.0
+factor = 0.5

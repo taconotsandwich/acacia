@@ -1,258 +1,306 @@
 // ---------------------------------------------------------------------------
-// Cached compute pipelines (one per stage; sim is variant-keyed)
+// Compute pipelines and bind-group layouts
 // ---------------------------------------------------------------------------
 
-/// Cached GPU compute pipelines for the particle pipeline. Created lazily once a
-/// `GpuDevice` exists; the simulate pipeline is keyed by
-/// [`ParticleVariantKey`](crate::gpu::ParticleVariantKey) so each active-modifier
-/// set gets its own cached variant (spec §10).
-///
-/// COMPILE-VERIFIED ONLY (pipeline creation needs a device).
-pub struct VfxGpuPipelines {
-    shaders: Arc<ShaderLibrary>,
-    /// Shared compute bind-group layout (uniform + storage buffers).
-    pub spawn_pipeline: acacia_gpu::api::ComputePipeline,
-    /// Simulate pipelines, one per modifier-variant key.
-    pub sim_pipelines: HashMap<ParticleVariantKey, acacia_gpu::api::ComputePipeline>,
-    /// Compaction pipeline (`cs_main`).
-    pub compact_pipeline: acacia_gpu::api::ComputePipeline,
-    /// Compaction reset pipeline (`cs_reset`): zeroes the indirect args'
-    /// `instance_count` (the atomic alive counter) + sets the fixed draw fields
-    /// before the per-slot append.
-    pub compact_reset_pipeline: acacia_gpu::api::ComputePipeline,
-    /// Spawn bind-group layout (uniform, particles, dead_indices, mesh_triangles)
-    /// — 3 storage buffers, within the downlevel
-    /// `maxStorageBuffersPerShaderStage = 4` cap.
-    pub spawn_layout: acacia_gpu::api::BindGroupLayout,
-    /// Simulate bind-group layout (uniform, particles).
-    pub sim_layout: acacia_gpu::api::BindGroupLayout,
-    /// Compact bind-group layout (uniform, particles, alive_indices,
-    /// dead_indices, indirect_args) — 4 storage buffers, within the downlevel
-    /// `maxStorageBuffersPerShaderStage = 4` limit.
-    pub compact_layout: acacia_gpu::api::BindGroupLayout,
+/// The bind-group layouts of every GPU particle kernel and of the draws'
+/// `@group(3)`. See each kernel's WGSL for the bindings.
+pub(crate) struct GpuLayouts {
+    pub spawn: acacia_gpu::api::BindGroupLayout,
+    pub sim: acacia_gpu::api::BindGroupLayout,
+    pub compact: acacia_gpu::api::BindGroupLayout,
+    pub release: acacia_gpu::api::BindGroupLayout,
+    pub sort: acacia_gpu::api::BindGroupLayout,
+    pub collision: acacia_gpu::api::BindGroupLayout,
+    /// Built by [`gpu_emitter_bind_group_layout`], the same function the
+    /// draw pipelines' layout comes from, so the bind groups built against
+    /// it bind to those pipelines.
+    pub draw: acacia_gpu::api::BindGroupLayout,
+}
+
+fn layout_entry(
+    binding: u32,
+    visibility: acacia_gpu::api::ShaderStages,
+    ty: acacia_gpu::api::BindingType,
+) -> acacia_gpu::api::BindGroupLayoutEntry {
+    acacia_gpu::api::BindGroupLayoutEntry {
+        binding,
+        visibility,
+        ty,
+        count: None,
+    }
+}
+
+pub(crate) fn uniform_binding(dynamic: bool, size: Option<u64>) -> acacia_gpu::api::BindingType {
+    acacia_gpu::api::BindingType::Buffer {
+        ty: acacia_gpu::api::BufferBindingType::Uniform,
+        has_dynamic_offset: dynamic,
+        min_binding_size: size.and_then(acacia_gpu::api::BufferSize::new),
+    }
+}
+
+pub(crate) fn storage_binding(read_only: bool) -> acacia_gpu::api::BindingType {
+    acacia_gpu::api::BindingType::Buffer {
+        ty: acacia_gpu::api::BufferBindingType::Storage { read_only },
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    }
+}
+
+/// An unfilterable float texture read with `textureLoad` (curve rows, scene
+/// depth).
+pub(crate) fn texel_binding() -> acacia_gpu::api::BindingType {
+    acacia_gpu::api::BindingType::Texture {
+        sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: false },
+        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+        multisampled: false,
+    }
+}
+
+impl GpuLayouts {
+    fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
+        use acacia_gpu::api::ShaderStages;
+        let compute = ShaderStages::COMPUTE;
+        let step = Some(STEP_BINDING_SIZE);
+        let program = Some(std::mem::size_of::<GpuProgram>() as u64);
+        let make = |label: &str, entries: &[acacia_gpu::api::BindGroupLayoutEntry]| {
+            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+                label: Some(label),
+                entries,
+            })
+        };
+        Ok(Self {
+            spawn: make(
+                "acacia.particles.gpu.spawn_bgl",
+                &[
+                    layout_entry(0, compute, uniform_binding(false, program)),
+                    layout_entry(1, compute, uniform_binding(true, step)),
+                    layout_entry(2, compute, texel_binding()),
+                    layout_entry(3, compute, storage_binding(false)),
+                    layout_entry(4, compute, storage_binding(false)),
+                    layout_entry(5, compute, storage_binding(true)),
+                    layout_entry(6, compute, storage_binding(true)),
+                ],
+            )?,
+            sim: make(
+                "acacia.particles.gpu.sim_bgl",
+                &[
+                    layout_entry(0, compute, uniform_binding(false, program)),
+                    layout_entry(1, compute, uniform_binding(true, step)),
+                    layout_entry(2, compute, texel_binding()),
+                    layout_entry(3, compute, storage_binding(false)),
+                    layout_entry(4, compute, storage_binding(false)),
+                    layout_entry(5, compute, storage_binding(false)),
+                ],
+            )?,
+            compact: make(
+                "acacia.particles.gpu.compact_bgl",
+                &[
+                    layout_entry(0, compute, uniform_binding(true, step)),
+                    layout_entry(1, compute, storage_binding(false)),
+                    layout_entry(2, compute, storage_binding(false)),
+                    layout_entry(3, compute, storage_binding(false)),
+                    layout_entry(4, compute, storage_binding(false)),
+                ],
+            )?,
+            release: make(
+                "acacia.particles.gpu.release_bgl",
+                &[
+                    layout_entry(0, compute, uniform_binding(false, program)),
+                    layout_entry(1, compute, uniform_binding(true, step)),
+                    layout_entry(2, compute, texel_binding()),
+                    layout_entry(3, compute, storage_binding(false)),
+                    layout_entry(4, compute, storage_binding(false)),
+                    layout_entry(5, compute, storage_binding(true)),
+                    layout_entry(6, compute, storage_binding(true)),
+                ],
+            )?,
+            sort: make(
+                "acacia.particles.gpu.sort_bgl",
+                &[
+                    layout_entry(0, compute, uniform_binding(true, Some(SORT_BINDING_SIZE))),
+                    layout_entry(1, compute, storage_binding(true)),
+                    layout_entry(2, compute, storage_binding(false)),
+                    layout_entry(3, compute, storage_binding(false)),
+                    layout_entry(4, compute, storage_binding(true)),
+                ],
+            )?,
+            collision: make(
+                "acacia.particles.gpu.collision_bgl",
+                &[
+                    layout_entry(
+                        0,
+                        compute,
+                        uniform_binding(
+                            false,
+                            Some(std::mem::size_of::<GpuCollisionStep>() as u64),
+                        ),
+                    ),
+                    layout_entry(1, compute, storage_binding(false)),
+                    layout_entry(2, compute, storage_binding(true)),
+                    layout_entry(3, compute, storage_binding(true)),
+                    layout_entry(4, compute, storage_binding(false)),
+                    layout_entry(5, compute, texel_binding()),
+                ],
+            )?,
+            draw: gpu_emitter_bind_group_layout(gpu)?,
+        })
+    }
+}
+
+/// Every GPU particle compute pipeline. Created once a device and the baked
+/// shader library exist; none depends on the effect, so one set runs every
+/// emitter.
+pub(crate) struct VfxGpuPipelines {
+    pub layouts: GpuLayouts,
+    pub spawn: acacia_gpu::api::ComputePipeline,
+    pub spawn_commit: acacia_gpu::api::ComputePipeline,
+    pub sim: acacia_gpu::api::ComputePipeline,
+    pub compact_reset: acacia_gpu::api::ComputePipeline,
+    pub compact: acacia_gpu::api::ComputePipeline,
+    pub compact_clear: acacia_gpu::api::ComputePipeline,
+    pub release: acacia_gpu::api::ComputePipeline,
+    pub release_commit: acacia_gpu::api::ComputePipeline,
+    pub sort_keys: acacia_gpu::api::ComputePipeline,
+    pub sort_step: acacia_gpu::api::ComputePipeline,
+    pub sort_write: acacia_gpu::api::ComputePipeline,
+    pub collision: acacia_gpu::api::ComputePipeline,
 }
 
 impl Resource for VfxGpuPipelines {}
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for VfxGpuPipelines {}
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for VfxGpuPipelines {}
+
 impl VfxGpuPipelines {
-    /// Build (or rebuild) the compute pipelines for the given device.
-    ///
-    /// Preprocesses each kernel via [`acacia_shader::preprocess`] (resolving the
-    /// shared `#import` and any `MOD_*` defines), compiles a shader module, and
-    /// creates the pipelines. Only the base simulate variant is built up front;
-    /// extra variants are added on demand by
-    /// [`ensure_sim_variant`](Self::ensure_sim_variant).
-    ///
-    /// COMPILE-VERIFIED ONLY.
-    pub fn new(
-        gpu: &GpuDevice,
-        shaders: Arc<ShaderLibrary>,
-    ) -> Result<Self, ShaderError> {
-        let spawn_layout = spawn_bind_group_layout(gpu)?;
-        let sim_layout = sim_bind_group_layout(gpu)?;
-        let compact_layout = compact_bind_group_layout(gpu)?;
-
-        let spawn_module = compile_kernel(
-            gpu,
-            &shaders,
-            "vfx_particle_spawn",
-            BTreeSet::new(),
-            "vfx/particle_spawn.wgsl",
-        )?;
-        let spawn_pipeline = create_compute_pipeline(
-            gpu,
-            "acacia.particles.gpu.spawn",
-            &spawn_layout,
-            &spawn_module,
-            "cs_main",
-        )?;
-
-        let compact_module = compile_kernel(
-            gpu,
-            &shaders,
-            "vfx_particle_compact",
-            BTreeSet::new(),
-            "vfx/particle_compact.wgsl",
-        )?;
-        let compact_pipeline = create_compute_pipeline(
-            gpu,
-            "acacia.particles.gpu.compact",
-            &compact_layout,
-            &compact_module,
-            "cs_main",
-        )?;
-        let compact_reset_pipeline = create_compute_pipeline(
-            gpu,
-            "acacia.particles.gpu.compact_reset",
-            &compact_layout,
-            &compact_module,
-            "cs_reset",
-        )?;
-
-        let mut this = Self {
-            shaders,
-            spawn_pipeline,
-            sim_pipelines: HashMap::new(),
-            compact_pipeline,
-            compact_reset_pipeline,
-            spawn_layout,
-            sim_layout,
-            compact_layout,
+    /// Build every pipeline from the baked shader packages.
+    pub(crate) fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
+        let layouts = GpuLayouts::new(gpu)?;
+        let module = |package: &str, label: &str| compile_kernel(gpu, shaders, package, label);
+        let spawn = module("vfx_particle_spawn", "vfx/particle_spawn.wgsl")?;
+        let sim = module("vfx_particle_sim", "vfx/particle_sim.wgsl")?;
+        let compact = module("vfx_particle_compact", "vfx/particle_compact.wgsl")?;
+        let events = module("vfx_particle_events", "vfx/particle_events.wgsl")?;
+        let sort = module("vfx_particle_sort", "vfx/particle_sort.wgsl")?;
+        let collision = module("vfx_particle_collision", "vfx/particle_collision.wgsl")?;
+        let pipeline = |label: &str,
+                        layout: &acacia_gpu::api::BindGroupLayout,
+                        module: &acacia_gpu::api::ShaderModule,
+                        entry: &str| {
+            create_compute_pipeline(gpu, label, layout, module, entry)
         };
-        // Build the base (no-modifier) variant eagerly.
-        this.ensure_sim_variant(gpu, &ParticleVariantKey::default())?;
-        Ok(this)
+        Ok(Self {
+            spawn: pipeline(
+                "acacia.particles.gpu.spawn",
+                &layouts.spawn,
+                &spawn,
+                "cs_main",
+            )?,
+            spawn_commit: pipeline(
+                "acacia.particles.gpu.spawn_commit",
+                &layouts.spawn,
+                &spawn,
+                "cs_commit",
+            )?,
+            sim: pipeline("acacia.particles.gpu.sim", &layouts.sim, &sim, "cs_main")?,
+            compact_reset: pipeline(
+                "acacia.particles.gpu.compact_reset",
+                &layouts.compact,
+                &compact,
+                "cs_reset",
+            )?,
+            compact: pipeline(
+                "acacia.particles.gpu.compact",
+                &layouts.compact,
+                &compact,
+                "cs_main",
+            )?,
+            compact_clear: pipeline(
+                "acacia.particles.gpu.compact_clear",
+                &layouts.compact,
+                &compact,
+                "cs_clear",
+            )?,
+            release: pipeline(
+                "acacia.particles.gpu.release",
+                &layouts.release,
+                &events,
+                "cs_release",
+            )?,
+            release_commit: pipeline(
+                "acacia.particles.gpu.release_commit",
+                &layouts.release,
+                &events,
+                "cs_commit",
+            )?,
+            sort_keys: pipeline(
+                "acacia.particles.gpu.sort_keys",
+                &layouts.sort,
+                &sort,
+                "cs_keys",
+            )?,
+            sort_step: pipeline(
+                "acacia.particles.gpu.sort_step",
+                &layouts.sort,
+                &sort,
+                "cs_step",
+            )?,
+            sort_write: pipeline(
+                "acacia.particles.gpu.sort_write",
+                &layouts.sort,
+                &sort,
+                "cs_write",
+            )?,
+            collision: pipeline(
+                "acacia.particles.gpu.collision",
+                &layouts.collision,
+                &collision,
+                "cs_main",
+            )?,
+            layouts,
+        })
     }
+}
 
-    /// Ensure a simulate pipeline exists for `key`, compiling + caching it on
-    /// first use. COMPILE-VERIFIED ONLY.
-    pub fn ensure_sim_variant(
-        &mut self,
-        gpu: &GpuDevice,
-        key: &ParticleVariantKey,
-    ) -> Result<(), ShaderError> {
-        if self.sim_pipelines.contains_key(key) {
-            return Ok(());
-        }
-        let defines = key.defines().iter().cloned().collect::<BTreeSet<_>>();
-        let module = compile_kernel(
-            gpu,
-            &self.shaders,
-            "vfx_particle_sim",
-            defines,
-            "vfx/particle_sim.wgsl",
-        )?;
-        let label = format!("acacia.particles.gpu.sim.{}", key.cache_id());
-        let pipeline = create_compute_pipeline(gpu, &label, &self.sim_layout, &module, "cs_main")?;
-        self.sim_pipelines.insert(key.clone(), pipeline);
-        Ok(())
-    }
+/// Resolve a baked kernel package and create its backend module.
+/// Composition, validation and backend compilation happened at build time.
+fn compile_kernel(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+    package_name: &str,
+    label: &str,
+) -> Result<acacia_gpu::api::ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new(package_name, BTreeSet::new()))?
+        .clone();
+    Ok(
+        gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+            label: Some(label),
+            package: &package,
+        })?,
+    )
+}
 
-    /// The cached simulate pipeline for `key`, if it has been built (via
-    /// [`ensure_sim_variant`](Self::ensure_sim_variant) or the eager base variant
-    /// in [`new`](Self::new)). Used by the orchestrator and the multi-frame GPU
-    /// test to pick the variant for [`record_emitter_frame`](Self::record_emitter_frame).
-    pub fn sim_pipeline(&self, key: &ParticleVariantKey) -> Option<&acacia_gpu::api::ComputePipeline> {
-        self.sim_pipelines.get(key)
-    }
-
-    /// Record one emitter's per-frame **spawn -> simulate -> reset -> compact**
-    /// dispatch sequence into `encoder`, binding `buffers` and the already-filled
-    /// `params_buffer`.
-    ///
-    /// This is the single source of truth for the production per-frame compute
-    /// dispatch. The current downlevel hardware contract builds the registered
-    /// shader variants and entry points, but does not execute this orchestration
-    /// path or claim a multi-frame result.
-    ///
-    /// ## Single-buffered, in-place, persistent (W4/G1 + W1/W3)
-    ///
-    /// The spawn/sim/compact kernels each bind ONE `read_write` `particles` array
-    /// and update it in place (the ping-pong `_read` buffer is never bound), so
-    /// the live particle state and the `dead_indices` free list MUST persist
-    /// unchanged across frames: this frame's spawn reclaims the slots last frame's
-    /// compact pushed. Accordingly the buffers are **not** ping-ponged — there is
-    /// no swap here or in the caller. (The spec §10 describes an A<->B ping-pong,
-    /// but that assumes sim reads A and writes B via two bindings; these kernels
-    /// are in-place, so a true ping-pong would need an extra per-frame read->write
-    /// copy with no behavioral gain. The `ParticleGpuBuffers` A/B pair +
-    /// `swap()`/`read_write()` are retained, still unit-tested, for a future
-    /// ping-pong port, but this always operates on the same `write` buffer.)
-    ///
-    /// The reset is dispatched as one thread BETWEEN sim and compact: it zeroes
-    /// `indirect_args.instance_count` (the atomic alive counter) AND the
-    /// `dead_indices[0]` free-list count, so compact rebuilds a fresh, bounded
-    /// free list each frame (W1). Same-pass dispatch order makes the reset's
-    /// writes visible to the compact append.
-    ///
-    /// COMPILE-VERIFIED ONLY in production (needs a device to execute);
-    /// HARDWARE-VERIFIED by the multi-frame test on a real adapter.
-    /// `mesh_triangles` is the read-only mesh-surface triangle buffer bound at
-    /// `@group(0) @binding(3)` of the spawn kernel. For a `MeshSurface` emitter it
-    /// is the cached packed [`MeshTriangleGpu`](crate::shape::MeshTriangleGpu)
-    /// buffer for that mesh; for every other shape it is a 1-element dummy (the
-    /// kernel never reads it when `params.mesh_triangle_count == 0`). Binding it
-    /// unconditionally keeps the spawn bind-group LAYOUT uniform across shapes.
-    #[allow(clippy::too_many_arguments)]
-    pub fn record_emitter_frame(
-        &self,
-        gpu: &GpuDevice,
-        encoder: &mut acacia_gpu::api::CommandEncoder,
-        buffers: &crate::gpu::ParticleGpuBuffers,
-        params_buffer: &acacia_gpu::api::Buffer,
-        mesh_triangles: &acacia_gpu::api::Buffer,
-        luts_buffer: &acacia_gpu::api::Buffer,
-        sim_pipeline: &acacia_gpu::api::ComputePipeline,
-        spawn_count: u32,
-        capacity: u32,
-    ) -> Result<(), GpuError> {
-        // Always the same in-place particle buffer (no ping-pong; see above).
-        let (_read, write) = buffers.read_write();
-        let particle_buffer = write.clone();
-
-        let spawn_groups = dispatch_size(spawn_count, WORKGROUP_SIZE);
-        let sim_groups = dispatch_size(capacity, WORKGROUP_SIZE);
-        let compact_groups = dispatch_size(capacity, WORKGROUP_SIZE);
-
-        let spawn_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("acacia.particles.gpu.spawn_bg"),
-            layout: &self.spawn_layout,
-            entries: &[
-                bind(0, params_buffer),
-                bind(1, &particle_buffer),
-                bind(2, &buffers.dead_indices),
-                bind(3, mesh_triangles),
-            ],
+fn create_compute_pipeline(
+    gpu: &GpuDevice,
+    label: &str,
+    layout: &acacia_gpu::api::BindGroupLayout,
+    module: &acacia_gpu::api::ShaderModule,
+    entry_point: &str,
+) -> Result<acacia_gpu::api::ComputePipeline, GpuError> {
+    let pipeline_layout =
+        gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: &[Some(layout)],
+            immediate_size: 0,
         })?;
-        let sim_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("acacia.particles.gpu.sim_bg"),
-            layout: &self.sim_layout,
-            entries: &[
-                bind(0, params_buffer),
-                bind(1, &particle_buffer),
-                bind(2, luts_buffer),
-            ],
-        })?;
-        let compact_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("acacia.particles.gpu.compact_bg"),
-            layout: &self.compact_layout,
-            entries: &[
-                bind(0, params_buffer),
-                bind(1, &particle_buffer),
-                bind(2, &buffers.alive_indices),
-                bind(3, &buffers.dead_indices),
-                bind(4, &buffers.indirect_args),
-            ],
-        })?;
-
-        let mut pass = encoder.begin_compute_pass(&acacia_gpu::api::ComputePassDescriptor {
-            label: Some("acacia.particles.gpu.spawn_sim_compact"),
-            timestamp_writes: None,
-        });
-        if spawn_groups > 0 {
-            // spawn: pop free slots built by LAST frame's compact, init particles.
-            pass.set_pipeline(&self.spawn_pipeline);
-            pass.set_bind_group(0, &spawn_bg, &[]);
-            pass.dispatch_workgroups(spawn_groups, 1, 1);
-        }
-        if sim_groups > 0 {
-            // simulate: age + integrate in place, mark expired slots dead.
-            pass.set_pipeline(sim_pipeline);
-            pass.set_bind_group(0, &sim_bg, &[]);
-            pass.dispatch_workgroups(sim_groups, 1, 1);
-        }
-        // reset (1 thread): zero instance_count AND dead_indices[0] BEFORE the
-        // per-slot append, so compact rebuilds a fresh, bounded free list (W1).
-        pass.set_pipeline(&self.compact_reset_pipeline);
-        pass.set_bind_group(0, &compact_bg, &[]);
-        pass.dispatch_workgroups(1, 1, 1);
-        if compact_groups > 0 {
-            // compact: append alive slots to alive_indices (++instance_count),
-            // push dead slots onto the rebuilt free list for next frame's spawn.
-            pass.set_pipeline(&self.compact_pipeline);
-            pass.set_bind_group(0, &compact_bg, &[]);
-            pass.dispatch_workgroups(compact_groups, 1, 1);
-        }
-        Ok(())
-    }
+    gpu.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
+        label: Some(label),
+        layout: Some(&pipeline_layout),
+        module,
+        entry_point: Some(entry_point),
+        compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
+        cache: None,
+    })
 }

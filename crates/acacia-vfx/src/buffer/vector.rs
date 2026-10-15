@@ -12,9 +12,6 @@ pub trait ParticleVec: Copy + Default + Add<Output = Self> + Mul<f32, Output = S
     fn zero() -> Self;
     /// The Euclidean length (magnitude) of the vector.
     fn length(self) -> f32;
-    /// The unit vector in the same direction, or the zero vector if the length
-    /// is approximately zero (avoids producing `NaN`).
-    fn normalize_or_zero(self) -> Self;
 
     /// Construct a vector with every component set to `value` (broadcast).
     ///
@@ -62,11 +59,6 @@ impl ParticleVec for Vec3 {
     #[inline]
     fn length(self) -> f32 {
         Vec3::length(self)
-    }
-
-    #[inline]
-    fn normalize_or_zero(self) -> Self {
-        Vec3::normalize_or_zero(self)
     }
 
     #[inline]
@@ -134,11 +126,6 @@ impl ParticleVec for Vec2 {
     #[inline]
     fn length(self) -> f32 {
         Vec2::length(self)
-    }
-
-    #[inline]
-    fn normalize_or_zero(self) -> Self {
-        Vec2::normalize_or_zero(self)
     }
 
     #[inline]

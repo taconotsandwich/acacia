@@ -1,0 +1,277 @@
+// ---------------------------------------------------------------------------
+// Shape sampling
+// ---------------------------------------------------------------------------
+
+use std::f32::consts::{FRAC_PI_2, TAU};
+
+use crate::effect::{EmitFrom, EmitterShapeDesc, ShapeOptions};
+
+fn plain(desc: EmitterShapeDesc) -> CompiledShape {
+    CompiledShape::compile(&desc, &ShapeOptions::default())
+}
+
+fn with_options(desc: EmitterShapeDesc, options: &ShapeOptions) -> CompiledShape {
+    CompiledShape::compile(&desc, options)
+}
+
+/// One particle's random source for every spawn index of a fixed emitter.
+fn draws(count: u32) -> impl Iterator<Item = ParticleRandom> {
+    (0..count).map(|index| ParticleRandom::new(particle_seed(0x5eed, index)))
+}
+
+fn is_unit3(v: Vec3) -> bool {
+    (v.length() - 1.0).abs() < 1e-4
+}
+
+fn is_unit2(v: Vec2) -> bool {
+    (v.length() - 1.0).abs() < 1e-4
+}
+
+#[test]
+fn point_spawns_at_the_origin_with_a_unit_direction() {
+    let shape = plain(EmitterShapeDesc::Point);
+    for random in draws(200) {
+        let (position, direction) = shape.sample_3d(random, None);
+        assert_eq!(position, Vec3::ZERO);
+        assert!(is_unit3(direction));
+        let (position, direction) = shape.sample_2d(random);
+        assert_eq!(position, Vec2::ZERO);
+        assert!(is_unit2(direction));
+    }
+}
+
+#[test]
+fn a_mesh_shape_without_data_spawns_like_a_point() {
+    let shape = plain(EmitterShapeDesc::MeshSurface {
+        mesh: crate::effect::MeshRef::new(AssetId::new()),
+    });
+    assert!(shape.mesh.is_some());
+    for random in draws(100) {
+        let (position, direction) = shape.sample_3d(random, None);
+        assert_eq!(position, Vec3::ZERO);
+        assert!(is_unit3(direction));
+    }
+}
+
+#[test]
+fn spheres_fill_their_volume_or_their_shell() {
+    let volume = plain(EmitterShapeDesc::Sphere { radius: 2.0 });
+    let mut inside = false;
+    for random in draws(1000) {
+        let (position, direction) = volume.sample_3d(random, None);
+        assert!(position.length() <= 2.0 + 1e-4);
+        assert!(is_unit3(direction));
+        inside |= position.length() < 1.9;
+    }
+    assert!(inside, "a volume sphere spawns inside");
+
+    let options = ShapeOptions {
+        emit_from: EmitFrom::Shell,
+        ..Default::default()
+    };
+    let shell = with_options(EmitterShapeDesc::Sphere { radius: 2.0 }, &options);
+    for random in draws(500) {
+        let (position, _) = shell.sample_3d(random, None);
+        assert!((position.length() - 2.0).abs() < 1e-4);
+    }
+}
+
+#[test]
+fn hemispheres_stay_in_the_upper_half() {
+    let shape = plain(EmitterShapeDesc::Hemisphere { radius: 2.0 });
+    for random in draws(1000) {
+        let (position, direction) = shape.sample_3d(random, None);
+        assert!(position.y >= -1e-5, "{position}");
+        assert!(position.length() <= 2.0 + 1e-4);
+        assert!(is_unit3(direction));
+    }
+}
+
+#[test]
+fn cone_directions_stay_within_the_half_angle() {
+    for angle in [0.05, 0.5, 1.2, FRAC_PI_2] {
+        let shape = plain(EmitterShapeDesc::Cone { angle, radius: 1.0 });
+        let cos_angle = angle.cos();
+        for random in draws(500) {
+            let (position, direction) = shape.sample_3d(random, None);
+            assert!(position.y.abs() < 1e-6, "spawns on the base disk");
+            assert!(Vec2::new(position.x, position.z).length() <= 1.0 + 1e-4);
+            assert!(direction.dot(Vec3::Y) >= cos_angle - 1e-4);
+            assert!(is_unit3(direction));
+        }
+    }
+}
+
+#[test]
+fn an_arc_limits_cone_and_circle_spawns_to_its_sector() {
+    let options = ShapeOptions {
+        arc: FRAC_PI_2,
+        ..Default::default()
+    };
+    let cone = with_options(
+        EmitterShapeDesc::Cone {
+            angle: 0.3,
+            radius: 1.0,
+        },
+        &options,
+    );
+    let circle = with_options(EmitterShapeDesc::Circle { radius: 1.0 }, &options);
+    for random in draws(500) {
+        let (position, _) = cone.sample_3d(random, None);
+        assert!(position.x >= -1e-5 && position.z >= -1e-5, "{position}");
+        let (position, _) = circle.sample_2d(random);
+        assert!(position.x >= -1e-5 && position.y >= -1e-5, "{position}");
+    }
+}
+
+#[test]
+fn boxes_spawn_inside_on_faces_or_on_edges() {
+    let half = Vec3::new(1.0, 2.0, 3.0);
+    let within = |p: Vec3| p.abs().cmple(half + 1e-5).all();
+    let volume = plain(EmitterShapeDesc::Box { half_extents: half });
+    for random in draws(1000) {
+        let (position, direction) = volume.sample_3d(random, None);
+        assert!(within(position));
+        assert!(is_unit3(direction));
+    }
+
+    let mut options = ShapeOptions {
+        emit_from: EmitFrom::Shell,
+        ..Default::default()
+    };
+    let shell = with_options(EmitterShapeDesc::Box { half_extents: half }, &options);
+    for random in draws(1000) {
+        let (position, direction) = shell.sample_3d(random, None);
+        assert!(within(position));
+        // Pinned to the face the outward normal names.
+        let axis = direction.abs().max_position();
+        assert!((position[axis] - half[axis] * direction[axis]).abs() < 1e-5);
+    }
+
+    options.emit_from = EmitFrom::Edge;
+    let edges = with_options(EmitterShapeDesc::Box { half_extents: half }, &options);
+    for random in draws(1000) {
+        let (position, _) = edges.sample_3d(random, None);
+        let pinned = (0..3)
+            .filter(|axis| (position[*axis].abs() - half[*axis]).abs() < 1e-5)
+            .count();
+        assert!(pinned >= 2, "{position}");
+    }
+}
+
+#[test]
+fn two_d_shapes_spawn_in_the_plane() {
+    let edge = plain(EmitterShapeDesc::Edge { length: 4.0 });
+    let circle = plain(EmitterShapeDesc::Circle { radius: 3.0 });
+    let rectangle = plain(EmitterShapeDesc::Rectangle {
+        half_extents: Vec2::new(3.0, 5.0),
+    });
+    for random in draws(1000) {
+        let (position, direction) = edge.sample_2d(random);
+        assert_eq!(position.y, 0.0);
+        assert!((-2.0..=2.0).contains(&position.x));
+        assert_eq!(direction, Vec2::Y);
+
+        let (position, direction) = circle.sample_2d(random);
+        assert!(position.length() <= 3.0 + 1e-4);
+        assert!(is_unit2(direction));
+
+        let (position, direction) = rectangle.sample_2d(random);
+        assert!(position.x.abs() <= 3.0 + 1e-5 && position.y.abs() <= 5.0 + 1e-5);
+        assert!(is_unit2(direction));
+    }
+
+    let options = ShapeOptions {
+        emit_from: EmitFrom::Shell,
+        ..Default::default()
+    };
+    let outline = with_options(
+        EmitterShapeDesc::Rectangle {
+            half_extents: Vec2::new(3.0, 5.0),
+        },
+        &options,
+    );
+    for random in draws(500) {
+        let (position, _) = outline.sample_2d(random);
+        let on_side =
+            (position.x.abs() - 3.0).abs() < 1e-5 || (position.y.abs() - 5.0).abs() < 1e-5;
+        assert!(on_side, "{position}");
+    }
+}
+
+#[test]
+fn placement_options_move_scale_and_turn_the_shape() {
+    let options = ShapeOptions {
+        offset: Vec3::new(0.0, 10.0, 0.0),
+        scale: Vec3::splat(2.0),
+        rotation: Vec3::new(0.0, 0.0, FRAC_PI_2),
+        ..Default::default()
+    };
+    let shape = with_options(EmitterShapeDesc::Sphere { radius: 1.0 }, &options);
+    assert!(!shape.is_plain());
+    for random in draws(500) {
+        let (position, direction) = shape.sample_3d(random, None);
+        assert!((position - options.offset).length() <= 2.0 + 1e-4);
+        assert!(is_unit3(direction));
+    }
+
+    // A quarter turn about Z sends the 2D edge's +Y direction to -X.
+    let edge = with_options(EmitterShapeDesc::Edge { length: 1.0 }, &options);
+    for random in draws(50) {
+        let (position, direction) = edge.sample_2d(random);
+        assert!((direction - Vec2::NEG_X).length() < 1e-5, "{direction}");
+        assert!((position.y - 10.0).abs() <= 1.0 + 1e-4);
+    }
+}
+
+#[test]
+fn direction_blending_keeps_unit_directions() {
+    let options = ShapeOptions {
+        randomize_direction: 1.0,
+        ..Default::default()
+    };
+    let random_dirs = with_options(
+        EmitterShapeDesc::Cone {
+            angle: 0.0,
+            radius: 0.0,
+        },
+        &options,
+    );
+    let mut downward = false;
+    for random in draws(500) {
+        let (_, direction) = random_dirs.sample_3d(random, None);
+        assert!(is_unit3(direction));
+        downward |= direction.y < 0.0;
+    }
+    assert!(downward, "full randomization leaves the cone");
+
+    let options = ShapeOptions {
+        spherize_direction: 1.0,
+        ..Default::default()
+    };
+    let spherized = with_options(
+        EmitterShapeDesc::Box {
+            half_extents: Vec3::ONE,
+        },
+        &options,
+    );
+    for random in draws(500) {
+        let (position, direction) = spherized.sample_3d(random, None);
+        if position.length() > 1e-3 {
+            assert!((direction - position.normalize()).length() < 1e-4);
+        }
+    }
+}
+
+#[test]
+fn shape_draws_are_a_pure_function_of_the_particle_seed() {
+    let shape = plain(EmitterShapeDesc::Sphere { radius: 1.0 });
+    let random = ParticleRandom::new(particle_seed(9, 4));
+    assert_eq!(shape.sample_3d(random, None), shape.sample_3d(random, None));
+    let options = ShapeOptions {
+        arc: TAU,
+        ..Default::default()
+    };
+    let arc = with_options(EmitterShapeDesc::Circle { radius: 1.0 }, &options);
+    assert!(arc.is_plain(), "a full arc is the plain shape");
+}

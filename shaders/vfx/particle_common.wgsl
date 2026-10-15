@@ -1,26 +1,30 @@
-// Shared definitions for the GPU particle compute pipeline (Phase 2).
+// Shared definitions for the GPU particle kernels and draws.
 //
-// COMPILE-VERIFIED ONLY: these compute kernels cannot be executed in CI (no
-// GPU). They are validated by a naga parse test (`gpu::shaders` tests) which
-// catches WGSL syntax/type errors without a device. The Rust orchestration that
-// dispatches them is likewise compile-verified only.
+// The GPU backend runs the same compiled effect as the CPU backend
+// (`crates/acacia-vfx/src/compiled.rs`): every value, every modifier op in
+// authored order, the emitter shape and its options, and the instance's
+// parameters are encoded into one `GpuProgram` uniform by
+// `crates/acacia-vfx/src/gpu/program.rs`, and the kernels interpret it. The
+// random draws, the curve tables and the value evaluation below mirror
+// `random.rs`, `compiled/lut.rs` and `compiled/values.rs` line for line, so a
+// particle with the same seed gets the same values on either backend.
 //
-// This file is `#import`ed by particle_spawn / particle_sim / particle_compact.
-// It defines the packed per-particle struct and the SimParams uniform shared by
-// every stage. A *packed* (AoS) layout is used rather than SoA: it keeps a
-// single storage binding per particle buffer (simpler bind groups) and matches
-// the `ParticleGpu` Rust struct in `gpu/buffers.rs` byte-for-byte.
-//
-// Packed particle layout (64 bytes, 16-byte aligned):
-//   offset  0  position : vec3<f32>
-//   offset 12  age      : f32
-//   offset 16  velocity : vec3<f32>
-//   offset 28  lifetime : f32
-//   offset 32  color    : vec4<f32>   (linear RGBA)
-//   offset 48  size     : f32
-//   offset 52  rotation : f32         (screen-space roll, radians)
-//   offset 56  seed     : u32         (per-particle RNG stream)
-//   offset 60  flags    : u32         (bit 0 = alive)
+// Packed particle layout (96 bytes, 16-byte aligned), matching `ParticleGpu`
+// in `gpu/buffers.rs`:
+//   offset  0  position       : vec3<f32>   (emitter frame for local space)
+//   offset 12  age            : f32
+//   offset 16  velocity       : vec3<f32>
+//   offset 28  lifetime       : f32
+//   offset 32  color          : vec4<f32>   (current, linear RGBA)
+//   offset 48  start_color    : vec4<f32>
+//   offset 64  size           : f32
+//   offset 68  start_size     : f32
+//   offset 72  rotation       : f32
+//   offset 76  start_rotation : f32
+//   offset 80  angular_velocity : f32
+//   offset 84  frame          : f32         (texture sheet cell)
+//   offset 88  seed           : u32
+//   offset 92  flags          : u32
 
 struct Particle {
     position: vec3<f32>,
@@ -28,147 +32,220 @@ struct Particle {
     velocity: vec3<f32>,
     lifetime: f32,
     color: vec4<f32>,
+    start_color: vec4<f32>,
     size: f32,
+    start_size: f32,
     rotation: f32,
+    start_rotation: f32,
+    angular_velocity: f32,
+    frame: f32,
     seed: u32,
     flags: u32,
 };
 
-// Bit set in `Particle.flags` while a slot holds a live particle.
+// Set while a slot holds a live particle.
 const PARTICLE_ALIVE: u32 = 1u;
+// Set by the spawn kernel; the next sim pass starts the particle's trail at
+// its spawn position and clears it.
+const PARTICLE_NEW: u32 = 2u;
 
-// Per-frame simulation parameters, uploaded by the CPU each frame. The CPU still
-// owns spawn-count math, bursts, and emitter lifecycle (spec §10); only the
-// per-particle work runs here.
-struct SimParams {
-    // Seconds since the previous step.
-    delta_time: f32,
-    // Total seconds the emitter has been alive (drives time-scrolling noise).
-    elapsed: f32,
-    // Number of particles the spawn kernel should emit this frame (already
-    // clamped to free slots + the global/GPU budget on the CPU).
-    spawn_count: u32,
-    // Total slot capacity of the particle buffer (== max_particles).
-    capacity: u32,
+// `dead_indices` header: [0] = free slot count, [1] = particles spawned so far
+// (the next spawn index); the free slots follow from DEAD_LIST_BASE.
+const DEAD_LIST_BASE: u32 = 2u;
 
-    // Spawn shape / range parameters (mirrors the CPU spawn path inputs).
-    emitter_position: vec3<f32>,
-    spawn_base_seed: u32,
-    emitter_velocity: vec3<f32>,
-    // x = speed min, y = speed max, z = lifetime min, w = lifetime max.
-    speed_lifetime_range: vec4<f32>,
-
-    // --- Modifier uniforms (only the active ones are referenced by a variant) ---
-    // Gravity / constant acceleration.
-    gravity: vec3<f32>,
-    drag: f32,
-    // Curl-noise turbulence.
-    noise_frequency: f32,
-    noise_amplitude: f32,
-    noise_scroll: f32,
-    noise_octaves: u32,
-    // LimitVelocity.
-    max_speed: f32,
-    velocity_damping: f32,
-    // InheritVelocity factors. `initial` is applied once by the spawn kernel
-    // (InheritMode::Initial); `current` is added each frame by the sim kernel's
-    // MOD_INHERIT_VELOCITY block (InheritMode::Current). Both are 0.0 when the
-    // matching modifier is absent (no inheritance), matching the CPU path.
-    inherit_initial_factor: f32,
-    inherit_current_factor: f32,
-
-    // --- Emitter shape (sampled by the spawn kernel) ---
-    // Packed analytic-shape parameters, interpreted per `shape_kind`. A single
-    // vec4 covers every shape: Sphere/Hemisphere use .x = radius; Cone uses
-    // .x = half_angle, .y = base radius; Box uses .xyz = half_extents. The vec4 is
-    // 16-byte aligned, so it lands at offset 112 (the scalar run above ends there).
-    shape_params: vec4<f32>,
-    // Which emitter shape to sample (matches `ShapeKind` in gpu/mod.rs):
-    //   0 = Point, 1 = Sphere, 2 = Hemisphere, 3 = Cone, 4 = Box, 5 = MeshSurface.
-    shape_kind: u32,
-    // Triangle count of the bound mesh-triangle storage buffer (the upper bound
-    // for the MeshSurface cumulative-area binary search). 0 for every other shape
-    // (a 1-element dummy buffer is still bound so the layout is uniform, but the
-    // kernel never reads it). Offset 132.
-    mesh_triangle_count: u32,
-    // Padding to round the struct to a 16-byte multiple (uniform alignment),
-    // mirroring `SimParams::_pad_shape` on the Rust side. These MUST be separate
-    // scalars (4-byte aligned, offsets 136/140): a `vec2<u32>`/`vec3<u32>` would
-    // re-align and naga would inflate the struct past 144, diverging from the
-    // packed Rust layout.
-    _pad_shape_0: u32,
-    _pad_shape_1: u32,
-
-    // --- Spawn-time start values (read by the spawn kernel) ---
-    // Initial per-particle color/size/rotation written at spawn. These mirror the
-    // CPU spawn defaults (opaque white, size 1.0, rotation 0.0 — see
-    // `ParticleBuffer::push`); over-lifetime modifiers may overwrite them in the
-    // sim pass. A `vec4<f32>` is 16-byte aligned, so it lands at offset 144 (the
-    // scalar run above ends at 144), keeping the struct std140-coherent.
-    start_color: vec4<f32>,
-    // Offset 160 / 164. Two trailing scalar pads round the struct to 176 (a
-    // 16-byte multiple); they MUST stay scalars (NOT a vec2) to avoid a 16-byte
-    // re-align that would inflate the struct, mirroring `SimParams::_pad_start`.
-    start_size: f32,
-    start_rotation: f32,
-    _pad_start_0: u32,
-    _pad_start_1: u32,
+// One compiled value (`CompiledValue` / `CompiledColor`), 48 bytes.
+//   head.x : kind | components << 8 | per_component << 16
+//   head.y : first curve row
+//   head.z : second curve row, or the parameter slot
+//   head.w : multiplier (or color intensity) as f32 bits
+//   a, b   : constant / range bounds
+struct GpuValue {
+    head: vec4<u32>,
+    a: vec4<f32>,
+    b: vec4<f32>,
 };
 
-// Baked over-lifetime curve/gradient lookup tables (spec §10 `sample_gradient` /
-// `sample_curve`). Uploaded in a DEDICATED UNIFORM buffer (bound by the sim pass
-// at @group(0) @binding(2)) — NOT a storage buffer, so it does not count against
-// the downlevel maxStorageBuffersPerShaderStage = 4 cap. Must match
-// `OverLifetimeLuts` in `gpu/mod.rs` byte-for-byte (std140, 896 bytes).
-//
-// Each active curve/gradient is baked CPU-side to 16 evenly-spaced taps over
-// normalized lifetime [0, 1]. Color + the Vec3 force/velocity curves are one
-// vec4 per tap (color = RGBA; force/velocity = xyz, w unused). The SCALAR size
-// and rotation curves are packed 4 taps per vec4 (`array<vec4<f32>, 4>`) to avoid
-// std140's 16-byte-per-scalar waste an `array<f32, 16>` would incur. Sample with
-// `sample_lut_*` below; inactive tables are zeroed and never read.
-struct OverLifetimeLuts {
-    color: array<vec4<f32>, 16>,    // offset 0
-    force: array<vec4<f32>, 16>,    // offset 256 (xyz = acceleration)
-    velocity: array<vec4<f32>, 16>, // offset 512 (xyz = velocity offset)
-    size: array<vec4<f32>, 4>,      // offset 768 (16 taps, 4 per vec4)
-    rotation: array<vec4<f32>, 4>,  // offset 832 (16 taps, 4 per vec4)
+const VALUE_CONSTANT: u32 = 0u;
+const VALUE_RANGE: u32 = 1u;
+const VALUE_CURVE: u32 = 2u;
+const VALUE_RANGE_CURVE: u32 = 3u;
+const VALUE_PARAMETER: u32 = 4u;
+const VALUE_GRADIENT: u32 = 5u;
+const VALUE_TWO_GRADIENTS: u32 = 6u;
+const VALUE_RANDOM_COLOR: u32 = 7u;
+const VALUE_COLOR_PARAMETER: u32 = 8u;
+
+// One modifier op, 32 bytes.
+//   head.x : kind (low byte) | texture-sheet cell count << 8
+//   head.y : random channel base
+//   head.z : value index
+//   head.w : OP_LOCAL | integer setting << 8 (noise octaves, sheet cycles)
+//   f      : per-kind settings (see the sim kernel)
+struct GpuOp {
+    head: vec4<u32>,
+    f: vec4<f32>,
 };
 
-// Number of taps per baked LUT (matches `LUT_TAPS` in gpu/mod.rs).
-const LUT_TAPS: u32 = 16u;
-// f32 index of the last tap (for scaling `life_t` into [0, LUT_TAPS-1]).
-const LUT_LAST_F: f32 = 15.0;
+const OP_GRAVITY: u32 = 0u;
+const OP_FORCE: u32 = 1u;
+const OP_VELOCITY_OFFSET: u32 = 2u;
+const OP_NOISE: u32 = 3u;
+const OP_DRAG: u32 = 4u;
+const OP_LIMIT_VELOCITY: u32 = 5u;
+const OP_INHERIT_CURRENT: u32 = 6u;
+const OP_COLOR: u32 = 7u;
+const OP_SIZE: u32 = 8u;
+const OP_ROTATION: u32 = 9u;
+const OP_TEXTURE_SHEET: u32 = 10u;
+// head.w bit: the op's vector is authored in the emitter's frame.
+const OP_LOCAL: u32 = 1u;
 
-// Fractional tap coordinate for `life_t` in [0, 1]: `life_t * (LUT_TAPS - 1)`,
-// returning `(lo_index, hi_index, frac)` for a `mix()` between the bracketing
-// taps. `life_t` is assumed already clamped to [0, 1] by the caller.
-fn lut_coord(life_t: f32) -> vec3<f32> {
-    let f = clamp(life_t, 0.0, 1.0) * LUT_LAST_F;
-    let lo = floor(f);
-    let hi = min(lo + 1.0, LUT_LAST_F);
-    return vec3<f32>(lo, hi, f - lo);
-}
+// The emitter shape and its options (`CompiledShape`), 96 bytes.
+//   head    : form, emit_from, placed, mesh triangle count
+//   size    : Sphere/Hemisphere x = radius; Cone x = angle, y = radius;
+//             Box xyz = half extents
+//   options : x = arc, y = randomize, z = spherize
+//   rotation: unit quaternion (x, y, z, w)
+struct GpuShape {
+    head: vec4<u32>,
+    size: vec4<f32>,
+    options: vec4<f32>,
+    rotation: vec4<f32>,
+    offset: vec4<f32>,
+    scale: vec4<f32>,
+};
 
-// Sample a `vec4`-per-tap LUT (color / force / velocity) at `life_t`.
-fn sample_lut_vec4(lut: array<vec4<f32>, 16>, life_t: f32) -> vec4<f32> {
-    let c = lut_coord(life_t);
-    return mix(lut[u32(c.x)], lut[u32(c.y)], c.z);
-}
+const SHAPE_POINT: u32 = 0u;
+const SHAPE_SPHERE: u32 = 1u;
+const SHAPE_HEMISPHERE: u32 = 2u;
+const SHAPE_CONE: u32 = 3u;
+const SHAPE_BOX: u32 = 4u;
+const SHAPE_MESH_SURFACE: u32 = 5u;
+const SHAPE_CIRCLE: u32 = 6u;
+const SHAPE_EDGE: u32 = 7u;
+const SHAPE_RECTANGLE: u32 = 8u;
 
-// Read tap `i` (0..15) of a scalar LUT packed 4 taps per vec4.
-fn scalar_tap(lut: array<vec4<f32>, 4>, i: u32) -> f32 {
-    return lut[i / 4u][i % 4u];
-}
+const EMIT_FROM_VOLUME: u32 = 0u;
+const EMIT_FROM_SHELL: u32 = 1u;
 
-// Sample a scalar LUT (size / rotation), packed 4 taps per vec4, at `life_t`.
-fn sample_lut_scalar(lut: array<vec4<f32>, 4>, life_t: f32) -> f32 {
-    let c = lut_coord(life_t);
-    return mix(scalar_tap(lut, u32(c.x)), scalar_tap(lut, u32(c.y)), c.z);
-}
+const MAX_VALUES: u32 = 64u;
+const MAX_OPS: u32 = 32u;
+const MAX_PARAMETERS: u32 = 32u;
+const MAX_INHERIT: u32 = 8u;
 
-// Hash-based RNG (matches the spirit of the CPU `rng` module: deterministic,
-// finite). A 32-bit avalanche finalizer turns a counter into a well-mixed u32.
+// Program flags (`flags.x`).
+const PROGRAM_LOCAL: u32 = 1u;
+const PROGRAM_HAS_COLOR_OP: u32 = 2u;
+const PROGRAM_HAS_SIZE_OP: u32 = 4u;
+const PROGRAM_TRAIL: u32 = 8u;
+// The effect's sub-emitters fire on these parent-particle events.
+const PROGRAM_FIRES_BIRTH: u32 = 16u;
+const PROGRAM_FIRES_DEATH: u32 = 32u;
+const PROGRAM_FIRES_COLLISION: u32 = 64u;
+// The emitter is 2D: shapes, noise and forces stay in the XY plane.
+const PROGRAM_PLANAR: u32 = 128u;
+
+// The compiled effect plus this instance's parameters. Must match
+// `GpuProgram` in `gpu/program.rs` byte for byte.
+struct GpuProgram {
+    // lifetime, speed, size, rotation value indices
+    initial: vec4<u32>,
+    // angular velocity, color value indices, op count, inherit count
+    counts: vec4<u32>,
+    // x = PROGRAM_* flags, y = trail width value index
+    flags: vec4<u32>,
+    shape: GpuShape,
+    // x = value index, y = random channel of each `Initial` inherit factor
+    inherit: array<vec4<u32>, 8>,
+    ops: array<GpuOp, 32>,
+    values: array<GpuValue, 64>,
+    parameters: array<vec4<f32>, 32>,
+};
+
+// One simulation step. Must match `GpuStep` in `gpu/program.rs`.
+struct GpuStep {
+    // x = dt, y = seconds since playback started, z = trail residual,
+    // w = trail interval
+    time: vec4<f32>,
+    // x = capacity, y = particles to spawn, z = first spawn record,
+    // w = spawn record count
+    spawn: vec4<u32>,
+    // x = emitter seed (32-bit), y = trail shift, z = STEP_* flags,
+    // w = draw index count (6 for a quad)
+    misc: vec4<u32>,
+    // Emitter world position (w unused).
+    emitter_position: vec4<f32>,
+    // Emitter world rotation (unit quaternion).
+    emitter_rotation: vec4<f32>,
+    // World-space emitter velocity (w unused).
+    emitter_velocity: vec4<f32>,
+    // x = the most live particles a spawn admits up to (0 = the capacity),
+    // yzw unused.
+    limits: vec4<u32>,
+};
+
+// Step flag: trail samples are taken on a timer (`time.w > 0`).
+const STEP_TRAIL_TIMED: u32 = 1u;
+// Step flag: record sub-emitter trigger events (the frame's own step; prewarm
+// and seek steps release nothing).
+const STEP_CAPTURE: u32 = 2u;
+
+// Sub-emitter trigger events, one region per kind. `events` words:
+//   [0..3)  events recorded per kind this frame (may pass the capacity)
+//   [3]     capacity per kind
+//   EVENT_BASE + (kind * capacity + i) * EVENT_WORDS: one event,
+//           position.xyz, parent seed, direction.xyz, unused
+const EVENT_BIRTH: u32 = 0u;
+const EVENT_DEATH: u32 = 1u;
+const EVENT_COLLISION: u32 = 2u;
+const EVENT_CAPACITY: u32 = 3u;
+const EVENT_BASE: u32 = 4u;
+const EVENT_WORDS: u32 = 8u;
+
+// One spawn batch: `count` particles evaluated at cycle progress `x`, with
+// optional per-particle overrides from `emit_with`. Must match `SpawnRecord`
+// in `gpu/program.rs`.
+//   head      : first spawn (prefix), count, SPAWN_HAS_* flags, unused
+//   values    : x = progress, y = lifetime, z = size, w = rotation
+//   extra     : x = angular velocity
+struct SpawnRecord {
+    head: vec4<u32>,
+    values: vec4<f32>,
+    extra: vec4<f32>,
+    position: vec4<f32>,
+    velocity: vec4<f32>,
+    color: vec4<f32>,
+};
+
+const SPAWN_HAS_POSITION: u32 = 1u;
+const SPAWN_HAS_VELOCITY: u32 = 2u;
+const SPAWN_HAS_LIFETIME: u32 = 4u;
+const SPAWN_HAS_SIZE: u32 = 8u;
+const SPAWN_HAS_ROTATION: u32 = 16u;
+const SPAWN_HAS_ANGULAR_VELOCITY: u32 = 32u;
+const SPAWN_HAS_COLOR: u32 = 64u;
+const SPAWN_SHAPE_OFFSET: u32 = 128u;
+
+// Fixed random channels (`random::channel`).
+const CHANNEL_SPEED: u32 = 0x1234u;
+const CHANNEL_LIFETIME: u32 = 0x5678u;
+const CHANNEL_SIZE: u32 = 0x2000u;
+const CHANNEL_ROTATION: u32 = 0x2100u;
+const CHANNEL_ANGULAR_VELOCITY: u32 = 0x2200u;
+const CHANNEL_COLOR: u32 = 0x2300u;
+const CHANNEL_RANDOMIZE_DIRECTION: u32 = 0x3000u;
+const CHANNEL_EMIT_FROM: u32 = 0x3200u;
+const CHANNEL_TRAIL_WIDTH: u32 = 0x7800u;
+
+const TAU: f32 = 6.2831853071795864;
+const PI: f32 = 3.1415926535897932;
+
+// Columns per curve row (`compiled::LUT_WIDTH`).
+const LUT_WIDTH: u32 = 64u;
+
+// --- Random numbers (`random.rs`) ---
+
+// 32-bit avalanche finalizer; bit-identical to `random::hash_u32`.
 fn hash_u32(x_in: u32) -> u32 {
     var x = x_in;
     x ^= x >> 16u;
@@ -179,17 +256,175 @@ fn hash_u32(x_in: u32) -> u32 {
     return x;
 }
 
-// Map a u32 to a float in [0, 1).
+// A float in [0, 1) from the top 24 bits; bit-identical to `random::rand_unit`.
 fn rand_unit(x: u32) -> f32 {
     return f32(x >> 8u) * (1.0 / 16777216.0);
 }
 
+// `random::particle_seed`.
+fn particle_seed(emitter_seed: u32, spawn_index: u32) -> u32 {
+    return hash_u32(emitter_seed ^ (spawn_index * 0x9e3779b9u));
+}
+
+// `ParticleRandom::bits`.
+fn rand_bits(seed: u32, channel: u32) -> u32 {
+    return hash_u32(seed ^ channel);
+}
+
+// `ParticleRandom::unit`.
+fn rand_channel(seed: u32, channel: u32) -> f32 {
+    return rand_unit(rand_bits(seed, channel));
+}
+
+// `ParticleRandom::range`.
+fn rand_range(seed: u32, channel: u32, lo: f32, hi: f32) -> f32 {
+    return lo + (hi - lo) * rand_channel(seed, channel);
+}
+
+// `ParticleRandom::unit_sphere`.
+fn rand_unit_sphere(seed: u32, channel_z: u32, channel_azimuth: u32) -> vec3<f32> {
+    let z = rand_channel(seed, channel_z) * 2.0 - 1.0;
+    let angle = rand_channel(seed, channel_azimuth) * TAU;
+    let r = sqrt(max(1.0 - z * z, 0.0));
+    return vec3<f32>(r * cos(angle), r * sin(angle), z);
+}
+
+// `ParticleRandom::unit_circle`.
+fn rand_unit_circle(seed: u32, channel: u32) -> vec2<f32> {
+    let angle = rand_channel(seed, channel) * TAU;
+    return vec2<f32>(cos(angle), sin(angle));
+}
+
+// --- Small helpers ---
+
+fn is_finite_f32(value: f32) -> bool {
+    return (bitcast<u32>(value) & 0x7f800000u) != 0x7f800000u;
+}
+
+// `simulate::finite`: the value, or 0 when it is not finite.
+fn finite_or_zero(value: f32) -> f32 {
+    return select(0.0, value, is_finite_f32(value));
+}
+
+// `simulate::finite_vec4`: a color, or opaque white when any channel is not
+// finite.
+fn finite_color(value: vec4<f32>) -> vec4<f32> {
+    let ok = is_finite_f32(value.x) && is_finite_f32(value.y) && is_finite_f32(value.z)
+        && is_finite_f32(value.w);
+    return select(vec4<f32>(1.0), value, ok);
+}
+
+// Rotate `v` by the unit quaternion `q` (x, y, z, w), in `glam::Quat`'s
+// `mul_vec3` form.
+fn quat_rotate(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
+    let b = q.xyz;
+    return v * (q.w * q.w - dot(b, b)) + b * (dot(v, b) * 2.0) + cross(b, v) * (q.w * 2.0);
+}
+
+// Rotate `v` by the inverse of the unit quaternion `q`.
+fn quat_unrotate(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
+    return quat_rotate(vec4<f32>(-q.xyz, q.w), v);
+}
+
+// `glam::Vec3::normalize_or_zero`.
+fn normalize_or_zero(v: vec3<f32>) -> vec3<f32> {
+    let length_squared = dot(v, v);
+    if (length_squared > 0.0 && is_finite_f32(length_squared)) {
+        return v * inverseSqrt(length_squared);
+    }
+    return vec3<f32>(0.0);
+}
+
+// `glam::Vec3::normalize_or`.
+fn normalize_or(v: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
+    let length_squared = dot(v, v);
+    if (length_squared > 0.0 && is_finite_f32(length_squared)) {
+        return v * inverseSqrt(length_squared);
+    }
+    return fallback;
+}
+
+// `SimVec::rotation_from_dir` for 3D: the rotation taking +Y onto `dir`
+// (`glam::Quat::from_rotation_arc`), or none for a zero or non-finite `dir`.
+fn rotation_from_dir(dir: vec3<f32>) -> vec4<f32> {
+    let length_squared = dot(dir, dir);
+    if (!is_finite_f32(length_squared) || length_squared <= 1.0e-12) {
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    let to = dir * inverseSqrt(length_squared);
+    let d = to.y;
+    let one_minus_eps = 1.0 - 2.0 * 1.1920929e-7;
+    if (d > one_minus_eps) {
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    if (d < -one_minus_eps) {
+        // Half a turn about `Vec3::Y.any_orthonormal_vector()` = -Z.
+        return vec4<f32>(0.0, 0.0, -1.0, cos(PI * 0.5));
+    }
+    // cross(+Y, to) = (to.z, 0, -to.x)
+    let q = vec4<f32>(to.z, 0.0, -to.x, 1.0 + d);
+    return q * inverseSqrt(dot(q, q));
+}
+
+// --- Space (`space::SimFrame`) ---
+
+fn program_is_local(program: GpuProgram) -> bool {
+    return (program.flags.x & PROGRAM_LOCAL) != 0u;
+}
+
+// A stored position in world space.
+fn point_to_world(local: bool, step: GpuStep, point: vec3<f32>) -> vec3<f32> {
+    if (local) {
+        return quat_rotate(step.emitter_rotation, point) + step.emitter_position.xyz;
+    }
+    return point;
+}
+
+// A world-space position in storage space.
+fn point_from_world(local: bool, step: GpuStep, point: vec3<f32>) -> vec3<f32> {
+    if (local) {
+        return quat_unrotate(step.emitter_rotation, point - step.emitter_position.xyz);
+    }
+    return point;
+}
+
+// A stored vector in world space.
+fn vector_to_world(local: bool, step: GpuStep, vector: vec3<f32>) -> vec3<f32> {
+    if (local) {
+        return quat_rotate(step.emitter_rotation, vector);
+    }
+    return vector;
+}
+
+// A world-space vector in storage space.
+fn vector_from_world(local: bool, step: GpuStep, vector: vec3<f32>) -> vec3<f32> {
+    if (local) {
+        return quat_unrotate(step.emitter_rotation, vector);
+    }
+    return vector;
+}
+
+// A vector authored in the emitter's frame, in storage space.
+fn vector_from_emitter(local: bool, step: GpuStep, vector: vec3<f32>) -> vec3<f32> {
+    if (local) {
+        return vector;
+    }
+    return quat_rotate(step.emitter_rotation, vector);
+}
+
+// --- Noise (`buffer::noise`, `ParticleVec::curl_noise` for Vec3) ---
+
 // A value-noise sample in roughly [-1, 1] from an integer lattice point.
 fn lattice_value(ix: i32, iy: i32, iz: i32) -> f32 {
     let h = hash_u32(
-        u32(ix) * 0x8da6b343u ^ u32(iy) * 0xd8163841u ^ u32(iz) * 0xcb1ab31fu
+        (u32(ix) * 0x8da6b343u) ^ (u32(iy) * 0xd8163841u) ^ (u32(iz) * 0xcb1ab31fu)
     );
     return rand_unit(h) * 2.0 - 1.0;
+}
+
+// `a + (b - a) * t`, the CPU noise's interpolation.
+fn lerp_f32(a: f32, b: f32, t: f32) -> f32 {
+    return a + (b - a) * t;
 }
 
 fn fade(t: f32) -> f32 {
@@ -212,16 +447,16 @@ fn value_noise3(p: vec3<f32>) -> f32 {
     let c011 = lattice_value(i.x, i.y + 1, i.z + 1);
     let c111 = lattice_value(i.x + 1, i.y + 1, i.z + 1);
 
-    let x00 = mix(c000, c100, u.x);
-    let x10 = mix(c010, c110, u.x);
-    let x01 = mix(c001, c101, u.x);
-    let x11 = mix(c011, c111, u.x);
-    let y0 = mix(x00, x10, u.y);
-    let y1 = mix(x01, x11, u.y);
-    return mix(y0, y1, u.z);
+    let x00 = lerp_f32(c000, c100, u.x);
+    let x10 = lerp_f32(c010, c110, u.x);
+    let x01 = lerp_f32(c001, c101, u.x);
+    let x11 = lerp_f32(c011, c111, u.x);
+    let y0 = lerp_f32(x00, x10, u.y);
+    let y1 = lerp_f32(x01, x11, u.y);
+    return lerp_f32(y0, y1, u.z);
 }
 
-// Fractional Brownian motion: summed octaves, normalized to ~[-1, 1].
+// Fractional Brownian motion: summed octaves, normalized to about [-1, 1].
 fn fbm3(p: vec3<f32>, octaves: u32) -> f32 {
     let oct = clamp(octaves, 1u, 8u);
     var freq = 1.0;
@@ -237,8 +472,7 @@ fn fbm3(p: vec3<f32>, octaves: u32) -> f32 {
     return sum / total;
 }
 
-// Curl of a 3-component value-noise potential -> a divergence-free flow vector.
-// Mirrors `ParticleVec::curl_noise` for Vec3 on the CPU (central differences).
+// Curl of a 3-component value-noise potential: a divergence-free flow vector.
 fn curl_noise3(p: vec3<f32>, octaves: u32) -> vec3<f32> {
     let eps = 1.0e-3;
     let off1 = vec3<f32>(31.41, 27.18, 16.18);
@@ -268,4 +502,59 @@ fn curl_noise3(p: vec3<f32>, octaves: u32) -> vec3<f32> {
     let dp2_dy = (p2_y1 - p2_y0) * inv;
 
     return vec3<f32>(dp2_dy - dp1_dz, dp0_dz - dp2_dx, dp1_dx - dp0_dy);
+}
+
+// --- 2D noise (`ParticleVec::curl_noise` for Vec2) ---
+
+fn lattice_value2(ix: i32, iy: i32) -> f32 {
+    let h = hash_u32((u32(ix) * 0x8da6b343u) ^ (u32(iy) * 0xd8163841u));
+    return rand_unit(h) * 2.0 - 1.0;
+}
+
+// A single octave of 2D value noise in roughly [-1, 1].
+fn value_noise2(p: vec2<f32>) -> f32 {
+    let pf = floor(p);
+    let i = vec2<i32>(pf);
+    let f = p - pf;
+    let ux = fade(f.x);
+    let uy = fade(f.y);
+    let c00 = lattice_value2(i.x, i.y);
+    let c10 = lattice_value2(i.x + 1, i.y);
+    let c01 = lattice_value2(i.x, i.y + 1);
+    let c11 = lattice_value2(i.x + 1, i.y + 1);
+    let x0 = lerp_f32(c00, c10, ux);
+    let x1 = lerp_f32(c01, c11, ux);
+    return lerp_f32(x0, x1, uy);
+}
+
+fn fbm2(p: vec2<f32>, octaves: u32) -> f32 {
+    let oct = clamp(octaves, 1u, 8u);
+    var freq = 1.0;
+    var amp = 1.0;
+    var sum = 0.0;
+    var total = 0.0;
+    for (var i = 0u; i < oct; i = i + 1u) {
+        sum = sum + value_noise2(p * freq) * amp;
+        total = total + amp;
+        freq = freq * 2.0;
+        amp = amp * 0.5;
+    }
+    return sum / total;
+}
+
+// The curl of a scalar value-noise potential: (dpsi/dy, -dpsi/dx).
+fn curl_noise2(p: vec2<f32>, octaves: u32) -> vec2<f32> {
+    let eps = 1.0e-3;
+    let psi_x1 = fbm2(p + vec2<f32>(eps, 0.0), octaves);
+    let psi_x0 = fbm2(p - vec2<f32>(eps, 0.0), octaves);
+    let psi_y1 = fbm2(p + vec2<f32>(0.0, eps), octaves);
+    let psi_y0 = fbm2(p - vec2<f32>(0.0, eps), octaves);
+    let inv = 1.0 / (2.0 * eps);
+    return vec2<f32>((psi_y1 - psi_y0) * inv, -(psi_x1 - psi_x0) * inv);
+}
+
+// A rotation by `angle` about +Z, as a quaternion (`Quat::from_rotation_z`).
+fn quat_from_rotation_z(angle: f32) -> vec4<f32> {
+    let half = angle * 0.5;
+    return vec4<f32>(0.0, 0.0, sin(half), cos(half));
 }

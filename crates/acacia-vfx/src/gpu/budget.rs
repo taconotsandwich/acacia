@@ -1,133 +1,110 @@
-//! GPU memory budget and graceful-degradation decision logic (spec §10
-//! "Budget Enforcement").
+//! GPU memory budget and its graceful-degradation decision.
 //!
-//! The GPU budget caps total GPU memory across all GPU-backed emitters. When a
-//! new emitter's buffers would exceed the cap, the spec prescribes a fixed
-//! order of remedies:
+//! The budget caps the device memory of every GPU emitter's pools plus the
+//! warm pool of released buffers parked for reuse (still allocated). When a
+//! new emitter would exceed the cap, the remedies apply in a fixed order:
 //!
-//! 1. Reclaim the cool (warm) buffer pool and retry.
-//! 2. If still over budget, reduce the new emitter's `max_particles` to fit
-//!    (graceful degradation).
-//! 3. As a last resort, reject the GPU backend and fall back to CPU.
+//! 1. Reclaim the warm pool and retry.
+//! 2. If still over budget, reduce the emitter's capacity to fit.
+//! 3. Otherwise reject it: the emitter stays inactive (with a one-time
+//!    warning) until memory frees up. It never moves to the CPU backend.
 //!
-//! [`decide_admission`] is that decision as a pure function (no GPU, no I/O), so
-//! it is fully unit-tested. The orchestrator runs it, performs the staged side
-//! effects (drain the pool, allocate at the granted capacity, or flip the
-//! emitter to CPU), and is itself compile-verified only.
+//! [`decide_admission`] is that decision as a pure function, unit-tested
+//! without a device; the executor performs the side effects.
 
-use super::buffers::{
-    alive_indices_size, dead_indices_size, particle_buffer_size, INDIRECT_ARGS_SIZE,
-};
-
-/// Total GPU bytes one emitter's buffer set occupies at `max_particles`.
-///
-/// Mirrors [`ParticleGpuBuffers::byte_size`](super::buffers::ParticleGpuBuffers::byte_size)
-/// but as a pure function of capacity so it can size a candidate before any
-/// allocation.
-#[inline]
-pub fn emitter_byte_size(max_particles: u32) -> u64 {
-    particle_buffer_size(max_particles) * 2
-        + dead_indices_size(max_particles)
-        + alive_indices_size(max_particles)
-        + INDIRECT_ARGS_SIZE
+/// What one emitter's device storage costs at a given capacity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct StorageCost {
+    /// Bytes that do not scale with the emitter's capacity (its
+    /// sub-emitters' pools, events, headers).
+    pub fixed: u64,
+    /// Bytes each particle slot of the emitter's own pool adds.
+    pub per_particle: u64,
 }
 
-/// The largest `max_particles` whose buffer set fits within `budget_bytes`.
-///
-/// Inverts [`emitter_byte_size`]. Returns `0` when even a single particle's
-/// fixed overhead exceeds the budget.
-pub fn max_particles_for_budget(budget_bytes: u64) -> u32 {
-    // Fixed (capacity-independent) overhead: dead header + indirect args (the
-    // alive count rides in indirect_args.instance_count, no separate buffer).
-    // Per-particle cost: 2 * stride (ping-pong) + dead slot + alive slot =
-    // 2*64 + 4 + 4 = 136 bytes.
-    const PER_PARTICLE: u64 = 136;
-    let fixed = 4 /* dead header */ + INDIRECT_ARGS_SIZE;
-    if budget_bytes <= fixed {
-        return 0;
+impl StorageCost {
+    /// Bytes at `capacity` particles.
+    pub(crate) fn bytes(&self, capacity: u32) -> u64 {
+        self.fixed
+            .saturating_add(self.per_particle.saturating_mul(u64::from(capacity)))
     }
-    ((budget_bytes - fixed) / PER_PARTICLE).min(u64::from(u32::MAX)) as u32
+
+    /// The largest capacity whose storage fits in `budget_bytes` (`0` when
+    /// not even one particle does).
+    pub(crate) fn capacity_for(&self, budget_bytes: u64) -> u32 {
+        if budget_bytes <= self.fixed || self.per_particle == 0 {
+            return 0;
+        }
+        ((budget_bytes - self.fixed) / self.per_particle).min(u64::from(u32::MAX)) as u32
+    }
 }
 
 /// Outcome of admitting one GPU emitter under the memory budget.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AdmissionDecision {
-    /// Admit at the full requested `max_particles` without reclaiming.
+pub(crate) enum AdmissionDecision {
+    /// Admit at the full requested capacity.
     Admit { max_particles: u32 },
-    /// Reclaim the cool pool first, then admit at the full requested capacity.
+    /// Reclaim the warm pool first, then admit at the full capacity.
     ReclaimThenAdmit { max_particles: u32 },
-    /// Reclaim the cool pool, then admit at a reduced `max_particles`.
+    /// Reclaim the warm pool, then admit at a reduced capacity.
     ReclaimAndReduce { max_particles: u32 },
-    /// Cannot fit even at one particle: reject GPU, fall back to CPU.
-    FallBackToCpu,
+    /// Not even one particle fits: the emitter stays inactive.
+    Reject,
 }
 
-/// Inputs describing the current GPU memory state for an admission decision.
+/// The device memory state an admission decides against.
+///
+/// Pooled buffers are still allocated, so they count until reclaimed.
 #[derive(Clone, Copy, Debug)]
-pub struct BudgetState {
-    /// Hard cap on total GPU bytes across all GPU emitters.
+pub(crate) struct BudgetState {
+    /// Hard cap on the particle backend's device bytes.
     pub budget_bytes: u64,
-    /// Bytes already committed to live (non-pooled) emitter buffers.
+    /// Bytes committed to live emitters (the warm pool excluded).
     pub used_bytes: u64,
-    /// Bytes parked in the cool/warm pool, reclaimable on demand.
+    /// Bytes parked in the warm pool, still allocated but reclaimable.
     pub reclaimable_bytes: u64,
 }
 
 impl BudgetState {
     /// Bytes free without reclaiming the pool.
-    #[inline]
-    pub fn free_bytes(&self) -> u64 {
-        self.budget_bytes.saturating_sub(self.used_bytes)
+    pub(crate) fn free_bytes(&self) -> u64 {
+        self.budget_bytes
+            .saturating_sub(self.used_bytes.saturating_add(self.reclaimable_bytes))
     }
 
-    /// Bytes free after reclaiming the whole cool pool.
-    #[inline]
-    pub fn free_after_reclaim(&self) -> u64 {
-        self.budget_bytes
-            .saturating_sub(self.used_bytes.saturating_sub(self.reclaimable_bytes))
+    /// Bytes free after reclaiming the whole warm pool.
+    pub(crate) fn free_after_reclaim(&self) -> u64 {
+        self.budget_bytes.saturating_sub(self.used_bytes)
     }
 }
 
-/// Decide how to admit a new GPU emitter requesting `requested_max` particles,
-/// applying the spec's degradation order.
-///
-/// The returned [`AdmissionDecision`] tells the orchestrator which side effects
-/// to perform, in order:
-///
-/// 1. If it fits in [`free_bytes`](BudgetState::free_bytes) -> `Admit`.
-/// 2. Else if it fits after reclaiming the cool pool -> `ReclaimThenAdmit`.
-/// 3. Else if a *reduced* capacity fits after reclaim (and is >= 1) ->
-///    `ReclaimAndReduce`.
-/// 4. Else -> `FallBackToCpu`.
-pub fn decide_admission(state: BudgetState, requested_max: u32) -> AdmissionDecision {
+/// Decide how to admit an emitter requesting `requested_max` particles whose
+/// storage costs `cost`, in the remedy order above.
+pub(crate) fn decide_admission(
+    state: BudgetState,
+    requested_max: u32,
+    cost: StorageCost,
+) -> AdmissionDecision {
     let requested_max = requested_max.max(1);
-    let want = emitter_byte_size(requested_max);
-
-    // 1. Fits as-is.
+    let want = cost.bytes(requested_max);
     if want <= state.free_bytes() {
         return AdmissionDecision::Admit {
             max_particles: requested_max,
         };
     }
-
-    // 2. Fits after reclaiming the cool pool.
     let free_after = state.free_after_reclaim();
     if want <= free_after {
         return AdmissionDecision::ReclaimThenAdmit {
             max_particles: requested_max,
         };
     }
-
-    // 3. A reduced capacity fits after reclaim.
-    let reduced = max_particles_for_budget(free_after);
+    let reduced = cost.capacity_for(free_after);
     if reduced >= 1 {
         return AdmissionDecision::ReclaimAndReduce {
             max_particles: reduced.min(requested_max),
         };
     }
-
-    // 4. Nothing fits: fall back to CPU.
-    AdmissionDecision::FallBackToCpu
+    AdmissionDecision::Reject
 }
 
 #[cfg(test)]

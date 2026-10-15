@@ -122,6 +122,15 @@ pub struct ComponentDescriptor {
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub required: Vec<DescriptorRef>,
+    /// The component groups this component is a member of. A group is a key
+    /// with no component of its own (a parent type such as
+    /// `acacia.particles3d.ParticleSystem3D`) that any member stands in for:
+    /// a reference typed by the group accepts a node carrying any member.
+    #[cfg_attr(
+        feature = "authoring",
+        serde(default, skip_serializing_if = "Vec::is_empty")
+    )]
+    pub groups: Vec<DescriptorRef>,
     #[cfg_attr(
         feature = "authoring",
         serde(default, skip_serializing_if = "Option::is_none")
@@ -148,6 +157,7 @@ impl ComponentDescriptor {
             classification: ComponentClassification::default(),
             dimension,
             required: Vec::new(),
+            groups: Vec::new(),
             layout_hash: None,
             fields: Vec::new(),
         }
@@ -166,6 +176,12 @@ impl ComponentDescriptor {
         self
     }
 
+    /// Make this component a member of the group `group`.
+    pub fn in_group(mut self, group: DescriptorKey) -> Self {
+        self.groups.push(DescriptorRef::new(group));
+        self
+    }
+
     pub fn validate(&self) -> Result<(), DescriptorError> {
         let expected = self.key.descriptor_id();
         if self.id != expected {
@@ -173,6 +189,12 @@ impl ComponentDescriptor {
                 key: self.key.clone(),
                 expected,
                 actual: self.id,
+            });
+        }
+
+        if self.groups.iter().any(|group| group.key == self.key) {
+            return Err(DescriptorError::SelfGroup {
+                descriptor: self.key.clone(),
             });
         }
 

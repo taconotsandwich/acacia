@@ -1,4 +1,4 @@
-//! CPU particle billboard rendering.
+//! Particle rendering: CPU instance buffers and GPU indirect draws.
 //!
 //! This module mirrors `acacia-render2d`'s instanced renderer
 //! (`render_feature.rs` + `render_resources.rs` + `view_uniform.rs` +
@@ -31,57 +31,70 @@
 //!
 //! ## Render modes
 //!
-//! * [`RenderMode::Billboard`] — fully implemented (camera-facing quad).
-//! * [`RenderMode::StretchedBillboard`] — implemented via a cheap uniform
-//!   stretch along the camera-up axis (the shader's `params.x`). Full
-//!   per-particle velocity stretch needs a velocity vertex attribute and is a
-//!   documented follow-up; until then a stretched emitter still renders
-//!   (stretched billboards), it just uses a uniform factor.
-//! * [`RenderMode::Trail`] — implemented as a ribbon: the simulation records
-//!   each particle's last [`TRAIL_SAMPLES`](crate::TRAIL_SAMPLES) positions and
-//!   the prep builds one connected triangle strip per particle, tapering to
-//!   nothing at the tail. The strip is world-space, so it draws through a
-//!   second pipeline entry point (`vs_geometry`) against a single identity
-//!   instance.
-//! * [`RenderMode::Mesh`] — implemented as mesh instancing: the effect's
-//!   authored `mesh` is uploaded once per emitter and drawn once per particle
-//!   through the same `vs_geometry` entry point, which applies the particle's
-//!   size, rotation, position, and color. An effect that selects `Mesh` without
-//!   authoring one warns once and keeps drawing billboards, so authored
-//!   particles are never dropped.
+//! * [`RenderMode::Billboard`]: a camera-facing quad.
+//! * [`RenderMode::StretchedBillboard`]: the quad's up axis follows the
+//!   particle's velocity as the camera sees it, and its length is
+//!   `size * (length_scale + speed * velocity_scale)` from the effect's
+//!   [`StretchConfig`](crate::effect::StretchConfig). Each emitter's stretch
+//!   reaches the shader through its own [`VfxDrawUniform`] slot, so one
+//!   stretched emitter never stretches another.
+//! * [`RenderMode::Trail`]: a ribbon. The simulation records each particle's
+//!   positions at fixed intervals of the trail's authored lifetime, and the
+//!   prep builds one connected triangle strip per particle whose width follows
+//!   the authored width along it and whose alpha fades to the tail. The strip
+//!   is world-space, so it draws through the geometry pipeline against a
+//!   single identity instance.
+//! * [`RenderMode::Mesh`]: mesh instancing. The effect's authored `mesh` is
+//!   uploaded once per emitter and drawn once per particle through the same
+//!   `vs_geometry` entry point, which applies the particle's size, rotation,
+//!   position, and color. An effect that selects `Mesh` without authoring one
+//!   warns once and keeps drawing billboards, so authored particles are never
+//!   dropped.
 //!
-//! ## Soft particles
+//! ## Blending and order
 //!
-//! `ParticleEffect::soft_distance` (depth fade) is a documented TODO: it needs
-//! the scene depth texture plumbed in as a bound resource. The pass already
-//! `read_depth`s for correct depth *testing*; the soft-fade sampling is left
-//! out so this commit does not block on depth-texture binding.
+//! Every [`BlendMode`] has its own pipeline pair (billboard and geometry),
+//! built up front. One pass draws every CPU emitter in a single ordered loop:
+//! by `sorting_order` first, then unsorted emitters, then sorted emitters back
+//! to front. Within an emitter, [`SortMode`] orders the particles (by camera
+//! distance or by age).
 //!
-//! GPU rendering in this module is **compile-verified only** — it cannot be
-//! visually validated in CI (no GPU). The CPU-side pieces (instance building,
-//! color packing, uv rect, sort order) are unit-tested in
-//! [`crate::instance`] and below.
+//! GPU emitters join the same loop: `render_gpu` publishes each GPU pool it
+//! ran this frame ([`GpuDrawList`]), the instance prep ranks them with the CPU
+//! emitters, and the pass draws each with the GPU draw pipeline of its shape
+//! and blend (`draw_gpu.wgsl`) from one indirect draw.
+//!
+//! The CPU-side pieces (instance building, color packing, uv rect, sort
+//! order) are unit-tested in [`crate::instance`] and below; the draws are
+//! checked on a software adapter.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::buffer::{ParticleBuffer, ParticleVec};
-use crate::effect::{ParticleEffect, RenderMode};
+use crate::buffer::ParticleBuffer;
+use crate::compiled::{CompiledEffect, CompiledEffectCache, EvalContext};
+use crate::effect::{BlendMode, ModifierDesc, ParticleEffect, RenderConfig, RenderMode, SortMode};
 #[cfg(feature = "particles2d")]
-use crate::emitter::ParticleSystem2D;
+use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
 #[cfg(feature = "particles3d")]
-use crate::emitter::ParticleSystem3D;
-use crate::emitter::{EmitterState, ParticleBackend};
-use crate::geometry::VfxGeometryVertex;
+use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
+use crate::emitter::{EmitterCore, EmitterState, ParticleSystemComponent};
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::events::ParticleDimension;
+use crate::geometry::{build_trail_ribbons, TrailStyle, VfxGeometryVertex};
 use crate::instance::{self, ParticleInstance3D};
+use crate::random::{channel, ParticleRandom};
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::render_gpu::{GpuDrawList, GpuDrawShape, GpuEmitterId, GpuParticleState};
+use crate::space::SimVec;
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
 #[cfg(feature = "particles3d")]
 use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::Phase;
 #[cfg(any(feature = "particles2d", feature = "particles3d"))]
-use acacia_ecs::{Active, IncludeInactive};
+use acacia_ecs::IncludeInactive;
+use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
@@ -104,10 +117,15 @@ use glam::Vec3;
 
 include!("render/targets.rs");
 include!("render/resources.rs");
+include!("render/draw_order.rs");
+include!("render/draw_ring.rs");
+include!("render/scratch.rs");
 include!("render/textures.rs");
 include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/feature.rs");
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+include!("render/gpu_draw.rs");
 #[cfg(test)]
 #[path = "tests/render/geometry_tests/mod.rs"]
 mod geometry_tests;

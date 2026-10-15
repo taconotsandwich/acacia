@@ -55,8 +55,10 @@ fn builtin_manifest_contains_new_subsystem_components() {
         .collect();
 
     for expected in [
-        "ParticleSystem3D",
-        "ParticleSystem2D",
+        "CpuParticleSystem3D",
+        "GpuParticleSystem3D",
+        "CpuParticleSystem2D",
+        "GpuParticleSystem2D",
         "Terrain3D",
         "Cloth",
         "NavMeshSurface3D",
@@ -253,13 +255,15 @@ fn builtin_manifest_carries_component_dimensions() {
         ("Camera2D", ComponentDimension::Requires2D),
         ("Rigidbody2D", ComponentDimension::Requires2D),
         ("PointLight2D", ComponentDimension::Requires2D),
-        ("ParticleSystem2D", ComponentDimension::Requires2D),
+        ("CpuParticleSystem2D", ComponentDimension::Requires2D),
+        ("GpuParticleSystem2D", ComponentDimension::Requires2D),
         // 3D renderers / physics / lights require a 3D node.
         ("MeshRenderer3D", ComponentDimension::Requires3D),
         ("Camera3D", ComponentDimension::Requires3D),
         ("DirectionalLight3D", ComponentDimension::Requires3D),
         ("Rigidbody3D", ComponentDimension::Requires3D),
-        ("ParticleSystem3D", ComponentDimension::Requires3D),
+        ("CpuParticleSystem3D", ComponentDimension::Requires3D),
+        ("GpuParticleSystem3D", ComponentDimension::Requires3D),
         ("NavMeshSurface3D", ComponentDimension::Requires3D),
         ("AudioListener3D", ComponentDimension::Requires3D),
         // Dimension-agnostic components are `Any` and may attach to a general
@@ -393,8 +397,8 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
             acacia_api_desc::ComponentDimension::Requires2D,
         ),
         (
-            "ParticleSystem2D",
-            "acacia.particles2d.ParticleSystem2D",
+            "GpuParticleSystem2D",
+            "acacia.particles2d.GpuParticleSystem2D",
             acacia_api_desc::ComponentDimension::Requires2D,
         ),
         (
@@ -412,6 +416,30 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
         assert_eq!(descriptor.key.as_str(), stable_id);
         assert_eq!(descriptor.dimension, dimension);
     }
+}
+
+#[test]
+fn particle_systems_carry_their_parent_group_into_the_manifest() {
+    let manifest = build_builtin_manifest();
+
+    for (name, group) in [
+        ("CpuParticleSystem3D", "acacia.particles3d.ParticleSystem3D"),
+        ("GpuParticleSystem3D", "acacia.particles3d.ParticleSystem3D"),
+        ("CpuParticleSystem2D", "acacia.particles2d.ParticleSystem2D"),
+        ("GpuParticleSystem2D", "acacia.particles2d.ParticleSystem2D"),
+    ] {
+        let groups: Vec<&str> = component(&manifest, name)
+            .groups
+            .iter()
+            .map(|group| group.key.as_str())
+            .collect();
+        assert_eq!(groups, [group], "{name}");
+    }
+    // A group is not a component of its own.
+    assert!(!manifest
+        .components
+        .iter()
+        .any(|descriptor| descriptor.key.as_str() == "acacia.particles3d.ParticleSystem3D"));
 }
 
 /// Drift guard: walk every builtin descriptor and prove its package

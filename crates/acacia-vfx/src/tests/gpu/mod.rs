@@ -1,391 +1,172 @@
 use super::*;
-use crate::effect::{ModifierDesc, ParticleEffect};
-use glam::Vec3;
 
-// -- SimParams layout --
-
-#[test]
-fn sim_params_is_176_bytes() {
-    assert_eq!(std::mem::size_of::<SimParams>(), 176);
-    // 16-byte alignment is satisfied by the field grouping (the shape vec4
-    // lands at offset 112, kind + padding round to 144, then the start_color
-    // vec4 at 144 with start_size/rotation + padding rounding to 176).
-    assert_eq!(std::mem::size_of::<SimParams>() % 16, 0);
+/// One composed kernel module, parsed and laid out by naga.
+#[cfg(feature = "shader-authoring")]
+struct Parsed {
+    name: &'static str,
+    module: naga::Module,
+    layouter: naga::proc::Layouter,
 }
 
-#[test]
-fn sim_params_from_effect_maps_shape_kind_and_params() {
-    use crate::effect::EmitterShapeDesc;
-    use glam::Vec3;
-
-    let mk = |shape: EmitterShapeDesc| {
-        let effect = ParticleEffect {
-            shape,
-            ..Default::default()
-        };
-        SimParams::from_effect(&effect, 100, 4, 0.016, 0.0, 0.0, Vec3::ZERO, Vec3::ZERO, 0)
-    };
-
-    // Point (default) -> kind 0, zero params.
-    let p = mk(EmitterShapeDesc::Point);
-    assert_eq!(p.shape_kind, ShapeKind::Point as u32);
-    assert_eq!(p.shape_params, [0.0; 4]);
-
-    // Sphere -> kind 1, radius in .x.
-    let p = mk(EmitterShapeDesc::Sphere { radius: 2.5 });
-    assert_eq!(p.shape_kind, ShapeKind::Sphere as u32);
-    assert_eq!(p.shape_params, [2.5, 0.0, 0.0, 0.0]);
-
-    // Hemisphere -> kind 2, radius in .x.
-    let p = mk(EmitterShapeDesc::Hemisphere { radius: 3.0 });
-    assert_eq!(p.shape_kind, ShapeKind::Hemisphere as u32);
-    assert_eq!(p.shape_params, [3.0, 0.0, 0.0, 0.0]);
-
-    // Cone -> kind 3, (angle, radius) in .xy; length is intentionally dropped
-    // (the CPU samples the base disk only).
-    let p = mk(EmitterShapeDesc::Cone {
-        angle: 0.5,
-        radius: 1.5,
-        length: 9.0,
-    });
-    assert_eq!(p.shape_kind, ShapeKind::Cone as u32);
-    assert_eq!(p.shape_params, [0.5, 1.5, 0.0, 0.0]);
-
-    // Box -> kind 4, half_extents in .xyz.
-    let p = mk(EmitterShapeDesc::Box {
-        half_extents: Vec3::new(1.0, 2.0, 3.0),
-    });
-    assert_eq!(p.shape_kind, ShapeKind::Box as u32);
-    assert_eq!(p.shape_params, [1.0, 2.0, 3.0, 0.0]);
-
-    // 2D-only shapes fall back to Point on the GPU.
-    let p = mk(EmitterShapeDesc::Circle { radius: 1.0 });
-    assert_eq!(p.shape_kind, ShapeKind::Point as u32);
-
-    // MeshSurface maps to its own kind; the triangle count starts at 0 (the
-    // dispatch path overwrites it after resolving + binding the mesh buffer),
-    // so the kernel falls back to Point until then (CPU no-data parity).
-    let p = mk(EmitterShapeDesc::MeshSurface {
-        mesh: acacia_core::AssetRef::new(acacia_core::AssetId::new()),
-    });
-    assert_eq!(p.shape_kind, ShapeKind::MeshSurface as u32);
-    assert_eq!(p.mesh_triangle_count, 0);
+#[cfg(feature = "shader-authoring")]
+fn parsed_modules() -> Vec<Parsed> {
+    crate::shader_registry::SHADER_VARIANT_SETS
+        .iter()
+        .map(|set| {
+            let composed = acacia_shader::compose_variant(set, &Default::default())
+                .unwrap_or_else(|error| panic!("{}: {error}", set.name));
+            let module = naga::front::wgsl::parse_str(&composed.wgsl)
+                .unwrap_or_else(|error| panic!("{}: {error}", set.name));
+            let mut layouter = naga::proc::Layouter::default();
+            layouter
+                .update(module.to_ctx())
+                .unwrap_or_else(|error| panic!("{}: {error}", set.name));
+            Parsed {
+                name: set.name,
+                module,
+                layouter,
+            }
+        })
+        .collect()
 }
 
-#[test]
-fn sim_params_from_effect_pulls_modifier_fields() {
-    let effect = ParticleEffect {
-        speed_range: (1.0, 4.0),
-        lifetime_range: (2.0, 3.0),
-        modifiers: vec![
-            ModifierDesc::Gravity {
-                acceleration: Vec3::new(0.0, -9.81, 0.0),
-            },
-            ModifierDesc::LinearDrag { drag: 0.25 },
-            ModifierDesc::Noise {
-                frequency: 2.0,
-                amplitude: 5.0,
-                octaves: 4,
-                scroll_speed: 0.5,
-            },
-        ],
-        ..Default::default()
-    };
-    let p = SimParams::from_effect(
-        &effect,
-        1000,
-        12,
-        0.016,
-        1.5,
-        1.484,
-        Vec3::new(1.0, 2.0, 3.0),
-        Vec3::new(0.0, 1.0, 0.0),
-        42,
-    );
-    assert_eq!(p.capacity, 1000);
-    assert_eq!(p.spawn_count, 12);
-    assert_eq!(p.emitter_position, [1.0, 2.0, 3.0]);
-    assert_eq!(p.speed_lifetime_range, [1.0, 4.0, 2.0, 3.0]);
-    assert_eq!(p.gravity, [0.0, -9.81, 0.0]);
-    assert_eq!(p.drag, 0.25);
-    assert_eq!(p.noise_frequency, 2.0);
-    assert_eq!(p.noise_octaves, 4);
-    // No InheritVelocity modifier -> both factors are 0.0 (CPU parity: no
-    // emitter velocity is inherited).
-    assert_eq!(p.inherit_initial_factor, 0.0);
-    assert_eq!(p.inherit_current_factor, 0.0);
-}
-
-#[test]
-fn sim_params_from_effect_sanitizes_non_finite_ranges() {
-    // Malformed `speed_range`/`lifetime_range` asset data must never reach
-    // the GPU spawn shader as NaN/inf (the shader's `rand_range` has no
-    // finiteness guard, which would smear NaN velocity/position and produce
-    // a NaN lifetime). Valid ranges are unaffected (see the assertion in
-    // `sim_params_from_effect_pulls_modifier_fields`).
-    let effect = ParticleEffect {
-        speed_range: (f32::NAN, f32::INFINITY),
-        lifetime_range: (f32::NEG_INFINITY, f32::NAN),
-        ..Default::default()
-    };
-    let p = SimParams::from_effect(&effect, 100, 4, 0.016, 0.0, 0.0, Vec3::ZERO, Vec3::ZERO, 0);
-    assert!(
-        p.speed_lifetime_range.iter().all(|v| v.is_finite()),
-        "non-finite range leaked into SimParams: {:?}",
-        p.speed_lifetime_range
-    );
-    // Lifetime endpoints (indices 2, 3) are also coerced non-negative.
-    assert!(p.speed_lifetime_range[2] >= 0.0);
-    assert!(p.speed_lifetime_range[3] >= 0.0);
-}
-
-#[test]
-fn sim_params_inherit_factors_split_by_mode() {
-    use crate::effect::InheritModeDesc;
-    // `Initial` populates the spawn-kernel factor only.
-    let initial = ParticleEffect {
-        modifiers: vec![ModifierDesc::InheritVelocity {
-            factor: 0.5,
-            mode: InheritModeDesc::Initial,
-        }],
-        ..Default::default()
-    };
-    let p = SimParams::from_effect(
-        &initial,
-        100,
-        0,
-        0.016,
-        0.0,
-        0.0,
-        Vec3::ZERO,
-        Vec3::new(0.0, 0.0, 10.0),
-        0,
-    );
-    assert_eq!(p.inherit_initial_factor, 0.5);
-    assert_eq!(p.inherit_current_factor, 0.0);
-
-    // `Current` populates the sim-kernel factor only.
-    let current = ParticleEffect {
-        modifiers: vec![ModifierDesc::InheritVelocity {
-            factor: 0.25,
-            mode: InheritModeDesc::Current,
-        }],
-        ..Default::default()
-    };
-    let p = SimParams::from_effect(
-        &current,
-        100,
-        0,
-        0.016,
-        0.0,
-        0.0,
-        Vec3::ZERO,
-        Vec3::new(0.0, 0.0, 10.0),
-        0,
-    );
-    assert_eq!(p.inherit_initial_factor, 0.0);
-    assert_eq!(p.inherit_current_factor, 0.25);
-}
-
-#[test]
-fn sim_params_spawn_seed_folds_elapsed_prev() {
-    // The GPU spawn seed must decorrelate across frames (S2): the same
-    // emitter seed at two different `elapsed_prev` values yields different
-    // `spawn_base_seed`s, but a fixed (seed, elapsed_prev) replays identically.
-    let effect = ParticleEffect::default();
-    let mk = |elapsed_prev: f32, elapsed: f32| {
-        SimParams::from_effect(
-            &effect,
-            100,
-            4,
-            0.016,
-            elapsed,
-            elapsed_prev,
-            Vec3::ZERO,
-            Vec3::ZERO,
-            0xDEAD_BEEF,
-        )
-        .spawn_base_seed
-    };
-    // Two consecutive frames (elapsed_prev differs by one 16 ms step).
-    let frame0 = mk(0.0, 0.016);
-    let frame1 = mk(0.016, 0.032);
-    assert_ne!(
-        frame0, frame1,
-        "consecutive frames must derive distinct spawn seeds (no banding)"
-    );
-    // Determinism: same (seed, elapsed_prev) -> identical seed.
-    assert_eq!(frame1, mk(0.016, 0.032), "spawn seed must be deterministic");
-    // Sub-millisecond steps still decorrelate (microsecond resolution).
-    let sub_a = mk(0.0001, 0.0002);
-    let sub_b = mk(0.0002, 0.0003);
-    assert_ne!(
-        sub_a, sub_b,
-        "sub-millisecond consecutive frames must still decorrelate (us resolution)"
-    );
-}
-
-// -- GpuParticleState budget bookkeeping (no GPU needed) --
-
-#[test]
-fn budget_state_reflects_used_and_pool() {
-    let state = GpuParticleState::new(1 << 20);
-    let bs = state.budget_state();
-    assert_eq!(bs.budget_bytes, 1 << 20);
-    assert_eq!(bs.used_bytes, 0);
-    assert_eq!(bs.reclaimable_bytes, 0);
-    assert_eq!(state.emitter_count(), 0);
-}
-
-#[test]
-fn release_unknown_emitter_is_false() {
-    let mut state = GpuParticleState::new(1 << 20);
-    assert!(!state.release_emitter(Entity::new(7, 0)));
-}
-
-// -- registry harness: the WGSL kernels compile-check without a GPU --
-
-/// Every registered variant of the three compute kernels (spawn, compact,
-/// and the sim kernel's base + single-modifier + all-modifiers coverage)
-/// composes and naga-validates through the shared AOT harness.
+/// Every WGSL struct shared with Rust has the size of its `#[repr(C)]`
+/// mirror, in every module that declares it: a divergence corrupts every
+/// read of it.
 #[cfg(feature = "shader-authoring")]
 #[test]
-fn wgsl_registered_kernel_variants_validate() {
-    use crate::shader_registry::{PARTICLE_COMPACT, PARTICLE_SIM, PARTICLE_SPAWN};
-    for set in [&PARTICLE_SPAWN, &PARTICLE_SIM, &PARTICLE_COMPACT] {
-        acacia_shader::validate_variant_set(set).unwrap_or_else(|e| panic!("{e}"));
+fn wgsl_structs_match_their_rust_layouts() {
+    use crate::gpu::program::{GpuOp, GpuParticle, GpuShape, GpuValue};
+    let expected: &[(&str, usize)] = &[
+        ("Particle", std::mem::size_of::<GpuParticle>()),
+        ("GpuValue", std::mem::size_of::<GpuValue>()),
+        ("GpuOp", std::mem::size_of::<GpuOp>()),
+        ("GpuShape", std::mem::size_of::<GpuShape>()),
+        ("GpuProgram", std::mem::size_of::<GpuProgram>()),
+        ("GpuStep", std::mem::size_of::<GpuStep>()),
+        ("SpawnRecord", std::mem::size_of::<SpawnRecord>()),
+        (
+            "MeshTriangle",
+            std::mem::size_of::<crate::shape::MeshTriangleGpu>(),
+        ),
+        ("DrawEmitter", std::mem::size_of::<GpuDrawEmitter>()),
+        ("SortStep", std::mem::size_of::<GpuSortStep>()),
+        (
+            "CollisionStep",
+            std::mem::size_of::<crate::render_gpu::GpuCollisionStep>(),
+        ),
+    ];
+    let mut seen = std::collections::BTreeSet::<String>::new();
+    for parsed in parsed_modules() {
+        for (handle, ty) in parsed.module.types.iter() {
+            let Some(name) = ty.name.as_deref() else {
+                continue;
+            };
+            let Some(&(_, size)) = expected.iter().find(|(wgsl, _)| *wgsl == name) else {
+                continue;
+            };
+            assert_eq!(
+                parsed.layouter[handle].size as usize, size,
+                "{}: WGSL `{name}` differs from its Rust mirror",
+                parsed.name
+            );
+            seen.insert(name.to_string());
+        }
+    }
+    for (name, _) in expected {
+        assert!(seen.contains(*name), "no kernel declares `{name}`");
     }
 }
 
-/// The WGSL `SimParams` layout MUST stay byte-identical to the Rust struct: a
-/// silent divergence corrupts every uniform read (wrong spawn positions/sim
-/// params). naga reports the actual std140 offsets it computes for the shared
-/// shader; we assert the total size and the offsets the Rust `#[repr(C)]`
-/// layout pins, focusing on the shape fields this commit added (the vec3<u32>
-/// vs three-scalar padding trap that inflates the struct to 160 if wrong).
+/// Every entry point binds at most four storage buffers, the downlevel
+/// `maxStorageBuffersPerShaderStage`, so the kernels run on every adapter.
 #[cfg(feature = "shader-authoring")]
 #[test]
-fn wgsl_sim_params_layout_matches_rust() {
-    let module =
-        naga::front::wgsl::parse_str(PARTICLE_COMMON_SRC).expect("particle_common.wgsl parses");
-    let mut layouter = naga::proc::Layouter::default();
-    layouter
-        .update(module.to_ctx())
-        .expect("layout particle_common.wgsl");
-
-    let (handle, ty) = module
-        .types
-        .iter()
-        .find(|(_, t)| t.name.as_deref() == Some("SimParams"))
-        .expect("SimParams struct present in WGSL");
-
-    // Total size must match the Rust struct byte-for-byte.
-    let layout = layouter[handle];
-    assert_eq!(
-        layout.size as usize,
-        std::mem::size_of::<SimParams>(),
-        "WGSL SimParams size must equal the Rust SimParams size"
-    );
-    assert_eq!(layout.size, 176, "WGSL SimParams must be 176 bytes");
-
-    let naga::TypeInner::Struct { members, .. } = &ty.inner else {
-        panic!("SimParams must be a struct");
-    };
-    let offset_of = |name: &str| {
-        members
-            .iter()
-            .find(|m| m.name.as_deref() == Some(name))
-            .unwrap_or_else(|| panic!("WGSL SimParams missing field {name}"))
-            .offset
-    };
-    // The fields the Rust `#[repr(C)]` comments pin (the load-bearing ones).
-    assert_eq!(offset_of("emitter_position"), 16);
-    assert_eq!(offset_of("speed_lifetime_range"), 48);
-    assert_eq!(offset_of("inherit_initial_factor"), 104);
-    assert_eq!(offset_of("inherit_current_factor"), 108);
-    // The shape fields: the vec4 lands at 112; the kind at 128; the mesh
-    // triangle count at 132 (the former first pad scalar), with two scalar
-    // pads after it — still NOT a 16-aligned vec/array that would inflate the
-    // struct past 144.
-    assert_eq!(offset_of("shape_params"), 112);
-    assert_eq!(offset_of("shape_kind"), 128);
-    assert_eq!(offset_of("mesh_triangle_count"), 132);
-    assert_eq!(offset_of("_pad_shape_0"), 136);
-    // The spawn-time start fields: the vec4 color lands at the next 16-aligned
-    // offset 144; start_size/rotation follow at 160/164, with two scalar pads
-    // rounding the struct to 176 (NOT a vec2 that would re-align past 176).
-    assert_eq!(offset_of("start_color"), 144);
-    assert_eq!(offset_of("start_size"), 160);
-    assert_eq!(offset_of("start_rotation"), 164);
-    assert_eq!(offset_of("_pad_start_0"), 168);
+fn every_entry_point_binds_at_most_four_storage_buffers() {
+    let mut entry_points = 0;
+    for parsed in parsed_modules() {
+        let info = naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&parsed.module)
+        .unwrap_or_else(|error| panic!("{}: {error:?}", parsed.name));
+        for (index, entry) in parsed.module.entry_points.iter().enumerate() {
+            let function = info.get_entry_point(index);
+            let storage = parsed
+                .module
+                .global_variables
+                .iter()
+                .filter(|(handle, global)| {
+                    matches!(global.space, naga::AddressSpace::Storage { .. })
+                        && !function[*handle].is_empty()
+                })
+                .count();
+            assert!(
+                storage <= 4,
+                "{}::{} binds {storage} storage buffers",
+                parsed.name,
+                entry.name
+            );
+            entry_points += 1;
+        }
+    }
+    assert!(entry_points >= 15, "every kernel entry point was checked");
 }
 
-/// The WGSL `OverLifetimeLuts` uniform layout MUST stay byte-identical to the
-/// Rust [`OverLifetimeLuts`] struct: a divergence corrupts every LUT sample
-/// (wrong over-lifetime color/size/force/...). naga reports the std140 offsets
-/// it computes for the shared shader; assert the total size and each array
-/// member offset the Rust `#[repr(C)]` layout pins.
+/// The kernels' entry points are the ones the executor and the draw
+/// pipelines build.
 #[cfg(feature = "shader-authoring")]
 #[test]
-fn wgsl_over_lifetime_luts_layout_matches_rust() {
-    let module =
-        naga::front::wgsl::parse_str(PARTICLE_COMMON_SRC).expect("particle_common.wgsl parses");
-    let mut layouter = naga::proc::Layouter::default();
-    layouter
-        .update(module.to_ctx())
-        .expect("layout particle_common.wgsl");
-
-    let (handle, ty) = module
-        .types
-        .iter()
-        .find(|(_, t)| t.name.as_deref() == Some("OverLifetimeLuts"))
-        .expect("OverLifetimeLuts struct present in WGSL");
-
-    let layout = layouter[handle];
-    assert_eq!(
-        layout.size as usize,
-        std::mem::size_of::<OverLifetimeLuts>(),
-        "WGSL OverLifetimeLuts size must equal the Rust struct size"
-    );
-    assert_eq!(layout.size, 896, "WGSL OverLifetimeLuts must be 896 bytes");
-
-    let naga::TypeInner::Struct { members, .. } = &ty.inner else {
-        panic!("OverLifetimeLuts must be a struct");
-    };
-    let offset_of = |name: &str| {
-        members
+fn kernels_expose_the_entry_points_the_runtime_builds() {
+    let expected: &[(&str, &[&str])] = &[
+        ("vfx_particle_spawn", &["cs_main", "cs_commit"]),
+        ("vfx_particle_sim", &["cs_main"]),
+        ("vfx_particle_compact", &["cs_reset", "cs_main", "cs_clear"]),
+        ("vfx_particle_events", &["cs_release", "cs_commit"]),
+        ("vfx_particle_sort", &["cs_keys", "cs_step", "cs_write"]),
+        ("vfx_particle_collision", &["cs_main"]),
+        (
+            "vfx_draw_gpu",
+            &[
+                "vs_billboard",
+                "vs_mesh",
+                "vs_trail",
+                "fs_main",
+                "fs_premultiplied",
+                "fs_multiply",
+            ],
+        ),
+    ];
+    let parsed = parsed_modules();
+    for (name, entries) in expected {
+        let module = &parsed
             .iter()
-            .find(|m| m.name.as_deref() == Some(name))
-            .unwrap_or_else(|| panic!("WGSL OverLifetimeLuts missing field {name}"))
-            .offset
-    };
-    // Three vec4-per-tap tables (256 bytes each), then two scalar tables
-    // packed 4-taps-per-vec4 (64 bytes each).
-    assert_eq!(offset_of("color"), 0);
-    assert_eq!(offset_of("force"), 256);
-    assert_eq!(offset_of("velocity"), 512);
-    assert_eq!(offset_of("size"), 768);
-    assert_eq!(offset_of("rotation"), 832);
+            .find(|parsed| parsed.name == *name)
+            .unwrap_or_else(|| panic!("{name} is registered"))
+            .module;
+        for entry in *entries {
+            assert!(
+                module.entry_points.iter().any(|point| point.name == *entry),
+                "{name} has no `{entry}`"
+            );
+        }
+    }
 }
 
 #[test]
-#[cfg(feature = "shader-authoring")]
-fn wgsl_sim_variant_key_drives_a_validating_variant() {
-    // A realistic effect's content-driven variant key composes + validates
-    // end to end through the registry's dynamic-variant path.
-    let effect = ParticleEffect {
-        modifiers: vec![
-            ModifierDesc::Gravity {
-                acceleration: Vec3::Y,
-            },
-            ModifierDesc::LinearDrag { drag: 0.1 },
-        ],
-        ..Default::default()
-    };
-    let key = ParticleVariantKey::from_modifiers(&effect.modifiers);
-    crate::shader_registry::validate_dynamic_variant(
-        &crate::shader_registry::PARTICLE_SIM,
-        key.defines(),
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
+fn layouts_follow_the_effect() {
+    use crate::effect::{ParticleEffect, RenderMode, SortMode};
+    let mut effect = ParticleEffect::default();
+    effect.lifecycle.max_particles = 10;
+    let compiled = crate::compiled::CompiledEffect::compile(&effect);
+    let plain = compiled.layout;
+    assert!(!plain.trail);
+
+    effect.render.mode = RenderMode::Trail;
+    effect.render.sort = SortMode::ByDistance;
+    let compiled = crate::compiled::CompiledEffect::compile(&effect);
+    assert!(compiled.layout.trail);
+    assert!(sort_mode(compiled.render.sort).is_some());
+    assert!(sort_mode(SortMode::None).is_none());
 }

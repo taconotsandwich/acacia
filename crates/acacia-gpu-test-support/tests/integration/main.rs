@@ -91,16 +91,32 @@ fn production_pipeline_contracts() -> Vec<PipelineContract> {
         },
     ];
     contracts.extend(gpu_cull_pipeline_contracts());
-    contracts.push(PipelineContract {
-        label: "vfx-indirect-args-alive-counter".to_string(),
-        wgsl: composed(
-            &[acacia_vfx::shader_registry::PARTICLE_COMPACT],
-            "vfx_particle_compact",
-            &BTreeSet::new(),
-        ),
-        entry_points: vec!["cs_reset", "cs_main"],
-    });
+    contracts.extend(vfx_pipeline_contracts());
     contracts
+}
+
+/// Every particle compute kernel the GPU executor builds.
+fn vfx_pipeline_contracts() -> Vec<PipelineContract> {
+    let kernels: [(&str, &[&'static str]); 6] = [
+        ("vfx_particle_spawn", &["cs_main", "cs_commit"]),
+        ("vfx_particle_sim", &["cs_main"]),
+        ("vfx_particle_compact", &["cs_reset", "cs_main", "cs_clear"]),
+        ("vfx_particle_events", &["cs_release", "cs_commit"]),
+        ("vfx_particle_sort", &["cs_keys", "cs_step", "cs_write"]),
+        ("vfx_particle_collision", &["cs_main"]),
+    ];
+    kernels
+        .into_iter()
+        .map(|(name, entry_points)| PipelineContract {
+            label: name.replace('_', "-"),
+            wgsl: composed(
+                acacia_vfx::unstable::SHADER_VARIANT_SETS,
+                name,
+                &BTreeSet::new(),
+            ),
+            entry_points: entry_points.to_vec(),
+        })
+        .collect()
 }
 
 fn gpu_cull_pipeline_contracts() -> Vec<PipelineContract> {

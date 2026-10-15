@@ -40,6 +40,9 @@ pub enum DescriptorError {
         field: String,
     },
 
+    #[error("descriptor '{descriptor}' names itself as one of its groups")]
+    SelfGroup { descriptor: DescriptorKey },
+
     #[error("invalid reference contract for field '{field}' in '{descriptor}': {reason}")]
     InvalidReferenceContract {
         descriptor: DescriptorKey,

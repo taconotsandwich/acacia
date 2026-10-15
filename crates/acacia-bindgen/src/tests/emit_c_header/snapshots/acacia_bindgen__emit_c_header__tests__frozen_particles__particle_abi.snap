@@ -1,0 +1,119 @@
+---
+source: crates/acacia-bindgen/src/tests/emit_c_header/frozen_particles.rs
+expression: render(&model)
+---
+# Functions
+
+fn acacia_particle_collision_events_read(out_events: *mut ParticleCollisionEvent, out_capacity: i32) -> i32  [EventBuffer]
+fn acacia_particle_death_events_read(out_events: *mut ParticleDeathEvent, out_capacity: i32) -> i32  [EventBuffer]
+fn acacia_particle_finished_events_read(out_events: *mut ParticleSystemFinishedEvent, out_capacity: i32) -> i32  [EventBuffer]
+fn acacia_particle_system_clear(entity: Entity, system_kind: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_emit(entity: Entity, system_kind: u8, count: u32) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_emit_with(entity: Entity, system_kind: u8, count: u32, params: *const ParticleEmitParams) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_get(entity: Entity, system_kind: u8, out: *mut ParticleSystem) -> StatusCode  [SnapshotRead]
+fn acacia_particle_system_get_parameter(entity: Entity, system_kind: u8, name: *const u8, len: i32, out: *mut ParticleParameterValue) -> StatusCode  [Query]
+fn acacia_particle_system_get_particles(entity: Entity, system_kind: u8, out_particles: *mut Particle, capacity: i32, out_count: *mut i32) -> StatusCode  [SnapshotRead]
+fn acacia_particle_system_get_status(entity: Entity, system_kind: u8, out: *mut ParticleSystemStatus) -> StatusCode  [SnapshotRead]
+fn acacia_particle_system_has_parameter(entity: Entity, system_kind: u8, name: *const u8, len: i32, out_has: *mut bool) -> StatusCode  [Query]
+fn acacia_particle_system_pause(entity: Entity, system_kind: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_play(entity: Entity, system_kind: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_reset_parameter(entity: Entity, system_kind: u8, name: *const u8, len: i32, out_removed: *mut bool) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_restart(entity: Entity, system_kind: u8, keep_seed: bool) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_set(entity: Entity, system_kind: u8, data: *const ParticleSystem) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_set_parameter(entity: Entity, system_kind: u8, name: *const u8, len: i32, value: *const ParticleParameterValue) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_set_particles(entity: Entity, system_kind: u8, particles: *const Particle, count: i32, out_written: *mut i32) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_simulate(entity: Entity, system_kind: u8, seconds: f32, restart: bool) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_stop(entity: Entity, system_kind: u8, behavior: u8) -> StatusCode  [CommandWrite]
+
+# Types
+
+struct Entity (size 8, align 8) {
+    @  0 bits: u64
+}
+
+struct FfiColor (size 16, align 4) {
+    @  0 r: f32
+    @  4 g: f32
+    @  8 b: f32
+    @ 12 a: f32
+}
+
+struct Particle (size 60, align 4) {
+    @  0 position: Vec3
+    @ 12 velocity: Vec3
+    @ 24 color: FfiColor
+    @ 40 age: f32
+    @ 44 lifetime: f32
+    @ 48 size: f32
+    @ 52 rotation: f32
+    @ 56 angular_velocity: f32
+}
+
+struct ParticleCollisionEvent (size 48, align 8) {
+    @  0 emitter: Entity
+    @  8 collided_entity: Entity
+    @ 16 position: Vec3
+    @ 28 normal: Vec3
+    @ 40 dimension: u8
+}
+
+struct ParticleDeathEvent (size 40, align 8) {
+    @  0 emitter: Entity
+    @  8 position: Vec3
+    @ 20 velocity: Vec3
+    @ 32 lifetime: f32
+    @ 36 dimension: u8
+}
+
+struct ParticleEmitParams (size 60, align 4) {
+    @  0 position: Vec3
+    @ 12 velocity: Vec3
+    @ 24 color: FfiColor
+    @ 40 lifetime: f32
+    @ 44 size: f32
+    @ 48 rotation: f32
+    @ 52 angular_velocity: f32
+    @ 56 flags: u32
+}
+
+struct ParticleParameterValue (size 24, align 4) {
+    @  0 x: f32
+    @  4 y: f32
+    @  8 z: f32
+    @ 12 w: f32
+    @ 16 int_value: i32
+    @ 20 kind: u8
+}
+
+struct ParticleSystem (size 40, align 8) {
+    @  0 effect: AssetRef<ParticleEffect>
+    @ 16 seed: u64
+    @ 24 max_particles: u32
+    @ 28 sorting_order: i32
+    @ 32 simulation_speed: f32
+    @ 36 seed_mode: u8
+    @ 37 auto_play: u8
+    @ 38 finished_action: u8
+}
+
+struct ParticleSystemFinishedEvent (size 16, align 8) {
+    @  0 emitter: Entity
+    @  8 dimension: u8
+}
+
+struct ParticleSystemStatus (size 16, align 4) {
+    @  0 particle_count: u32
+    @  4 pending_emit: u32
+    @  8 playback_time: f32
+    @ 12 state: u8
+    @ 13 emitting: u8
+    @ 14 alive: u8
+}
+
+enum StatusCode : i32
+
+struct Vec3 (size 12, align 4) {
+    @  0 x: f32
+    @  4 y: f32
+    @  8 z: f32
+}

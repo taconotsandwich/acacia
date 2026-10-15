@@ -5,6 +5,7 @@
 //   Vertex slot 1 = per-instance ParticleInstance3D (see src/instance.rs).
 //   Group 0 binding 0 = view uniform (view-projection + camera basis).
 //   Group 1 binding 0 = particle texture, binding 1 = sampler.
+//   Group 2 binding 0 = the drawing emitter's draw uniform (dynamic offset).
 //
 // The vertex stage expands the unit quad into a camera-facing billboard using
 // the instance world-space `position` + `size` + screen-space `rotation` and
@@ -13,27 +14,33 @@
 // `right * x + up * y` around the particle center, so it always presents flat
 // to the viewer regardless of camera orientation.
 //
-// StretchedBillboard: when `stretch.x > 0`, the quad's local +Y axis is
-// replaced by the particle's screen-space velocity direction (passed per draw
-// via the view uniform is not possible since velocity is per-particle; this
-// variant instead falls back to a uniform stretch factor along `up`, which is
-// the cheap approximation — full per-particle velocity stretch needs a
-// velocity attribute and is a documented follow-up). Billboard is the
-// priority and is exact.
+// A stretched billboard (draw.stretch.z > 0) replaces the quad's up axis with
+// the particle's velocity projected onto the camera plane and lengthens it to
+// `size * (length_scale + speed * velocity_scale)`. Its rotation is ignored,
+// since the velocity already orients it.
+//
+// One fragment entry point per blend mode: the pipeline's blend state and the
+// fragment output together give each mode its documented equation.
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
     // Camera world-space basis. `.xyz` used; `.w` is padding.
     camera_right: vec4<f32>,
     camera_up: vec4<f32>,
-    // x = stretch factor along `up` for StretchedBillboard (0 = plain
-    // billboard). y/z/w reserved.
+    // Reserved. The GPU billboard shares this uniform and its layout.
     params: vec4<f32>,
+};
+
+struct DrawUniform {
+    // x = stretch length scale, y = stretch velocity scale, z = 1 for a
+    // stretched billboard (0 otherwise), w reserved.
+    stretch: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
 @group(1) @binding(0) var particle_texture: texture_2d<f32>;
 @group(1) @binding(1) var particle_sampler: sampler;
+@group(2) @binding(0) var<uniform> draw: DrawUniform;
 
 struct VertexInput {
     // Slot 0: unit quad.
@@ -45,6 +52,7 @@ struct VertexInput {
     @location(4) color: u32,
     @location(5) rotation: f32,
     @location(6) uv_rect: vec4<f32>,
+    @location(8) velocity: vec3<f32>,
 };
 
 struct VertexOutput {
@@ -59,26 +67,35 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     // billboard is centered on the particle position.
     let centered = in.corner - vec2<f32>(0.5, 0.5);
 
-    // Apply the per-particle screen-space roll. Positive rotation is CCW.
-    let cos_r = cos(in.rotation);
-    let sin_r = sin(in.rotation);
-    let rotated = vec2<f32>(
-        centered.x * cos_r - centered.y * sin_r,
-        centered.x * sin_r + centered.y * cos_r,
-    );
-
-    // Optional uniform stretch along the up axis (StretchedBillboard cheap
-    // approximation). stretch <= 0 leaves the quad square.
-    let stretch = view.params.x;
-    let up_scale = select(1.0, stretch, stretch > 0.0);
-
-    // Expand into world space using the camera basis. `size` is the full quad
-    // edge length in world units; `centered` spans [-0.5, 0.5] so the quad is
-    // exactly `size` across.
     let right = view.camera_right.xyz;
     let up = view.camera_up.xyz;
-    let offset = right * (rotated.x * in.size)
-        + up * (rotated.y * in.size * up_scale);
+    var offset: vec3<f32>;
+    if (draw.stretch.z > 0.5) {
+        // Lengthen along the velocity as the camera sees it; a particle moving
+        // straight at the camera (or not at all) keeps the camera's up axis.
+        let planar = vec2<f32>(dot(in.velocity, right), dot(in.velocity, up));
+        let planar_length = length(planar);
+        var along = up;
+        var across = right;
+        if (planar_length > 1e-6) {
+            let direction = planar / planar_length;
+            along = right * direction.x + up * direction.y;
+            across = right * direction.y - up * direction.x;
+        }
+        let extent = in.size * (draw.stretch.x + length(in.velocity) * draw.stretch.y);
+        offset = across * (centered.x * in.size) + along * (centered.y * extent);
+    } else {
+        // Apply the per-particle screen-space roll. Positive rotation is CCW.
+        let cos_r = cos(in.rotation);
+        let sin_r = sin(in.rotation);
+        let rotated = vec2<f32>(
+            centered.x * cos_r - centered.y * sin_r,
+            centered.x * sin_r + centered.y * cos_r,
+        );
+        // `size` is the full quad edge length in world units; `centered` spans
+        // [-0.5, 0.5] so the quad is exactly `size` across.
+        offset = right * (rotated.x * in.size) + up * (rotated.y * in.size);
+    }
     let world_pos = in.position + offset;
 
     let clip = view.view_projection * vec4<f32>(world_pos, 1.0);
@@ -141,11 +158,28 @@ fn vs_geometry(in: GeometryVertexInput) -> VertexOutput {
     return out;
 }
 
+// Alpha and Additive: the texture modulated by the straight-alpha tint. The
+// default particle texture is 1x1 white, so an emitter without a texture
+// renders solid-colored billboards (color * 1).
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    // Sample the particle texture and modulate by the instance color. The
-    // default particle texture is 1x1 white, so an emitter without a texture
-    // renders solid-colored billboards (color * 1).
     let sampled = textureSample(particle_texture, particle_sampler, in.uv);
     return sampled * in.tint;
+}
+
+// Premultiplied: the texture is already premultiplied, so only the tint is
+// premultiplied before the two multiply (blend: One, OneMinusSrcAlpha).
+@fragment
+fn fs_premultiplied(in: VertexOutput) -> @location(0) vec4<f32> {
+    let sampled = textureSample(particle_texture, particle_sampler, in.uv);
+    let tint = vec4<f32>(in.tint.rgb * in.tint.a, in.tint.a);
+    return sampled * tint;
+}
+
+// Multiply: with blend (Dst, OneMinusSrcAlpha) this gives
+// `dst * mix(1, color, alpha)`, so transparent texels leave the scene as is.
+@fragment
+fn fs_multiply(in: VertexOutput) -> @location(0) vec4<f32> {
+    let color = textureSample(particle_texture, particle_sampler, in.uv) * in.tint;
+    return vec4<f32>(color.rgb * color.a, color.a);
 }

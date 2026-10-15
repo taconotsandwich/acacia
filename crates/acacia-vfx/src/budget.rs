@@ -1,10 +1,11 @@
 //! Global particle budget and frustum-culling behavior.
 //!
-//! Two concerns from the particle spec live here:
+//! Two concerns live here (see
+//! [the spec](crate::spec#level-of-detail-culling-and-budgets)):
 //!
 //! - **Global particle budget** ([`VfxBudget`]): a cap on the total number of
-//!   live particles across *all* emitters (spec §15 "Global Particle Budget" and
-//!   §16 "Memory Budget"). A frame-scoped remaining counter is reset each frame
+//!   live particles across *all* emitters, plus the memory caps of each
+//!   backend. A frame-scoped remaining counter is reset each frame
 //!   and decremented as emitters report their live counts; new spawns are
 //!   clamped so the running total never exceeds the budget. Existing particles
 //!   are **never** killed to make room — only spawns are throttled.
@@ -16,11 +17,14 @@ use acacia_core::Resource;
 use serde::{Deserialize, Serialize};
 
 /// Default global particle budget when [`VfxBudget`] is registered without an
-/// explicit value (spec example: `100000`).
+/// explicit value.
 pub const DEFAULT_GLOBAL_PARTICLE_BUDGET: u32 = 100_000;
 
-/// Default informational CPU budget in bytes (spec example: `32 MB`).
+/// Default advisory CPU budget in bytes (32 MiB).
 pub const DEFAULT_CPU_BUDGET_BYTES: u64 = 32 * 1024 * 1024;
+
+/// Default cap on the GPU backend's device memory, in bytes (256 MiB).
+pub const DEFAULT_GPU_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
 
 /// Global VFX budget resource, shared by all emitters.
 ///
@@ -30,12 +34,20 @@ pub const DEFAULT_CPU_BUDGET_BYTES: u64 = 32 * 1024 * 1024;
 /// [`reserve`](Self::reserve)/[`account`](Self::account) as the simulate systems
 /// run. `cpu_budget_bytes` is informational/advisory (a later allocator unit
 /// uses it to size new buffers); it does not gate spawns here.
+///
+/// `gpu_budget_bytes` caps the GPU backend's particle buffers. An emitter
+/// that does not fit first reclaims the pool of released buffers, then runs
+/// with fewer particles, and otherwise stays inactive (with a one-time
+/// warning) until memory frees up. It never moves to the CPU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VfxBudget {
     /// Maximum total live particles across every emitter.
     pub global_particle_budget: u32,
     /// Advisory cap on CPU memory for all particle buffers, in bytes.
     pub cpu_budget_bytes: u64,
+    /// Cap on the GPU backend's device memory for particle buffers, in
+    /// bytes.
+    pub gpu_budget_bytes: u64,
     /// Particles still allowed to be *added* this frame. Reset by
     /// [`begin_frame`](Self::begin_frame); decremented as emitters account for
     /// their live particles and reserve spawns.
@@ -47,6 +59,7 @@ impl Default for VfxBudget {
         Self {
             global_particle_budget: DEFAULT_GLOBAL_PARTICLE_BUDGET,
             cpu_budget_bytes: DEFAULT_CPU_BUDGET_BYTES,
+            gpu_budget_bytes: DEFAULT_GPU_BUDGET_BYTES,
             frame_remaining: DEFAULT_GLOBAL_PARTICLE_BUDGET,
         }
     }
@@ -61,6 +74,7 @@ impl VfxBudget {
         Self {
             global_particle_budget,
             cpu_budget_bytes: DEFAULT_CPU_BUDGET_BYTES,
+            gpu_budget_bytes: DEFAULT_GPU_BUDGET_BYTES,
             frame_remaining: global_particle_budget,
         }
     }
@@ -111,11 +125,13 @@ impl VfxBudget {
 ///
 /// [`ParticleEffect`]: crate::effect::ParticleEffect
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CullingConfig {
     /// Keep simulating (advancing `elapsed`, ageing, spawning) while the emitter
     /// is frustum-culled, so particles are in the correct state on re-entry.
     /// When `false`, simulation pauses entirely while culled (the renderer skips
-    /// it either way). Defaults to `true` (the spec default).
+    /// it either way). Defaults to `true`.
     #[serde(default = "default_true")]
     pub simulate_off_screen: bool,
 }

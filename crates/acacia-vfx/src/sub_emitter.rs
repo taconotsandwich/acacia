@@ -31,20 +31,25 @@
 //! collision firing uses the contact normal as that direction, so debris sprays
 //! off the surface.
 //!
-//! Child emission is trigger-driven only: a child's own `spawn_rate` and
-//! `bursts` are not run (its emitter is a transient particle, not a placed
+//! Child emission is trigger-driven only: a child's own emission rates and
+//! bursts are not run (its emitter is a transient particle, not a placed
 //! node), and a child with a `MeshSurface` shape falls back to point emission
-//! because no mesh sampling data is resolved for a child.
+//! because no mesh sampling data is resolved for a child. Released particles
+//! simulate in world space and evaluate their start values at cycle progress
+//! zero.
 
 use acacia_core::AssetRef;
-use glam::{Quat, Vec2, Vec3};
 
-use crate::buffer::{ParticleBuffer, ParticleVec};
-use crate::curve::Lerp;
-use crate::effect::{ParticleEffect, SubEmitterDesc};
+use crate::buffer::{ParticleBuffer, ParticleVec, MAX_PARTICLE_CAPACITY};
+use crate::compiled::{CompiledEffect, EvalContext};
+use crate::effect::{ParticleEffect, SubEmitterDesc, SubEmitterEventDesc};
+use crate::emitter::StepScratch;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
-use crate::kill::kill_expired;
-use crate::modifier::{Modifier, ModifierContext};
+use crate::random::{channel, hash_u32, particle_seed, ParticleRandom};
+use crate::simulate::{
+    finite, initial_values, integrate, kill_expired_in, run_ops, sanitize_dt, OpContext,
+};
+use crate::space::{EmitterTransform, SimFrame, SimVec};
 
 /// How many levels of sub-emitter a released child may itself release.
 ///
@@ -65,6 +70,16 @@ pub enum SubEmitterEvent {
     Death,
     /// Fired when a parent particle collides with the world.
     Collision,
+}
+
+impl From<SubEmitterEventDesc> for SubEmitterEvent {
+    fn from(event: SubEmitterEventDesc) -> Self {
+        match event {
+            SubEmitterEventDesc::Birth => Self::Birth,
+            SubEmitterEventDesc::Death => Self::Death,
+            SubEmitterEventDesc::Collision => Self::Collision,
+        }
+    }
 }
 
 /// Which parent-particle events an effect's authored sub-emitters need
@@ -106,6 +121,8 @@ pub struct TriggerPoint<V> {
     pub position: V,
     /// World-space direction the child is oriented along and inherits.
     pub velocity: V,
+    /// The parent particle's random seed, which keys its children's seeds.
+    pub seed: u32,
 }
 
 /// The parent-particle events captured during one simulate step, in the form
@@ -119,8 +136,12 @@ pub struct TriggerSources<'a, V: ParticleVec> {
     pub births: &'a [TriggerPoint<V>],
     /// Parent particles that expired this step.
     pub deaths: &'a [ParticleDeathEvent],
+    /// The seed of each parent particle in `deaths`.
+    pub death_seeds: &'a [u32],
     /// Parent particle collisions recorded this step.
     pub collisions: &'a [ParticleCollisionEvent],
+    /// The seed of each colliding parent particle in `collisions`.
+    pub collision_seeds: &'a [u32],
 }
 
 impl<V: ParticleVec> TriggerSources<'_, V> {
@@ -134,6 +155,7 @@ impl<V: ParticleVec> TriggerSources<'_, V> {
     }
 
     /// Whether `event` did not fire at all this step.
+    #[cfg(test)]
     pub fn is_empty(&self, event: SubEmitterEvent) -> bool {
         self.len(event) == 0
     }
@@ -145,6 +167,7 @@ impl<V: ParticleVec> TriggerSources<'_, V> {
             SubEmitterEvent::Death => self.deaths.get(index).map(|death| TriggerPoint {
                 position: V::from_vec3(death.position),
                 velocity: V::from_vec3(death.velocity),
+                seed: self.death_seeds.get(index).copied().unwrap_or(0),
             }),
             SubEmitterEvent::Collision => {
                 self.collisions.get(index).map(|hit| TriggerPoint {
@@ -152,6 +175,7 @@ impl<V: ParticleVec> TriggerSources<'_, V> {
                     // Debris sprays along the surface normal, not along the
                     // incoming particle's velocity.
                     velocity: V::from_vec3(hit.normal),
+                    seed: self.collision_seeds.get(index).copied().unwrap_or(0),
                 })
             }
         }
@@ -170,7 +194,11 @@ pub struct SubEmitterState<V: ParticleVec> {
     event: SubEmitterEvent,
     particles: ParticleBuffer<V>,
     elapsed: f32,
+    /// Seconds simulated since the GPU backend's trail history last shifted
+    /// (the CPU keeps its own in the particle buffer).
+    pub(crate) gpu_trail_clock: f32,
     nested_reported: bool,
+    scratch: StepScratch<V>,
 }
 
 impl<V: ParticleVec> SubEmitterState<V> {
@@ -181,7 +209,9 @@ impl<V: ParticleVec> SubEmitterState<V> {
             event,
             particles: ParticleBuffer::default(),
             elapsed: 0.0,
+            gpu_trail_clock: 0.0,
             nested_reported: false,
+            scratch: StepScratch::default(),
         }
     }
 
@@ -191,6 +221,7 @@ impl<V: ParticleVec> SubEmitterState<V> {
     }
 
     /// The parent-particle event that fires this sub-emitter.
+    #[cfg(test)]
     pub fn event(&self) -> SubEmitterEvent {
         self.event
     }
@@ -201,12 +232,21 @@ impl<V: ParticleVec> SubEmitterState<V> {
     }
 
     /// Mutable access to the child particles (for the release step).
+    #[cfg(test)]
     pub fn particles_mut(&mut self) -> &mut ParticleBuffer<V> {
         &mut self.particles
     }
 
-    /// Seconds of simulation this sub-emitter's particles have seen.
+    /// Seconds this sub-emitter has run (it scrolls the children's noise).
+    #[cfg(test)]
     pub fn elapsed(&self) -> f32 {
+        self.elapsed
+    }
+
+    /// Advance the sub-emitter's clock by `dt`; returns the new time. Both
+    /// backends advance it every step the parent runs, alive children or not.
+    pub(crate) fn tick(&mut self, dt: f32) -> f32 {
+        self.elapsed += dt;
         self.elapsed
     }
 
@@ -214,11 +254,12 @@ impl<V: ParticleVec> SubEmitterState<V> {
     pub fn clear(&mut self) {
         self.particles.clear();
         self.elapsed = 0.0;
+        self.gpu_trail_clock = 0.0;
     }
 
     /// Warn once when `child` authors sub-emitters of its own, which this
     /// one-level chain does not release.
-    pub fn report_nested_chain(&mut self, child: &ParticleEffect) {
+    pub(crate) fn report_nested_chain(&mut self, child: &CompiledEffect) {
         if self.nested_reported || child.sub_emitters.is_empty() {
             return;
         }
@@ -230,6 +271,12 @@ impl<V: ParticleVec> SubEmitterState<V> {
             "particle sub-emitter chains stop after one level: this child effect's own sub_emitters are never released"
         );
     }
+}
+
+/// The seed sub-emitter entry `index` of an emitter seeded `seed` releases
+/// its children with.
+pub(crate) fn sub_emitter_seed(seed: u32, index: usize) -> u32 {
+    hash_u32(seed ^ channel::SUB_EMITTER.wrapping_add(index as u32))
 }
 
 /// Keep `states` one-to-one with the authored `descs`.
@@ -255,76 +302,110 @@ pub fn sync_states<V: ParticleVec>(states: &mut Vec<SubEmitterState<V>>, descs: 
     );
 }
 
-/// Age, modify, integrate, and kill one sub-emitter's released particles.
+/// Release `count` particles of `child` at every firing of `state`'s event.
 ///
-/// The child analogue of steps 5-8 of
-/// [`simulate_emitter`](crate::simulate::simulate_emitter), with the same delta
-/// sanitization. A child has no emitter transform of its own — its emitter was a
-/// parent particle that has usually already died — so the modifier context
-/// carries a zero emitter position and velocity, which makes a child's
-/// per-frame `InheritVelocity::Current` a no-op. Collision and death events are
-/// not captured for children: those feed sub-emitter releases, and the chain
-/// stops here.
-pub fn advance_sub_particles<V: ParticleVec + Lerp>(
+/// `seed` is the parent emitter's 32-bit seed and `index` the entry's place
+/// in the parent effect's `sub_emitters`; with the parent particle's seed and
+/// the child's place in its firing they key each child particle's seed, so a
+/// child's values do not depend on the order the events were recorded in
+/// (the GPU backend records them in no particular order).
+pub(crate) fn release<V: SimVec>(
     state: &mut SubEmitterState<V>,
-    modifiers: &[Modifier<V>],
-    dt: f32,
+    child: &CompiledEffect,
+    count: u32,
+    sources: &TriggerSources<'_, V>,
+    seed: u32,
+    index: usize,
+    budget: Option<&mut crate::budget::VfxBudget>,
 ) {
-    let dt = if dt.is_finite() {
-        dt.clamp(0.0, crate::simulate::MAX_DELTA_SECS)
-    } else {
-        0.0
-    };
-    if dt <= 0.0 || state.particles.is_empty() {
+    let firings = sources.len(state.event);
+    if firings == 0 || count == 0 {
         return;
     }
-    state.elapsed += dt;
+    // Sized lazily, only while empty, so no live child is ever discarded.
+    let cap = child.lifecycle.max_particles.min(MAX_PARTICLE_CAPACITY);
+    if state.particles.is_empty() && state.particles.capacity() < cap {
+        state.particles = ParticleBuffer::with_capacity(cap);
+    }
+    state.particles.apply_layout(&child.layout);
+    let room = cap
+        .min(state.particles.capacity())
+        .saturating_sub(state.particles.count());
+    let wanted = (firings as u32).saturating_mul(count).min(room);
+    let mut remaining = budget.map_or(wanted, |budget| budget.reserve(wanted));
+    let seed = sub_emitter_seed(seed, index);
+    let eval = EvalContext {
+        luts: &child.luts,
+        parameters: &child.default_parameters,
+    };
+    for firing in 0..firings {
+        let Some(point) = sources.get(state.event, firing) else {
+            break;
+        };
+        let transform = EmitterTransform::new(point.position, V::rotation_from_dir(point.velocity));
+        let first = hash_u32(point.seed);
+        for particle in 0..count {
+            if remaining == 0 {
+                return;
+            }
+            remaining -= 1;
+            let random = ParticleRandom::new(particle_seed(seed, first.wrapping_add(particle)));
+            let (position, direction) = V::sample_shape(&child.shape, random, None);
+            let speed = child.initial.speed.eval(0.0, random, channel::SPEED, eval);
+            let mut inherit = 0.0;
+            for (factor, channel) in &child.ops.inherit_initial {
+                inherit += factor.eval(0.0, random, *channel, eval);
+            }
+            let mut init = initial_values::<V>(child, random, 0.0, eval);
+            init.position = transform.point_to_world(position);
+            init.velocity = transform.vector_to_world(direction) * finite(speed)
+                + point.velocity * finite(inherit);
+            if state.particles.push_particle(init).is_none() {
+                return;
+            }
+        }
+    }
+}
+
+/// Age, run the child's ops on, move and retire one sub-emitter's released
+/// particles, in world space.
+///
+/// A child has no emitter of its own (its emitter was a parent particle that
+/// has usually already died), so per-step `InheritVelocity` inherits nothing.
+/// Collision and death events are not captured for children: they would
+/// only feed further releases, and the chain stops here.
+pub(crate) fn advance<V: SimVec>(state: &mut SubEmitterState<V>, child: &CompiledEffect, dt: f32) {
+    let dt = sanitize_dt(dt);
+    if dt <= 0.0 {
+        return;
+    }
+    state.tick(dt);
+    if state.particles.is_empty() {
+        return;
+    }
     for age in state.particles.ages_mut() {
         *age += dt;
     }
-    let ctx = ModifierContext {
-        delta_time: dt,
-        elapsed: state.elapsed,
-        emitter_position: V::zero(),
+    let cx = OpContext {
+        dt,
+        time: state.elapsed,
+        frame: SimFrame {
+            transform: EmitterTransform::default(),
+            local: false,
+        },
         emitter_velocity: V::zero(),
+        eval: EvalContext {
+            luts: &child.luts,
+            parameters: &child.default_parameters,
+        },
     };
-    for modifier in modifiers {
-        modifier.apply(&mut state.particles, &ctx);
+    run_ops(&mut state.particles, child, &cx, &mut state.scratch);
+    integrate(&mut state.particles, &state.scratch.offset, &cx, None, None);
+    if child.layout.trail {
+        state.particles.enable_trail();
+        state.particles.record_trail(dt, child.trail_interval);
     }
-    let count = state.particles.count() as usize;
-    for i in 0..count {
-        let velocity = state.particles.velocities()[i];
-        state.particles.positions_mut()[i] = state.particles.positions()[i] + velocity * dt;
-    }
-    kill_expired(&mut state.particles);
-}
-
-/// Rotate a child's local-space vectors so local `+Y` points along `dir` (3D).
-///
-/// A degenerate (zero or non-finite) direction yields the identity rotation, so
-/// a child released at a motionless parent particle keeps the effect's authored
-/// orientation instead of picking up a NaN basis.
-pub fn rotate_from_dir_3d(dir: Vec3) -> impl Fn(Vec3) -> Vec3 {
-    let rotation = if dir.is_finite() && dir.length_squared() > 1.0e-12 {
-        Quat::from_rotation_arc(Vec3::Y, dir.normalize())
-    } else {
-        Quat::IDENTITY
-    };
-    move |v| rotation * v
-}
-
-/// Rotate a child's local-space vectors so local `+Y` points along `dir` (2D).
-///
-/// The 2D analogue of [`rotate_from_dir_3d`], with the same degenerate-direction
-/// fallback to no rotation.
-pub fn rotate_from_dir_2d(dir: Vec2) -> impl Fn(Vec2) -> Vec2 {
-    let (sin, cos) = if dir.is_finite() && dir.length_squared() > 1.0e-12 {
-        // Angle carrying +Y onto `dir`.
-        (dir.y.atan2(dir.x) - std::f32::consts::FRAC_PI_2).sin_cos()
-    } else {
-        (0.0, 1.0)
-    };
-    move |v: Vec2| Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
+    kill_expired_in(&mut state.particles, cx.frame, None);
 }
 
 #[cfg(test)]

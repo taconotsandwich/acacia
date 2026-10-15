@@ -35,66 +35,65 @@ impl VfxParticleTextures {
     pub fn get(&self, texture_id: AssetId) -> Option<TextureHandle> {
         self.entries.get(&texture_id).copied()
     }
-
-    /// True iff `texture_id` already has an uploaded texture.
-    pub fn contains(&self, texture_id: AssetId) -> bool {
-        self.entries.contains_key(&texture_id)
-    }
-
-    /// Number of authored particle textures currently on the GPU.
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
 }
 
 /// Collect every authored particle-texture asset id referenced by an emitter in
-/// the world, deduplicated, into `out`.
+/// the world (its own effect and its released sub-emitters' child effects),
+/// deduplicated, into `out`.
 ///
-/// Both emitter components are walked regardless of backend: the GPU indirect
-/// path binds the same cached texture bind groups the CPU billboard path does,
-/// so both need their images uploaded. Each dimension is gated on its own
-/// feature, like the instance-upload walk, so a build with neither emitter
-/// dimension compiled in has nothing to collect.
+/// Every particle system type is walked, CPU and GPU: the GPU indirect path
+/// binds the same cached texture bind groups the CPU billboard path does, so
+/// both need their images uploaded. Each dimension is gated on its own
+/// feature, like the instance-upload walk, so a build with neither dimension
+/// compiled in has nothing to collect.
 #[cfg_attr(
     not(any(feature = "particles2d", feature = "particles3d")),
     allow(unused_variables)
 )]
 fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
     out.clear();
-
     #[cfg(feature = "particles3d")]
     {
-        let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
-        for table in world.archetypes().tables(IncludeInactive) {
-            if !table.has_component(emitter_tid) {
-                continue;
-            }
-            for (_, entity) in table.rows(IncludeInactive) {
-                if let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) {
-                    push_texture_id(out, resolve_effect_texture(world, emitter.effect));
-                }
-            }
-        }
+        collect_system_texture_ids::<CpuParticleSystem3D>(world, out);
+        collect_system_texture_ids::<GpuParticleSystem3D>(world, out);
     }
-
     #[cfg(feature = "particles2d")]
     {
-        let emitter2d_tid = ComponentTypeId::of::<ParticleSystem2D>();
-        for table in world.archetypes().tables(IncludeInactive) {
-            if !table.has_component(emitter2d_tid) {
-                continue;
-            }
-            for (_, entity) in table.rows(IncludeInactive) {
-                if let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) {
-                    push_texture_id(out, resolve_effect_texture(world, emitter.effect));
+        collect_system_texture_ids::<CpuParticleSystem2D>(world, out);
+        collect_system_texture_ids::<GpuParticleSystem2D>(world, out);
+    }
+}
+
+/// [`collect_authored_texture_ids`] for the `C` systems.
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+fn collect_system_texture_ids<C: ParticleSystemComponent>(world: &World, out: &mut Vec<AssetId>) {
+    let emitter_tid = ComponentTypeId::of::<C>();
+    for table in world.archetypes().tables(IncludeInactive) {
+        if !table.has_component(emitter_tid) {
+            continue;
+        }
+        for (_, entity) in table.rows(IncludeInactive) {
+            if let Some(emitter) = world.get_component::<C>(entity) {
+                push_texture_id(out, resolve_effect_texture(world, emitter.effect_ref()));
+                // Released sub-emitter particles draw with their child
+                // effect's texture, so those images are needed too.
+                for sub in emitter.sub_emitter_states() {
+                    push_texture_id(out, resolve_effect_texture(world, sub.effect()));
                 }
             }
         }
     }
+}
+
+/// The uploaded texture ids in `cache` that no emitter in `referenced` names.
+/// Pure, so the eviction rule is unit-testable without a device.
+fn unreferenced_textures(cache: &VfxParticleTextures, referenced: &[AssetId]) -> Vec<AssetId> {
+    cache
+        .entries
+        .keys()
+        .copied()
+        .filter(|id| !referenced.contains(id))
+        .collect()
 }
 
 /// Append `id` to `out` unless it is absent or already present. The id list is
@@ -224,7 +223,10 @@ fn upload_particle_image(
 ///
 /// Silent no-op without a `GpuDevice` / [`TextureStore`] / [`VfxRenderResources`],
 /// like every sibling prep system, so headless builds are unaffected. Idempotent:
-/// once an id has a bind group, later frames skip it entirely.
+/// once an id has a bind group, later frames skip it entirely. A texture no
+/// emitter references any more is released along with its bind group, so a
+/// level that streams effects in and out does not keep every image it ever
+/// drew.
 pub fn prepare_vfx_particle_textures_system(world: &mut World) {
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<TextureStore>().is_none()
@@ -236,8 +238,15 @@ pub fn prepare_vfx_particle_textures_system(world: &mut World) {
     // Collect + resolve under an immutable world borrow, then take the GPU-side
     // resources out to upload and build bind groups (same two-phase shape as the
     // instance prep and the sprite-atlas bridge).
-    let mut wanted = Vec::new();
-    collect_authored_texture_ids(world, &mut wanted);
+    let mut referenced = Vec::new();
+    collect_authored_texture_ids(world, &mut referenced);
+    // Uploaded textures no emitter references any more (every emitter naming
+    // the effect despawned, or the effect now authors another texture).
+    let stale: Vec<AssetId> = world
+        .get_resource::<VfxParticleTextures>()
+        .map(|cache| unreferenced_textures(&cache, &referenced))
+        .unwrap_or_default();
+    let mut wanted = referenced;
     if let Some(resources) = world.get_resource::<VfxRenderResources>() {
         wanted.retain(|id| !resources.has_texture_bind_group(*id));
     }
@@ -247,7 +256,7 @@ pub fn prepare_vfx_particle_textures_system(world: &mut World) {
             pending.push((id, image));
         }
     }
-    if pending.is_empty() {
+    if pending.is_empty() && stale.is_empty() {
         return;
     }
 
@@ -263,6 +272,17 @@ pub fn prepare_vfx_particle_textures_system(world: &mut World) {
     let mut resources = world
         .remove_resource::<VfxRenderResources>()
         .expect("VfxRenderResources confirmed present above");
+
+    for id in stale {
+        resources.remove_texture_bind_group(id);
+        if let Some(handle) = cache.entries.remove(&id) {
+            // Release (not destroy): the device frees the texture once no
+            // submitted frame still samples it.
+            if let Err(error) = textures.release(handle) {
+                tracing::warn!(%error, "failed to release particle texture");
+            }
+        }
+    }
 
     for (id, image) in pending {
         let handle = match cache.get(id) {

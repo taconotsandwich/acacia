@@ -1,51 +1,91 @@
-//! Particle emitter ECS components and their playback state machine.
+//! Particle system ECS components and their playback state machine.
 //!
-//! Particles are not individual ECS entities. Each emitter component owns a
-//! contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout). There
-//! are two concrete, dimension-specific components — [`ParticleSystem3D`] (3D,
-//! `Vec3`) and [`ParticleSystem2D`] (2D, `Vec2`) — so the public component API
-//! stays free of runtime generics (NativeAOT-safe, per the engine conventions).
+//! Particles are not individual ECS entities. Each particle system component
+//! owns a contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout).
+//! There are four concrete components, one per dimension and backend —
+//! [`CpuParticleSystem3D`] and [`GpuParticleSystem3D`] (`Vec3`),
+//! [`CpuParticleSystem2D`] and [`GpuParticleSystem2D`] (`Vec2`) — so the
+//! public component API stays free of runtime generics (NativeAOT-safe, per
+//! the engine conventions) and each backend carries only what it supports.
 //!
 //! ## Serialization
 //!
 //! The components derive `serde` so they can appear in node files. The authored
-//! fields (`effect`, `backend`, `seed`, `max_particles`, `auto_play`) round-trip
-//! to disk; the live simulation state (`particles`, `accumulator`, `elapsed`,
-//! `state`) is marked `#[serde(skip)]` and rebuilt at runtime.
+//! fields (`effect`, `seed`, `seed_mode`, `max_particles`,
+//! `auto_play`, `simulation_speed`, `sorting_order`, `finished_action` and the
+//! parameter overrides) round-trip to disk; the runtime state (particles,
+//! timeline, events) is skipped and rebuilt at runtime.
+//!
+//! ## Lifecycle
+//!
+//! An emitter is [`Playing`](EmitterState::Playing) while its timeline emits,
+//! [`Finishing`](EmitterState::Finishing) once emission ended (its duration
+//! ran out, or it was stopped with [`StopBehavior::StopEmitting`]) and live
+//! particles remain, then [`Stopped`](EmitterState::Stopped). Reaching
+//! `Stopped` that way is *finishing*: the simulate system sends a
+//! [`ParticleSystemFinishedEvent`](crate::events::ParticleSystemFinishedEvent)
+//! and applies the emitter's [`FinishedAction`]. Emitting into a stopped
+//! emitter runs it without its own emission, so it finishes the same way.
 //!
 //! The effect reference is stored as a serializable [`AssetRef<ParticleEffect>`]
 //! (a typed `AssetId` wrapper), *not* a [`Handle<ParticleEffect>`]: handles are
 //! runtime-only and not `serde`-friendly, matching how `acacia-render` /
 //! `acacia-render2d` store asset references in their serde components. The
-//! ergonomic [`new`](ParticleSystem3D::new) constructor still accepts a
+//! ergonomic [`new`](CpuParticleSystem3D::new) constructor still accepts a
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.
 
-use acacia_core::{AssetRef, Resource};
+use std::sync::Arc;
+
+use acacia_core::AssetRef;
 use acacia_loader::Handle;
 #[cfg(feature = "particles2d")]
 use glam::Vec2;
+use glam::Vec4;
 #[cfg(feature = "particles3d")]
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::buffer::ParticleBuffer;
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::buffer::TrailTick;
+use crate::buffer::{ParticleBuffer, ParticleInit, MAX_PARTICLE_CAPACITY};
+use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
+use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::gpu::{AliveSample, GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
+use crate::parameters::{
+    resolve_parameters, ParameterDecl, ParameterId, ParameterOverrides, ParameterValue,
+};
+use crate::random::{channel, event_seed, fold_seed, particle_seed, ParticleRandom};
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::simulate::{drive_emitter, sanitize_dt};
+use crate::simulate::{simulate_emitter, StepInputs};
+use crate::space::{EmitterTransform, SimVec};
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+use crate::sub_emitter::sub_emitter_seed;
+use crate::sub_emitter::{
+    advance, release, sync_states, SubEmitterState, TriggerPoint, TriggerSources,
+};
 
 // ---------------------------------------------------------------------------
 // EmitterState / ParticleBackend
 // ---------------------------------------------------------------------------
 
 /// Playback state of an emitter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum EmitterState {
     /// Simulating and emitting (the default for a freshly spawned emitter).
     #[default]
     Playing,
     /// Frozen: no simulation and no emission, but particles are retained.
     Paused,
-    /// Stopped: no simulation and no rendering. Particles are cleared.
+    /// Stopped: nothing simulates or draws, and no particle is alive.
     Stopped,
+    /// No longer emitting: the live particles simulate until they die, then
+    /// the emitter stops.
+    Finishing,
 }
 
 impl EmitterState {
@@ -66,10 +106,14 @@ impl EmitterState {
     }
 }
 
-/// Which simulation backend an emitter uses.
+/// Which simulation backend a particle system runs on.
 ///
-/// Set per-emitter so the same [`ParticleEffect`] asset can drive either path.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// The component type decides it ([`CpuParticleSystem3D::BACKEND`] and
+/// the like), so the same [`ParticleEffect`] asset can drive either path;
+/// [`ValidationTarget`](crate::ValidationTarget) checks an effect against
+/// one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ParticleBackend {
     /// Modifiers run in Rust on the CPU; the instance buffer is uploaded each
     /// frame.
@@ -80,8 +124,16 @@ pub enum ParticleBackend {
     Gpu,
 }
 
+include!("emitter/control.rs");
+include!("emitter/playback.rs");
+include!("emitter/core.rs");
+include!("emitter/access.rs");
+include!("emitter/controls.rs");
 include!("emitter/components.rs");
+include!("emitter/simulation.rs");
 include!("emitter/sub_emitters.rs");
+include!("emitter/cpu.rs");
+include!("emitter/gpu.rs");
 include!("emitter/runtime.rs");
 #[cfg(test)]
 #[path = "tests/emitter/mod.rs"]

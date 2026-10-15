@@ -1,5 +1,4 @@
-//! Pack-time validation of project-side shader content: `.wgsl` assets and
-//! the effect-derived vfx `particle_sim` define sets.
+//! Pack-time validation of project-side shader content: `.wgsl` assets.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -139,34 +138,6 @@ pub fn validate_wgsl_source(
         imports,
     )
     .map(|_| ())
-}
-
-/// Compose the exact vfx `particle_sim` variant requested by packed content.
-///
-/// Rejects defines outside the `MOD_*` universe up front: an unknown define
-/// would silently compose to the base variant (its `#ifdef` never matches),
-/// masking a corrupt or stale effect asset.
-pub fn compose_particle_sim_variant(defines: &BTreeSet<String>) -> Result<ComposedVariant, String> {
-    for define in defines {
-        if !acacia_vfx::shader_registry::PARTICLE_SIM_DEFINE_UNIVERSE.contains(&define.as_str()) {
-            return Err(format!(
-                "unknown particle_sim define '{define}'; known defines: {}",
-                acacia_vfx::shader_registry::PARTICLE_SIM_DEFINE_UNIVERSE.join(", ")
-            ));
-        }
-    }
-
-    acacia_shader::compose_variant(&acacia_vfx::shader_registry::PARTICLE_SIM, defines)
-        .map_err(|error| error.to_string())
-}
-
-/// Compose the exact build-time shader variant derived from a particle effect's
-/// modifiers.
-pub fn compose_particle_effect_variant(
-    effect: &acacia_vfx::ParticleEffect,
-) -> Result<ComposedVariant, String> {
-    let key = acacia_vfx::ParticleVariantKey::from_modifiers(&effect.modifiers);
-    compose_particle_sim_variant(key.defines())
 }
 
 #[cfg(test)]

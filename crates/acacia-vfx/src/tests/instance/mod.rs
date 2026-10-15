@@ -3,7 +3,7 @@ use glam::{Vec2, Vec3};
 
 #[test]
 fn size_and_align_are_pinned() {
-    assert_eq!(std::mem::size_of::<ParticleInstance3D>(), 40);
+    assert_eq!(std::mem::size_of::<ParticleInstance3D>(), 52);
     assert_eq!(std::mem::align_of::<ParticleInstance3D>(), 4);
 }
 
@@ -196,7 +196,18 @@ fn build_instances_2d_lands_on_z_zero_plane() {
 #[test]
 fn vertex_layout_stride_matches_struct_size() {
     let layout = vertex_buffer_layout();
-    assert_eq!(layout.array_stride, 40);
+    assert_eq!(layout.array_stride, 52);
     assert_eq!(layout.step_mode, VertexStepMode::Instance);
-    assert_eq!(layout.attributes.len(), 5);
+    assert_eq!(layout.attributes.len(), 6);
+    // Velocity sits past location 7, which the geometry stream's color uses.
+    let velocity = layout.attributes.last().expect("velocity attribute");
+    assert_eq!((velocity.offset, velocity.shader_location), (40, 8));
+}
+
+#[test]
+fn instances_carry_each_particle_velocity() {
+    let mut buf = ParticleBuffer::<Vec3>::with_capacity(2);
+    buf.push(Vec3::ZERO, Vec3::new(1.0, 2.0, 3.0), 1.0);
+    let instances = build_instances(&buf, None);
+    assert_eq!(instances[0].velocity, [1.0, 2.0, 3.0]);
 }

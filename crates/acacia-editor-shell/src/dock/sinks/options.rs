@@ -230,7 +230,7 @@ fn node_tree_rows(
     if !filter.is_empty() {
         return nodes
             .iter()
-            .filter(|node| node_matches_component_type(node, component_filter))
+            .filter(|node| node_matches_component_type(node, &component_filter))
             .filter(|node| reference_label_matches(&entity_label(node), filter))
             .map(|node| node_leaf_row(node, 0))
             .collect();
@@ -242,7 +242,7 @@ fn node_tree_rows(
         .map(|index| (index, 0))
         .collect();
     while let Some((index, depth)) = stack.pop() {
-        if node_matches_component_type(&nodes[index], component_filter) {
+        if node_matches_component_type(&nodes[index], &component_filter) {
             rows.push(node_leaf_row(&nodes[index], depth));
         }
         for child_index in child_indices_sorted(nodes, &nodes[index].id)
@@ -255,10 +255,11 @@ fn node_tree_rows(
     rows
 }
 
-#[derive(Clone, Copy)]
 enum NodeComponentFilter<'a> {
     Any,
-    Native(&'a str),
+    /// The names of the native components that satisfy the field: the one its
+    /// key names, or every member of the group it names.
+    Native(Vec<&'a str>),
     Script(&'a str),
     Unknown,
 }
@@ -274,19 +275,32 @@ fn node_component_filter<'a>(
     if let Some(script_name) = component_type.strip_prefix("script://GameAssembly/") {
         return NodeComponentFilter::Script(script_name);
     }
-    snapshot
+    let names: Vec<&str> = snapshot
         .component_descriptors
         .iter()
-        .find(|descriptor| descriptor.key.as_str() == component_type)
-        .map(|descriptor| NodeComponentFilter::Native(descriptor.name.as_str()))
-        .unwrap_or(NodeComponentFilter::Unknown)
+        .filter(|descriptor| {
+            descriptor.key.as_str() == component_type
+                || descriptor
+                    .groups
+                    .iter()
+                    .any(|group| group.key.as_str() == component_type)
+        })
+        .map(|descriptor| descriptor.name.as_str())
+        .collect();
+    if names.is_empty() {
+        NodeComponentFilter::Unknown
+    } else {
+        NodeComponentFilter::Native(names)
+    }
 }
 
-fn node_matches_component_type(node: &Node, filter: NodeComponentFilter<'_>) -> bool {
+fn node_matches_component_type(node: &Node, filter: &NodeComponentFilter<'_>) -> bool {
     match filter {
         NodeComponentFilter::Any => true,
-        NodeComponentFilter::Native(component_name) => node.components.contains_key(component_name),
-        NodeComponentFilter::Script(script_name) => node.scripts.contains_key(script_name),
+        NodeComponentFilter::Native(names) => {
+            names.iter().any(|name| node.components.contains_key(*name))
+        }
+        NodeComponentFilter::Script(script_name) => node.scripts.contains_key(*script_name),
         NodeComponentFilter::Unknown => false,
     }
 }

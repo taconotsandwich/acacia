@@ -12,10 +12,6 @@
 //! * [`validate_wgsl_source`] — pack-time validation of a project's `.wgsl`
 //!   assets, with `#import` resolution against the project's other packed
 //!   shader assets and the public `@acacia/` ABI modules.
-//! * [`compose_particle_sim_variant`] / [`compose_particle_effect_variant`] —
-//!   pack-time composition of the one content-driven variant family in the
-//!   engine: the vfx `particle_sim` kernel, whose `MOD_*` define subset is
-//!   derived per effect asset and inserted into the baked library.
 //! * [`emit_corpus`] / [`write_artifact_tree`] — per-target AOT emission of
 //!   the validated corpus (MSL source, SPIR-V words) and the staging
 //!   primitive used only by `tests/integration/emission.rs` to lay artifacts
@@ -51,9 +47,8 @@ pub use package::{
     BuiltProjectShader, ShaderBackend, ShaderLibraryBuildError,
 };
 pub use project::{
-    compose_particle_effect_variant, compose_particle_sim_variant, compose_project_shader,
-    project_shader_abi_digest, validate_wgsl_source, ProjectShaderSource, LIGHTING_SHADER_IMPORT,
-    PUBLIC_SHADER_IMPORT_PREFIX, SURFACE_SHADER_IMPORT,
+    compose_project_shader, project_shader_abi_digest, validate_wgsl_source, ProjectShaderSource,
+    LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX, SURFACE_SHADER_IMPORT,
 };
 pub use selection::player_shader_registries;
 
@@ -62,8 +57,8 @@ pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);
 
 /// Every engine shader variant registry, one entry per crate with authored
 /// WGSL. This is the complete engine shader surface: all modules are
-/// compiled into the binary and declared here; the only dynamic composition
-/// is the vfx `particle_sim` kernel (see [`compose_particle_sim_variant`]).
+/// compiled into the binary and declared here, and packed content composes
+/// no further engine variants.
 pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
     (
         "acacia-lighting2d",
@@ -91,7 +86,7 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
         "acacia-ui-paint",
         acacia_ui_paint::shader_registry::VARIANT_SETS,
     ),
-    ("acacia-vfx", acacia_vfx::SHADER_VARIANT_SETS),
+    ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
 ];
 
 /// One successfully composed and validated variant, without the composed

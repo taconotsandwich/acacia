@@ -245,9 +245,12 @@ fn collect_references(
                 Some(descriptor) => descriptor,
                 None if policy == WalkPolicy::SkipUnreadable => continue,
                 None => {
-                    return Err(NodeError::UnknownComponent(
-                        payload.descriptor_id.to_string(),
-                    ))
+                    return Err(registry
+                        .group_by_descriptor_id(payload.descriptor_id)
+                        .and_then(|group| registry.group_error(group))
+                        .unwrap_or_else(|| {
+                            NodeError::UnknownComponent(payload.descriptor_id.to_string())
+                        }))
                 }
             };
             let component = descriptor.component_descriptor.name.clone();

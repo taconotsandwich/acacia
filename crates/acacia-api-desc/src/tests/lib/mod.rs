@@ -64,6 +64,35 @@ fn descriptor_rejects_wrong_id() {
 }
 
 #[test]
+fn descriptor_groups_name_other_keys() {
+    let group = DescriptorKey::new("acacia.core.Transformable").unwrap();
+    let descriptor = transform_descriptor().in_group(group.clone());
+    assert_eq!(descriptor.groups, vec![DescriptorRef::new(group)]);
+    assert!(descriptor.validate().is_ok());
+
+    let own = transform_descriptor();
+    let own_key = own.key.clone();
+    assert!(matches!(
+        own.in_group(own_key).validate(),
+        Err(DescriptorError::SelfGroup { .. })
+    ));
+}
+
+#[cfg(feature = "authoring")]
+#[test]
+fn descriptor_groups_round_trip_and_are_omitted_when_empty() {
+    let descriptor = transform_descriptor();
+    let json = serde_json::to_string(&descriptor).unwrap();
+    assert!(!json.contains("groups"));
+
+    let grouped = descriptor.in_group(DescriptorKey::new("acacia.core.Transformable").unwrap());
+    let json = serde_json::to_string(&grouped).unwrap();
+    assert!(json.contains("\"groups\""));
+    let decoded: ComponentDescriptor = serde_json::from_str(&json).unwrap();
+    assert_eq!(decoded, grouped);
+}
+
+#[test]
 #[cfg(feature = "authoring")]
 fn schema_one_reference_field_rejects_unknown_properties() {
     let mut descriptor = transform_descriptor();

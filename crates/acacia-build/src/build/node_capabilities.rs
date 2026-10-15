@@ -14,6 +14,7 @@ use acacia_node::NodeFile;
 
 use crate::platform::BuildProfile;
 
+use super::particle_validation::ParticleEmitterUse;
 use super::CliError;
 
 /// What the packed worlds need from the runtime's node decoder.
@@ -28,6 +29,9 @@ pub(super) struct PackedNodeCapabilities {
     /// Keeping the path rather than a flag lets a conflicting declaration name
     /// the file whose author has to act.
     references: Option<PathBuf>,
+    /// The particle emitters the packed worlds hold, for the particle
+    /// validation ([`super::particle_validation`]).
+    particle_emitters: Vec<ParticleEmitterUse>,
 }
 
 impl PackedNodeCapabilities {
@@ -36,6 +40,16 @@ impl PackedNodeCapabilities {
         if self.references.is_none() && file.nodes.iter().any(|node| !node.refs.is_empty()) {
             self.references = Some(source_path.to_path_buf());
         }
+    }
+
+    /// Record the particle emitters of one packed world.
+    pub(super) fn observe_particle_emitters(&mut self, emitters: Vec<ParticleEmitterUse>) {
+        self.particle_emitters.extend(emitters);
+    }
+
+    /// The packed particle emitters.
+    pub(super) fn particle_emitters(&self) -> &[ParticleEmitterUse] {
+        &self.particle_emitters
     }
 
     /// The world that made the reference decoder necessary, if one did.

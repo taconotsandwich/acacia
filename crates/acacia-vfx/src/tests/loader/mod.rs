@@ -1,172 +1,159 @@
 use super::*;
 use acacia_core::AssetId;
 
-use crate::effect::{EmitterShapeDesc, ModifierDesc, RenderMode, SortMode, SubEmitterEventDesc};
-use crate::modifier::Modifier;
-use glam::{Vec2, Vec3};
+use crate::effect::{EmitterShapeDesc, ModifierDesc, RenderMode, SubEmitterEventDesc};
+use crate::value::ParticleValue;
+use glam::Vec3;
 
-fn bake(source: &[u8]) -> Vec<u8> {
-    let text = std::str::from_utf8(source).expect("particle fixture is UTF-8");
-    let value = toml::from_str::<acacia_binary::Value>(text).expect("particle fixture parses");
+fn bake(source: &str) -> Vec<u8> {
+    let value = toml::from_str::<acacia_binary::Value>(source).expect("particle fixture parses");
     acacia_binary::binary_value::encode(&value)
 }
 
+fn load(source: &str) -> (Result<ParticleEffect, AssetError>, LoadContext) {
+    let mut ctx = LoadContext::new(AssetId::new());
+    let result = ParticleEffectLoader.load(&bake(source), &mut ctx);
+    (result, ctx)
+}
+
 #[test]
-fn loads_authored_dust_effect_with_envelope_header() {
+fn loads_an_authored_effect_with_envelope_header() {
     // A realistic authored dust effect, including the `type = "..."`
-    // envelope line that serde must ignore.
-    let toml = r#"
+    // envelope line that the document ignores.
+    let (effect, ctx) = load(
+        r#"
 type = "acacia.vfx.particleeffect"
-spawn_rate = 0.0
-speed_range = [1.2, 3.0]
-lifetime_range = [0.55, 0.95]
+schema = 2
+
+[lifecycle]
 max_particles = 64
+
+[emission]
+rate_over_time = 0.0
+
+[[emission.bursts]]
+count = 24
 
 [shape]
 type = "Hemisphere"
 radius = 0.35
 
-[[bursts]]
-time = 0.0
-count = 24
-cycles = 0
-interval = 0.0
+[initial]
+speed = { mode = "Range", min = 1.2, max = 3.0 }
+lifetime = { mode = "Range", min = 0.55, max = 0.95 }
 
 [[modifiers]]
 type = "Gravity"
 acceleration = [0.0, -9.81, 0.0]
-
-[[modifiers]]
-type = "SizeOverLifetime"
-curve.keys = [
-{ t = 0.0, value = 0.2 },
-{ t = 1.0, value = 0.8 },
-]
-
-[[modifiers]]
-type = "ColorOverLifetime"
-gradient.keys = [
-{ t = 0.0, value = [1.0, 1.0, 1.0, 1.0] },
-{ t = 1.0, value = [1.0, 1.0, 1.0, 0.0] },
-]
-"#;
-
-    let mut ctx = LoadContext::new(AssetId::new());
-    let effect = ParticleEffectLoader
-        .load(&bake(toml.as_bytes()), &mut ctx)
-        .expect("authored dust effect should load");
-
-    assert_eq!(effect.spawn_rate, 0.0);
-    assert_eq!(effect.speed_range, (1.2, 3.0));
-    assert_eq!(effect.lifetime_range, (0.55, 0.95));
-    assert_eq!(effect.max_particles, 64);
+"#,
+    );
+    let effect = effect.expect("authored dust effect should load");
+    assert_eq!(effect.lifecycle.max_particles, 64);
+    assert_eq!(effect.initial.speed, ParticleValue::range(1.2, 3.0));
     assert_eq!(effect.shape, EmitterShapeDesc::Hemisphere { radius: 0.35 });
-    assert_eq!(effect.render_mode, RenderMode::Billboard);
-    assert_eq!(effect.sorting, SortMode::None);
-
-    assert_eq!(effect.bursts.len(), 1);
-    let burst = effect.bursts[0];
-    assert_eq!(burst.time, 0.0);
-    assert_eq!(burst.count, 24);
-    assert_eq!(burst.cycles, 0);
-    assert_eq!(burst.interval, 0.0);
-
-    assert_eq!(effect.modifiers.len(), 3);
+    assert_eq!(effect.render.mode, RenderMode::Billboard);
+    assert_eq!(effect.emission.bursts.len(), 1);
     assert_eq!(
-        effect.modifiers[0],
-        ModifierDesc::Gravity {
-            acceleration: Vec3::new(0.0, -9.81, 0.0),
-        }
+        effect.emission.bursts[0].count,
+        ParticleValue::Constant(24.0)
     );
-    // The descriptors project onto the runtime modifier lists for both
-    // dimensions (gravity drops its z component in 2D).
-    let m3 = effect.modifiers_3d();
-    let m2 = effect.modifiers_2d();
-    assert_eq!(
-        m3[0],
-        Modifier::Gravity {
-            acceleration: Vec3::new(0.0, -9.81, 0.0),
-        }
-    );
-    assert_eq!(
-        m2[0],
-        Modifier::Gravity {
-            acceleration: Vec2::new(0.0, -9.81),
-        }
-    );
-
+    assert!(matches!(
+        &effect.modifiers[0],
+        ModifierDesc::Gravity(gravity)
+            if gravity.acceleration == ParticleValue::Constant(Vec3::new(0.0, -9.81, 0.0))
+    ));
     // No texture referenced -> no dependencies recorded.
     assert!(ctx.dependencies.is_empty());
-    assert!(effect.texture.is_none());
+    assert!(effect.render.texture.is_nil());
+}
+
+#[test]
+fn loads_a_version_1_document_through_the_upgrade() {
+    let (effect, _) = load(
+        r#"
+type = "acacia.vfx.particleeffect"
+spawn_rate = 5.0
+speed_range = [1.0, 2.0]
+lifetime_range = [0.5, 0.5]
+max_particles = 16
+"#,
+    );
+    let effect = effect.expect("a version-1 effect still loads");
+    assert_eq!(effect.emission.rate_over_time, ParticleValue::Constant(5.0));
+    assert_eq!(effect.initial.lifetime, ParticleValue::Constant(0.5));
+    assert_eq!(effect.lifecycle.max_particles, 16);
+}
+
+#[test]
+fn refuses_an_effect_with_validation_errors() {
+    let (effect, _) = load(
+        r#"
+schema = 2
+
+[initial]
+speed = { mode = "Binding", parameter = "undeclared" }
+"#,
+    );
+    match effect {
+        Err(AssetError::Deserialize(message)) => {
+            assert!(message.contains("initial.speed"), "{message}");
+        }
+        other => panic!("expected a validation failure, got {other:?}"),
+    }
+}
+
+#[test]
+fn refuses_unknown_keys_in_a_current_document() {
+    let (effect, _) = load("schema = 2\nspawn_rate = 1.0\n");
+    assert!(matches!(effect, Err(AssetError::Deserialize(_))));
 }
 
 #[test]
 fn registers_texture_as_dependency() {
     let texture_id = AssetId::new();
-    let toml = format!(
+    let (effect, ctx) = load(&format!(
         r#"
-type = "acacia.vfx.particleeffect"
-spawn_rate = 10.0
-speed_range = [1.0, 1.0]
-lifetime_range = [1.0, 1.0]
-max_particles = 32
+schema = 2
+
+[render]
 texture = "{texture_id}"
 "#,
-    );
-
-    let mut ctx = LoadContext::new(AssetId::new());
-    let effect = ParticleEffectLoader
-        .load(&bake(toml.as_bytes()), &mut ctx)
-        .expect("effect with texture should load");
-
-    assert_eq!(effect.texture, Some(texture_id));
+    ));
+    let effect = effect.expect("effect with texture should load");
+    assert_eq!(effect.render.texture.id(), texture_id);
     assert_eq!(ctx.dependencies, vec![texture_id]);
 }
 
 #[cfg(feature = "particles3d")]
 #[test]
-fn registers_mesh_as_dependency() {
-    let mesh_id = AssetId::new();
-    let toml = format!(
+fn registers_render_and_shape_meshes_as_dependencies() {
+    let render_mesh = AssetId::new();
+    let shape_mesh = AssetId::new();
+    let (effect, ctx) = load(&format!(
         r#"
-type = "acacia.vfx.particleeffect"
-spawn_rate = 10.0
-speed_range = [1.0, 1.0]
-lifetime_range = [1.0, 1.0]
-max_particles = 32
-render_mode = "Mesh"
-mesh = "{mesh_id}"
+schema = 2
+
+[shape]
+type = "MeshSurface"
+mesh = "{shape_mesh}"
+
+[render]
+mode = "Mesh"
+mesh = "{render_mesh}"
 "#,
-    );
-
-    let mut ctx = LoadContext::new(AssetId::new());
-    let effect = ParticleEffectLoader
-        .load(&bake(toml.as_bytes()), &mut ctx)
-        .expect("effect with mesh should load");
-
-    assert_eq!(effect.render_mode, RenderMode::Mesh);
-    assert_eq!(effect.mesh.id(), mesh_id);
-    assert_eq!(ctx.dependencies, vec![mesh_id]);
+    ));
+    let effect = effect.expect("effect with meshes should load");
+    assert_eq!(effect.render.mode, RenderMode::Mesh);
+    assert_eq!(effect.render.mesh.id(), render_mesh);
+    assert_eq!(ctx.dependencies, vec![render_mesh, shape_mesh]);
 }
 
 #[cfg(feature = "particles3d")]
 #[test]
 fn omitted_mesh_is_not_a_dependency() {
-    let toml = r#"
-type = "acacia.vfx.particleeffect"
-spawn_rate = 10.0
-speed_range = [1.0, 1.0]
-lifetime_range = [1.0, 1.0]
-max_particles = 32
-render_mode = "Mesh"
-"#;
-
-    let mut ctx = LoadContext::new(AssetId::new());
-    let effect = ParticleEffectLoader
-        .load(&bake(toml.as_bytes()), &mut ctx)
-        .expect("effect without mesh should load");
-
-    assert!(effect.mesh.is_nil());
+    let (effect, ctx) = load("schema = 2\n[render]\nmode = \"Mesh\"\n");
+    let effect = effect.expect("effect without mesh should load");
+    assert!(effect.render.mesh.is_nil());
     assert!(ctx.dependencies.is_empty());
 }
 
@@ -175,13 +162,11 @@ fn registers_sub_emitter_children_as_dependencies() {
     let texture_id = AssetId::new();
     let spark_id = AssetId::new();
     let smoke_id = AssetId::new();
-    let toml = format!(
+    let (effect, ctx) = load(&format!(
         r#"
-type = "acacia.vfx.particleeffect"
-spawn_rate = 10.0
-speed_range = [1.0, 1.0]
-lifetime_range = [1.0, 1.0]
-max_particles = 32
+schema = 2
+
+[render]
 texture = "{texture_id}"
 
 [[sub_emitters]]
@@ -197,13 +182,8 @@ effect = "{smoke_id}"
 event = "Birth"
 effect = "00000000-0000-0000-0000-000000000000"
 "#,
-    );
-
-    let mut ctx = LoadContext::new(AssetId::new());
-    let effect = ParticleEffectLoader
-        .load(&bake(toml.as_bytes()), &mut ctx)
-        .expect("effect with sub-emitters should load");
-
+    ));
+    let effect = effect.expect("effect with sub-emitters should load");
     assert_eq!(effect.sub_emitters.len(), 3);
     assert_eq!(effect.sub_emitters[0].event, SubEmitterEventDesc::Collision);
     assert_eq!(effect.sub_emitters[0].effect.id(), spark_id);

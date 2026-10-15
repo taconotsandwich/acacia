@@ -1,134 +1,27 @@
-//! Emitter shapes: where new particles spawn and which way they head.
+//! Mesh-surface sampling data for `MeshSurface` emitter shapes.
 //!
-//! Each shape produces an *initial position* (local to the emitter transform)
-//! and a *unit direction* used, scaled by the emitter's speed range, as the
-//! initial velocity. The 3D and 2D shape sets are separate concrete enums (not
-//! generic over the particle vector type) because their sampling math differs.
-//!
-//! The convention for the "up" / outward axis on directional 3D shapes
-//! (`Hemisphere`, `Cone`) is `+Y`.
-//!
-//! All sampling is driven by the deterministic [`Rng`], so a given emitter
-//! seed replays identically. Returned directions are unit length, except in
-//! documented degenerate cases where they fall back to a random unit-sphere
-//! direction (never `NaN`).
+//! A `MeshSurface` shape spawns particles on a mesh, area-weighted. The
+//! triangle list and its cumulative-area prefix sums are built once per mesh
+//! ([`MeshSampleData`]), cached per mesh id ([`MeshSampleDataCache`]) and
+//! uploaded once for the GPU spawn kernel ([`MeshTriangleGpu`]). Both
+//! backends pick the triangle and the barycentric point from the same hashed
+//! draws, so a particle lands on the same spot on either.
 
-#[cfg(feature = "particles3d")]
 use std::collections::{hash_map::Entry, HashMap};
 
-#[cfg(feature = "particles3d")]
 use acacia_core::{AssetId, Resource};
-#[cfg(feature = "particles3d")]
-use acacia_loader::{AssetServer, Handle, HandleState};
-#[cfg(feature = "particles3d")]
+use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::Mesh;
-#[cfg(feature = "particles3d")]
 use bytemuck::{Pod, Zeroable};
-use glam::Vec2;
-#[cfg(feature = "particles3d")]
 use glam::Vec3;
 
-use crate::rng::Rng;
+use crate::random::ParticleRandom;
 
-/// The outward / up axis used by directional 3D shapes.
-#[cfg(feature = "particles3d")]
+/// The axis an interpolated normal falls back to when it cancels out.
 const UP_3D: Vec3 = Vec3::Y;
-
-/// 3D emitter shapes.
-///
-/// `PartialEq` is implemented by hand because [`Handle<Mesh>`] is not itself
-/// `PartialEq`; two `MeshSurface` variants compare equal when their handles
-/// refer to the same asset id.
-#[derive(Debug, Clone)]
-#[cfg(feature = "particles3d")]
-pub enum EmitterShape3D {
-    /// A single point at the origin.
-    Point,
-    /// Solid sphere of the given radius (volume-uniform spawn).
-    Sphere {
-        /// Sphere radius.
-        radius: f32,
-    },
-    /// Upper half (`+Y`) of a solid sphere.
-    Hemisphere {
-        /// Sphere radius.
-        radius: f32,
-    },
-    /// A cone opening along `+Y`.
-    Cone {
-        /// Half-angle of the cone in radians.
-        angle: f32,
-        /// Radius of the cone base disk at the origin.
-        radius: f32,
-        /// Length of the cone along its axis (reserved for future volumetric
-        /// spawning; position is sampled on the base disk).
-        length: f32,
-    },
-    /// Axis-aligned box centered at the origin.
-    Box {
-        /// Half the box extents along each axis.
-        half_extents: Vec3,
-    },
-    /// Spawn on the surface of a mesh (area-weighted).
-    MeshSurface {
-        /// Handle to the mesh whose surface is sampled.
-        mesh: Handle<Mesh>,
-    },
-}
-
-#[cfg(feature = "particles3d")]
-impl PartialEq for EmitterShape3D {
-    fn eq(&self, other: &Self) -> bool {
-        use EmitterShape3D::*;
-        match (self, other) {
-            (Point, Point) => true,
-            (Sphere { radius: a }, Sphere { radius: b }) => a == b,
-            (Hemisphere { radius: a }, Hemisphere { radius: b }) => a == b,
-            (
-                Cone {
-                    angle: a0,
-                    radius: a1,
-                    length: a2,
-                },
-                Cone {
-                    angle: b0,
-                    radius: b1,
-                    length: b2,
-                },
-            ) => a0 == b0 && a1 == b1 && a2 == b2,
-            (Box { half_extents: a }, Box { half_extents: b }) => a == b,
-            // Mesh handles compare by the asset they reference.
-            (MeshSurface { mesh: a }, MeshSurface { mesh: b }) => a.id() == b.id(),
-            _ => false,
-        }
-    }
-}
-
-/// 2D emitter shapes.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum EmitterShape2D {
-    /// A single point at the origin.
-    Point,
-    /// Filled circle of the given radius (area-uniform spawn).
-    Circle {
-        /// Circle radius.
-        radius: f32,
-    },
-    /// A horizontal edge centered at the origin, spanning `length` along `X`.
-    Edge {
-        /// Total length of the edge.
-        length: f32,
-    },
-    /// Axis-aligned rectangle centered at the origin.
-    Rectangle {
-        /// Half the rectangle extents along each axis.
-        half_extents: Vec2,
-    },
-}
 
 /// One triangle prepared for surface sampling.
 #[derive(Debug, Clone, Copy)]
-#[cfg(feature = "particles3d")]
 struct SampleTriangle {
     /// Triangle vertex positions.
     positions: [Vec3; 3],
@@ -157,7 +50,6 @@ struct SampleTriangle {
 /// [`cumulative_area`]: MeshTriangleGpu::p0_area
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
-#[cfg(feature = "particles3d")]
 pub struct MeshTriangleGpu {
     /// `xyz` = vertex 0 position; `w` = cumulative area through this triangle.
     pub p0_area: [f32; 4],
@@ -174,10 +66,8 @@ pub struct MeshTriangleGpu {
 }
 
 /// Stride of one [`MeshTriangleGpu`] in bytes (must match the WGSL struct).
-#[cfg(feature = "particles3d")]
 pub const MESH_TRIANGLE_GPU_STRIDE: u64 = std::mem::size_of::<MeshTriangleGpu>() as u64;
 
-#[cfg(feature = "particles3d")]
 const _: () = assert!(
     MESH_TRIANGLE_GPU_STRIDE == 96,
     "MeshTriangleGpu must be 96 bytes to match the WGSL MeshTriangle struct"
@@ -189,13 +79,11 @@ const _: () = assert!(
 /// spawns. Holds the triangle list and a running total area so a single random
 /// draw can select a triangle proportional to its area.
 #[derive(Debug, Clone)]
-#[cfg(feature = "particles3d")]
 pub struct MeshSampleData {
     triangles: Vec<SampleTriangle>,
     total_area: f32,
 }
 
-#[cfg(feature = "particles3d")]
 impl MeshSampleData {
     /// Precompute sampling data from a mesh.
     ///
@@ -275,6 +163,7 @@ impl MeshSampleData {
     }
 
     /// Number of usable (positive-area) triangles.
+    #[cfg(test)]
     pub fn triangle_count(&self) -> usize {
         self.triangles.len()
     }
@@ -282,6 +171,7 @@ impl MeshSampleData {
     /// Total surface area (== the last triangle's cumulative area). The GPU spawn
     /// kernel draws a uniform `u in [0, total_area)` and binary-searches the
     /// per-triangle cumulative areas, exactly like the CPU [`sample`](Self::sample).
+    #[cfg(test)]
     pub fn total_area(&self) -> f32 {
         self.total_area
     }
@@ -311,10 +201,11 @@ impl MeshSampleData {
             .collect()
     }
 
-    /// Sample a `(position, unit_normal)` pair on the mesh surface.
-    fn sample(&self, rng: &mut Rng) -> (Vec3, Vec3) {
+    /// Sample a `(position, unit_normal)` pair on the mesh surface from a
+    /// particle's hashed draws (salts `0x91..=0x93`, as the GPU kernel).
+    pub(crate) fn sample_hashed(&self, random: ParticleRandom) -> (Vec3, Vec3) {
         // Area-weighted triangle selection via the cumulative-area prefix sum.
-        let target = rng.next_f32() * self.total_area;
+        let target = random.unit(0x91) * self.total_area;
         let idx = self
             .triangles
             .partition_point(|t| t.cumulative_area < target)
@@ -322,8 +213,8 @@ impl MeshSampleData {
         let tri = &self.triangles[idx];
 
         // Uniform barycentric coordinates over the triangle.
-        let mut u = rng.next_f32();
-        let mut v = rng.next_f32();
+        let mut u = random.unit(0x92);
+        let mut v = random.unit(0x93);
         if u + v > 1.0 {
             u = 1.0 - u;
             v = 1.0 - v;
@@ -354,7 +245,6 @@ impl MeshSampleData {
 /// [`MeshSampleData`]; callers cache it (CPU via [`MeshSampleDataCache`], GPU via
 /// its packed-buffer cache) so the triangle/area-CDF build is not repeated every
 /// frame.
-#[cfg(feature = "particles3d")]
 pub fn resolve_mesh_sample_data(server: &AssetServer, mesh_id: AssetId) -> Option<MeshSampleData> {
     if mesh_id == AssetId::NIL {
         return None;
@@ -383,15 +273,12 @@ pub fn resolve_mesh_sample_data(server: &AssetServer, mesh_id: AssetId) -> Optio
 /// Point fallback until the mesh is `Loaded` — then the built data is cached and
 /// the emitter spawns on the surface.
 #[derive(Debug, Default)]
-#[cfg(feature = "particles3d")]
 pub struct MeshSampleDataCache {
     entries: HashMap<AssetId, MeshSampleData>,
 }
 
-#[cfg(feature = "particles3d")]
 impl Resource for MeshSampleDataCache {}
 
-#[cfg(feature = "particles3d")]
 impl MeshSampleDataCache {
     /// Create an empty cache.
     pub fn new() -> Self {
@@ -417,164 +304,24 @@ impl MeshSampleDataCache {
     }
 
     /// Number of distinct meshes with cached sampling data.
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the cache holds no entries.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Whether a mesh id already has cached sampling data.
+    #[cfg(test)]
     pub fn contains(&self, mesh_id: AssetId) -> bool {
         self.entries.contains_key(&mesh_id)
     }
 }
 
-#[cfg(feature = "particles3d")]
-impl EmitterShape3D {
-    /// Sample a `(local_position, unit_direction)` pair for a new particle.
-    ///
-    /// `mesh` supplies precomputed surface data for [`EmitterShape3D::MeshSurface`].
-    /// If a mesh shape is sampled without data (or with empty data), it falls
-    /// back to [`EmitterShape3D::Point`] behavior: position `ZERO` and a random
-    /// unit-sphere direction. Returned directions are always unit length.
-    pub fn sample(&self, rng: &mut Rng, mesh: Option<&MeshSampleData>) -> (Vec3, Vec3) {
-        match self {
-            EmitterShape3D::Point => (Vec3::ZERO, rng.unit_sphere()),
-
-            EmitterShape3D::Sphere { radius } => {
-                let dir = rng.unit_sphere();
-                // Volume-uniform radius scaling: r * cbrt(rand()).
-                let r = radius * rng.next_f32().cbrt();
-                let pos = dir * r;
-                // Outward from center; fall back to the sampled surface dir at
-                // the exact center.
-                let out = pos.normalize_or_zero();
-                let out = if out == Vec3::ZERO { dir } else { out };
-                (pos, out)
-            }
-
-            EmitterShape3D::Hemisphere { radius } => {
-                let mut dir = rng.unit_sphere();
-                // Reflect into the upper (+Y) hemisphere.
-                if dir.y < 0.0 {
-                    dir.y = -dir.y;
-                }
-                let r = radius * rng.next_f32().cbrt();
-                let pos = dir * r;
-                let out = pos.normalize_or_zero();
-                let out = if out == Vec3::ZERO { dir } else { out };
-                (pos, out)
-            }
-
-            EmitterShape3D::Cone {
-                angle,
-                radius,
-                length: _,
-            } => {
-                // Position on the base disk (area-uniform).
-                let theta = rng.next_f32() * std::f32::consts::TAU;
-                let disk_r = radius * rng.next_f32().sqrt();
-                let pos = Vec3::new(disk_r * theta.cos(), 0.0, disk_r * theta.sin());
-
-                // Direction biased toward the +Y axis within the half-angle.
-                let clamped_angle = angle.clamp(0.0, std::f32::consts::PI);
-                // Uniform over the spherical cap: cos(phi) in [cos(angle), 1].
-                let cos_angle = clamped_angle.cos();
-                let cos_phi = rng.range(cos_angle, 1.0);
-                let sin_phi = (1.0 - cos_phi * cos_phi).max(0.0).sqrt();
-                let azimuth = rng.next_f32() * std::f32::consts::TAU;
-                let dir = Vec3::new(sin_phi * azimuth.cos(), cos_phi, sin_phi * azimuth.sin());
-                (pos, dir.normalize_or_zero())
-            }
-
-            EmitterShape3D::Box { half_extents } => {
-                let pos = Vec3::new(
-                    rng.range(-half_extents.x, half_extents.x),
-                    rng.range(-half_extents.y, half_extents.y),
-                    rng.range(-half_extents.z, half_extents.z),
-                );
-                // Direction = outward normal of a randomly chosen face.
-                let dir = random_box_face_normal(rng);
-                (pos, dir)
-            }
-
-            EmitterShape3D::MeshSurface { .. } => match mesh {
-                Some(data) if data.triangle_count() > 0 => data.sample(rng),
-                // Point fallback: never NaN.
-                _ => (Vec3::ZERO, rng.unit_sphere()),
-            },
-        }
-    }
-}
-
-impl EmitterShape2D {
-    /// Sample a `(local_position, unit_direction)` pair for a new particle.
-    ///
-    /// Returned directions are always unit length.
-    pub fn sample(&self, rng: &mut Rng) -> (Vec2, Vec2) {
-        match self {
-            EmitterShape2D::Point => (Vec2::ZERO, rng.unit_disk()),
-
-            EmitterShape2D::Circle { radius } => {
-                // Area-uniform: angle uniform, radius = sqrt(rand) * r.
-                let angle = rng.next_f32() * std::f32::consts::TAU;
-                let r = radius * rng.next_f32().sqrt();
-                let pos = Vec2::new(r * angle.cos(), r * angle.sin());
-                // Outward from center; fall back to a unit-circle dir at center.
-                let dir = pos.normalize_or_zero();
-                let dir = if dir == Vec2::ZERO {
-                    Vec2::new(angle.cos(), angle.sin())
-                } else {
-                    dir
-                };
-                (pos, dir)
-            }
-
-            EmitterShape2D::Edge { length } => {
-                let half = length * 0.5;
-                let pos = Vec2::new(rng.range(-half, half), 0.0);
-                // Perpendicular to the edge: 2D "up".
-                (pos, Vec2::Y)
-            }
-
-            EmitterShape2D::Rectangle { half_extents } => {
-                let pos = Vec2::new(
-                    rng.range(-half_extents.x, half_extents.x),
-                    rng.range(-half_extents.y, half_extents.y),
-                );
-                let dir = random_rect_face_normal(rng);
-                (pos, dir)
-            }
-        }
-    }
-}
-
-/// Pick one of the six axis-aligned box face normals uniformly at random.
-#[cfg(feature = "particles3d")]
-fn random_box_face_normal(rng: &mut Rng) -> Vec3 {
-    match rng.next_u32() % 6 {
-        0 => Vec3::X,
-        1 => Vec3::NEG_X,
-        2 => Vec3::Y,
-        3 => Vec3::NEG_Y,
-        4 => Vec3::Z,
-        _ => Vec3::NEG_Z,
-    }
-}
-
-/// Pick one of the four axis-aligned rectangle edge normals uniformly.
-fn random_rect_face_normal(rng: &mut Rng) -> Vec2 {
-    match rng.next_u32() % 4 {
-        0 => Vec2::X,
-        1 => Vec2::NEG_X,
-        2 => Vec2::Y,
-        _ => Vec2::NEG_Y,
-    }
-}
-
-#[cfg(all(test, feature = "particles3d"))]
+#[cfg(test)]
 #[path = "tests/shape/mod.rs"]
 mod tests;

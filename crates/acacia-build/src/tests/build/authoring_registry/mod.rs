@@ -25,8 +25,10 @@ fn authoring_registry_resolves_authorable_component_names() {
         "Rigidbody2D",
         "Cloth",
         "PointLight2D",
-        "ParticleSystem3D",
-        "ParticleSystem2D",
+        "CpuParticleSystem3D",
+        "GpuParticleSystem3D",
+        "CpuParticleSystem2D",
+        "GpuParticleSystem2D",
     ] {
         let descriptor = registry
             .get_by_name(name)
@@ -123,8 +125,10 @@ fn spot_check_descriptor_attributions() {
     // 2D lights are their own package, not render2d.
     assert_eq!(owner_of("PointLight2D"), &["acacia-lighting2d"][..]);
     assert_eq!(owner_of("Camera3D"), &["acacia-rendering3d"][..]);
-    // The 3D emitter is particles3d only.
-    assert_eq!(owner_of("ParticleSystem3D"), &["acacia-particles3d"][..]);
+    // The 3D particle systems are particles3d only.
+    assert_eq!(owner_of("CpuParticleSystem3D"), &["acacia-particles3d"][..]);
+    assert_eq!(owner_of("GpuParticleSystem3D"), &["acacia-particles3d"][..]);
+    assert_eq!(owner_of("GpuParticleSystem2D"), &["acacia-particles2d"][..]);
     assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
     assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
     assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);

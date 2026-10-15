@@ -315,10 +315,17 @@ namespace Acacia.SourceGenerator
                 case "Decal":
                     return "acacia.render3d.Decal";
                 case "ParticleSystem3D":
-                case "ParticleSystemRenderer3D":
                     return "acacia.particles3d.ParticleSystem3D";
+                case "CpuParticleSystem3D":
+                    return "acacia.particles3d.CpuParticleSystem3D";
+                case "GpuParticleSystem3D":
+                    return "acacia.particles3d.GpuParticleSystem3D";
                 case "ParticleSystem2D":
                     return "acacia.particles2d.ParticleSystem2D";
+                case "CpuParticleSystem2D":
+                    return "acacia.particles2d.CpuParticleSystem2D";
+                case "GpuParticleSystem2D":
+                    return "acacia.particles2d.GpuParticleSystem2D";
                 case "DirectionalLight3D":
                     return "acacia.render3d.DirectionalLight3D";
                 case "PointLight3D":

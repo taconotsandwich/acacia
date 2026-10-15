@@ -70,6 +70,8 @@ mod node_capabilities;
 mod package_dependencies;
 #[path = "build/packages.rs"]
 mod packages;
+#[path = "build/particle_validation.rs"]
+mod particle_validation;
 #[path = "build/player_testing.rs"]
 mod player_testing;
 pub use player_testing::{build_packaged_project_tests, TestPlayerBuild, TestPlayerBuildOptions};
@@ -317,7 +319,12 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
         })?;
         // Derive runtime capabilities from the nodes that will ship.
         let node_capabilities = progress.run(BuildStage::PackNodes, || {
-            step_pack_nodes(&ctx, &import_service)
+            let packed = step_pack_nodes(&ctx, &import_service)?;
+            particle_validation::validate_particle_emitters(
+                &shaders.particle_effects,
+                packed.particle_emitters(),
+            )?;
+            Ok(packed)
         })?;
         Ok((managed, shaders, node_capabilities))
     })();

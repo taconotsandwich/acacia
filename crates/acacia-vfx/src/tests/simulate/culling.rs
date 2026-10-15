@@ -56,7 +56,8 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
     assert_eq!(
         handle.state(),
         HandleState::Loaded,
-        "test effect must load synchronously"
+        "test effect must load synchronously: {:?}",
+        handle.error()
     );
     server
 }
@@ -75,13 +76,15 @@ fn time_with_delta(delta_secs: f32) -> Time {
 #[cfg(feature = "particles3d")]
 fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
+    world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
+    world.register_event::<crate::events::ParticleSystemFinishedEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
     world.insert_resource(crate::shape::MeshSampleDataCache::new());
+    world.insert_resource(CompiledEffectCache::default());
     world.insert_resource(time_with_delta(DT));
     world
 }
@@ -108,22 +111,25 @@ fn spawn_camera_3d(world: &mut World, position: Vec3, camera: Camera3D) -> Entit
 #[cfg(feature = "particles3d")]
 fn spawn_emitter_3d(world: &mut World, effect_id: AssetId, position: Vec3) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, ParticleSystem3D::from_ref(AssetRef::new(effect_id)));
+    world.add_component(
+        entity,
+        CpuParticleSystem3D::from_ref(AssetRef::new(effect_id)),
+    );
     world.add_component(entity, transform_3d(position));
     entity
 }
 
 #[cfg(feature = "particles3d")]
 fn run_simulate_3d(world: &mut World) {
-    let mut system = particle_simulate_3d.into_system();
+    let mut system = particle_simulate_3d::<CpuParticleSystem3D>.into_system();
     system.initialize(world);
     system.run(world);
 }
 
 #[cfg(feature = "particles3d")]
-fn emitter_3d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, ParticleSystem3D> {
+fn emitter_3d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, CpuParticleSystem3D> {
     world
-        .get_component::<ParticleSystem3D>(entity)
+        .get_component::<CpuParticleSystem3D>(entity)
         .expect("emitter component")
 }
 
@@ -190,7 +196,7 @@ fn simulate_3d_off_screen_emitter_freezes_when_effect_opts_out() {
         "an off-screen emitter that opted out of off-screen simulation spawns nothing"
     );
     assert_eq!(
-        emitter_3d(&world, behind).elapsed(),
+        emitter_3d(&world, behind).playback_time(),
         0.0,
         "a frozen emitter does not advance its clock"
     );
@@ -295,18 +301,30 @@ fn no_camera_view_is_full_lod_and_visible() {
 #[test]
 #[cfg(feature = "particles3d")]
 fn bounding_radius_is_the_distance_to_the_farthest_particle() {
-    let mut particles = ParticleBuffer::<Vec3>::with_capacity(4);
-    particles.push(Vec3::new(3.0, 4.0, 0.0), Vec3::ZERO, 1.0);
-    particles.push(Vec3::new(1.0, 0.0, 0.0), Vec3::ZERO, 1.0);
-    assert_eq!(emitter_bounding_radius(&particles, Vec3::ZERO), 5.0);
+    let mut core = EmitterCore::<Vec3> {
+        particles: ParticleBuffer::with_capacity(4),
+        ..Default::default()
+    };
+    core.particles
+        .push(Vec3::new(3.0, 4.0, 0.0), Vec3::ZERO, 1.0);
+    core.particles
+        .push(Vec3::new(1.0, 0.0, 0.0), Vec3::ZERO, 1.0);
+    assert_eq!(emitter_bounding_radius(&core, Vec3::ZERO), 5.0);
     // Measured from the emitter, not the origin.
     assert_eq!(
-        emitter_bounding_radius(&particles, Vec3::new(-3.0, -4.0, 0.0)),
+        emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)),
         10.0
+    );
+    // Local-space particles are measured from the emitter they are stored
+    // relative to, wherever it is.
+    core.local = true;
+    assert_eq!(
+        emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)),
+        5.0
     );
     // An emitter that has not spawned yet is a point.
     assert_eq!(
-        emitter_bounding_radius(&ParticleBuffer::<Vec3>::default(), Vec3::ZERO),
+        emitter_bounding_radius(&EmitterCore::<Vec3>::default(), Vec3::ZERO),
         0.0
     );
 }
@@ -322,12 +340,14 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
 #[cfg(feature = "particles2d")]
 fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSize>) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<ParticleSystem2D>("ParticleSystem2D");
+    world.register_enableable_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_enableable_component::<Camera2D>("Camera2D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
+    world.register_event::<crate::events::ParticleSystemFinishedEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
+    world.insert_resource(CompiledEffectCache::default());
     world.insert_resource(time_with_delta(DT));
     world.insert_resource(PixelsPerUnit(1.0));
     if let Some(screen) = screen {
@@ -362,22 +382,25 @@ fn spawn_camera_2d(world: &mut World, position: Vec2) {
 #[cfg(feature = "particles2d")]
 fn spawn_emitter_2d(world: &mut World, effect_id: AssetId, position: Vec2) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, ParticleSystem2D::from_ref(AssetRef::new(effect_id)));
+    world.add_component(
+        entity,
+        CpuParticleSystem2D::from_ref(AssetRef::new(effect_id)),
+    );
     world.add_component(entity, transform_2d(position));
     entity
 }
 
 #[cfg(feature = "particles2d")]
 fn run_simulate_2d(world: &mut World) {
-    let mut system = particle_simulate_2d.into_system();
+    let mut system = particle_simulate_2d::<CpuParticleSystem2D>.into_system();
     system.initialize(world);
     system.run(world);
 }
 
 #[cfg(feature = "particles2d")]
-fn emitter_2d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, ParticleSystem2D> {
+fn emitter_2d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, CpuParticleSystem2D> {
     world
-        .get_component::<ParticleSystem2D>(entity)
+        .get_component::<CpuParticleSystem2D>(entity)
         .expect("emitter component")
 }
 

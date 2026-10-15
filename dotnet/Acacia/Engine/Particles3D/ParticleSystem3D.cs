@@ -3,192 +3,237 @@ using Acacia.Engine.Particles;
 namespace Acacia.Engine.Particles3D;
 
 /// <summary>
-/// A 3D particle emitter (the <c>acacia-vfx</c> <c>ParticleSystem3D</c> component).
+/// Plays a <see cref="ParticleEffect"/> on a 3D node: the parent of
+/// <see cref="CpuParticleSystem3D"/> and <see cref="GpuParticleSystem3D"/>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Emitter behavior — spawn rate, speed/lifetime ranges, shape, modifiers, and
-/// render/sort mode — lives on the referenced <see cref="ParticleEffect"/>
-/// asset, not on this component. The emitter only carries the per-instance
-/// authored fields (effect reference, backend, seed, particle cap, auto-play)
-/// plus the playback state machine. See the particle spec section 13.
+/// What the system emits and how its particles behave and draw lives on the
+/// effect asset. A particle system carries the per-instance settings (effect,
+/// seed, particle cap, playback speed, draw order), the playback state and the
+/// effect's named <see cref="Parameters"/>. Which component a node has decides
+/// where its particles simulate: only a <see cref="CpuParticleSystem3D"/> gives
+/// access to the live particles.
+/// </para>
+/// <para>
+/// A node plays at most one 3D particle system. A lookup or a component
+/// reference field typed <see cref="ParticleSystem3D"/> accepts either kind;
+/// <see cref="Of"/> returns the one on a node.
+/// </para>
+/// <para>
+/// Particles draw for the cameras that see the node's
+/// <see cref="RenderLayers"/>. Death, collision and finished events arrive as
+/// <see cref="ParticleDeathEvent"/>, <see cref="ParticleCollisionEvent"/> and
+/// <see cref="ParticleSystemFinishedEvent"/>.
 /// </para>
 /// </remarks>
-public sealed partial class ParticleSystem3D : Component3D
+public abstract partial class ParticleSystem3D : Component3D
 {
-    internal ParticleSystem3D(EntityRef entity)
+    internal ParticleSystem3D(EntityRef entity, byte kind, string typeName)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity.Inner);
+        Native = new ParticleSystemNative(entity.Inner, kind, typeName);
     }
 
-    /// <summary>The effect asset that describes this emitter's behavior.</summary>
+    private protected ParticleSystemNative Native { get; }
+
+    /// <summary>The particle system on <paramref name="entity"/>, CPU or GPU.</summary>
+    /// <exception cref="InvalidOperationException">The entity has no 3D particle system.</exception>
+    public static ParticleSystem3D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<ParticleSystem3D>(entity.Inner, out var system)
+            ? system!
+            : throw new InvalidOperationException(
+                "Entity has neither a CpuParticleSystem3D nor a GpuParticleSystem3D component.");
+
+    // -- Authored settings -------------------------------------------------
+
+    /// <summary>The effect the system plays.</summary>
+    /// <remarks>
+    /// <see cref="AssetRef{T}.Empty"/> when the system names no effect; a
+    /// system without an effect spawns nothing. Assign
+    /// <see cref="AssetRef{T}.Empty"/> to clear it.
+    /// </remarks>
     public AssetRef<ParticleEffect> Effect
     {
-        get => AssetRef<ParticleEffect>.From(ReadData().Effect.ToGuid());
-        set
-        {
-            RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
-            FfiParticleEmitter data = ReadData();
-            data.Effect = FfiAssetRef.FromGuid(value.Id.Value);
-            WriteData(data);
-        }
+        get => Native.Effect;
+        set => Native.Effect = value;
     }
 
-    /// <summary>The CPU vs GPU simulation backend for this emitter.</summary>
-    public ParticleBackend Backend
-    {
-        get
-        {
-            var backend = (ParticleBackend)ReadData().Backend;
-            EnumGuards.ThrowIfUndefined(backend, nameof(Backend));
-            return backend;
-        }
-        set
-        {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
-            FfiParticleEmitter data = ReadData();
-            data.Backend = (byte)value;
-            WriteData(data);
-        }
-    }
+    /// <summary>
+    /// Where the particles simulate: <see cref="ParticleBackend.Cpu"/> for a
+    /// <see cref="CpuParticleSystem3D"/>, <see cref="ParticleBackend.Gpu"/> for a
+    /// <see cref="GpuParticleSystem3D"/>.
+    /// </summary>
+    public abstract ParticleBackend Backend { get; }
 
-    /// <summary>Deterministic RNG seed; a given seed replays identically.</summary>
+    /// <summary>The random seed; see <see cref="SeedMode"/>.</summary>
     public ulong Seed
     {
-        get => ReadData().Seed;
-        set
-        {
-            FfiParticleEmitter data = ReadData();
-            data.Seed = value;
-            WriteData(data);
-        }
+        get => Native.Seed;
+        set => Native.Seed = value;
     }
 
-    /// <summary>Per-emitter cap on simultaneously live particles.</summary>
-    /// <remarks>
-    /// The native cap is an unsigned 32-bit value; values above
-    /// <see cref="int.MaxValue"/> are invalid for the managed API.
-    /// </remarks>
+    /// <summary>Whether every play replays <see cref="Seed"/> or draws a new seed.</summary>
+    public ParticleSeedMode SeedMode
+    {
+        get => Native.SeedMode;
+        set => Native.SeedMode = value;
+    }
+
+    /// <summary>
+    /// The most particles the system spawns up to. <c>0</c> (the default) takes
+    /// the cap from the effect. Raising it while playing keeps every live
+    /// particle; lowering it kills none, and nothing spawns until fewer are
+    /// alive than the new cap.
+    /// </summary>
     public int MaxParticles
     {
-        get
-        {
-            uint count = ReadData().MaxParticles;
-            if (count > int.MaxValue)
-                throw new InvalidOperationException("Native ParticleSystem3D returned a MaxParticles value outside the managed range.");
-            return (int)count;
-        }
-        set
-        {
-            if (value < 0)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "MaxParticles cannot be negative.");
-            FfiParticleEmitter data = ReadData();
-            data.MaxParticles = (uint)value;
-            WriteData(data);
-        }
+        get => Native.MaxParticles;
+        set => Native.MaxParticles = value;
     }
 
-    /// <summary>Whether the emitter begins playing when first spawned.</summary>
+    /// <summary>Whether a new system starts playing on its own.</summary>
     public bool AutoPlay
     {
-        get => ReadBoolByte(ReadData().AutoPlay, nameof(AutoPlay));
-        set
-        {
-            FfiParticleEmitter data = ReadData();
-            data.AutoPlay = value ? (byte)1 : (byte)0;
-            WriteData(data);
-        }
+        get => Native.AutoPlay;
+        set => Native.AutoPlay = value;
     }
 
-
-    /// <summary>Whether the emitter is currently playing.</summary>
-    public bool IsPlaying
+    /// <summary>
+    /// How fast the system's time runs relative to the frame's: <c>1</c> is
+    /// real time, <c>0</c> freezes it. Finite and not negative.
+    /// </summary>
+    public float SimulationSpeed
     {
-        get
-        {
-            unsafe
-            {
-                byte playing;
-                ThrowIfFailed(NativeMethods.acacia_particle_emitter_is_playing(Entity.Inner, (nint)(&playing)));
-                return ReadBoolByte(playing, nameof(IsPlaying));
-            }
-        }
+        get => Native.SimulationSpeed;
+        set => Native.SimulationSpeed = value;
     }
 
-    /// <summary>The live particle count (CPU backend).</summary>
+    /// <summary>
+    /// Where the system draws among the others: lower draws first, so a higher
+    /// order shows on top. Camera-distance sorting only applies between systems
+    /// of the same order.
+    /// </summary>
+    public int SortingOrder
+    {
+        get => Native.SortingOrder;
+        set => Native.SortingOrder = value;
+    }
+
+    /// <summary>What happens to the node once the system finishes.</summary>
+    public ParticleFinishedAction FinishedAction
+    {
+        get => Native.FinishedAction;
+        set => Native.FinishedAction = value;
+    }
+
+    /// <summary>The render layers of the system's node; cameras outside them do not draw it.</summary>
+    public RenderLayerMask RenderLayers
+    {
+        get => Node.RenderLayers;
+        set => Node.RenderLayers = value;
+    }
+
+    // -- State ---------------------------------------------------------------
+
+    /// <summary>The playback state.</summary>
+    public ParticleSystemState State => Native.State;
+
+    /// <summary>Whether the system is <see cref="ParticleSystemState.Playing"/>.</summary>
+    public bool IsPlaying => State == ParticleSystemState.Playing;
+
+    /// <summary>Whether the system is <see cref="ParticleSystemState.Paused"/>.</summary>
+    public bool IsPaused => State == ParticleSystemState.Paused;
+
+    /// <summary>Whether the system is <see cref="ParticleSystemState.Stopped"/>.</summary>
+    public bool IsStopped => State == ParticleSystemState.Stopped;
+
+    /// <summary>Whether the effect's own emission still releases particles (queued emits aside).</summary>
+    public bool IsEmitting => Native.IsEmitting;
+
+    /// <summary>Whether the system has anything left: it is not stopped. A paused system is alive.</summary>
+    public bool IsAlive => Native.IsAlive;
+
+    /// <summary>The number of live particles, sub-emitters' excluded.</summary>
     /// <remarks>
-    /// The native count is an unsigned 32-bit value; values above
-    /// <see cref="int.MaxValue"/> are invalid for the managed API.
+    /// On a <see cref="GpuParticleSystem3D"/> this is the device's count as of its
+    /// latest readback, a few frames behind (and <c>0</c> on the web).
     /// </remarks>
-    public int ParticleCount
-    {
-        get
-        {
-            unsafe
-            {
-                uint count;
-                ThrowIfFailed(NativeMethods.acacia_particle_emitter_get_particle_count(Entity.Inner, (nint)(&count)));
-                if (count > int.MaxValue)
-                    throw new InvalidOperationException("Native ParticleSystem3D returned a ParticleCount value outside the managed range.");
-                return (int)count;
-            }
-        }
-    }
+    public int ParticleCount => Native.ParticleCount;
 
-    /// <summary>Transition the emitter to the playing state.</summary>
-    public void Play() =>
-        ThrowIfFailed(NativeMethods.acacia_particle_emitter_play(Entity.Inner));
+    /// <summary>Particles queued by <c>Emit</c> and not yet spawned.</summary>
+    public int PendingEmit => Native.PendingEmit;
 
-    /// <summary>Pause the emitter, retaining its live particles.</summary>
-    public void Pause() =>
-        ThrowIfFailed(NativeMethods.acacia_particle_emitter_pause(Entity.Inner));
+    /// <summary>Seconds simulated since playback started, the start delay included.</summary>
+    public float PlaybackTime => Native.PlaybackTime;
 
-    /// <summary>Stop the emitter and clear all live particles.</summary>
-    public void Stop() =>
-        ThrowIfFailed(NativeMethods.acacia_particle_emitter_stop(Entity.Inner));
+    /// <summary>The effect's named parameters, overridden for this system.</summary>
+    public ParticleParameters Parameters => new(Native);
 
-    /// <summary>Clear particles, reset playback time, and start playing again.</summary>
-    public void Restart() =>
-        ThrowIfFailed(NativeMethods.acacia_particle_emitter_restart(Entity.Inner));
+    // -- Playback ------------------------------------------------------------
 
-    /// <summary>Queue <paramref name="count"/> particles to spawn on the next simulate step.</summary>
-    public void Emit(int count)
-    {
-        if (count < 0)
-            throw new ArgumentOutOfRangeException(nameof(count), count, "Emit count cannot be negative.");
-        if (count == 0)
-            return;
-        ThrowIfFailed(NativeMethods.acacia_particle_emitter_emit(Entity.Inner, (uint)count));
-    }
+    /// <summary>
+    /// Start from the beginning (when stopped), resume (when paused) or start
+    /// emitting again (when finishing; the live particles stay).
+    /// </summary>
+    public void Play() => Native.Play();
 
-    /// <summary>Remove all live particles.</summary>
-    public void Clear() =>
-        ThrowIfFailed(NativeMethods.acacia_particle_emitter_clear(Entity.Inner));
+    /// <summary>Freeze the system, keeping its particles.</summary>
+    public void Pause() => Native.Pause();
 
-    private unsafe FfiParticleEmitter ReadData()
-    {
-        FfiParticleEmitter data;
-        ThrowIfFailed(NativeMethods.acacia_particle_emitter_get(Entity.Inner, (nint)(&data)));
-        return data;
-    }
+    /// <summary>Stop emitting.</summary>
+    /// <param name="behavior">
+    /// Whether the live particles finish their lifetimes (the default) or are
+    /// removed at once.
+    /// </param>
+    public void Stop(ParticleStopBehavior behavior = ParticleStopBehavior.StopEmitting) =>
+        Native.Stop(behavior);
 
-    private unsafe void WriteData(FfiParticleEmitter data)
-    {
-        ThrowIfFailed(NativeMethods.acacia_particle_emitter_set(Entity.Inner, (nint)(&data)));
-    }
+    /// <summary>Remove every particle and play again from the beginning.</summary>
+    /// <param name="keepSeed">
+    /// Replay the previous play's particles; otherwise a
+    /// <see cref="ParticleSeedMode.Random"/> system draws a new seed.
+    /// </param>
+    public void Restart(bool keepSeed = false) => Native.Restart(keepSeed);
 
-    private static void ThrowIfFailed(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native ParticleSystem3D call failed", status));
-    }
+    /// <summary>
+    /// Remove every live particle (sub-emitters' included), queued emit and
+    /// queued <see cref="Simulate"/>, without changing the playback state.
+    /// </summary>
+    public void Clear() => Native.Clear();
 
-    private static bool ReadBoolByte(byte value, string propertyName) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native ParticleSystem3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
-    };
+    /// <summary>
+    /// Advance the system by <paramref name="seconds"/> at once and leave it
+    /// paused: start an effect partway through, or scrub it.
+    /// </summary>
+    /// <param name="seconds">Seconds to advance; finite and not negative.</param>
+    /// <param name="restart">
+    /// Start over from the beginning with the same seed first; otherwise
+    /// continue from where the system is (a stopped system starts playing).
+    /// </param>
+    /// <remarks>
+    /// Runs at the system's next update, in fixed 1/30 s steps. Events are not
+    /// reported for the skipped time and sub-emitters do not advance.
+    /// </remarks>
+    public void Simulate(float seconds, bool restart = true) => Native.Simulate(seconds, restart);
+
+    // -- Emission ------------------------------------------------------------
+
+    /// <summary>
+    /// Queue <paramref name="count"/> particles for the next update, spawned
+    /// like the effect's own emission (up to the particle cap).
+    /// </summary>
+    /// <remarks>
+    /// A stopped system runs without emitting of its own and finishes once the
+    /// particles die.
+    /// </remarks>
+    public void Emit(int count) => Native.Emit(count);
+
+    /// <summary>
+    /// Queue <paramref name="count"/> particles for the next update with
+    /// <paramref name="overrides"/> replacing their spawn position, velocity or
+    /// start values.
+    /// </summary>
+    public void Emit(int count, in ParticleEmitParams3D overrides) => Native.Emit(count, overrides.ToFfi());
 }

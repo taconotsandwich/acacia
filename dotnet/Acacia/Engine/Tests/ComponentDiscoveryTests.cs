@@ -150,32 +150,63 @@ public class ComponentDiscoveryTests
     }
 
     [Fact]
-    public void Discovery_Includes_ParticleSystemRenderer3D()
+    public void Discovery_Includes_The_Particle_Systems_As_Components()
     {
-        var info = FindType(nameof(ParticleSystemRenderer3D));
-        Assert.NotNull(info);
-        Assert.Equal(nameof(Renderer3D), info.BaseClass);
+        foreach (string name in new[] { nameof(CpuParticleSystem3D), nameof(GpuParticleSystem3D) })
+        {
+            var system = FindType(name);
+            Assert.NotNull(system);
+            Assert.Equal(nameof(ParticleSystem3D), system.BaseClass);
+        }
+        foreach (string name in new[] { nameof(CpuParticleSystem2D), nameof(GpuParticleSystem2D) })
+        {
+            var system = FindType(name);
+            Assert.NotNull(system);
+            Assert.Equal(nameof(ParticleSystem2D), system.BaseClass);
+        }
+        Assert.Null(FindType(nameof(ParticleSystem3D)));
+        Assert.Null(FindType(nameof(ParticleSystem2D)));
+        Assert.True(typeof(ParticleSystem3D).IsAbstract);
+        Assert.Equal(typeof(Component3D), typeof(ParticleSystem3D).BaseType);
+        Assert.True(typeof(ParticleSystem2D).IsAbstract);
+        Assert.Equal(typeof(Component2D), typeof(ParticleSystem2D).BaseType);
 
         (Type Type, string Namespace)[] particleTypes =
         {
             (typeof(ParticleBackend), "Acacia.Engine.Particles"),
-            (typeof(ParticleRenderMode), "Acacia.Engine.Particles"),
-            (typeof(ParticleSortMode), "Acacia.Engine.Particles"),
+            (typeof(ParticleSystemState), "Acacia.Engine.Particles"),
+            (typeof(ParticleStopBehavior), "Acacia.Engine.Particles"),
+            (typeof(ParticleSeedMode), "Acacia.Engine.Particles"),
+            (typeof(ParticleFinishedAction), "Acacia.Engine.Particles"),
             (typeof(ParticleEffect), "Acacia.Engine.Particles"),
+            (typeof(ParticleParameter), "Acacia.Engine.Particles"),
+            (typeof(ParticleParameters), "Acacia.Engine.Particles"),
             (typeof(ParticleDeathEvent), "Acacia.Engine.Particles"),
+            (typeof(ParticleDeathEvent2D), "Acacia.Engine.Particles"),
             (typeof(ParticleCollisionEvent), "Acacia.Engine.Particles"),
+            (typeof(ParticleCollisionEvent2D), "Acacia.Engine.Particles"),
+            (typeof(ParticleSystemFinishedEvent), "Acacia.Engine.Particles"),
+            (typeof(ParticleSystemFinishedEvent2D), "Acacia.Engine.Particles"),
             (typeof(ParticleEventDispatcher), "Acacia.Engine.Particles"),
             (typeof(ParticleSystem2D), "Acacia.Engine.Particles2D"),
+            (typeof(CpuParticleSystem2D), "Acacia.Engine.Particles2D"),
+            (typeof(GpuParticleSystem2D), "Acacia.Engine.Particles2D"),
+            (typeof(Particle2D), "Acacia.Engine.Particles2D"),
+            (typeof(ParticleEmitParams2D), "Acacia.Engine.Particles2D"),
             (typeof(ParticleSystem3D), "Acacia.Engine.Particles3D"),
-            (typeof(ParticleSystemRenderer3D), "Acacia.Engine.Particles3D"),
+            (typeof(CpuParticleSystem3D), "Acacia.Engine.Particles3D"),
+            (typeof(GpuParticleSystem3D), "Acacia.Engine.Particles3D"),
+            (typeof(Particle3D), "Acacia.Engine.Particles3D"),
+            (typeof(ParticleEmitParams3D), "Acacia.Engine.Particles3D"),
         };
-        var engineAssembly = typeof(ParticleSystemRenderer3D).Assembly;
+        var engineAssembly = typeof(ParticleSystem3D).Assembly;
 
         foreach ((Type type, string expectedNamespace) in particleTypes)
         {
             Assert.Equal(expectedNamespace, type.Namespace);
             Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
         }
+        Assert.Null(engineAssembly.GetType("Acacia.Engine.Particles3D.ParticleSystemRenderer3D", throwOnError: false));
     }
 
     [Fact]

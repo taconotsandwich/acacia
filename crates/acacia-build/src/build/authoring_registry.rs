@@ -180,13 +180,14 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     );
 
     // The vfx crate exposes a combined `register_emitter_descriptors`, but the
-    // two emitters live in distinct packages, so they register separately here.
+    // two dimensions live in distinct packages, so they register separately
+    // here (each registers its CPU and GPU particle system).
     register_owned(
         &mut registry,
         &mut owners,
         &["acacia-particles3d"],
         |registry| {
-            acacia_vfx::register_particle_emitter_descriptor(registry);
+            acacia_vfx::unstable::register_particle_system_3d_descriptors(registry);
         },
     );
 
@@ -195,7 +196,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-particles2d"],
         |registry| {
-            acacia_vfx::register_particle_emitter_2d_descriptor(registry);
+            acacia_vfx::unstable::register_particle_system_2d_descriptors(registry);
         },
     );
 

@@ -1,7 +1,10 @@
 use super::*;
+#[cfg(feature = "particles3d")]
 use acacia_render3d::Projection;
+#[cfg(feature = "particles3d")]
 use glam::Quat;
 
+#[cfg(feature = "particles3d")]
 fn test_camera() -> Camera3D {
     Camera3D {
         projection: Projection::Perspective {
@@ -21,18 +24,20 @@ fn view_uniform_layout_matches_shader() {
     assert_eq!(std::mem::align_of::<VfxViewUniform>() % 4, 0);
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn build_view_uniform_identity_camera_basis() {
     // Identity transform: right = +X, up = +Y.
     let cam = test_camera();
     let xf = GlobalTransform3D::identity();
-    let u = build_view_uniform(&cam, &xf, 0.0);
+    let u = build_view_uniform(&cam, &xf);
     assert!((u.camera_right[0] - 1.0).abs() < 1e-5);
     assert!(u.camera_right[1].abs() < 1e-5);
     assert!(u.camera_up[1] - 1.0 < 1e-5);
     assert!(u.camera_up[0].abs() < 1e-5);
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
 fn build_view_uniform_rotated_camera_basis() {
     // Rotate the camera 90 deg about +Y: world right (+X) maps to -Z.
@@ -42,7 +47,7 @@ fn build_view_uniform_rotated_camera_basis() {
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
         scale: Vec3::ONE,
     };
-    let u = build_view_uniform(&cam, &xf, 0.0);
+    let u = build_view_uniform(&cam, &xf);
     // right = rot * X = (0, 0, -1).
     assert!(u.camera_right[0].abs() < 1e-5, "right.x");
     assert!((u.camera_right[2] + 1.0).abs() < 1e-5, "right.z");
@@ -50,120 +55,24 @@ fn build_view_uniform_rotated_camera_basis() {
     assert!((u.camera_up[1] - 1.0).abs() < 1e-5, "up.y");
 }
 
+#[cfg(feature = "particles3d")]
 #[test]
-fn build_view_uniform_passes_stretch_param() {
-    let cam = test_camera();
-    let xf = GlobalTransform3D::identity();
-    let u = build_view_uniform(&cam, &xf, 2.5);
-    assert_eq!(u.params[0], 2.5);
-    // Negative clamps to 0.
-    let u2 = build_view_uniform(&cam, &xf, -1.0);
-    assert_eq!(u2.params[0], 0.0);
-}
-
-#[test]
-fn stretch_only_for_stretched_billboard() {
-    assert_eq!(stretch_for_mode(RenderMode::Billboard), 0.0);
-    assert!(stretch_for_mode(RenderMode::StretchedBillboard) > 0.0);
-    // Mesh/Trail build their own geometry, so the quad stretch is unused.
-    assert_eq!(stretch_for_mode(RenderMode::Mesh), 0.0);
-    assert_eq!(stretch_for_mode(RenderMode::Trail), 0.0);
-}
-
-#[test]
-fn sort_back_to_front_orders_farthest_first() {
-    let cam = Vec3::new(0.0, 0.0, 0.0);
-    let mut instances = vec![
-        ParticleInstance3D {
-            position: [0.0, 0.0, -1.0],
-            size: 1.0,
-            color: 0,
-            rotation: 0.0,
-            uv_rect: instance::FULL_UV_RECT,
-        },
-        ParticleInstance3D {
-            position: [0.0, 0.0, -10.0],
-            size: 1.0,
-            color: 0,
-            rotation: 0.0,
-            uv_rect: instance::FULL_UV_RECT,
-        },
-        ParticleInstance3D {
-            position: [0.0, 0.0, -5.0],
-            size: 1.0,
-            color: 0,
-            rotation: 0.0,
-            uv_rect: instance::FULL_UV_RECT,
-        },
-    ];
-    sort_back_to_front(&mut instances, cam);
-    // Farthest (z = -10) first, nearest (z = -1) last.
-    assert_eq!(instances[0].position[2], -10.0);
-    assert_eq!(instances[1].position[2], -5.0);
-    assert_eq!(instances[2].position[2], -1.0);
-}
-
-#[test]
-fn sort_back_to_front_handles_empty_and_single() {
-    let cam = Vec3::ZERO;
-    let mut empty: Vec<ParticleInstance3D> = Vec::new();
-    sort_back_to_front(&mut empty, cam);
-    assert!(empty.is_empty());
-
-    let mut one = vec![ParticleInstance3D {
-        position: [1.0, 2.0, 3.0],
-        size: 1.0,
-        color: 0,
-        rotation: 0.0,
-        uv_rect: instance::FULL_UV_RECT,
-    }];
-    sort_back_to_front(&mut one, cam);
-    assert_eq!(one.len(), 1);
-}
-
-#[test]
-fn sort_back_to_front_is_nan_safe_and_deterministic() {
-    // A particle whose position is NaN yields a NaN squared distance. With
-    // the old `partial_cmp(...).unwrap_or(Equal)` comparator the order is
-    // non-total and can scramble (or panic on some std sorts); with
-    // `total_cmp` it is well-defined. This must not panic, must keep every
-    // element, and the finite elements must retain their back-to-front
-    // (farthest-first) order relative to each other.
-    let cam = Vec3::ZERO;
-    let make = |z: f32| ParticleInstance3D {
-        position: [0.0, 0.0, z],
-        size: 1.0,
-        color: 0,
-        rotation: 0.0,
-        uv_rect: instance::FULL_UV_RECT,
-    };
-    let mut instances = vec![make(-1.0), make(f32::NAN), make(-10.0), make(-5.0)];
-    sort_back_to_front(&mut instances, cam);
-    assert_eq!(instances.len(), 4, "no elements dropped");
-
-    // The finite distances, in the order they ended up, must be descending
-    // (farthest first). NaN sorts to one end under total_cmp; filter it out
-    // and check the remaining finite ones are monotonically non-increasing.
-    let finite_d2: Vec<f32> = instances
-        .iter()
-        .map(|i| dist2(i.position, cam))
-        .filter(|d| d.is_finite())
-        .collect();
-    assert_eq!(finite_d2, vec![100.0, 25.0, 1.0], "finite order preserved");
+fn view_uniform_params_are_reserved_zero() {
+    // Per-emitter draw settings live in each emitter's draw uniform; the view
+    // uniform's params stay zero so no emitter's stretch leaks into another.
+    let u = build_view_uniform(&test_camera(), &GlobalTransform3D::identity());
+    assert_eq!(u.params, [0.0; 4]);
 }
 
 #[test]
 fn sheet_grid_extracts_from_modifier() {
-    use crate::curve::Curve;
     use glam::UVec2;
     let mut effect = ParticleEffect::default();
     effect
         .modifiers
-        .push(crate::effect::ModifierDesc::TextureSheetAnimation {
-            grid: UVec2::new(4, 2),
-            frame_curve: Curve::constant(0.0),
-            cycles: 1,
-        });
+        .push(crate::effect::ModifierDesc::TextureSheetAnimation(
+            crate::effect::TextureSheetModifier::new(UVec2::new(4, 2)),
+        ));
     assert_eq!(sheet_grid(&effect), Some((4, 2)));
 }
 
@@ -194,6 +103,18 @@ fn instances_system_no_op_without_resources() {
     prepare_vfx_instances_system(&mut world);
 }
 
+/// A cache key for `entity`'s own particles, in a dimension this build
+/// renders; the cache bookkeeping is the same for both.
+#[cfg(feature = "particles3d")]
+fn emitter_key(entity: Entity) -> EmitterKey {
+    EmitterKey::three_d(entity)
+}
+
+#[cfg(not(feature = "particles3d"))]
+fn emitter_key(entity: Entity) -> EmitterKey {
+    EmitterKey::two_d(entity)
+}
+
 #[test]
 fn drained_or_stopped_emitter_draw_count_resets_to_zero() {
     // The crux of the ghost-particle fix: an emitter that had N instances
@@ -201,7 +122,7 @@ fn drained_or_stopped_emitter_draw_count_resets_to_zero() {
     // particles) must end up with a draw count of 0 so the billboard loop
     // does not replay its stale buffer. `reconciled_draw_count` is the
     // per-emitter decision the prep system applies to each cached entry.
-    let drained = EmitterKey::three_d(Entity::new(1, 0));
+    let drained = emitter_key(Entity::new(1, 0));
     let mut existing = HashSet::new();
     existing.insert(drained);
     // Not live this frame (no upload) -> count forced to 0 even though the
@@ -222,7 +143,7 @@ fn drained_or_stopped_emitter_draw_count_resets_to_zero() {
 #[test]
 fn live_emitter_keeps_its_uploaded_count() {
     // An emitter that uploaded instances this frame keeps its fresh count.
-    let live_e = EmitterKey::three_d(Entity::new(2, 0));
+    let live_e = emitter_key(Entity::new(2, 0));
     let mut live = HashSet::new();
     live.insert(live_e);
     assert_eq!(reconciled_draw_count(live_e, 32, &live), 32);
@@ -232,7 +153,7 @@ fn live_emitter_keeps_its_uploaded_count() {
 fn despawned_emitter_cache_entry_is_dropped() {
     // An emitter whose entity despawned / lost its component is no longer
     // in `existing`, so its cache entry is dropped (buffer freed, no leak).
-    let gone = EmitterKey::three_d(Entity::new(3, 0));
+    let gone = emitter_key(Entity::new(3, 0));
     let existing: HashSet<EmitterKey> = HashSet::new();
     assert!(
         !keep_cache_entry(gone, &existing),
@@ -240,6 +161,7 @@ fn despawned_emitter_cache_entry_is_dropped() {
     );
 }
 
+#[cfg(all(feature = "particles2d", feature = "particles3d"))]
 #[test]
 fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
     let entity = Entity::new(4, 0);
@@ -255,7 +177,7 @@ fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
 
 #[test]
 fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
-    let key = EmitterKey::three_d(Entity::new(5, 0));
+    let key = emitter_key(Entity::new(5, 0));
     let mut scratch = VfxInstancePrepScratch::default();
 
     scratch.begin_frame();
@@ -268,6 +190,7 @@ fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
             color: 0,
             rotation: 0.0,
             uv_rect: instance::FULL_UV_RECT,
+            velocity: [0.0; 3],
         });
         upload.max_particles = 16;
     }
@@ -303,10 +226,8 @@ fn effect_texture_reads_the_authored_asset_id() {
     // now read the id an effect authored — the same shape `sheet_grid`
     // reads the texture-sheet grid the instance builder needs.
     let texture_id = AssetId::new();
-    let effect = ParticleEffect {
-        texture: Some(texture_id),
-        ..Default::default()
-    };
+    let mut effect = ParticleEffect::default();
+    effect.render.texture = AssetRef::new(texture_id);
     assert_eq!(
         effect_texture(&effect),
         Some(texture_id),
@@ -319,10 +240,8 @@ fn effect_texture_reads_the_authored_asset_id() {
 fn effect_texture_treats_a_nil_id_as_no_texture() {
     // A nil id is not an asset to chase through the server; it means the
     // emitter keeps the default white.
-    let effect = ParticleEffect {
-        texture: Some(AssetId::NIL),
-        ..Default::default()
-    };
+    let mut effect = ParticleEffect::default();
+    effect.render.texture = AssetRef::new(AssetId::NIL);
     assert_eq!(effect_texture(&effect), None);
 }
 
@@ -348,11 +267,11 @@ fn texture_collection_skips_emitters_with_unresolved_effects() {
     // The upload walk must tolerate an emitter whose effect has not loaded
     // yet (or has no asset server at all) and simply ask for nothing.
     let mut world = World::new();
-    world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
+    world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
     let entity = world.spawn();
     world.add_component(
         entity,
-        ParticleSystem3D::from_ref(AssetRef::new(AssetId::new())),
+        CpuParticleSystem3D::from_ref(AssetRef::new(AssetId::new())),
     );
     let mut wanted = vec![AssetId::new()];
     collect_authored_texture_ids(&world, &mut wanted);
@@ -484,3 +403,8 @@ fn billboard_color_format_follows_target() {
         "an offscreen HDR target uses hdr_format"
     );
 }
+
+#[cfg(feature = "particles3d")]
+mod draw_order;
+mod draw_uniforms;
+mod particle_order;

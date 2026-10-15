@@ -30,6 +30,12 @@ fn resolve_component_for_payload<'a>(
     if let Some(descriptor) = registry.get_by_descriptor_id(payload.descriptor_id) {
         return Ok(descriptor);
     }
+    if let Some(error) = registry
+        .group_by_descriptor_id(payload.descriptor_id)
+        .and_then(|group| registry.group_error(group))
+    {
+        return Err(error);
+    }
     Err(NodeError::UnknownComponent(component_identity(
         component_name,
         payload,
@@ -60,7 +66,16 @@ fn deserialize_node_components(
                         deserialize_authored_component(world, entity, descriptor, value)?;
                         continue;
                     }
+                    if let Some(error) = registry.group_error(&descriptor_key) {
+                        return Err(error);
+                    }
                 }
+            }
+            if let Some(error) = registry
+                .group_named(component_name)
+                .and_then(|group| registry.group_error(group))
+            {
+                return Err(error);
             }
 
             return Err(NodeError::UnknownComponent(component_name.clone()));

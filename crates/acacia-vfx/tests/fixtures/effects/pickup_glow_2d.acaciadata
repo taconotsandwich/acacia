@@ -1,0 +1,40 @@
+# A soft ring of motes around a 2D pickup, tinted per instance.
+# targets: cpu-2d gpu-2d
+type = "acacia.vfx.particleeffect"
+schema = 2
+
+[[parameters]]
+name = "tint"
+default = { type = "Color", value = [0.4, 0.9, 1.0, 1.0] }
+
+[lifecycle]
+looping = true
+max_particles = 64
+
+[emission]
+rate_over_time = 16.0
+
+[shape]
+type = "Circle"
+radius = 0.5
+
+[shape_options]
+emit_from = "Edge"
+
+[initial]
+lifetime = 1.2
+speed = 0.2
+size = { mode = "Range", min = 0.04, max = 0.08 }
+color = { mode = "Binding", parameter = "tint", intensity = 1.0 }
+
+[[modifiers]]
+type = "RotationOverLifetime"
+rotation = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 0.0 }, { t = 1.0, value = 3.1415927 }] } }
+
+[[modifiers]]
+type = "SizeOverLifetime"
+size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 0.0 }, { t = 0.3, value = 1.0 }, { t = 1.0, value = 0.0 }] } }
+
+[render]
+blend = "Additive"
+sort = "YoungestFirst"

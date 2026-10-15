@@ -1,6 +1,6 @@
 //! Particle lifecycle events and their opt-in configuration.
 //!
-//! Two events are defined, mirroring the particle spec §14:
+//! Three events are defined:
 //!
 //! - [`ParticleDeathEvent`] — emitted when a particle reaches the end of its
 //!   lifetime (`age >= lifetime`) and is removed. Carries the dying particle's
@@ -8,6 +8,11 @@
 //! - [`ParticleCollisionEvent`] — emitted when a particle's swept segment hits a
 //!   collider. Carries the contact position, surface normal, and the collided
 //!   entity (if known).
+//! - [`ParticleSystemFinishedEvent`] — emitted when an emitter finishes: its
+//!   emission ended and its last particle died.
+//!
+//! Each names the emitter it came from ([`emitter`](ParticleDeathEvent::emitter))
+//! and that emitter's [`ParticleDimension`].
 //!
 //! Both events store their vectors as [`Vec3`]. Emitters are dimension-specific
 //! (3D `Vec3` / 2D `Vec2`); the 2D simulate path promotes its `Vec2` data to
@@ -33,11 +38,11 @@
 //! The generic simulate core cannot name the concrete `Event` type for both
 //! dimensions, so captured events are drained into per-emitter runtime buffers
 //! (see
-//! [`ParticleSystem3D::take_death_events`](crate::emitter::ParticleSystem3D::take_death_events)
+//! [`CpuParticleSystem3D::death_events`](crate::emitter::CpuParticleSystem3D::death_events)
 //! and
-//! [`ParticleSystem3D::take_collision_events`](crate::emitter::ParticleSystem3D::take_collision_events)).
-//! The ECS systems ([`particle_simulate_3d`](crate::simulate::particle_simulate_3d) /
-//! [`particle_simulate_2d`](crate::simulate::particle_simulate_2d)) then forward
+//! [`CpuParticleSystem3D::collision_events`](crate::emitter::CpuParticleSystem3D::collision_events)).
+//! The ECS simulate systems (`particle_simulate_3d` /
+//! `particle_simulate_2d`) then forward
 //! those buffers into event writers, so both the in-place buffers and the engine
 //! event bus see the same events.
 
@@ -46,6 +51,19 @@ use acacia_ecs::Event;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
+/// Which dimension of particle system an event came from.
+///
+/// The discriminants match the engine's FFI dimension codes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[repr(u8)]
+#[non_exhaustive]
+pub enum ParticleDimension {
+    /// A `CpuParticleSystem2D` or `GpuParticleSystem2D`.
+    D2 = 1,
+    /// A `CpuParticleSystem3D` or `GpuParticleSystem3D`.
+    D3 = 2,
+}
+
 /// Emitted when a particle reaches the end of its lifetime and is removed.
 ///
 /// Captured in the kill pass (before the buffer swap-remove) so `position` and
@@ -53,7 +71,13 @@ use serde::{Deserialize, Serialize};
 /// `lifetime` is the particle's *total* lifetime (not its age at death, which is
 /// `>= lifetime`).
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct ParticleDeathEvent {
+    /// The emitter's entity ([`Entity::PLACEHOLDER`] for an emitter stepped
+    /// outside the engine's simulate systems).
+    pub emitter: Entity,
+    /// Which kind of emitter it is.
+    pub dimension: ParticleDimension,
     /// World-space position of the particle at death.
     pub position: Vec3,
     /// World-space velocity of the particle at death.
@@ -64,13 +88,32 @@ pub struct ParticleDeathEvent {
 
 impl Event for ParticleDeathEvent {}
 
+impl ParticleDeathEvent {
+    /// A death at `position`; the step names the emitter afterwards.
+    pub(crate) fn new(position: Vec3, velocity: Vec3, lifetime: f32) -> Self {
+        Self {
+            emitter: Entity::PLACEHOLDER,
+            dimension: ParticleDimension::D3,
+            position,
+            velocity,
+            lifetime,
+        }
+    }
+}
+
 /// Emitted when a particle penetrates a collider.
 ///
 /// CPU-only in Phase 1 (see the spec). The collided [`Entity`] is `None` when
 /// the collision source cannot attribute the hit to a specific entity (e.g. a
 /// heightfield or an unowned static collider).
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct ParticleCollisionEvent {
+    /// The emitter's entity ([`Entity::PLACEHOLDER`] for an emitter stepped
+    /// outside the engine's simulate systems).
+    pub emitter: Entity,
+    /// Which kind of emitter it is.
+    pub dimension: ParticleDimension,
     /// World-space contact point.
     pub position: Vec3,
     /// World-space surface normal at the contact point.
@@ -81,6 +124,42 @@ pub struct ParticleCollisionEvent {
 
 impl Event for ParticleCollisionEvent {}
 
+impl ParticleCollisionEvent {
+    /// A contact at `position`; the step names the emitter afterwards.
+    pub(crate) fn new(position: Vec3, normal: Vec3, collided: Option<Entity>) -> Self {
+        Self {
+            emitter: Entity::PLACEHOLDER,
+            dimension: ParticleDimension::D3,
+            position,
+            normal,
+            collided,
+        }
+    }
+}
+
+/// Emitted when an emitter finishes: it reached
+/// [`Stopped`](crate::emitter::EmitterState::Stopped) on its own because its
+/// emission ended (or it was stopped with
+/// [`StopBehavior::StopEmitting`](crate::emitter::StopBehavior::StopEmitting))
+/// and its last particle died. An immediate stop that clears the particles
+/// does not finish the emitter this way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct ParticleSystemFinishedEvent {
+    /// The emitter's entity.
+    pub emitter: Entity,
+    /// Which kind of emitter it is.
+    pub dimension: ParticleDimension,
+}
+
+impl Event for ParticleSystemFinishedEvent {}
+
+impl ParticleSystemFinishedEvent {
+    pub(crate) fn new(emitter: Entity, dimension: ParticleDimension) -> Self {
+        Self { emitter, dimension }
+    }
+}
+
 /// Per-emitter opt-in for particle events (stored on [`ParticleEffect`]).
 ///
 /// All flags default to `false` so an effect that does not use events pays
@@ -89,11 +168,15 @@ impl Event for ParticleCollisionEvent {}
 ///
 /// [`ParticleEffect`]: crate::effect::ParticleEffect
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct EventConfig {
     /// Emit a [`ParticleDeathEvent`] for every particle that dies of old age.
     #[serde(default)]
     pub death: bool,
-    /// Emit [`ParticleCollisionEvent`]s (requires a [`CollisionProvider`]).
+    /// Emit [`ParticleCollisionEvent`]s for the contacts [`CollisionConfig`]
+    /// finds (world contacts need the `physics-2d` / `physics-3d` feature and
+    /// a physics world).
     ///
     /// The mask the query runs under lives on [`CollisionConfig::layers`], with
     /// the query it filters, because the same query also drives the collision
@@ -126,13 +209,34 @@ fn default_bounce() -> f32 {
 /// Kept apart from [`EventConfig`] because one contact has two independent
 /// consumers: publishing a [`ParticleCollisionEvent`]
 /// ([`EventConfig::collision`]) and bouncing the particle off the surface
-/// ([`response`](Self::response)). Either alone runs the query, both together
+/// ([`response`](CollisionConfig::response)). Either alone runs the query, both together
 /// run it once. The layer mask therefore belongs here, with the query it
 /// filters, rather than beside the event opt-in.
 ///
 /// [`ParticleEffect`]: crate::effect::ParticleEffect
+/// What particles collide with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum CollisionMode {
+    /// Nothing: particles pass through everything.
+    #[default]
+    None,
+    /// The physics world, through swept ray queries (CPU backend). Hits
+    /// report the collider they struck.
+    World,
+    /// The scene depth buffer (GPU backend): cheap, but only what the camera
+    /// sees, and hits carry no collider.
+    Depth,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CollisionConfig {
+    /// What particles collide with. `None` (the default) runs no query, so
+    /// neither the response nor collision events happen.
+    #[serde(default)]
+    pub mode: CollisionMode,
     /// Bounce and dampen particles at each contact.
     ///
     /// `false` (the default) leaves the particle's motion untouched: it passes
@@ -166,6 +270,7 @@ pub struct CollisionConfig {
 impl Default for CollisionConfig {
     fn default() -> Self {
         Self {
+            mode: CollisionMode::None,
             response: false,
             bounce: default_bounce(),
             dampen: 0.0,
@@ -193,8 +298,10 @@ pub trait CollisionProvider {
 /// Used by unit tests and by callers that explicitly want collision-free
 /// simulation.
 #[derive(Debug, Clone, Copy, Default)]
+#[cfg(test)]
 pub struct NoCollisions;
 
+#[cfg(test)]
 impl CollisionProvider for NoCollisions {
     #[inline]
     fn raycast(&self, _prev: Vec3, _curr: Vec3, _layers: u32) -> Option<ParticleCollisionEvent> {

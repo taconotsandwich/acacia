@@ -1,86 +1,119 @@
-//! GPU compute backend for particle simulation (spec §10, "GPU Phase").
+//! GPU particle backend: the device-independent half.
 //!
-//! This module is the Phase-2 analogue of the CPU path: instead of running
-//! modifiers in Rust and uploading an instance buffer each frame, it keeps each
-//! GPU-backed emitter's particles in persistent storage buffers and runs three
-//! compute passes per frame — **spawn -> simulate -> compact** — then draws via
-//! `draw_indexed_indirect` from a GPU-written args buffer (so the CPU never
-//! reads back the alive count).
+//! A GPU emitter runs the same lifecycle as a CPU one. The simulate system
+//! drives it through the shared timeline and records each step's spawns in a
+//! [`GpuFramePlan`] instead of running them ([`frame`]); the executor in
+//! `render_gpu` replays the plan on the device with one set of kernels that
+//! interpret the effect's [`GpuProgram`] ([`program`]). This module holds
+//! everything that needs no device: the encodings, the frame plans, the
+//! storage sizes and the memory budget. All of it is unit-tested.
 //!
-//! ## What is verified
+//! The WGSL kernels live in `shaders/vfx/`:
 //!
-//! The production compact kernels are built on a real device at the four-storage-
-//! buffer downlevel limit by
-//! `acacia-gpu-test-support/tests/integration/main.rs`. That contract
-//! proves the shaped pipeline remains valid, but it does not claim the stronger
-//! alive-count result. Indirect draw and full per-frame orchestration remain
-//! outside the current runtime evidence; the CPU-testable parts are isolated:
+//! | file | entry points | runs |
+//! |---|---|---|
+//! | `particle_spawn.wgsl` | `cs_main`, `cs_commit` | a step's spawn batches |
+//! | `particle_sim.wgsl` | `cs_main` | a step's ops, integration, trail, kill |
+//! | `particle_compact.wgsl` | `cs_reset`, `cs_main`, `cs_clear` | the alive and free lists |
+//! | `particle_events.wgsl` | `cs_release`, `cs_commit` | sub-emitter releases |
+//! | `particle_sort.wgsl` | `cs_keys`, `cs_step`, `cs_write` | the draw-order sort |
+//! | `particle_collision.wgsl` | `cs_main` | depth-buffer collision |
+//! | `draw_gpu.wgsl` | `vs_billboard`, `vs_mesh`, `vs_trail`, `fs_*` | the draws |
 //!
-//! - [`buffers`]: buffer sizing math, the warm/cool [`BufferPool`] reuse, and
-//!   the packed [`ParticleGpu`] stride — unit-tested.
-//! - [`budget`]: the graceful-degradation decision order — unit-tested.
-//! - [`variant`]: [`ParticleVariantKey`] -> `MOD_*` defines and
-//!   [`dispatch_size`] — unit-tested.
-//! - The WGSL kernels — validated by a **naga parse test** (no device).
-//! - The orchestration system + indirect render feature below — **compile-
-//!   verified only** (marked inline); they are no-ops without a `GpuDevice`.
-//!
-//! Submodules are re-exported flatly so callers use `gpu::ParticleGpuBuffers`,
-//! `gpu::dispatch_size`, etc.
+//! Every kernel binds at most four storage buffers, the downlevel
+//! `maxStorageBuffersPerShaderStage`.
 
-pub mod budget;
-pub mod buffers;
-pub mod variant;
+mod admissions;
+pub(crate) mod budget;
+pub(crate) mod buffers;
+pub(crate) mod frame;
+pub(crate) mod program;
 
-use std::collections::HashMap;
-use std::sync::Arc;
-
-use acacia_core::{AssetId, Entity};
-use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, GpuError};
-use bytemuck::{Pod, Zeroable};
-
-pub use budget::{
-    decide_admission, emitter_byte_size, max_particles_for_budget, AdmissionDecision, BudgetState,
+pub(crate) use budget::{decide_admission, AdmissionDecision, BudgetState, StorageCost};
+pub(crate) use buffers::{BufferPool, ParticlePool, PoolLayout};
+pub(crate) use frame::{
+    AliveSample, GpuChildStep, GpuFramePlan, GpuInstance, GpuRunner, GpuStepPlan, GpuTracking,
 };
-pub use buffers::{
-    BufferPool, ParticleGpu, ParticleGpuBuffers, PoolKey, INDIRECT_ARGS_SIZE, PARTICLE_ALIVE,
-    PARTICLE_STRIDE,
+pub(crate) use program::{
+    lut_texels, sort_mode, step_frame, GpuDrawEmitter, GpuProgram, GpuSortStep, GpuStep,
+    ProgramOverflow, ProgramRole, SpawnRecord,
 };
-pub use variant::{dispatch_size, ParticleVariantKey, WORKGROUP_SIZE};
 
 // ---------------------------------------------------------------------------
-// Shader sources (embedded so the pipeline builds without filesystem access)
+// Shader sources (embedded for the build-time shader registry)
 // ---------------------------------------------------------------------------
 
-/// Shared compute definitions (`#import`ed by the three kernels).
-#[cfg(feature = "shader-authoring")]
-pub const PARTICLE_COMMON_SRC: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/vfx/particle_common.wgsl"
-));
-/// Spawn kernel source (`cs_main`).
-#[cfg(feature = "shader-authoring")]
-pub const PARTICLE_SPAWN_SRC: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/particle_spawn.wgsl"));
-/// Simulation uber-shader source (`cs_main`, gated `MOD_*` blocks).
-#[cfg(feature = "shader-authoring")]
-pub const PARTICLE_SIM_SRC: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/particle_sim.wgsl"));
-/// Compaction kernel source (`cs_reset` + `cs_main`).
-#[cfg(feature = "shader-authoring")]
-pub const PARTICLE_COMPACT_SRC: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/vfx/particle_compact.wgsl"
-));
+macro_rules! vfx_shader_source {
+    ($(#[$meta:meta])* $name:ident, $file:literal) => {
+        $(#[$meta])*
+        #[cfg(feature = "shader-authoring")]
+        pub const $name: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/", $file));
+    };
+}
 
-/// Canonical import path the kernels use for the shared file, registered with
-/// the preprocessor's source provider.
+vfx_shader_source!(
+    /// Shared definitions: the particle layout, program encoding, RNG and
+    /// math every kernel imports.
+    PARTICLE_COMMON_SRC,
+    "particle_common.wgsl"
+);
+vfx_shader_source!(
+    /// Value evaluation over a program's encoded values and curve texture.
+    PARTICLE_VALUES_SRC,
+    "particle_values.wgsl"
+);
+vfx_shader_source!(
+    /// Emitter shape sampling.
+    PARTICLE_SHAPE_SRC,
+    "particle_shape.wgsl"
+);
+vfx_shader_source!(
+    /// Spawn kernel (`cs_main`, `cs_commit`).
+    PARTICLE_SPAWN_SRC,
+    "particle_spawn.wgsl"
+);
+vfx_shader_source!(
+    /// Simulation kernel (`cs_main`).
+    PARTICLE_SIM_SRC,
+    "particle_sim.wgsl"
+);
+vfx_shader_source!(
+    /// Compaction kernels (`cs_reset`, `cs_main`, `cs_clear`).
+    PARTICLE_COMPACT_SRC,
+    "particle_compact.wgsl"
+);
+vfx_shader_source!(
+    /// Sub-emitter release kernels (`cs_release`, `cs_commit`).
+    PARTICLE_EVENTS_SRC,
+    "particle_events.wgsl"
+);
+vfx_shader_source!(
+    /// Draw-order sort kernels (`cs_keys`, `cs_step`, `cs_write`).
+    PARTICLE_SORT_SRC,
+    "particle_sort.wgsl"
+);
+vfx_shader_source!(
+    /// Depth-buffer collision kernel (`cs_main`).
+    PARTICLE_COLLISION_SRC,
+    "particle_collision.wgsl"
+);
+vfx_shader_source!(
+    /// GPU particle draws (`vs_billboard`, `vs_mesh`, `vs_trail`, `fs_*`).
+    DRAW_GPU_SRC,
+    "draw_gpu.wgsl"
+);
+
+/// Canonical import paths of the shared sources, as the kernels `#import`
+/// them relative to `vfx/`.
 #[cfg(feature = "shader-authoring")]
 pub const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
+/// See [`PARTICLE_COMMON_PATH`].
+#[cfg(feature = "shader-authoring")]
+pub const PARTICLE_VALUES_PATH: &str = "vfx/particle_values.wgsl";
+/// See [`PARTICLE_COMMON_PATH`].
+#[cfg(feature = "shader-authoring")]
+pub const PARTICLE_SHAPE_PATH: &str = "vfx/particle_shape.wgsl";
 
-include!("params.rs");
-include!("state.rs");
 #[cfg(test)]
 #[path = "../tests/gpu/mod.rs"]
 mod tests;

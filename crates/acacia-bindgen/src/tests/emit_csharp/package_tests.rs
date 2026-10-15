@@ -67,24 +67,18 @@ fn managed_component_kinds_are_package_guarded() {
 
             [[managed_components]]
             id = 77
-            name = "ParticleSystem3D"
-            csharp_type = "ParticleSystem3D"
+            name = "CpuParticleSystem3D"
+            csharp_type = "global::Acacia.Engine.Particles3D.CpuParticleSystem3D"
             rust_probe = "false"
-            csharp_bases = ["Component"]
+            csharp_bases = ["global::Acacia.Engine.Particles3D.ParticleSystem3D"]
 
             [[managed_components]]
             id = 78
-            name = "ParticleSystem2D"
-            csharp_type = "ParticleSystem2D"
+            name = "GpuParticleSystem2D"
+            csharp_type = "global::Acacia.Engine.Particles2D.GpuParticleSystem2D"
             rust_probe = "false"
-            csharp_bases = ["Component"]
+            csharp_bases = ["global::Acacia.Engine.Particles2D.ParticleSystem2D"]
 
-            [[managed_components]]
-            id = 79
-            name = "ParticleSystemRenderer3D"
-            csharp_type = "ParticleSystemRenderer3D"
-            rust_probe = "false"
-            csharp_bases = ["Component", "Renderer3D"]
             [[managed_components]]
             id = 80
             name = "Tilemap2D"
@@ -122,13 +116,19 @@ fn managed_component_kinds_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n        RegisterNativeKind<CharacterController2D>(ManagedComponentKind.CharacterController2D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleSystem3D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<global::Acacia.Engine.Particles3D.CpuParticleSystem3D>(ManagedComponentKind.CpuParticleSystem3D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n        RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleSystem2D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n        RegisterNativeKind<global::Acacia.Engine.Particles2D.GpuParticleSystem2D>(ManagedComponentKind.GpuParticleSystem2D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n    ParticleSystem3D = "
+        ));
+    assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeCategory<global::Acacia.Engine.Particles3D.ParticleSystem3D>(NativeComponentCategory.ParticleSystem3D);\n#endif"
+        ));
+    assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n        RegisterNativeCategory<global::Acacia.Engine.Particles2D.ParticleSystem2D>(NativeComponentCategory.ParticleSystem2D);\n#endif"
         ));
     assert!(content.contains(
         "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP\n        RegisterNativeKind<global::Acacia.Engine.Tilemap2D.Tilemap2D>(ManagedComponentKind.Tilemap2D);\n#endif"
@@ -137,6 +137,39 @@ fn managed_component_kinds_are_package_guarded() {
         "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D\n        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);\n#endif"
     ));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
+}
+
+/// The native probe (`acacia-scripting-ffi` `component_probe.rs`) matches
+/// categories by these numbers, so a new base must not renumber them.
+#[test]
+fn native_component_categories_keep_the_numbers_the_native_probe_matches() {
+    let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
+    let files = emit_csharp_managed_component_kinds(&model);
+    let (_, content) = &files[0];
+    let start = content
+        .find("internal enum NativeComponentCategory")
+        .expect("the category enum");
+    let end = start + content[start..].find('}').expect("the end of the category enum");
+    let members: Vec<&str> = content[start..end]
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.ends_with(','))
+        .collect();
+    assert_eq!(
+        members,
+        [
+            "Component = 0,",
+            "Collider2D = 1,",
+            "Collider3D = 2,",
+            "Joint2D = 3,",
+            "Joint3D = 4,",
+            "Renderer = 5,",
+            "Renderer2D = 6,",
+            "Renderer3D = 7,",
+            "ParticleSystem2D = 8,",
+            "ParticleSystem3D = 9,",
+        ]
+    );
 }
 
 #[test]
@@ -181,14 +214,7 @@ fn native_methods_are_package_guarded() {
             ]
 
             [[functions]]
-            name = "acacia_particle_emitter_2d_get"
-            returns = "StatusCode"
-            params = [
-                { name = "entity", type = "Entity" },
-            ]
-
-            [[functions]]
-            name = "acacia_particle_emitter_get"
+            name = "acacia_particle_system_get"
             returns = "StatusCode"
             params = [
                 { name = "entity", type = "Entity" },
@@ -220,10 +246,7 @@ fn native_methods_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_emitter_2d_get\")]"
-        ));
-    assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_emitter_get\")]"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_system_get\")]"
         ));
 }
 

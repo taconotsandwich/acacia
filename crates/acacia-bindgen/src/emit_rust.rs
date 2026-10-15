@@ -425,12 +425,6 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_cloth") {
         return Some("acacia-cloth");
     }
-    if name.starts_with("acacia_particle_emitter_2d") {
-        return Some("acacia-particles2d");
-    }
-    if name.starts_with("acacia_particle_emitter") {
-        return Some("acacia-particles3d");
-    }
     if name.starts_with("acacia_particle") {
         return Some("internal-particles");
     }

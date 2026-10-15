@@ -1,0 +1,187 @@
+//! Build-time particle validation.
+//!
+//! Every packed particle effect is checked twice. On its own, when the shader
+//! step decodes it: an authoring error ([`acacia_vfx::validate_effect`]) fails
+//! the build, naming the asset. Then against every packed emitter that plays
+//! it, once the worlds are packed: a feature the emitter's backend does not
+//! run (see [`acacia_vfx::CAPABILITIES`]) fails the build, naming the world
+//! and the node. The runtime would skip that feature with a warning; the build
+//! is where the author can still act on it. A node carries at most one
+//! particle system per dimension: a CPU and a GPU one together fail the
+//! build too.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+use acacia_core::{AssetId, AssetRef};
+use acacia_node::{NodeComponentRegistry, NodeFile};
+use acacia_vfx::{ParticleBackend, ParticleDimension, ParticleEffect, ValidationTarget};
+use serde::de::DeserializeOwned;
+
+use super::CliError;
+
+/// The packed particle effects, by asset id.
+#[derive(Debug, Default)]
+pub(super) struct ParticleEffects {
+    effects: HashMap<AssetId, (String, ParticleEffect)>,
+}
+
+impl ParticleEffects {
+    /// Check one decoded effect on its own and keep it for the emitter
+    /// check. `path` names the asset in diagnostics.
+    pub(super) fn insert(
+        &mut self,
+        id: AssetId,
+        path: String,
+        effect: ParticleEffect,
+    ) -> Result<(), CliError> {
+        let errors: Vec<String> = acacia_vfx::validate_effect(&effect)
+            .errors()
+            .map(ToString::to_string)
+            .collect();
+        if !errors.is_empty() {
+            return Err(CliError::Other(format!(
+                "particle effect '{path}' ({id}) is invalid:\n  - {}",
+                errors.join("\n  - ")
+            )));
+        }
+        self.effects.insert(id, (path, effect));
+        Ok(())
+    }
+}
+
+/// One packed emitter: where it is, what it plays, and on what.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct ParticleEmitterUse {
+    world: PathBuf,
+    /// The node's position in its world, which tells apart nodes that share
+    /// a name.
+    node_index: usize,
+    node: String,
+    effect: AssetId,
+    target: ValidationTarget,
+}
+
+/// The effect a particle system component's authored table plays, or `None`
+/// when it does not decode as a `C`.
+fn effect_of<C: DeserializeOwned>(
+    value: &acacia_binary::Value,
+    effect: fn(&C) -> AssetRef<ParticleEffect>,
+) -> Option<AssetId> {
+    acacia_binary::from_value::<C>(value.clone())
+        .ok()
+        .map(|system| effect(&system).id())
+}
+
+/// The particle emitters of one expanded world, read before its components
+/// are canonicalized (their authored values are plain tables then).
+pub(super) fn particle_emitters(
+    world: &Path,
+    file: &NodeFile,
+    registry: &NodeComponentRegistry,
+) -> Vec<ParticleEmitterUse> {
+    let mut uses = Vec::new();
+    for (node_index, node) in file.nodes.iter().enumerate() {
+        for (key, value) in node.components.iter() {
+            let name = registry
+                .get_by_name(key)
+                .or_else(|| {
+                    acacia_api_desc::DescriptorKey::new(key.clone())
+                        .ok()
+                        .and_then(|key| registry.get_by_descriptor_key(&key))
+                })
+                .map(|descriptor| descriptor.name);
+            let decoded = match name {
+                Some("CpuParticleSystem3D") => {
+                    effect_of(value, |system: &acacia_vfx::CpuParticleSystem3D| {
+                        system.effect
+                    })
+                    .map(|id| (id, ParticleBackend::Cpu, ParticleDimension::D3))
+                }
+                Some("GpuParticleSystem3D") => {
+                    effect_of(value, |system: &acacia_vfx::GpuParticleSystem3D| {
+                        system.effect
+                    })
+                    .map(|id| (id, ParticleBackend::Gpu, ParticleDimension::D3))
+                }
+                Some("CpuParticleSystem2D") => {
+                    effect_of(value, |system: &acacia_vfx::CpuParticleSystem2D| {
+                        system.effect
+                    })
+                    .map(|id| (id, ParticleBackend::Cpu, ParticleDimension::D2))
+                }
+                Some("GpuParticleSystem2D") => {
+                    effect_of(value, |system: &acacia_vfx::GpuParticleSystem2D| {
+                        system.effect
+                    })
+                    .map(|id| (id, ParticleBackend::Gpu, ParticleDimension::D2))
+                }
+                _ => None,
+            };
+            // A component that does not decode fails its own packing step.
+            let Some((effect, backend, dimension)) = decoded else {
+                continue;
+            };
+            uses.push(ParticleEmitterUse {
+                world: world.to_path_buf(),
+                node_index,
+                node: node.name.to_string(),
+                effect,
+                target: ValidationTarget::new(backend, dimension),
+            });
+        }
+    }
+    uses
+}
+
+/// Fail the build when a node carries a CPU and a GPU particle system of one
+/// dimension, or a packed emitter plays an effect using a feature its backend
+/// does not run. Effects the project does not pack (an unresolved reference
+/// fails earlier) are skipped.
+pub(super) fn validate_particle_emitters(
+    effects: &ParticleEffects,
+    emitters: &[ParticleEmitterUse],
+) -> Result<(), CliError> {
+    let mut problems = Vec::new();
+    let mut seen = HashSet::new();
+    for emitter in emitters {
+        let dimension = emitter.target.dimension;
+        if !seen.insert((&emitter.world, emitter.node_index, dimension)) {
+            let (cpu, gpu) = match dimension {
+                ParticleDimension::D2 => ("CpuParticleSystem2D", "GpuParticleSystem2D"),
+                _ => ("CpuParticleSystem3D", "GpuParticleSystem3D"),
+            };
+            problems.push(format!(
+                "node '{}' in {} has both a {cpu} and a {gpu}; a node plays one particle system per dimension",
+                emitter.node,
+                emitter.world.display(),
+            ));
+        }
+    }
+    for emitter in emitters {
+        let Some((path, effect)) = effects.effects.get(&emitter.effect) else {
+            continue;
+        };
+        let report = acacia_vfx::validate_effect_for(effect, emitter.target);
+        for diagnostic in report.errors() {
+            problems.push(format!(
+                "node '{}' in {} plays '{path}' on the {:?} {:?} backend: {diagnostic}",
+                emitter.node,
+                emitter.world.display(),
+                emitter.target.dimension,
+                emitter.target.backend,
+            ));
+        }
+    }
+    if problems.is_empty() {
+        return Ok(());
+    }
+    Err(CliError::Other(format!(
+        "particle systems are invalid:\n  - {}",
+        problems.join("\n  - ")
+    )))
+}
+
+#[cfg(test)]
+#[path = "../tests/build/particle_validation_tests.rs"]
+mod tests;

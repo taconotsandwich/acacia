@@ -139,7 +139,8 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(SkinnedMeshRenderer3D))]
                 [RequireComponent(typeof(Decal))]
                 [RequireComponent(typeof(ParticleSystem2D))]
-                [RequireComponent(typeof(ParticleSystemRenderer3D))]
+                [RequireComponent(typeof(CpuParticleSystem3D))]
+                [RequireComponent(typeof(GpuParticleSystem2D))]
                 public sealed partial class RequiresNativeWrappers : AcaciaScript
                 {
                 }
@@ -175,8 +176,9 @@ public partial class SourceGeneratorTests
         Assert.Contains("acacia.render3d.SkinnedMeshRenderer3D", source);
         Assert.Contains("acacia.render3d.Decal", source);
         Assert.Contains("acacia.particles2d.ParticleSystem2D", source);
+        Assert.Contains("acacia.particles3d.CpuParticleSystem3D", source);
+        Assert.Contains("acacia.particles2d.GpuParticleSystem2D", source);
         Assert.DoesNotContain("acacia.render3d.ParticleSystem3D", source);
-        Assert.DoesNotContain("acacia.component.ParticleSystemRenderer3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshAgent3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshSurface3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshObstacle3D", source);
