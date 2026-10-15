@@ -192,6 +192,10 @@ test:
     record 'cleanup refuses missing or changed retained evidence'
     ci _test-runtime
     record 'unknown Podman state retains capacity and cleanup recovers after confirmed absence'
+    ci _test-controller
+    record 'draining and bounded host operations preserve independent progress and reservations'
+    ci _test-orphans
+    record 'owned orphan Pods settle only after termination and API-confirmed removal'
     ci _test-staging
     record 'concurrent stages reserve their verifier capacity and worker slots atomically'
     ci _test-launch

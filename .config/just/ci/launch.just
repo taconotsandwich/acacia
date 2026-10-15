@@ -30,6 +30,7 @@ _launch run:
     ((timestamp >= $(jq .next_retry <<<"$launch"))) || exit 0
     flock 8
     [[ ! -f $CI_RUN/cancelled.json ]] || exit 0
+    [[ ! -f $CI_STATE/draining.json ]] || exit 0
     available=$(ci _available "$1" "$(jq -r .cpus <<<"$CI_SPEC")" "$(jq -r .memory_mib <<<"$CI_SPEC")")
     [[ $available == true ]] || exit 0
     attempt=$(( $(jq '.attempts|length' <<<"$launch") + 1 ))
@@ -77,6 +78,8 @@ _submit-attempt run attempt:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
+    export ACACIA_CI_HOST_TIMEOUT=$(jq -r '.submission_deadline // 60' <<<"$CI_SPEC")
+    export ACACIA_HOST_SUPERVISED=1
     retained_log "$CI_RUN/launch-$2.log" ci _submit-run "$1"
 
 [private]

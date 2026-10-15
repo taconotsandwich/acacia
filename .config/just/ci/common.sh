@@ -8,7 +8,7 @@ ACACIA_CI_STATE=$(realpath -m "${ACACIA_CI_STATE:-${XDG_STATE_HOME:-$HOME/.local
 CI_STATE=$ACACIA_CI_STATE
 
 die() { printf 'acacia-ci: %s\n' "$*" >&2; exit 1; }
-ci() { just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 6>&- 7>&- 8>&- 9>&-; }
+ci() { just --quiet --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 6>&- 7>&- 8>&- 9>&-; }
 now() { date +%s.%N; }
 identity() { printf '%s-%s-%s\n' "${1:-ci}" "$(date -u +%Y%m%d-%H%M%S)" "$(tr -d - </proc/sys/kernel/random/uuid | cut -c1-12)"; }
 digest() {
@@ -47,10 +47,16 @@ config() {
     CI_CLUSTER=$(jq -r .cluster <<<"$CI_CONFIG")
     CI_NAMESPACE=$(jq -r .namespace <<<"$CI_CONFIG")
 }
-kube() {
-    kubectl --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --context "kind-$CI_CLUSTER" --request-timeout=30s "$@"
+host() {
+    if [[ ${ACACIA_HOST_SUPERVISED:-0} == 1 ]]; then command "$@"
+    else ci _host "${ACACIA_CI_HOST_TIMEOUT:-90}" raw - "$@"; fi
 }
-kind() { KIND_EXPERIMENTAL_PROVIDER=podman "$(jq -r .kind <<<"$CI_CONFIG")" "$@"; }
+podman() { host podman "$@"; }
+kube() { host kubectl --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --context "kind-$CI_CLUSTER" --request-timeout=30s "$@"; }
+kind() { KIND_EXPERIMENTAL_PROVIDER=podman ACACIA_CI_HOST_TIMEOUT=${ACACIA_CI_HOST_TIMEOUT:-240} host "$(jq -r .kind <<<"$CI_CONFIG")" "$@"; }
+pods_owned() {
+    jq -e --arg owner "$CI_OWNER" --arg run "$1" 'all(.items[]; .metadata.labels["acacia.ci.owner"] == $owner and .metadata.labels["acacia.ci.run"] == $run)' <<<"$2" >/dev/null || die "Pods belong to another run or CI state"
+}
 run_dir() {
     name_check "$1"
     CI_RUN=$CI_STATE/runs/$1
@@ -60,8 +66,10 @@ run_dir() {
 owned() { [[ $1 == "$CI_OWNER" ]] || die "resource belongs to another CI state"; }
 node_owned() {
     local node
-    if ! node=$(podman container inspect "$CI_CLUSTER-control-plane" 2>/dev/null); then return 1; fi
-    jq -e --arg state "$CI_STATE" '.[0].Mounts | any(.Destination == "/acacia-ci" and .Source == $state)' <<<"$node" >/dev/null || die "cluster is not backed by this state directory"
+    node=$(ci _podman-observe "$CI_CLUSTER-control-plane" "$CI_STATE/node-read.json") || die "cannot inspect cluster node"
+    [[ $(jq -r .state <<<"$node") != unknown ]] || die "cluster node state is unknown"
+    [[ $(jq -r .state <<<"$node") != absent ]] || return 1
+    jq -e --arg state "$CI_STATE" '.container.Mounts | any(.Destination == "/acacia-ci" and .Source == $state)' <<<"$node" >/dev/null || die "cluster is not backed by this state directory"
 }
 inventory() (
     local directory=$1 path temporary hash bytes before after
@@ -93,11 +101,13 @@ inventory() (
 retained_log() {
     local destination=$1
     shift
-    "$@" 2>&1 | {
-        head -c 1048576 >"$destination"
-        if [[ $(dd bs=1 count=1 status=none | wc -c) != 0 ]]; then
-            printf '{"truncated":true,"limit_bytes":1048576}\n' >"$destination.overflow.json"
-        fi
-        cat >/dev/null
-    }
+    case $1 in
+        kube) shift; set -- kubectl --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --context "kind-$CI_CLUSTER" --request-timeout=30s "$@" ;;
+        ci) shift; set -- just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" ;;
+    esac
+    local code=0
+    if [[ ${ACACIA_HOST_SUPERVISED:-0} == 1 ]]; then ci _host-exec log "$destination" "$@" || code=$?
+    else ci _host "${ACACIA_CI_HOST_TIMEOUT:-30}" log "$destination" "$@" || code=$?; fi
+    atomic "$destination.operation.json" jq -n --argjson code "$code" '{exit_code:$code,complete:($code==0)}' || return 1
+    return "$code"
 }

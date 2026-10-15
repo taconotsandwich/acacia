@@ -30,7 +30,7 @@ _verify-submission root backend prefix:
     temporary=$(mktemp -d)
     trap 'rm -rf "$temporary"' EXIT
     export CI_REAL_PODMAN CI_REAL_KUBECTL CI_SUBMISSION_GATE=$temporary/gate
-    CI_REAL_PODMAN=$(command -v podman); CI_REAL_KUBECTL=$(command -v kubectl)
+    CI_REAL_PODMAN=$(type -P podman); CI_REAL_KUBECTL=$(type -P kubectl)
     mkdir "$temporary/bin"
     cat >"$temporary/bin/runtime" <<'SH'
     #!/usr/bin/env bash

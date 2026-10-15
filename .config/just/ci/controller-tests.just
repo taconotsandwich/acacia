@@ -1,0 +1,103 @@
+[private]
+_test-controller:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    temporary=$(mktemp -d)
+    export ACACIA_CI_STATE=$temporary/state CI_CONTROL_FIXTURE=$temporary/runtime ACACIA_CI_HOST_TIMEOUT=2
+    CI_STATE=$ACACIA_CI_STATE
+    cleanup() {
+        touch "$CI_STATE/.coordinator-stop"
+        flock -w 15 "$CI_STATE/.coordinator.lock" true || true
+        for path in "$CI_CONTROL_FIXTURE"/*/pid; do kill -KILL "$(cat "$path")" 2>/dev/null || true; done
+        rm -rf "$temporary"
+    }
+    trap cleanup EXIT
+    mkdir -p "$temporary/bin" "$CI_STATE" "$CI_CONTROL_FIXTURE"
+    atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",cpus:4,memory_mib:4096,max_runs:4}'
+    cat >"$temporary/bin/podman" <<'SH'
+    #!/usr/bin/env bash
+    set -eu
+    name=${*: -1}; directory=$CI_CONTROL_FIXTURE/$name
+    [[ -d $directory ]] || exit 1
+    mode=$(cat "$directory/mode")
+    case "$1 $2" in
+        'container exists')
+            if [[ $mode == lock ]]; then
+                if mkdir "$directory/first" 2>/dev/null; then
+                    touch "$directory/entered"
+                    until [[ -f $directory/release ]]; do sleep 0.02; done
+                fi
+                exit 1
+            fi
+            [[ ! -f $directory/removed ]] ;;
+        'container inspect') jq -n '[{Config:{Labels:{"acacia.ci.owner":"fixture"}},State:{Status:"exited",Running:false,ExitCode:0}}]' ;;
+        *)
+            if [[ $1 == logs && $mode == logs || $1 == rm && $mode == remove ]]; then
+                echo $$ >"$directory/pid"
+                touch "$directory/entered"
+                trap '' TERM
+                while :; do sleep 1; done
+            fi
+            [[ $1 != rm ]] || touch "$directory/removed"
+            ;;
+    esac
+    SH
+    chmod +x "$temporary/bin/podman"
+    export PATH="$temporary/bin:$PATH"
+    check() { "$@" >/dev/null || die "controller assertion failed: $*"; }
+    printf '#!/usr/bin/env bash\nexit 1\n' >"$temporary/bin/kind"
+    chmod +x "$temporary/bin/kind"
+    if ACACIA_KIND= ACACIA_CI_STATE="$temporary/fresh" ci up >"$temporary/up.out" 2>&1; then die 'fixture cluster creation unexpectedly passed'; fi
+    check jq -e --arg kind "$temporary/bin/kind" '.kind==$kind' "$temporary/fresh/config.json"
+    fixture() {
+        mkdir -p "$CI_STATE/runs/$1/input" "$CI_STATE/runs/$1/results/attempt" "$CI_CONTROL_FIXTURE/$1"
+        jq -n --arg id "$1" '{id:$id,backend:"podman",cpus:1,memory_mib:1024}' >"$CI_STATE/runs/$1/input/spec.json"
+        printf '{"outcome":"passed"}\n' >"$CI_STATE/runs/$1/results/attempt/result.json"
+        printf '{}\n' >"$CI_STATE/runs/$1/submitted.json"
+        printf '%s\n' "$2" >"$CI_CONTROL_FIXTURE/$1/mode"
+    }
+    fixture a-stalled logs
+    fixture b-normal normal
+    ci _start
+    until=$((SECONDS+10))
+    until [[ -f $CI_STATE/runs/b-normal/cleaned.json ]]; do ((SECONDS < until)) || die 'unrelated run was blocked by log retrieval'; sleep 0.05; done
+    check test -f "$CI_CONTROL_FIXTURE/a-stalled/entered"
+    until [[ -f $CI_STATE/runs/a-stalled/cleaned.json ]]; do ((SECONDS < until)) || die 'log timeout did not settle'; sleep 0.05; done
+    check jq -e '.complete == false and .exit_code != 0' "$CI_STATE/runs/a-stalled/results/controller/container.log.operation.json"
+    touch "$CI_STATE/.coordinator-stop"
+    flock -w 10 "$CI_STATE/.coordinator.lock" true
+    fixture removing normal
+    ci collect removing >/dev/null
+    printf 'remove\n' >"$CI_CONTROL_FIXTURE/removing/mode"
+    if ci cleanup removing >"$temporary/removal.out" 2>&1; then die 'uncertain removal released its reservation'; fi
+    check test ! -e "$CI_STATE/runs/removing/cleaned.json"
+    check jq -e '.exit_code != 0' "$CI_STATE/runs/removing/removal.json"
+    for name in a-stalled removing; do
+        state=$(ps -o stat= -p "$(cat "$CI_CONTROL_FIXTURE/$name/pid")") || true
+        [[ -z $state || $state == Z* ]] || die 'timed-out host operation survived supervision'
+    done
+    printf 'normal\n' >"$CI_CONTROL_FIXTURE/removing/mode"
+    ci cleanup removing >/dev/null
+    fixture queued lock
+    rm "$CI_STATE/runs/queued/submitted.json" "$CI_STATE/runs/queued/results/attempt/result.json"
+    ci _launch queued &
+    launcher=$!
+    until=$((SECONDS+5))
+    until [[ -f $CI_CONTROL_FIXTURE/queued/entered ]]; do ((SECONDS < until)) || die 'launch never reached observation'; sleep 0.02; done
+    ci cancel queued >/dev/null
+    ci down >"$temporary/down.out" 2>"$temporary/down.err" &
+    shutdown=$!
+    until [[ -f $CI_STATE/draining.json ]]; do ((SECONDS < until)) || die 'shutdown did not publish draining'; sleep 0.02; done
+    check flock -w 1 "$CI_STATE/.admission.lock" true
+    touch "$CI_CONTROL_FIXTURE/queued/release"
+    wait "$launcher"
+    wait "$shutdown"
+    check test -f "$CI_STATE/runs/queued/cleaned.json"
+    check test "$(ci _available new-run 1 1024)" = false
+    ci _start
+    check test -f "$CI_STATE/.coordinator-stop"
+    # A detached writer must not retain the host command's stdout pipe.
+    mkdir "$CI_CONTROL_FIXTURE/detached"
+    start=$SECONDS
+    if value=$(host bash -c 'setsid bash -c '\''trap "" TERM; echo $$ > "$CI_CONTROL_FIXTURE/detached/pid"; sleep 30'\'' & while [[ ! -f $CI_CONTROL_FIXTURE/detached/pid ]]; do sleep 0.02; done'); then die 'detached host writer escaped the deadline'; fi
+    check test "$((SECONDS-start))" -lt 7

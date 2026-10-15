@@ -5,6 +5,7 @@ resume run:
     config; run_dir "$1"
     exec 8>"$CI_STATE/.admission.lock"
     flock 8
+    [[ ! -f $CI_STATE/draining.json ]] || die "infrastructure is draining; use up before admitting work"
     if [[ ! -f $CI_RUN/retained.json && ! -f $CI_RUN/cancelled.json ]]; then
         jq -n --arg id "$1" '{id:$id}' | atomic "$CI_RUN/queued.json"
     fi
@@ -18,6 +19,7 @@ _available name cpus memory:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
+    if [[ -f $CI_STATE/draining.json ]]; then echo false; exit 0; fi
     cpu=0; memory=0; count=0
     reserved_tests=()
     for path in "$CI_STATE"/stages/*/stage.json; do
@@ -96,6 +98,9 @@ _start:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
+    exec 8>"$CI_STATE/.admission.lock"
+    flock 8
+    [[ ! -f $CI_STATE/draining.json ]] || exit 0
     rm -f "$CI_STATE/.coordinator-stop"
     # The coordinator lock selects one owner even when submitters race.
     nohup setsid just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _coordinate </dev/null >>"$CI_STATE/coordinator.log" 2>&1 6>&- 7>&- 8>&- 9>&- &
@@ -114,18 +119,30 @@ _coordinate:
             [[ ! -f $directory/cleaned.json ]] || continue
             [[ -f $directory/queued.json || -f $directory/submitted.json ]] || continue
             name=$(jq -r .id "$path")
-            if ! state=$(ci status "$name"); then pending=true; continue; fi
-            if [[ $(jq -r .terminal <<<"$state") == true ]]; then
-                if ci collect "$name" >/dev/null && ci cleanup "$name" >/dev/null; then :; else pending=true; fi
-            else
-                pending=true
-                if [[ -f $directory/cancelled.json && $(jq -r .outcome <<<"$state") != unknown ]]; then ci cancel "$name" >/dev/null || true
-                elif [[ $(jq -r .outcome <<<"$state") == queued || -f $directory/launch.json && ! -f $directory/submitted.json ]]; then ci _launch "$name" & fi
-            fi
+            pending=true
+            ci _reconcile "$name" &
         done
         jq -n --argjson pid "$$" --argjson checked_at "$(now)" --argjson pending "$pending" '{pid:$pid,checked_at:$checked_at,pending:$pending}' | atomic "$CI_STATE/coordinator.json"
         if $pending; then sleep 1; else sleep 3; fi
     done
+    wait
+
+# The coordinator never waits for a run's external calls or lifecycle locks.
+# One reconciler owns each run; busy runs do not block unrelated admissions.
+[private]
+_reconcile run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    exec 7>"$CI_RUN/.reconcile.lock"
+    flock -n 7 || exit 0
+    [[ ! -f $CI_RUN/cleaned.json ]] || exit 0
+    state=$(ci status "$1") || exit 0
+    if [[ $(jq -r .terminal <<<"$state") == true ]]; then
+        ci collect "$1" >/dev/null
+        ci cleanup "$1" >/dev/null
+    elif [[ -f $CI_RUN/cancelled.json && $(jq -r .outcome <<<"$state") != unknown ]]; then ci cancel "$1" >/dev/null
+    elif [[ $(jq -r .outcome <<<"$state") == queued || -f $CI_RUN/launch.json && ! -f $CI_RUN/submitted.json ]]; then ci _launch "$1"; fi
 
 # Wait until all submitted runs have retained their evidence and been cleaned.
 drain:

@@ -21,7 +21,7 @@ up *args:
         name_check "$(jq -r .cluster <<<"$settings")"
         image_check "$(jq -r .node_image <<<"$settings")"
         jq -e '.memory_mib >= 512 and .registry_port >= 1024 and .registry_port <= 65535' <<<"$settings" >/dev/null || die "invalid memory budget or registry port"
-        binary=${ACACIA_KIND:-$(command -v kind || true)}
+        binary=${ACACIA_KIND:-$(type -P kind || true)}
         [[ -x $binary ]] || die "kind is not installed; set ACACIA_KIND to its executable"
         jq --arg owner "$(tr -d - </proc/sys/kernel/random/uuid)" --arg state "$CI_STATE" --arg kind "$(realpath "$binary")" \
             '. + {owner:$owner, state:$state, kind:$kind, kubeconfig:($state + "/kubeconfig")}' <<<"$settings" | atomic "$CI_STATE/config.json"
@@ -45,6 +45,10 @@ up *args:
     podman exec "$CI_CLUSTER-cache" redis-cli ping >&2
     curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 --max-time 2 "http://localhost:$port/v2/" >/dev/null
     printf '%s\n' "$CI_CONFIG" | atomic "$CI_STATE/config.json"
+    exec 8>"$CI_STATE/.admission.lock"
+    flock 8
+    rm -f "$CI_STATE/draining.json"
+    flock -u 8
     flock -u 9
     ci _start
     printf '%s\n' "$CI_CONFIG"
@@ -56,8 +60,10 @@ _service suffix image mount +args:
     config
     suffix=$1; image=$2; mount=$3; shift 3
     name=$CI_CLUSTER-$suffix
-    if current=$(podman container inspect "$name" 2>/dev/null); then
-        owned "$(jq -r '.[0].Config.Labels["acacia.ci.owner"]' <<<"$current")"
+    observation=$(ci _podman-observe "$name" "$CI_STATE/$suffix-read.json")
+    [[ $(jq -r .state <<<"$observation") != unknown ]] || die "service runtime state is unknown"
+    if [[ $(jq -r .state <<<"$observation") == present ]]; then
+        owned "$(jq -r '.container.Config.Labels["acacia.ci.owner"]' <<<"$observation")"
         podman start "$name" >&2
     else
         extra=()
@@ -103,6 +109,9 @@ down:
     config
     exec 9>"$CI_STATE/.infrastructure.lock" 8>"$CI_STATE/.admission.lock"
     flock 9; flock 8
+    atomic "$CI_STATE/draining.json" jq -n --argjson at "$(now)" '{started_at:$at}'
+    touch "$CI_STATE/.coordinator-stop"
+    flock -u 8
     for spec in "$CI_STATE"/runs/*/input/spec.json; do
         name=$(jq -r .id "$spec")
         ci status "$name" | jq -e '.terminal == true' >/dev/null || die "finish or cancel queued and active runs first"
