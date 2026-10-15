@@ -25,6 +25,7 @@ _worker:
     trap 'interrupted=true; [[ -z $child ]] || kill -TERM -- "-$child" 2>/dev/null || true' TERM INT
     finish() {
         trap - EXIT
+        if (($1 != 0)) && [[ $outcome == passed ]]; then outcome=infrastructure-failed; error='"worker bookkeeping failed"'; fi
         [[ -z $monitor ]] || { kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true; }
         [[ -z $child ]] || { kill -KILL -- "-$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; }
         if $interrupted; then outcome=cancelled; fi
@@ -61,7 +62,7 @@ _worker:
               metrics: $metrics, error: $error, peak_memory_bytes: $peak, sampled_disk_bytes: $disk, artifacts: $artifacts}' | atomic "$directory/result.json"
         if [[ $outcome == passed ]]; then exit 0; else exit 1; fi
     }
-    trap 'finish' EXIT
+    trap 'finish "$?"' EXIT
     jq -n --arg run "$(jq -r .id <<<"$spec")" --arg attempt "$attempt" --argjson started "$started" '{run: $run, attempt: $attempt, started: $started}' | atomic "$directory/started.json"
     [[ $(digest "$inputs/source.tar") == "$(jq -r .source.sha256 <<<"$spec")" ]] || die "source archive digest mismatch"
     tar -tf "$inputs/source.tar" >"$directory/archive-members"
@@ -109,7 +110,7 @@ _worker:
             wait "$child" 2>/dev/null || true
             reason='"cancelled"'
         elif [[ -f $directory/disk-exceeded ]]; then reason='"infrastructure-failed"'
-        elif ((code == 124 || code == 137)); then reason='"timed-out"'; fi
+        elif ((SECONDS >= until && (code == 124 || code == 137))); then reason='"timed-out"'; fi
         kill "$monitor" 2>/dev/null || true
         wait "$monitor" 2>/dev/null || true
         child=; monitor=

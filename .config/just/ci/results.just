@@ -1,0 +1,180 @@
+# Show a recorded run's queue state, attempts and final outcome.
+status run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    ci _observe "$1" | jq 'del(.runtime)'
+
+[private]
+_observe run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    if [[ -f $CI_RUN/retained.json ]]; then cat "$CI_RUN/retained.json"; exit 0; fi
+    attempts='[]'
+    for path in "$CI_RUN"/results/*/result.json; do
+        if value=$(jq . "$path"); then attempts=$(jq -c --argjson value "$value" '. + [$value]' <<<"$attempts"); fi
+    done
+    cancelled=false; submitted=false; present=false; completed=false; passed=false
+    [[ ! -f $CI_RUN/cancelled.json ]] || cancelled=true
+    [[ ! -f $CI_RUN/submitted.json ]] || submitted=true
+    runtime='{}'; reason=null
+    if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
+        object=$(kube get job "$1" -n "$CI_NAMESPACE" -o json --ignore-not-found)
+        if [[ -n $object ]]; then
+            present=true
+            owned "$(jq -r '.metadata.labels["acacia.ci.owner"]' <<<"$object")"
+            condition=$(jq -c '[.status.conditions[]? | select((.type == "Complete" or .type == "Failed") and .status == "True")][0] // {}' <<<"$object")
+            completed=$(jq 'has("type")' <<<"$condition")
+            passed=$(jq '.type == "Complete"' <<<"$condition")
+            reason=$(jq '.reason // null' <<<"$condition")
+        fi
+        pods=$(kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json)
+        # A deleted Job can still have terminating Pods writing their results.
+        if [[ -z $object ]] && jq -e '.items | length > 0' <<<"$pods" >/dev/null; then present=true; fi
+        runtime=$(jq -n --argjson job "${object:-null}" --argjson pods "$pods" '{job:$job,pods:$pods}')
+    else
+        if object=$(podman container inspect "$1" 2>/dev/null); then
+            present=true
+            object=$(jq '.[0]' <<<"$object")
+            owned "$(jq -r '.Config.Labels["acacia.ci.owner"]' <<<"$object")"
+            completed=$(jq '.State.Status == "exited" or .State.Status == "stopped"' <<<"$object")
+            passed=$(jq '.State.ExitCode == 0' <<<"$object")
+            reason=$(jq 'if .State.OOMKilled then "OOMKilled" else .State.Error // null end' <<<"$object")
+            runtime=$(jq '{container:.}' <<<"$object")
+        fi
+    fi
+    outcome=running
+    if ! $present; then
+        reason='"execution object is absent"'
+        if $cancelled; then outcome=cancelled; completed=true
+        elif $submitted; then outcome=infrastructure-failed; completed=true
+        else outcome=queued; fi
+    elif $completed; then
+        if $cancelled; then outcome=cancelled
+        elif [[ $reason == '"DeadlineExceeded"' ]]; then outcome=timed-out
+        elif [[ $reason == '"OOMKilled"' ]]; then outcome=infrastructure-failed
+        elif $passed && jq -e 'length > 0 and all(.[]; .outcome == "passed")' <<<"$attempts" >/dev/null; then outcome=passed
+        else outcome=$(jq -r '[.[] | select(.outcome != "passed") | .outcome][0] // "infrastructure-failed"' <<<"$attempts"); fi
+    fi
+    jq -n --arg id "$1" --arg outcome "$outcome" --argjson terminal "$completed" --argjson reason "$reason" --argjson attempts "$attempts" --argjson runtime "$runtime" \
+        '{id:$id,terminal:$terminal,outcome:$outcome,reason:$reason,attempts:$attempts,runtime:$runtime}'
+
+# Retain terminal runtime evidence and publish its content-hashed receipt.
+collect run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    exec 9>"$CI_RUN/.collect.lock"
+    flock 9
+    if [[ -f $CI_RUN/retained.json ]]; then cat "$CI_RUN/retained.json"; exit 0; fi
+    result=$(ci _observe "$1")
+    if [[ $(jq -r .terminal <<<"$result") != true ]]; then printf '%s\n' "$result"; exit 0; fi
+    evidence=$CI_RUN/results/controller
+    mkdir -p "$evidence"
+    jq '.runtime // {}' <<<"$result" | atomic "$evidence/runtime.json"
+    if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
+        pods=$(kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json)
+        while IFS= read -r name; do
+            for container in seed-home worker; do kube logs "$name" -n "$CI_NAMESPACE" -c "$container" >"$evidence/$name-$container.log" 2>&1 || true; done
+        done < <(jq -r '.items[].metadata.name' <<<"$pods")
+        kube get events -n "$CI_NAMESPACE" -o json | atomic "$evidence/events.json"
+    else
+        podman logs "$1" >"$evidence/container.log" 2>&1 || true
+    fi
+    files=$(inventory "$CI_RUN/results" | jq -s .)
+    jq --argjson spec "$CI_SPEC" --argjson files "$files" --argjson retained_at "$(now)" \
+        'del(.runtime) | . + {source:$spec.source,image:$spec.image,retained_at:$retained_at,files:$files}' <<<"$result" | atomic "$CI_RUN/retained.json"
+    cat "$CI_RUN/retained.json"
+
+# Remove execution objects only after checking their retained evidence.
+cleanup run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    exec 9>"$CI_RUN/.cleanup.lock"
+    flock 9
+    [[ -f $CI_RUN/retained.json ]] || die "collect terminal results before cleanup"
+    files=$(inventory "$CI_RUN/results" | jq -s .)
+    jq -e --argjson files "$files" '.terminal == true and (.files | sort_by(.path)) == ($files | sort_by(.path))' "$CI_RUN/retained.json" >/dev/null || die "retained evidence changed; cleanup refused"
+    if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
+        object=$(kube get job "$1" -n "$CI_NAMESPACE" -o json --ignore-not-found)
+        if [[ -n $object ]]; then
+            owned "$(jq -r '.metadata.labels["acacia.ci.owner"]' <<<"$object")"
+            kube delete job "$1" -n "$CI_NAMESPACE" --wait=true --timeout=60s >&2
+        fi
+    elif object=$(podman container inspect "$1" 2>/dev/null); then
+        owned "$(jq -r '.[0].Config.Labels["acacia.ci.owner"]' <<<"$object")"
+        jq -e '.[0].State.Running == false' <<<"$object" >/dev/null || die "refusing to remove a running worker"
+        podman rm --volumes "$1" >&2
+    fi
+    jq -n --argjson cleaned_at "$(now)" '{cleaned_at:$cleaned_at}' | atomic "$CI_RUN/cleaned.json"
+    jq --arg results "$CI_RUN/results" '{id:.id,outcome:.outcome,cleaned:true,results:$results}' "$CI_RUN/retained.json"
+
+# Cancel queued or running work, preserving cancellation evidence first.
+cancel run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    exec 8>"$CI_STATE/.admission.lock" 9>"$CI_RUN/.launch.lock" 6>"$CI_RUN/.collect.lock"
+    flock 8; flock 9; flock 6
+    state=$(ci _observe "$1")
+    if [[ $(jq -r .terminal <<<"$state") == true ]]; then flock -u 6; ci collect "$1"; exit 0; fi
+    jq -n --argjson requested_at "$(now)" '{requested_at:$requested_at}' | atomic "$CI_RUN/cancelled.json"
+    if [[ $(jq -r .outcome <<<"$state") == queued ]]; then flock -u 6; ci collect "$1"; exit 0; fi
+    mkdir -p "$CI_RUN/results/controller"
+    printf '%s\n' "$state" | atomic "$CI_RUN/results/controller/before-cancel.json"
+    if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
+        kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json | atomic "$CI_RUN/results/controller/cancel-pods.json"
+        while IFS= read -r name; do kube logs "$name" -n "$CI_NAMESPACE" -c worker >"$CI_RUN/results/controller/$name-cancel.log" 2>&1 || true; done < <(jq -r '.items[].metadata.name' "$CI_RUN/results/controller/cancel-pods.json")
+        kube delete job "$1" -n "$CI_NAMESPACE" --ignore-not-found --cascade=foreground --wait=false >&2
+    else
+        podman stop --time 20 "$1" >&2
+    fi
+    flock -u 6
+    ci status "$1"
+
+# Wait for a terminal result. --follow streams logs; --timeout only stops watching.
+wait run *args:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"; name=$1; shift
+    follow=false; timeout=0; started=$SECONDS
+    while (($#)); do
+        case $1 in
+            --follow) follow=true; shift ;;
+            --timeout) [[ ${2:?} =~ ^[0-9]+$ ]] || die "invalid timeout"; timeout=$2; shift 2 ;;
+            *) die "unknown wait option: $1" ;;
+        esac
+    done
+    declare -A offsets=()
+    ci _start
+    while :; do
+        state=$(ci status "$name")
+        if $follow; then
+            for path in "$CI_RUN"/results/*/*.log; do
+                bytes=$(stat -c %s "$path")
+                offset=${offsets[$path]:-0}
+                if ((bytes > offset)); then
+                    printf '[%s]\n' "${path#"$CI_RUN/results/"}" >&2
+                    tail -c "+$((offset+1))" "$path" >&2
+                    offsets[$path]=$bytes
+                fi
+            done
+        fi
+        if [[ $(jq -r .terminal <<<"$state") == true ]]; then
+            result=$(ci collect "$name")
+            printf '%s\n' "$result"
+            [[ $(jq -r .outcome <<<"$result") == passed ]]
+            exit
+        fi
+        ((timeout == 0 || SECONDS-started < timeout)) || die "client wait timed out; run continues until completion or explicit cancellation"
+        sleep 1
+    done
+
+# Read retained workload logs, or use --follow to watch until completion.
+logs run *args:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    if (($# > 1)); then ci wait "$@"; exit; fi
+    config; run_dir "$1"
+    for path in "$CI_RUN"/results/*/*.log; do printf '[%s]\n' "${path#"$CI_RUN/results/"}"; cat "$path"; done

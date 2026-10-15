@@ -9,3 +9,9 @@ help:
     @just --justfile {{ quote(module_file()) }} --list
 
 import "worker.just"
+import "source.just"
+import "infrastructure.just"
+import "executor.just"
+import "results.just"
+import "staging.just"
+import "benchmark.just"

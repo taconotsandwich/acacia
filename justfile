@@ -9,15 +9,14 @@ mod verify ".config/just/verify/mod.just"
 # Capability probes the verifier steps name.
 mod probe ".config/just/probe.just"
 
+# Local CI services, isolated workers, retained results and disposable staging.
+mod ci ".config/just/ci/mod.just"
+
 # Show tasks and their default arguments.
 [private]
 default:
     @just --list
     @printf '\nRecipe details: just --show <task>\n'
-
-# Manage the optional host-side local CI executor and its retained runs.
-ci *args:
-    @uv run --offline --no-project python {{ quote(justfile_directory() / "containers/ci/ci") }} "$@"
 
 # Run fast checks; optionally select tiers (mac and linux add general) or a check.
 check *args:
