@@ -215,7 +215,7 @@ gpu-ui-layer-graph:
 
 # UI view slot upload cache contract
 [group("gpu"), group("mac")]
-[metadata("id=gpu.ui-view-slots", "timeout=300", "probe=gpu-adapter-hardware", "kind=libtest")]
+[metadata("id=gpu.ui-view-slots", "timeout=300", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-ui-view-slots:

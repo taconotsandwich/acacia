@@ -37,7 +37,7 @@ gpu-software-material-texture-lifetime:
 
 # UI view slot upload cache contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.ui-view-slots", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.ui-view-slots", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
