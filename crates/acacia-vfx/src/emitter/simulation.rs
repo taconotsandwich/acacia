@@ -1,11 +1,13 @@
 // ---------------------------------------------------------------------------
-// Emitter simulation entry points (per emitter dimension)
+// Emitter simulation entry points (per particle system)
 // ---------------------------------------------------------------------------
 
-/// Generate the simulate/event half of a concrete emitter component.
+/// Generate the simulate half of a concrete particle system component.
 ///
 /// Split from `define_emitter!` to keep each file under the source line cap;
-/// the macros are invoked back-to-back per dimension in `runtime.rs`.
+/// the macros are invoked back-to-back per system in `runtime.rs`. The step
+/// itself comes from the backend half (`define_emitter_cpu!` or
+/// `define_emitter_gpu!`) as `step_backend`.
 macro_rules! define_emitter_simulation {
     ($name:ident, $vec:ty, $rot:ty) => {
         impl $name {
@@ -22,7 +24,7 @@ macro_rules! define_emitter_simulation {
             /// emitter. Compiles `effect` on every call; the systems share one
             /// compiled form per asset.
             ///
-            /// A GPU emitter only records the step for the GPU executor,
+            /// A GPU system only records the step for the GPU executor,
             /// which runs it in the engine's render systems; standalone, its
             /// particles never simulate.
             pub fn simulate_step(
@@ -52,48 +54,11 @@ macro_rules! define_emitter_simulation {
             ) {
                 let dt = self.scaled_dt(dt);
                 inputs.seed = self.active_seed();
-                if self.backend == ParticleBackend::Gpu {
-                    self.plan_gpu_frame(effect, dt, inputs);
-                    return;
-                }
-                self.core.leave_gpu();
-                simulate_emitter(&mut self.core, effect, inputs, &self.parameters, dt);
-            }
-
-            /// The death events of the most recent step (empty unless the
-            /// effect publishes death events or releases a sub-emitter on
-            /// death). Positions and velocities are in world space.
-            pub fn death_events(&self) -> &[ParticleDeathEvent] {
-                &self.core.death_events
-            }
-
-            /// Take the death events of the most recent step. The emitter
-            /// keeps its buffer's capacity for the next step.
-            // Test helpers; the tests drive one dimension.
-            #[cfg(test)]
-            #[allow(dead_code)]
-            pub(crate) fn take_death_events(&mut self) -> Vec<ParticleDeathEvent> {
-                self.core.death_events.drain(..).collect()
+                self.step_backend(effect, dt, inputs);
             }
 
             pub(crate) fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent> {
                 self.core.death_events.drain(..)
-            }
-
-            /// The collision events of the most recent step (empty unless the
-            /// effect collides with the world and publishes collisions or
-            /// releases a sub-emitter on collision).
-            pub fn collision_events(&self) -> &[ParticleCollisionEvent] {
-                &self.core.collision_events
-            }
-
-            /// Take the collision events of the most recent step. The emitter
-            /// keeps its buffer's capacity for the next step.
-            // Test helpers; the tests drive one dimension.
-            #[cfg(test)]
-            #[allow(dead_code)]
-            pub(crate) fn take_collision_events(&mut self) -> Vec<ParticleCollisionEvent> {
-                self.core.collision_events.drain(..).collect()
             }
 
             pub(crate) fn drain_collision_events(

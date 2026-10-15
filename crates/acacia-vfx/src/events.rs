@@ -38,9 +38,9 @@
 //! The generic simulate core cannot name the concrete `Event` type for both
 //! dimensions, so captured events are drained into per-emitter runtime buffers
 //! (see
-//! [`ParticleSystem3D::take_death_events`](crate::emitter::ParticleSystem3D::take_death_events)
+//! [`CpuParticleSystem3D::death_events`](crate::emitter::CpuParticleSystem3D::death_events)
 //! and
-//! [`ParticleSystem3D::take_collision_events`](crate::emitter::ParticleSystem3D::take_collision_events)).
+//! [`CpuParticleSystem3D::collision_events`](crate::emitter::CpuParticleSystem3D::collision_events)).
 //! The ECS simulate systems (`particle_simulate_3d` /
 //! `particle_simulate_2d`) then forward
 //! those buffers into event writers, so both the in-place buffers and the engine
@@ -51,16 +51,16 @@ use acacia_ecs::Event;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-/// Which emitter component an event came from.
+/// Which dimension of particle system an event came from.
 ///
 /// The discriminants match the engine's FFI dimension codes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[repr(u8)]
 #[non_exhaustive]
 pub enum ParticleDimension {
-    /// A `ParticleSystem2D`.
+    /// A `CpuParticleSystem2D` or `GpuParticleSystem2D`.
     D2 = 1,
-    /// A `ParticleSystem3D`.
+    /// A `CpuParticleSystem3D` or `GpuParticleSystem3D`.
     D3 = 2,
 }
 

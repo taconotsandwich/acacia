@@ -2,7 +2,7 @@
 // Playback controls: stop behavior, seeding, finished actions, emit overrides
 // ---------------------------------------------------------------------------
 
-/// What [`stop_with`](ParticleSystem3D::stop_with) does with the particles
+/// What [`stop_with`](CpuParticleSystem3D::stop_with) does with the particles
 /// that are alive when the emitter stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -47,7 +47,7 @@ pub enum FinishedAction {
     Destroy,
 }
 
-/// Per-call overrides for [`emit_with`](ParticleSystem3D::emit_with).
+/// Per-call overrides for [`emit_with`](CpuParticleSystem3D::emit_with).
 ///
 /// Each field left `None` takes the value the effect would give the particle
 /// (its shape, start speed, lifetime, size, rotation and color). Build one
@@ -81,10 +81,10 @@ pub struct EmitParams<V> {
     pub apply_shape_to_position: bool,
 }
 
-/// [`EmitParams`] for [`ParticleSystem3D`].
+/// [`EmitParams`] for a 3D particle system.
 #[cfg(feature = "particles3d")]
 pub type EmitParams3D = EmitParams<Vec3>;
-/// [`EmitParams`] for [`ParticleSystem2D`].
+/// [`EmitParams`] for a 2D particle system.
 #[cfg(feature = "particles2d")]
 pub type EmitParams2D = EmitParams<Vec2>;
 
@@ -160,7 +160,7 @@ impl<V> EmitParams<V> {
     }
 }
 
-/// A queued [`emit_with`](ParticleSystem3D::emit_with) call.
+/// A queued [`emit_with`](CpuParticleSystem3D::emit_with) call.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct EmitRequest<V> {
     pub count: u32,

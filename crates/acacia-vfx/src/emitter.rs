@@ -1,15 +1,17 @@
-//! Particle emitter ECS components and their playback state machine.
+//! Particle system ECS components and their playback state machine.
 //!
-//! Particles are not individual ECS entities. Each emitter component owns a
-//! contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout). There
-//! are two concrete, dimension-specific components — [`ParticleSystem3D`] (3D,
-//! `Vec3`) and [`ParticleSystem2D`] (2D, `Vec2`) — so the public component API
-//! stays free of runtime generics (NativeAOT-safe, per the engine conventions).
+//! Particles are not individual ECS entities. Each particle system component
+//! owns a contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout).
+//! There are four concrete components, one per dimension and backend —
+//! [`CpuParticleSystem3D`] and [`GpuParticleSystem3D`] (`Vec3`),
+//! [`CpuParticleSystem2D`] and [`GpuParticleSystem2D`] (`Vec2`) — so the
+//! public component API stays free of runtime generics (NativeAOT-safe, per
+//! the engine conventions) and each backend carries only what it supports.
 //!
 //! ## Serialization
 //!
 //! The components derive `serde` so they can appear in node files. The authored
-//! fields (`effect`, `backend`, `seed`, `seed_mode`, `max_particles`,
+//! fields (`effect`, `seed`, `seed_mode`, `max_particles`,
 //! `auto_play`, `simulation_speed`, `sorting_order`, `finished_action` and the
 //! parameter overrides) round-trip to disk; the runtime state (particles,
 //! timeline, events) is skipped and rebuilt at runtime.
@@ -29,7 +31,7 @@
 //! (a typed `AssetId` wrapper), *not* a [`Handle<ParticleEffect>`]: handles are
 //! runtime-only and not `serde`-friendly, matching how `acacia-render` /
 //! `acacia-render2d` store asset references in their serde components. The
-//! ergonomic [`new`](ParticleSystem3D::new) constructor still accepts a
+//! ergonomic [`new`](CpuParticleSystem3D::new) constructor still accepts a
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.
 
@@ -104,9 +106,12 @@ impl EmitterState {
     }
 }
 
-/// Which simulation backend an emitter uses.
+/// Which simulation backend a particle system runs on.
 ///
-/// Set per-emitter so the same [`ParticleEffect`] asset can drive either path.
+/// The component type decides it ([`CpuParticleSystem3D::BACKEND`] and
+/// the like), so the same [`ParticleEffect`] asset can drive either path;
+/// [`ValidationTarget`](crate::ValidationTarget) checks an effect against
+/// one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParticleBackend {
@@ -127,6 +132,7 @@ include!("emitter/controls.rs");
 include!("emitter/components.rs");
 include!("emitter/simulation.rs");
 include!("emitter/sub_emitters.rs");
+include!("emitter/cpu.rs");
 include!("emitter/gpu.rs");
 include!("emitter/runtime.rs");
 #[cfg(test)]

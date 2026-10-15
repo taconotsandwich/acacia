@@ -2,20 +2,23 @@
 // Emitter component definitions
 // ---------------------------------------------------------------------------
 
-/// The default [`simulation_speed`](ParticleSystem3D::simulation_speed).
+/// The default [`simulation_speed`](CpuParticleSystem3D::simulation_speed).
 const fn default_speed() -> f32 {
     1.0
 }
 
-/// Generate a concrete, dimension-specific emitter component.
+/// Generate a concrete particle system component for one dimension and
+/// backend.
 ///
-/// The 3D and 2D emitters are identical apart from the particle vector type, so
-/// a macro keeps them in lockstep while still producing concrete (non-generic)
-/// component types. All runtime state lives in the shared [`EmitterCore`].
+/// The four systems are identical apart from the particle vector type and the
+/// backend, so a macro keeps them in lockstep while still producing concrete
+/// (non-generic) component types. All runtime state lives in the shared
+/// [`EmitterCore`]; the backend-only halves come from `define_emitter_cpu!`
+/// and `define_emitter_gpu!`.
 macro_rules! define_emitter {
     (
         $(#[$meta:meta])*
-        $name:ident, $vec:ty, $doc_dim:literal,
+        $name:ident, $vec:ty, $doc_dim:literal, $backend:ident,
         shadow = $shadow:ident = $shadow_str:literal
     ) => {
         /// Authored (serde-visible) fields of the emitter, used purely as the
@@ -24,8 +27,6 @@ macro_rules! define_emitter {
         #[derive(serde::Deserialize)]
         struct $shadow {
             effect: AssetRef<ParticleEffect>,
-            #[serde(default)]
-            backend: ParticleBackend,
             #[serde(default)]
             seed: u64,
             #[serde(default)]
@@ -54,7 +55,6 @@ macro_rules! define_emitter {
                     parameters: shadow.parameters,
                     ..Self::from_authored(
                         shadow.effect,
-                        shadow.backend,
                         shadow.seed,
                         shadow.max_particles,
                         shadow.auto_play,
@@ -64,7 +64,7 @@ macro_rules! define_emitter {
         }
 
         $(#[$meta])*
-        #[doc = concat!("A ", $doc_dim, " particle emitter component.")]
+        #[doc = concat!("A ", $doc_dim, " particle system component.")]
         #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
         // Deserialize routes through the authored-fields shadow so `auto_play`
         // decides the starting state. Serialize stays derived (it skips the
@@ -73,9 +73,6 @@ macro_rules! define_emitter {
         pub struct $name {
             /// Reference to the effect asset describing this emitter's behavior.
             pub effect: AssetRef<ParticleEffect>,
-            /// CPU vs GPU simulation backend for this emitter.
-            #[serde(default)]
-            pub backend: ParticleBackend,
             /// Deterministic RNG seed. With [`SeedMode::Fixed`] a given seed
             /// replays identically; [`SeedMode::Random`] derives each play's
             /// seed from it.
@@ -121,11 +118,14 @@ macro_rules! define_emitter {
 
         impl Default for $name {
             fn default() -> Self {
-                Self::from_authored(AssetRef::nil(), ParticleBackend::Cpu, 0, 0, true)
+                Self::from_authored(AssetRef::nil(), 0, 0, true)
             }
         }
 
         impl $name {
+            /// The backend this system simulates on.
+            pub const BACKEND: ParticleBackend = ParticleBackend::$backend;
+
             /// Build an emitter from its core authored fields; the rest take
             /// their defaults. With `auto_play` it starts
             /// [`Playing`](EmitterState::Playing), otherwise
@@ -135,7 +135,6 @@ macro_rules! define_emitter {
             /// and the FFI conversion all funnel through here.
             pub fn from_authored(
                 effect: AssetRef<ParticleEffect>,
-                backend: ParticleBackend,
                 seed: u64,
                 max_particles: u32,
                 auto_play: bool,
@@ -144,7 +143,6 @@ macro_rules! define_emitter {
                 core.random_seed = draw_random_seed(seed);
                 Self {
                     effect,
-                    backend,
                     seed,
                     seed_mode: SeedMode::Fixed,
                     max_particles,
@@ -174,16 +172,11 @@ macro_rules! define_emitter {
                 }
             }
 
-            /// The particle cap this emitter runs with: its own
+            /// The particle cap this emitter runs with for an effect whose own
+            /// cap is `effect_max`: its own
             /// [`max_particles`](Self::max_particles) when non-zero, otherwise
             /// the effect's. The CPU buffer, the CPU render upload and the GPU
             /// slot request all size from this one value.
-            pub(crate) fn effective_capacity(&self, effect: &ParticleEffect) -> u32 {
-                self.capacity_for(effect.lifecycle.max_particles)
-            }
-
-            /// [`effective_capacity`](Self::effective_capacity) for an effect
-            /// whose own cap is `effect_max`.
             pub(crate) fn capacity_for(&self, effect_max: u32) -> u32 {
                 if self.max_particles == 0 {
                     effect_max
@@ -215,12 +208,6 @@ macro_rules! define_emitter {
                 } else {
                     0.0
                 }
-            }
-
-            /// How many times this emitter has been cleared. The GPU backend
-            /// compares it with the generation its buffers last matched.
-            pub(crate) fn clear_generation(&self) -> u32 {
-                self.core.clear_generation
             }
 
             /// The shared runtime state.

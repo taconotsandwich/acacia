@@ -47,9 +47,10 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("internal enum NativeComponentCategory : uint\n{\n");
     out.push_str("    Component = 0,\n");
     for (index, category) in category_names.iter().enumerate() {
-        write_package_if(&mut out, native_component_category_package(category));
-        writeln!(out, "    {} = {},", category, index + 1).unwrap();
-        write_package_endif(&mut out, native_component_category_package(category));
+        let ident = category_ident(category);
+        write_package_if(&mut out, native_component_category_package(ident));
+        writeln!(out, "    {} = {},", ident, index + 1).unwrap();
+        write_package_endif(&mut out, native_component_category_package(ident));
     }
     out.push_str("}\n\n");
 
@@ -76,14 +77,15 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     }
     out.push_str("        RegisterNativeCategory<Component>(NativeComponentCategory.Component);\n");
     for category in &category_names {
-        write_package_if(&mut out, native_component_category_package(category));
+        let ident = category_ident(category);
+        write_package_if(&mut out, native_component_category_package(ident));
         writeln!(
             out,
             "        RegisterNativeCategory<{}>(NativeComponentCategory.{});",
-            category, category
+            category, ident
         )
         .unwrap();
-        write_package_endif(&mut out, native_component_category_package(category));
+        write_package_endif(&mut out, native_component_category_package(ident));
     }
     out.push_str("    }\n\n");
 
@@ -137,6 +139,13 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     let mut files = vec![("Engine/ManagedComponentKinds.g.cs".to_string(), out)];
     files.extend(enablement::emit(model));
     files
+}
+
+/// The `NativeComponentCategory` member a C# base type names: its last
+/// segment, so a namespace-qualified base (`global::A.B.ParticleSystem3D`)
+/// names the same member a plain one would.
+fn category_ident(category: &str) -> &str {
+    category.rsplit(['.', ':']).next().unwrap_or(category)
 }
 
 fn write_managed_component_package_if(out: &mut String, package: Option<&str>) {

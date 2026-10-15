@@ -7,23 +7,23 @@ expression: render(&model)
 fn acacia_particle_collision_events_read(out_events: *mut ParticleCollisionEvent, out_capacity: i32) -> i32  [EventBuffer]
 fn acacia_particle_death_events_read(out_events: *mut ParticleDeathEvent, out_capacity: i32) -> i32  [EventBuffer]
 fn acacia_particle_finished_events_read(out_events: *mut ParticleSystemFinishedEvent, out_capacity: i32) -> i32  [EventBuffer]
-fn acacia_particle_system_clear(entity: Entity, dimension: u8) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_emit(entity: Entity, dimension: u8, count: u32) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_emit_with(entity: Entity, dimension: u8, count: u32, params: *const ParticleEmitParams) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_get(entity: Entity, dimension: u8, out: *mut ParticleSystem) -> StatusCode  [SnapshotRead]
-fn acacia_particle_system_get_parameter(entity: Entity, dimension: u8, name: *const u8, len: i32, out: *mut ParticleParameterValue) -> StatusCode  [Query]
-fn acacia_particle_system_get_particles(entity: Entity, dimension: u8, out_particles: *mut Particle, capacity: i32, out_count: *mut i32) -> StatusCode  [SnapshotRead]
-fn acacia_particle_system_get_status(entity: Entity, dimension: u8, out: *mut ParticleSystemStatus) -> StatusCode  [SnapshotRead]
-fn acacia_particle_system_has_parameter(entity: Entity, dimension: u8, name: *const u8, len: i32, out_has: *mut bool) -> StatusCode  [Query]
-fn acacia_particle_system_pause(entity: Entity, dimension: u8) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_play(entity: Entity, dimension: u8) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_reset_parameter(entity: Entity, dimension: u8, name: *const u8, len: i32, out_removed: *mut bool) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_restart(entity: Entity, dimension: u8, keep_seed: bool) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_set(entity: Entity, dimension: u8, data: *const ParticleSystem) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_set_parameter(entity: Entity, dimension: u8, name: *const u8, len: i32, value: *const ParticleParameterValue) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_set_particles(entity: Entity, dimension: u8, particles: *const Particle, count: i32, out_written: *mut i32) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_simulate(entity: Entity, dimension: u8, seconds: f32, restart: bool) -> StatusCode  [CommandWrite]
-fn acacia_particle_system_stop(entity: Entity, dimension: u8, behavior: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_clear(entity: Entity, system_kind: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_emit(entity: Entity, system_kind: u8, count: u32) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_emit_with(entity: Entity, system_kind: u8, count: u32, params: *const ParticleEmitParams) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_get(entity: Entity, system_kind: u8, out: *mut ParticleSystem) -> StatusCode  [SnapshotRead]
+fn acacia_particle_system_get_parameter(entity: Entity, system_kind: u8, name: *const u8, len: i32, out: *mut ParticleParameterValue) -> StatusCode  [Query]
+fn acacia_particle_system_get_particles(entity: Entity, system_kind: u8, out_particles: *mut Particle, capacity: i32, out_count: *mut i32) -> StatusCode  [SnapshotRead]
+fn acacia_particle_system_get_status(entity: Entity, system_kind: u8, out: *mut ParticleSystemStatus) -> StatusCode  [SnapshotRead]
+fn acacia_particle_system_has_parameter(entity: Entity, system_kind: u8, name: *const u8, len: i32, out_has: *mut bool) -> StatusCode  [Query]
+fn acacia_particle_system_pause(entity: Entity, system_kind: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_play(entity: Entity, system_kind: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_reset_parameter(entity: Entity, system_kind: u8, name: *const u8, len: i32, out_removed: *mut bool) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_restart(entity: Entity, system_kind: u8, keep_seed: bool) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_set(entity: Entity, system_kind: u8, data: *const ParticleSystem) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_set_parameter(entity: Entity, system_kind: u8, name: *const u8, len: i32, value: *const ParticleParameterValue) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_set_particles(entity: Entity, system_kind: u8, particles: *const Particle, count: i32, out_written: *mut i32) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_simulate(entity: Entity, system_kind: u8, seconds: f32, restart: bool) -> StatusCode  [CommandWrite]
+fn acacia_particle_system_stop(entity: Entity, system_kind: u8, behavior: u8) -> StatusCode  [CommandWrite]
 
 # Types
 
@@ -91,10 +91,9 @@ struct ParticleSystem (size 40, align 8) {
     @ 24 max_particles: u32
     @ 28 sorting_order: i32
     @ 32 simulation_speed: f32
-    @ 36 backend: u8
-    @ 37 seed_mode: u8
-    @ 38 auto_play: u8
-    @ 39 finished_action: u8
+    @ 36 seed_mode: u8
+    @ 37 auto_play: u8
+    @ 38 finished_action: u8
 }
 
 struct ParticleSystemFinishedEvent (size 16, align 8) {

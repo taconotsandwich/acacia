@@ -2,9 +2,9 @@
 // Per-particle read and write (CPU backend)
 // ---------------------------------------------------------------------------
 
-/// One particle's state, as [`read_particles`](ParticleSystem3D::read_particles)
-/// reports it and [`write_particles`](ParticleSystem3D::write_particles) takes
-/// it. Positions and velocities are in world space.
+/// One particle's state, as [`read_particles`](CpuParticleSystem3D::read_particles)
+/// reports it and [`write_particles`](CpuParticleSystem3D::write_particles)
+/// takes it. Positions and velocities are in world space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct Particle<V> {
@@ -26,10 +26,10 @@ pub struct Particle<V> {
     pub angular_velocity: f32,
 }
 
-/// A [`Particle`] of a [`ParticleSystem3D`].
+/// A [`Particle`] of a 3D particle system.
 #[cfg(feature = "particles3d")]
 pub type Particle3D = Particle<Vec3>;
-/// A [`Particle`] of a [`ParticleSystem2D`].
+/// A [`Particle`] of a 2D particle system.
 #[cfg(feature = "particles2d")]
 pub type Particle2D = Particle<Vec2>;
 
@@ -49,26 +49,6 @@ impl<V> Particle<V> {
         }
     }
 }
-
-/// Why particles could not be read or written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum ParticleAccessError {
-    /// The emitter simulates on the GPU, whose particles stay on the GPU.
-    GpuBackend,
-}
-
-impl std::fmt::Display for ParticleAccessError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::GpuBackend => {
-                f.write_str("the emitter simulates on the GPU; its particles cannot be accessed")
-            }
-        }
-    }
-}
-
-impl std::error::Error for ParticleAccessError {}
 
 impl<V: SimVec> EmitterCore<V> {
     /// Append every live particle, in world space, to `out`.

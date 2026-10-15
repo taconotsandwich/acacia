@@ -41,53 +41,44 @@ impl VfxParticleTextures {
 /// the world (its own effect and its released sub-emitters' child effects),
 /// deduplicated, into `out`.
 ///
-/// Both emitter components are walked regardless of backend: the GPU indirect
-/// path binds the same cached texture bind groups the CPU billboard path does,
-/// so both need their images uploaded. Each dimension is gated on its own
-/// feature, like the instance-upload walk, so a build with neither emitter
-/// dimension compiled in has nothing to collect.
+/// Every particle system type is walked, CPU and GPU: the GPU indirect path
+/// binds the same cached texture bind groups the CPU billboard path does, so
+/// both need their images uploaded. Each dimension is gated on its own
+/// feature, like the instance-upload walk, so a build with neither dimension
+/// compiled in has nothing to collect.
 #[cfg_attr(
     not(any(feature = "particles2d", feature = "particles3d")),
     allow(unused_variables)
 )]
 fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
     out.clear();
-
     #[cfg(feature = "particles3d")]
     {
-        let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
-        for table in world.archetypes().tables(IncludeInactive) {
-            if !table.has_component(emitter_tid) {
-                continue;
-            }
-            for (_, entity) in table.rows(IncludeInactive) {
-                if let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) {
-                    push_texture_id(out, resolve_effect_texture(world, emitter.effect));
-                    // Released sub-emitter particles draw with their child
-                    // effect's texture, so those images are needed too.
-                    for sub in emitter.sub_emitter_states() {
-                        push_texture_id(out, resolve_effect_texture(world, sub.effect()));
-                    }
-                }
-            }
-        }
+        collect_system_texture_ids::<CpuParticleSystem3D>(world, out);
+        collect_system_texture_ids::<GpuParticleSystem3D>(world, out);
     }
-
     #[cfg(feature = "particles2d")]
     {
-        let emitter2d_tid = ComponentTypeId::of::<ParticleSystem2D>();
-        for table in world.archetypes().tables(IncludeInactive) {
-            if !table.has_component(emitter2d_tid) {
-                continue;
-            }
-            for (_, entity) in table.rows(IncludeInactive) {
-                if let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) {
-                    push_texture_id(out, resolve_effect_texture(world, emitter.effect));
-                    // Released sub-emitter particles draw with their child
-                    // effect's texture, so those images are needed too.
-                    for sub in emitter.sub_emitter_states() {
-                        push_texture_id(out, resolve_effect_texture(world, sub.effect()));
-                    }
+        collect_system_texture_ids::<CpuParticleSystem2D>(world, out);
+        collect_system_texture_ids::<GpuParticleSystem2D>(world, out);
+    }
+}
+
+/// [`collect_authored_texture_ids`] for the `C` systems.
+#[cfg(any(feature = "particles2d", feature = "particles3d"))]
+fn collect_system_texture_ids<C: ParticleSystemComponent>(world: &World, out: &mut Vec<AssetId>) {
+    let emitter_tid = ComponentTypeId::of::<C>();
+    for table in world.archetypes().tables(IncludeInactive) {
+        if !table.has_component(emitter_tid) {
+            continue;
+        }
+        for (_, entity) in table.rows(IncludeInactive) {
+            if let Some(emitter) = world.get_component::<C>(entity) {
+                push_texture_id(out, resolve_effect_texture(world, emitter.effect_ref()));
+                // Released sub-emitter particles draw with their child
+                // effect's texture, so those images are needed too.
+                for sub in emitter.sub_emitter_states() {
+                    push_texture_id(out, resolve_effect_texture(world, sub.effect()));
                 }
             }
         }

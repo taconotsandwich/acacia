@@ -183,7 +183,8 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
         let key = match item.sub {
             None => (view.key)(item.id.entity),
             Some(index) => (view.sub_key)(item.id.entity, index),
-        };
+        }
+        .on_gpu();
         let render = &item.effect.render;
         scratch.gpu.push(GpuStaged {
             key,

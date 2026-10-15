@@ -2,8 +2,8 @@
 // The per-frame executor: collecting emitters and preparing their slots
 // ---------------------------------------------------------------------------
 
-/// A GPU emitter: its node and the component (2D or 3D) it plays. A node
-/// carrying both components runs one slot for each.
+/// A GPU emitter: its node and the GPU system (2D or 3D) it plays. A node
+/// carrying both runs one slot for each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct GpuEmitterId {
     pub entity: Entity,
@@ -23,7 +23,7 @@ trait GpuEmitterComponent: GpuPlanExchange + acacia_ecs::EnableableComponent + '
     type Vec: SimVec;
     const DIMENSION: ParticleDimension;
     fn emitter_core(&self) -> &EmitterCore<Self::Vec>;
-    /// Whether the emitter runs on the GPU backend this frame.
+    /// Whether the emitter has anything to run this frame.
     fn on_gpu(&self) -> bool;
     fn effect_ref(&self) -> acacia_core::AssetRef<ParticleEffect>;
     fn capacity(&self, effect_max: u32) -> u32;
@@ -59,7 +59,7 @@ macro_rules! impl_gpu_emitter_component {
             }
 
             fn on_gpu(&self) -> bool {
-                self.backend == ParticleBackend::Gpu && self.state() != EmitterState::Stopped
+                self.state() != EmitterState::Stopped
             }
 
             fn effect_ref(&self) -> acacia_core::AssetRef<ParticleEffect> {
@@ -89,7 +89,7 @@ macro_rules! impl_gpu_emitter_component {
 
 #[cfg(feature = "particles3d")]
 impl_gpu_emitter_component!(
-    ParticleSystem3D,
+    GpuParticleSystem3D,
     Vec3,
     ParticleDimension::D3,
     acacia_ecs::GlobalTransform3D,
@@ -98,7 +98,7 @@ impl_gpu_emitter_component!(
 
 #[cfg(feature = "particles2d")]
 impl_gpu_emitter_component!(
-    ParticleSystem2D,
+    GpuParticleSystem2D,
     glam::Vec2,
     ParticleDimension::D2,
     acacia_ecs::GlobalTransform2D,
@@ -113,13 +113,13 @@ fn emitter_mut(world: &mut World, id: GpuEmitterId) -> Option<&mut dyn GpuPlanEx
     #[cfg(feature = "particles3d")]
     if id.dimension == ParticleDimension::D3 {
         return world
-            .get_component_mut::<ParticleSystem3D>(id.entity)
+            .get_component_mut::<GpuParticleSystem3D>(id.entity)
             .map(|emitter| emitter as &mut dyn GpuPlanExchange);
     }
     #[cfg(feature = "particles2d")]
     if id.dimension == ParticleDimension::D2 {
         return world
-            .get_component_mut::<ParticleSystem2D>(id.entity)
+            .get_component_mut::<GpuParticleSystem2D>(id.entity)
             .map(|emitter| emitter as &mut dyn GpuPlanExchange);
     }
     None
@@ -260,7 +260,7 @@ fn take_gpu_state(world: &mut World, gpu: &GpuDevice, needed: bool) -> Option<Gp
     }
 }
 
-/// Every emitter running on the GPU backend this frame, 2D and 3D, in
+/// Every GPU system with something to run this frame, 2D and 3D, in
 /// [`GpuEmitterId`] order, with the plans the simulate system recorded.
 fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
     let mut cache = world
@@ -270,12 +270,12 @@ fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
     #[cfg(feature = "particles3d")]
     {
         let mask = vfx_camera_mask_3d(world);
-        collect_dimension::<ParticleSystem3D>(world, &mut cache, mask, &mut frames);
+        collect_dimension::<GpuParticleSystem3D>(world, &mut cache, mask, &mut frames);
     }
     #[cfg(feature = "particles2d")]
     {
         let mask = vfx_camera_mask_2d(world);
-        collect_dimension::<ParticleSystem2D>(world, &mut cache, mask, &mut frames);
+        collect_dimension::<GpuParticleSystem2D>(world, &mut cache, mask, &mut frames);
     }
     world.insert_resource(cache);
     frames.sort_by_key(|frame| frame.id);
@@ -287,7 +287,7 @@ fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
     frames
 }
 
-/// The frames of every `C` emitter running on the GPU backend.
+/// The frames of every `C` system with something to run.
 fn collect_dimension<C: GpuEmitterComponent>(
     world: &World,
     cache: &mut CompiledEffectCache,

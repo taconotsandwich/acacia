@@ -650,7 +650,6 @@ pub struct FfiParticleSystem {
     pub max_particles: u32,
     pub sorting_order: i32,
     pub simulation_speed: f32,
-    pub backend: u8,
     pub seed_mode: u8,
     pub auto_play: u8,
     pub finished_action: u8,

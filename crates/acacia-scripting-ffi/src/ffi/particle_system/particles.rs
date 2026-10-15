@@ -1,13 +1,7 @@
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiColor, FfiEntity, FfiParticle, StatusCode};
-use acacia_vfx::{Particle, ParticleAccessError};
+use acacia_vfx::Particle;
 
-use super::access::{null_pointer, with_particle_system, FfiVector};
-
-fn access_error(error: ParticleAccessError) -> StatusCode {
-    set_last_error(&error.to_string());
-    StatusCode::InvalidArgument
-}
+use super::access::{null_pointer, with_cpu_particle_system, FfiVector};
 
 fn encode<V: FfiVector>(particle: &Particle<V>) -> FfiParticle {
     let color = particle.color;
@@ -45,7 +39,7 @@ fn decode<V: FfiVector>(particle: &FfiParticle) -> Particle<V> {
 
 /// Copy up to `capacity` live particles (world space) into `out_particles`;
 /// `out_count` receives the live count, which may exceed `capacity`. A null
-/// buffer with zero capacity only counts. CPU backend only.
+/// buffer with zero capacity only counts. CPU systems only.
 ///
 /// # Safety
 ///
@@ -54,7 +48,7 @@ fn decode<V: FfiVector>(particle: &FfiParticle) -> Particle<V> {
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_get_particles(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     out_particles: *mut FfiParticle,
     capacity: i32,
     out_count: *mut i32,
@@ -62,11 +56,9 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
     if out_count.is_null() || capacity < 0 || (out_particles.is_null() && capacity > 0) {
         return null_pointer();
     }
-    with_particle_system!(read_component_or_report, entity, dimension, |system| {
+    with_cpu_particle_system!(read_component_or_report, entity, system_kind, |system| {
         let mut live = Vec::new();
-        if let Err(error) = system.read_particles(&mut live) {
-            return access_error(error);
-        }
+        system.read_particles(&mut live);
         let copied = live.len().min(capacity as usize);
         for (index, particle) in live.iter().take(copied).enumerate() {
             unsafe { *out_particles.add(index) = encode(particle) };
@@ -79,7 +71,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
 /// Replace the live particles with `count` particles (world space). Living
 /// particles keep their random seeds; written colors, sizes and rotations
 /// become their start values. `out_written`, when not null, receives how
-/// many particles the pool kept (at most its capacity). CPU backend only.
+/// many particles the pool kept (at most its capacity). CPU systems only.
 ///
 /// # Safety
 ///
@@ -88,7 +80,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_set_particles(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     particles: *const FfiParticle,
     count: i32,
     out_written: *mut i32,
@@ -101,16 +93,12 @@ pub unsafe extern "C" fn acacia_particle_system_set_particles(
     } else {
         unsafe { std::slice::from_raw_parts(particles, count as usize) }
     };
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_cpu_particle_system!(write_component_or_report, entity, system_kind, |system| {
         let decoded: Vec<_> = written.iter().map(decode).collect();
-        match system.write_particles(&decoded) {
-            Ok(written) => {
-                if !out_written.is_null() {
-                    unsafe { *out_written = i32::try_from(written).unwrap_or(i32::MAX) };
-                }
-                StatusCode::Ok
-            }
-            Err(error) => access_error(error),
+        let written = system.write_particles(&decoded);
+        if !out_written.is_null() {
+            unsafe { *out_written = i32::try_from(written).unwrap_or(i32::MAX) };
         }
+        StatusCode::Ok
     })
 }

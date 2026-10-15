@@ -2,12 +2,29 @@ use super::*;
 use acacia_api_desc::DescriptorKey;
 use acacia_node::NodeComponentRegistry;
 
-/// The emitter components this build registers: name and descriptor key.
+/// The particle system components this build registers: name and
+/// descriptor key.
 const EMITTERS: &[(&str, &str)] = &[
     #[cfg(feature = "particles3d")]
-    ("ParticleSystem3D", "acacia.particles3d.ParticleSystem3D"),
+    (
+        "CpuParticleSystem3D",
+        "acacia.particles3d.CpuParticleSystem3D",
+    ),
+    #[cfg(feature = "particles3d")]
+    (
+        "GpuParticleSystem3D",
+        "acacia.particles3d.GpuParticleSystem3D",
+    ),
     #[cfg(feature = "particles2d")]
-    ("ParticleSystem2D", "acacia.particles2d.ParticleSystem2D"),
+    (
+        "CpuParticleSystem2D",
+        "acacia.particles2d.CpuParticleSystem2D",
+    ),
+    #[cfg(feature = "particles2d")]
+    (
+        "GpuParticleSystem2D",
+        "acacia.particles2d.GpuParticleSystem2D",
+    ),
 ];
 
 #[test]
@@ -40,7 +57,6 @@ fn descriptor_exposes_every_authored_field() {
             names,
             [
                 "effect",
-                "backend",
                 "seed",
                 "seed_mode",
                 "max_particles",

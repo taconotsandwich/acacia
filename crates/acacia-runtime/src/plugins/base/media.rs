@@ -10,7 +10,7 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
         app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
     // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
-    // by `AssetLoaderPlugin`) and registers the `ParticleSystem3D` component
+    // by `AssetLoaderPlugin`) and registers the particle system component
     // descriptors before the startup world loads. Render wiring lives in a
     // separate `VfxRenderPlugin` that runs after the geometry render plugins.
     #[cfg(feature = "internal-particles")]

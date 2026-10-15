@@ -64,7 +64,7 @@ fn read_gpu_pool<C: GpuEmitterComponent>(
 /// [`read_gpu_pool`] for a 3D emitter.
 #[cfg(all(feature = "particles3d", not(target_arch = "wasm32")))]
 pub(crate) fn read_gpu_particles(world: &World, entity: Entity) -> Option<Vec<crate::Particle3D>> {
-    read_gpu_pool::<ParticleSystem3D>(world, entity)
+    read_gpu_pool::<GpuParticleSystem3D>(world, entity)
 }
 
 /// [`read_gpu_pool`] for a 2D emitter: positions and velocities drop the
@@ -74,5 +74,5 @@ pub(crate) fn read_gpu_particles_2d(
     world: &World,
     entity: Entity,
 ) -> Option<Vec<crate::Particle2D>> {
-    read_gpu_pool::<ParticleSystem2D>(world, entity)
+    read_gpu_pool::<GpuParticleSystem2D>(world, entity)
 }

@@ -227,15 +227,6 @@ impl<V: SimVec> EmitterCore<V> {
         count
     }
 
-    /// Forget what the GPU backend reported, once the emitter runs on the
-    /// CPU.
-    pub(crate) fn leave_gpu(&mut self) {
-        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
-        if self.gpu.sample.is_some() || self.gpu.planned > 0 {
-            self.gpu = GpuTracking::default();
-        }
-    }
-
     /// Whether any particle, the emitter's own or a sub-emitter's, is alive.
     pub(crate) fn has_live_particles(&self) -> bool {
         !self.particles.is_empty()

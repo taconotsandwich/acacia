@@ -7,27 +7,21 @@ use acacia_core::AssetId;
 use crate::test_support::{rate_effect, step_env, Env};
 use crate::value::ParticleValue;
 
-fn emitter() -> ParticleSystem3D {
-    ParticleSystem3D::from_ref(AssetRef::new(AssetId::new()))
+fn emitter() -> CpuParticleSystem3D {
+    CpuParticleSystem3D::from_ref(AssetRef::new(AssetId::new()))
 }
 
-fn stopped_emitter() -> ParticleSystem3D {
-    ParticleSystem3D::from_authored(
-        AssetRef::new(AssetId::new()),
-        ParticleBackend::Cpu,
-        0,
-        0,
-        false,
-    )
+fn stopped_emitter() -> CpuParticleSystem3D {
+    CpuParticleSystem3D::from_authored(AssetRef::new(AssetId::new()), 0, 0, false)
 }
 
-fn step(emitter: &mut ParticleSystem3D, effect: &ParticleEffect, dt: f32) {
+fn step(emitter: &mut CpuParticleSystem3D, effect: &ParticleEffect, dt: f32) {
     step_env(emitter, effect, dt, Env::at(Vec3::ZERO));
 }
 
-fn lifetimes(emitter: &ParticleSystem3D) -> Vec<f32> {
+fn lifetimes(emitter: &CpuParticleSystem3D) -> Vec<f32> {
     let mut particles = Vec::new();
-    emitter.read_particles(&mut particles).expect("CPU emitter");
+    emitter.read_particles(&mut particles);
     particles.iter().map(|particle| particle.lifetime).collect()
 }
 

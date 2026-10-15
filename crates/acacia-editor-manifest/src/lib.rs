@@ -87,7 +87,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // authoring component descriptors into the registry during `build` and is
     // headless-safe (descriptor registration is guarded on the registry; the
     // GPU render paths live in separate *RenderPlugin types we don't add here).
-    // VFX particles (ParticleSystem3D / ParticleSystem2D).
+    // VFX particles (the CPU and GPU particle systems of each dimension).
     #[cfg(any(
         feature = "editor-package-acacia-particles2d",
         feature = "editor-package-acacia-particles3d"
@@ -252,8 +252,8 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "TerrainStreamingSource" => "acacia-terrain3d",
         "Cloth" | "ClothMeshOutput" => "acacia-cloth",
 
-        "ParticleSystem3D" => "acacia-particles3d",
-        "ParticleSystem2D" => "acacia-particles2d",
+        "CpuParticleSystem3D" | "GpuParticleSystem3D" => "acacia-particles3d",
+        "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",
 
         "UICanvas" | "TextRenderer" => "acacia-ui",
         "GraphViewer" => "acacia-graph",

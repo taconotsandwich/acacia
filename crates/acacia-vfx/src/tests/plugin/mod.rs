@@ -10,13 +10,17 @@ fn plugin_registers_emitter_components_and_asset_server() {
     let e = app.world.spawn();
     #[cfg(feature = "particles3d")]
     {
-        app.world.add_component(e, ParticleSystem3D::default());
-        assert!(app.world.get_component::<ParticleSystem3D>(e).is_some());
+        app.world.add_component(e, CpuParticleSystem3D::default());
+        assert!(app.world.get_component::<CpuParticleSystem3D>(e).is_some());
+        app.world.add_component(e, GpuParticleSystem3D::default());
+        assert!(app.world.get_component::<GpuParticleSystem3D>(e).is_some());
     }
     #[cfg(feature = "particles2d")]
     {
-        app.world.add_component(e, ParticleSystem2D::default());
-        assert!(app.world.get_component::<ParticleSystem2D>(e).is_some());
+        app.world.add_component(e, CpuParticleSystem2D::default());
+        assert!(app.world.get_component::<CpuParticleSystem2D>(e).is_some());
+        app.world.add_component(e, GpuParticleSystem2D::default());
+        assert!(app.world.get_component::<GpuParticleSystem2D>(e).is_some());
     }
 }
 
@@ -70,15 +74,33 @@ fn plugin_registers_emitter_node_descriptors() {
         assert_eq!(descriptor.name, name);
     };
     #[cfg(feature = "particles3d")]
-    resolves("acacia.particles3d.ParticleSystem3D", "ParticleSystem3D");
+    {
+        resolves(
+            "acacia.particles3d.CpuParticleSystem3D",
+            "CpuParticleSystem3D",
+        );
+        resolves(
+            "acacia.particles3d.GpuParticleSystem3D",
+            "GpuParticleSystem3D",
+        );
+    }
     #[cfg(feature = "particles2d")]
-    resolves("acacia.particles2d.ParticleSystem2D", "ParticleSystem2D");
+    {
+        resolves(
+            "acacia.particles2d.CpuParticleSystem2D",
+            "CpuParticleSystem2D",
+        );
+        resolves(
+            "acacia.particles2d.GpuParticleSystem2D",
+            "GpuParticleSystem2D",
+        );
+    }
 }
 
 #[cfg(feature = "particles3d")]
 #[test]
 fn plugin_emitter_node_round_trip_preserves_authored_fields() {
-    // A ParticleSystem3D saved to a node file and loaded back must preserve
+    // A GpuParticleSystem3D saved to a node file and loaded back must preserve
     // its authored fields, and `auto_play = false` must rebuild a non-playing
     // (Stopped) runtime state through the `#[serde(from = ...Authored)]`
     // shadow (mirrors acacia-render's node round-trip test).
@@ -89,7 +111,7 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     };
     use uuid::Uuid;
 
-    use crate::emitter::{EmitterState, ParticleBackend};
+    use crate::emitter::EmitterState;
 
     let mut app = App::new();
     app.add_plugin(NodePlugin);
@@ -101,8 +123,7 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     app.world.add_component(entity, NodeDimension::D3);
     app.world
         .add_component(entity, LocalTransform3D::identity());
-    let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(effect));
-    emitter.backend = ParticleBackend::Gpu;
+    let mut emitter = GpuParticleSystem3D::from_ref(AssetRef::new(effect));
     emitter.seed = 1234;
     emitter.max_particles = 777;
     emitter.auto_play = false;
@@ -135,10 +156,9 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
 
     let parsed = loaded_app
         .world
-        .get_component::<ParticleSystem3D>(loaded)
+        .get_component::<GpuParticleSystem3D>(loaded)
         .expect("emitter should load");
     assert_eq!(parsed.effect.id(), effect);
-    assert_eq!(parsed.backend, ParticleBackend::Gpu);
     assert_eq!(parsed.seed, 1234);
     assert_eq!(parsed.max_particles, 777);
     assert!(!parsed.auto_play);

@@ -15,27 +15,25 @@ use acacia_vfx::{
     Gradient, GravityModifier, InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp,
     LifecycleConfig, LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier,
     ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue, Particle,
-    ParticleAccessError, ParticleBackend, ParticleCollisionEvent, ParticleColor,
-    ParticleDeathEvent, ParticleDimension, ParticleEffect, ParticleSystemFinishedEvent,
-    ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, SeedMode, Severity,
-    ShapeOptions, SimulationSpace, SizeModifier, SortMode, StopBehavior, StretchConfig,
-    SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig, ValidationTarget,
-    ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, CAPABILITIES,
-    CURRENT_SCHEMA, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
-    DEFAULT_GPU_BUDGET_BYTES, PARTICLE_SIMULATE_SET,
+    ParticleBackend, ParticleCollisionEvent, ParticleColor, ParticleDeathEvent, ParticleDimension,
+    ParticleEffect, ParticleSystemFinishedEvent, ParticleValue, RandomMode, RenderConfig,
+    RenderMode, RotationModifier, SeedMode, Severity, ShapeOptions, SimulationSpace, SizeModifier,
+    SortMode, StopBehavior, StretchConfig, SubEmitterDesc, SubEmitterEventDesc,
+    TextureSheetModifier, TrailConfig, ValidationTarget, ValueType, VelocityModifier, VfxBudget,
+    VfxPlugin, VfxRenderPlugin, CAPABILITIES, CURRENT_SCHEMA, DEFAULT_CPU_BUDGET_BYTES,
+    DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, PARTICLE_SIMULATE_SET,
 };
 #[cfg(feature = "particles2d")]
-use acacia_vfx::{EmitParams2D, Particle2D, ParticleSystem2D};
+use acacia_vfx::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
 #[cfg(feature = "particles3d")]
-use acacia_vfx::{EmitParams3D, Particle3D, ParticleSystem3D};
+use acacia_vfx::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 
-/// Pin one emitter component's controls. `$vec` is its vector type and
-/// `$rot` its rotation type.
+/// Pin the controls every particle system shares. `$vec` is its vector type,
+/// `$rot` its rotation type and `$backend` the backend it runs on.
 macro_rules! lock_emitter {
-    ($name:ty, $vec:ty, $rot:ty) => {{
+    ($name:ty, $vec:ty, $rot:ty, $backend:path) => {{
         // Construction.
-        let _: fn(AssetRef<ParticleEffect>, ParticleBackend, u64, u32, bool) -> $name =
-            <$name>::from_authored;
+        let _: fn(AssetRef<ParticleEffect>, u64, u32, bool) -> $name = <$name>::from_authored;
         let _: fn(Handle<ParticleEffect>) -> $name = <$name>::new;
         let _: fn(AssetRef<ParticleEffect>) -> $name = <$name>::from_ref;
 
@@ -64,8 +62,7 @@ macro_rules! lock_emitter {
         let _: fn(&$name) -> u32 = <$name>::particle_count;
         let _: fn(&$name) -> u32 = <$name>::sub_emitter_particle_count;
         let _: fn(&$name) -> f32 = <$name>::playback_time;
-        let _: fn(&$name) -> &[ParticleDeathEvent] = <$name>::death_events;
-        let _: fn(&$name) -> &[ParticleCollisionEvent] = <$name>::collision_events;
+        const _: () = assert!(matches!(<$name>::BACKEND, $backend));
 
         // Parameters.
         let _: fn(&mut $name, &str, ParameterValue) = <$name>::set_parameter;
@@ -73,17 +70,10 @@ macro_rules! lock_emitter {
         let _: fn(&$name, &str) -> bool = <$name>::has_parameter;
         let _: fn(&mut $name, &str) -> bool = <$name>::reset_parameter;
 
-        // Particle access.
-        let _: fn(&$name, &mut Vec<Particle<$vec>>) -> Result<(), ParticleAccessError> =
-            <$name>::read_particles;
-        let _: fn(&mut $name, &[Particle<$vec>]) -> Result<u32, ParticleAccessError> =
-            <$name>::write_particles;
-
         // Authored fields.
         let emitter = <$name>::default();
         let _: (
             &AssetRef<ParticleEffect>,
-            &ParticleBackend,
             &u64,
             &SeedMode,
             &u32,
@@ -94,7 +84,6 @@ macro_rules! lock_emitter {
             &ParameterOverrides,
         ) = (
             &emitter.effect,
-            &emitter.backend,
             &emitter.seed,
             &emitter.seed_mode,
             &emitter.max_particles,
@@ -104,6 +93,16 @@ macro_rules! lock_emitter {
             &emitter.finished_action,
             &emitter.parameters,
         );
+    }};
+}
+
+/// Pin what only a CPU particle system has: its events and particle access.
+macro_rules! lock_cpu_emitter {
+    ($name:ty, $vec:ty) => {{
+        let _: fn(&$name) -> &[ParticleDeathEvent] = <$name>::death_events;
+        let _: fn(&$name) -> &[ParticleCollisionEvent] = <$name>::collision_events;
+        let _: fn(&$name, &mut Vec<Particle<$vec>>) = <$name>::read_particles;
+        let _: fn(&mut $name, &[Particle<$vec>]) -> u32 = <$name>::write_particles;
     }};
 }
 
@@ -141,7 +140,19 @@ macro_rules! lock_records {
 #[test]
 #[cfg(feature = "particles3d")]
 fn the_3d_emitter_api_is_locked() {
-    lock_emitter!(ParticleSystem3D, glam::Vec3, glam::Quat);
+    lock_emitter!(
+        CpuParticleSystem3D,
+        glam::Vec3,
+        glam::Quat,
+        ParticleBackend::Cpu
+    );
+    lock_cpu_emitter!(CpuParticleSystem3D, glam::Vec3);
+    lock_emitter!(
+        GpuParticleSystem3D,
+        glam::Vec3,
+        glam::Quat,
+        ParticleBackend::Gpu
+    );
     lock_records!(glam::Vec3);
     let _: EmitParams3D = EmitParams::<glam::Vec3>::new();
     let _: Particle3D = Particle::<glam::Vec3>::new(glam::Vec3::ZERO, glam::Vec3::ZERO, 1.0);
@@ -150,7 +161,9 @@ fn the_3d_emitter_api_is_locked() {
 #[test]
 #[cfg(feature = "particles2d")]
 fn the_2d_emitter_api_is_locked() {
-    lock_emitter!(ParticleSystem2D, glam::Vec2, f32);
+    lock_emitter!(CpuParticleSystem2D, glam::Vec2, f32, ParticleBackend::Cpu);
+    lock_cpu_emitter!(CpuParticleSystem2D, glam::Vec2);
+    lock_emitter!(GpuParticleSystem2D, glam::Vec2, f32, ParticleBackend::Gpu);
     lock_records!(glam::Vec2);
     let _: EmitParams2D = EmitParams::<glam::Vec2>::new();
     let _: Particle2D = Particle::<glam::Vec2>::new(glam::Vec2::ZERO, glam::Vec2::ZERO, 1.0);

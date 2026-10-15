@@ -220,10 +220,6 @@ impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
 
     fn prepare(&mut self, core: &mut EmitterCore<V>, effect: &CompiledEffect, capacity: u32) {
         self.plan.capacity = capacity;
-        // Particles left from running on the CPU backend never draw again.
-        if !core.particles.is_empty() {
-            core.particles.clear();
-        }
         if core.local != effect.lifecycle.local {
             // Stored positions are in the other space now; start over.
             core.local = effect.lifecycle.local;

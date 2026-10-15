@@ -8,17 +8,17 @@ use crate::parameters::{ParameterDecl, ParameterKind};
 use crate::test_support::{rate_effect, step_env, Env};
 use crate::value::ParticleValue;
 
-fn emitter() -> ParticleSystem3D {
-    ParticleSystem3D::from_ref(AssetRef::new(AssetId::new()))
+fn emitter() -> CpuParticleSystem3D {
+    CpuParticleSystem3D::from_ref(AssetRef::new(AssetId::new()))
 }
 
-fn step_at(emitter: &mut ParticleSystem3D, effect: &ParticleEffect, dt: f32, at: Vec3) {
+fn step_at(emitter: &mut CpuParticleSystem3D, effect: &ParticleEffect, dt: f32, at: Vec3) {
     step_env(emitter, effect, dt, Env::at(at));
 }
 
-fn read(emitter: &ParticleSystem3D) -> Vec<Particle3D> {
+fn read(emitter: &CpuParticleSystem3D) -> Vec<Particle3D> {
     let mut particles = Vec::new();
-    emitter.read_particles(&mut particles).expect("CPU emitter");
+    emitter.read_particles(&mut particles);
     particles
 }
 
@@ -138,7 +138,7 @@ fn parameter_overrides_round_trip_through_serde() {
     emitter.set_parameter("on", ParameterValue::Bool(true));
     emitter.set_parameter("count", ParameterValue::Int(-3));
     let value = acacia_binary::to_value(&emitter).expect("serializes");
-    let back: ParticleSystem3D = acacia_binary::from_value(value).expect("deserializes");
+    let back: CpuParticleSystem3D = acacia_binary::from_value(value).expect("deserializes");
     assert_eq!(back.parameters, emitter.parameters);
     let kinds: Vec<ParameterKind> = back
         .parameters
@@ -175,7 +175,7 @@ fn written_particles_read_back_in_world_space() {
     particle.age = 0.5;
     particle.size = 4.0;
     particle.color = Vec4::new(0.0, 1.0, 0.0, 1.0);
-    assert_eq!(emitter.write_particles(&[particle, particle]), Ok(2));
+    assert_eq!(emitter.write_particles(&[particle, particle]), 2);
     assert_eq!(emitter.particle_count(), 2);
     assert_eq!(read(&emitter), vec![particle, particle]);
     assert!(
@@ -193,28 +193,12 @@ fn rewriting_particles_keeps_the_survivors_seeds() {
     assert_eq!(seeds.len(), 4);
     let mut particles = read(&emitter);
     particles.push(Particle3D::new(Vec3::ZERO, Vec3::ZERO, 1.0));
-    assert_eq!(emitter.write_particles(&particles), Ok(5));
+    assert_eq!(emitter.write_particles(&particles), 5);
     let after = emitter.particles().seeds();
     assert_eq!(&after[..4], &seeds[..]);
     assert!(!seeds.contains(&after[4]), "a new slot gets a fresh seed");
 
     particles.truncate(2);
-    emitter.write_particles(&particles).unwrap();
+    emitter.write_particles(&particles);
     assert_eq!(emitter.particles().seeds(), &seeds[..2]);
-}
-
-#[test]
-fn a_gpu_emitter_keeps_its_particles_on_the_gpu() {
-    let mut emitter = emitter();
-    emitter.backend = ParticleBackend::Gpu;
-    let mut out = vec![Particle3D::new(Vec3::ZERO, Vec3::ZERO, 1.0)];
-    assert_eq!(
-        emitter.read_particles(&mut out),
-        Err(ParticleAccessError::GpuBackend)
-    );
-    assert!(out.is_empty());
-    assert_eq!(
-        emitter.write_particles(&[]),
-        Err(ParticleAccessError::GpuBackend)
-    );
 }

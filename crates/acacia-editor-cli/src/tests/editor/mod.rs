@@ -299,7 +299,8 @@ fn agent_session_lists_new_subsystem_components_as_attachable() {
     for expected in [
         "acacia.terrain.Terrain3D",
         "acacia.navigation3d.NavMeshAgent3D",
-        "acacia.particles3d.ParticleSystem3D",
+        "acacia.particles3d.CpuParticleSystem3D",
+        "acacia.particles3d.GpuParticleSystem3D",
     ] {
         assert!(
             keys.iter().any(|key| key == expected),

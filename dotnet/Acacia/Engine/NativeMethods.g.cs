@@ -15450,18 +15450,18 @@ internal static partial class NativeMethods
     /// <summary>Read a particle system's authored fields.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_get_native(Entity entity, byte dimension, IntPtr @out);
+    private static partial StatusCode acacia_particle_system_get_native(Entity entity, byte system_kind, IntPtr @out);
 
-    internal static StatusCode acacia_particle_system_get(Entity entity, byte dimension, IntPtr @out)
+    internal static StatusCode acacia_particle_system_get(Entity entity, byte system_kind, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_get_native(entity, dimension, @out);
+            return acacia_particle_system_get_native(entity, system_kind, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_get_native(entity, dimension, @out);
+            return acacia_particle_system_get_native(entity, system_kind, @out);
         }
         finally
         {
@@ -15474,18 +15474,18 @@ internal static partial class NativeMethods
     /// <summary>Update a particle system's authored fields in place; never inserts the component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_set_native(Entity entity, byte dimension, IntPtr data);
+    private static partial StatusCode acacia_particle_system_set_native(Entity entity, byte system_kind, IntPtr data);
 
-    internal static StatusCode acacia_particle_system_set(Entity entity, byte dimension, IntPtr data)
+    internal static StatusCode acacia_particle_system_set(Entity entity, byte system_kind, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_set_native(entity, dimension, data);
+            return acacia_particle_system_set_native(entity, system_kind, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_set_native(entity, dimension, data);
+            return acacia_particle_system_set_native(entity, system_kind, data);
         }
         finally
         {
@@ -15498,18 +15498,18 @@ internal static partial class NativeMethods
     /// <summary>Read a particle system's state, live particle count and playback time.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_get_status")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_get_status_native(Entity entity, byte dimension, IntPtr @out);
+    private static partial StatusCode acacia_particle_system_get_status_native(Entity entity, byte system_kind, IntPtr @out);
 
-    internal static StatusCode acacia_particle_system_get_status(Entity entity, byte dimension, IntPtr @out)
+    internal static StatusCode acacia_particle_system_get_status(Entity entity, byte system_kind, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_get_status_native(entity, dimension, @out);
+            return acacia_particle_system_get_status_native(entity, system_kind, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_get_status_native(entity, dimension, @out);
+            return acacia_particle_system_get_status_native(entity, system_kind, @out);
         }
         finally
         {
@@ -15522,18 +15522,18 @@ internal static partial class NativeMethods
     /// <summary>Start or resume playing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_play_native(Entity entity, byte dimension);
+    private static partial StatusCode acacia_particle_system_play_native(Entity entity, byte system_kind);
 
-    internal static StatusCode acacia_particle_system_play(Entity entity, byte dimension)
+    internal static StatusCode acacia_particle_system_play(Entity entity, byte system_kind)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_play_native(entity, dimension);
+            return acacia_particle_system_play_native(entity, system_kind);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_play_native(entity, dimension);
+            return acacia_particle_system_play_native(entity, system_kind);
         }
         finally
         {
@@ -15546,18 +15546,18 @@ internal static partial class NativeMethods
     /// <summary>Freeze the system, keeping its particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_pause_native(Entity entity, byte dimension);
+    private static partial StatusCode acacia_particle_system_pause_native(Entity entity, byte system_kind);
 
-    internal static StatusCode acacia_particle_system_pause(Entity entity, byte dimension)
+    internal static StatusCode acacia_particle_system_pause(Entity entity, byte system_kind)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_pause_native(entity, dimension);
+            return acacia_particle_system_pause_native(entity, system_kind);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_pause_native(entity, dimension);
+            return acacia_particle_system_pause_native(entity, system_kind);
         }
         finally
         {
@@ -15570,18 +15570,18 @@ internal static partial class NativeMethods
     /// <summary>Stop emitting. behavior: 0 lets live particles finish, 1 clears them.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_stop_native(Entity entity, byte dimension, byte behavior);
+    private static partial StatusCode acacia_particle_system_stop_native(Entity entity, byte system_kind, byte behavior);
 
-    internal static StatusCode acacia_particle_system_stop(Entity entity, byte dimension, byte behavior)
+    internal static StatusCode acacia_particle_system_stop(Entity entity, byte system_kind, byte behavior)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_stop_native(entity, dimension, behavior);
+            return acacia_particle_system_stop_native(entity, system_kind, behavior);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_stop_native(entity, dimension, behavior);
+            return acacia_particle_system_stop_native(entity, system_kind, behavior);
         }
         finally
         {
@@ -15594,18 +15594,18 @@ internal static partial class NativeMethods
     /// <summary>Clear the particles and play from the start.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_restart")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_restart_native(Entity entity, byte dimension, byte keep_seed);
+    private static partial StatusCode acacia_particle_system_restart_native(Entity entity, byte system_kind, byte keep_seed);
 
-    internal static StatusCode acacia_particle_system_restart(Entity entity, byte dimension, byte keep_seed)
+    internal static StatusCode acacia_particle_system_restart(Entity entity, byte system_kind, byte keep_seed)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_restart_native(entity, dimension, keep_seed);
+            return acacia_particle_system_restart_native(entity, system_kind, keep_seed);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_restart_native(entity, dimension, keep_seed);
+            return acacia_particle_system_restart_native(entity, system_kind, keep_seed);
         }
         finally
         {
@@ -15618,18 +15618,18 @@ internal static partial class NativeMethods
     /// <summary>Remove every live particle without changing the playback state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_clear_native(Entity entity, byte dimension);
+    private static partial StatusCode acacia_particle_system_clear_native(Entity entity, byte system_kind);
 
-    internal static StatusCode acacia_particle_system_clear(Entity entity, byte dimension)
+    internal static StatusCode acacia_particle_system_clear(Entity entity, byte system_kind)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_clear_native(entity, dimension);
+            return acacia_particle_system_clear_native(entity, system_kind);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_clear_native(entity, dimension);
+            return acacia_particle_system_clear_native(entity, system_kind);
         }
         finally
         {
@@ -15642,18 +15642,18 @@ internal static partial class NativeMethods
     /// <summary>Advance the system by seconds now and leave it paused.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_simulate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_simulate_native(Entity entity, byte dimension, float seconds, byte restart);
+    private static partial StatusCode acacia_particle_system_simulate_native(Entity entity, byte system_kind, float seconds, byte restart);
 
-    internal static StatusCode acacia_particle_system_simulate(Entity entity, byte dimension, float seconds, byte restart)
+    internal static StatusCode acacia_particle_system_simulate(Entity entity, byte system_kind, float seconds, byte restart)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_simulate_native(entity, dimension, seconds, restart);
+            return acacia_particle_system_simulate_native(entity, system_kind, seconds, restart);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_simulate_native(entity, dimension, seconds, restart);
+            return acacia_particle_system_simulate_native(entity, system_kind, seconds, restart);
         }
         finally
         {
@@ -15666,18 +15666,18 @@ internal static partial class NativeMethods
     /// <summary>Emit count particles on the next step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_emit_native(Entity entity, byte dimension, uint count);
+    private static partial StatusCode acacia_particle_system_emit_native(Entity entity, byte system_kind, uint count);
 
-    internal static StatusCode acacia_particle_system_emit(Entity entity, byte dimension, uint count)
+    internal static StatusCode acacia_particle_system_emit(Entity entity, byte system_kind, uint count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_emit_native(entity, dimension, count);
+            return acacia_particle_system_emit_native(entity, system_kind, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_emit_native(entity, dimension, count);
+            return acacia_particle_system_emit_native(entity, system_kind, count);
         }
         finally
         {
@@ -15690,18 +15690,18 @@ internal static partial class NativeMethods
     /// <summary>Emit count particles on the next step with per-particle overrides.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_emit_with")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_emit_with_native(Entity entity, byte dimension, uint count, IntPtr @params);
+    private static partial StatusCode acacia_particle_system_emit_with_native(Entity entity, byte system_kind, uint count, IntPtr @params);
 
-    internal static StatusCode acacia_particle_system_emit_with(Entity entity, byte dimension, uint count, IntPtr @params)
+    internal static StatusCode acacia_particle_system_emit_with(Entity entity, byte system_kind, uint count, IntPtr @params)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_emit_with_native(entity, dimension, count, @params);
+            return acacia_particle_system_emit_with_native(entity, system_kind, count, @params);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_emit_with_native(entity, dimension, count, @params);
+            return acacia_particle_system_emit_with_native(entity, system_kind, count, @params);
         }
         finally
         {
@@ -15714,18 +15714,18 @@ internal static partial class NativeMethods
     /// <summary>Override a named parameter on this instance.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_set_parameter")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_set_parameter_native(Entity entity, byte dimension, IntPtr name, int len, IntPtr value);
+    private static partial StatusCode acacia_particle_system_set_parameter_native(Entity entity, byte system_kind, IntPtr name, int len, IntPtr value);
 
-    internal static StatusCode acacia_particle_system_set_parameter(Entity entity, byte dimension, IntPtr name, int len, IntPtr value)
+    internal static StatusCode acacia_particle_system_set_parameter(Entity entity, byte system_kind, IntPtr name, int len, IntPtr value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_set_parameter_native(entity, dimension, name, len, value);
+            return acacia_particle_system_set_parameter_native(entity, system_kind, name, len, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_set_parameter_native(entity, dimension, name, len, value);
+            return acacia_particle_system_set_parameter_native(entity, system_kind, name, len, value);
         }
         finally
         {
@@ -15738,18 +15738,18 @@ internal static partial class NativeMethods
     /// <summary>Read a named parameter's value: the instance override, else the effect default. InvalidArgument when the effect declares no such parameter.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_get_parameter")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_get_parameter_native(Entity entity, byte dimension, IntPtr name, int len, IntPtr @out);
+    private static partial StatusCode acacia_particle_system_get_parameter_native(Entity entity, byte system_kind, IntPtr name, int len, IntPtr @out);
 
-    internal static StatusCode acacia_particle_system_get_parameter(Entity entity, byte dimension, IntPtr name, int len, IntPtr @out)
+    internal static StatusCode acacia_particle_system_get_parameter(Entity entity, byte system_kind, IntPtr name, int len, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_get_parameter_native(entity, dimension, name, len, @out);
+            return acacia_particle_system_get_parameter_native(entity, system_kind, name, len, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_get_parameter_native(entity, dimension, name, len, @out);
+            return acacia_particle_system_get_parameter_native(entity, system_kind, name, len, @out);
         }
         finally
         {
@@ -15762,18 +15762,18 @@ internal static partial class NativeMethods
     /// <summary>Whether the effect declares a named parameter.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_has_parameter")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_has_parameter_native(Entity entity, byte dimension, IntPtr name, int len, IntPtr out_has);
+    private static partial StatusCode acacia_particle_system_has_parameter_native(Entity entity, byte system_kind, IntPtr name, int len, IntPtr out_has);
 
-    internal static StatusCode acacia_particle_system_has_parameter(Entity entity, byte dimension, IntPtr name, int len, IntPtr out_has)
+    internal static StatusCode acacia_particle_system_has_parameter(Entity entity, byte system_kind, IntPtr name, int len, IntPtr out_has)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_has_parameter_native(entity, dimension, name, len, out_has);
+            return acacia_particle_system_has_parameter_native(entity, system_kind, name, len, out_has);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_has_parameter_native(entity, dimension, name, len, out_has);
+            return acacia_particle_system_has_parameter_native(entity, system_kind, name, len, out_has);
         }
         finally
         {
@@ -15786,18 +15786,18 @@ internal static partial class NativeMethods
     /// <summary>Drop an instance override so the parameter reads its effect default.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_reset_parameter")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_reset_parameter_native(Entity entity, byte dimension, IntPtr name, int len, IntPtr out_removed);
+    private static partial StatusCode acacia_particle_system_reset_parameter_native(Entity entity, byte system_kind, IntPtr name, int len, IntPtr out_removed);
 
-    internal static StatusCode acacia_particle_system_reset_parameter(Entity entity, byte dimension, IntPtr name, int len, IntPtr out_removed)
+    internal static StatusCode acacia_particle_system_reset_parameter(Entity entity, byte system_kind, IntPtr name, int len, IntPtr out_removed)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_reset_parameter_native(entity, dimension, name, len, out_removed);
+            return acacia_particle_system_reset_parameter_native(entity, system_kind, name, len, out_removed);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_reset_parameter_native(entity, dimension, name, len, out_removed);
+            return acacia_particle_system_reset_parameter_native(entity, system_kind, name, len, out_removed);
         }
         finally
         {
@@ -15807,21 +15807,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Copy up to capacity live particles; out_count receives the live count. CPU backend only.</summary>
+    /// <summary>Copy up to capacity live particles; out_count receives the live count. CPU systems only.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_get_particles")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_get_particles_native(Entity entity, byte dimension, IntPtr out_particles, int capacity, IntPtr out_count);
+    private static partial StatusCode acacia_particle_system_get_particles_native(Entity entity, byte system_kind, IntPtr out_particles, int capacity, IntPtr out_count);
 
-    internal static StatusCode acacia_particle_system_get_particles(Entity entity, byte dimension, IntPtr out_particles, int capacity, IntPtr out_count)
+    internal static StatusCode acacia_particle_system_get_particles(Entity entity, byte system_kind, IntPtr out_particles, int capacity, IntPtr out_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_get_particles_native(entity, dimension, out_particles, capacity, out_count);
+            return acacia_particle_system_get_particles_native(entity, system_kind, out_particles, capacity, out_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_get_particles_native(entity, dimension, out_particles, capacity, out_count);
+            return acacia_particle_system_get_particles_native(entity, system_kind, out_particles, capacity, out_count);
         }
         finally
         {
@@ -15831,21 +15831,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Replace the live particles; out_written (optional) receives how many fit the pool. CPU backend only.</summary>
+    /// <summary>Replace the live particles; out_written (optional) receives how many fit the pool. CPU systems only.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system_set_particles")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_particle_system_set_particles_native(Entity entity, byte dimension, IntPtr particles, int count, IntPtr out_written);
+    private static partial StatusCode acacia_particle_system_set_particles_native(Entity entity, byte system_kind, IntPtr particles, int count, IntPtr out_written);
 
-    internal static StatusCode acacia_particle_system_set_particles(Entity entity, byte dimension, IntPtr particles, int count, IntPtr out_written)
+    internal static StatusCode acacia_particle_system_set_particles(Entity entity, byte system_kind, IntPtr particles, int count, IntPtr out_written)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_particle_system_set_particles_native(entity, dimension, particles, count, out_written);
+            return acacia_particle_system_set_particles_native(entity, system_kind, particles, count, out_written);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_particle_system_set_particles_native(entity, dimension, particles, count, out_written);
+            return acacia_particle_system_set_particles_native(entity, system_kind, particles, count, out_written);
         }
         finally
         {

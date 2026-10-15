@@ -6,12 +6,18 @@ use crate::effect::Burst;
 use crate::test_support::rate_effect;
 use crate::value::ParticleValue;
 
-/// The component these tests drive. Both components share one emitter core,
-/// so the tests hold for either; this one exists in every particle build.
+/// The component these tests drive. Every system shares one emitter core,
+/// so the tests hold for each; this one exists in every particle build.
 #[cfg(feature = "particles3d")]
-type Emitter = ParticleSystem3D;
+type Emitter = CpuParticleSystem3D;
 #[cfg(not(feature = "particles3d"))]
-type Emitter = ParticleSystem2D;
+type Emitter = CpuParticleSystem2D;
+
+/// The GPU system of [`Emitter`]'s dimension, for the frame-plan tests.
+#[cfg(feature = "particles3d")]
+type GpuEmitter = GpuParticleSystem3D;
+#[cfg(not(feature = "particles3d"))]
+type GpuEmitter = GpuParticleSystem2D;
 
 /// A `Point` effect emitting `rate` particles per second at speed 1, each
 /// living long enough to outlast the test.
@@ -25,7 +31,7 @@ fn moving_effect(rate: f32, max_particles: u32) -> ParticleEffect {
 /// Run one frame of an unrotated emitter at the origin and take the GPU
 /// plan it recorded.
 fn gpu_plan(
-    emitter: &mut Emitter,
+    emitter: &mut GpuEmitter,
     effect: &ParticleEffect,
     dt: f32,
     visible: bool,
@@ -189,7 +195,7 @@ fn state_machine_play_pause_stop_restart() {
 #[cfg(feature = "particles2d")]
 #[test]
 fn emit_queues_pending_and_accumulates() {
-    let mut emitter = ParticleSystem2D::new(Handle::new(AssetId::new()));
+    let mut emitter = CpuParticleSystem2D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 5;
     // emit no longer spawns directly; it accumulates a pending count that
     // the simulate step drains (and caps at max_particles).
@@ -226,7 +232,7 @@ fn clear_resets_particles_accumulator_and_pending() {
 #[test]
 fn emitter_2d_constructs_and_plays() {
     let id = AssetId::new();
-    let emitter = ParticleSystem2D::new(Handle::new(id));
+    let emitter = CpuParticleSystem2D::new(Handle::new(id));
     assert_eq!(emitter.effect.id(), id);
     assert!(emitter.is_playing());
 }
@@ -235,7 +241,6 @@ fn emitter_2d_constructs_and_plays() {
 fn emitter_serde_round_trip_authored_fields() {
     let id = AssetId::new();
     let mut emitter = Emitter::from_ref(AssetRef::new(id));
-    emitter.backend = ParticleBackend::Gpu;
     emitter.seed = 42;
     emitter.max_particles = 512;
     emitter.auto_play = false;
@@ -243,7 +248,6 @@ fn emitter_serde_round_trip_authored_fields() {
     let json = serde_json::to_string(&emitter).expect("serialize");
     let parsed: Emitter = serde_json::from_str(&json).expect("deserialize");
     assert_eq!(parsed.effect.id(), id);
-    assert_eq!(parsed.backend, ParticleBackend::Gpu);
     assert_eq!(parsed.seed, 42);
     assert_eq!(parsed.max_particles, 512);
     assert!(!parsed.auto_play);
@@ -323,20 +327,27 @@ fn auto_play_true_emits_immediately() {
 // GPU frame plans (the CPU timeline, recorded for the GPU executor)
 // -----------------------------------------------------------------------
 
-fn gpu_emitter() -> Emitter {
-    let mut emitter = Emitter::new(Handle::new(AssetId::new()));
+fn gpu_emitter() -> GpuEmitter {
+    let mut emitter = GpuEmitter::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
-    emitter.backend = ParticleBackend::Gpu;
     emitter
 }
 
 #[test]
-fn a_cpu_emitter_plans_nothing_for_the_device() {
+fn a_gpu_system_runs_nothing_on_the_cpu() {
     let mut emitter = gpu_emitter();
-    emitter.backend = ParticleBackend::Cpu;
     let plan = gpu_plan(&mut emitter, &moving_effect(100.0, 1000), 0.1, true, None);
-    assert!(plan.is_empty());
-    assert_eq!(emitter.particle_count(), 10, "the CPU ran the step");
+    assert!(!plan.is_empty());
+    assert!(
+        emitter.core().particles.is_empty(),
+        "the device runs the step"
+    );
+}
+
+#[test]
+fn each_system_reports_its_backend() {
+    assert_eq!(Emitter::BACKEND, ParticleBackend::Cpu);
+    assert_eq!(GpuEmitter::BACKEND, ParticleBackend::Gpu);
 }
 
 #[test]

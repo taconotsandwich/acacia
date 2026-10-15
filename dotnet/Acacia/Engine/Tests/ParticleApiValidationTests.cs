@@ -17,10 +17,8 @@ public class ParticleApiValidationTests
     [Fact]
     public void ParticleSystem3D_RejectsInvalidValuesBeforeNativeCall()
     {
-        var particles = new ParticleSystem3D(TestEntity(60));
+        var particles = new CpuParticleSystem3D(TestEntity(60));
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Backend = (ParticleBackend)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.SeedMode = (ParticleSeedMode)9);
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -56,10 +54,8 @@ public class ParticleApiValidationTests
     [Fact]
     public void ParticleSystem2D_RejectsInvalidValuesBeforeNativeCall()
     {
-        var particles = new ParticleSystem2D(TestEntity(61));
+        var particles = new CpuParticleSystem2D(TestEntity(61));
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Backend = (ParticleBackend)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.SeedMode = (ParticleSeedMode)9);
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -102,7 +98,19 @@ public class ParticleApiValidationTests
         Assert.Equal(new ParticleParameter("rate"), rate);
         Assert.Throws<InvalidOperationException>(() => default(ParticleParameters).Has("rate"));
         Assert.Throws<InvalidOperationException>(
-            () => new ParticleSystem3D(TestEntity(62)).Parameters.Has(default(ParticleParameter)));
+            () => new CpuParticleSystem3D(TestEntity(62)).Parameters.Has(default(ParticleParameter)));
+    }
+
+    [Fact]
+    public void ParticleSystems_NameTheirBackendByType()
+    {
+        Assert.Equal(ParticleBackend.Cpu, new CpuParticleSystem3D(TestEntity(63)).Backend);
+        Assert.Equal(ParticleBackend.Gpu, new GpuParticleSystem3D(TestEntity(64)).Backend);
+        Assert.Equal(ParticleBackend.Cpu, new CpuParticleSystem2D(TestEntity(65)).Backend);
+        Assert.Equal(ParticleBackend.Gpu, new GpuParticleSystem2D(TestEntity(66)).Backend);
+        Assert.Null(typeof(ParticleSystem3D).GetProperty(nameof(ParticleSystem3D.Backend))!.SetMethod);
+        Assert.Null(typeof(GpuParticleSystem3D).GetMethod(nameof(CpuParticleSystem3D.GetParticles)));
+        Assert.Null(typeof(GpuParticleSystem2D).GetMethod(nameof(CpuParticleSystem2D.SetParticles)));
     }
 
     private static EntityRef TestEntity(ulong bits) =>

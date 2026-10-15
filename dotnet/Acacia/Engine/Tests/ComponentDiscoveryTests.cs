@@ -152,12 +152,24 @@ public class ComponentDiscoveryTests
     [Fact]
     public void Discovery_Includes_The_Particle_Systems_As_Components()
     {
-        var system3D = FindType(nameof(ParticleSystem3D));
-        Assert.NotNull(system3D);
-        Assert.Equal(nameof(Component3D), system3D.BaseClass);
-        var system2D = FindType(nameof(ParticleSystem2D));
-        Assert.NotNull(system2D);
-        Assert.Equal(nameof(Component2D), system2D.BaseClass);
+        foreach (string name in new[] { nameof(CpuParticleSystem3D), nameof(GpuParticleSystem3D) })
+        {
+            var system = FindType(name);
+            Assert.NotNull(system);
+            Assert.Equal(nameof(ParticleSystem3D), system.BaseClass);
+        }
+        foreach (string name in new[] { nameof(CpuParticleSystem2D), nameof(GpuParticleSystem2D) })
+        {
+            var system = FindType(name);
+            Assert.NotNull(system);
+            Assert.Equal(nameof(ParticleSystem2D), system.BaseClass);
+        }
+        Assert.Null(FindType(nameof(ParticleSystem3D)));
+        Assert.Null(FindType(nameof(ParticleSystem2D)));
+        Assert.True(typeof(ParticleSystem3D).IsAbstract);
+        Assert.Equal(typeof(Component3D), typeof(ParticleSystem3D).BaseType);
+        Assert.True(typeof(ParticleSystem2D).IsAbstract);
+        Assert.Equal(typeof(Component2D), typeof(ParticleSystem2D).BaseType);
 
         (Type Type, string Namespace)[] particleTypes =
         {
@@ -177,9 +189,13 @@ public class ComponentDiscoveryTests
             (typeof(ParticleSystemFinishedEvent2D), "Acacia.Engine.Particles"),
             (typeof(ParticleEventDispatcher), "Acacia.Engine.Particles"),
             (typeof(ParticleSystem2D), "Acacia.Engine.Particles2D"),
+            (typeof(CpuParticleSystem2D), "Acacia.Engine.Particles2D"),
+            (typeof(GpuParticleSystem2D), "Acacia.Engine.Particles2D"),
             (typeof(Particle2D), "Acacia.Engine.Particles2D"),
             (typeof(ParticleEmitParams2D), "Acacia.Engine.Particles2D"),
             (typeof(ParticleSystem3D), "Acacia.Engine.Particles3D"),
+            (typeof(CpuParticleSystem3D), "Acacia.Engine.Particles3D"),
+            (typeof(GpuParticleSystem3D), "Acacia.Engine.Particles3D"),
             (typeof(Particle3D), "Acacia.Engine.Particles3D"),
             (typeof(ParticleEmitParams3D), "Acacia.Engine.Particles3D"),
         };

@@ -6,11 +6,12 @@
 //! collision when the effect asks for it), trails record, and particles
 //! whose `age >= lifetime` retire.
 //!
-//! Two thin ECS systems — `particle_simulate_3d` and `particle_simulate_2d`
-//! — resolve each emitter's [`ParticleEffect`] through the [`AssetServer`],
-//! fetch its compiled form from the `CompiledEffectCache`, read its world
-//! transform, and step it. 3D and 2D emitters live in disjoint archetypes, so
-//! the two systems never alias.
+//! Two thin generic ECS systems — `particle_simulate_3d` and
+//! `particle_simulate_2d`, one instance per particle system type — resolve
+//! each emitter's [`ParticleEffect`] through the [`AssetServer`], fetch its
+//! compiled form from the `CompiledEffectCache`, read its world transform,
+//! and step it. Each instance queries its own component, so they never
+//! alias.
 
 use std::sync::Arc;
 
@@ -44,12 +45,14 @@ use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleInit, MAX_PARTICLE_CAPACITY};
 use crate::compiled::{sheet_frame, CompiledEffect, CompiledEffectCache, EvalContext, Op};
 use crate::effect::ParticleEffect;
-use crate::emitter::ParticleBackend;
 #[cfg(feature = "particles2d")]
-use crate::emitter::ParticleSystem2D;
+use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
 #[cfg(feature = "particles3d")]
-use crate::emitter::ParticleSystem3D;
-use crate::emitter::{EmitParams, EmitterCore, FinishedAction, PlanInputs, RunState, StepScratch};
+use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
+use crate::emitter::{
+    EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent, PlanInputs,
+    RunState, StepScratch,
+};
 use crate::events::{
     CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,
     ParticleDimension, ParticleSystemFinishedEvent,

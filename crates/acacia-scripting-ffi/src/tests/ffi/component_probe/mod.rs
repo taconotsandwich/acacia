@@ -23,6 +23,11 @@ const COLLIDER_2D_CATEGORY: u32 = 1;
 const RENDERER_3D_CATEGORY: u32 = 7;
 #[cfg(feature = "acacia-particles3d")]
 const PARTICLE_EMITTER_KIND: u32 = 31;
+#[cfg(feature = "acacia-particles3d")]
+const GPU_PARTICLE_EMITTER_KIND: u32 = 66;
+/// The C# `ParticleSystem3D` base: every 3D particle system.
+#[cfg(feature = "acacia-particles3d")]
+const PARTICLE_SYSTEM_3D_CATEGORY: u32 = 9;
 #[cfg(feature = "dimension-3d")]
 const TRANSFORM_3D_KIND: u32 = 33;
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
@@ -136,10 +141,10 @@ fn generated_probe_exposes_2d_components_and_categories() {
 #[test]
 fn a_particle_system_is_not_a_renderer() {
     let mut world = World::new();
-    world.register_enableable_component::<acacia_vfx::ParticleSystem3D>("ParticleSystem3D");
+    world.register_enableable_component::<acacia_vfx::CpuParticleSystem3D>("CpuParticleSystem3D");
 
     let entity = world.spawn();
-    world.add_component(entity, acacia_vfx::ParticleSystem3D::default());
+    world.add_component(entity, acacia_vfx::CpuParticleSystem3D::default());
 
     assert_eq!(
         managed_component_exists(&world, entity, PARTICLE_EMITTER_KIND),
@@ -157,6 +162,36 @@ fn a_particle_system_is_not_a_renderer() {
     assert_eq!(
         managed_component_first(&world, entity, RENDERER_3D_CATEGORY),
         None
+    );
+}
+
+#[cfg(feature = "acacia-particles3d")]
+#[test]
+fn the_particle_system_base_finds_either_backend() {
+    let mut world = World::new();
+    world.register_enableable_component::<acacia_vfx::CpuParticleSystem3D>("CpuParticleSystem3D");
+    world.register_enableable_component::<acacia_vfx::GpuParticleSystem3D>("GpuParticleSystem3D");
+
+    let gpu = world.spawn();
+    world.add_component(gpu, acacia_vfx::GpuParticleSystem3D::default());
+    assert_eq!(
+        managed_component_exists(&world, gpu, GPU_PARTICLE_EMITTER_KIND),
+        Some(true)
+    );
+    assert_eq!(
+        managed_component_first(&world, gpu, PARTICLE_SYSTEM_3D_CATEGORY),
+        Some(GPU_PARTICLE_EMITTER_KIND)
+    );
+
+    // A hand-built node with both reports the CPU one first.
+    world.add_component(gpu, acacia_vfx::CpuParticleSystem3D::default());
+    assert_eq!(
+        managed_component_count(&world, gpu, PARTICLE_SYSTEM_3D_CATEGORY),
+        Some(2)
+    );
+    assert_eq!(
+        managed_component_first(&world, gpu, PARTICLE_SYSTEM_3D_CATEGORY),
+        Some(PARTICLE_EMITTER_KIND)
     );
 }
 

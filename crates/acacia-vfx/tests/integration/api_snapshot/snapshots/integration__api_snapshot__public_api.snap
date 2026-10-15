@@ -134,6 +134,156 @@ impl ColorModifier {
     pub fn new(color: impl Into<ParticleColor>) -> Self {}
 }
 
+// ==== CpuParticleSystem2D ====
+#[cfg(feature = "particles2d")]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[serde(from = "CpuParticleSystem2DAuthored")]
+/// (has private fields)
+pub struct CpuParticleSystem2D {
+    pub effect: AssetRef<ParticleEffect>,
+    #[serde(default)]
+    pub seed: u64,
+    #[serde(default)]
+    pub seed_mode: SeedMode,
+    #[serde(default)]
+    pub max_particles: u32,
+    #[serde(default = "default_true")]
+    pub auto_play: bool,
+    #[serde(default = "default_speed")]
+    pub simulation_speed: f32,
+    #[serde(default)]
+    pub sorting_order: i32,
+    #[serde(default)]
+    pub finished_action: FinishedAction,
+    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
+    pub parameters: ParameterOverrides,
+}
+#[cfg(feature = "particles2d")]
+impl CpuParticleSystem2D {
+    pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
+    pub fn clear(&mut self) {}
+    pub fn collision_events(&self) -> &[ParticleCollisionEvent] {}
+    pub fn death_events(&self) -> &[ParticleDeathEvent] {}
+    pub fn emit(&mut self, count: u32) {}
+    pub fn emit_with(&mut self, count: u32, params: EmitParams<Vec2>) {}
+    pub fn from_authored(
+        effect: AssetRef<ParticleEffect>,
+        seed: u64,
+        max_particles: u32,
+        auto_play: bool,
+    ) -> Self {}
+    pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn has_parameter(&self, name: &str) -> bool {}
+    pub fn is_alive(&self) -> bool {}
+    pub fn is_emitting(&self) -> bool {}
+    pub fn is_paused(&self) -> bool {}
+    pub fn is_playing(&self) -> bool {}
+    pub fn is_stopped(&self) -> bool {}
+    pub fn new(effect: Handle<ParticleEffect>) -> Self {}
+    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn particle_count(&self) -> u32 {}
+    pub fn pause(&mut self) {}
+    pub fn pending_emit(&self) -> u32 {}
+    pub fn play(&mut self) {}
+    pub fn playback_time(&self) -> f32 {}
+    pub fn read_particles(&self, out: &mut Vec<Particle<Vec2>>) {}
+    pub fn reset_parameter(&mut self, name: &str) -> bool {}
+    pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
+    pub fn simulate_step(
+        &mut self,
+        effect: &ParticleEffect,
+        dt: f32,
+        position: Vec2,
+        rotation: f32,
+    ) {}
+    pub fn state(&self) -> EmitterState {}
+    pub fn stop(&mut self) {}
+    pub fn stop_with(&mut self, behavior: StopBehavior) {}
+    pub fn sub_emitter_particle_count(&self) -> u32 {}
+    pub fn write_particles(&mut self, particles: &[Particle<Vec2>]) -> u32 {}
+}
+#[cfg(feature = "particles2d")]
+impl Default for CpuParticleSystem2D {}
+#[cfg(feature = "particles2d")]
+impl acacia_ecs::EnableableComponent for CpuParticleSystem2D {}
+
+// ==== CpuParticleSystem3D ====
+#[cfg(feature = "particles3d")]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[serde(from = "CpuParticleSystem3DAuthored")]
+/// (has private fields)
+pub struct CpuParticleSystem3D {
+    pub effect: AssetRef<ParticleEffect>,
+    #[serde(default)]
+    pub seed: u64,
+    #[serde(default)]
+    pub seed_mode: SeedMode,
+    #[serde(default)]
+    pub max_particles: u32,
+    #[serde(default = "default_true")]
+    pub auto_play: bool,
+    #[serde(default = "default_speed")]
+    pub simulation_speed: f32,
+    #[serde(default)]
+    pub sorting_order: i32,
+    #[serde(default)]
+    pub finished_action: FinishedAction,
+    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
+    pub parameters: ParameterOverrides,
+}
+#[cfg(feature = "particles3d")]
+impl CpuParticleSystem3D {
+    pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
+    pub fn clear(&mut self) {}
+    pub fn collision_events(&self) -> &[ParticleCollisionEvent] {}
+    pub fn death_events(&self) -> &[ParticleDeathEvent] {}
+    pub fn emit(&mut self, count: u32) {}
+    pub fn emit_with(&mut self, count: u32, params: EmitParams<Vec3>) {}
+    pub fn from_authored(
+        effect: AssetRef<ParticleEffect>,
+        seed: u64,
+        max_particles: u32,
+        auto_play: bool,
+    ) -> Self {}
+    pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn has_parameter(&self, name: &str) -> bool {}
+    pub fn is_alive(&self) -> bool {}
+    pub fn is_emitting(&self) -> bool {}
+    pub fn is_paused(&self) -> bool {}
+    pub fn is_playing(&self) -> bool {}
+    pub fn is_stopped(&self) -> bool {}
+    pub fn new(effect: Handle<ParticleEffect>) -> Self {}
+    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn particle_count(&self) -> u32 {}
+    pub fn pause(&mut self) {}
+    pub fn pending_emit(&self) -> u32 {}
+    pub fn play(&mut self) {}
+    pub fn playback_time(&self) -> f32 {}
+    pub fn read_particles(&self, out: &mut Vec<Particle<Vec3>>) {}
+    pub fn reset_parameter(&mut self, name: &str) -> bool {}
+    pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
+    pub fn simulate_step(
+        &mut self,
+        effect: &ParticleEffect,
+        dt: f32,
+        position: Vec3,
+        rotation: Quat,
+    ) {}
+    pub fn state(&self) -> EmitterState {}
+    pub fn stop(&mut self) {}
+    pub fn stop_with(&mut self, behavior: StopBehavior) {}
+    pub fn sub_emitter_particle_count(&self) -> u32 {}
+    pub fn write_particles(&mut self, particles: &[Particle<Vec3>]) -> u32 {}
+}
+#[cfg(feature = "particles3d")]
+impl Default for CpuParticleSystem3D {}
+#[cfg(feature = "particles3d")]
+impl acacia_ecs::EnableableComponent for CpuParticleSystem3D {}
+
 // ==== CullingConfig ====
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -360,6 +510,148 @@ pub struct ForceModifier {
 impl ForceModifier {
     pub fn new(force: impl Into<ParticleValue<Vec3>>) -> Self {}
 }
+
+// ==== GpuParticleSystem2D ====
+#[cfg(feature = "particles2d")]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[serde(from = "GpuParticleSystem2DAuthored")]
+/// (has private fields)
+pub struct GpuParticleSystem2D {
+    pub effect: AssetRef<ParticleEffect>,
+    #[serde(default)]
+    pub seed: u64,
+    #[serde(default)]
+    pub seed_mode: SeedMode,
+    #[serde(default)]
+    pub max_particles: u32,
+    #[serde(default = "default_true")]
+    pub auto_play: bool,
+    #[serde(default = "default_speed")]
+    pub simulation_speed: f32,
+    #[serde(default)]
+    pub sorting_order: i32,
+    #[serde(default)]
+    pub finished_action: FinishedAction,
+    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
+    pub parameters: ParameterOverrides,
+}
+#[cfg(feature = "particles2d")]
+impl GpuParticleSystem2D {
+    pub const BACKEND: ParticleBackend = ParticleBackend::Gpu;
+    pub fn clear(&mut self) {}
+    pub fn emit(&mut self, count: u32) {}
+    pub fn emit_with(&mut self, count: u32, params: EmitParams<Vec2>) {}
+    pub fn from_authored(
+        effect: AssetRef<ParticleEffect>,
+        seed: u64,
+        max_particles: u32,
+        auto_play: bool,
+    ) -> Self {}
+    pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn has_parameter(&self, name: &str) -> bool {}
+    pub fn is_alive(&self) -> bool {}
+    pub fn is_emitting(&self) -> bool {}
+    pub fn is_paused(&self) -> bool {}
+    pub fn is_playing(&self) -> bool {}
+    pub fn is_stopped(&self) -> bool {}
+    pub fn new(effect: Handle<ParticleEffect>) -> Self {}
+    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn particle_count(&self) -> u32 {}
+    pub fn pause(&mut self) {}
+    pub fn pending_emit(&self) -> u32 {}
+    pub fn play(&mut self) {}
+    pub fn playback_time(&self) -> f32 {}
+    pub fn reset_parameter(&mut self, name: &str) -> bool {}
+    pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
+    pub fn simulate_step(
+        &mut self,
+        effect: &ParticleEffect,
+        dt: f32,
+        position: Vec2,
+        rotation: f32,
+    ) {}
+    pub fn state(&self) -> EmitterState {}
+    pub fn stop(&mut self) {}
+    pub fn stop_with(&mut self, behavior: StopBehavior) {}
+    pub fn sub_emitter_particle_count(&self) -> u32 {}
+}
+#[cfg(feature = "particles2d")]
+impl Default for GpuParticleSystem2D {}
+#[cfg(feature = "particles2d")]
+impl acacia_ecs::EnableableComponent for GpuParticleSystem2D {}
+
+// ==== GpuParticleSystem3D ====
+#[cfg(feature = "particles3d")]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[serde(from = "GpuParticleSystem3DAuthored")]
+/// (has private fields)
+pub struct GpuParticleSystem3D {
+    pub effect: AssetRef<ParticleEffect>,
+    #[serde(default)]
+    pub seed: u64,
+    #[serde(default)]
+    pub seed_mode: SeedMode,
+    #[serde(default)]
+    pub max_particles: u32,
+    #[serde(default = "default_true")]
+    pub auto_play: bool,
+    #[serde(default = "default_speed")]
+    pub simulation_speed: f32,
+    #[serde(default)]
+    pub sorting_order: i32,
+    #[serde(default)]
+    pub finished_action: FinishedAction,
+    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
+    pub parameters: ParameterOverrides,
+}
+#[cfg(feature = "particles3d")]
+impl GpuParticleSystem3D {
+    pub const BACKEND: ParticleBackend = ParticleBackend::Gpu;
+    pub fn clear(&mut self) {}
+    pub fn emit(&mut self, count: u32) {}
+    pub fn emit_with(&mut self, count: u32, params: EmitParams<Vec3>) {}
+    pub fn from_authored(
+        effect: AssetRef<ParticleEffect>,
+        seed: u64,
+        max_particles: u32,
+        auto_play: bool,
+    ) -> Self {}
+    pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn has_parameter(&self, name: &str) -> bool {}
+    pub fn is_alive(&self) -> bool {}
+    pub fn is_emitting(&self) -> bool {}
+    pub fn is_paused(&self) -> bool {}
+    pub fn is_playing(&self) -> bool {}
+    pub fn is_stopped(&self) -> bool {}
+    pub fn new(effect: Handle<ParticleEffect>) -> Self {}
+    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn particle_count(&self) -> u32 {}
+    pub fn pause(&mut self) {}
+    pub fn pending_emit(&self) -> u32 {}
+    pub fn play(&mut self) {}
+    pub fn playback_time(&self) -> f32 {}
+    pub fn reset_parameter(&mut self, name: &str) -> bool {}
+    pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
+    pub fn simulate_step(
+        &mut self,
+        effect: &ParticleEffect,
+        dt: f32,
+        position: Vec3,
+        rotation: Quat,
+    ) {}
+    pub fn state(&self) -> EmitterState {}
+    pub fn stop(&mut self) {}
+    pub fn stop_with(&mut self, behavior: StopBehavior) {}
+    pub fn sub_emitter_particle_count(&self) -> u32 {}
+}
+#[cfg(feature = "particles3d")]
+impl Default for GpuParticleSystem3D {}
+#[cfg(feature = "particles3d")]
+impl acacia_ecs::EnableableComponent for GpuParticleSystem3D {}
 
 // ==== Gradient ====
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -646,15 +938,6 @@ pub type Particle2D = Particle<Vec2>;
 #[cfg(feature = "particles3d")]
 pub type Particle3D = Particle<Vec3>;
 
-// ==== ParticleAccessError ====
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum ParticleAccessError {
-    GpuBackend,
-}
-impl std::error::Error for ParticleAccessError {}
-impl std::fmt::Display for ParticleAccessError {}
-
 // ==== ParticleBackend ====
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -750,172 +1033,6 @@ impl Serialize for ParticleEffect {}
 impl TryFrom<Value> for ParticleEffect {
     type Error = EffectDecodeError;
 }
-
-// ==== ParticleSystem2D ====
-#[cfg(feature = "particles2d")]
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
-#[serde(from = "ParticleSystem2DAuthored")]
-/// (has private fields)
-pub struct ParticleSystem2D {
-    pub effect: AssetRef<ParticleEffect>,
-    #[serde(default)]
-    pub backend: ParticleBackend,
-    #[serde(default)]
-    pub seed: u64,
-    #[serde(default)]
-    pub seed_mode: SeedMode,
-    #[serde(default)]
-    pub max_particles: u32,
-    #[serde(default = "default_true")]
-    pub auto_play: bool,
-    #[serde(default = "default_speed")]
-    pub simulation_speed: f32,
-    #[serde(default)]
-    pub sorting_order: i32,
-    #[serde(default)]
-    pub finished_action: FinishedAction,
-    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
-    pub parameters: ParameterOverrides,
-}
-#[cfg(feature = "particles2d")]
-impl ParticleSystem2D {
-    pub fn clear(&mut self) {}
-    pub fn collision_events(&self) -> &[ParticleCollisionEvent] {}
-    pub fn death_events(&self) -> &[ParticleDeathEvent] {}
-    pub fn emit(&mut self, count: u32) {}
-    pub fn emit_with(&mut self, count: u32, params: EmitParams<Vec2>) {}
-    pub fn from_authored(
-        effect: AssetRef<ParticleEffect>,
-        backend: ParticleBackend,
-        seed: u64,
-        max_particles: u32,
-        auto_play: bool,
-    ) -> Self {}
-    pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
-    pub fn has_parameter(&self, name: &str) -> bool {}
-    pub fn is_alive(&self) -> bool {}
-    pub fn is_emitting(&self) -> bool {}
-    pub fn is_paused(&self) -> bool {}
-    pub fn is_playing(&self) -> bool {}
-    pub fn is_stopped(&self) -> bool {}
-    pub fn new(effect: Handle<ParticleEffect>) -> Self {}
-    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
-    pub fn particle_count(&self) -> u32 {}
-    pub fn pause(&mut self) {}
-    pub fn pending_emit(&self) -> u32 {}
-    pub fn play(&mut self) {}
-    pub fn playback_time(&self) -> f32 {}
-    pub fn read_particles(
-        &self,
-        out: &mut Vec<Particle<Vec2>>,
-    ) -> Result<(), ParticleAccessError> {}
-    pub fn reset_parameter(&mut self, name: &str) -> bool {}
-    pub fn restart(&mut self, keep_seed: bool) {}
-    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
-    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
-    pub fn simulate_step(
-        &mut self,
-        effect: &ParticleEffect,
-        dt: f32,
-        position: Vec2,
-        rotation: f32,
-    ) {}
-    pub fn state(&self) -> EmitterState {}
-    pub fn stop(&mut self) {}
-    pub fn stop_with(&mut self, behavior: StopBehavior) {}
-    pub fn sub_emitter_particle_count(&self) -> u32 {}
-    pub fn write_particles(
-        &mut self,
-        particles: &[Particle<Vec2>],
-    ) -> Result<u32, ParticleAccessError> {}
-}
-#[cfg(feature = "particles2d")]
-impl Default for ParticleSystem2D {}
-#[cfg(feature = "particles2d")]
-impl acacia_ecs::EnableableComponent for ParticleSystem2D {}
-
-// ==== ParticleSystem3D ====
-#[cfg(feature = "particles3d")]
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
-#[serde(from = "ParticleSystem3DAuthored")]
-/// (has private fields)
-pub struct ParticleSystem3D {
-    pub effect: AssetRef<ParticleEffect>,
-    #[serde(default)]
-    pub backend: ParticleBackend,
-    #[serde(default)]
-    pub seed: u64,
-    #[serde(default)]
-    pub seed_mode: SeedMode,
-    #[serde(default)]
-    pub max_particles: u32,
-    #[serde(default = "default_true")]
-    pub auto_play: bool,
-    #[serde(default = "default_speed")]
-    pub simulation_speed: f32,
-    #[serde(default)]
-    pub sorting_order: i32,
-    #[serde(default)]
-    pub finished_action: FinishedAction,
-    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
-    pub parameters: ParameterOverrides,
-}
-#[cfg(feature = "particles3d")]
-impl ParticleSystem3D {
-    pub fn clear(&mut self) {}
-    pub fn collision_events(&self) -> &[ParticleCollisionEvent] {}
-    pub fn death_events(&self) -> &[ParticleDeathEvent] {}
-    pub fn emit(&mut self, count: u32) {}
-    pub fn emit_with(&mut self, count: u32, params: EmitParams<Vec3>) {}
-    pub fn from_authored(
-        effect: AssetRef<ParticleEffect>,
-        backend: ParticleBackend,
-        seed: u64,
-        max_particles: u32,
-        auto_play: bool,
-    ) -> Self {}
-    pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
-    pub fn has_parameter(&self, name: &str) -> bool {}
-    pub fn is_alive(&self) -> bool {}
-    pub fn is_emitting(&self) -> bool {}
-    pub fn is_paused(&self) -> bool {}
-    pub fn is_playing(&self) -> bool {}
-    pub fn is_stopped(&self) -> bool {}
-    pub fn new(effect: Handle<ParticleEffect>) -> Self {}
-    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
-    pub fn particle_count(&self) -> u32 {}
-    pub fn pause(&mut self) {}
-    pub fn pending_emit(&self) -> u32 {}
-    pub fn play(&mut self) {}
-    pub fn playback_time(&self) -> f32 {}
-    pub fn read_particles(
-        &self,
-        out: &mut Vec<Particle<Vec3>>,
-    ) -> Result<(), ParticleAccessError> {}
-    pub fn reset_parameter(&mut self, name: &str) -> bool {}
-    pub fn restart(&mut self, keep_seed: bool) {}
-    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
-    pub fn simulate(&mut self, seconds: f32, restart: bool) {}
-    pub fn simulate_step(
-        &mut self,
-        effect: &ParticleEffect,
-        dt: f32,
-        position: Vec3,
-        rotation: Quat,
-    ) {}
-    pub fn state(&self) -> EmitterState {}
-    pub fn stop(&mut self) {}
-    pub fn stop_with(&mut self, behavior: StopBehavior) {}
-    pub fn sub_emitter_particle_count(&self) -> u32 {}
-    pub fn write_particles(
-        &mut self,
-        particles: &[Particle<Vec3>],
-    ) -> Result<u32, ParticleAccessError> {}
-}
-#[cfg(feature = "particles3d")]
-impl Default for ParticleSystem3D {}
-#[cfg(feature = "particles3d")]
-impl acacia_ecs::EnableableComponent for ParticleSystem3D {}
 
 // ==== ParticleSystemFinishedEvent ====
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

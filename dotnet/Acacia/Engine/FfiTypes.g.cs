@@ -664,7 +664,6 @@ internal struct FfiParticleSystem
     public uint MaxParticles;
     public int SortingOrder;
     public float SimulationSpeed;
-    public byte Backend;
     public byte SeedMode;
     public byte AutoPlay;
     public byte FinishedAction;

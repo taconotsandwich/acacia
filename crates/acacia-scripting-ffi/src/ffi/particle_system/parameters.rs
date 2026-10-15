@@ -84,7 +84,7 @@ fn encode(value: ParameterValue) -> FfiParticleParameterValue {
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_set_parameter(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     name: *const u8,
     len: i32,
     value: *const FfiParticleParameterValue,
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn acacia_particle_system_set_parameter(
         Ok(value) => value,
         Err(status) => return status,
     };
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.set_parameter(name, value);
         StatusCode::Ok
     })
@@ -117,7 +117,7 @@ pub unsafe extern "C" fn acacia_particle_system_set_parameter(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_get_parameter(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     name: *const u8,
     len: i32,
     out: *mut FfiParticleParameterValue,
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_parameter(
         Ok(name) => name,
         Err(status) => return status,
     };
-    with_particle_system!(read_component_or_report, entity, dimension, |system| {
+    with_particle_system!(read_component_or_report, entity, system_kind, |system| {
         match system.parameter(name) {
             Some(value) => {
                 unsafe { *out = encode(value) };
@@ -152,7 +152,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_parameter(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_has_parameter(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     name: *const u8,
     len: i32,
     out_has: *mut FfiBool,
@@ -164,7 +164,7 @@ pub unsafe extern "C" fn acacia_particle_system_has_parameter(
         Ok(name) => name,
         Err(status) => return status,
     };
-    with_particle_system!(read_component_or_report, entity, dimension, |system| {
+    with_particle_system!(read_component_or_report, entity, system_kind, |system| {
         unsafe { *out_has = FfiBool::from(system.has_parameter(name)) };
         StatusCode::Ok
     })
@@ -180,7 +180,7 @@ pub unsafe extern "C" fn acacia_particle_system_has_parameter(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_reset_parameter(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     name: *const u8,
     len: i32,
     out_removed: *mut FfiBool,
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn acacia_particle_system_reset_parameter(
         Ok(name) => name,
         Err(status) => return status,
     };
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         unsafe { *out_removed = FfiBool::from(system.reset_parameter(name)) };
         StatusCode::Ok
     })

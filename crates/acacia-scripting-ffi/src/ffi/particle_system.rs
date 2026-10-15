@@ -1,14 +1,16 @@
 //! FFI exports for the particle systems (`acacia_particle_system_*`).
 //!
-//! One dimension-agnostic ABI serves both components: every entry point
-//! takes the system's `dimension` ([`ParticleDimension`] code: `1` for
-//! [`ParticleSystem2D`](acacia_vfx::ParticleSystem2D), `2` for
-//! [`ParticleSystem3D`](acacia_vfx::ParticleSystem3D)), and vectors cross as
-//! `Vec3`, of which a 2D system uses `x` and `y`.
+//! One ABI serves the four components: every entry point takes the system's
+//! `system_kind` (`1` [`CpuParticleSystem2D`](acacia_vfx::CpuParticleSystem2D),
+//! `2` [`CpuParticleSystem3D`](acacia_vfx::CpuParticleSystem3D), `3`
+//! [`GpuParticleSystem2D`](acacia_vfx::GpuParticleSystem2D), `4`
+//! [`GpuParticleSystem3D`](acacia_vfx::GpuParticleSystem3D)), and vectors
+//! cross as `Vec3`, of which a 2D system uses `x` and `y`. Events name their
+//! emitter's [`ParticleDimension`].
 //!
 //! Authored fields round-trip as one [`FfiParticleSystem`]; the setter
 //! updates them in place and never inserts the component. Playback,
-//! emission, parameters and (on the CPU backend) the live particles each
+//! emission, parameters and (on a CPU system) the live particles each
 //! have their own entry points, and the death, collision and finished events
 //! drain through per-frame readers (`particle_events`).
 //!

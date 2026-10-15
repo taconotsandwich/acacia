@@ -86,8 +86,8 @@ fn launch(
     effect: &ParticleEffect,
     provider: &dyn CollisionProvider,
     aim: Vec3,
-) -> ParticleSystem3D {
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+) -> CpuParticleSystem3D {
+    let mut emitter = CpuParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
     let mut env = Env::at(Vec3::new(0.0, 1.0, 0.0));
     env.transform = EmitterTransform::new(
@@ -103,7 +103,7 @@ fn launch(
 /// step it far enough to cross the `y = 0` plane. Returns the emitter after
 /// the step.
 #[cfg(feature = "particles3d")]
-fn drop_onto_plane(effect: &ParticleEffect, provider: &dyn CollisionProvider) -> ParticleSystem3D {
+fn drop_onto_plane(effect: &ParticleEffect, provider: &dyn CollisionProvider) -> CpuParticleSystem3D {
     launch(effect, provider, Vec3::NEG_Y)
 }
 
@@ -407,7 +407,7 @@ fn a_ribbon_records_the_bounced_position() {
 #[cfg(feature = "particles2d")]
 #[test]
 fn the_response_applies_to_two_dimensional_emitters() {
-    use crate::emitter::ParticleSystem2D;
+    use crate::emitter::CpuParticleSystem2D;
 
     let mut effect = colliding_effect(
         2.0,
@@ -418,7 +418,7 @@ fn the_response_applies_to_two_dimensional_emitters() {
     );
     effect.shape = EmitterShapeDesc::Edge { length: 0.0 };
     let provider = PlaneProvider::new(Vec3::Y);
-    let mut emitter = ParticleSystem2D::new(Handle::new(AssetId::new()));
+    let mut emitter = CpuParticleSystem2D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
     // Turn the edge's +Y launch half a turn, straight down.
     let mut env = Env::at(Vec2::new(0.0, 1.0));

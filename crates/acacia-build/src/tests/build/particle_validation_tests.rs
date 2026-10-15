@@ -4,7 +4,13 @@ use acacia_vfx::{CollisionMode, ParticleBackend};
 
 const EFFECT_ID: &str = "30000000-0000-0000-0000-000000000001";
 
-fn world(backend: &str) -> NodeFile {
+/// A world whose node `torch` carries each of `systems`, all playing the
+/// effect.
+fn world(systems: &[&str]) -> NodeFile {
+    let components: String = systems
+        .iter()
+        .map(|system| format!("\n[node.components.{system}]\neffect = \"{EFFECT_ID}\"\n"))
+        .collect();
     acacia_node::parse_node_file(&format!(
         r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
@@ -16,23 +22,22 @@ id = "20000000-0000-0000-0000-000000000001"
 name = "torch"
 order = 0
 dimension = "3d"
-
-[node.components.ParticleSystem3D]
-effect = "{EFFECT_ID}"
-backend = "{backend}"
-"#
+{components}"#
     ))
     .expect("the fixture world parses")
 }
 
-fn emitters(backend: &str) -> Vec<ParticleEmitterUse> {
+fn emitters(systems: &[&str]) -> Vec<ParticleEmitterUse> {
     let authoring = super::super::authoring_registry::authoring_components();
     particle_emitters(
         Path::new("assets/worlds/sparks.acacia"),
-        &world(backend),
+        &world(systems),
         &authoring.registry,
     )
 }
+
+const CPU_3D: &[&str] = &["CpuParticleSystem3D"];
+const GPU_3D: &[&str] = &["GpuParticleSystem3D"];
 
 fn world_collision_effect() -> ParticleEffects {
     let mut effect = ParticleEffect::default();
@@ -51,7 +56,7 @@ fn world_collision_effect() -> ParticleEffects {
 
 #[test]
 fn packed_worlds_report_their_particle_emitters() {
-    let uses = emitters("Gpu");
+    let uses = emitters(GPU_3D);
     assert_eq!(uses.len(), 1);
     assert_eq!(uses[0].node, "torch");
     assert_eq!(uses[0].effect, EFFECT_ID.parse::<AssetId>().unwrap());
@@ -63,7 +68,7 @@ fn packed_worlds_report_their_particle_emitters() {
 
 #[test]
 fn an_emitter_whose_backend_lacks_a_feature_fails_the_build() {
-    let error = validate_particle_emitters(&world_collision_effect(), &emitters("Gpu"))
+    let error = validate_particle_emitters(&world_collision_effect(), &emitters(GPU_3D))
         .expect_err("world collision does not run on the GPU backend");
     let message = error.to_string();
     assert!(message.contains("torch"), "{message}");
@@ -73,7 +78,7 @@ fn an_emitter_whose_backend_lacks_a_feature_fails_the_build() {
 
 #[test]
 fn an_emitter_on_a_capable_backend_passes() {
-    validate_particle_emitters(&world_collision_effect(), &emitters("Cpu"))
+    validate_particle_emitters(&world_collision_effect(), &emitters(CPU_3D))
         .expect("world collision runs on the CPU backend");
 }
 
@@ -95,6 +100,17 @@ fn an_invalid_effect_fails_on_its_own() {
 
 #[test]
 fn emitters_of_unpacked_effects_are_skipped() {
-    validate_particle_emitters(&ParticleEffects::default(), &emitters("Gpu"))
+    validate_particle_emitters(&ParticleEffects::default(), &emitters(GPU_3D))
         .expect("an unknown effect is the asset reference check's to report");
+}
+
+#[test]
+fn a_node_with_a_cpu_and_a_gpu_system_of_one_dimension_fails_the_build() {
+    let both = emitters(&["CpuParticleSystem3D", "GpuParticleSystem3D"]);
+    assert_eq!(both.len(), 2);
+    let error = validate_particle_emitters(&ParticleEffects::default(), &both)
+        .expect_err("a node plays one particle system per dimension");
+    let message = error.to_string();
+    assert!(message.contains("torch"), "{message}");
+    assert!(message.contains("CpuParticleSystem3D"), "{message}");
 }

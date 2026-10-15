@@ -14,6 +14,9 @@ enum VfxEmitterView {
 struct EmitterKey {
     entity: Entity,
     view: VfxEmitterView,
+    /// Whether the key names the node's GPU system of this dimension rather
+    /// than its CPU one: a node may carry both.
+    gpu: bool,
     /// Which of the emitter's particle buffers this key names: `None` for the
     /// emitter's own particles, `Some(i)` for the particles released by its
     /// `i`-th sub-emitter. A sub-emitter gets its own buffer because it draws
@@ -22,11 +25,18 @@ struct EmitterKey {
 }
 
 impl EmitterKey {
+    /// The same buffer of the node's GPU system.
+    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+    fn on_gpu(self) -> Self {
+        Self { gpu: true, ..self }
+    }
+
     #[cfg(feature = "particles3d")]
     fn three_d(entity: Entity) -> Self {
         Self {
             entity,
             view: VfxEmitterView::ThreeD,
+            gpu: false,
             sub: None,
         }
     }
@@ -44,6 +54,7 @@ impl EmitterKey {
         Self {
             entity,
             view: VfxEmitterView::TwoD,
+            gpu: false,
             sub: None,
         }
     }
@@ -495,7 +506,7 @@ impl VfxRenderResources {
     ///
     /// * `live` — emitters that uploaded instances this frame (playing/paused,
     ///   with particles). Their `count` was just written and is kept as-is.
-    /// * `existing` — emitters whose `ParticleSystem3D` still exists in the
+    /// * `existing` — emitters whose particle system still exists in the
     ///   world this frame (any state).
     ///
     /// A cached entry **not** in `live` has its draw count zeroed: the emitter

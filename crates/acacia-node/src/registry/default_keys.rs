@@ -21,8 +21,13 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "SkinnedMeshRenderer3D" => "acacia.render3d.SkinnedMeshRenderer3D".to_string(),
         "BillboardRenderer" => "acacia.render3d.BillboardRenderer".to_string(),
         "Decal" => "acacia.render3d.Decal".to_string(),
+        // The parent of the CPU and GPU particle systems of a dimension.
         "ParticleSystem3D" => "acacia.particles3d.ParticleSystem3D".to_string(),
         "ParticleSystem2D" => "acacia.particles2d.ParticleSystem2D".to_string(),
+        "CpuParticleSystem3D" => "acacia.particles3d.CpuParticleSystem3D".to_string(),
+        "GpuParticleSystem3D" => "acacia.particles3d.GpuParticleSystem3D".to_string(),
+        "CpuParticleSystem2D" => "acacia.particles2d.CpuParticleSystem2D".to_string(),
+        "GpuParticleSystem2D" => "acacia.particles2d.GpuParticleSystem2D".to_string(),
         "DirectionalLight3D" => "acacia.render3d.DirectionalLight3D".to_string(),
         "PointLight3D" => "acacia.render3d.PointLight3D".to_string(),
         "SpotLight3D" => "acacia.render3d.SpotLight3D".to_string(),

@@ -56,10 +56,10 @@ use crate::buffer::{ParticleVec, MAX_PARTICLE_CAPACITY};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, LUT_WIDTH};
 use crate::effect::{ParticleEffect, RenderMode, SubEmitterEventDesc};
 #[cfg(feature = "particles2d")]
-use crate::emitter::ParticleSystem2D;
+use crate::emitter::GpuParticleSystem2D;
 #[cfg(feature = "particles3d")]
-use crate::emitter::ParticleSystem3D;
-use crate::emitter::{EmitterCore, EmitterState, ParticleBackend};
+use crate::emitter::GpuParticleSystem3D;
+use crate::emitter::{EmitterCore, EmitterState};
 use crate::events::{CollisionMode, ParticleDimension};
 #[cfg(feature = "particles3d")]
 use crate::geometry::VfxGeometryVertex;

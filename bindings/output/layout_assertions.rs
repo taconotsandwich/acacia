@@ -378,10 +378,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiParticleSystem, max_particles) == 24);
     assert!(std::mem::offset_of!(FfiParticleSystem, sorting_order) == 28);
     assert!(std::mem::offset_of!(FfiParticleSystem, simulation_speed) == 32);
-    assert!(std::mem::offset_of!(FfiParticleSystem, backend) == 36);
-    assert!(std::mem::offset_of!(FfiParticleSystem, seed_mode) == 37);
-    assert!(std::mem::offset_of!(FfiParticleSystem, auto_play) == 38);
-    assert!(std::mem::offset_of!(FfiParticleSystem, finished_action) == 39);
+    assert!(std::mem::offset_of!(FfiParticleSystem, seed_mode) == 36);
+    assert!(std::mem::offset_of!(FfiParticleSystem, auto_play) == 37);
+    assert!(std::mem::offset_of!(FfiParticleSystem, finished_action) == 38);
     assert!(std::mem::size_of::<FfiParticleSystemStatus>() == 16);
     assert!(std::mem::offset_of!(FfiParticleSystemStatus, particle_count) == 0);
     assert!(std::mem::offset_of!(FfiParticleSystemStatus, pending_emit) == 4);

@@ -9,15 +9,19 @@ use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode,
 };
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::ParticleSystem2D;
+use acacia_vfx::{CpuParticleSystem2D, GpuParticleSystem2D};
 #[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::ParticleSystem3D;
+use acacia_vfx::{CpuParticleSystem3D, GpuParticleSystem3D};
 
 mod data;
 
-const D2: u8 = 1;
+const CPU_2D: u8 = 1;
 #[cfg(feature = "acacia-particles3d")]
-const D3: u8 = 2;
+const CPU_3D: u8 = 2;
+#[cfg(feature = "acacia-particles2d")]
+const GPU_2D: u8 = 3;
+#[cfg(feature = "acacia-particles3d")]
+const GPU_3D: u8 = 4;
 
 const PLAYING: u8 = 0;
 const PAUSED: u8 = 1;
@@ -27,29 +31,42 @@ const FINISHING: u8 = 3;
 fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "acacia-particles3d")]
-    world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
+    {
+        world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+        world.register_enableable_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
+    }
     #[cfg(feature = "acacia-particles2d")]
-    world.register_enableable_component::<ParticleSystem2D>("ParticleSystem2D");
+    {
+        world.register_enableable_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
+        world.register_enableable_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
+    }
     world
 }
 
-/// Create an entity carrying a default (auto-playing, CPU) particle system
-/// of `dimension`: the setter updates an existing component and never
-/// inserts one.
-fn create_system(dimension: u8) -> FfiEntity {
+/// Create an entity carrying a default (auto-playing) particle system of
+/// `kind`: the setter updates an existing component and never inserts one.
+fn create_system(kind: u8) -> FfiEntity {
     let entity = acacia_entity_create();
     acacia_scripting_core::ffi::access::write_world(|world| {
         let id = acacia_core::Entity::from(entity);
-        match dimension {
+        match kind {
             #[cfg(feature = "acacia-particles3d")]
-            D3 => {
-                world.add_component(id, ParticleSystem3D::default());
+            CPU_3D => {
+                world.add_component(id, CpuParticleSystem3D::default());
+            }
+            #[cfg(feature = "acacia-particles3d")]
+            GPU_3D => {
+                world.add_component(id, GpuParticleSystem3D::default());
             }
             #[cfg(feature = "acacia-particles2d")]
-            D2 => {
-                world.add_component(id, ParticleSystem2D::default());
+            CPU_2D => {
+                world.add_component(id, CpuParticleSystem2D::default());
             }
-            _ => panic!("no particle system of dimension {dimension} in this build"),
+            #[cfg(feature = "acacia-particles2d")]
+            GPU_2D => {
+                world.add_component(id, GpuParticleSystem2D::default());
+            }
+            _ => panic!("no particle system of kind {kind} in this build"),
         }
     })
     .expect("world pointer set");
@@ -63,26 +80,25 @@ fn authored() -> FfiParticleSystem {
         max_particles: 0,
         sorting_order: 0,
         simulation_speed: 1.0,
-        backend: 0,
         seed_mode: 0,
         auto_play: 1,
         finished_action: 0,
     }
 }
 
-fn get(entity: FfiEntity, dimension: u8) -> Result<FfiParticleSystem, StatusCode> {
+fn get(entity: FfiEntity, kind: u8) -> Result<FfiParticleSystem, StatusCode> {
     let mut out = authored();
-    match unsafe { acacia_particle_system_get(entity, dimension, &mut out) } {
+    match unsafe { acacia_particle_system_get(entity, kind, &mut out) } {
         StatusCode::Ok => Ok(out),
         status => Err(status),
     }
 }
 
-fn set(entity: FfiEntity, dimension: u8, data: FfiParticleSystem) -> StatusCode {
-    unsafe { acacia_particle_system_set(entity, dimension, &data) }
+fn set(entity: FfiEntity, kind: u8, data: FfiParticleSystem) -> StatusCode {
+    unsafe { acacia_particle_system_set(entity, kind, &data) }
 }
 
-fn status(entity: FfiEntity, dimension: u8) -> FfiParticleSystemStatus {
+fn status(entity: FfiEntity, kind: u8) -> FfiParticleSystemStatus {
     let mut out = FfiParticleSystemStatus {
         particle_count: u32::MAX,
         pending_emit: u32::MAX,
@@ -91,7 +107,7 @@ fn status(entity: FfiEntity, dimension: u8) -> FfiParticleSystemStatus {
         emitting: u8::MAX,
         alive: u8::MAX,
     };
-    let code = unsafe { acacia_particle_system_get_status(entity, dimension, &mut out) };
+    let code = unsafe { acacia_particle_system_get_status(entity, kind, &mut out) };
     assert_eq!(code, StatusCode::Ok);
     out
 }
@@ -121,7 +137,7 @@ fn authored_fields_round_trip() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = create_system(D3);
+    let entity = create_system(CPU_3D);
     let uuid = uuid::Uuid::new_v4();
     let data = FfiParticleSystem {
         effect: *uuid.as_bytes(),
@@ -129,13 +145,12 @@ fn authored_fields_round_trip() {
         max_particles: 512,
         sorting_order: -3,
         simulation_speed: 0.5,
-        backend: 1,
         seed_mode: 1,
         auto_play: 0,
         finished_action: 2,
     };
-    assert_eq!(set(entity, D3, data), StatusCode::Ok);
-    assert_eq!(get(entity, D3), Ok(data));
+    assert_eq!(set(entity, CPU_3D, data), StatusCode::Ok);
+    assert_eq!(get(entity, CPU_3D), Ok(data));
 
     clear_world_ptr();
 }
@@ -146,7 +161,7 @@ fn authored_fields_round_trip_in_2d() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = create_system(D2);
+    let entity = create_system(CPU_2D);
     let data = FfiParticleSystem {
         effect: *uuid::Uuid::new_v4().as_bytes(),
         seed: 77,
@@ -156,8 +171,8 @@ fn authored_fields_round_trip_in_2d() {
         finished_action: 1,
         ..authored()
     };
-    assert_eq!(set(entity, D2, data), StatusCode::Ok);
-    assert_eq!(get(entity, D2), Ok(data));
+    assert_eq!(set(entity, CPU_2D, data), StatusCode::Ok);
+    assert_eq!(get(entity, CPU_2D), Ok(data));
 
     clear_world_ptr();
 }
@@ -169,56 +184,44 @@ fn playback_walks_the_lifecycle() {
     set_world_ptr(&mut world as *mut World);
 
     #[cfg(feature = "acacia-particles3d")]
-    let dimension = D3;
+    let kind = CPU_3D;
     #[cfg(not(feature = "acacia-particles3d"))]
-    let dimension = D2;
-    let entity = create_system(dimension);
-    let fresh = status(entity, dimension);
+    let kind = CPU_2D;
+    let entity = create_system(kind);
+    let fresh = status(entity, kind);
     assert_eq!(fresh.state, PLAYING, "a default system plays on its own");
     assert_eq!((fresh.emitting, fresh.particle_count), (1, 0));
 
-    assert_eq!(
-        acacia_particle_system_pause(entity, dimension),
-        StatusCode::Ok
-    );
-    assert_eq!(status(entity, dimension).state, PAUSED);
-    assert_eq!(
-        acacia_particle_system_play(entity, dimension),
-        StatusCode::Ok
-    );
-    assert_eq!(status(entity, dimension).state, PLAYING);
+    assert_eq!(acacia_particle_system_pause(entity, kind), StatusCode::Ok);
+    assert_eq!(status(entity, kind).state, PAUSED);
+    assert_eq!(acacia_particle_system_play(entity, kind), StatusCode::Ok);
+    assert_eq!(status(entity, kind).state, PLAYING);
 
     // The default stop lets live particles finish.
-    assert_eq!(
-        acacia_particle_system_stop(entity, dimension, 0),
-        StatusCode::Ok
-    );
-    let finishing = status(entity, dimension);
+    assert_eq!(acacia_particle_system_stop(entity, kind, 0), StatusCode::Ok);
+    let finishing = status(entity, kind);
     assert_eq!((finishing.state, finishing.emitting), (FINISHING, 0));
+    assert_eq!(acacia_particle_system_stop(entity, kind, 1), StatusCode::Ok);
+    assert_eq!(status(entity, kind).state, STOPPED);
     assert_eq!(
-        acacia_particle_system_stop(entity, dimension, 1),
-        StatusCode::Ok
-    );
-    assert_eq!(status(entity, dimension).state, STOPPED);
-    assert_eq!(
-        acacia_particle_system_stop(entity, dimension, 2),
+        acacia_particle_system_stop(entity, kind, 2),
         StatusCode::InvalidArgument
     );
 
     assert_eq!(
-        acacia_particle_system_restart(entity, dimension, FfiBool::TRUE),
+        acacia_particle_system_restart(entity, kind, FfiBool::TRUE),
         StatusCode::Ok
     );
-    assert_eq!(status(entity, dimension).state, PLAYING);
+    assert_eq!(status(entity, kind).state, PLAYING);
 
     // A simulate runs at the next update and leaves the system paused.
     assert_eq!(
-        acacia_particle_system_simulate(entity, dimension, 1.5, FfiBool::FALSE),
+        acacia_particle_system_simulate(entity, kind, 1.5, FfiBool::FALSE),
         StatusCode::Ok
     );
     for bad in [-1.0, f32::NAN, f32::INFINITY] {
         assert_eq!(
-            acacia_particle_system_simulate(entity, dimension, bad, FfiBool::TRUE),
+            acacia_particle_system_simulate(entity, kind, bad, FfiBool::TRUE),
             StatusCode::InvalidArgument,
             "{bad}"
         );
@@ -233,31 +236,34 @@ fn emit_queues_particles_and_clear_drops_them() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = create_system(D3);
-    assert_eq!(acacia_particle_system_emit(entity, D3, 5), StatusCode::Ok);
+    let entity = create_system(CPU_3D);
+    assert_eq!(
+        acacia_particle_system_emit(entity, CPU_3D, 5),
+        StatusCode::Ok
+    );
     let mut params = no_overrides();
     params.flags = 1 | 4 | 64 | 128;
     params.position.y = 2.0;
     params.lifetime = 0.25;
     assert_eq!(
-        unsafe { acacia_particle_system_emit_with(entity, D3, 2, &params) },
+        unsafe { acacia_particle_system_emit_with(entity, CPU_3D, 2, &params) },
         StatusCode::Ok
     );
-    assert_eq!(status(entity, D3).pending_emit, 7);
+    assert_eq!(status(entity, CPU_3D).pending_emit, 7);
 
     params.flags = 256;
     assert_eq!(
-        unsafe { acacia_particle_system_emit_with(entity, D3, 1, &params) },
+        unsafe { acacia_particle_system_emit_with(entity, CPU_3D, 1, &params) },
         StatusCode::InvalidArgument,
         "unknown override bits are refused"
     );
     assert_eq!(
-        unsafe { acacia_particle_system_emit_with(entity, D3, 1, std::ptr::null()) },
+        unsafe { acacia_particle_system_emit_with(entity, CPU_3D, 1, std::ptr::null()) },
         StatusCode::InvalidArgument
     );
 
-    assert_eq!(acacia_particle_system_clear(entity, D3), StatusCode::Ok);
-    let cleared = status(entity, D3);
+    assert_eq!(acacia_particle_system_clear(entity, CPU_3D), StatusCode::Ok);
+    let cleared = status(entity, CPU_3D);
     assert_eq!((cleared.pending_emit, cleared.state), (0, PLAYING));
 
     clear_world_ptr();
@@ -269,15 +275,18 @@ fn set_keeps_the_runtime_state() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = create_system(D3);
-    assert_eq!(acacia_particle_system_emit(entity, D3, 4), StatusCode::Ok);
+    let entity = create_system(CPU_3D);
+    assert_eq!(
+        acacia_particle_system_emit(entity, CPU_3D, 4),
+        StatusCode::Ok
+    );
     let data = FfiParticleSystem {
         seed: 9,
         auto_play: 0,
         ..authored()
     };
-    assert_eq!(set(entity, D3, data), StatusCode::Ok);
-    let after = status(entity, D3);
+    assert_eq!(set(entity, CPU_3D, data), StatusCode::Ok);
+    let after = status(entity, CPU_3D);
     assert_eq!(
         (after.state, after.pending_emit),
         (PLAYING, 4),
@@ -294,16 +303,12 @@ fn set_rejects_invalid_fields() {
     set_world_ptr(&mut world as *mut World);
 
     #[cfg(feature = "acacia-particles3d")]
-    let dimension = D3;
+    let kind = CPU_3D;
     #[cfg(not(feature = "acacia-particles3d"))]
-    let dimension = D2;
-    let entity = create_system(dimension);
-    let before = get(entity, dimension).expect("system");
+    let kind = CPU_2D;
+    let entity = create_system(kind);
+    let before = get(entity, kind).expect("system");
     let invalid = [
-        FfiParticleSystem {
-            backend: 2,
-            ..authored()
-        },
         FfiParticleSystem {
             seed_mode: 2,
             ..authored()
@@ -327,26 +332,26 @@ fn set_rejects_invalid_fields() {
     ];
     for data in invalid {
         assert_eq!(
-            set(entity, dimension, data),
+            set(entity, kind, data),
             StatusCode::InvalidArgument,
             "{data:?}"
         );
     }
-    assert_eq!(get(entity, dimension), Ok(before), "nothing was written");
+    assert_eq!(get(entity, kind), Ok(before), "nothing was written");
 
     clear_world_ptr();
 }
 
 #[test]
-fn unknown_dimensions_are_invalid_arguments() {
+fn unknown_system_kinds_are_invalid_arguments() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_entity_create();
-    for dimension in [0, 3, u8::MAX] {
-        assert_eq!(get(entity, dimension), Err(StatusCode::InvalidArgument));
+    for kind in [0, 5, u8::MAX] {
+        assert_eq!(get(entity, kind), Err(StatusCode::InvalidArgument));
         assert_eq!(
-            acacia_particle_system_play(entity, dimension),
+            acacia_particle_system_play(entity, kind),
             StatusCode::InvalidArgument
         );
     }
@@ -356,16 +361,28 @@ fn unknown_dimensions_are_invalid_arguments() {
 
 #[test]
 #[cfg(feature = "acacia-particles3d")]
-fn the_dimension_picks_the_component() {
+fn the_system_kind_picks_the_component() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let entity = create_system(D3);
-    assert_eq!(get(entity, D2), Err(StatusCode::ComponentNotFound));
+    let entity = create_system(CPU_3D);
+    assert_eq!(get(entity, CPU_2D), Err(StatusCode::ComponentNotFound));
     assert_eq!(
-        acacia_particle_system_play(entity, D2),
+        acacia_particle_system_play(entity, CPU_2D),
         StatusCode::ComponentNotFound
     );
+    assert_eq!(get(entity, GPU_3D), Err(StatusCode::ComponentNotFound));
+
+    let gpu = create_system(GPU_3D);
+    assert_eq!(get(gpu, CPU_3D), Err(StatusCode::ComponentNotFound));
+    let data = FfiParticleSystem {
+        seed: 5,
+        ..authored()
+    };
+    assert_eq!(set(gpu, GPU_3D, data), StatusCode::Ok);
+    assert_eq!(get(gpu, GPU_3D), Ok(data));
+    assert_eq!(acacia_particle_system_pause(gpu, GPU_3D), StatusCode::Ok);
+    assert_eq!(status(gpu, GPU_3D).state, PAUSED);
 
     clear_world_ptr();
 }
@@ -377,30 +394,30 @@ fn bad_targets_are_reported() {
     set_world_ptr(&mut world as *mut World);
 
     let bare = acacia_entity_create();
-    assert_eq!(get(bare, D3), Err(StatusCode::ComponentNotFound));
+    assert_eq!(get(bare, CPU_3D), Err(StatusCode::ComponentNotFound));
     assert_eq!(
-        unsafe { acacia_particle_system_get(bare, D3, std::ptr::null_mut()) },
+        unsafe { acacia_particle_system_get(bare, CPU_3D, std::ptr::null_mut()) },
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        unsafe { acacia_particle_system_set(bare, D3, std::ptr::null()) },
+        unsafe { acacia_particle_system_set(bare, CPU_3D, std::ptr::null()) },
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        unsafe { acacia_particle_system_get_status(bare, D3, std::ptr::null_mut()) },
+        unsafe { acacia_particle_system_get_status(bare, CPU_3D, std::ptr::null_mut()) },
         StatusCode::InvalidArgument
     );
 
-    let dead = create_system(D3);
+    let dead = create_system(CPU_3D);
     acacia_scripting_core::ffi::entity::acacia_entity_destroy(dead);
-    assert_eq!(get(dead, D3), Err(StatusCode::EntityDead));
+    assert_eq!(get(dead, CPU_3D), Err(StatusCode::EntityDead));
     assert_eq!(
-        acacia_particle_system_play(dead, D3),
+        acacia_particle_system_play(dead, CPU_3D),
         StatusCode::EntityDead
     );
 
     clear_world_ptr();
-    assert_eq!(get(FfiEntity(1), D3), Err(StatusCode::InternalError));
+    assert_eq!(get(FfiEntity(1), CPU_3D), Err(StatusCode::InternalError));
 }
 
 #[test]
@@ -412,18 +429,24 @@ fn set_never_inserts_a_missing_system() {
     let entity = acacia_entity_create();
     #[cfg(feature = "acacia-particles3d")]
     {
-        assert_eq!(set(entity, D3, authored()), StatusCode::ComponentNotFound);
+        assert_eq!(
+            set(entity, CPU_3D, authored()),
+            StatusCode::ComponentNotFound
+        );
         with_world(|world| {
             let id = acacia_core::Entity::from(entity);
-            assert!(world.get_component::<ParticleSystem3D>(id).is_none());
+            assert!(world.get_component::<CpuParticleSystem3D>(id).is_none());
         });
     }
     #[cfg(feature = "acacia-particles2d")]
     {
-        assert_eq!(set(entity, D2, authored()), StatusCode::ComponentNotFound);
+        assert_eq!(
+            set(entity, CPU_2D, authored()),
+            StatusCode::ComponentNotFound
+        );
         with_world(|world| {
             let id = acacia_core::Entity::from(entity);
-            assert!(world.get_component::<ParticleSystem2D>(id).is_none());
+            assert!(world.get_component::<CpuParticleSystem2D>(id).is_none());
         });
     }
 
@@ -442,7 +465,7 @@ fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    let system = create_system(D3);
+    let system = create_system(CPU_3D);
     let bare = acacia_entity_create();
     let data = FfiParticleSystem {
         seed: 99,
@@ -451,12 +474,15 @@ fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
     };
 
     enter_deferred();
-    assert_eq!(set(system, D3, data), StatusCode::Ok);
-    assert_eq!(acacia_particle_system_emit(system, D3, 3), StatusCode::Ok);
-    assert_eq!(set(bare, D3, data), StatusCode::ComponentNotFound);
+    assert_eq!(set(system, CPU_3D, data), StatusCode::Ok);
+    assert_eq!(
+        acacia_particle_system_emit(system, CPU_3D, 3),
+        StatusCode::Ok
+    );
+    assert_eq!(set(bare, CPU_3D, data), StatusCode::ComponentNotFound);
     // Applied immediately, while the scope is still open.
-    assert_eq!(get(system, D3).map(|data| data.seed), Ok(99));
-    assert_eq!(status(system, D3).pending_emit, 3);
+    assert_eq!(get(system, CPU_3D).map(|data| data.seed), Ok(99));
+    assert_eq!(status(system, CPU_3D).pending_emit, 3);
     exit_deferred();
     crate::domain_commands::flush_domain_commands(&mut world);
     assert_eq!(
@@ -464,7 +490,7 @@ fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
         StatusCode::Ok
     );
     assert!(world
-        .get_component::<ParticleSystem3D>(acacia_core::Entity::from(bare))
+        .get_component::<CpuParticleSystem3D>(acacia_core::Entity::from(bare))
         .is_none());
 
     clear_world_ptr();

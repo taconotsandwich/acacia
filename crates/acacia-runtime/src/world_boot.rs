@@ -208,12 +208,20 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.audio.AudioListener3D",
     },
     PresentationComponent {
-        name: "ParticleSystem3D",
-        descriptor_key: "acacia.particles3d.ParticleSystem3D",
+        name: "CpuParticleSystem3D",
+        descriptor_key: "acacia.particles3d.CpuParticleSystem3D",
     },
     PresentationComponent {
-        name: "ParticleSystem2D",
-        descriptor_key: "acacia.particles2d.ParticleSystem2D",
+        name: "GpuParticleSystem3D",
+        descriptor_key: "acacia.particles3d.GpuParticleSystem3D",
+    },
+    PresentationComponent {
+        name: "CpuParticleSystem2D",
+        descriptor_key: "acacia.particles2d.CpuParticleSystem2D",
+    },
+    PresentationComponent {
+        name: "GpuParticleSystem2D",
+        descriptor_key: "acacia.particles2d.GpuParticleSystem2D",
     },
 ];
 

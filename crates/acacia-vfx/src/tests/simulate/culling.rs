@@ -75,7 +75,7 @@ fn time_with_delta(delta_secs: f32) -> Time {
 #[cfg(feature = "particles3d")]
 fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
+    world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_event::<ParticleDeathEvent>();
@@ -110,22 +110,22 @@ fn spawn_camera_3d(world: &mut World, position: Vec3, camera: Camera3D) -> Entit
 #[cfg(feature = "particles3d")]
 fn spawn_emitter_3d(world: &mut World, effect_id: AssetId, position: Vec3) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, ParticleSystem3D::from_ref(AssetRef::new(effect_id)));
+    world.add_component(entity, CpuParticleSystem3D::from_ref(AssetRef::new(effect_id)));
     world.add_component(entity, transform_3d(position));
     entity
 }
 
 #[cfg(feature = "particles3d")]
 fn run_simulate_3d(world: &mut World) {
-    let mut system = particle_simulate_3d.into_system();
+    let mut system = particle_simulate_3d::<CpuParticleSystem3D>.into_system();
     system.initialize(world);
     system.run(world);
 }
 
 #[cfg(feature = "particles3d")]
-fn emitter_3d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, ParticleSystem3D> {
+fn emitter_3d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, CpuParticleSystem3D> {
     world
-        .get_component::<ParticleSystem3D>(entity)
+        .get_component::<CpuParticleSystem3D>(entity)
         .expect("emitter component")
 }
 
@@ -336,7 +336,7 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
 #[cfg(feature = "particles2d")]
 fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSize>) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<ParticleSystem2D>("ParticleSystem2D");
+    world.register_enableable_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_enableable_component::<Camera2D>("Camera2D");
     world.register_event::<ParticleDeathEvent>();
@@ -378,22 +378,22 @@ fn spawn_camera_2d(world: &mut World, position: Vec2) {
 #[cfg(feature = "particles2d")]
 fn spawn_emitter_2d(world: &mut World, effect_id: AssetId, position: Vec2) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, ParticleSystem2D::from_ref(AssetRef::new(effect_id)));
+    world.add_component(entity, CpuParticleSystem2D::from_ref(AssetRef::new(effect_id)));
     world.add_component(entity, transform_2d(position));
     entity
 }
 
 #[cfg(feature = "particles2d")]
 fn run_simulate_2d(world: &mut World) {
-    let mut system = particle_simulate_2d.into_system();
+    let mut system = particle_simulate_2d::<CpuParticleSystem2D>.into_system();
     system.initialize(world);
     system.run(world);
 }
 
 #[cfg(feature = "particles2d")]
-fn emitter_2d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, ParticleSystem2D> {
+fn emitter_2d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, CpuParticleSystem2D> {
     world
-        .get_component::<ParticleSystem2D>(entity)
+        .get_component::<CpuParticleSystem2D>(entity)
         .expect("emitter component")
 }
 

@@ -426,6 +426,8 @@
     <Compile Include="NetworkingAttributes.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">
+    <Compile Include="Particles2D/CpuParticleSystem2D.cs" />
+    <Compile Include="Particles2D/GpuParticleSystem2D.cs" />
     <Compile Include="Particles2D/Particle2D.cs" />
     <Compile Include="Particles2D/ParticleSystem2D.cs" />
     <Compile Include="Enablement/ParticleSystem2D.g.cs" />
@@ -439,6 +441,8 @@
     <Compile Include="Particles/ParticleSystemNative.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
+    <Compile Include="Particles3D/CpuParticleSystem3D.cs" />
+    <Compile Include="Particles3D/GpuParticleSystem3D.cs" />
     <Compile Include="Particles3D/Particle3D.cs" />
     <Compile Include="Particles3D/ParticleSystem3D.cs" />
     <Compile Include="Enablement/ParticleSystem3D.g.cs" />

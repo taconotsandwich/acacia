@@ -17,8 +17,8 @@ const EMIT_KNOWN: u32 = 255;
 
 /// Start or resume playing.
 #[no_mangle]
-pub extern "C" fn acacia_particle_system_play(entity: FfiEntity, dimension: u8) -> StatusCode {
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+pub extern "C" fn acacia_particle_system_play(entity: FfiEntity, system_kind: u8) -> StatusCode {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.play();
         StatusCode::Ok
     })
@@ -26,8 +26,8 @@ pub extern "C" fn acacia_particle_system_play(entity: FfiEntity, dimension: u8) 
 
 /// Freeze the system, keeping its particles.
 #[no_mangle]
-pub extern "C" fn acacia_particle_system_pause(entity: FfiEntity, dimension: u8) -> StatusCode {
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+pub extern "C" fn acacia_particle_system_pause(entity: FfiEntity, system_kind: u8) -> StatusCode {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.pause();
         StatusCode::Ok
     })
@@ -38,7 +38,7 @@ pub extern "C" fn acacia_particle_system_pause(entity: FfiEntity, dimension: u8)
 #[no_mangle]
 pub extern "C" fn acacia_particle_system_stop(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     behavior: u8,
 ) -> StatusCode {
     let behavior = match behavior {
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_particle_system_stop(
             return StatusCode::InvalidArgument;
         }
     };
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.stop_with(behavior);
         StatusCode::Ok
     })
@@ -60,11 +60,11 @@ pub extern "C" fn acacia_particle_system_stop(
 #[no_mangle]
 pub extern "C" fn acacia_particle_system_restart(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     keep_seed: FfiBool,
 ) -> StatusCode {
     let keep_seed = bool::from(keep_seed);
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.restart(keep_seed);
         StatusCode::Ok
     })
@@ -72,8 +72,8 @@ pub extern "C" fn acacia_particle_system_restart(
 
 /// Remove every live particle without changing the playback state.
 #[no_mangle]
-pub extern "C" fn acacia_particle_system_clear(entity: FfiEntity, dimension: u8) -> StatusCode {
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+pub extern "C" fn acacia_particle_system_clear(entity: FfiEntity, system_kind: u8) -> StatusCode {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.clear();
         StatusCode::Ok
     })
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_particle_system_clear(entity: FfiEntity, dimension: u8)
 #[no_mangle]
 pub extern "C" fn acacia_particle_system_simulate(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     seconds: f32,
     restart: FfiBool,
 ) -> StatusCode {
@@ -93,7 +93,7 @@ pub extern "C" fn acacia_particle_system_simulate(
         return StatusCode::InvalidArgument;
     }
     let restart = bool::from(restart);
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.simulate(seconds, restart);
         StatusCode::Ok
     })
@@ -103,10 +103,10 @@ pub extern "C" fn acacia_particle_system_simulate(
 #[no_mangle]
 pub extern "C" fn acacia_particle_system_emit(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     count: u32,
 ) -> StatusCode {
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.emit(count);
         StatusCode::Ok
     })
@@ -139,7 +139,7 @@ fn emit_params<V: FfiVector>(params: &FfiParticleEmitParams) -> EmitParams<V> {
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_emit_with(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     count: u32,
     params: *const FfiParticleEmitParams,
 ) -> StatusCode {
@@ -151,7 +151,7 @@ pub unsafe extern "C" fn acacia_particle_system_emit_with(
         set_last_error("params.flags has unknown bits");
         return StatusCode::InvalidArgument;
     }
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.emit_with(count, emit_params(&params));
         StatusCode::Ok
     })

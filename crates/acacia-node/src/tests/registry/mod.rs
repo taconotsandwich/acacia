@@ -211,6 +211,14 @@ fn default_descriptor_keys_use_package_owned_namespaces() {
         default_descriptor_key_for_component("ParticleSystem3D").as_str(),
         "acacia.particles3d.ParticleSystem3D"
     );
+    assert_eq!(
+        default_descriptor_key_for_component("CpuParticleSystem3D").as_str(),
+        "acacia.particles3d.CpuParticleSystem3D"
+    );
+    assert_eq!(
+        default_descriptor_key_for_component("GpuParticleSystem2D").as_str(),
+        "acacia.particles2d.GpuParticleSystem2D"
+    );
 }
 
 #[test]

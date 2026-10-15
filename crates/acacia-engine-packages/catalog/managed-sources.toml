@@ -497,6 +497,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-particles2d"]]
 files = [
+  "Particles2D/CpuParticleSystem2D.cs",
+  "Particles2D/GpuParticleSystem2D.cs",
   "Particles2D/Particle2D.cs",
   "Particles2D/ParticleSystem2D.cs",
   "Enablement/ParticleSystem2D.g.cs",
@@ -516,6 +518,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-particles3d"]]
 files = [
+  "Particles3D/CpuParticleSystem3D.cs",
+  "Particles3D/GpuParticleSystem3D.cs",
   "Particles3D/Particle3D.cs",
   "Particles3D/ParticleSystem3D.cs",
   "Enablement/ParticleSystem3D.g.cs",

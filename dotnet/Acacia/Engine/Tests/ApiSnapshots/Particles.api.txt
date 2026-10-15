@@ -94,6 +94,16 @@ enum Acacia.Engine.Particles.ParticleSystemState : byte
     Playing = 0
     Stopped = 2
 
+sealed class Acacia.Engine.Particles2D.CpuParticleSystem2D : ParticleSystem2D
+    ParticleBackend Backend { get; }
+    int GetParticles(Span<Particle2D> destination)
+    int SetParticles(ReadOnlySpan<Particle2D> particles)
+    static CpuParticleSystem2D Of(EntityRef entity)
+
+sealed class Acacia.Engine.Particles2D.GpuParticleSystem2D : ParticleSystem2D
+    ParticleBackend Backend { get; }
+    static GpuParticleSystem2D Of(EntityRef entity)
+
 struct Acacia.Engine.Particles2D.Particle2D
     Vector2 Position
     Vector2 Velocity
@@ -114,9 +124,9 @@ readonly struct Acacia.Engine.Particles2D.ParticleEmitParams2D
     float? Rotation { get; init; }
     float? Size { get; init; }
 
-sealed class Acacia.Engine.Particles2D.ParticleSystem2D : Component2D, IEnableableComponent
+abstract class Acacia.Engine.Particles2D.ParticleSystem2D : Component2D, IEnableableComponent
     AssetRef<ParticleEffect> Effect { get; set; }
-    ParticleBackend Backend { get; set; }
+    ParticleBackend Backend { get; }
     ParticleFinishedAction FinishedAction { get; set; }
     ParticleParameters Parameters { get; }
     ParticleSeedMode SeedMode { get; set; }
@@ -131,11 +141,9 @@ sealed class Acacia.Engine.Particles2D.ParticleSystem2D : Component2D, IEnableab
     bool IsStopped { get; }
     float PlaybackTime { get; }
     float SimulationSpeed { get; set; }
-    int GetParticles(Span<Particle2D> destination)
     int MaxParticles { get; set; }
     int ParticleCount { get; }
     int PendingEmit { get; }
-    int SetParticles(ReadOnlySpan<Particle2D> particles)
     int SortingOrder { get; set; }
     static ParticleSystem2D Of(EntityRef entity)
     ulong Seed { get; set; }
@@ -147,6 +155,16 @@ sealed class Acacia.Engine.Particles2D.ParticleSystem2D : Component2D, IEnableab
     void Restart(bool keepSeed = false)
     void Simulate(float seconds, bool restart = true)
     void Stop(ParticleStopBehavior behavior = ParticleStopBehavior.StopEmitting)
+
+sealed class Acacia.Engine.Particles3D.CpuParticleSystem3D : ParticleSystem3D
+    ParticleBackend Backend { get; }
+    int GetParticles(Span<Particle3D> destination)
+    int SetParticles(ReadOnlySpan<Particle3D> particles)
+    static CpuParticleSystem3D Of(EntityRef entity)
+
+sealed class Acacia.Engine.Particles3D.GpuParticleSystem3D : ParticleSystem3D
+    ParticleBackend Backend { get; }
+    static GpuParticleSystem3D Of(EntityRef entity)
 
 struct Acacia.Engine.Particles3D.Particle3D
     Vector3 Position
@@ -168,9 +186,9 @@ readonly struct Acacia.Engine.Particles3D.ParticleEmitParams3D
     float? Rotation { get; init; }
     float? Size { get; init; }
 
-sealed class Acacia.Engine.Particles3D.ParticleSystem3D : Component3D, IEnableableComponent
+abstract class Acacia.Engine.Particles3D.ParticleSystem3D : Component3D, IEnableableComponent
     AssetRef<ParticleEffect> Effect { get; set; }
-    ParticleBackend Backend { get; set; }
+    ParticleBackend Backend { get; }
     ParticleFinishedAction FinishedAction { get; set; }
     ParticleParameters Parameters { get; }
     ParticleSeedMode SeedMode { get; set; }
@@ -185,11 +203,9 @@ sealed class Acacia.Engine.Particles3D.ParticleSystem3D : Component3D, IEnableab
     bool IsStopped { get; }
     float PlaybackTime { get; }
     float SimulationSpeed { get; set; }
-    int GetParticles(Span<Particle3D> destination)
     int MaxParticles { get; set; }
     int ParticleCount { get; }
     int PendingEmit { get; }
-    int SetParticles(ReadOnlySpan<Particle3D> particles)
     int SortingOrder { get; set; }
     static ParticleSystem3D Of(EntityRef entity)
     ulong Seed { get; set; }

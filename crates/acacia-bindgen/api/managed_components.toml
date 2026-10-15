@@ -151,17 +151,19 @@ rust_probe = "world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_
 
 [[managed_components]]
 id = 31
-name = "ParticleSystem3D"
+name = "CpuParticleSystem3D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Particles3D.ParticleSystem3D"
-rust_probe = "world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Particles3D.CpuParticleSystem3D"
+csharp_bases = ["global::Acacia.Engine.Particles3D.ParticleSystem3D"]
+rust_probe = "world.get_component::<acacia_vfx::CpuParticleSystem3D>(entity).is_some()"
 
 [[managed_components]]
 id = 59
-name = "ParticleSystem2D"
+name = "CpuParticleSystem2D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Particles2D.ParticleSystem2D"
-rust_probe = "world.get_component::<acacia_vfx::ParticleSystem2D>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Particles2D.CpuParticleSystem2D"
+csharp_bases = ["global::Acacia.Engine.Particles2D.ParticleSystem2D"]
+rust_probe = "world.get_component::<acacia_vfx::CpuParticleSystem2D>(entity).is_some()"
 
 [[managed_components]]
 id = 33
@@ -471,3 +473,19 @@ name = "TextRenderer"
 enableable = true
 csharp_type = "global::Acacia.Engine.TextRenderer"
 rust_probe = "world.get_component::<acacia_ui::TextRenderer>(entity).is_some()"
+
+[[managed_components]]
+id = 66
+name = "GpuParticleSystem3D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Particles3D.GpuParticleSystem3D"
+csharp_bases = ["global::Acacia.Engine.Particles3D.ParticleSystem3D"]
+rust_probe = "world.get_component::<acacia_vfx::GpuParticleSystem3D>(entity).is_some()"
+
+[[managed_components]]
+id = 67
+name = "GpuParticleSystem2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Particles2D.GpuParticleSystem2D"
+csharp_bases = ["global::Acacia.Engine.Particles2D.ParticleSystem2D"]
+rust_probe = "world.get_component::<acacia_vfx::GpuParticleSystem2D>(entity).is_some()"

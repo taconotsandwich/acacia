@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Emitter controls: playback, emission, parameters, particle access
+// Emitter controls: playback, emission, parameters
 // ---------------------------------------------------------------------------
 
 /// Generate the script-facing control half of a concrete emitter component.
@@ -179,37 +179,6 @@ macro_rules! define_emitter_controls {
             /// default applies again. Returns whether there was one.
             pub fn reset_parameter(&mut self, name: &str) -> bool {
                 self.parameters.remove(ParameterId::from_name(name))
-            }
-
-            /// Append every live particle, in world space, to `out` after
-            /// clearing it. Only the CPU backend keeps particles where they
-            /// can be read.
-            pub fn read_particles(
-                &self,
-                out: &mut Vec<Particle<$vec>>,
-            ) -> Result<(), ParticleAccessError> {
-                out.clear();
-                if self.backend == ParticleBackend::Gpu {
-                    return Err(ParticleAccessError::GpuBackend);
-                }
-                self.core.read_particles(out);
-                Ok(())
-            }
-
-            /// Replace the live particles with `particles` (world space).
-            /// Particles that stay alive keep their random seeds; written
-            /// colors, sizes and rotations become the particles' start
-            /// values, which over-lifetime modifiers keep scaling. Returns
-            /// how many were written. Only the CPU backend accepts particles.
-            pub fn write_particles(
-                &mut self,
-                particles: &[Particle<$vec>],
-            ) -> Result<u32, ParticleAccessError> {
-                if self.backend == ParticleBackend::Gpu {
-                    return Err(ParticleAccessError::GpuBackend);
-                }
-                let seed = fold_seed(self.active_seed());
-                Ok(self.core.write_particles(particles, seed))
             }
         }
     };

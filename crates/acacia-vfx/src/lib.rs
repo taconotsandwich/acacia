@@ -1,10 +1,11 @@
 //! Particle effects for the acacia engine.
 //!
 //! A [`ParticleEffect`] asset describes what an emitter spawns, how its
-//! particles behave and how they draw. A [`ParticleSystem3D`] or
-//! [`ParticleSystem2D`] component plays one effect on a node, on the CPU or
-//! the GPU ([`ParticleBackend`]); [`VfxPlugin`] simulates them and
-//! [`VfxRenderPlugin`] draws them.
+//! particles behave and how they draw. A particle system component plays one
+//! effect on a node: [`CpuParticleSystem3D`] or [`GpuParticleSystem3D`] in
+//! 3D, [`CpuParticleSystem2D`] or [`GpuParticleSystem2D`] in 2D, the type
+//! choosing the backend ([`ParticleBackend`]). [`VfxPlugin`] simulates them
+//! and [`VfxRenderPlugin`] draws them.
 //!
 //! The crate root is the whole supported API, frozen as [`spec`] describes.
 //! [`unstable`] holds engine tooling hooks that may change in any release.
@@ -76,14 +77,13 @@ pub use effect::{
     ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
     SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, CURRENT_SCHEMA,
 };
-pub use emitter::{
-    EmitParams, EmitterState, FinishedAction, Particle, ParticleAccessError, ParticleBackend,
-    SeedMode, StopBehavior,
-};
 #[cfg(feature = "particles2d")]
-pub use emitter::{EmitParams2D, Particle2D, ParticleSystem2D};
+pub use emitter::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
 #[cfg(feature = "particles3d")]
-pub use emitter::{EmitParams3D, Particle3D, ParticleSystem3D};
+pub use emitter::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
+pub use emitter::{
+    EmitParams, EmitterState, FinishedAction, Particle, ParticleBackend, SeedMode, StopBehavior,
+};
 pub use events::{
     CollisionConfig, CollisionMode, EventConfig, ParticleCollisionEvent, ParticleDeathEvent,
     ParticleDimension, ParticleSystemFinishedEvent,
@@ -111,9 +111,9 @@ pub mod spec {}
 pub mod unstable {
     pub use crate::node_descriptors::register_emitter_descriptors;
     #[cfg(feature = "particles2d")]
-    pub use crate::node_descriptors::register_particle_emitter_2d_descriptor;
+    pub use crate::node_descriptors::register_particle_system_2d_descriptors;
     #[cfg(feature = "particles3d")]
-    pub use crate::node_descriptors::register_particle_emitter_descriptor;
+    pub use crate::node_descriptors::register_particle_system_3d_descriptors;
 
     #[cfg(feature = "shader-authoring")]
     pub use crate::shader_registry::*;
@@ -125,7 +125,8 @@ pub mod unstable {
         crate::render_gpu::prepare_gpu_particles_system(world);
     }
 
-    /// The live particles of a GPU 3D emitter after the last executed frame,
+    /// The live particles of a [`GpuParticleSystem3D`](crate::GpuParticleSystem3D)
+    /// after the last executed frame,
     /// in world space and draw order, read back from the device. Blocks on
     /// the device; for the CPU/GPU parity tests.
     #[cfg(all(feature = "particles3d", not(target_arch = "wasm32")))]
@@ -136,7 +137,8 @@ pub mod unstable {
         crate::render_gpu::read_gpu_particles(world, entity)
     }
 
-    /// [`read_gpu_particles`] for a GPU 2D emitter.
+    /// [`read_gpu_particles`] for a
+    /// [`GpuParticleSystem2D`](crate::GpuParticleSystem2D).
     #[cfg(all(feature = "particles2d", not(target_arch = "wasm32")))]
     pub fn read_gpu_particles_2d(
         world: &acacia_ecs::world::World,

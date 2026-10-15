@@ -1,13 +1,15 @@
 // ---------------------------------------------------------------------------
-// GPU frame planning (per emitter dimension)
+// The GPU backend half (per dimension)
 // ---------------------------------------------------------------------------
 
+/// Generate what only a GPU particle system has: the step and sub-emitter
+/// release recorded for the GPU executor, and the plan exchange with it.
 macro_rules! define_emitter_gpu {
     ($name:ident, $vec:ty) => {
         impl $name {
             /// Run this frame's timeline and record its steps for the GPU executor
             /// (see [`crate::gpu::GpuFramePlan`]).
-            fn plan_gpu_frame(
+            fn step_backend(
                 &mut self,
                 effect: &CompiledEffect,
                 dt: f32,
@@ -54,7 +56,7 @@ macro_rules! define_emitter_gpu {
             /// Record each sub-emitter's release and step, which the executor runs
             /// after the parent's steps. Children follow the parent: a paused or
             /// stopped emitter neither releases nor advances them.
-            fn plan_gpu_children(
+            fn release_children(
                 &mut self,
                 effect: &CompiledEffect,
                 children: &[Option<Arc<CompiledEffect>>],
@@ -96,6 +98,12 @@ macro_rules! define_emitter_gpu {
                 core.gpu.child_lifetime = lifetime;
             }
 
+            /// How many times this emitter has been cleared. The executor
+            /// compares it with the generation its buffers last matched.
+            pub(crate) fn clear_generation(&self) -> u32 {
+                self.core.clear_generation
+            }
+
             /// Take the plan the GPU executor runs this frame, leaving an empty one.
             pub(crate) fn take_gpu_plan(&mut self) -> GpuFramePlan {
                 std::mem::take(&mut self.core.gpu.plan)
@@ -123,9 +131,3 @@ macro_rules! define_emitter_gpu {
         }
     };
 }
-
-#[cfg(feature = "particles3d")]
-define_emitter_gpu!(ParticleSystem3D, Vec3);
-
-#[cfg(feature = "particles2d")]
-define_emitter_gpu!(ParticleSystem2D, Vec2);

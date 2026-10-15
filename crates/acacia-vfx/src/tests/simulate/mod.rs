@@ -3,7 +3,7 @@ use crate::effect::{Burst, EmitterShapeDesc};
 #[cfg(feature = "particles3d")]
 use crate::effect::{GravityModifier, MeshRef, ModifierDesc, RenderMode};
 #[cfg(feature = "particles3d")]
-use crate::emitter::ParticleSystem3D;
+use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::events::CollisionMode;
 #[cfg(feature = "particles3d")]
 use crate::test_support::{step_colliding, step_with};
@@ -16,7 +16,7 @@ use glam::Quat;
 
 /// Step the helper directly via the emitter's `simulate_step` (no World).
 #[cfg(feature = "particles3d")]
-fn step_3d(emitter: &mut ParticleSystem3D, effect: &ParticleEffect, dt: f32, pos: Vec3) {
+fn step_3d(emitter: &mut CpuParticleSystem3D, effect: &ParticleEffect, dt: f32, pos: Vec3) {
     emitter.simulate_step(effect, dt, pos, Quat::IDENTITY);
 }
 

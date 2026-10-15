@@ -13,9 +13,9 @@ use acacia_ecs::GlobalTransform2D;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_vfx::{
-    ColorModifier, DragModifier, EmitterShapeDesc, Gradient, GravityModifier, ModifierDesc,
-    NoiseModifier, Particle2D, ParticleBackend, ParticleColor, ParticleEffect, ParticleSystem2D,
-    ParticleValue, SimulationSpace, VfxPlugin,
+    ColorModifier, CpuParticleSystem2D, DragModifier, EmitterShapeDesc, GpuParticleSystem2D,
+    Gradient, GravityModifier, ModifierDesc, NoiseModifier, Particle2D, ParticleBackend,
+    ParticleColor, ParticleEffect, ParticleValue, SimulationSpace, VfxPlugin,
 };
 use glam::{Vec2, Vec3, Vec4};
 
@@ -77,11 +77,19 @@ fn fixture(
         HandleState::Loaded,
         "the effect loads synchronously"
     );
-    let mut emitter = ParticleSystem2D::from_ref(AssetRef::new(id));
-    emitter.backend = backend;
-    emitter.seed = SEED;
     let entity = app.world.spawn();
-    app.world.add_component(entity, emitter);
+    match backend {
+        ParticleBackend::Gpu => {
+            let mut emitter = GpuParticleSystem2D::from_ref(AssetRef::new(id));
+            emitter.seed = SEED;
+            app.world.add_component(entity, emitter);
+        }
+        _ => {
+            let mut emitter = CpuParticleSystem2D::from_ref(AssetRef::new(id));
+            emitter.seed = SEED;
+            app.world.add_component(entity, emitter);
+        }
+    }
     app.world.add_component(entity, transform);
     (app, entity)
 }
@@ -89,10 +97,9 @@ fn fixture(
 fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle2D> {
     let mut out = Vec::new();
     app.world
-        .get_component::<ParticleSystem2D>(entity)
+        .get_component::<CpuParticleSystem2D>(entity)
         .expect("the CPU emitter exists")
-        .read_particles(&mut out)
-        .expect("CPU particles are readable");
+        .read_particles(&mut out);
     out
 }
 

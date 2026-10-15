@@ -16,9 +16,9 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::{build_shader_library, ShaderBackend};
 use acacia_vfx::{
-    ColorModifier, Curve, DragModifier, EmitterShapeDesc, Gradient, GravityModifier, ModifierDesc,
-    Particle3D, ParticleBackend, ParticleColor, ParticleEffect, ParticleSystem3D, ParticleValue,
-    SimulationSpace, SizeModifier, VfxPlugin,
+    ColorModifier, CpuParticleSystem3D, Curve, DragModifier, EmitterShapeDesc, GpuParticleSystem3D,
+    Gradient, GravityModifier, ModifierDesc, Particle3D, ParticleBackend, ParticleColor,
+    ParticleEffect, ParticleValue, SimulationSpace, SizeModifier, VfxPlugin,
 };
 use glam::{Quat, Vec3, Vec4};
 
@@ -94,11 +94,19 @@ fn fixture(
         HandleState::Loaded,
         "the effect loads synchronously"
     );
-    let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(id));
-    emitter.backend = backend;
-    emitter.seed = SEED;
     let entity = app.world.spawn();
-    app.world.add_component(entity, emitter);
+    match backend {
+        ParticleBackend::Gpu => {
+            let mut emitter = GpuParticleSystem3D::from_ref(AssetRef::new(id));
+            emitter.seed = SEED;
+            app.world.add_component(entity, emitter);
+        }
+        _ => {
+            let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id));
+            emitter.seed = SEED;
+            app.world.add_component(entity, emitter);
+        }
+    }
     app.world.add_component(entity, transform);
     (app, entity)
 }
@@ -114,10 +122,9 @@ pub(super) fn step(app: &mut App) {
 fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle3D> {
     let mut out = Vec::new();
     app.world
-        .get_component::<ParticleSystem3D>(entity)
+        .get_component::<CpuParticleSystem3D>(entity)
         .expect("the CPU emitter exists")
-        .read_particles(&mut out)
-        .expect("CPU particles are readable");
+        .read_particles(&mut out);
     out
 }
 

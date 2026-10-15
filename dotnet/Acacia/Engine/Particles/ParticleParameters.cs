@@ -45,7 +45,7 @@ public readonly struct ParticleParameters
         fixed (byte* name = parameter.Utf8)
         {
             native.Check(NativeMethods.acacia_particle_system_has_parameter(
-                native.Entity, native.Dimension, (nint)name, parameter.Utf8.Length, (nint)(&has)));
+                native.Entity, native.Kind, (nint)name, parameter.Utf8.Length, (nint)(&has)));
         }
         return RuntimeReferenceGuards.ReadBoolByte(has, $"{native.TypeName}.Parameters.Has");
     }
@@ -62,7 +62,7 @@ public readonly struct ParticleParameters
         fixed (byte* name = parameter.Utf8)
         {
             native.Check(NativeMethods.acacia_particle_system_reset_parameter(
-                native.Entity, native.Dimension, (nint)name, parameter.Utf8.Length, (nint)(&removed)));
+                native.Entity, native.Kind, (nint)name, parameter.Utf8.Length, (nint)(&removed)));
         }
         return RuntimeReferenceGuards.ReadBoolByte(removed, $"{native.TypeName}.Parameters.Reset");
     }
@@ -207,7 +207,7 @@ public readonly struct ParticleParameters
         fixed (byte* name = parameter.Utf8)
         {
             native.Check(NativeMethods.acacia_particle_system_set_parameter(
-                native.Entity, native.Dimension, (nint)name, parameter.Utf8.Length, (nint)(&value)));
+                native.Entity, native.Kind, (nint)name, parameter.Utf8.Length, (nint)(&value)));
         }
     }
 
@@ -229,7 +229,7 @@ public readonly struct ParticleParameters
         fixed (byte* name = parameter.Utf8)
         {
             status = NativeMethods.acacia_particle_system_get_parameter(
-                native.Entity, native.Dimension, (nint)name, parameter.Utf8.Length, (nint)(&raw));
+                native.Entity, native.Kind, (nint)name, parameter.Utf8.Length, (nint)(&raw));
         }
         if (status == StatusCode.InvalidArgument)
         {

@@ -1,16 +1,9 @@
 use acacia_core::AssetRef;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode};
-use acacia_vfx::{EmitterState, FinishedAction, ParticleBackend, SeedMode};
+use acacia_vfx::{EmitterState, FinishedAction, SeedMode};
 
 use super::access::{null_pointer, with_particle_system};
-
-fn backend_code(backend: ParticleBackend) -> u8 {
-    match backend {
-        ParticleBackend::Cpu => 0,
-        _ => 1,
-    }
-}
 
 fn seed_mode_code(mode: SeedMode) -> u8 {
     match mode {
@@ -44,7 +37,6 @@ struct Authored {
     max_particles: u32,
     sorting_order: i32,
     simulation_speed: f32,
-    backend: ParticleBackend,
     seed_mode: SeedMode,
     auto_play: bool,
     finished_action: FinishedAction,
@@ -57,11 +49,6 @@ fn invalid(message: &str) -> StatusCode {
 
 impl Authored {
     fn decode(data: &FfiParticleSystem) -> Result<Self, StatusCode> {
-        let backend = match data.backend {
-            0 => ParticleBackend::Cpu,
-            1 => ParticleBackend::Gpu,
-            _ => return Err(invalid("backend must be 0 (Cpu) or 1 (Gpu)")),
-        };
         let seed_mode = match data.seed_mode {
             0 => SeedMode::Fixed,
             1 => SeedMode::Random,
@@ -91,7 +78,6 @@ impl Authored {
             max_particles: data.max_particles,
             sorting_order: data.sorting_order,
             simulation_speed: data.simulation_speed,
-            backend,
             seed_mode,
             auto_play,
             finished_action,
@@ -99,7 +85,7 @@ impl Authored {
     }
 }
 
-/// Copy the authored fields of a particle system (either dimension).
+/// Copy the authored fields of a particle system (any of the four).
 macro_rules! encode_system {
     ($system:expr) => {
         FfiParticleSystem {
@@ -108,7 +94,6 @@ macro_rules! encode_system {
             max_particles: $system.max_particles,
             sorting_order: $system.sorting_order,
             simulation_speed: $system.simulation_speed,
-            backend: backend_code($system.backend),
             seed_mode: seed_mode_code($system.seed_mode),
             auto_play: u8::from($system.auto_play),
             finished_action: finished_action_code($system.finished_action),
@@ -124,13 +109,13 @@ macro_rules! encode_system {
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_get(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     out: *mut FfiParticleSystem,
 ) -> StatusCode {
     if out.is_null() {
         return null_pointer();
     }
-    with_particle_system!(read_component_or_report, entity, dimension, |system| {
+    with_particle_system!(read_component_or_report, entity, system_kind, |system| {
         unsafe { *out = encode_system!(system) };
         StatusCode::Ok
     })
@@ -146,7 +131,7 @@ pub unsafe extern "C" fn acacia_particle_system_get(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_set(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     data: *const FfiParticleSystem,
 ) -> StatusCode {
     if data.is_null() {
@@ -156,13 +141,12 @@ pub unsafe extern "C" fn acacia_particle_system_set(
         Ok(authored) => authored,
         Err(status) => return status,
     };
-    with_particle_system!(write_component_or_report, entity, dimension, |system| {
+    with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.effect = authored.effect;
         system.seed = authored.seed;
         system.max_particles = authored.max_particles;
         system.sorting_order = authored.sorting_order;
         system.simulation_speed = authored.simulation_speed;
-        system.backend = authored.backend;
         system.seed_mode = authored.seed_mode;
         system.auto_play = authored.auto_play;
         system.finished_action = authored.finished_action;
@@ -178,13 +162,13 @@ pub unsafe extern "C" fn acacia_particle_system_set(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_system_get_status(
     entity: FfiEntity,
-    dimension: u8,
+    system_kind: u8,
     out: *mut FfiParticleSystemStatus,
 ) -> StatusCode {
     if out.is_null() {
         return null_pointer();
     }
-    with_particle_system!(read_component_or_report, entity, dimension, |system| {
+    with_particle_system!(read_component_or_report, entity, system_kind, |system| {
         let status = FfiParticleSystemStatus {
             particle_count: system.particle_count(),
             pending_emit: system.pending_emit(),

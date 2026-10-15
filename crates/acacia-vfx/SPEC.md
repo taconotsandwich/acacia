@@ -30,16 +30,28 @@ says so. It is also the crate's `spec` module, so the API docs link into it.
 An **effect** (`ParticleEffect`, asset type `acacia.vfx.particleeffect`) says
 what a system spawns, how its particles behave and how they draw. It does not
 depend on dimension or backend. A **particle system** is a component on a node
-that plays one effect: `ParticleSystem3D` (feature `particles3d`) or
-`ParticleSystem2D` (feature `particles2d`). A node may carry one of each; they
-are independent.
+that plays one effect. There is one component per dimension and backend:
 
-A system's authored fields are per instance:
+| Component | Feature | Simulates on |
+|---|---|---|
+| `CpuParticleSystem3D` | `particles3d` | the CPU |
+| `GpuParticleSystem3D` | `particles3d` | the GPU |
+| `CpuParticleSystem2D` | `particles2d` | the CPU |
+| `GpuParticleSystem2D` | `particles2d` | the GPU |
+
+The component type is the backend: a system never changes backend on its own,
+and swapping one component for the other starts over with no live particles. A
+node plays at most one particle system per dimension; `acacia-build` fails a
+build whose node carries a CPU and a GPU system of the same dimension. A node
+may carry a 2D and a 3D system; they are independent. In C#,
+`ParticleSystem3D` and `ParticleSystem2D` are the abstract parents of the two
+systems of their dimension, and a lookup typed by a parent finds either.
+
+A system's authored fields are per instance, the same on all four:
 
 | Field | Default | Meaning |
 |---|---|---|
 | `effect` | nil | The effect to play. A system without an effect spawns nothing. |
-| `backend` | `Cpu` | Where the particles simulate. |
 | `seed` | `0` | The random seed (see [seeds](#randomness-and-seeds)). |
 | `seed_mode` | `Fixed` | Whether every play replays `seed` or draws a new one. |
 | `max_particles` | `0` | The most particles alive at once; `0` takes the effect's `lifecycle.max_particles`. |
@@ -194,14 +206,14 @@ hashed `ParameterId`.
 
 ## Particle access
 
-On the CPU backend a script can read the live particles (`read_particles`,
-C# `GetParticles`) and replace them (`write_particles`, C# `SetParticles`), in
+A script can read the live particles of a CPU system (`read_particles`, C#
+`GetParticles`) and replace them (`write_particles`, C# `SetParticles`), in
 world space. Written particles keep their random seeds where they stay alive,
 so per-particle random values do not change; a written color, size or
 rotation becomes the particle's start value, which over-lifetime modifiers
-keep scaling. At most the particle capacity is kept. On the GPU backend both
-calls fail with `ParticleAccessError::GpuBackend` (C#: an
-`InvalidOperationException`).
+keep scaling. At most the particle capacity is kept. GPU systems keep their
+particles on the device and have neither call; over the C ABI, a GPU system
+kind code fails both with `InvalidArgument`.
 
 ## Events
 
@@ -322,7 +334,17 @@ internals (`ParticleBuffer`, `simulate_emitter`, `ParticleGpu`, `Rng`, the
 shape and modifier types, and so on) are no longer reachable. Descriptor
 registration and `SHADER_VARIANT_SETS` moved to `unstable`. `stop()` now stops
 gracefully; call `stop_with(StopBehavior::StopEmittingAndClear)` for the old
-behavior. Events carry the emitter and its dimension.
+behavior. Events carry the emitter and its dimension. `ParticleSystem3D` and
+`ParticleSystem2D` with a `backend` field are split into
+`CpuParticleSystem3D`/`GpuParticleSystem3D` and
+`CpuParticleSystem2D`/`GpuParticleSystem2D`; the type's `BACKEND` names the
+backend. `read_particles` and `write_particles` exist on the CPU systems only
+and no longer fail, so `ParticleAccessError` is gone.
+
+**Nodes.** A node that carried a `ParticleSystem3D` with `backend = Gpu` now
+carries a `GpuParticleSystem3D` (key `acacia.particles3d.GpuParticleSystem3D`),
+otherwise a `CpuParticleSystem3D` (key `acacia.particles3d.CpuParticleSystem3D`);
+2D likewise. Nodes naming the old components are not upgraded.
 
 **C#.** `ParticleSystemRenderer3D` is gone: a system draws for the cameras that
 see its node's `RenderLayers`. `ParticleRenderMode` and `ParticleSortMode` are
@@ -330,8 +352,15 @@ gone; drawing is the effect's. `Stop()` now stops gracefully; pass
 `ParticleStopBehavior.StopEmittingAndClear` for the old behavior. Parameters,
 seeds, simulation speed, seeking, `Emit` overrides, particle access, the
 finished event and the 2D API are new. Death and collision events carry the
-emitter node, and 2D systems raise the `*2D` events.
+emitter node, and 2D systems raise the `*2D` events. `ParticleSystem3D` and
+`ParticleSystem2D` are abstract parents of the CPU and GPU systems: create
+or look up a `CpuParticleSystem3D` or `GpuParticleSystem3D` (2D likewise).
+`Backend` is read-only, and `GetParticles`/`SetParticles` moved to the CPU
+systems.
 
 **C ABI.** `acacia_particle_emitter_*` and the 2D variants are replaced by the
-dimension-agnostic `acacia_particle_system_*`, which take a dimension code
-(1 = 2D, 2 = 3D); managed component kind 60 is retired.
+dimension-agnostic `acacia_particle_system_*`, which take a system kind code
+(1 = CPU 2D, 2 = CPU 3D, 3 = GPU 2D, 4 = GPU 3D); events keep a dimension
+code (1 = 2D, 2 = 3D). `FfiParticleSystem` has no `backend`. Managed component
+kinds 31 and 59 are the CPU 3D and 2D systems and 66 and 67 the GPU 3D and 2D
+systems; kind 60 is retired.

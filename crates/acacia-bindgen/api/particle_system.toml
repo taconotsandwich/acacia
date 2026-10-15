@@ -1,8 +1,10 @@
-# Particle systems: one ABI for ParticleSystem3D and ParticleSystem2D.
+# Particle systems: one ABI for the CPU and GPU particle systems of both
+# dimensions.
 #
-# Every entry point names the component by `dimension`, the ParticleDimension
-# code (1 = ParticleSystem2D, 2 = ParticleSystem3D). Vectors cross as Vec3; a
-# 2D emitter reads and writes their x and y.
+# Every entry point names the component by `system_kind`: 1 CpuParticleSystem2D,
+# 2 CpuParticleSystem3D, 3 GpuParticleSystem2D, 4 GpuParticleSystem3D. Vectors
+# cross as Vec3; a 2D system reads and writes their x and y. Events carry their
+# emitter's ParticleDimension code (1 = 2D, 2 = 3D).
 
 ffi_group = "Particles"
 
@@ -11,14 +13,13 @@ name = "ParticleSystem"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiParticleSystem"
-doc = "A particle system's authored fields. Enumerations cross as their discriminants: backend (0 Cpu, 1 Gpu), seed_mode (0 Fixed, 1 Random), finished_action (0 None, 1 Disable, 2 Destroy)."
+doc = "A particle system's authored fields. Enumerations cross as their discriminants: seed_mode (0 Fixed, 1 Random), finished_action (0 None, 1 Disable, 2 Destroy)."
 fields = [
     { name = "effect", type = "AssetRef<ParticleEffect>" },
     { name = "seed", type = "u64" },
     { name = "max_particles", type = "u32" },
     { name = "sorting_order", type = "i32" },
     { name = "simulation_speed", type = "f32" },
-    { name = "backend", type = "u8" },
     { name = "seed_mode", type = "u8" },
     { name = "auto_play", type = "u8" },
     { name = "finished_action", type = "u8" },
@@ -131,7 +132,7 @@ ffi_mode = "snapshot_read"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "out", type = "*mut ParticleSystem" },
 ]
 doc = "Read a particle system's authored fields."
@@ -143,7 +144,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "data", type = "*const ParticleSystem" },
 ]
 doc = "Update a particle system's authored fields in place; never inserts the component."
@@ -155,7 +156,7 @@ ffi_mode = "snapshot_read"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "out", type = "*mut ParticleSystemStatus" },
 ]
 doc = "Read a particle system's state, live particle count and playback time."
@@ -167,7 +168,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
 ]
 doc = "Start or resume playing."
 
@@ -178,7 +179,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
 ]
 doc = "Freeze the system, keeping its particles."
 
@@ -189,7 +190,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "behavior", type = "u8" },
 ]
 doc = "Stop emitting. behavior: 0 lets live particles finish, 1 clears them."
@@ -201,7 +202,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "keep_seed", type = "bool" },
 ]
 doc = "Clear the particles and play from the start."
@@ -213,7 +214,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
 ]
 doc = "Remove every live particle without changing the playback state."
 
@@ -224,7 +225,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "seconds", type = "f32" },
     { name = "restart", type = "bool" },
 ]
@@ -237,7 +238,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "count", type = "u32" },
 ]
 doc = "Emit count particles on the next step."
@@ -249,7 +250,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "count", type = "u32" },
     { name = "params", type = "*const ParticleEmitParams" },
 ]
@@ -262,7 +263,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "name", type = "*const u8" },
     { name = "len", type = "i32" },
     { name = "value", type = "*const ParticleParameterValue" },
@@ -276,7 +277,7 @@ ffi_mode = "query"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "name", type = "*const u8" },
     { name = "len", type = "i32" },
     { name = "out", type = "*mut ParticleParameterValue" },
@@ -290,7 +291,7 @@ ffi_mode = "query"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "name", type = "*const u8" },
     { name = "len", type = "i32" },
     { name = "out_has", type = "*mut bool" },
@@ -304,7 +305,7 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "name", type = "*const u8" },
     { name = "len", type = "i32" },
     { name = "out_removed", type = "*mut bool" },
@@ -318,12 +319,12 @@ ffi_mode = "snapshot_read"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "out_particles", type = "*mut Particle" },
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32" },
 ]
-doc = "Copy up to capacity live particles; out_count receives the live count. CPU backend only."
+doc = "Copy up to capacity live particles; out_count receives the live count. CPU systems only."
 
 [[functions]]
 name = "acacia_particle_system_set_particles"
@@ -332,12 +333,12 @@ ffi_mode = "command_write"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
+    { name = "system_kind", type = "u8" },
     { name = "particles", type = "*const Particle" },
     { name = "count", type = "i32" },
     { name = "out_written", type = "*mut i32" },
 ]
-doc = "Replace the live particles; out_written (optional) receives how many fit the pool. CPU backend only."
+doc = "Replace the live particles; out_written (optional) receives how many fit the pool. CPU systems only."
 
 [[functions]]
 name = "acacia_particle_death_events_read"

@@ -156,8 +156,8 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-lighting2d")
         }
-        "ParticleSystem3D" => Some("acacia-particles3d"),
-        "ParticleSystem2D" => Some("acacia-particles2d"),
+        "CpuParticleSystem3D" | "GpuParticleSystem3D" => Some("acacia-particles3d"),
+        "CpuParticleSystem2D" | "GpuParticleSystem2D" => Some("acacia-particles2d"),
         "Rigidbody2D"
         | "CharacterController2D"
         | "CircleCollider2D"
@@ -185,6 +185,8 @@ pub(super) fn native_component_category_package(category: &str) -> Option<&'stat
         "Renderer2D" => Some("acacia-rendering2d"),
         "Renderer3D" => Some("acacia-rendering3d"),
         "Renderer" => Some("acacia-rendering"),
+        "ParticleSystem2D" => Some("acacia-particles2d"),
+        "ParticleSystem3D" => Some("acacia-particles3d"),
         "Component" => Some("acacia-core"),
         _ => None,
     }

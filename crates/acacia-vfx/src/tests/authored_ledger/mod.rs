@@ -73,14 +73,13 @@ impl Claim {
 
 type Entry = (&'static str, Claim);
 
-/// Claims for the authored fields of both emitter components (they declare the
-/// same ten).
+/// Claims for the authored fields of every particle system component (they
+/// declare the same nine).
 const EMITTER_CLAIMS: &[Entry] = &[
     ("auto_play", Claim::Consumed("from_authored derives the initial playback state, the one construction chokepoint the serde shadow routes through")),
-    ("backend", Claim::Consumed("simulate::systems runs every emitter on its authored backend: CPU emitters step in simulate::core, GPU emitters record a gpu::frame plan that render_gpu replays on the device; render::prepare draws only the CPU ones")),
     ("effect", Claim::Consumed("render::view::try_resolve_effect_ref and the simulate systems resolve the asset every frame")),
     ("finished_action", Claim::Consumed("simulate::systems::report_finished deactivates or despawns the node when the emitter finishes")),
-    ("max_particles", Claim::Consumed("emitter::components::effective_capacity overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),
+    ("max_particles", Claim::Consumed("emitter::components::capacity_for overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),
     ("parameters", Claim::Consumed("emitter::core::resolve_parameters resolves the overrides against the effect's declarations every step on both backends")),
     ("seed", Claim::Consumed("random::fold_seed keys every particle's counter-based seed on the CPU; the GPU spawn step carries it into SimParams")),
     ("seed_mode", Claim::Consumed("emitter::components::active_seed picks the authored or the drawn seed for each play")),
@@ -110,7 +109,7 @@ const EFFECT_CLAIMS: &[Entry] = &[
 const LIFECYCLE_CLAIMS: &[Entry] = &[
     ("duration", Claim::Consumed("emitter::playback::plan ends each emission cycle at it on both backends")),
     ("looping", Claim::Consumed("emitter::playback::plan restarts the cycle or stops emitting at its end")),
-    ("max_particles", Claim::Consumed("emitter::components::effective_capacity caps every emitter whose own cap is 0 on both backends, and sub_emitter::release caps a child with it")),
+    ("max_particles", Claim::Consumed("emitter::components::capacity_for caps every emitter whose own cap is 0 on both backends, and sub_emitter::release caps a child with it")),
     ("prewarm", Claim::Consumed("simulate::core runs one cycle before the first step on both backends (a GPU emitter records the prewarm steps in its frame plan)")),
     ("simulation_space", Claim::Consumed("simulate::core stores Local particles in the emitter frame and render::prepare maps them to world; the GPU kernels read PROGRAM_LOCAL and the step transform")),
     ("start_delay", Claim::Consumed("emitter::playback::begin draws it once per play and plan holds emission back by it")),
@@ -451,9 +450,13 @@ fn registered_component_surfaces() -> Vec<Surface> {
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
         #[cfg(feature = "particles3d")]
-        "ParticleSystem3D" => document_keys(&crate::ParticleSystem3D::default(), subject),
+        "CpuParticleSystem3D" => document_keys(&crate::CpuParticleSystem3D::default(), subject),
+        #[cfg(feature = "particles3d")]
+        "GpuParticleSystem3D" => document_keys(&crate::GpuParticleSystem3D::default(), subject),
         #[cfg(feature = "particles2d")]
-        "ParticleSystem2D" => document_keys(&crate::ParticleSystem2D::default(), subject),
+        "CpuParticleSystem2D" => document_keys(&crate::CpuParticleSystem2D::default(), subject),
+        #[cfg(feature = "particles2d")]
+        "GpuParticleSystem2D" => document_keys(&crate::GpuParticleSystem2D::default(), subject),
         other => panic!(
             "the consumption ledger has no authored document for the registered component `{other}`"
         ),

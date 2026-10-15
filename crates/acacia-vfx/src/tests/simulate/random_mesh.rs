@@ -20,7 +20,7 @@ fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
     let dt = 0.0001_f32; // 100 us, < 1 ms
     let effect = sphere_effect(0.0);
 
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
+    let mut emitter = CpuParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.seed = 12345;
     emitter.max_particles = 1000;
 
@@ -59,7 +59,7 @@ fn fixed_seed_and_step_sequence_replays_identically() {
     let dts = [0.0001_f32, 0.0001, 0.0002, 0.016, 0.0001, 0.005];
 
     let run = || {
-        let mut e = ParticleSystem3D::new(Handle::new(AssetId::new()));
+        let mut e = CpuParticleSystem3D::new(Handle::new(AssetId::new()));
         e.seed = 99;
         e.max_particles = 1000;
         for &dt in &dts {
@@ -164,7 +164,7 @@ fn mesh_surface_emitter_spawns_on_mesh_surface() {
     let mut cache = crate::shape::MeshSampleDataCache::new();
     let effect = mesh_surface_effect(mesh_id);
 
-    let mut emitter = ParticleSystem3D::new(Handle::new(mesh_id));
+    let mut emitter = CpuParticleSystem3D::new(Handle::new(mesh_id));
     emitter.seed = 7;
     emitter.max_particles = 1000;
 
@@ -243,7 +243,7 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     let mut cache = crate::shape::MeshSampleDataCache::new();
     let effect = mesh_surface_effect(mesh_id);
 
-    let mut emitter = ParticleSystem3D::new(Handle::new(mesh_id));
+    let mut emitter = CpuParticleSystem3D::new(Handle::new(mesh_id));
     emitter.max_particles = 1000;
 
     let EmitterShapeDesc::MeshSurface { mesh } = &effect.shape else {

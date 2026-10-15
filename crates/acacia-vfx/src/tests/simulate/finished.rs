@@ -14,7 +14,7 @@ fn spawn_finishing_emitter_3d(
 ) -> Entity {
     let entity = spawn_emitter_3d(world, effect_id, Vec3::ZERO);
     let emitter = world
-        .get_component_mut::<ParticleSystem3D>(entity)
+        .get_component_mut::<CpuParticleSystem3D>(entity)
         .expect("emitter component");
     emitter.stop_with(crate::emitter::StopBehavior::StopEmittingAndClear);
     emitter.finished_action = action;
@@ -24,7 +24,7 @@ fn spawn_finishing_emitter_3d(
 
 #[cfg(feature = "particles3d")]
 fn run_simulate_3d_with_commands(world: &mut World) {
-    let mut system = particle_simulate_3d.into_system();
+    let mut system = particle_simulate_3d::<CpuParticleSystem3D>.into_system();
     system.initialize(world);
     system.run(world);
     system.flush_commands(world);

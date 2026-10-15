@@ -55,9 +55,9 @@ macro_rules! impl_test_emitter {
 }
 
 #[cfg(feature = "particles3d")]
-impl_test_emitter!(crate::emitter::ParticleSystem3D, glam::Vec3);
+impl_test_emitter!(crate::emitter::CpuParticleSystem3D, glam::Vec3);
 #[cfg(feature = "particles2d")]
-impl_test_emitter!(crate::emitter::ParticleSystem2D, glam::Vec2);
+impl_test_emitter!(crate::emitter::CpuParticleSystem2D, glam::Vec2);
 
 /// What one test step runs against besides the emitter and its effect.
 pub(crate) struct Env<'a, V: SimVec> {
