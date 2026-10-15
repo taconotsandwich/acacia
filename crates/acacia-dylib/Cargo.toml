@@ -14,8 +14,10 @@ library = [
 ]
 loader = ["library"]
 host-symbol = []
+importer-validation = ["std", "dep:object", "dep:thiserror"]
 hot-reload = ["loader", "dep:acacia-fs"]
 native-importer = [
+    "importer-validation",
     "loader",
     "dep:acacia-asset",
     "acacia-asset/authoring",
@@ -25,6 +27,7 @@ native-importer = [
 ]
 
 [dependencies]
+object = { workspace = true, optional = true, features = ["elf", "macho"] }
 acacia-asset = { path = "../acacia-asset", optional = true, default-features = false, features = ["std"] }
 acacia-import-protocol = { path = "../acacia-import-protocol", optional = true }
 acacia-fs = { path = "../acacia-fs", optional = true, features = ["watch"] }

@@ -1,0 +1,315 @@
+use super::*;
+
+#[test]
+fn runtime_name_policy_rejects_private_libraries_and_path_aliases() {
+    for (platform, accepted, rejected) in [
+        (Platform::Elf, "libc.so.6", "libprivate.so"),
+        (
+            Platform::MachO,
+            "/usr/lib/libSystem.B.dylib",
+            "@loader_path/libprivate.dylib",
+        ),
+        (Platform::Pe, "KERNEL32.DLL", "private.dll"),
+    ] {
+        assert!(allowed_dependency(platform, accepted));
+        assert!(!allowed_dependency(platform, rejected));
+        assert!(!allowed_dependency(platform, &format!("sub/../{accepted}")));
+    }
+    assert!(!allowed_dependency(Platform::Elf, "/tmp/libc.so.6"));
+    assert!(!allowed_dependency(
+        Platform::MachO,
+        "/usr/lib/../local/lib/private.dylib"
+    ));
+    assert!(!allowed_dependency(
+        Platform::Pe,
+        "C:\\private\\kernel32.dll"
+    ));
+}
+
+#[test]
+fn malformed_and_universal_images_fail_closed() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("importer");
+    std::fs::write(&path, b"invalid importer").unwrap();
+    assert!(matches!(
+        validate_importer_dependencies(&path),
+        Err(ImporterDependencyError::InvalidImage { .. })
+    ));
+    std::fs::write(
+        &path,
+        [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    )
+    .unwrap();
+    assert!(matches!(
+        validate_importer_dependencies(&path),
+        Err(ImporterDependencyError::UnsupportedFormat { .. })
+    ));
+}
+
+#[test]
+fn pe_checks_ordinary_and_delay_imports_in_both_word_sizes() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("importer.dll");
+    for is_64 in [false, true] {
+        for delayed in [false, true] {
+            std::fs::write(&path, pe_image(is_64, delayed, "kernel32.dll")).unwrap();
+            validate_importer_dependencies(&path).unwrap();
+            std::fs::write(&path, pe_image(is_64, delayed, "private.dll")).unwrap();
+            assert_private_dependency(&path, "private.dll");
+        }
+    }
+}
+
+#[test]
+fn pe_rejects_forwarded_exports_without_import_descriptors() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("importer.dll");
+    for is_64 in [false, true] {
+        for target in [
+            "private_helper.manifest",
+            "private_helper.#1",
+            "kernel32.GetLastError",
+        ] {
+            std::fs::write(&path, pe_forwarded_image(is_64, target)).unwrap();
+            let error = validate_importer_dependencies(&path).unwrap_err();
+            assert!(
+                matches!(&error, ImporterDependencyError::UnsupportedForwardedExport { dependency, .. } if dependency == target.split('.').next().unwrap()),
+                "{error}"
+            );
+            assert!(error.to_string().contains("statically link"));
+            assert!(error.to_string().contains(&path.display().to_string()));
+        }
+    }
+}
+
+#[test]
+fn macho_checks_dependencies_and_embedded_search_paths() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("importer.dylib");
+    for is_64 in [false, true] {
+        std::fs::write(
+            &path,
+            macho_image(is_64, false, "/usr/lib/libSystem.B.dylib"),
+        )
+        .unwrap();
+        validate_importer_dependencies(&path).unwrap();
+        std::fs::write(
+            &path,
+            macho_image(is_64, false, "@loader_path/libprivate.dylib"),
+        )
+        .unwrap();
+        assert_private_dependency(&path, "@loader_path/libprivate.dylib");
+        std::fs::write(&path, macho_image(is_64, true, "@loader_path")).unwrap();
+        assert!(
+            matches!(validate_importer_dependencies(&path), Err(ImporterDependencyError::UnsupportedSearchPath { search_path, .. }) if search_path == "@loader_path")
+        );
+    }
+}
+
+fn assert_private_dependency(path: &Path, expected: &str) {
+    let error = validate_importer_dependencies(path).unwrap_err();
+    assert!(
+        matches!(&error, ImporterDependencyError::UnsupportedDependency { dependency, .. } if dependency == expected),
+        "{error}"
+    );
+    let message = error.to_string();
+    assert!(message.contains(&path.display().to_string()));
+    assert!(message.contains("statically link"));
+}
+
+#[cfg(all(target_os = "linux", feature = "loader"))]
+#[test]
+fn sibling_dependency_is_rejected_when_present_changed_or_missing() {
+    let directory = tempfile::tempdir().unwrap();
+    let helper_source = directory.path().join("helper.c");
+    let helper = directory.path().join("libacacia_private_helper.so");
+    std::fs::write(&helper_source, "int acacia_helper(void) { return 42; }\n").unwrap();
+    compile_shared(&helper_source, &helper, &[]);
+    let source = directory.path().join("importer.c");
+    let importer = directory.path().join("importer.so");
+    std::fs::write(
+        &source,
+        "extern int acacia_helper(void);\nint importer_probe(void) { return acacia_helper(); }\n",
+    )
+    .unwrap();
+    compile_shared(
+        &source,
+        &importer,
+        &[
+            "-L",
+            directory.path().to_str().unwrap(),
+            "-lacacia_private_helper",
+            "-Wl,-rpath,$ORIGIN",
+        ],
+    );
+    {
+        // SAFETY: This fixture exports the exact C function signature below.
+        let library = unsafe { libloading::Library::new(&importer) }.unwrap();
+        let probe =
+            unsafe { library.get::<unsafe extern "C" fn() -> i32>(b"importer_probe\0") }.unwrap();
+        assert_eq!(unsafe { probe() }, 42);
+    }
+    assert_private_dependency(&importer, "libacacia_private_helper.so");
+    #[cfg(feature = "native-importer")]
+    {
+        let digest = acacia_asset::hash_file(&importer).unwrap();
+        let error = crate::FunctionRegistry::new()
+            .load_verified(&importer, &digest)
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            crate::DylibError::ImporterDependencies(
+                ImporterDependencyError::UnsupportedDependency { .. }
+            )
+        ));
+    }
+    std::fs::write(&helper_source, "int acacia_helper(void) { return 99; }\n").unwrap();
+    compile_shared(&helper_source, &helper, &[]);
+    assert_private_dependency(&importer, "libacacia_private_helper.so");
+    std::fs::remove_file(&helper).unwrap();
+    assert_private_dependency(&importer, "libacacia_private_helper.so");
+
+    // Dynamic dependencies live in program headers even without sections.
+    let mut bytes = std::fs::read(&importer).unwrap();
+    if bytes[4] == 2 {
+        bytes[40..48].fill(0);
+        bytes[60..64].fill(0);
+    } else {
+        bytes[32..36].fill(0);
+        bytes[48..52].fill(0);
+    }
+    std::fs::write(&importer, bytes).unwrap();
+    assert_private_dependency(&importer, "libacacia_private_helper.so");
+}
+
+#[cfg(all(target_os = "linux", feature = "loader"))]
+#[test]
+fn elf_filter_and_auxiliary_dependencies_obey_the_same_runtime_contract() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("importer.c");
+    let importer = directory.path().join("importer.so");
+    std::fs::write(&source, "int importer_probe(void) { return 42; }\n").unwrap();
+    for option in ["--filter", "--auxiliary"] {
+        let flag = format!("-Wl,{option}=libacacia_private_helper.so");
+        compile_shared(&source, &importer, &[&flag]);
+        assert_private_dependency(&importer, "libacacia_private_helper.so");
+    }
+}
+
+#[cfg(all(target_os = "linux", feature = "loader"))]
+#[test]
+fn self_contained_image_loads_from_snapshot_but_search_paths_are_rejected() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("importer.c");
+    let importer = directory.path().join("importer.so");
+    std::fs::write(&source, "int importer_probe(void) { return 42; }\n").unwrap();
+    compile_shared(&source, &importer, &[]);
+    validate_importer_dependencies(&importer).unwrap();
+    let snapshot = tempfile::tempdir().unwrap();
+    let copied = snapshot.path().join("importer.so");
+    std::fs::copy(&importer, &copied).unwrap();
+    validate_importer_dependencies(&copied).unwrap();
+    // SAFETY: This fixture exports the exact C function signature below.
+    let library = unsafe { libloading::Library::new(&copied) }.unwrap();
+    let probe =
+        unsafe { library.get::<unsafe extern "C" fn() -> i32>(b"importer_probe\0") }.unwrap();
+    assert_eq!(unsafe { probe() }, 42);
+    drop(library);
+    compile_shared(&source, &importer, &["-Wl,-rpath,$ORIGIN"]);
+    assert!(
+        matches!(validate_importer_dependencies(&importer), Err(ImporterDependencyError::UnsupportedSearchPath { search_path, .. }) if search_path == "$ORIGIN")
+    );
+}
+
+#[cfg(all(target_os = "linux", feature = "loader"))]
+fn compile_shared(source: &Path, output: &Path, arguments: &[&str]) {
+    let result = std::process::Command::new("cc")
+        .args(["-shared", "-fPIC"])
+        .arg(source)
+        .args(arguments)
+        .arg("-o")
+        .arg(output)
+        .output()
+        .expect("Linux importer dependency tests require cc");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}
+
+fn u16_at(data: &mut [u8], offset: usize, value: u16) {
+    data[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+}
+
+fn u32_at(data: &mut [u8], offset: usize, value: u32) {
+    data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+}
+
+fn pe_image(is_64: bool, delayed: bool, dependency: &str) -> Vec<u8> {
+    let mut data = vec![0; 0x400];
+    data[..2].copy_from_slice(b"MZ");
+    u32_at(&mut data, 0x3c, 0x80);
+    data[0x80..0x84].copy_from_slice(b"PE\0\0");
+    u16_at(&mut data, 0x84, if is_64 { 0x8664 } else { 0x14c });
+    u16_at(&mut data, 0x86, 1);
+    let optional_size = if is_64 { 240 } else { 224 };
+    u16_at(&mut data, 0x94, optional_size as u16);
+    u16_at(&mut data, 0x98, if is_64 { 0x20b } else { 0x10b });
+    let directories = 0x98 + if is_64 { 112 } else { 96 };
+    u32_at(&mut data, directories - 4, 16);
+    let directory = directories + if delayed { 13 * 8 } else { 8 };
+    u32_at(&mut data, directory, 0x1000);
+    u32_at(&mut data, directory + 4, if delayed { 64 } else { 40 });
+    let section = 0x98 + optional_size;
+    data[section..section + 6].copy_from_slice(b".idata");
+    u32_at(&mut data, section + 8, 0x200);
+    u32_at(&mut data, section + 12, 0x1000);
+    u32_at(&mut data, section + 16, 0x200);
+    u32_at(&mut data, section + 20, 0x200);
+    if delayed {
+        u32_at(&mut data, 0x200, 1);
+    }
+    u32_at(&mut data, 0x200 + if delayed { 4 } else { 12 }, 0x1080);
+    data[0x280..0x280 + dependency.len()].copy_from_slice(dependency.as_bytes());
+    data
+}
+
+fn pe_forwarded_image(is_64: bool, target: &str) -> Vec<u8> {
+    let mut data = pe_image(is_64, false, "unused.dll");
+    let directories = 0x98 + if is_64 { 112 } else { 96 };
+    data[directories..directories + 16 * 8].fill(0);
+    data[0x200..].fill(0);
+    u32_at(&mut data, directories, 0x1000);
+    u32_at(&mut data, directories + 4, 0x100);
+    u32_at(&mut data, 0x210, 1);
+    u32_at(&mut data, 0x214, 1);
+    u32_at(&mut data, 0x218, 1);
+    u32_at(&mut data, 0x21c, 0x1040);
+    u32_at(&mut data, 0x220, 0x1044);
+    u32_at(&mut data, 0x224, 0x1048);
+    u32_at(&mut data, 0x240, 0x1080);
+    u32_at(&mut data, 0x244, 0x10c0);
+    data[0x280..0x280 + target.len()].copy_from_slice(target.as_bytes());
+    let export_name = b"_acacia_manifest";
+    data[0x2c0..0x2c0 + export_name.len()].copy_from_slice(export_name);
+    data
+}
+
+fn macho_image(is_64: bool, rpath: bool, name: &str) -> Vec<u8> {
+    let header_size = if is_64 { 32 } else { 28 };
+    let name_offset = if rpath { 12 } else { 24 };
+    let command_size = (name_offset + name.len() + 1 + 7) & !7;
+    let mut data = vec![0; header_size + command_size];
+    u32_at(&mut data, 0, if is_64 { 0xfeedfacf } else { 0xfeedface });
+    u32_at(&mut data, 4, if is_64 { 0x01000007 } else { 7 });
+    u32_at(&mut data, 12, 6);
+    u32_at(&mut data, 16, 1);
+    u32_at(&mut data, 20, command_size as u32);
+    u32_at(&mut data, header_size, if rpath { 0x8000001c } else { 0xc });
+    u32_at(&mut data, header_size + 4, command_size as u32);
+    u32_at(&mut data, header_size + 8, name_offset as u32);
+    let start = header_size + name_offset;
+    data[start..start + name.len()].copy_from_slice(name.as_bytes());
+    data
+}

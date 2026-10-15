@@ -10,7 +10,7 @@ camino.workspace = true
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 cargo_metadata.workspace = true
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "importer-validation"] }
 acacia-fs = { path = "../acacia-fs" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }

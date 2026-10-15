@@ -23,6 +23,9 @@ pub fn format_error_chain(err: &dyn core::error::Error) -> String {
 
 #[derive(Debug, thiserror::Error)]
 pub enum DylibError {
+    #[cfg(feature = "native-importer")]
+    #[error(transparent)]
+    ImporterDependencies(#[from] crate::importer_dependencies::ImporterDependencyError),
     #[error("ABI version mismatch: expected {expected}, got {got}")]
     AbiMismatch { expected: u64, got: u64 },
 

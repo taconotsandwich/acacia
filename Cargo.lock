@@ -629,6 +629,7 @@ dependencies = [
  "acacia-import-protocol",
  "insta",
  "libloading 0.9.0",
+ "object",
  "serde_json",
  "spin",
  "tempfile",

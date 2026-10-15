@@ -223,6 +223,7 @@ impl FunctionRegistry {
     ) -> Result<Arc<LoadedLibrary>, DylibError> {
         let snapshot = LibrarySnapshot::create(path)?;
         verify_library_digest(snapshot.path(), path, expected_library_sha256)?;
+        crate::importer_dependencies::validate_importer_dependencies(snapshot.path())?;
         let load_path = snapshot.path().to_path_buf();
         self.load_inner(
             &load_path,

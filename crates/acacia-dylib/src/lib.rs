@@ -20,6 +20,8 @@ mod entry_point;
 pub mod error;
 #[cfg(feature = "host-symbol")]
 pub mod host_symbol;
+#[cfg(feature = "importer-validation")]
+pub mod importer_dependencies;
 pub mod last_error;
 #[cfg(feature = "loader")]
 pub(crate) mod loader;

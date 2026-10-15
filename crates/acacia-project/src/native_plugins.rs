@@ -188,6 +188,12 @@ pub enum NativePluginError {
         source: std::io::Error,
     },
 
+    #[error("native plugin '{plugin}': {source}")]
+    UnsupportedImporterDependencies {
+        plugin: String,
+        source: acacia_dylib::importer_dependencies::ImporterDependencyError,
+    },
+
     #[error(
         "native plugin '{plugin}': content-addressed host artifact {path} has digest {actual}, expected {expected}"
     )]
@@ -447,6 +453,12 @@ fn snapshot_host_artifact(
     artifact_path: &Path,
     snapshot_root: &Path,
 ) -> Result<(PathBuf, Sha256Digest), NativePluginError> {
+    acacia_dylib::importer_dependencies::validate_importer_dependencies(artifact_path).map_err(
+        |source| NativePluginError::UnsupportedImporterDependencies {
+            plugin: plugin.into(),
+            source,
+        },
+    )?;
     let digest = host_artifact_digest(plugin, artifact_path)?;
     let snapshot_dir = snapshot_root.join(digest.as_str());
     std::fs::create_dir_all(&snapshot_dir).map_err(|source| {
