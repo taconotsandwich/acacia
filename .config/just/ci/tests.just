@@ -19,6 +19,8 @@ test:
     record 'every shell recipe parses as Bash'
     ci _test-catalog
     record 'required baseline recipes match their supported host selections'
+    ci _test-state
+    record 'state publication and complete inventories propagate producer failures'
     root=$temporary/repo
     mkdir -p "$root" "$CI_STATE"
     git init --quiet --template= "$root"

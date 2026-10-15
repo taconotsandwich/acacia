@@ -11,7 +11,13 @@ die() { printf 'acacia-ci: %s\n' "$*" >&2; exit 1; }
 ci() { just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 6>&- 7>&- 8>&- 9>&-; }
 now() { date +%s.%N; }
 identity() { printf '%s-%s-%s\n' "${1:-ci}" "$(date -u +%Y%m%d-%H%M%S)" "$(tr -d - </proc/sys/kernel/random/uuid | cut -c1-12)"; }
-digest() { local value; value=$(sha256sum -- "$1"); printf '%s\n' "${value:0:64}"; }
+digest() {
+    local value
+    value=$(sha256sum -- "$1") || return 1
+    value=${value#\\}; value=${value:0:64}
+    [[ $value =~ ^[a-f0-9]{64}$ ]] || return 1
+    printf '%s\n' "$value"
+}
 name_check() { [[ $1 =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || die "invalid resource name: $1"; }
 image_check() { [[ $1 =~ ^[^[:space:]@]+@sha256:[a-f0-9]{64}$ ]] || die "image must be pinned by registry digest"; }
 positive() { [[ $2 =~ ^[1-9][0-9]*$ ]] || die "$1 must be a positive integer"; }
@@ -19,15 +25,21 @@ relative_check() {
     [[ -n $1 && $1 != /* && $1 != . && /$1/ != */../* && /$1/ != */.git/* ]] || die "expected a relative non-Git path: $1"
 }
 inside() { [[ $(realpath -m -- "$2") == "$1"/* ]] || die "path escapes workspace: $2"; }
-atomic() {
-    local destination=$1 temporary
-    mkdir -p -- "${destination%/*}"
-    temporary=$(mktemp "${destination}.XXXXXX")
-    if ! jq -S . >"$temporary"; then rm -f -- "$temporary"; return 1; fi
-    sync -f "$temporary"
-    mv -f -- "$temporary" "$destination"
-    sync -f "${destination%/*}"
-}
+# Supplying the producer as arguments also checks its exit status before
+# publication. A pipe consumer cannot discover whether its producer failed.
+atomic() (
+    local destination=$1 temporary raw
+    shift
+    mkdir -p -- "${destination%/*}" || exit 1
+    temporary=$(mktemp "${destination}.XXXXXX") || exit 1
+    raw=$temporary.input
+    trap 'rm -f -- "$temporary" "$raw"' EXIT
+    if (($#)); then "$@" >"$raw" || exit 1; else cat >"$raw" || exit 1; fi
+    jq -S -s 'if length == 1 then .[0] else error("expected exactly one JSON document") end' "$raw" >"$temporary" || exit 1
+    sync -f "$temporary" || exit 1
+    mv -f -- "$temporary" "$destination" || exit 1
+    sync -f "${destination%/*}" || exit 1
+)
 config() {
     [[ -f $CI_STATE/config.json ]] || die "initialize CI first with just ci up"
     CI_CONFIG=$(cat "$CI_STATE/config.json")
@@ -51,14 +63,30 @@ node_owned() {
     if ! node=$(podman container inspect "$CI_CLUSTER-control-plane" 2>/dev/null); then return 1; fi
     jq -e --arg state "$CI_STATE" '.[0].Mounts | any(.Destination == "/acacia-ci" and .Source == $state)' <<<"$node" >/dev/null || die "cluster is not backed by this state directory"
 }
-inventory() {
-    local directory=$1 path
+inventory() (
+    local directory=$1 path temporary hash bytes before after
+    [[ -d $directory && ! -L $directory ]] || exit 1
+    temporary=$(mktemp -d) || exit 1
+    trap 'rm -rf -- "$temporary"' EXIT
+    find "$directory" -mindepth 1 -print0 >"$temporary/names" || exit 1
+    sort -z "$temporary/names" >"$temporary/sorted" || exit 1
+    : >"$temporary/files"
     while IFS= read -r -d '' path; do
         [[ ! -L $path ]] || die "result contains a symlink: $path"
-        [[ -f $path ]] || continue
-        jq -nc --arg path "${path#"$directory"/}" --arg sha256 "$(digest "$path")" --argjson bytes "$(stat -c %s -- "$path")" '{path: $path, sha256: $sha256, bytes: $bytes}'
-    done < <(find "$directory" -mindepth 1 -print0 | sort -z)
-}
+        [[ ! -d $path ]] || continue
+        [[ -f $path ]] || die "unsupported or missing result file: $path"
+        before=$(stat -c '%d:%i:%s:%y:%z' -- "$path") || exit 1
+        hash=$(digest "$path") || exit 1
+        bytes=$(stat -c %s -- "$path") || exit 1
+        after=$(stat -c '%d:%i:%s:%y:%z' -- "$path") || exit 1
+        [[ $before == "$after" && $bytes =~ ^[0-9]+$ ]] || die "result changed during inventory: $path"
+        jq -nc --arg path "${path#"$directory"/}" --arg sha256 "$hash" --argjson bytes "$bytes" '{path:$path,sha256:$sha256,bytes:$bytes}' >>"$temporary/files" || exit 1
+    done <"$temporary/sorted"
+    find "$directory" -mindepth 1 -print0 >"$temporary/after" || exit 1
+    sort -z "$temporary/after" >"$temporary/after-sorted" || exit 1
+    cmp -s "$temporary/sorted" "$temporary/after-sorted" || die "result entries changed during inventory"
+    cat "$temporary/files"
+)
 
 # Runtime diagnostics have a separate 1 MiB cap per stream. A long single
 # line is bounded too; --tail alone cannot enforce a byte reservation.

@@ -90,11 +90,11 @@ collect run:
         while IFS= read -r name; do
             for container in seed-home worker; do retained_log "$evidence/$name-$container.log" kube logs "$name" -n "$CI_NAMESPACE" -c "$container" || true; done
         done < <(jq -r '.items[].metadata.name' <<<"$pods")
-        kube get events -n "$CI_NAMESPACE" -o json | atomic "$evidence/events.json"
+        atomic "$evidence/events.json" kube get events -n "$CI_NAMESPACE" -o json
     else
         retained_log "$evidence/container.log" podman logs "$1" || true
     fi
-    files=$(inventory "$CI_RUN/results" | jq -s .)
+    files=$(inventory "$CI_RUN/results" | jq -s .) || die "cannot inventory results; retention refused"
     jq --argjson spec "$CI_SPEC" --argjson files "$files" --argjson retained_at "$(now)" \
         'del(.runtime) | . + {source:$spec.source,image:$spec.image,retained_at:$retained_at,files:$files}' <<<"$result" | atomic "$CI_RUN/retained.json"
     cat "$CI_RUN/retained.json"
@@ -107,7 +107,7 @@ cleanup run:
     exec 9>"$CI_RUN/.cleanup.lock"
     flock 9
     [[ -f $CI_RUN/retained.json ]] || die "collect terminal results before cleanup"
-    files=$(inventory "$CI_RUN/results" | jq -s .)
+    files=$(inventory "$CI_RUN/results" | jq -s .) || die "cannot verify results; cleanup refused"
     jq -e --argjson files "$files" '.terminal == true and (.files | sort_by(.path)) == ($files | sort_by(.path))' "$CI_RUN/retained.json" >/dev/null || die "retained evidence changed; cleanup refused"
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
         object=$(kube get job "$1" -n "$CI_NAMESPACE" -o json --ignore-not-found)
@@ -150,7 +150,7 @@ cancel run:
     mkdir -p "$CI_RUN/results/controller"
     printf '%s\n' "$state" | atomic "$CI_RUN/results/controller/before-cancel.json"
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
-        kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json | atomic "$CI_RUN/results/controller/cancel-pods.json"
+        atomic "$CI_RUN/results/controller/cancel-pods.json" kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json
         while IFS= read -r name; do retained_log "$CI_RUN/results/controller/$name-cancel.log" kube logs "$name" -n "$CI_NAMESPACE" -c worker || true; done < <(jq -r '.items[].metadata.name' "$CI_RUN/results/controller/cancel-pods.json")
         kube delete job "$1" -n "$CI_NAMESPACE" --ignore-not-found --cascade=foreground --wait=false >&2
     else

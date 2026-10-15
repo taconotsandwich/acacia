@@ -128,7 +128,7 @@ _stage-evidence stage:
     if [[ -n $current ]]; then
         owned "$(jq -r '.metadata.labels["acacia.ci.owner"]' <<<"$current")"
         retained_log "$directory/server.log" kube logs deployment/acacia-server -n "$1" || true
-        kube get pods,services,deployments -n "$1" -o json | atomic "$directory/resources.json"
+        atomic "$directory/resources.json" kube get pods,services,deployments -n "$1" -o json
     fi
 
 [private]

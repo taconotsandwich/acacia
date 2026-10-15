@@ -85,7 +85,7 @@ _submit-run run:
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
-        ci _job "$1" | atomic "$CI_RUN/job.json"
+        atomic "$CI_RUN/job.json" ci _job "$1"
         kube create -f "$CI_RUN/job.json"
     else
         ci _podman "$1"
