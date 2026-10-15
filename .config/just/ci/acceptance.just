@@ -41,6 +41,7 @@ verify *args:
     jq -e '(map(.started)|max) < (map(.finished)|min)' <<<"$windows" >/dev/null || die "independent workers did not overlap"
     record 'concurrent isolated workers share cached compilation' "$(jq -cn --args '$ARGS.positional' -- "${pair[@]}")"
     for backend in kubernetes podman; do
+        record "$backend bounds collection and reconciles uncertain removal" "$(ci _verify-controller "$directory/source" "$backend" "$name")"
         record "$backend reconciles stalled submissions and preserves cancellation intent" "$(ci _verify-submission "$directory/source" "$backend" "$name")"
         record "$backend bounds stdout, stderr, detached and late pipe holders" "$(ci _verify-pipes "$directory/source" "$backend" "$name")"
         run=$(submit --backend "$backend" --artifact report.txt --command bash -c 'printf "failure evidence\n" > report.txt; printf "failure log\n"; exit 7')
@@ -63,6 +64,7 @@ verify *args:
         verify_run "$run" cancelled
         record "$backend cancellation retains evidence" "[\"$run\"]"
     done
+    record 'terminal orphan Pods retain cancellation evidence and release capacity' "$(ci _verify-orphan "$directory/source" "$name")"
     run=$(submit --memory-mib 192 --command bash -c 'printf "OOM evidence\n"; awk '\''BEGIN {while (1) a[++i] = sprintf("%01024d",i)}'\''')
     verify_run "$run" infrastructure-failed
     record 'memory exhaustion is an infrastructure failure' "[\"$run\"]"

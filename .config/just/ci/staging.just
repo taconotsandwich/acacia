@@ -31,10 +31,21 @@ _stage-reserve receipt variant root:
     available=$(ci _available "$name" 2 1536)
     [[ $available == true ]] || die "no staging resource budget is available"
     mkdir -p "$directory"
-    cat "$receipt" | atomic "$directory/published.json"
+    trap 'rm -rf -- "$directory"' EXIT
+    atomic "$directory/published.json" cat "$receipt"
+    image=$(ci _approved "$directory/published.json" "$2")
+    mkdir "$directory/input"
+    base=$CI_RECIPES/../../../containers/kubernetes/base
+    for file in deployment service; do
+        cp "$base/$file.yaml" "$directory/input/$file.yaml"
+        sync -f "$directory/input/$file.yaml"
+    done
+    sync -f "$directory/input"
     jq -n --arg id "$name" --arg owner "$CI_OWNER" --argjson image "$image" --arg hash "$(digest "$directory/published.json")" \
+        --arg deployment "$(digest "$directory/input/deployment.yaml")" --arg service "$(digest "$directory/input/service.yaml")" \
         --arg root "$(realpath "$root")" --arg revision "$(git -C "$root" rev-parse HEAD)" --arg worker "$(jq -r .reference "$CI_STATE/worker-image.json")" --arg test "$(identity)" \
-        '{id:$id,owner:$owner,image:$image,receipt_sha256:$hash,root:$root,revision:$revision,worker_image:$worker,test_run:$test,phase:"created",reservation:{cpus:2,memory_mib:1536,runs:1}}' | atomic "$directory/stage.json"
+        '{id:$id,owner:$owner,image:$image,receipt_sha256:$hash,templates:{deployment:$deployment,service:$service},root:$root,revision:$revision,worker_image:$worker,test_run:$test,phase:"created",reservation:{cpus:2,memory_mib:1536,runs:1}}' | atomic "$directory/stage.json"
+    trap - EXIT
     flock -u 8
     printf '%s\n' "$name"
 
@@ -77,14 +88,8 @@ stage-resume stage:
     [[ -z $current ]] || owned "$(jq -r '.metadata.labels["acacia.ci.owner"]' <<<"$current")"
     jq -n --arg name "$name" --arg owner "$CI_OWNER" '{apiVersion:"v1",kind:"Namespace",metadata:{name:$name,labels:{"acacia.ci.owner":$owner}}}' | kube apply -f - >&2
     jq -n --arg name "$name" '{apiVersion:"v1",kind:"ResourceQuota",metadata:{name:"staging",namespace:$name},spec:{hard:{"limits.cpu":"1","limits.memory":"512Mi",pods:"1"}}}' | kube apply -f - >&2
-    if [[ ! -f $directory/deployment.json ]]; then
-        base=$CI_RECIPES/../../../containers/kubernetes/base
-        kube create --dry-run=client --validate=false -f "$base/deployment.yaml" -o json | jq --arg name "$name" --arg owner "$CI_OWNER" --arg image "$(jq -r .image.reference <<<"$stage")" \
-            '.metadata.namespace=$name | .metadata.labels["acacia.ci.owner"]=$owner | .spec.strategy={type:"Recreate"} | .spec.template.spec.containers[0].image=$image | .spec.template.spec.containers[0].imagePullPolicy="IfNotPresent"' | atomic "$directory/deployment.json"
-        kube create --dry-run=client --validate=false -f "$base/service.yaml" -o json | jq --arg name "$name" --arg owner "$CI_OWNER" \
-            '.metadata.namespace=$name | .metadata.labels["acacia.ci.owner"]=$owner | .spec.type="ClusterIP" | .spec.ports |= map(del(.nodePort))' | atomic "$directory/service.json"
-    fi
-    kube apply -f "$directory/deployment.json" -f "$directory/service.json" >&2
+    ci _stage-prepare "$name"
+    kube apply -f "$directory/manifests.json" >&2
     jq '.phase="deployed"' <<<"$stage" | atomic "$directory/stage.json"
     deadline=$((SECONDS+180)); pod=null
     while ((SECONDS < deadline)); do
@@ -99,7 +104,12 @@ stage-resume stage:
     reference=$(jq -r .image.reference <<<"$stage"); image_id=$(jq -r .image.image_id <<<"$stage")
     [[ $actual == *"${reference##*@}" || $actual == *"$image_id" ]] || die "staging runtime image differs from receipt: $actual"
     printf '%s\n' "$pod" | atomic "$directory/running-pod.json"
-    if [[ ! -f $CI_STATE/runs/$test_run/input/spec.json ]]; then
+    source "$CI_RECIPES/inputs.sh"
+    if [[ -d $CI_STATE/runs/$test_run ]] && ! input_check "$CI_STATE/runs/$test_run/input" "$(jq -r .input_sha256 "$CI_STATE/runs/$test_run/contract.json" 2>/dev/null)"; then
+        for record in queued submitted launch; do [[ ! -f $CI_STATE/runs/$test_run/$record.json ]] || die "submitted staging verifier input is invalid"; done
+        rm -rf -- "$CI_STATE/runs/$test_run"
+    fi
+    if [[ ! -f $CI_STATE/runs/$test_run/contract.json ]]; then
         ci _capture --name "$test_run" --root "$(jq -r .root <<<"$stage")" --revision "$(jq -r .revision <<<"$stage")" \
             --image "$(jq -r .worker_image <<<"$stage")" --cpus 1 --memory-mib 1024 --deadline 300 --command \
             just --tempdir /tmp --justfile /input/recipes/mod.just _stage-probe "http://$(jq -r .status.podIP <<<"$pod"):8080" "http://acacia-server.$name.svc.cluster.local:8080" >/dev/null

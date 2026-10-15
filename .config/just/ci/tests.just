@@ -3,6 +3,7 @@ test:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     temporary=$(mktemp -d)
+    export JUST_TEMPDIR=$temporary
     trap 'rm -rf -- "$temporary"' EXIT
     export ACACIA_CI_STATE=$temporary/state
     CI_STATE=$ACACIA_CI_STATE
@@ -203,6 +204,8 @@ test:
     record 'owned orphan Pods settle only after termination and API-confirmed removal'
     ci _test-staging
     record 'concurrent stages reserve their verifier capacity and worker slots atomically'
+    ci _test-stage-recovery
+    record 'staging resumes across preparation, admission, deployment and cleanup checkpoints'
     ci _test-launch
     record 'launch rejection settles while transient errors and lost responses reconcile safely'
     ci _test-worker-liveness "$root" "$temporary/liveness"
