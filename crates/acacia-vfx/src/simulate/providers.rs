@@ -26,11 +26,11 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
                 ignore_entity: None,
             },
         )?;
-        Some(ParticleCollisionEvent {
-            position: hit.point,
-            normal: hit.normal,
-            collided: Some(hit.entity),
-        })
+        Some(ParticleCollisionEvent::new(
+            hit.point,
+            hit.normal,
+            Some(hit.entity),
+        ))
     }
 }
 
@@ -58,10 +58,10 @@ impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
                 ignore: None,
             },
         )?;
-        Some(ParticleCollisionEvent {
-            position: hit.point.extend(0.0),
-            normal: hit.normal.extend(0.0),
-            collided: Some(hit.entity),
-        })
+        Some(ParticleCollisionEvent::new(
+            hit.point.extend(0.0),
+            hit.normal.extend(0.0),
+            Some(hit.entity),
+        ))
     }
 }

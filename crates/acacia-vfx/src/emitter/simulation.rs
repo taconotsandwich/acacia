@@ -9,16 +9,20 @@
 macro_rules! define_emitter_simulation {
     ($name:ident, $vec:ty, $rot:ty) => {
         impl $name {
-            /// Advance this emitter by `dt` with the emitter at `position`,
-            /// oriented by `rotation`.
+            /// Advance this emitter by `dt` seconds of frame time (scaled by
+            /// [`simulation_speed`](Self::simulation_speed)) with the emitter
+            /// at `position`, oriented by `rotation`.
             ///
-            /// The standalone entry point: full level of detail, always in
-            /// view, no global budget, no collision and no mesh data (a
-            /// `MeshSurface` shape spawns at the origin). The engine's
-            /// simulate systems supply all of those. Compiles `effect` on
-            /// every call; the systems share one compiled form per asset.
+            /// The standalone entry point, for driving an emitter outside the
+            /// engine's simulate systems: full level of detail, always in
+            /// view, no global budget, no collision, no mesh data (a
+            /// `MeshSurface` shape spawns at the origin) and no sub-emitters.
+            /// Events it reports name
+            /// [`Entity::PLACEHOLDER`](acacia_core::Entity::PLACEHOLDER) as their
+            /// emitter. Compiles `effect` on every call; the systems share one
+            /// compiled form per asset.
             ///
-            /// Does nothing unless the emitter is playing on the CPU backend.
+            /// Does nothing unless the emitter runs on the CPU backend.
             pub fn simulate_step(
                 &mut self,
                 effect: &ParticleEffect,
@@ -29,24 +33,28 @@ macro_rules! define_emitter_simulation {
                 let compiled = CompiledEffect::compile(effect);
                 let inputs = StepInputs::standalone(
                     EmitterTransform::new(position, rotation),
-                    self.seed,
+                    self.active_seed(),
                     self.capacity_for(compiled.lifecycle.max_particles),
                 );
                 self.simulate_compiled(&compiled, dt, inputs);
             }
 
-            /// Advance this emitter by `dt` against a compiled effect.
+            /// Advance this emitter by `dt` seconds of frame time against a
+            /// compiled effect. Runs with this play's seed, whatever seed
+            /// `inputs` carries.
             pub(crate) fn simulate_compiled(
                 &mut self,
                 effect: &CompiledEffect,
                 dt: f32,
-                inputs: StepInputs<'_, $vec>,
+                mut inputs: StepInputs<'_, $vec>,
             ) {
                 if self.effective_backend() == ParticleBackend::Gpu {
                     self.core.transform = Some(inputs.transform);
                     return;
                 }
-                simulate_emitter(&mut self.core, effect, inputs, dt);
+                let dt = self.scaled_dt(dt);
+                inputs.seed = self.active_seed();
+                simulate_emitter(&mut self.core, effect, inputs, &self.parameters, dt);
             }
 
             /// The death events of the most recent step (empty unless the
@@ -58,7 +66,10 @@ macro_rules! define_emitter_simulation {
 
             /// Take the death events of the most recent step. The emitter
             /// keeps its buffer's capacity for the next step.
-            pub fn take_death_events(&mut self) -> Vec<ParticleDeathEvent> {
+            // Test helpers; the tests drive one dimension.
+            #[cfg(test)]
+            #[allow(dead_code)]
+            pub(crate) fn take_death_events(&mut self) -> Vec<ParticleDeathEvent> {
                 self.core.death_events.drain(..).collect()
             }
 
@@ -75,7 +86,10 @@ macro_rules! define_emitter_simulation {
 
             /// Take the collision events of the most recent step. The emitter
             /// keeps its buffer's capacity for the next step.
-            pub fn take_collision_events(&mut self) -> Vec<ParticleCollisionEvent> {
+            // Test helpers; the tests drive one dimension.
+            #[cfg(test)]
+            #[allow(dead_code)]
+            pub(crate) fn take_collision_events(&mut self) -> Vec<ParticleCollisionEvent> {
                 self.core.collision_events.drain(..).collect()
             }
 
@@ -85,13 +99,18 @@ macro_rules! define_emitter_simulation {
                 self.core.collision_events.drain(..)
             }
 
-            /// Advance a GPU emitter's timeline by `dt` and return what the
-            /// GPU spawn kernel should release this frame.
+            /// Advance a GPU emitter's timeline by `dt` seconds of frame time
+            /// and return what the GPU spawn kernel should release this frame.
             ///
             /// The CPU owns the lifecycle and the spawn plan on both backends,
             /// so the counts match the CPU path for the same timeline. Returns
             /// `None` for an emitter that does not run on the GPU, is not
-            /// playing, is frozen by off-screen culling, or saw no time pass.
+            /// running, is frozen by off-screen culling, or saw no time pass.
+            ///
+            /// Once emission ended, the emitter finishes when its longest
+            /// possible particle lifetime has passed without a spawn. An effect
+            /// whose lifetime a parameter decides keeps finishing until the
+            /// GPU reports its alive count.
             #[allow(dead_code, clippy::too_many_arguments)]
             pub(crate) fn gpu_spawn_step(
                 &mut self,
@@ -103,7 +122,9 @@ macro_rules! define_emitter_simulation {
                 budget: Option<&mut VfxBudget>,
             ) -> Option<GpuSpawnStep<$vec>> {
                 let frozen = !should_simulate_while_culled(visible, &effect.culling);
-                let dt = sanitize_dt(dt);
+                let dt = sanitize_dt(self.scaled_dt(dt));
+                let active_seed = self.active_seed();
+                let seed = fold_seed(active_seed);
                 let core = &mut self.core;
                 if self.backend != ParticleBackend::Gpu
                     || core.cpu_route
@@ -114,10 +135,12 @@ macro_rules! define_emitter_simulation {
                     core.transform = Some(transform);
                     return None;
                 }
-                let seed = fold_seed(self.seed);
-                core.parameters.clear();
-                core.parameters
-                    .extend_from_slice(&effect.default_parameters);
+                if core.seek.take().is_some() {
+                    tracing::warn!(
+                        "ParticleSystem simulate() is not supported on the GPU backend yet; ignoring it"
+                    );
+                }
+                core.resolve_parameters(effect, &self.parameters);
                 if core.playback.start_pending {
                     core.playback.begin(effect, seed, &core.parameters);
                 }
@@ -129,7 +152,15 @@ macro_rules! define_emitter_simulation {
                     (Some(lod), Some(distance)) => lod_spawn_scale(distance, lod),
                     _ => 1.0,
                 };
-                let pending = std::mem::take(&mut core.pending_emit);
+                let mut pending = std::mem::take(&mut core.pending_emit);
+                if !core.emit_requests.is_empty() {
+                    tracing::warn!(
+                        "ParticleSystem emit_with overrides are not supported on the GPU backend yet; spawning the particles without them"
+                    );
+                    for request in core.emit_requests.drain(..) {
+                        pending = pending.saturating_add(request.count);
+                    }
+                }
                 core.playback.plan(
                     effect,
                     PlanInputs {
@@ -150,13 +181,21 @@ macro_rules! define_emitter_simulation {
                     want = budget.reserve(want);
                 }
                 core.playback.spawned = core.playback.spawned.wrapping_add(want);
+                if want > 0 || core.playback.emitting || core.playback.start_pending {
+                    core.idle = 0.0;
+                } else {
+                    core.idle += dt;
+                    if effect.max_lifetime.is_some_and(|longest| core.idle > longest) {
+                        core.finish();
+                    }
+                }
                 Some(GpuSpawnStep {
                     spawn_count: want,
                     world_pos: transform.position,
                     world_vel: delta * (1.0 / dt),
                     elapsed: core.playback.time,
                     elapsed_prev,
-                    seed: self.seed,
+                    seed: active_seed,
                 })
             }
         }

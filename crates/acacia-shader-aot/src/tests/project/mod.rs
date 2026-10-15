@@ -222,7 +222,7 @@ fn public_shader_abi_digest_is_nonzero() {
 fn particle_sim_base_and_universe_variants_validate() {
     compose_particle_sim_variant(&BTreeSet::new()).expect("base variant");
 
-    let universe: BTreeSet<String> = acacia_vfx::shader_registry::PARTICLE_SIM_DEFINE_UNIVERSE
+    let universe: BTreeSet<String> = acacia_vfx::unstable::PARTICLE_SIM_DEFINE_UNIVERSE
         .iter()
         .map(|d| (*d).to_string())
         .collect();

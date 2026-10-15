@@ -154,14 +154,14 @@ id = 31
 name = "ParticleSystem3D"
 enableable = true
 csharp_type = "global::Acacia.Engine.Particles3D.ParticleSystem3D"
-rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()"
 
 [[managed_components]]
 id = 59
 name = "ParticleSystem2D"
 enableable = true
 csharp_type = "global::Acacia.Engine.Particles2D.ParticleSystem2D"
-rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleSystem2D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_vfx::ParticleSystem2D>(entity).is_some()"
 
 [[managed_components]]
 id = 60
@@ -169,7 +169,7 @@ name = "ParticleSystemRenderer3D"
 enableable = true
 csharp_type = "global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()"
 
 [[managed_components]]
 id = 33

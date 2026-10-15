@@ -130,17 +130,6 @@ impl VfxViewBuffer {
         })
     }
 
-    /// The underlying view-uniform GPU buffer (view-projection + camera basis,
-    /// rewritten each frame by [`prepare_vfx_view_uniform_system`]). Exposed so
-    /// the GPU indirect particle feature
-    /// ([`crate::render_gpu::VfxGpuRenderFeature`]) can bind the SAME buffer at
-    /// its own `@group(0)`, guaranteeing CPU and GPU billboards share one camera
-    /// basis (one buffer, written once per frame).
-    #[cfg(feature = "particles3d")]
-    pub fn buffer(&self) -> &acacia_gpu::api::Buffer {
-        &self.buffer_3d
-    }
-
     /// The `@group(0)` bind group over the shared view uniform. The GPU indirect
     /// particle feature ([`crate::render_gpu::VfxGpuRenderFeature`]) binds this
     /// SAME bind group at draw time: its GPU billboard pipeline's `@group(0)`

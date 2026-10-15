@@ -49,10 +49,12 @@ const _: () = assert!(
 
 /// Vertices [`build_trail_geometry`] emits per particle: the two ribbon edges
 /// at each recorded sample.
+#[cfg(test)]
 pub const TRAIL_VERTICES_PER_PARTICLE: usize = TRAIL_SAMPLES * 2;
 
 /// Indices [`build_trail_geometry`] emits per particle: two triangles for each
 /// segment between consecutive samples.
+#[cfg(test)]
 pub const TRAIL_INDICES_PER_PARTICLE: usize = (TRAIL_SAMPLES - 1) * 6;
 
 /// How [`build_trail_ribbons`] shapes each particle's ribbon.
@@ -75,6 +77,7 @@ pub(crate) struct TrailStyle<'a, V> {
 /// space.
 ///
 /// See [`build_trail_ribbons`] for the shape of each strip.
+#[cfg(test)]
 pub fn build_trail_geometry<V: ParticleVec>(
     particles: &ParticleBuffer<V>,
     facing: Vec3,

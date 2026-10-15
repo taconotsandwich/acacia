@@ -8,8 +8,9 @@ pub(crate) enum RunState {
     /// Not playing; nothing simulates or draws.
     #[default]
     Stopped,
-    /// Playing: emitting until the effect's duration ends, then finishing
-    /// while the remaining particles live out their lifetimes.
+    /// Playing: emitting until the effect's duration ends or the emitter is
+    /// stopped gracefully, then finishing while the remaining particles live
+    /// out their lifetimes.
     Running,
     /// Frozen with its particles kept.
     Paused,
@@ -85,10 +86,24 @@ impl Playback {
         playback
     }
 
-    /// Start (from stopped) or resume (from paused).
+    /// Start (from stopped), resume (from paused), or emit again (while
+    /// finishing; the live particles stay).
     pub(crate) fn play(&mut self) {
         match self.run {
-            RunState::Running => {}
+            RunState::Running if self.emitting || self.start_pending => {}
+            RunState::Running => {
+                // Finishing: a new play of the timeline. The spawn index keeps
+                // counting so new particles do not repeat the live ones' seeds.
+                let (plays, spawned) = (self.plays.wrapping_add(1), self.spawned);
+                *self = Self {
+                    run: RunState::Running,
+                    emitting: true,
+                    start_pending: true,
+                    plays,
+                    spawned,
+                    ..Self::default()
+                };
+            }
             RunState::Paused => self.run = RunState::Running,
             RunState::Stopped => {
                 let plays = self.plays.wrapping_add(1);
@@ -103,6 +118,26 @@ impl Playback {
         }
     }
 
+    /// Run a stopped emitter without its own emission, so queued emits spawn
+    /// and the emitter finishes once they die. Does nothing otherwise.
+    pub(crate) fn run_without_emission(&mut self) {
+        if self.run == RunState::Stopped {
+            *self = Self {
+                run: RunState::Running,
+                plays: self.plays,
+                ..Self::default()
+            };
+        }
+    }
+
+    /// Stop releasing particles; the live ones finish their lifetimes. A
+    /// paused emitter stays paused.
+    pub(crate) fn stop_emitting(&mut self) {
+        self.emitting = false;
+        self.start_pending = false;
+        self.delay = 0.0;
+    }
+
     /// Freeze a running emitter.
     pub(crate) fn pause(&mut self) {
         if self.run == RunState::Running {
@@ -110,7 +145,7 @@ impl Playback {
         }
     }
 
-    /// Stop the timeline.
+    /// Stop the timeline at once.
     pub(crate) fn stop(&mut self) {
         self.run = RunState::Stopped;
         self.emitting = false;
@@ -121,7 +156,8 @@ impl Playback {
     pub(crate) fn state(&self) -> EmitterState {
         match self.run {
             RunState::Stopped => EmitterState::Stopped,
-            RunState::Running => EmitterState::Playing,
+            RunState::Running if self.emitting || self.start_pending => EmitterState::Playing,
+            RunState::Running => EmitterState::Finishing,
             RunState::Paused => EmitterState::Paused,
         }
     }

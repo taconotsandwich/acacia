@@ -50,11 +50,11 @@ impl CollisionProvider for PlaneProvider {
         }
         // Fraction of the segment consumed before the plane is reached.
         let t = before / (before - after);
-        Some(ParticleCollisionEvent {
-            position: prev + (curr - prev) * t,
-            normal: self.normal,
-            collided: None,
-        })
+        Some(ParticleCollisionEvent::new(
+            prev + (curr - prev) * t,
+            self.normal,
+            None,
+        ))
     }
 }
 

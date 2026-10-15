@@ -11,6 +11,7 @@ pub const VFX_COLOR_TARGET: &str = acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 /// tonemap chain. Pass to [`VfxBillboardFeature::with_target`] when the
 /// billboard pass should composite into the HDR scene (particles drawn after
 /// opaque geometry, before tonemap) rather than directly to the swapchain.
+#[cfg(test)]
 pub const VFX_HDR_COLOR_TARGET: &str = "hdr";
 
 /// Graph depth target the billboard pass depth-tests against. Matches the

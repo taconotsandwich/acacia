@@ -92,6 +92,7 @@ pub(crate) fn step_env<E: TestEmitter>(
 ) {
     let compiled = CompiledEffect::compile(effect);
     let inputs = StepInputs {
+        owner: acacia_core::Entity::PLACEHOLDER,
         transform: env.transform,
         seed: emitter.authored_seed(),
         capacity: emitter.cap(compiled.lifecycle.max_particles),

@@ -163,6 +163,7 @@ impl MeshSampleData {
     }
 
     /// Number of usable (positive-area) triangles.
+    #[cfg(test)]
     pub fn triangle_count(&self) -> usize {
         self.triangles.len()
     }
@@ -170,6 +171,7 @@ impl MeshSampleData {
     /// Total surface area (== the last triangle's cumulative area). The GPU spawn
     /// kernel draws a uniform `u in [0, total_area)` and binary-searches the
     /// per-triangle cumulative areas, exactly like the CPU [`sample`](Self::sample).
+    #[cfg(test)]
     pub fn total_area(&self) -> f32 {
         self.total_area
     }
@@ -302,16 +304,19 @@ impl MeshSampleDataCache {
     }
 
     /// Number of distinct meshes with cached sampling data.
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether the cache holds no entries.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Whether a mesh id already has cached sampling data.
+    #[cfg(test)]
     pub fn contains(&self, mesh_id: AssetId) -> bool {
         self.entries.contains_key(&mesh_id)
     }

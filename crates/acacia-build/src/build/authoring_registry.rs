@@ -186,7 +186,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-particles3d"],
         |registry| {
-            acacia_vfx::register_particle_emitter_descriptor(registry);
+            acacia_vfx::unstable::register_particle_emitter_descriptor(registry);
         },
     );
 
@@ -195,7 +195,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-particles2d"],
         |registry| {
-            acacia_vfx::register_particle_emitter_2d_descriptor(registry);
+            acacia_vfx::unstable::register_particle_emitter_2d_descriptor(registry);
         },
     );
 

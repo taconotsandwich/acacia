@@ -2,11 +2,11 @@ use acacia_core::AssetRef;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_component_or_report};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_vfx::emitter::ParticleBackend;
+use acacia_vfx::ParticleBackend;
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::emitter::ParticleSystem2D;
+use acacia_vfx::ParticleSystem2D;
 #[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::emitter::ParticleSystem3D;
+use acacia_vfx::ParticleSystem3D;
 
 /// FFI-safe particle emitter component.
 ///
@@ -26,7 +26,8 @@ pub struct FfiParticleEmitter {
 fn backend_to_u8(backend: ParticleBackend) -> u8 {
     match backend {
         ParticleBackend::Cpu => 0,
-        ParticleBackend::Gpu => 1,
+        // Later backends are not in the v1 ABI; they report as GPU.
+        _ => 1,
     }
 }
 

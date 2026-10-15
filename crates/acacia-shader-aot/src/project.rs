@@ -148,15 +148,15 @@ pub fn validate_wgsl_source(
 /// masking a corrupt or stale effect asset.
 pub fn compose_particle_sim_variant(defines: &BTreeSet<String>) -> Result<ComposedVariant, String> {
     for define in defines {
-        if !acacia_vfx::shader_registry::PARTICLE_SIM_DEFINE_UNIVERSE.contains(&define.as_str()) {
+        if !acacia_vfx::unstable::PARTICLE_SIM_DEFINE_UNIVERSE.contains(&define.as_str()) {
             return Err(format!(
                 "unknown particle_sim define '{define}'; known defines: {}",
-                acacia_vfx::shader_registry::PARTICLE_SIM_DEFINE_UNIVERSE.join(", ")
+                acacia_vfx::unstable::PARTICLE_SIM_DEFINE_UNIVERSE.join(", ")
             ));
         }
     }
 
-    acacia_shader::compose_variant(&acacia_vfx::shader_registry::PARTICLE_SIM, defines)
+    acacia_shader::compose_variant(&acacia_vfx::unstable::PARTICLE_SIM, defines)
         .map_err(|error| error.to_string())
 }
 
@@ -164,7 +164,7 @@ pub fn compose_particle_sim_variant(defines: &BTreeSet<String>) -> Result<Compos
 pub fn compose_particle_effect_variant(
     effect: &acacia_vfx::ParticleEffect,
 ) -> Result<ComposedVariant, String> {
-    let key = acacia_vfx::ParticleVariantKey::from_effect(effect);
+    let key = acacia_vfx::unstable::ParticleVariantKey::from_effect(effect);
     compose_particle_sim_variant(key.defines())
 }
 

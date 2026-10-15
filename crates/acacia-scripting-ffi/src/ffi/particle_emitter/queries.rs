@@ -2,9 +2,9 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_component_or_report;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::emitter::ParticleSystem2D;
+use acacia_vfx::ParticleSystem2D;
 #[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::emitter::ParticleSystem3D;
+use acacia_vfx::ParticleSystem3D;
 
 /// # Safety
 ///

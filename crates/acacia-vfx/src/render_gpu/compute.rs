@@ -198,7 +198,11 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         world.query_each::<(&Camera3D, &GlobalTransform3D), Active, ()>(|(camera, transform)| {
             cameras.push((camera.clone(), *transform));
         });
-        CameraView3D::resolve(cameras.iter().map(|(camera, transform)| (camera, transform)))
+        CameraView3D::resolve(
+            cameras
+                .iter()
+                .map(|(camera, transform)| (camera, transform)),
+        )
     };
 
     let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();

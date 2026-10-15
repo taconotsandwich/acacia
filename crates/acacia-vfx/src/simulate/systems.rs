@@ -115,10 +115,58 @@ pub fn vfx_budget_begin_frame(
 // ---------------------------------------------------------------------------
 
 #[cfg(any(feature = "particles3d", feature = "particles2d"))]
-type ParticleEventWriters<'w> = (
+type ParticleOutputs<'w> = (
     EventWriter<'w, ParticleDeathEvent>,
     EventWriter<'w, ParticleCollisionEvent>,
+    EventWriter<'w, ParticleSystemFinishedEvent>,
+    Commands<'w>,
 );
+
+/// Report a finished emitter and carry out its [`FinishedAction`].
+#[cfg(any(feature = "particles3d", feature = "particles2d"))]
+fn report_finished(
+    commands: &mut Commands<'_>,
+    writer: &mut EventWriter<'_, ParticleSystemFinishedEvent>,
+    entity: Entity,
+    dimension: ParticleDimension,
+    action: FinishedAction,
+) {
+    writer.send(ParticleSystemFinishedEvent::new(entity, dimension));
+    match action {
+        FinishedAction::None => {}
+        FinishedAction::Disable => commands.set_active(entity, false),
+        FinishedAction::Destroy => commands.despawn_recursive(entity),
+    }
+}
+
+/// Forward an emitter's events from its last step and report it if it
+/// finished. A macro for the same reason as [`release_sub_emitters`].
+#[cfg(any(feature = "particles3d", feature = "particles2d"))]
+macro_rules! publish_emitter_events {
+    ($emitter:expr, $entity:expr, $dimension:expr, $compiled:expr, $writers:expr, $commands:expr) => {{
+        let emitter = &mut *$emitter;
+        let (death_writer, collision_writer, finished_writer) = $writers;
+        if $compiled.events.death {
+            for event in emitter.drain_death_events() {
+                death_writer.send(event);
+            }
+        }
+        if $compiled.events.collision {
+            for event in emitter.drain_collision_events() {
+                collision_writer.send(event);
+            }
+        }
+        if emitter.take_finished() {
+            report_finished(
+                $commands,
+                finished_writer,
+                $entity,
+                $dimension,
+                emitter.finished_action,
+            );
+        }
+    }};
+}
 
 /// The 2D camera state the simulate system derives LOD distance and viewport
 /// visibility from. Grouped into one system parameter to keep the signature
@@ -158,7 +206,15 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// and is never culled.
 #[cfg(feature = "particles3d")]
 pub(crate) fn particle_simulate_3d(
-    mut emitters: Query<'_, (&'static mut ParticleSystem3D, &'static GlobalTransform3D), Active>,
+    mut emitters: Query<
+        '_,
+        (
+            Entity,
+            &'static mut ParticleSystem3D,
+            &'static GlobalTransform3D,
+        ),
+        Active,
+    >,
     cameras: Query<'_, (&'static Camera3D, &'static GlobalTransform3D), Active>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
@@ -167,7 +223,7 @@ pub(crate) fn particle_simulate_3d(
         ResMut<'_, crate::shape::MeshSampleDataCache>,
         ResMut<'_, CompiledEffectCache>,
     ),
-    (mut death_writer, mut collision_writer): ParticleEventWriters<'_>,
+    mut outputs: ParticleOutputs<'_>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
@@ -187,7 +243,7 @@ pub(crate) fn particle_simulate_3d(
     let collision_provider: Option<&dyn CollisionProvider> = None;
     effect_cache.prune();
     let camera = CameraView3D::resolve(cameras.iter());
-    for (emitter, transform) in emitters.iter_mut() {
+    for (entity, emitter, transform) in emitters.iter_mut() {
         let id = emitter.effect.id();
         let Some(effect) = resolve_effect(&server, id) else {
             continue;
@@ -203,6 +259,7 @@ pub(crate) fn particle_simulate_3d(
         let (distance, visible) =
             emitter_lod_inputs_3d(camera.as_ref(), transform.position, radius);
         let inputs = StepInputs {
+            owner: entity,
             transform: EmitterTransform::new(transform.position, transform.rotation),
             seed: emitter.seed,
             capacity: emitter.capacity_for(compiled.lifecycle.max_particles),
@@ -214,16 +271,14 @@ pub(crate) fn particle_simulate_3d(
         };
         emitter.simulate_compiled(&compiled, dt, inputs);
         release_sub_emitters!(&server, effect_cache, emitter, &compiled, dt);
-        if compiled.events.death {
-            for event in emitter.drain_death_events() {
-                death_writer.send(event);
-            }
-        }
-        if compiled.events.collision {
-            for event in emitter.drain_collision_events() {
-                collision_writer.send(event);
-            }
-        }
+        publish_emitter_events!(
+            emitter,
+            entity,
+            ParticleDimension::D3,
+            &compiled,
+            (&mut outputs.0, &mut outputs.1, &mut outputs.2),
+            &mut outputs.3
+        );
     }
 }
 
@@ -238,13 +293,21 @@ pub(crate) fn particle_simulate_3d(
 /// viewport rectangle.
 #[cfg(feature = "particles2d")]
 pub(crate) fn particle_simulate_2d(
-    mut emitters: Query<'_, (&'static mut ParticleSystem2D, &'static GlobalTransform2D), Active>,
+    mut emitters: Query<
+        '_,
+        (
+            Entity,
+            &'static mut ParticleSystem2D,
+            &'static GlobalTransform2D,
+        ),
+        Active,
+    >,
     (cameras, screen, ppu): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut effect_cache: ResMut<'_, CompiledEffectCache>,
-    (mut death_writer, mut collision_writer): ParticleEventWriters<'_>,
+    mut outputs: ParticleOutputs<'_>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
@@ -270,7 +333,7 @@ pub(crate) fn particle_simulate_2d(
         screen.as_deref(),
         ppu.as_deref(),
     );
-    for (emitter, transform) in emitters.iter_mut() {
+    for (entity, emitter, transform) in emitters.iter_mut() {
         // The 2D GPU backend does not exist yet: run the emitter on the CPU and
         // say so once, rather than leave it simulating nothing.
         if emitter.backend == ParticleBackend::Gpu && emitter.route_to_cpu() {
@@ -288,6 +351,7 @@ pub(crate) fn particle_simulate_2d(
         let (distance, visible) =
             emitter_lod_inputs_2d(camera.as_ref(), transform.position, radius);
         let inputs = StepInputs {
+            owner: entity,
             transform: EmitterTransform::new(transform.position, transform.rotation),
             seed: emitter.seed,
             capacity: emitter.capacity_for(compiled.lifecycle.max_particles),
@@ -300,15 +364,13 @@ pub(crate) fn particle_simulate_2d(
         };
         emitter.simulate_compiled(&compiled, dt, inputs);
         release_sub_emitters!(&server, effect_cache, emitter, &compiled, dt);
-        if compiled.events.death {
-            for event in emitter.drain_death_events() {
-                death_writer.send(event);
-            }
-        }
-        if compiled.events.collision {
-            for event in emitter.drain_collision_events() {
-                collision_writer.send(event);
-            }
-        }
+        publish_emitter_events!(
+            emitter,
+            entity,
+            ParticleDimension::D2,
+            &compiled,
+            (&mut outputs.0, &mut outputs.1, &mut outputs.2),
+            &mut outputs.3
+        );
     }
 }

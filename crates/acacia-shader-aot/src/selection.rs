@@ -94,7 +94,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
     },
     PlayerShaderGroup {
         enabled_by_any: &["acacia-particles2d", "acacia-particles3d"],
-        registry: ("acacia-vfx", acacia_vfx::SHADER_VARIANT_SETS),
+        registry: ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
     },
 ];
 

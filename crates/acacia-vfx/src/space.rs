@@ -9,6 +9,7 @@ use glam::{Quat, Vec2, Vec3};
 use crate::buffer::ParticleVec;
 use crate::compiled::CompiledShape;
 use crate::curve::Lerp;
+use crate::events::ParticleDimension;
 use crate::random::ParticleRandom;
 
 /// Precomputed surface data a `MeshSurface` shape samples. Only 3D builds can
@@ -28,6 +29,9 @@ pub(crate) trait SimVec:
 {
     /// How an emitter in this dimension is oriented.
     type Rotation: Copy + std::fmt::Debug + PartialEq + Default + Send + Sync + 'static;
+
+    /// The emitter component this dimension belongs to, named in events.
+    const DIMENSION: ParticleDimension;
 
     /// Rotate `v` by `rotation`.
     fn rotate(rotation: Self::Rotation, v: Self) -> Self;
@@ -50,6 +54,7 @@ pub(crate) trait SimVec:
 
 impl SimVec for Vec3 {
     type Rotation = Quat;
+    const DIMENSION: ParticleDimension = ParticleDimension::D3;
 
     #[inline]
     fn rotate(rotation: Quat, v: Vec3) -> Vec3 {
@@ -80,6 +85,7 @@ impl SimVec for Vec3 {
 
 impl SimVec for Vec2 {
     type Rotation = f32;
+    const DIMENSION: ParticleDimension = ParticleDimension::D2;
 
     #[inline]
     fn rotate(angle: f32, v: Vec2) -> Vec2 {

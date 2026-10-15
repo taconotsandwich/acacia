@@ -70,16 +70,6 @@ impl GpuParticleState {
         }
     }
 
-    /// Current GPU memory budget in bytes.
-    pub fn budget_bytes(&self) -> u64 {
-        self.budget_bytes
-    }
-
-    /// Bytes committed to live emitter buffers (excludes the reclaimable pool).
-    pub fn used_bytes(&self) -> u64 {
-        self.used_bytes
-    }
-
     /// Number of emitters with live GPU buffers.
     pub fn emitter_count(&self) -> usize {
         self.emitters.len()
@@ -235,7 +225,8 @@ impl GpuParticleState {
             gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.particles.gpu.mesh_triangles"),
                 contents: bytemuck::cast_slice(&triangles),
-                usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_SRC,
+                usage: acacia_gpu::api::BufferUsages::STORAGE
+                    | acacia_gpu::api::BufferUsages::COPY_SRC,
             })?,
         );
         let entry = MeshGpuBuffer {
@@ -244,15 +235,5 @@ impl GpuParticleState {
         };
         self.mesh_cache.insert(mesh_id, entry.clone());
         Ok(entry)
-    }
-
-    /// Number of distinct meshes with a cached, uploaded sampling buffer.
-    pub fn mesh_cache_len(&self) -> usize {
-        self.mesh_cache.len()
-    }
-
-    /// Whether a mesh id already has a cached sampling buffer.
-    pub fn has_mesh(&self, mesh_id: AssetId) -> bool {
-        self.mesh_cache.contains_key(&mesh_id)
     }
 }

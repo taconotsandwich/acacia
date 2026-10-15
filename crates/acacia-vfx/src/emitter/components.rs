@@ -2,6 +2,11 @@
 // Emitter component definitions
 // ---------------------------------------------------------------------------
 
+/// The default [`simulation_speed`](ParticleSystem3D::simulation_speed).
+const fn default_speed() -> f32 {
+    1.0
+}
+
 /// Generate a concrete, dimension-specific emitter component.
 ///
 /// The 3D and 2D emitters are identical apart from the particle vector type, so
@@ -24,17 +29,29 @@ macro_rules! define_emitter {
             #[serde(default)]
             seed: u64,
             #[serde(default)]
+            seed_mode: SeedMode,
+            #[serde(default)]
             max_particles: u32,
             #[serde(default = "default_true")]
             auto_play: bool,
+            #[serde(default = "default_speed")]
+            simulation_speed: f32,
             #[serde(default)]
             sorting_order: i32,
+            #[serde(default)]
+            finished_action: FinishedAction,
+            #[serde(default)]
+            parameters: ParameterOverrides,
         }
 
         impl From<$shadow> for $name {
             fn from(shadow: $shadow) -> Self {
                 Self {
+                    seed_mode: shadow.seed_mode,
+                    simulation_speed: shadow.simulation_speed,
                     sorting_order: shadow.sorting_order,
+                    finished_action: shadow.finished_action,
+                    parameters: shadow.parameters,
                     ..Self::from_authored(
                         shadow.effect,
                         shadow.backend,
@@ -51,7 +68,7 @@ macro_rules! define_emitter {
         #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
         // Deserialize routes through the authored-fields shadow so `auto_play`
         // decides the starting state. Serialize stays derived (it skips the
-        // runtime state), so the on-disk format is unchanged.
+        // runtime state).
         #[serde(from = $shadow_str)]
         pub struct $name {
             /// Reference to the effect asset describing this emitter's behavior.
@@ -59,9 +76,15 @@ macro_rules! define_emitter {
             /// CPU vs GPU simulation backend for this emitter.
             #[serde(default)]
             pub backend: ParticleBackend,
-            /// Deterministic RNG seed; a given seed replays identically.
+            /// Deterministic RNG seed. With [`SeedMode::Fixed`] a given seed
+            /// replays identically; [`SeedMode::Random`] derives each play's
+            /// seed from it.
             #[serde(default)]
             pub seed: u64,
+            /// Whether every play uses [`seed`](Self::seed) as is or draws a
+            /// fresh one.
+            #[serde(default)]
+            pub seed_mode: SeedMode,
             /// Per-emitter cap on simultaneously live particles. `0` (the
             /// default) takes the cap from the effect's
             /// `lifecycle.max_particles`; any other value overrides it for this
@@ -71,11 +94,23 @@ macro_rules! define_emitter {
             /// Whether the emitter begins playing when it spawns.
             #[serde(default = "default_true")]
             pub auto_play: bool,
+            /// Multiplies the frame time this emitter simulates: `0.5` runs at
+            /// half speed, `2.0` at double, `0.0` freezes it. A negative or
+            /// non-finite value counts as `0`.
+            #[serde(default = "default_speed")]
+            pub simulation_speed: f32,
             /// Where this emitter draws among the others: lower draws first,
             /// so a higher order shows on top. Camera-distance sorting only
             /// applies between emitters of the same order.
             #[serde(default)]
             pub sorting_order: i32,
+            /// What happens to the emitter's node when the emitter finishes.
+            #[serde(default)]
+            pub finished_action: FinishedAction,
+            /// This instance's values for the parameters its effect declares.
+            /// Set them with [`set_parameter`](Self::set_parameter).
+            #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
+            pub parameters: ParameterOverrides,
 
             /// Particles, timeline and events (runtime-only).
             #[serde(skip)]
@@ -91,8 +126,9 @@ macro_rules! define_emitter {
         }
 
         impl $name {
-            /// Build an emitter from its authored fields. With `auto_play` it
-            /// starts [`Playing`](EmitterState::Playing), otherwise
+            /// Build an emitter from its core authored fields; the rest take
+            /// their defaults. With `auto_play` it starts
+            /// [`Playing`](EmitterState::Playing), otherwise
             /// [`Stopped`](EmitterState::Stopped).
             ///
             /// The single construction chokepoint: `Default`, the serde path
@@ -104,14 +140,20 @@ macro_rules! define_emitter {
                 max_particles: u32,
                 auto_play: bool,
             ) -> Self {
+                let mut core = EmitterCore::new(auto_play);
+                core.random_seed = draw_random_seed(seed);
                 Self {
                     effect,
                     backend,
                     seed,
+                    seed_mode: SeedMode::Fixed,
                     max_particles,
                     auto_play,
+                    simulation_speed: default_speed(),
                     sorting_order: 0,
-                    core: EmitterCore::new(auto_play),
+                    finished_action: FinishedAction::None,
+                    parameters: ParameterOverrides::new(),
+                    core,
                 }
             }
 
@@ -132,43 +174,6 @@ macro_rules! define_emitter {
                 }
             }
 
-            /// Start playing (from the beginning when stopped), or resume a
-            /// paused emitter.
-            pub fn play(&mut self) {
-                self.core.play();
-            }
-
-            /// Freeze the emitter, keeping its particles.
-            pub fn pause(&mut self) {
-                self.core.pause();
-            }
-
-            /// Stop playing and clear every particle.
-            pub fn stop(&mut self) {
-                self.core.stop();
-            }
-
-            /// Clear every particle and play again from the beginning.
-            pub fn restart(&mut self) {
-                self.core.restart();
-            }
-
-            /// Whether the emitter is playing.
-            pub fn is_playing(&self) -> bool {
-                self.state() == EmitterState::Playing
-            }
-
-            /// Whether the emitter is paused.
-            pub fn is_paused(&self) -> bool {
-                self.state() == EmitterState::Paused
-            }
-
-            /// The current playback state. A non-looping effect stops on its
-            /// own once its emission has ended and its last particle died.
-            pub fn state(&self) -> EmitterState {
-                self.core.playback.state()
-            }
-
             /// The particle cap this emitter runs with: its own
             /// [`max_particles`](Self::max_particles) when non-zero, otherwise
             /// the effect's. The CPU buffer, the CPU render upload and the GPU
@@ -184,6 +189,31 @@ macro_rules! define_emitter {
                     effect_max
                 } else {
                     self.max_particles
+                }
+            }
+
+            /// The seed this play runs with: [`seed`](Self::seed) for
+            /// [`SeedMode::Fixed`], the play's drawn seed for
+            /// [`SeedMode::Random`].
+            pub(crate) fn active_seed(&self) -> u64 {
+                match self.seed_mode {
+                    SeedMode::Fixed => self.seed,
+                    SeedMode::Random => self.core.random_seed,
+                }
+            }
+
+            /// Draw the seed a [`SeedMode::Random`] emitter's next play uses.
+            fn reseed(&mut self) {
+                self.core.random_seed = draw_random_seed(self.seed);
+            }
+
+            /// `dt` scaled by [`simulation_speed`](Self::simulation_speed).
+            pub(crate) fn scaled_dt(&self, dt: f32) -> f32 {
+                let speed = self.simulation_speed;
+                if speed.is_finite() && speed > 0.0 {
+                    dt * speed
+                } else {
+                    0.0
                 }
             }
 
@@ -219,48 +249,25 @@ macro_rules! define_emitter {
                 &self.core
             }
 
-            /// Number of live particles.
-            pub fn particle_count(&self) -> u32 {
-                self.core.particles.count()
-            }
-
-            /// Read-only access to the particle buffer. Positions are in world
-            /// space, or in the emitter's frame for an effect that simulates
-            /// in local space.
-            pub fn particles(&self) -> &ParticleBuffer<$vec> {
+            /// The live particle buffer, in storage space (the emitter's
+            /// frame for a local-space effect).
+            #[allow(dead_code)]
+            pub(crate) fn particles(&self) -> &ParticleBuffer<$vec> {
                 &self.core.particles
             }
 
-            /// Mutable access to the particle buffer.
-            pub fn particles_mut(&mut self) -> &mut ParticleBuffer<$vec> {
+            /// Mutable access to the live particle buffer.
+            #[allow(dead_code)]
+            pub(crate) fn particles_mut(&mut self) -> &mut ParticleBuffer<$vec> {
                 &mut self.core.particles
             }
 
-            /// Clear all live particles (including every sub-emitter's) and any
-            /// queued emit, without changing the playback state.
-            pub fn clear(&mut self) {
-                self.core.clear();
-            }
-
-            /// Queue `count` particles for the next simulation step, which
-            /// spawns them with the same shape and start values as the
-            /// effect's own emission (up to the particle cap). Repeated calls
-            /// in one frame add up. Ignored while
-            /// [`Stopped`](EmitterState::Stopped).
-            pub fn emit(&mut self, count: u32) {
-                self.core.emit(count);
-            }
-
-            /// Particles queued by [`emit`](Self::emit) and not yet spawned.
-            pub fn pending_emit(&self) -> u32 {
-                self.core.pending_emit
-            }
-
-            /// Seconds simulated since playback started (the start delay
-            /// included).
-            pub fn elapsed(&self) -> f32 {
-                self.core.playback.time
+            /// Take the finished flag the last step set, if any.
+            pub(crate) fn take_finished(&mut self) -> bool {
+                std::mem::take(&mut self.core.finished)
             }
         }
+
+        define_emitter_controls!($name, $vec);
     };
 }

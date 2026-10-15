@@ -8,16 +8,16 @@ pub(super) fn exists(
     match kind {
         31 | 60 => gated_component_exists!(
             feature = "acacia-particles3d",
-            acacia_vfx::emitter::ParticleSystem3D,
+            acacia_vfx::ParticleSystem3D,
             world
-                .get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity)
+                .get_component::<acacia_vfx::ParticleSystem3D>(entity)
                 .is_some()
         ),
         59 => gated_component_exists!(
             feature = "acacia-particles2d",
-            acacia_vfx::emitter::ParticleSystem2D,
+            acacia_vfx::ParticleSystem2D,
             world
-                .get_component::<acacia_vfx::emitter::ParticleSystem2D>(entity)
+                .get_component::<acacia_vfx::ParticleSystem2D>(entity)
                 .is_some()
         ),
         _ => None,

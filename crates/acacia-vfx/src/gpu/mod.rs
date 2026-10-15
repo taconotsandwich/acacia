@@ -43,14 +43,9 @@ use bytemuck::{Pod, Zeroable};
 use crate::compiled::{CompiledEffect, CompiledValue, EvalContext, Op, ShapeForm};
 use crate::random::ParticleRandom;
 
-pub use budget::{
-    decide_admission, emitter_byte_size, max_particles_for_budget, AdmissionDecision, BudgetState,
-};
-pub use buffers::{
-    BufferPool, ParticleGpu, ParticleGpuBuffers, PoolKey, INDIRECT_ARGS_SIZE, PARTICLE_ALIVE,
-    PARTICLE_STRIDE,
-};
-pub use variant::{dispatch_size, ParticleVariantKey, WORKGROUP_SIZE};
+pub use budget::{decide_admission, AdmissionDecision, BudgetState};
+pub use buffers::{BufferPool, ParticleGpuBuffers};
+pub use variant::{dispatch_size, ParticleVariantKey};
 
 // ---------------------------------------------------------------------------
 // Shader sources (embedded so the pipeline builds without filesystem access)

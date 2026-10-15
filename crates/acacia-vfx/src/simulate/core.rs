@@ -5,8 +5,12 @@
 /// hitch to at most one second of catch-up.
 pub(crate) const MAX_DELTA_SECS: f32 = 1.0;
 
-/// The step prewarming simulates a cycle in.
+/// The fixed step prewarming and seeking simulate in.
 const PREWARM_STEP: f32 = 1.0 / 30.0;
+
+/// The most fixed steps one prewarm or seek runs (about five and a half
+/// minutes of simulated time).
+const MAX_FIXED_STEPS: f32 = 10_000.0;
 
 /// Sanitize a frame delta: non-finite becomes `0`, the rest is clamped to
 /// `[0, MAX_DELTA_SECS]`.
@@ -20,9 +24,11 @@ pub(crate) fn sanitize_dt(dt: f32) -> f32 {
 
 /// What one emitter step runs against besides the emitter and its effect.
 pub(crate) struct StepInputs<'a, V: SimVec> {
+    /// The emitter's entity, named in the events it reports.
+    pub owner: Entity,
     /// The emitter's transform this frame.
     pub transform: EmitterTransform<V>,
-    /// The emitter's authored seed.
+    /// The seed this play runs with.
     pub seed: u64,
     /// The particle cap.
     pub capacity: u32,
@@ -43,6 +49,7 @@ impl<V: SimVec> StepInputs<'_, V> {
     /// mesh, no collision.
     pub(crate) fn standalone(transform: EmitterTransform<V>, seed: u64, capacity: u32) -> Self {
         Self {
+            owner: Entity::PLACEHOLDER,
             transform,
             seed,
             capacity,
@@ -77,35 +84,39 @@ struct StepContext<'a, V: SimVec> {
 /// A running emitter (not culled by its effect's off-screen policy) plans
 /// its spawns from the lifecycle timeline, spawns, ages its particles, runs
 /// the effect's ops in authored order, integrates motion with collision,
-/// records trails and retires particles whose `age >= lifetime`. A
-/// non-looping effect whose emission ended stops on its own at the first
-/// step after its last particle (sub-emitters' included) died.
+/// records trails and retires particles whose `age >= lifetime`. An emitter
+/// whose emission ended finishes on its own at the first step after its last
+/// particle (sub-emitters' included) died.
+///
+/// A queued seek runs first, whatever the frame time: its seconds in fixed
+/// steps without events, leaving the emitter paused.
 pub(crate) fn simulate_emitter<V: SimVec>(
     core: &mut EmitterCore<V>,
     effect: &CompiledEffect,
     mut inputs: StepInputs<'_, V>,
+    overrides: &ParameterOverrides,
     dt: f32,
 ) {
     core.death_events.clear();
     core.collision_events.clear();
     core.births.clear();
+    let seek = core
+        .seek
+        .take()
+        .filter(|_| core.playback.run != RunState::Stopped);
     let frozen = !should_simulate_while_culled(inputs.visible, &effect.culling);
     let dt = sanitize_dt(dt);
-    if core.playback.run != RunState::Running || frozen || dt <= 0.0 {
+    if seek.is_none() && (core.playback.run != RunState::Running || frozen || dt <= 0.0) {
         // Track the transform anyway, so motion while paused, culled or on a
         // zero-length frame is not read as velocity on the next real step.
         core.transform = Some(inputs.transform);
         return;
     }
 
-    if !core.playback.emitting
-        && !core.playback.start_pending
-        && core.pending_emit == 0
-        && !core.has_live_particles()
-    {
+    if seek.is_none() && core.is_spent() {
         // Emission ended and the last particle (sub-emitters' included) died
         // on an earlier step, whose events have been delivered: finished.
-        core.playback.stop();
+        core.finish();
         core.transform = Some(inputs.transform);
         return;
     }
@@ -120,9 +131,7 @@ pub(crate) fn simulate_emitter<V: SimVec>(
         core.particles.clear();
         core.local = effect.lifecycle.local;
     }
-    core.parameters.clear();
-    core.parameters
-        .extend_from_slice(&effect.default_parameters);
+    core.resolve_parameters(effect, overrides);
 
     let seed = fold_seed(inputs.seed);
     let previous = core.transform.unwrap_or(inputs.transform);
@@ -150,11 +159,23 @@ pub(crate) fn simulate_emitter<V: SimVec>(
 
     if core.playback.start_pending && core.playback.begin(effect, seed, &core.parameters) {
         if let Some(duration) = effect.lifecycle.duration {
-            let steps = (duration / PREWARM_STEP).ceil().min(10_000.0) as u32;
+            let steps = (duration / PREWARM_STEP).ceil().min(MAX_FIXED_STEPS) as u32;
             for _ in 0..steps {
                 step(core, ctx, capacity, None);
             }
         }
+    }
+
+    if let Some(seconds) = seek {
+        let steps = (seconds / PREWARM_STEP).ceil().min(MAX_FIXED_STEPS) as u32;
+        if steps > 0 {
+            ctx.dt = seconds / steps as f32;
+            for _ in 0..steps {
+                step(core, ctx, capacity, None);
+            }
+        }
+        core.playback.run = RunState::Paused;
+        return;
     }
 
     let delta = inputs.transform.position + previous.position * -1.0;
@@ -164,6 +185,14 @@ pub(crate) fn simulate_emitter<V: SimVec>(
     ctx.collision = inputs.collision.filter(|_| effect.queries_world());
     ctx.capture = true;
     step(core, ctx, capacity, inputs.budget.as_deref_mut());
+    for event in &mut core.death_events {
+        event.emitter = inputs.owner;
+        event.dimension = V::DIMENSION;
+    }
+    for event in &mut core.collision_events {
+        event.emitter = inputs.owner;
+        event.dimension = V::DIMENSION;
+    }
 }
 
 /// One step of a running emitter.
@@ -196,10 +225,21 @@ fn step<V: SimVec>(
     }
     for batch in &batches {
         let count = batch.count.min(room);
-        spawn_batch(core, ctx, batch.x, count);
+        spawn_batch(core, ctx, batch.x, count, None);
         room -= count;
     }
     core.batches = batches;
+    if !core.emit_requests.is_empty() {
+        let requests = std::mem::take(&mut core.emit_requests);
+        let x = core.playback.progress(effect);
+        for request in &requests {
+            let count = request.count.min(room);
+            spawn_batch(core, ctx, x, count, Some(&request.params));
+            room -= count;
+        }
+        core.emit_requests = requests;
+        core.emit_requests.clear();
+    }
     let added = core.particles.count() - live;
     if let Some(budget) = budget {
         budget.reserve(added);
@@ -250,36 +290,82 @@ fn step<V: SimVec>(
 }
 
 /// Spawn `count` particles whose start values evaluate at emission-cycle
-/// progress `x`.
-fn spawn_batch<V: SimVec>(core: &mut EmitterCore<V>, ctx: StepContext<'_, V>, x: f32, count: u32) {
+/// progress `x`, with `params` overriding what they set.
+fn spawn_batch<V: SimVec>(
+    core: &mut EmitterCore<V>,
+    ctx: StepContext<'_, V>,
+    x: f32,
+    count: u32,
+    params: Option<&EmitParams<V>>,
+) {
     let effect = ctx.effect;
     let eval = EvalContext {
         luts: &effect.luts,
         parameters: &core.parameters,
     };
+    let frame = ctx.frame;
     for _ in 0..count {
         let index = core.playback.spawned;
         core.playback.spawned = index.wrapping_add(1);
         let random = ParticleRandom::new(particle_seed(ctx.seed, index));
-        let (position, direction) = V::sample_shape(&effect.shape, random, ctx.mesh);
+        let (shape_position, direction) = V::sample_shape(&effect.shape, random, ctx.mesh);
         let speed = effect.initial.speed.eval(x, random, channel::SPEED, eval);
         let mut init = initial_values(effect, random, x, eval);
-        if ctx.frame.local {
+        if frame.local {
             // Particles that move with the emitter inherit nothing from it.
-            init.position = position;
+            init.position = shape_position;
             init.velocity = direction * finite(speed);
         } else {
             let mut inherit = 0.0;
             for (factor, channel) in &effect.ops.inherit_initial {
                 inherit += factor.eval(0.0, random, *channel, eval);
             }
-            init.position = ctx.frame.transform.point_to_world(position);
-            init.velocity = ctx.frame.transform.vector_to_world(direction) * finite(speed)
+            init.position = frame.transform.point_to_world(shape_position);
+            init.velocity = frame.transform.vector_to_world(direction) * finite(speed)
                 + ctx.emitter_velocity * finite(inherit);
+        }
+        if let Some(params) = params {
+            apply_emit_params(&mut init, params, frame, shape_position);
         }
         if core.particles.push_particle(init).is_none() {
             break;
         }
+    }
+}
+
+/// Replace what `params` overrides in a new particle's start values. Its
+/// world-space position and velocity are stored in the emitter's frame for a
+/// local-space effect.
+fn apply_emit_params<V: SimVec>(
+    init: &mut ParticleInit<V>,
+    params: &EmitParams<V>,
+    frame: SimFrame<V>,
+    shape_position: V,
+) {
+    if let Some(position) = params.position {
+        let mut position = frame.point_from_world(position);
+        if params.apply_shape_to_position {
+            position = position + frame.vector_from_emitter(shape_position);
+        }
+        init.position = position;
+    }
+    if let Some(velocity) = params.velocity {
+        init.velocity = frame.vector_from_world(velocity);
+    }
+    if let Some(lifetime) = params.lifetime {
+        init.lifetime = finite(lifetime).max(0.0);
+    }
+    if let Some(size) = params.size {
+        init.size = finite(size);
+    }
+    if let Some(rotation) = params.rotation {
+        init.rotation = finite(rotation);
+    }
+    if let Some(angular_velocity) = params.angular_velocity {
+        init.angular_velocity = finite(angular_velocity);
+    }
+    if let Some(color) = params.color {
+        init.color = finite_vec4(color);
     }
 }
 

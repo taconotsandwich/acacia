@@ -60,9 +60,6 @@ const _: () = assert!(
     "ParticleGpu must be 16-byte aligned (vec4 color)"
 );
 
-/// `flags` bit marking a slot as a live particle (matches the WGSL constant).
-pub const PARTICLE_ALIVE: u32 = 1;
-
 /// Size of the `indirect_args` (DrawIndexedIndirect) buffer: 5 × u32 = 20 bytes.
 ///
 /// The `instance_count` field (index 1) doubles as the atomic alive counter the
@@ -337,17 +334,13 @@ impl BufferPool {
         }
     }
 
-    /// Idle-frame threshold after which warm buffers are reclaimed.
-    pub fn cool_after(&self) -> u32 {
-        self.cool_after
-    }
-
     /// Total bytes currently parked in the warm pool (reclaimable).
     pub fn warm_bytes(&self) -> u64 {
         self.warm_bytes
     }
 
     /// Number of warm buffers parked for a given key.
+    #[cfg(test)]
     pub fn warm_len(&self, key: &PoolKey) -> usize {
         self.warm.get(key).map(Vec::len).unwrap_or(0)
     }

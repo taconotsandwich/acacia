@@ -1,33 +1,7 @@
 //! The [`ParticleEffect`] asset: what an emitter spawns, how its particles
 //! behave, and how they draw — independent of dimension and backend.
 //!
-//! An effect is authored as a `.acaciadata` document with
-//! `type = "acacia.vfx.particleeffect"` and `schema = 2`, in sections:
-//!
-//! | Section | Holds |
-//! |---|---|
-//! | `[[parameters]]` | named knobs instances can override ([`crate::parameters`]) |
-//! | `[lifecycle]` | duration, looping, start delay, prewarm, simulation space, cap |
-//! | `[emission]` | rate over time, rate over distance, bursts |
-//! | `[shape]`, `[shape_options]` | where particles spawn and which way they head |
-//! | `[initial]` | lifetime, speed, size, rotation, spin and color at spawn |
-//! | `[[modifiers]]` | what happens to particles while they live, in order |
-//! | `[render]` | geometry, blending, sorting, texture, mesh, stretch, trail |
-//! | `[collision]`, `[events]` | world contacts and the events particles publish |
-//! | `[lod]`, `[culling]` | distance level of detail and off-screen behavior |
-//! | `[[sub_emitters]]` | child effects released on particle birth, death or contact |
-//!
-//! Any value that can vary is a [`ParticleValue`](crate::value::ParticleValue)
-//! or [`ParticleColor`](crate::value::ParticleColor). Documents without a
-//! `schema` key are version-1 effects and are upgraded on load (see
-//! [`decode_effect`]).
-//!
-//! ## Asset references
-//!
-//! The texture, the render mesh, a `MeshSurface` shape's mesh and each
-//! sub-emitter's child effect are stored as asset ids; the loader registers
-//! each as a load dependency. Meshes are named through [`MeshRef`] so the
-//! schema reads the same in 2D-only builds.
+//! Documented in full on [`ParticleEffect`].
 
 use acacia_core::{Asset, AssetRef, Resource};
 use serde::{Deserialize, Serialize};
@@ -110,7 +84,36 @@ impl Default for SubEmitterDesc {
     }
 }
 
-/// The particle effect asset. See the [module docs](self) for its sections.
+/// The particle effect asset: what an emitter spawns, how its particles
+/// behave, and how they draw, independent of dimension and backend.
+///
+/// An effect is authored as a `.acaciadata` document with
+/// `type = "acacia.vfx.particleeffect"` and `schema = 2`, in sections:
+///
+/// | Section | Holds |
+/// |---|---|
+/// | `[[parameters]]` | named knobs instances can override ([parameters](ParameterDecl)) |
+/// | `[lifecycle]` | duration, looping, start delay, prewarm, simulation space, cap |
+/// | `[emission]` | rate over time, rate over distance, bursts |
+/// | `[shape]`, `[shape_options]` | where particles spawn and which way they head |
+/// | `[initial]` | lifetime, speed, size, rotation, spin and color at spawn |
+/// | `[[modifiers]]` | what happens to particles while they live, in order |
+/// | `[render]` | geometry, blending, sorting, texture, mesh, stretch, trail |
+/// | `[collision]`, `[events]` | world contacts and the events particles publish |
+/// | `[lod]`, `[culling]` | distance level of detail and off-screen behavior |
+/// | `[[sub_emitters]]` | child effects released on particle birth, death or contact |
+///
+/// Any value that can vary is a [`ParticleValue`](crate::ParticleValue)
+/// or [`ParticleColor`](crate::ParticleColor). Documents without a
+/// `schema` key are version-1 effects and are upgraded on load (see
+/// [`decode_effect`]).
+///
+/// ## Asset references
+///
+/// The texture, the render mesh, a `MeshSurface` shape's mesh and each
+/// sub-emitter's child effect are stored as asset ids; the loader registers
+/// each as a load dependency. Meshes are named through [`MeshRef`] so the
+/// schema reads the same in 2D-only builds.
 ///
 /// Reading accepts every supported schema (see [`decode_effect`]); writing
 /// always produces the current one.
@@ -147,7 +150,7 @@ pub struct ParticleEffect {
 }
 
 impl ParticleEffect {
-    /// Check the effect for authoring errors (see [`crate::validate`]).
+    /// Check the effect for authoring errors (see [`validate_effect`](crate::validate_effect)).
     pub fn validate(&self) -> crate::validate::EffectReport {
         crate::validate::validate_effect(self)
     }

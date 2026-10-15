@@ -193,11 +193,11 @@ struct AlwaysHitProvider;
 impl CollisionProvider for AlwaysHitProvider {
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
         assert_eq!(layers, 0xA5A5);
-        Some(ParticleCollisionEvent {
-            position: curr,
-            normal: (prev - curr).normalize_or_zero(),
-            collided: Some(Entity::new(42, 1)),
-        })
+        Some(ParticleCollisionEvent::new(
+            curr,
+            (prev - curr).normalize_or_zero(),
+            Some(Entity::new(42, 1)),
+        ))
     }
 }
 
@@ -283,9 +283,9 @@ fn culled_emitter_keeps_simulating_when_off_screen_enabled() {
         );
     }
     assert!(
-        (emitter.elapsed() - 1.0).abs() < 1e-5,
+        (emitter.playback_time() - 1.0).abs() < 1e-5,
         "elapsed = {}",
-        emitter.elapsed()
+        emitter.playback_time()
     );
     assert!(emitter.particle_count() > 0);
 }
@@ -310,7 +310,7 @@ fn culled_emitter_freezes_when_off_screen_disabled() {
             None,
         );
     }
-    assert_eq!(emitter.elapsed(), 0.0);
+    assert_eq!(emitter.playback_time(), 0.0);
     assert_eq!(emitter.particle_count(), 0);
 
     // When visible again, it resumes (elapsed advances, particles spawn).
@@ -324,6 +324,6 @@ fn culled_emitter_freezes_when_off_screen_disabled() {
         None,
         None,
     );
-    assert!(emitter.elapsed() > 0.0);
+    assert!(emitter.playback_time() > 0.0);
     assert!(emitter.particle_count() > 0);
 }

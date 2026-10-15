@@ -44,10 +44,7 @@ impl VfxGpuPipelines {
     /// [`ensure_sim_variant`](Self::ensure_sim_variant).
     ///
     /// COMPILE-VERIFIED ONLY.
-    pub fn new(
-        gpu: &GpuDevice,
-        shaders: Arc<ShaderLibrary>,
-    ) -> Result<Self, ShaderError> {
+    pub fn new(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>) -> Result<Self, ShaderError> {
         let spawn_layout = spawn_bind_group_layout(gpu)?;
         let sim_layout = sim_bind_group_layout(gpu)?;
         let compact_layout = compact_bind_group_layout(gpu)?;
@@ -126,14 +123,6 @@ impl VfxGpuPipelines {
         let pipeline = create_compute_pipeline(gpu, &label, &self.sim_layout, &module, "cs_main")?;
         self.sim_pipelines.insert(key.clone(), pipeline);
         Ok(())
-    }
-
-    /// The cached simulate pipeline for `key`, if it has been built (via
-    /// [`ensure_sim_variant`](Self::ensure_sim_variant) or the eager base variant
-    /// in [`new`](Self::new)). Used by the orchestrator and the multi-frame GPU
-    /// test to pick the variant for [`record_emitter_frame`](Self::record_emitter_frame).
-    pub fn sim_pipeline(&self, key: &ParticleVariantKey) -> Option<&acacia_gpu::api::ComputePipeline> {
-        self.sim_pipelines.get(key)
     }
 
     /// Record one emitter's per-frame **spawn -> simulate -> reset -> compact**

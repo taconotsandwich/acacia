@@ -81,6 +81,7 @@ pub fn pack_color(color: Vec4) -> u32 {
 /// Provided for round-trip testing and parity with the shader's
 /// `unpack4x8unorm`.
 #[inline]
+#[cfg(test)]
 pub fn unpack_color(packed: u32) -> Vec4 {
     let r = (packed & 0xFF) as f32 / 255.0;
     let g = ((packed >> 8) & 0xFF) as f32 / 255.0;
@@ -134,6 +135,7 @@ pub fn uv_rect_for_frame(frame: u32, columns: u32, rows: u32) -> [f32; 4] {
 /// Positions are widened to `[f32; 3]` via [`ParticleVec::to_vec3`] so the 2D
 /// (`Vec2`) and 3D (`Vec3`) buffers share this one builder (2D particles land
 /// on the `z = 0` plane).
+#[cfg(test)]
 pub fn build_instances<V: ParticleVec>(
     buffer: &ParticleBuffer<V>,
     sheet_grid: Option<(u32, u32)>,

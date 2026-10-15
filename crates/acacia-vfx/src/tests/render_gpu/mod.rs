@@ -169,7 +169,11 @@ fn fallback_emitter_is_not_spawn_stepped_so_emits_survive() {
     // Because spawn-step is skipped on fallback, pending_emit + elapsed are
     // untouched (the bug would have drained them in phase 1).
     assert_eq!(emitter.pending_emit(), 11, "fallback must not drain emits");
-    assert_eq!(emitter.elapsed(), 0.0, "fallback must not advance elapsed");
+    assert_eq!(
+        emitter.playback_time(),
+        0.0,
+        "fallback must not advance elapsed"
+    );
 
     // Route to the CPU (as the prepare system does, leaving the authored
     // backend alone) and run the CPU sim: the preserved 11 emits now spawn —

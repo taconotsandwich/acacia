@@ -35,20 +35,6 @@ impl VfxParticleTextures {
     pub fn get(&self, texture_id: AssetId) -> Option<TextureHandle> {
         self.entries.get(&texture_id).copied()
     }
-
-    /// True iff `texture_id` already has an uploaded texture.
-    pub fn contains(&self, texture_id: AssetId) -> bool {
-        self.entries.contains_key(&texture_id)
-    }
-
-    /// Number of authored particle textures currently on the GPU.
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
 }
 
 /// Collect every authored particle-texture asset id referenced by an emitter in

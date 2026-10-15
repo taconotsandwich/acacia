@@ -86,6 +86,8 @@ pub(crate) struct BufferLayout {
 #[derive(Debug, Clone)]
 pub(crate) struct CompiledEffect {
     pub luts: LutAtlas,
+    /// The parameters the effect declares, in declaration order.
+    pub parameters: Arc<[ParameterDecl]>,
     /// Each parameter's default, packed, in declaration order.
     pub default_parameters: Vec<Vec4>,
     pub lifecycle: CompiledLifecycle,
@@ -195,6 +197,7 @@ impl CompiledEffect {
         let max_lifetime = initial.lifetime.max_abs(&luts);
         let default_parameters = params.iter().map(|decl| decl.default.to_vec4()).collect();
         Self {
+            parameters: Arc::from(params.as_slice()),
             default_parameters,
             lifecycle,
             rate_over_time,

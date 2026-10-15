@@ -1,9 +1,10 @@
 use acacia_scripting_core::ffi::access::write_component_or_report;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::emitter::ParticleSystem2D;
+use acacia_vfx::ParticleSystem2D;
 #[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::emitter::ParticleSystem3D;
+use acacia_vfx::ParticleSystem3D;
+use acacia_vfx::StopBehavior;
 
 #[cfg(feature = "acacia-particles3d")]
 fn with_emitter_mut<F>(entity: FfiEntity, f: F) -> StatusCode
@@ -69,26 +70,30 @@ pub extern "C" fn acacia_particle_emitter_2d_pause(entity: FfiEntity) -> StatusC
 #[no_mangle]
 #[cfg(feature = "acacia-particles3d")]
 pub extern "C" fn acacia_particle_emitter_stop(entity: FfiEntity) -> StatusCode {
-    with_emitter_mut(entity, |emitter| emitter.stop())
+    with_emitter_mut(entity, |emitter| {
+        emitter.stop_with(StopBehavior::StopEmittingAndClear)
+    })
 }
 
 #[no_mangle]
 #[cfg(feature = "acacia-particles2d")]
 pub extern "C" fn acacia_particle_emitter_2d_stop(entity: FfiEntity) -> StatusCode {
-    with_emitter2d_mut(entity, |emitter| emitter.stop())
+    with_emitter2d_mut(entity, |emitter| {
+        emitter.stop_with(StopBehavior::StopEmittingAndClear)
+    })
 }
 
 /// Clear particles, reset playback time, and start playing again.
 #[no_mangle]
 #[cfg(feature = "acacia-particles3d")]
 pub extern "C" fn acacia_particle_emitter_restart(entity: FfiEntity) -> StatusCode {
-    with_emitter_mut(entity, |emitter| emitter.restart())
+    with_emitter_mut(entity, |emitter| emitter.restart(false))
 }
 
 #[no_mangle]
 #[cfg(feature = "acacia-particles2d")]
 pub extern "C" fn acacia_particle_emitter_2d_restart(entity: FfiEntity) -> StatusCode {
-    with_emitter2d_mut(entity, |emitter| emitter.restart())
+    with_emitter2d_mut(entity, |emitter| emitter.restart(false))
 }
 
 /// Queue `count` particles to spawn on the next simulate step.

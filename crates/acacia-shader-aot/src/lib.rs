@@ -91,7 +91,7 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
         "acacia-ui-paint",
         acacia_ui_paint::shader_registry::VARIANT_SETS,
     ),
-    ("acacia-vfx", acacia_vfx::SHADER_VARIANT_SETS),
+    ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
 ];
 
 /// One successfully composed and validated variant, without the composed

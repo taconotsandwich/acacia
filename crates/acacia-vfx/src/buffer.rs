@@ -123,21 +123,27 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     /// Idempotent: a no-op if already enabled.
     pub fn enable_color(&mut self) {
         if self.color.is_none() {
-            self.color = Some(vec![Vec4::ONE; self.capacity as usize]);
+            let mut lane = vec![Vec4::ONE; self.capacity as usize];
+            lane[..self.count as usize].copy_from_slice(self.start_colors());
+            self.color = Some(lane);
         }
     }
 
     /// Allocate the `size` array, defaulting to `1.0`. Idempotent.
     pub fn enable_size(&mut self) {
         if self.size.is_none() {
-            self.size = Some(vec![1.0; self.capacity as usize]);
+            let mut lane = vec![1.0; self.capacity as usize];
+            lane[..self.count as usize].copy_from_slice(self.start_sizes());
+            self.size = Some(lane);
         }
     }
 
     /// Allocate the `rotation` array (radians), defaulting to `0.0`. Idempotent.
     pub fn enable_rotation(&mut self) {
         if self.rotation.is_none() {
-            self.rotation = Some(vec![0.0; self.capacity as usize]);
+            let mut lane = vec![0.0; self.capacity as usize];
+            lane[..self.count as usize].copy_from_slice(self.start_rotations());
+            self.rotation = Some(lane);
         }
     }
 
@@ -227,6 +233,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     ///
     /// Any enabled optional field is reset to its default in the new slot.
     /// Returns the index of the new particle, or `None` if the buffer is full.
+    #[cfg(test)]
     pub fn push(&mut self, position: V, velocity: V, lifetime: f32) -> Option<u32> {
         self.push_particle(ParticleInit::new(position, velocity, lifetime))
     }
@@ -341,6 +348,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
 
     /// Mutable live particle positions.
     #[inline]
+    #[cfg(test)]
     pub fn positions_mut(&mut self) -> &mut [V] {
         &mut self.position[..self.count as usize]
     }
@@ -349,12 +357,6 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     #[inline]
     pub fn velocities(&self) -> &[V] {
         &self.velocity[..self.count as usize]
-    }
-
-    /// Mutable live particle velocities.
-    #[inline]
-    pub fn velocities_mut(&mut self) -> &mut [V] {
-        &mut self.velocity[..self.count as usize]
     }
 
     /// Live particle ages.
@@ -375,12 +377,6 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         &self.lifetime[..self.count as usize]
     }
 
-    /// Mutable live particle lifetimes.
-    #[inline]
-    pub fn lifetimes_mut(&mut self) -> &mut [f32] {
-        &mut self.lifetime[..self.count as usize]
-    }
-
     /// Live particle colors, if the `color` field is enabled.
     #[inline]
     pub fn colors(&self) -> Option<&[Vec4]> {
@@ -389,6 +385,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
 
     /// Mutable live particle colors, if the `color` field is enabled.
     #[inline]
+    #[cfg(test)]
     pub fn colors_mut(&mut self) -> Option<&mut [Vec4]> {
         let count = self.count as usize;
         self.color.as_deref_mut().map(|c| &mut c[..count])
@@ -402,6 +399,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
 
     /// Mutable live particle sizes, if the `size` field is enabled.
     #[inline]
+    #[cfg(test)]
     pub fn sizes_mut(&mut self) -> Option<&mut [f32]> {
         let count = self.count as usize;
         self.size.as_deref_mut().map(|s| &mut s[..count])
@@ -415,6 +413,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
 
     /// Mutable live particle rotations, if the `rotation` field is enabled.
     #[inline]
+    #[cfg(test)]
     pub fn rotations_mut(&mut self) -> Option<&mut [f32]> {
         let count = self.count as usize;
         self.rotation.as_deref_mut().map(|r| &mut r[..count])
@@ -428,15 +427,6 @@ impl<V: ParticleVec> ParticleBuffer<V> {
             .map(|a| &a[..self.count as usize])
     }
 
-    /// Mutable live particle angular velocities, if the field is enabled.
-    #[inline]
-    pub fn angular_velocities_mut(&mut self) -> Option<&mut [f32]> {
-        let count = self.count as usize;
-        self.angular_velocity
-            .as_deref_mut()
-            .map(|a| &mut a[..count])
-    }
-
     /// Live particle custom data, if the `custom_data` field is enabled.
     #[inline]
     pub fn custom_data(&self) -> Option<&[[f32; 4]]> {
@@ -447,6 +437,7 @@ impl<V: ParticleVec> ParticleBuffer<V> {
 
     /// Mutable live particle custom data, if the field is enabled.
     #[inline]
+    #[cfg(test)]
     pub fn custom_data_mut(&mut self) -> Option<&mut [[f32; 4]]> {
         let count = self.count as usize;
         self.custom_data.as_deref_mut().map(|d| &mut d[..count])
@@ -480,6 +471,44 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     #[inline]
     pub fn start_rotations(&self) -> &[f32] {
         &self.start_rotation[..self.count as usize]
+    }
+
+    /// Grow the buffer so it holds at least `capacity` particles (clamped to
+    /// [`MAX_PARTICLE_CAPACITY`]), keeping the live ones and every enabled
+    /// field.
+    pub(crate) fn reserve_total(&mut self, capacity: u32) {
+        let capacity = capacity.min(MAX_PARTICLE_CAPACITY);
+        if capacity <= self.capacity {
+            return;
+        }
+        let n = capacity as usize;
+        self.position.resize(n, V::zero());
+        self.velocity.resize(n, V::zero());
+        self.age.resize(n, 0.0);
+        self.lifetime.resize(n, 0.0);
+        self.seed.resize(n, 0);
+        self.start_color.resize(n, Vec4::ONE);
+        self.start_size.resize(n, 1.0);
+        self.start_rotation.resize(n, 0.0);
+        if let Some(lane) = self.color.as_mut() {
+            lane.resize(n, Vec4::ONE);
+        }
+        if let Some(lane) = self.size.as_mut() {
+            lane.resize(n, 1.0);
+        }
+        if let Some(lane) = self.rotation.as_mut() {
+            lane.resize(n, 0.0);
+        }
+        if let Some(lane) = self.angular_velocity.as_mut() {
+            lane.resize(n, 0.0);
+        }
+        if let Some(lane) = self.custom_data.as_mut() {
+            lane.resize(n, [0.0; 4]);
+        }
+        if let Some(lane) = self.trail.as_mut() {
+            lane.resize(n, [V::zero(); TRAIL_SAMPLES]);
+        }
+        self.capacity = capacity;
     }
 
     /// Enable every optional field `layout` asks for. Fields already enabled
@@ -561,6 +590,7 @@ pub(crate) struct ParticleInit<V> {
 
 impl<V> ParticleInit<V> {
     /// A particle with the default start values (white, size one, unrotated).
+    #[cfg(test)]
     pub(crate) fn new(position: V, velocity: V, lifetime: f32) -> Self {
         Self {
             position,

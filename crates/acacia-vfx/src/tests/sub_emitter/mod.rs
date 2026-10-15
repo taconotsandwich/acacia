@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::effect::{Burst, SubEmitterEventDesc};
-use crate::emitter::{ParticleBackend, ParticleSystem3D};
+use crate::emitter::{ParticleBackend, ParticleSystem3D, StopBehavior};
 use crate::events::{CollisionMode, CollisionProvider};
 use crate::test_support::{rate_effect, step_colliding};
 use crate::value::ParticleValue;
@@ -70,11 +70,11 @@ struct AlwaysHit {
 
 impl CollisionProvider for AlwaysHit {
     fn raycast(&self, _prev: Vec3, _curr: Vec3, _layers: u32) -> Option<ParticleCollisionEvent> {
-        Some(ParticleCollisionEvent {
-            position: self.position,
-            normal: self.normal,
-            collided: None,
-        })
+        Some(ParticleCollisionEvent::new(
+            self.position,
+            self.normal,
+            None,
+        ))
     }
 }
 
@@ -280,7 +280,7 @@ fn stopping_the_emitter_clears_released_children() {
     release_children(&mut emitter, &parent, &[Some(&child)]);
     assert_eq!(emitter.sub_emitter_particle_count(), 6);
 
-    emitter.stop();
+    emitter.stop_with(StopBehavior::StopEmittingAndClear);
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
     assert_eq!(emitter.birth_points().len(), 0);
 }
@@ -411,16 +411,16 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
         position: Vec3::X,
         velocity: Vec3::Y,
     }];
-    let deaths = [ParticleDeathEvent {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        velocity: Vec3::new(4.0, 5.0, 6.0),
-        lifetime: 1.0,
-    }];
-    let collisions = [ParticleCollisionEvent {
-        position: Vec3::new(7.0, 8.0, 9.0),
-        normal: Vec3::NEG_Z,
-        collided: None,
-    }];
+    let deaths = [ParticleDeathEvent::new(
+        Vec3::new(1.0, 2.0, 3.0),
+        Vec3::new(4.0, 5.0, 6.0),
+        1.0,
+    )];
+    let collisions = [ParticleCollisionEvent::new(
+        Vec3::new(7.0, 8.0, 9.0),
+        Vec3::NEG_Z,
+        None,
+    )];
     let sources = TriggerSources::<Vec3> {
         births: &births,
         deaths: &deaths,

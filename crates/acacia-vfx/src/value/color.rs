@@ -2,7 +2,8 @@
 // Colors
 // ---------------------------------------------------------------------------
 
-/// A color an effect authors: linear RGBA. See the [module docs](self).
+/// A color an effect authors: linear RGBA. It is sampled and stored like a
+/// [`ParticleValue`](crate::ParticleValue).
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum ParticleColor {

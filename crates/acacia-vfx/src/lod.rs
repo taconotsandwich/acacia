@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 /// `near ..= far` band.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct LodConfig {
     /// Distance below which the emitter runs at full spawn rate.
     pub near: f32,

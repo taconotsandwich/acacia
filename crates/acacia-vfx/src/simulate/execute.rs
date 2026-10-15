@@ -249,11 +249,11 @@ pub(crate) fn kill_expired_in<V: SimVec>(
     while i < particles.count() as usize {
         if particles.ages()[i] >= particles.lifetimes()[i] {
             if let Some(deaths) = deaths.as_deref_mut() {
-                deaths.push(ParticleDeathEvent {
-                    position: frame.point_to_world(particles.positions()[i]).to_vec3(),
-                    velocity: frame.vector_to_world(particles.velocities()[i]).to_vec3(),
-                    lifetime: particles.lifetimes()[i],
-                });
+                deaths.push(ParticleDeathEvent::new(
+                    frame.point_to_world(particles.positions()[i]).to_vec3(),
+                    frame.vector_to_world(particles.velocities()[i]).to_vec3(),
+                    particles.lifetimes()[i],
+                ));
             }
             particles.swap_remove(i as u32);
         } else {

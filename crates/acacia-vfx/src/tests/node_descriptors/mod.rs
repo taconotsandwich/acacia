@@ -21,7 +21,7 @@ fn registers_both_emitters_under_particle_keys() {
 }
 
 #[test]
-fn descriptor_exposes_the_five_authored_fields() {
+fn descriptor_exposes_every_authored_field() {
     let mut registry = NodeComponentRegistry::new();
     register_emitter_descriptors(&mut registry);
 
@@ -38,9 +38,13 @@ fn descriptor_exposes_the_five_authored_fields() {
             "effect",
             "backend",
             "seed",
+            "seed_mode",
             "max_particles",
             "auto_play",
-            "sorting_order"
+            "simulation_speed",
+            "sorting_order",
+            "finished_action",
+            "parameters"
         ]
     );
     // The descriptor carries a default factory (emitters implement Default).

@@ -11,11 +11,11 @@ fn death_event_drain_copies_front_buffer_once_per_frame() {
         frame_count: 7,
         ..Default::default()
     });
-    world.send_event(ParticleDeathEvent {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        velocity: Vec3::new(4.0, 5.0, 6.0),
-        lifetime: 0.5,
-    });
+    world.send_event(acacia_vfx::unstable::death_event(
+        Vec3::new(1.0, 2.0, 3.0),
+        Vec3::new(4.0, 5.0, 6.0),
+        0.5,
+    ));
     world.swap_events();
 
     let _guard = enter_world_ptr(&mut world as *mut World).expect("world pointer");
@@ -40,11 +40,11 @@ fn death_event_drain_supports_chunked_reads() {
         ..Default::default()
     });
     for index in 0..3 {
-        world.send_event(ParticleDeathEvent {
-            position: Vec3::new(index as f32, 0.0, 0.0),
-            velocity: Vec3::ZERO,
-            lifetime: 1.0,
-        });
+        world.send_event(acacia_vfx::unstable::death_event(
+            Vec3::new(index as f32, 0.0, 0.0),
+            Vec3::ZERO,
+            1.0,
+        ));
     }
     world.swap_events();
 
@@ -79,11 +79,11 @@ fn death_event_drain_reopens_when_frame_changes() {
         frame_count: 1,
         ..Default::default()
     });
-    world.send_event(ParticleDeathEvent {
-        position: Vec3::new(3.0, 0.0, 0.0),
-        velocity: Vec3::ZERO,
-        lifetime: 2.0,
-    });
+    world.send_event(acacia_vfx::unstable::death_event(
+        Vec3::new(3.0, 0.0, 0.0),
+        Vec3::ZERO,
+        2.0,
+    ));
     world.swap_events();
 
     let _guard = enter_world_ptr(&mut world as *mut World).expect("world pointer");
@@ -95,11 +95,11 @@ fn death_event_drain_reopens_when_frame_changes() {
     drop(_guard);
 
     world.resource_mut::<TimeResource>().frame_count = 2;
-    world.send_event(ParticleDeathEvent {
-        position: Vec3::new(4.0, 0.0, 0.0),
-        velocity: Vec3::ZERO,
-        lifetime: 2.0,
-    });
+    world.send_event(acacia_vfx::unstable::death_event(
+        Vec3::new(4.0, 0.0, 0.0),
+        Vec3::ZERO,
+        2.0,
+    ));
     world.swap_events();
 
     let _guard = enter_world_ptr(&mut world as *mut World).expect("world pointer");
@@ -118,11 +118,11 @@ fn collision_event_drain_copies_front_buffer_once_per_frame() {
         frame_count: 11,
         ..Default::default()
     });
-    world.send_event(ParticleCollisionEvent {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        normal: Vec3::Y,
-        collided: Some(acacia_core::Entity::new(2, 3)),
-    });
+    world.send_event(acacia_vfx::unstable::collision_event(
+        Vec3::new(1.0, 2.0, 3.0),
+        Vec3::Y,
+        Some(acacia_core::Entity::new(2, 3)),
+    ));
     world.swap_events();
 
     let _guard = enter_world_ptr(&mut world as *mut World).expect("world pointer");

@@ -36,7 +36,7 @@ use crate::budget::VfxBudget;
 use crate::emitter::ParticleSystem2D;
 #[cfg(feature = "particles3d")]
 use crate::emitter::ParticleSystem3D;
-use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+use crate::events::{ParticleCollisionEvent, ParticleDeathEvent, ParticleSystemFinishedEvent};
 use crate::node_descriptors::register_emitter_descriptors;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
 #[cfg(feature = "particles3d")]
@@ -125,6 +125,7 @@ impl Plugin for VfxPlugin {
         // Particle events flow through the engine event bus.
         app.add_event::<ParticleDeathEvent>();
         app.add_event::<ParticleCollisionEvent>();
+        app.add_event::<ParticleSystemFinishedEvent>();
 
         // Reset the frame budget before any emitter is stepped.
         app.schedule
@@ -149,7 +150,7 @@ impl Plugin for VfxPlugin {
 /// Plugin that wires the CPU particle *rendering* path into the engine.
 ///
 /// Mirrors `acacia_render2d::RenderPlugin2D`: it adds
-/// [`VfxBillboardFeature`](crate::render::VfxBillboardFeature) to the active
+/// the particle render feature to the active
 /// [`RenderPipeline`] resource (if present) and registers the lazy-init + per-
 /// frame prep systems that build the cached GPU resources, view uniform, and
 /// per-emitter instance buffers. All of these are no-ops when their

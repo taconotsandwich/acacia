@@ -98,9 +98,9 @@ fn every_clear_moves_the_clear_generation_on() {
     let start = emitter.clear_generation();
     emitter.clear();
     assert_eq!(emitter.clear_generation(), start.wrapping_add(1));
-    emitter.stop();
+    emitter.stop_with(StopBehavior::StopEmittingAndClear);
     assert_eq!(emitter.clear_generation(), start.wrapping_add(2));
-    emitter.restart();
+    emitter.restart(false);
     assert_eq!(emitter.clear_generation(), start.wrapping_add(3));
     // Pausing and playing keep the particles, so the generation holds.
     emitter.pause();

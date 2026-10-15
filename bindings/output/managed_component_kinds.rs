@@ -51,7 +51,7 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         28 => Some(world.get_component::<acacia_render3d::Decal>(entity).is_some()),
         29 => Some(world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()),
         30 => Some(world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()),
-        31 => Some(world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()),
+        31 => Some(world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()),
         32 => Some(world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_some()),
         33 => Some(world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()),
         34 => Some(world.get_component::<acacia_render2d::Camera2D>(entity).is_some()),
@@ -78,8 +78,8 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         56 => Some(world.get_component::<acacia_navigation3d::NavMeshAgent3D>(entity).is_some()),
         57 => Some(world.get_component::<acacia_navigation3d::NavMeshSurface3D>(entity).is_some()),
         58 => Some(world.get_component::<acacia_navigation3d::NavMeshObstacle3D>(entity).is_some()),
-        59 => Some(world.get_component::<acacia_vfx::emitter::ParticleSystem2D>(entity).is_some()),
-        60 => Some(world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()),
+        59 => Some(world.get_component::<acacia_vfx::ParticleSystem2D>(entity).is_some()),
+        60 => Some(world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()),
         61 => Some(world.get_component::<acacia_tilemap::Tilemap2D>(entity).is_some()),
         62 => Some(world.get_component::<acacia_navigation2d::NavMeshAgent2D>(entity).is_some()),
         63 => Some(world.get_component::<acacia_navigation2d::NavMeshSurface2D>(entity).is_some()),
@@ -124,7 +124,7 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(28, category) && (world.get_component::<acacia_render3d::Decal>(entity).is_some()) { return Some(28); }
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()) { return Some(29); }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()) { return Some(30); }
-    if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()) { return Some(31); }
+    if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()) { return Some(31); }
     if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_some()) { return Some(32); }
     if managed_component_kind_in_category(33, category) && (world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()) { return Some(33); }
     if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_render2d::Camera2D>(entity).is_some()) { return Some(34); }
@@ -151,8 +151,8 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(56, category) && (world.get_component::<acacia_navigation3d::NavMeshAgent3D>(entity).is_some()) { return Some(56); }
     if managed_component_kind_in_category(57, category) && (world.get_component::<acacia_navigation3d::NavMeshSurface3D>(entity).is_some()) { return Some(57); }
     if managed_component_kind_in_category(58, category) && (world.get_component::<acacia_navigation3d::NavMeshObstacle3D>(entity).is_some()) { return Some(58); }
-    if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem2D>(entity).is_some()) { return Some(59); }
-    if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()) { return Some(60); }
+    if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::ParticleSystem2D>(entity).is_some()) { return Some(59); }
+    if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()) { return Some(60); }
     if managed_component_kind_in_category(61, category) && (world.get_component::<acacia_tilemap::Tilemap2D>(entity).is_some()) { return Some(61); }
     if managed_component_kind_in_category(62, category) && (world.get_component::<acacia_navigation2d::NavMeshAgent2D>(entity).is_some()) { return Some(62); }
     if managed_component_kind_in_category(63, category) && (world.get_component::<acacia_navigation2d::NavMeshSurface2D>(entity).is_some()) { return Some(63); }
@@ -197,7 +197,7 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(28, category) && (world.get_component::<acacia_render3d::Decal>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(33, category) && (world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_render2d::Camera2D>(entity).is_some()) { count += 1; }
@@ -224,8 +224,8 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(56, category) && (world.get_component::<acacia_navigation3d::NavMeshAgent3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(57, category) && (world.get_component::<acacia_navigation3d::NavMeshSurface3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(58, category) && (world.get_component::<acacia_navigation3d::NavMeshObstacle3D>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem2D>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::ParticleSystem2D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(61, category) && (world.get_component::<acacia_tilemap::Tilemap2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(62, category) && (world.get_component::<acacia_navigation2d::NavMeshAgent2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(63, category) && (world.get_component::<acacia_navigation2d::NavMeshSurface2D>(entity).is_some()) { count += 1; }
@@ -270,7 +270,7 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(28, category) && (world.get_component::<acacia_render3d::Decal>(entity).is_some()) { if current == index { return Some(28); } current += 1; }
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()) { if current == index { return Some(29); } current += 1; }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()) { if current == index { return Some(30); } current += 1; }
-    if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()) { if current == index { return Some(31); } current += 1; }
+    if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()) { if current == index { return Some(31); } current += 1; }
     if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_some()) { if current == index { return Some(32); } current += 1; }
     if managed_component_kind_in_category(33, category) && (world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()) { if current == index { return Some(33); } current += 1; }
     if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_render2d::Camera2D>(entity).is_some()) { if current == index { return Some(34); } current += 1; }
@@ -297,8 +297,8 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(56, category) && (world.get_component::<acacia_navigation3d::NavMeshAgent3D>(entity).is_some()) { if current == index { return Some(56); } current += 1; }
     if managed_component_kind_in_category(57, category) && (world.get_component::<acacia_navigation3d::NavMeshSurface3D>(entity).is_some()) { if current == index { return Some(57); } current += 1; }
     if managed_component_kind_in_category(58, category) && (world.get_component::<acacia_navigation3d::NavMeshObstacle3D>(entity).is_some()) { if current == index { return Some(58); } current += 1; }
-    if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem2D>(entity).is_some()) { if current == index { return Some(59); } current += 1; }
-    if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()) { if current == index { return Some(60); } current += 1; }
+    if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::ParticleSystem2D>(entity).is_some()) { if current == index { return Some(59); } current += 1; }
+    if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()) { if current == index { return Some(60); } current += 1; }
     if managed_component_kind_in_category(61, category) && (world.get_component::<acacia_tilemap::Tilemap2D>(entity).is_some()) { if current == index { return Some(61); } current += 1; }
     if managed_component_kind_in_category(62, category) && (world.get_component::<acacia_navigation2d::NavMeshAgent2D>(entity).is_some()) { if current == index { return Some(62); } current += 1; }
     if managed_component_kind_in_category(63, category) && (world.get_component::<acacia_navigation2d::NavMeshSurface2D>(entity).is_some()) { if current == index { return Some(63); } current += 1; }

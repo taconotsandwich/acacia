@@ -171,7 +171,7 @@ fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
         );
         assert_eq!(pos, Vec3::ZERO, "particle moved on a non-finite dt ({bad})");
         // elapsed is untouched by the skipped step.
-        assert_eq!(emitter.elapsed(), 0.0);
+        assert_eq!(emitter.playback_time(), 0.0);
     }
 }
 

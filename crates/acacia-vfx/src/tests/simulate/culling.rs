@@ -80,6 +80,7 @@ fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world.register_enableable_component::<Camera3D>("Camera3D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
+    world.register_event::<crate::events::ParticleSystemFinishedEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
     world.insert_resource(crate::shape::MeshSampleDataCache::new());
     world.insert_resource(CompiledEffectCache::default());
@@ -191,7 +192,7 @@ fn simulate_3d_off_screen_emitter_freezes_when_effect_opts_out() {
         "an off-screen emitter that opted out of off-screen simulation spawns nothing"
     );
     assert_eq!(
-        emitter_3d(&world, behind).elapsed(),
+        emitter_3d(&world, behind).playback_time(),
         0.0,
         "a frozen emitter does not advance its clock"
     );
@@ -340,6 +341,7 @@ fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSi
     world.register_enableable_component::<Camera2D>("Camera2D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
+    world.register_event::<crate::events::ParticleSystemFinishedEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
     world.insert_resource(CompiledEffectCache::default());
     world.insert_resource(time_with_delta(DT));

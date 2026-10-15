@@ -70,6 +70,7 @@ impl std::error::Error for EffectDecodeError {}
 
 /// An effect read from a document, plus what reading it reported.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct DecodedEffect {
     /// The effect, in the current schema.
     pub effect: ParticleEffect,

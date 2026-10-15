@@ -7,9 +7,9 @@ use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::emitter::ParticleSystem2D;
+use acacia_vfx::ParticleSystem2D;
 #[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::emitter::{ParticleBackend, ParticleSystem3D};
+use acacia_vfx::{ParticleBackend, ParticleSystem3D};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -26,7 +26,10 @@ fn setup_world() -> World {
 fn create_emitter_3d() -> FfiEntity {
     let entity = acacia_entity_create();
     acacia_scripting_core::ffi::access::write_world(|world| {
-        world.add_component(acacia_core::Entity::from(entity), ParticleSystem3D::default());
+        world.add_component(
+            acacia_core::Entity::from(entity),
+            ParticleSystem3D::default(),
+        );
     })
     .expect("world pointer set");
     entity
@@ -37,7 +40,10 @@ fn create_emitter_3d() -> FfiEntity {
 fn create_emitter_2d() -> FfiEntity {
     let entity = acacia_entity_create();
     acacia_scripting_core::ffi::access::write_world(|world| {
-        world.add_component(acacia_core::Entity::from(entity), ParticleSystem2D::default());
+        world.add_component(
+            acacia_core::Entity::from(entity),
+            ParticleSystem2D::default(),
+        );
     })
     .expect("world pointer set");
     entity
@@ -467,7 +473,10 @@ fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
         unsafe { acacia_particle_emitter_set(emitter_entity, &data as *const FfiParticleEmitter) },
         StatusCode::Ok
     );
-    assert_eq!(acacia_particle_emitter_emit(emitter_entity, 3), StatusCode::Ok);
+    assert_eq!(
+        acacia_particle_emitter_emit(emitter_entity, 3),
+        StatusCode::Ok
+    );
     assert_eq!(
         unsafe { acacia_particle_emitter_set(bare, &data as *const FfiParticleEmitter) },
         StatusCode::ComponentNotFound

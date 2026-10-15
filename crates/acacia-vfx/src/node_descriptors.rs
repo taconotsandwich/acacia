@@ -89,9 +89,33 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
         asset_ref_field("effect", "Effect"),
         enum_field!("backend", "Backend", &["Cpu", "Gpu"]),
         field("seed", "Seed", desc::FieldType::U64),
+        enum_field!("seed_mode", "Seed Mode", &["Fixed", "Random"]),
         field("max_particles", "Max Particles", desc::FieldType::U32),
         field("auto_play", "Auto Play", desc::FieldType::Bool),
+        field("simulation_speed", "Simulation Speed", desc::FieldType::F32),
         field("sorting_order", "Sorting Order", desc::FieldType::I32),
+        enum_field!(
+            "finished_action",
+            "Finished Action",
+            &["None", "Disable", "Destroy"]
+        ),
+        field(
+            "parameters",
+            "Parameters",
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::Table {
+                    fields: vec![
+                        field("name", "Name", desc::FieldType::String),
+                        enum_field!(
+                            "type",
+                            "Type",
+                            &["Float", "Int", "Bool", "Vec2", "Vec3", "Color"]
+                        ),
+                        field("value", "Value", desc::FieldType::Vec4),
+                    ],
+                }),
+            },
+        ),
     ]
 }
 

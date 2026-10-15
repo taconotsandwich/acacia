@@ -94,7 +94,7 @@ fn production_pipeline_contracts() -> Vec<PipelineContract> {
     contracts.push(PipelineContract {
         label: "vfx-indirect-args-alive-counter".to_string(),
         wgsl: composed(
-            &[acacia_vfx::shader_registry::PARTICLE_COMPACT],
+            &[acacia_vfx::unstable::PARTICLE_COMPACT],
             "vfx_particle_compact",
             &BTreeSet::new(),
         ),

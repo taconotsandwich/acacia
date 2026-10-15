@@ -114,11 +114,6 @@ fn particle_vec_helpers() {
     assert_eq!(<Vec3 as ParticleVec>::zero(), Vec3::ZERO);
     assert_eq!(<Vec2 as ParticleVec>::zero(), Vec2::ZERO);
     assert_eq!(ParticleVec::length(Vec3::new(3.0, 4.0, 0.0)), 5.0);
-    // normalize_or_zero of the zero vector must not be NaN.
-    assert_eq!(ParticleVec::normalize_or_zero(Vec3::ZERO), Vec3::ZERO);
-    assert!(
-        ParticleVec::normalize_or_zero(Vec2::new(2.0, 0.0)).abs_diff_eq(Vec2::new(1.0, 0.0), 1e-6)
-    );
 }
 
 /// One step in the randomized swap-remove contiguity property test.

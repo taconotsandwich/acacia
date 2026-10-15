@@ -15,14 +15,12 @@
 use std::sync::Arc;
 
 use acacia_app::Time;
-use acacia_core::AssetId;
-#[cfg(feature = "particles2d")]
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 #[cfg(feature = "particles2d")]
 use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "particles3d")]
 use acacia_ecs::GlobalTransform3D;
-use acacia_ecs::{Active, EventWriter, Query, Res, ResMut};
+use acacia_ecs::{Active, Commands, EventWriter, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 #[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
@@ -52,11 +50,13 @@ use crate::emitter::ParticleBackend;
 use crate::emitter::ParticleSystem2D;
 #[cfg(feature = "particles3d")]
 use crate::emitter::ParticleSystem3D;
-use crate::emitter::{EmitterCore, PlanInputs, RunState, StepScratch};
+use crate::emitter::{EmitParams, EmitterCore, FinishedAction, PlanInputs, RunState, StepScratch};
 use crate::events::{
     CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,
+    ParticleDimension, ParticleSystemFinishedEvent,
 };
 use crate::lod::lod_spawn_scale;
+use crate::parameters::ParameterOverrides;
 use crate::random::{channel, fold_seed, particle_seed, ParticleRandom};
 use crate::space::{EmitterTransform, SimFrame, SimVec, SurfaceSamples};
 use crate::sub_emitter::TriggerPoint;

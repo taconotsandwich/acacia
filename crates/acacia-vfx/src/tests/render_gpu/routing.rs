@@ -6,6 +6,7 @@ use crate::effect::{
     LimitVelocityModifier, ModifierDesc, NoiseModifier, ParticleEffect, SimulationSpace,
     SizeModifier, TextureSheetModifier, VelocityModifier,
 };
+use crate::emitter::StopBehavior;
 use crate::value::ParticleValue;
 
 fn modifiers(list: Vec<ModifierDesc>) -> ParticleEffect {
@@ -203,7 +204,7 @@ fn a_despawned_emitter_releases_its_gpu_slot() {
 #[test]
 fn a_stopped_or_rerouted_emitter_releases_its_gpu_slot() {
     let mut stopped = gpu_emitter();
-    stopped.stop();
+    stopped.stop_with(StopBehavior::StopEmittingAndClear);
     assert_eq!(
         slot_action(Some(&stopped), stopped.clear_generation()),
         SlotAction::Release
@@ -229,7 +230,7 @@ fn a_cleared_gpu_emitter_resets_its_device_particles() {
     let mut emitter = gpu_emitter();
     let admitted_at = emitter.clear_generation();
     assert_eq!(slot_action(Some(&emitter), admitted_at), SlotAction::Keep);
-    emitter.restart();
+    emitter.restart(false);
     assert_eq!(slot_action(Some(&emitter), admitted_at), SlotAction::Reset);
     emitter.pause();
     emitter.clear();

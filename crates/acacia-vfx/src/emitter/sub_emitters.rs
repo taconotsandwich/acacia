@@ -8,7 +8,7 @@ macro_rules! define_emitter_sub_emitters {
         impl $name {
             /// The runtime state of each authored sub-emitter, in authored
             /// order (empty until the first sub-emitter step).
-            pub fn sub_emitter_states(&self) -> &[SubEmitterState<$vec>] {
+            pub(crate) fn sub_emitter_states(&self) -> &[SubEmitterState<$vec>] {
                 &self.core.sub_emitters
             }
 
@@ -23,7 +23,10 @@ macro_rules! define_emitter_sub_emitters {
 
             /// Particles born during the most recent step, in world space
             /// (empty unless the effect releases a sub-emitter on birth).
-            pub fn birth_points(&self) -> &[TriggerPoint<$vec>] {
+            // Test helpers; the tests drive one dimension.
+            #[cfg(test)]
+            #[allow(dead_code)]
+            pub(crate) fn birth_points(&self) -> &[TriggerPoint<$vec>] {
                 &self.core.births
             }
 
@@ -40,6 +43,8 @@ macro_rules! define_emitter_sub_emitters {
                 children: &[Option<Arc<CompiledEffect>>],
                 dt: f32,
             ) {
+                let seed = fold_seed(self.active_seed());
+                let dt = self.scaled_dt(dt);
                 let core = &mut self.core;
                 if effect.sub_emitters.is_empty() && core.sub_emitters.is_empty() {
                     return;
@@ -56,7 +61,6 @@ macro_rules! define_emitter_sub_emitters {
                 if backend == ParticleBackend::Gpu || core.playback.run != RunState::Running {
                     return;
                 }
-                let seed = fold_seed(self.seed);
                 let sources = TriggerSources {
                     births: &core.births,
                     deaths: &core.death_events,

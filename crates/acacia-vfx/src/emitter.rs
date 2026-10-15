@@ -9,9 +9,21 @@
 //! ## Serialization
 //!
 //! The components derive `serde` so they can appear in node files. The authored
-//! fields (`effect`, `backend`, `seed`, `max_particles`, `auto_play`) round-trip
-//! to disk; the runtime state (particles, timeline, events) is skipped and
-//! rebuilt at runtime.
+//! fields (`effect`, `backend`, `seed`, `seed_mode`, `max_particles`,
+//! `auto_play`, `simulation_speed`, `sorting_order`, `finished_action` and the
+//! parameter overrides) round-trip to disk; the runtime state (particles,
+//! timeline, events) is skipped and rebuilt at runtime.
+//!
+//! ## Lifecycle
+//!
+//! An emitter is [`Playing`](EmitterState::Playing) while its timeline emits,
+//! [`Finishing`](EmitterState::Finishing) once emission ended (its duration
+//! ran out, or it was stopped with [`StopBehavior::StopEmitting`]) and live
+//! particles remain, then [`Stopped`](EmitterState::Stopped). Reaching
+//! `Stopped` that way is *finishing*: the simulate system sends a
+//! [`ParticleSystemFinishedEvent`](crate::events::ParticleSystemFinishedEvent)
+//! and applies the emitter's [`FinishedAction`]. Emitting into a stopped
+//! emitter runs it without its own emission, so it finishes the same way.
 //!
 //! The effect reference is stored as a serializable [`AssetRef<ParticleEffect>`]
 //! (a typed `AssetId` wrapper), *not* a [`Handle<ParticleEffect>`]: handles are
@@ -33,12 +45,15 @@ use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::budget::{should_simulate_while_culled, VfxBudget};
-use crate::buffer::ParticleBuffer;
+use crate::buffer::{ParticleBuffer, ParticleInit, MAX_PARTICLE_CAPACITY};
 use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
 use crate::lod::lod_spawn_scale;
-use crate::random::{channel, event_seed, fold_seed, ParticleRandom};
+use crate::parameters::{
+    resolve_parameters, ParameterDecl, ParameterId, ParameterOverrides, ParameterValue,
+};
+use crate::random::{channel, event_seed, fold_seed, particle_seed, ParticleRandom};
 use crate::simulate::{sanitize_dt, simulate_emitter, StepInputs};
 use crate::space::{EmitterTransform, SimVec};
 use crate::sub_emitter::{
@@ -50,15 +65,19 @@ use crate::sub_emitter::{
 // ---------------------------------------------------------------------------
 
 /// Playback state of an emitter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum EmitterState {
     /// Simulating and emitting (the default for a freshly spawned emitter).
     #[default]
     Playing,
     /// Frozen: no simulation and no emission, but particles are retained.
     Paused,
-    /// Stopped: no simulation and no rendering. Particles are cleared.
+    /// Stopped: nothing simulates or draws, and no particle is alive.
     Stopped,
+    /// No longer emitting: the live particles simulate until they die, then
+    /// the emitter stops.
+    Finishing,
 }
 
 impl EmitterState {
@@ -83,6 +102,7 @@ impl EmitterState {
 ///
 /// Set per-emitter so the same [`ParticleEffect`] asset can drive either path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ParticleBackend {
     /// Modifiers run in Rust on the CPU; the instance buffer is uploaded each
     /// frame.
@@ -93,8 +113,11 @@ pub enum ParticleBackend {
     Gpu,
 }
 
+include!("emitter/control.rs");
 include!("emitter/playback.rs");
 include!("emitter/core.rs");
+include!("emitter/access.rs");
+include!("emitter/controls.rs");
 include!("emitter/components.rs");
 include!("emitter/simulation.rs");
 include!("emitter/sub_emitters.rs");

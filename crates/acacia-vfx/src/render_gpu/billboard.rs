@@ -77,17 +77,9 @@ fn gpu_billboard_view_layout(
 pub struct VfxGpuBillboardPipeline {
     /// The vertex-pull billboard render pipeline.
     pub pipeline: acacia_gpu::api::RenderPipeline,
-    /// `@group(0)` view-uniform layout (matches the CPU billboard's so the
-    /// shared [`VfxViewBuffer`] bind group binds here).
-    pub view_layout: acacia_gpu::api::BindGroupLayout,
     /// `@group(1)` storage layout (particles + alive_indices, both read in the
     /// vertex stage). Used to build each emitter's bind group at draw time.
     pub storage_layout: acacia_gpu::api::BindGroupLayout,
-    /// `@group(2)` texture + sampler layout. Built by the CPU billboard's own
-    /// [`texture_bind_group_layout`](crate::render), so the per-texture bind
-    /// groups cached in [`VfxRenderResources`](crate::render::VfxRenderResources)
-    /// bind here unchanged and the two backends share one texture cache.
-    pub texture_layout: acacia_gpu::api::BindGroupLayout,
     /// Unit quad vertex buffer (slot 0): the same corner+uv mesh the CPU
     /// billboard uses; only the instance data moved to a storage pull.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
@@ -136,11 +128,12 @@ impl VfxGpuBillboardPipeline {
             sample_count,
         )?;
 
-        let quad_vertex_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-            label: Some("acacia.particles.gpu.unit_quad_vb"),
-            contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
-            usage: acacia_gpu::api::BufferUsages::VERTEX,
-        })?;
+        let quad_vertex_buffer =
+            gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                label: Some("acacia.particles.gpu.unit_quad_vb"),
+                contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
+                usage: acacia_gpu::api::BufferUsages::VERTEX,
+            })?;
         let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.gpu.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
@@ -149,9 +142,7 @@ impl VfxGpuBillboardPipeline {
 
         Ok(Self {
             pipeline,
-            view_layout,
             storage_layout,
-            texture_layout,
             quad_vertex_buffer,
             quad_index_buffer,
             color_format,
@@ -223,7 +214,11 @@ fn create_gpu_billboard_pipeline(
 ) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
     let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
         label: Some("acacia.particles.gpu.billboard.pipeline_layout"),
-        bind_group_layouts: &[Some(view_layout), Some(storage_layout), Some(texture_layout)],
+        bind_group_layouts: &[
+            Some(view_layout),
+            Some(storage_layout),
+            Some(texture_layout),
+        ],
         immediate_size: 0,
     })?;
 
@@ -298,13 +293,7 @@ pub fn prepare_gpu_billboard_pipeline_system(world: &mut World) {
     else {
         return;
     };
-    match VfxGpuBillboardPipeline::new(
-        &gpu,
-        &shaders,
-        color_format,
-        depth_format,
-        sample_count,
-    ) {
+    match VfxGpuBillboardPipeline::new(&gpu, &shaders, color_format, depth_format, sample_count) {
         Ok(pipeline) => world.insert_resource(pipeline),
         Err(error) => tracing::error!(%error, "failed to initialize VFX GPU billboard pipeline"),
     }
@@ -315,7 +304,13 @@ pub fn prepare_gpu_billboard_pipeline_system(world: &mut World) {
 /// the configured [`VfxBillboardTarget`] (default: the swapchain graph output)
 /// via [`billboard_color_format`] so the cached pipeline matches the pass
 /// attachment; depth + sample count come from [`RenderTargetSettings`].
-fn billboard_target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, acacia_gpu::api::TextureFormat, u32) {
+fn billboard_target_formats(
+    world: &World,
+) -> (
+    acacia_gpu::api::TextureFormat,
+    acacia_gpu::api::TextureFormat,
+    u32,
+) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)

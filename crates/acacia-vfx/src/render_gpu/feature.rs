@@ -47,6 +47,7 @@ fn gpu_emitter_texture(world: &World, entity: Entity) -> Option<AssetId> {
 
 impl VfxGpuRenderFeature {
     /// Construct the feature writing the default swapchain graph output.
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::default()
     }
@@ -59,11 +60,6 @@ impl VfxGpuRenderFeature {
         Self {
             target: target.into(),
         }
-    }
-
-    /// The graph color target this feature writes.
-    pub fn target(&self) -> &str {
-        &self.target
     }
 }
 
@@ -157,26 +153,29 @@ impl RenderFeature for VfxGpuRenderFeature {
                         continue;
                     }
                     let particle_buffer = &buffers.particles;
-                    let bind_group = match res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                        label: Some("acacia.particles.gpu.billboard_storage_bg"),
-                        layout: &billboard.storage_layout,
-                        entries: &[
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 0,
-                                resource: particle_buffer.as_entire_binding(),
-                            },
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 1,
-                                resource: buffers.alive_indices.as_entire_binding(),
-                            },
-                        ],
-                    }) {
-                        Ok(bind_group) => bind_group,
-                        Err(error) => {
-                            tracing::warn!(%error, "failed to create VFX GPU draw bind group");
-                            continue;
-                        }
-                    };
+                    let bind_group =
+                        match res
+                            .gpu
+                            .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                                label: Some("acacia.particles.gpu.billboard_storage_bg"),
+                                layout: &billboard.storage_layout,
+                                entries: &[
+                                    acacia_gpu::api::BindGroupEntry {
+                                        binding: 0,
+                                        resource: particle_buffer.as_entire_binding(),
+                                    },
+                                    acacia_gpu::api::BindGroupEntry {
+                                        binding: 1,
+                                        resource: buffers.alive_indices.as_entire_binding(),
+                                    },
+                                ],
+                            }) {
+                            Ok(bind_group) => bind_group,
+                            Err(error) => {
+                                tracing::warn!(%error, "failed to create VFX GPU draw bind group");
+                                continue;
+                            }
+                        };
                     // `indirect_args` is the GPU-written DrawIndexedIndirect
                     // buffer; its `instance_count` is the compacted alive count
                     // (the CPU never reads it back).

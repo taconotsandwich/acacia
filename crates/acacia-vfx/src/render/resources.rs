@@ -153,6 +153,7 @@ impl EmitterGeometry {
 /// startup (or the first frame the GPU is available) and reused every frame.
 pub struct VfxRenderResources {
     /// Compiled billboard shader module (kept alive for the pipeline).
+    #[allow(dead_code)]
     pub shader: acacia_gpu::api::ShaderModule,
     /// Group-0 (view uniform) bind group layout. Reused by [`VfxViewBuffer`].
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
@@ -178,6 +179,7 @@ pub struct VfxRenderResources {
     /// texture. Kept inline (not in a `TextureStore`) so the bind group can be
     /// built without threading the store through the render feature. Owned here
     /// to keep the view alive for `default_texture_bind_group`.
+    #[allow(dead_code)]
     pub default_texture_view: acacia_gpu::api::TextureView,
     /// Bind group for the default white texture + sampler (group 1).
     pub default_texture_bind_group: acacia_gpu::api::BindGroup,

@@ -68,6 +68,19 @@ impl ParameterValue {
         }
     }
 
+    /// The value of type `kind` packed in `packed` (the inverse of
+    /// packing): integers round to the nearest, flags are set when non-zero.
+    pub(crate) fn from_packed(kind: ParameterKind, packed: Vec4) -> Self {
+        match kind {
+            ParameterKind::Float => Self::Float(packed.x),
+            ParameterKind::Int => Self::Int(packed.x.round() as i32),
+            ParameterKind::Bool => Self::Bool(packed.x != 0.0),
+            ParameterKind::Vec2 => Self::Vec2(packed.truncate().truncate()),
+            ParameterKind::Vec3 => Self::Vec3(packed.truncate()),
+            ParameterKind::Color => Self::Color(packed),
+        }
+    }
+
     /// Whether every component is finite.
     pub(crate) fn is_finite(&self) -> bool {
         self.to_vec4().is_finite()
@@ -75,7 +88,7 @@ impl ParameterValue {
 }
 
 /// The type of a [`ParameterValue`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParameterKind {
     /// [`ParameterValue::Float`].
@@ -177,15 +190,61 @@ impl ParameterDecl {
 /// An override whose name the effect does not declare, or whose type does not
 /// match the declaration, is ignored (the default is used and the emitter
 /// warns once).
+///
+/// Serialized as an array of `{ name, type, value }` tables whose `value` is
+/// the override packed into four floats, the way bindings read it (a scalar
+/// or a flag in the first, a vector in the first two or three):
+///
+/// ```toml
+/// parameters = [{ name = "intensity", type = "Float", value = [2.0, 0.0, 0.0, 0.0] }]
+/// ```
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParameterOverrides {
     entries: Vec<(ParameterId, String, ParameterValue)>,
 }
 
+/// One serialized override.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OverrideEntry {
+    name: String,
+    #[serde(rename = "type")]
+    kind: ParameterKind,
+    value: [f32; 4],
+}
+
+impl Serialize for ParameterOverrides {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = serializer.serialize_seq(Some(self.entries.len()))?;
+        for (_, name, value) in &self.entries {
+            seq.serialize_element(&OverrideEntry {
+                name: name.clone(),
+                kind: value.kind(),
+                value: value.to_vec4().to_array(),
+            })?;
+        }
+        seq.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for ParameterOverrides {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut overrides = Self::new();
+        for entry in Vec::<OverrideEntry>::deserialize(deserializer)? {
+            let value = ParameterValue::from_packed(entry.kind, Vec4::from_array(entry.value));
+            overrides.set(&entry.name, value);
+        }
+        Ok(overrides)
+    }
+}
+
 impl ParameterOverrides {
     /// No overrides.
-    pub fn new() -> Self {
-        Self::default()
+    pub const fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+        }
     }
 
     /// Override `name` with `value`, replacing any earlier override.
@@ -231,7 +290,6 @@ impl ParameterOverrides {
 }
 
 /// Why an instance override was not applied.
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum OverrideIssue {
     /// The effect declares no parameter with this name.
@@ -249,7 +307,6 @@ pub(crate) enum OverrideIssue {
 /// Resolve the current value of every declared parameter, in declaration
 /// order: the instance override when it is valid, else the default. Returns
 /// the values and every override that was ignored.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn resolve_parameters(
     decls: &[ParameterDecl],
     overrides: &ParameterOverrides,

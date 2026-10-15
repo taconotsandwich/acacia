@@ -13,7 +13,9 @@
 //! `(position, velocity, lifetime)` *before* the swap-remove and pushes a
 //! [`ParticleDeathEvent`] into a caller-supplied buffer.
 
+#[cfg(test)]
 use crate::buffer::{ParticleBuffer, ParticleVec};
+#[cfg(test)]
 use crate::events::ParticleDeathEvent;
 
 /// Remove every particle whose `age >= lifetime`.
@@ -23,6 +25,7 @@ use crate::events::ParticleDeathEvent;
 /// treated as already-expired (`age` starts at `0.0`, so `0.0 >= 0.0` kills
 /// them on the frame they are spawned — matching the spec's `lifetime = 0`
 /// degenerate case).
+#[cfg(test)]
 pub fn kill_expired<V: ParticleVec>(particles: &mut ParticleBuffer<V>) -> u32 {
     let mut killed = 0;
     let mut i = 0;
@@ -53,6 +56,7 @@ pub fn kill_expired<V: ParticleVec>(particles: &mut ParticleBuffer<V>) -> u32 {
 ///
 /// Only call this when death events are enabled; the plain [`kill_expired`]
 /// avoids the per-particle event capture for the common disabled case.
+#[cfg(test)]
 pub fn kill_expired_with_events<V: ParticleVec>(
     particles: &mut ParticleBuffer<V>,
     out: &mut Vec<ParticleDeathEvent>,
@@ -63,11 +67,11 @@ pub fn kill_expired_with_events<V: ParticleVec>(
         if particles.ages()[i] >= particles.lifetimes()[i] {
             // Capture the dying particle's final state before swap_remove moves
             // the last live particle into slot `i`.
-            out.push(ParticleDeathEvent {
-                position: particles.positions()[i].to_vec3(),
-                velocity: particles.velocities()[i].to_vec3(),
-                lifetime: particles.lifetimes()[i],
-            });
+            out.push(ParticleDeathEvent::new(
+                particles.positions()[i].to_vec3(),
+                particles.velocities()[i].to_vec3(),
+                particles.lifetimes()[i],
+            ));
             particles.swap_remove(i as u32);
             killed += 1;
         } else {
@@ -83,6 +87,7 @@ pub fn kill_expired_with_events<V: ParticleVec>(
 /// world position. Returns the number of particles killed. A non-positive or
 /// non-finite `max_distance` is treated as "no limit" and removes nothing
 /// (callers gate on `Some(max_distance)` to opt in).
+#[cfg(test)]
 pub fn kill_distant<V: ParticleVec>(
     particles: &mut ParticleBuffer<V>,
     emitter_pos: V,

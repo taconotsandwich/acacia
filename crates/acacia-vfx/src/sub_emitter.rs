@@ -149,6 +149,7 @@ impl<V: ParticleVec> TriggerSources<'_, V> {
     }
 
     /// Whether `event` did not fire at all this step.
+    #[cfg(test)]
     pub fn is_empty(&self, event: SubEmitterEvent) -> bool {
         self.len(event) == 0
     }
@@ -211,6 +212,7 @@ impl<V: ParticleVec> SubEmitterState<V> {
     }
 
     /// The parent-particle event that fires this sub-emitter.
+    #[cfg(test)]
     pub fn event(&self) -> SubEmitterEvent {
         self.event
     }
@@ -221,11 +223,13 @@ impl<V: ParticleVec> SubEmitterState<V> {
     }
 
     /// Mutable access to the child particles (for the release step).
+    #[cfg(test)]
     pub fn particles_mut(&mut self) -> &mut ParticleBuffer<V> {
         &mut self.particles
     }
 
     /// Seconds of simulation this sub-emitter's particles have seen.
+    #[cfg(test)]
     pub fn elapsed(&self) -> f32 {
         self.elapsed
     }

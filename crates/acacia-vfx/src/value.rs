@@ -1,42 +1,7 @@
 //! Authored particle values: constants, random ranges, curves, and parameter
 //! bindings.
 //!
-//! Every number an effect authors that could reasonably vary (a lifetime, a
-//! spawn rate, a gravity vector, a size over lifetime) is a [`ParticleValue`],
-//! and every color is a [`ParticleColor`]. This is the shape Unity's
-//! `MinMaxCurve`/`MinMaxGradient`, Godot's `*_min`/`*_max` + curve pairs and
-//! Niagara's distributions converge on: a constant, a random range, a curve, a
-//! random blend between two curves, or a value taken from a named
-//! [parameter](crate::parameters) at run time.
-//!
-//! ## What a curve is sampled against
-//!
-//! A value is evaluated at an `x` in `[0, 1]` chosen by where it is used:
-//!
-//! - spawn-time values (`initial.*`, emission rates, burst counts) use the
-//!   emitter's progress through its current cycle (`0` for an emitter with no
-//!   duration);
-//! - modifier values use the particle's normalized age (`age / lifetime`).
-//!
-//! Random draws are made once per particle and channel, so a particle keeps
-//! the same point between two curves for its whole life.
-//!
-//! ## On disk
-//!
-//! A bare number (or a bare array for vectors and colors) is a constant, so a
-//! constant reads exactly like a plain field. Every other mode is a table with
-//! a `mode` key:
-//!
-//! ```toml
-//! speed = 5.0
-//! lifetime = { mode = "Range", min = 1.0, max = 2.0 }
-//! size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 1.0 }, { t = 1.0, value = 0.0 }] } }
-//! drag = { mode = "Binding", parameter = "wind_drag" }
-//! ```
-//!
-//! `Expression` is reserved for a future expression graph: it parses, and the
-//! validator rejects it, so content cannot start depending on an evaluator that
-//! does not exist yet.
+//! Documented in full on [`ParticleValue`].
 
 use std::fmt;
 use std::marker::PhantomData;
@@ -161,7 +126,45 @@ fn is_uniform(mode: &RandomMode) -> bool {
     *mode == RandomMode::Uniform
 }
 
-/// A number or vector an effect authors. See the [module docs](self).
+/// A number or vector an effect authors: a constant, a random range, a
+/// curve, a random blend between two curves, or a parameter binding.
+///
+/// Every number an effect authors that could reasonably vary (a lifetime, a
+/// spawn rate, a gravity vector, a size over lifetime) is a [`ParticleValue`],
+/// and every color is a [`ParticleColor`]. This is the shape Unity's
+/// `MinMaxCurve`/`MinMaxGradient`, Godot's `*_min`/`*_max` + curve pairs and
+/// Niagara's distributions converge on: a constant, a random range, a curve, a
+/// random blend between two curves, or a value taken from a named
+/// [parameter](crate::ParameterDecl) at run time.
+///
+/// ## What a curve is sampled against
+///
+/// A value is evaluated at an `x` in `[0, 1]` chosen by where it is used:
+///
+/// - spawn-time values (`initial.*`, emission rates, burst counts) use the
+///   emitter's progress through its current cycle (`0` for an emitter with no
+///   duration);
+/// - modifier values use the particle's normalized age (`age / lifetime`).
+///
+/// Random draws are made once per particle and channel, so a particle keeps
+/// the same point between two curves for its whole life.
+///
+/// ## On disk
+///
+/// A bare number (or a bare array for vectors and colors) is a constant, so a
+/// constant reads exactly like a plain field. Every other mode is a table with
+/// a `mode` key:
+///
+/// ```toml
+/// speed = 5.0
+/// lifetime = { mode = "Range", min = 1.0, max = 2.0 }
+/// size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 1.0 }, { t = 1.0, value = 0.0 }] } }
+/// drag = { mode = "Binding", parameter = "wind_drag" }
+/// ```
+///
+/// `Expression` is reserved for a future expression graph: it parses, and the
+/// validator rejects it, so content cannot start depending on an evaluator that
+/// does not exist yet.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum ParticleValue<T: ValueType> {

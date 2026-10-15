@@ -1,15 +1,6 @@
 //! What happens to particles while they live.
 //!
-//! Modifiers run in the order they are listed. Velocity modifiers (gravity,
-//! forces, noise, drag, the speed limit) change a particle's velocity in that
-//! order, so drag after gravity behaves differently from gravity after drag.
-//! `VelocityOverLifetime` and per-frame `InheritVelocity` add an *offset* to
-//! the motion instead: they move the particle without changing the velocity
-//! the other modifiers see, so their effect does not depend on the frame rate.
-//! Size and color modifiers multiply the particle's start values and a
-//! rotation modifier adds to its start rotation, so their order never matters.
-//!
-//! Every modifier value is sampled at the particle's normalized age.
+//! Documented in full on [`ModifierDesc`].
 
 use glam::{UVec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -18,7 +9,18 @@ use super::lifecycle::SimulationSpace;
 use crate::curve::Curve;
 use crate::value::{ParticleColor, ParticleValue};
 
-/// One modifier. See the [module docs](self) for ordering.
+/// One modifier: what happens to particles while they live.
+///
+/// Modifiers run in the order they are listed. Velocity modifiers (gravity,
+/// forces, noise, drag, the speed limit) change a particle's velocity in that
+/// order, so drag after gravity behaves differently from gravity after drag.
+/// `VelocityOverLifetime` and per-frame `InheritVelocity` add an *offset* to
+/// the motion instead: they move the particle without changing the velocity
+/// the other modifiers see, so their effect does not depend on the frame rate.
+/// Size and color modifiers multiply the particle's start values and a
+/// rotation modifier adds to its start rotation, so their order never matters.
+///
+/// Every modifier value is sampled at the particle's normalized age.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 #[non_exhaustive]
@@ -253,7 +255,7 @@ pub enum InheritModeDesc {
     #[default]
     Initial,
     /// Continuously: the particle moves with the emitter's current velocity
-    /// as an offset (see the [module docs](self)).
+    /// as an offset (see [`ModifierDesc`]).
     Current,
 }
 

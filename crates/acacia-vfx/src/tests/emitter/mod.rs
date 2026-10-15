@@ -57,11 +57,11 @@ fn taking_event_buffers_preserves_internal_capacity() {
     emitter
         .core
         .death_events
-        .push(crate::events::ParticleDeathEvent {
-            position: Vec3::ONE,
-            velocity: Vec3::ZERO,
-            lifetime: 1.0,
-        });
+        .push(crate::events::ParticleDeathEvent::new(
+            Vec3::ONE,
+            Vec3::ZERO,
+            1.0,
+        ));
 
     let deaths = emitter.take_death_events();
     assert_eq!(deaths.len(), 1);
@@ -73,11 +73,11 @@ fn taking_event_buffers_preserves_internal_capacity() {
     emitter
         .core
         .collision_events
-        .push(crate::events::ParticleCollisionEvent {
-            position: Vec3::ZERO,
-            normal: Vec3::Y,
-            collided: None,
-        });
+        .push(crate::events::ParticleCollisionEvent::new(
+            Vec3::ZERO,
+            Vec3::Y,
+            None,
+        ));
 
     let collisions = emitter.take_collision_events();
     assert_eq!(collisions.len(), 1);
@@ -94,11 +94,11 @@ fn draining_event_buffers_preserves_internal_capacity() {
     emitter
         .core
         .death_events
-        .push(crate::events::ParticleDeathEvent {
-            position: Vec3::ONE,
-            velocity: Vec3::ZERO,
-            lifetime: 1.0,
-        });
+        .push(crate::events::ParticleDeathEvent::new(
+            Vec3::ONE,
+            Vec3::ZERO,
+            1.0,
+        ));
 
     let deaths = emitter.drain_death_events().count();
     assert_eq!(deaths, 1);
@@ -110,11 +110,11 @@ fn draining_event_buffers_preserves_internal_capacity() {
     emitter
         .core
         .collision_events
-        .push(crate::events::ParticleCollisionEvent {
-            position: Vec3::ZERO,
-            normal: Vec3::Y,
-            collided: None,
-        });
+        .push(crate::events::ParticleCollisionEvent::new(
+            Vec3::ZERO,
+            Vec3::Y,
+            None,
+        ));
 
     let collisions = emitter.drain_collision_events().count();
     assert_eq!(collisions, 1);
@@ -139,21 +139,25 @@ fn state_machine_play_pause_stop_restart() {
     // Pause retains both live particles and the pending queue.
     assert_eq!(emitter.pending_emit(), 4);
 
-    // stop -> not playing, particles cleared and pending queue reset.
-    emitter.stop();
+    // An immediate stop: not playing, particles cleared and pending queue
+    // reset.
+    emitter.stop_with(StopBehavior::StopEmittingAndClear);
     assert!(!emitter.is_playing());
     assert_eq!(emitter.state(), EmitterState::Stopped);
     assert_eq!(emitter.particle_count(), 0);
     assert_eq!(emitter.pending_emit(), 0);
 
-    // emit while stopped is a no-op.
+    // emit while stopped queues the particles and runs the emitter without
+    // its own emission.
     emitter.emit(4);
-    assert_eq!(emitter.pending_emit(), 0);
+    assert_eq!(emitter.pending_emit(), 4);
+    assert_eq!(emitter.state(), EmitterState::Finishing);
 
-    // restart -> playing again.
-    emitter.restart();
+    // restart -> playing again, the queue dropped.
+    emitter.restart(false);
     assert!(emitter.is_playing());
     assert_eq!(emitter.particle_count(), 0);
+    assert_eq!(emitter.pending_emit(), 0);
     emitter.emit(2);
     assert_eq!(emitter.pending_emit(), 2);
 }
@@ -173,11 +177,14 @@ fn emit_queues_pending_and_accumulates() {
 }
 
 #[test]
-fn emit_while_stopped_queues_nothing() {
+fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
     let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.stop();
+    emitter.stop_with(StopBehavior::StopEmittingAndClear);
     emitter.emit(4);
-    assert_eq!(emitter.pending_emit(), 0);
+    assert_eq!(emitter.pending_emit(), 4);
+    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert!(!emitter.is_emitting());
+    assert!(emitter.is_alive());
 }
 
 #[test]
@@ -375,7 +382,7 @@ fn gpu_spawn_step_frozen_when_culled_offscreen_disabled() {
     effect.culling.simulate_off_screen = false;
     // Culled (visible = false) + off-screen sim disabled -> frozen (None).
     assert!(gpu_step(&mut emitter, &effect, 0.1, false, None).is_none());
-    assert_eq!(emitter.elapsed(), 0.0);
+    assert_eq!(emitter.playback_time(), 0.0);
 }
 
 #[test]
@@ -398,7 +405,7 @@ fn gpu_spawn_step_time_zero_burst_fires_once_across_zero_dt_first_frame() {
         "dt==0 first frame must be skipped (no spawn)"
     );
     assert_eq!(
-        emitter.elapsed(),
+        emitter.playback_time(),
         0.0,
         "skipped dt==0 must not advance elapsed"
     );
@@ -429,7 +436,7 @@ fn gpu_spawn_step_skips_non_positive_dt_preserving_state() {
             "dt = {bad} must skip (no step)"
         );
         assert_eq!(
-            emitter.elapsed(),
+            emitter.playback_time(),
             0.0,
             "elapsed must be untouched (dt={bad})"
         );
@@ -456,8 +463,12 @@ fn gpu_spawn_step_clamps_huge_dt() {
     let effect = gpu_point_effect(0.0);
     let step = gpu_step(&mut emitter, &effect, 1000.0, true, None).expect("step");
     assert_eq!(step.elapsed, crate::simulate::MAX_DELTA_SECS);
-    assert_eq!(emitter.elapsed(), crate::simulate::MAX_DELTA_SECS);
+    assert_eq!(emitter.playback_time(), crate::simulate::MAX_DELTA_SECS);
 }
 
 #[cfg(feature = "particles3d")]
+mod access;
+#[cfg(feature = "particles3d")]
 mod capacity_routing;
+#[cfg(feature = "particles3d")]
+mod lifecycle;

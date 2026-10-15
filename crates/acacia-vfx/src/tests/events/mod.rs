@@ -85,27 +85,15 @@ fn no_collisions_provider_never_hits() {
 
 #[test]
 fn death_event_holds_final_state() {
-    let e = ParticleDeathEvent {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        velocity: Vec3::new(0.0, -1.0, 0.0),
-        lifetime: 2.5,
-    };
+    let e = ParticleDeathEvent::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.0, -1.0, 0.0), 2.5);
     assert_eq!(e.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(e.lifetime, 2.5);
 }
 
 #[test]
 fn collision_event_optional_entity() {
-    let hit = ParticleCollisionEvent {
-        position: Vec3::ZERO,
-        normal: Vec3::Y,
-        collided: Some(Entity::new(7, 1)),
-    };
+    let hit = ParticleCollisionEvent::new(Vec3::ZERO, Vec3::Y, Some(Entity::new(7, 1)));
     assert_eq!(hit.collided, Some(Entity::new(7, 1)));
-    let miss_entity = ParticleCollisionEvent {
-        position: Vec3::ZERO,
-        normal: Vec3::Y,
-        collided: None,
-    };
+    let miss_entity = ParticleCollisionEvent::new(Vec3::ZERO, Vec3::Y, None);
     assert!(miss_entity.collided.is_none());
 }

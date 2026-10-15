@@ -71,13 +71,17 @@ impl Claim {
 type Entry = (&'static str, Claim);
 
 /// Claims for the authored fields of both emitter components (they declare the
-/// same six).
+/// same ten).
 const EMITTER_CLAIMS: &[Entry] = &[
     ("auto_play", Claim::Consumed("from_authored derives the initial playback state, the one construction chokepoint the serde shadow routes through")),
     ("backend", Claim::Consumed("emitter::components::effective_backend routes it at runtime without rewriting it: simulate::core skips GPU emitters, render::prepare skips non-CPU emitters, render_gpu::compute admits the GPU ones")),
     ("effect", Claim::Consumed("render::view::try_resolve_effect_ref and the simulate systems resolve the asset every frame")),
+    ("finished_action", Claim::Consumed("simulate::systems::report_finished deactivates or despawns the node when the emitter finishes")),
     ("max_particles", Claim::Consumed("emitter::components::effective_capacity overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),
+    ("parameters", Claim::Consumed("emitter::core::resolve_parameters resolves the overrides against the effect's declarations every step on both backends")),
     ("seed", Claim::Consumed("random::fold_seed keys every particle's counter-based seed on the CPU; the GPU spawn step carries it into SimParams")),
+    ("seed_mode", Claim::Consumed("emitter::components::active_seed picks the authored or the drawn seed for each play")),
+    ("simulation_speed", Claim::Consumed("emitter::components::scaled_dt scales the frame time of the CPU step, the GPU spawn step and the sub-emitters")),
     ("sorting_order", Claim::Consumed("render::resources::compare_draws orders emitters by it before camera distance")),
 ];
 

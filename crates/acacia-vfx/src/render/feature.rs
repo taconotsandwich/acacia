@@ -39,6 +39,7 @@ impl VfxBillboardFeature {
     /// Construct the feature writing a specific graph color target (e.g.
     /// [`VFX_HDR_COLOR_TARGET`] for a 3D HDR pipeline). Insert a matching
     /// [`VfxBillboardTarget`] so the cached pipeline's color format agrees.
+    #[cfg(test)]
     pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self {
             target: target.into(),
