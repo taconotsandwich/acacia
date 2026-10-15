@@ -15,6 +15,8 @@ use crate::video_import_settings::{
     VideoImportMode, VideoValidation, decode_video_settings, video_import_settings_schema,
 };
 
+mod runtime_profile;
+
 const _: () = assert!(
     acacia_video_ffmpeg::PROFILE_VERSION == 1,
     "raise the importer's algorithm version when the transcode profile changes",
@@ -114,12 +116,36 @@ impl VideoImporter {
             None
         };
         let transcode_options = settings.transcode_options(deadline);
-        let transcode = should_transcode(
+        let mut transcode = should_transcode(
             settings.mode,
             &inspection,
             source_profile.as_ref(),
             &transcode_options,
         );
+
+        if !transcode && profile_affects_decision {
+            if settings.mode == VideoImportMode::Preserve {
+                refuse_noncanonical_pixel_format(source_profile.as_ref())?;
+                refuse_unplayable_profile(&inspection, registry()?.terminal())?;
+            }
+            match runtime_profile::validate(source_path, false, deadline, progress) {
+                Ok(()) => {}
+                Err(acacia_video::VideoError::Unsupported(_))
+                    if settings.mode == VideoImportMode::Auto =>
+                {
+                    transcode = true
+                }
+                Err(error) => {
+                    return Err(video_work_error(
+                        error,
+                        "runtime compatibility",
+                        source_path,
+                        settings.max_import_seconds,
+                        deadline,
+                    ));
+                }
+            }
+        }
 
         if !transcode {
             if settings.reject_unsupported_profile {
@@ -129,6 +155,19 @@ impl VideoImporter {
 
             if settings.validation == VideoValidation::Full {
                 ensure_not_cancelled(progress)?;
+                if settings.reject_unsupported_profile {
+                    runtime_profile::validate(source_path, true, deadline, progress).map_err(
+                        |error| {
+                            video_work_error(
+                                error,
+                                "runtime validation",
+                                source_path,
+                                settings.max_import_seconds,
+                                deadline,
+                            )
+                        },
+                    )?;
+                }
                 acacia_video_ffmpeg::validate_path_with_deadline(source_path, deadline).map_err(
                     |error| {
                         video_work_error(
@@ -191,6 +230,21 @@ impl VideoImporter {
                     "video frame count contradicted its demuxer total: {error}"
                 )));
             }
+            runtime_profile::validate(
+                pending_output.transcoded_media_path(),
+                true,
+                deadline,
+                progress,
+            )
+            .map_err(|error| {
+                video_work_error(
+                    error,
+                    "transcoded runtime validation",
+                    source_path,
+                    settings.max_import_seconds,
+                    deadline,
+                )
+            })?;
             pending_output.wrap_transcoded(progress)?;
         } else {
             copy_with_cancellation(source_path, pending_output.path(), progress)?;

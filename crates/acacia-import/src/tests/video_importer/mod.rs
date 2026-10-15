@@ -7,6 +7,7 @@ use crate::video_import_settings::{VideoImportMode, VideoImportSettings};
 mod author_media;
 mod cancellation;
 mod progress;
+mod runtime_profile;
 
 const WEBM: &[u8] =
     include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
@@ -265,7 +266,11 @@ fn an_expired_import_budget_names_its_value_source_and_stage() {
     let budget_seconds = 0.000_000_001;
 
     for (tag, mode, stage) in [
-        ("validation", VideoImportMode::Preserve, "validation"),
+        (
+            "validation",
+            VideoImportMode::Preserve,
+            "runtime compatibility",
+        ),
         ("transcode", VideoImportMode::Transcode, "transcode"),
     ] {
         let cache_dir = make_temp_dir(tag);
@@ -570,7 +575,7 @@ fn a_project_may_take_the_profile_question_on_itself() {
 /// will state the shape, and where it gives up decoding, are both FFmpeg's
 /// business rather than the fixture's.
 #[test]
-fn header_validation_accepts_a_container_the_full_pass_refuses() {
+fn unchecked_header_validation_accepts_a_container_the_full_pass_refuses() {
     let source_dir = make_temp_dir("header-source");
     let cache_dir = make_temp_dir("header-cache");
     let source_file = source_dir.join("clip.webm");
@@ -593,6 +598,7 @@ fn header_validation_accepts_a_container_the_full_pass_refuses() {
             // transcode necessarily decodes the complete selected tracks.
             mode: VideoImportMode::Preserve,
             validation,
+            reject_unsupported_profile: false,
             ..VideoImportSettings::default()
         });
         let ctx = crate::test_support::execute_request(

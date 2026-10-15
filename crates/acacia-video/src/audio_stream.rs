@@ -20,12 +20,8 @@ const REQUEST_QUEUE_CAPACITY: usize = 1;
 const REFILL_INTERVAL: Duration = Duration::from_millis(2);
 const SHUTDOWN_BUDGET: Duration = Duration::from_millis(50);
 
-fn supported_stream_channels(channels: u16) -> Result<u16, u16> {
-    match channels {
-        1 | 2 => Ok(channels),
-        unsupported => Err(unsupported),
-    }
-}
+#[cfg(test)]
+use crate::decode::limits::supported_stream_channels;
 
 pub(crate) struct AudioDecodeStream {
     requests: Option<mpsc::SyncSender<SeekRequest>>,
@@ -84,11 +80,7 @@ impl AudioDecodeStream {
         let audio = clip
             .audio()
             .ok_or_else(|| VideoError::Decode("video has no audio stream".into()))?;
-        let channels = supported_stream_channels(audio.channels).map_err(|channels| {
-            VideoError::Unsupported(format!(
-                "Opus with {channels} channels needs the multistream decoder"
-            ))
-        })?;
+        let channels = crate::decode::limits::validate_stream_channels(audio.channels)?;
         let (producer, consumer) = streaming_voice(OUTPUT_SAMPLE_RATE, channels)
             .ok_or_else(|| VideoError::Decode("video audio format cannot create a voice".into()))?;
         let monitor = consumer.monitor();
