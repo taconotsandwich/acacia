@@ -268,6 +268,9 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
+        for (_, (_, emitter, _)) in emitters.iter_mut() {
+            emitter.invalidate_effect();
+        }
         return;
     };
     #[cfg(feature = "physics-3d")]
@@ -287,6 +290,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
     for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
         let id = emitter.effect_ref().id();
         let Some(effect) = resolve_effect(&server, id) else {
+            emitter.invalidate_effect();
             continue;
         };
         let compiled = effect_cache.get(id, &effect);
@@ -294,8 +298,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
             Some(transform) if activity.is_active() => transform,
             transform => {
                 // Not simulated this frame; its effect's settings still apply.
-                let transform =
-                    transform.map(|t| EmitterTransform::new(t.position, t.rotation));
+                let transform = transform.map(|t| EmitterTransform::new(t.position, t.rotation));
                 emitter.sync_unsimulated(&compiled, transform);
                 continue;
             }
@@ -323,7 +326,14 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
             collision: collision_provider,
         };
         emitter.simulate_compiled(&compiled, dt, inputs);
-        release_sub_emitters(&server, &mut effect_cache, &mut *emitter, &compiled, dt, target);
+        release_sub_emitters(
+            &server,
+            &mut effect_cache,
+            &mut *emitter,
+            &compiled,
+            dt,
+            target,
+        );
         publish_emitter_events(
             &mut *emitter,
             entity,
@@ -360,6 +370,9 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
+        for (_, (_, emitter, _)) in emitters.iter_mut() {
+            emitter.invalidate_effect();
+        }
         return;
     };
     #[cfg(feature = "physics-2d")]
@@ -385,6 +398,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
     for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
         let id = emitter.effect_ref().id();
         let Some(effect) = resolve_effect(&server, id) else {
+            emitter.invalidate_effect();
             continue;
         };
         let compiled = effect_cache.get(id, &effect);
@@ -392,8 +406,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
             Some(transform) if activity.is_active() => transform,
             transform => {
                 // Not simulated this frame; its effect's settings still apply.
-                let transform =
-                    transform.map(|t| EmitterTransform::new(t.position, t.rotation));
+                let transform = transform.map(|t| EmitterTransform::new(t.position, t.rotation));
                 emitter.sync_unsimulated(&compiled, transform);
                 continue;
             }
@@ -416,7 +429,14 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
             collision: collision_provider,
         };
         emitter.simulate_compiled(&compiled, dt, inputs);
-        release_sub_emitters(&server, &mut effect_cache, &mut *emitter, &compiled, dt, target);
+        release_sub_emitters(
+            &server,
+            &mut effect_cache,
+            &mut *emitter,
+            &compiled,
+            dt,
+            target,
+        );
         publish_emitter_events(
             &mut *emitter,
             entity,

@@ -130,6 +130,7 @@ macro_rules! define_emitter_cpu {
                 let capacity = self
                     .core
                     .effect_max
+                    .filter(|_| self.core.resolved_effect == Some(self.effect.id()))
                     .map_or(0, |effect_max| self.capacity_for(effect_max));
                 self.core.write_particles(particles, seed, capacity)
             }

@@ -42,6 +42,7 @@ pub(crate) struct EmitterCore<V: SimVec> {
     pub local: bool,
     /// The effect's own particle cap, once the effect has resolved.
     pub effect_max: Option<u32>,
+    pub resolved_effect: Option<acacia_core::AssetId>,
     pub death_events: Vec<ParticleDeathEvent>,
     /// The seed of the particle behind each death event.
     pub death_seeds: Vec<u32>,
@@ -89,6 +90,7 @@ impl<V: SimVec> EmitterCore<V> {
             transform: None,
             local: false,
             effect_max: None,
+            resolved_effect: None,
             death_events: Vec::new(),
             death_seeds: Vec::new(),
             collision_events: Vec::new(),
@@ -269,14 +271,26 @@ impl<V: SimVec> EmitterCore<V> {
         }
     }
 
+    pub(crate) fn invalidate_effect(&mut self) {
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+        if self.resolved_effect.is_some() {
+            // The executor releases a pool whose effect is unavailable.
+            // Its old readbacks and admissions cannot describe the next pool.
+            self.clear_gpu_particles();
+        }
+        self.resolved_effect = None;
+        self.effect_max = None;
+        self.declared = Arc::from([]);
+        self.parameters.clear();
+        self.override_warned = false;
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+        self.gpu.plan.clear();
+    }
+
     /// Resolve this step's parameter values from the effect's declarations
     /// and the instance's overrides, warning once about any override that
     /// does not apply.
-    fn resolve_parameters(
-        &mut self,
-        effect: &CompiledEffect,
-        overrides: &ParameterOverrides,
-    ) {
+    fn resolve_parameters(&mut self, effect: &CompiledEffect, overrides: &ParameterOverrides) {
         if !Arc::ptr_eq(&self.declared, &effect.parameters) {
             self.declared = Arc::clone(&effect.parameters);
             self.override_warned = false;

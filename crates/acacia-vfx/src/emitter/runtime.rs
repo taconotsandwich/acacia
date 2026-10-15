@@ -18,6 +18,7 @@ pub(crate) trait ParticleSystemComponent:
     fn authored_seed(&self) -> u64;
     fn finished_action(&self) -> FinishedAction;
     fn core(&self) -> &EmitterCore<Self::Vec>;
+    fn invalidate_effect(&mut self);
     fn capacity_for(&self, effect_max: u32) -> u32;
     fn simulate_compiled(
         &mut self,
@@ -76,6 +77,10 @@ macro_rules! define_particle_system {
 
             fn core(&self) -> &EmitterCore<$vec> {
                 &self.core
+            }
+
+            fn invalidate_effect(&mut self) {
+                self.core.invalidate_effect();
             }
 
             fn capacity_for(&self, effect_max: u32) -> u32 {

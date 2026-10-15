@@ -34,4 +34,6 @@ include!("culling.rs");
 include!("random_mesh.rs");
 include!("finished.rs");
 include!("sync.rs");
+#[cfg(any(feature = "particles3d", feature = "particles2d"))]
+mod invalidation;
 include!("fixed_steps.rs");

@@ -55,6 +55,7 @@ macro_rules! define_emitter_simulation {
                 let dt = self.scaled_dt(dt);
                 inputs.seed = self.active_seed();
                 self.step_backend(effect, dt, inputs);
+                self.core.resolved_effect = Some(self.effect.id());
             }
 
             /// Take on `effect` in a frame that does not simulate this system
@@ -68,6 +69,7 @@ macro_rules! define_emitter_simulation {
                 transform: Option<EmitterTransform<$vec>>,
             ) {
                 self.core.sync_effect(effect, &self.parameters);
+                self.core.resolved_effect = Some(self.effect.id());
                 if let Some(transform) = transform {
                     self.core.transform = Some(transform);
                 }

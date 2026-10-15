@@ -160,6 +160,9 @@ macro_rules! define_emitter_controls {
             /// when it applies, else the effect's default. `None` when the
             /// effect does not declare `name`, or has not loaded yet.
             pub fn parameter(&self, name: &str) -> Option<ParameterValue> {
+                if self.core.resolved_effect != Some(self.effect.id()) {
+                    return None;
+                }
                 let decl = self.core.declared.iter().find(|decl| decl.name == name)?;
                 Some(
                     self.parameters
@@ -172,7 +175,8 @@ macro_rules! define_emitter_controls {
             /// Whether the effect declares parameter `name`. `false` until the
             /// effect has loaded.
             pub fn has_parameter(&self, name: &str) -> bool {
-                self.core.declared.iter().any(|decl| decl.name == name)
+                self.core.resolved_effect == Some(self.effect.id())
+                    && self.core.declared.iter().any(|decl| decl.name == name)
             }
 
             /// Drop this instance's override of `name`, so the effect's
