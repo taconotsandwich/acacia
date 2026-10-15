@@ -31,7 +31,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
         crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
     let install = || {
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly))
+            .startup_declarations(Some(&assembly), &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -125,7 +125,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     assert!(CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly))
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
         .is_err());
     services.sync_extension_windows();
     assert_eq!(drain(), "rejected:startup:enable\nrejected:startup:gui\nrejected:startup:disable\nrejected:plugin-disable\n");
