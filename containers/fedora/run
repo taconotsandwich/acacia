@@ -89,13 +89,28 @@ args=(
     --volume acacia-android-user:/root/.android
     --volume acacia-cache:/root/.cache/acacia
     --volume acacia-miri:/root/.cache/miri
-    --volume acacia-sccache:/root/.cache/sccache
     --env RUSTC_WRAPPER=sccache
     --env SCCACHE_DIR=/root/.cache/sccache
     --env SCCACHE_IDLE_TIMEOUT=0
+    --env SCCACHE_REDIS_ENDPOINT
+    --env SCCACHE_REDIS_USERNAME
+    --env SCCACHE_REDIS_PASSWORD
+    --env SCCACHE_REDIS_KEY_PREFIX
     --env CARGO_BUILD_JOBS
     --env RUST_TEST_THREADS
 )
+# A local sccache directory has exactly one server. Podman's container-name
+# reservation lasts until the container is removed, including when the caller
+# dies. Separate worktrees get separate warm caches; overlapping commands in
+# one worktree must use the shared backend or wait for its local worker.
+if [[ -z "${SCCACHE_REDIS_ENDPOINT:-}" ]]; then
+    cache_slot="$(printf '%s' "$top" | sha256sum | cut -c1-20)"
+    args+=(--name "acacia-fedora-cache-$cache_slot"
+        --volume "acacia-sccache-$cache_slot:/root/.cache/sccache")
+fi
+if [[ -n "${ACACIA_CACHE_NETWORK:-}" ]]; then
+    args+=(--network "$ACACIA_CACHE_NETWORK")
+fi
 dirs=("$top")
 case "$common/" in
     "$top"/*) ;;
@@ -119,6 +134,8 @@ fi
 # its network puts its adb server on this container's 127.0.0.1:5037.
 running="$(podman container inspect --format '{{.State.Running}}' acacia-android 2>/dev/null || true)"
 if [[ "$running" == true ]]; then
+    [[ -z "${ACACIA_CACHE_NETWORK:-}" ]] || die \
+        "ACACIA_CACHE_NETWORK cannot be combined with the Android device network"
     args+=(--network container:acacia-android --env ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID=emulator-5554)
 fi
 
@@ -134,4 +151,8 @@ args+=(--workdir "$workdir")
 
 rm -f "$iid"
 trap - EXIT
-exec podman run "${args[@]}" "$image" acacia-session "$@"
+entrypoint=acacia-session
+if [[ "${ACACIA_HEADLESS:-0}" == 1 ]]; then
+    entrypoint=acacia-worker
+fi
+exec podman run "${args[@]}" "$image" "$entrypoint" "$@"

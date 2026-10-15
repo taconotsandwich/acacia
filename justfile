@@ -9,6 +9,9 @@ mod verify ".config/just/verify/mod.just"
 # Capability probes the verifier steps name.
 mod probe ".config/just/probe.just"
 
+# Local CI services, isolated workers, retained results and disposable staging.
+mod ci ".config/just/ci/mod.just"
+
 # Show tasks and their default arguments.
 [private]
 default:

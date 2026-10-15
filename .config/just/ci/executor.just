@@ -1,0 +1,160 @@
+# Reconnect to a recorded run; finished runs are never executed again.
+resume run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    exec 8>"$CI_STATE/.admission.lock"
+    flock 8
+    [[ ! -f $CI_STATE/draining.json ]] || die "infrastructure is draining; use up before admitting work"
+    if [[ ! -f $CI_RUN/retained.json && ! -f $CI_RUN/cancelled.json ]]; then
+        jq -n --arg id "$1" '{id:$id}' | atomic "$CI_RUN/queued.json"
+    fi
+    flock -u 8
+    ci _start
+    ci _launch "$1"
+    ci status "$1"
+
+[private]
+_available name cpus memory:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    if [[ -f $CI_STATE/draining.json ]]; then echo false; exit 0; fi
+    cpu=0; memory=0; count=0
+    reserved_tests=()
+    for path in "$CI_STATE"/stages/*/stage.json; do
+        [[ $(jq -r .phase "$path") != cleaned ]] || continue
+        test_run=$(jq -r .test_run "$path")
+        reserved_tests+=("$test_run")
+        cpu=$((cpu+2)); memory=$((memory+1536)); count=$((count+1))
+        # The verifier spends its own reserved allocation; other callers
+        # must leave the entire compound reservation available to it.
+        if [[ $test_run == "$1" ]]; then cpu=$((cpu-1)); memory=$((memory-1024)); count=$((count-1)); fi
+    done
+    for path in "$CI_STATE"/runs/*/input/spec.json; do
+        [[ $(jq -r .id "$path") != "$1" ]] || continue
+        [[ ! -f ${path%/input/spec.json}/cleaned.json ]] || continue
+        reserved=false
+        for test_run in "${reserved_tests[@]}"; do [[ $(jq -r .id "$path") != "$test_run" ]] || reserved=true; done
+        $reserved && continue
+        # Runtime operations must never occur under the admission lock.
+        # Intent is persisted before submitting, and cleanup releases it.
+        pending=false
+        [[ ! -f ${path%/input/spec.json}/launch.json ]] || pending=$(jq .pending "${path%/input/spec.json}/launch.json")
+        if [[ $pending == true || -f ${path%/input/spec.json}/submitted.json ]]; then
+            cpu=$((cpu + $(jq -r .cpus "$path")))
+            memory=$((memory + $(jq -r .memory_mib "$path")))
+            count=$((count+1))
+        fi
+    done
+    if ((count < $(jq -r .max_runs <<<"$CI_CONFIG") && cpu + $2 <= $(jq -r .cpus <<<"$CI_CONFIG") && memory + $3 <= $(jq -r .memory_mib <<<"$CI_CONFIG"))); then echo true; else echo false; fi
+
+[private]
+_job run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    jq -n --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" --argjson c "$CI_CONFIG" --argjson s "$CI_SPEC" '
+      {"acacia.ci.owner":$c.owner,"acacia.ci.run":$s.id} as $labels |
+      {cpu:($s.cpus|tostring),memory:"\($s.memory_mib)Mi","ephemeral-storage":"\($s.disk_mib)Mi"} as $resources |
+      [{name:"input",mountPath:"/input",readOnly:true},{name:"results",mountPath:"/results"},
+       {name:"workspace",mountPath:"/workspace"},{name:"home",mountPath:"/root"},
+       {name:"runtime",mountPath:"/run"},{name:"tmp",mountPath:"/tmp"},{name:"vartmp",mountPath:"/var/tmp"},
+       {name:"output",mountPath:"/output"}] as $mounts |
+      {readOnlyRootFilesystem:true,allowPrivilegeEscalation:false} as $security |
+      {apiVersion:"batch/v1",kind:"Job",metadata:{name:$s.id,namespace:$c.namespace,labels:$labels},
+       spec:{backoffLimit:0,activeDeadlineSeconds:($s.deadline+60),template:{metadata:{labels:$labels},spec:{
+        restartPolicy:"Never",automountServiceAccountToken:false,terminationGracePeriodSeconds:30,nodeSelector:{"kubernetes.io/arch":"amd64"},
+        initContainers:[{name:"seed-home",image:$s.image,imagePullPolicy:"IfNotPresent",command:["sh","-c","cp -a /root/. /worker-home/"],
+          volumeMounts:[{name:"home",mountPath:"/worker-home"}],resources:{requests:$resources,limits:$resources},securityContext:$security}],
+        containers:[{name:"worker",image:$s.image,imagePullPolicy:"IfNotPresent",workingDir:"/input",volumeMounts:$mounts,
+          command:["bash","/input/bootstrap","just","--tempdir","/tmp","--justfile","/input/recipes/mod.just","_worker"],
+          resources:{requests:$resources,limits:$resources},securityContext:$security,
+          env:({ACACIA_CONTRACT:$contract,ACACIA_OUTPUT:"/output",RUSTC_WRAPPER:"sccache",SCCACHE_IDLE_TIMEOUT:"0",SCCACHE_REDIS_ENDPOINT:$c.cache_endpoint,
+            SCCACHE_REDIS_KEY_PREFIX:$s.cache_prefix,CARGO_INCREMENTAL:"0",CARGO_BUILD_JOBS:(($s.cpus/$s.jobs|floor)|tostring),
+            RUST_TEST_THREADS:"1",NEXTEST_TEST_THREADS:"1"} | to_entries | map({name:.key,value:.value})) +
+            [{name:"ACACIA_ATTEMPT",valueFrom:{fieldRef:{fieldPath:"metadata.uid"}}}]}],
+        volumes:(["input","results"]|map({name:.,hostPath:{path:"/acacia-ci/runs/\($s.id)/\(.)",type:"Directory"}})) +
+          (["workspace","home","runtime","tmp","vartmp"]|map({name:.,emptyDir:{sizeLimit:"\($s.disk_mib)Mi"}})) +
+          [{name:"output",emptyDir:{medium:"Memory",sizeLimit:"\($s.output_mib // 64)Mi"}}]}}}}'
+
+[private]
+_podman run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    podman run -d --init --name "$1" --label "acacia.ci.owner=$CI_OWNER" --network kind \
+        --cpus "$(jq -r .cpus <<<"$CI_SPEC")" --memory "$(jq -r .memory_mib <<<"$CI_SPEC")m" --timeout "$(jq '.deadline+60' <<<"$CI_SPEC")" \
+        --read-only --read-only-tmpfs=false --security-opt label=disable --volume /root --volume /tmp --volume /var/tmp --volume /workspace --tmpfs /run \
+        --tmpfs "/output:size=$(jq -r '.output_mib // 64' <<<"$CI_SPEC")m" --env ACACIA_OUTPUT=/output \
+        --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" --env "ACACIA_ATTEMPT=$(jq -r .execution_attempt "$CI_RUN/launch.json")" --env "ACACIA_CONTRACT=$(jq -r .input_sha256 "$CI_RUN/contract.json")" \
+        --env RUSTC_WRAPPER=sccache --env SCCACHE_IDLE_TIMEOUT=0 --env "SCCACHE_REDIS_ENDPOINT=$(jq -r .podman_cache_endpoint <<<"$CI_CONFIG")" \
+        --env "SCCACHE_REDIS_KEY_PREFIX=$(jq -r .cache_prefix <<<"$CI_SPEC")" --env CARGO_INCREMENTAL=0 --env RUST_TEST_THREADS=1 --env NEXTEST_TEST_THREADS=1 \
+        --env "CARGO_BUILD_JOBS=$(jq '.cpus/.jobs|floor' <<<"$CI_SPEC")" --workdir /input "$(jq -r .image <<<"$CI_SPEC")" \
+        bash /input/bootstrap just --tempdir /tmp --justfile /input/recipes/mod.just _worker
+
+[private]
+_start:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    exec 8>"$CI_STATE/.admission.lock"
+    flock 8
+    [[ ! -f $CI_STATE/draining.json ]] || exit 0
+    rm -f "$CI_STATE/.coordinator-stop"
+    # The coordinator lock selects one owner even when submitters race.
+    nohup setsid just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _coordinate </dev/null >>"$CI_STATE/coordinator.log" 2>&1 6>&- 7>&- 8>&- 9>&- &
+
+[private]
+_coordinate:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    exec 7>"$CI_STATE/.coordinator.lock"
+    flock -n 7 || exit 0
+    while [[ ! -f $CI_STATE/.coordinator-stop ]]; do
+        pending=false
+        for path in "$CI_STATE"/runs/*/input/spec.json; do
+            directory=${path%/input/spec.json}
+            [[ ! -f $directory/cleaned.json ]] || continue
+            [[ -f $directory/queued.json || -f $directory/submitted.json ]] || continue
+            name=$(jq -r .id "$path")
+            pending=true
+            ci _reconcile "$name" &
+        done
+        jq -n --argjson pid "$$" --argjson checked_at "$(now)" --argjson pending "$pending" '{pid:$pid,checked_at:$checked_at,pending:$pending}' | atomic "$CI_STATE/coordinator.json"
+        if $pending; then sleep 1; else sleep 3; fi
+    done
+    wait
+
+# The coordinator never waits for a run's external calls or lifecycle locks.
+# One reconciler owns each run; busy runs do not block unrelated admissions.
+[private]
+_reconcile run:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; run_dir "$1"
+    exec 7>"$CI_RUN/.reconcile.lock"
+    flock -n 7 || exit 0
+    [[ ! -f $CI_RUN/cleaned.json ]] || exit 0
+    state=$(ci status "$1") || exit 0
+    if [[ $(jq -r .terminal <<<"$state") == true ]]; then
+        ci collect "$1" >/dev/null
+        ci cleanup "$1" >/dev/null
+    elif [[ -f $CI_RUN/cancelled.json && $(jq -r .outcome <<<"$state") != unknown ]]; then ci cancel "$1" >/dev/null
+    elif [[ $(jq -r .outcome <<<"$state") == queued || -f $CI_RUN/launch.json && ! -f $CI_RUN/submitted.json ]]; then ci _launch "$1"; fi
+
+# Wait until all submitted runs have retained their evidence and been cleaned.
+drain:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config; ci _start
+    while :; do
+        pending=false
+        for path in "$CI_STATE"/runs/*/input/spec.json; do
+            directory=${path%/input/spec.json}
+            if [[ ! -f $directory/cleaned.json && ( -f $directory/queued.json || -f $directory/submitted.json ) ]]; then pending=true; fi
+        done
+        $pending || break
+        sleep 1
+    done

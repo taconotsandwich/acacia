@@ -1,0 +1,128 @@
+# Options: --cluster NAME, --registry-port PORT, --cpus N, --memory-mib N,
+# --max-runs N, --node-image DIGEST. ACACIA_KIND selects the Kind executable.
+# Start the dedicated Kind cluster, registry and Redis cache. Saved settings win.
+up *args:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    mkdir -p "$CI_STATE"
+    exec 9>"$CI_STATE/.infrastructure.lock"
+    flock 9
+    if [[ ! -f $CI_STATE/config.json ]]; then
+        settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"cpus":4,"memory_mib":8192,"max_runs":2,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6"}'
+        while (($#)); do
+            case $1 in
+                --cluster|--node-image) key=${1#--}; key=${key//-/_}; settings=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$settings"); shift 2 ;;
+                --registry-port|--cpus|--memory-mib|--max-runs)
+                    positive "$1" "${2:?}"; key=${1#--}; key=${key//-/_}
+                    settings=$(jq -c --arg key "$key" --argjson value "$2" '.[$key]=$value' <<<"$settings"); shift 2 ;;
+                *) die "unknown up option: $1" ;;
+            esac
+        done
+        name_check "$(jq -r .cluster <<<"$settings")"
+        image_check "$(jq -r .node_image <<<"$settings")"
+        jq -e '.memory_mib >= 512 and .registry_port >= 1024 and .registry_port <= 65535' <<<"$settings" >/dev/null || die "invalid memory budget or registry port"
+        binary=${ACACIA_KIND:-$(type -P kind || true)}
+        [[ -x $binary ]] || die "kind is not installed; set ACACIA_KIND to its executable"
+        jq --arg owner "$(tr -d - </proc/sys/kernel/random/uuid)" --arg state "$CI_STATE" --arg kind "$(realpath "$binary")" \
+            '. + {owner:$owner, state:$state, kind:$kind, kubeconfig:($state + "/kubeconfig")}' <<<"$settings" | atomic "$CI_STATE/config.json"
+    fi
+    config
+    if ! node_owned; then
+        jq '{kind:"Cluster", apiVersion:"kind.x-k8s.io/v1alpha4", nodes:[{role:"control-plane", image:.node_image, extraMounts:[{hostPath:.state, containerPath:"/acacia-ci"}]}]}' <<<"$CI_CONFIG" | atomic "$CI_STATE/kind.json"
+        kind create cluster --name "$CI_CLUSTER" --config "$CI_STATE/kind.json" --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --wait 180s >&2
+    fi
+    podman update --cpus "$(jq '.cpus+2' <<<"$CI_CONFIG")" --memory "$(jq '.memory_mib+2048' <<<"$CI_CONFIG")m" "$CI_CLUSTER-control-plane" >&2
+    port=$(jq -r .registry_port <<<"$CI_CONFIG")
+    ci _service registry docker.io/library/registry@sha256:21078ecfcba8a0cd7e1a384f75b3509899661dd21823bf1da21b5a4674aaceb9 "$CI_STATE/registry:/var/lib/registry" --publish "127.0.0.1:$port:5000" -- >/dev/null
+    cache=$(ci _service cache docker.io/library/redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499 "$CI_STATE/cache:/data" --user 0 -- redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru)
+    ip=$(jq -r '.[0].NetworkSettings.Networks.kind.IPAddress' <<<"$cache")
+    CI_CONFIG=$(jq --arg cache "redis://$ip:6379" --arg podman "redis://$CI_CLUSTER-cache:6379" '.cache_endpoint=$cache | .podman_cache_endpoint=$podman' <<<"$CI_CONFIG")
+    path=/etc/containerd/certs.d/localhost:$port
+    podman exec "$CI_CLUSTER-control-plane" mkdir -p "$path"
+    printf '[host."http://%s-registry:5000"]\n  capabilities = ["pull", "resolve"]\n' "$CI_CLUSTER" | podman exec -i "$CI_CLUSTER-control-plane" cp /dev/stdin "$path/hosts.toml"
+    jq -n --arg name "$CI_NAMESPACE" --arg owner "$CI_OWNER" '{apiVersion:"v1",kind:"Namespace",metadata:{name:$name,labels:{"acacia.ci.owner":$owner}}}' | kube apply -f - >&2
+    jq '{apiVersion:"v1",kind:"ResourceQuota",metadata:{name:"workers",namespace:.namespace},spec:{hard:{"requests.cpu":(.cpus|tostring),"limits.cpu":(.cpus|tostring),"requests.memory":"\(.memory_mib)Mi","limits.memory":"\(.memory_mib)Mi",pods:(.max_runs|tostring)}}}' <<<"$CI_CONFIG" | kube apply -f - >&2
+    podman exec "$CI_CLUSTER-cache" redis-cli ping >&2
+    curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 --max-time 2 "http://localhost:$port/v2/" >/dev/null
+    printf '%s\n' "$CI_CONFIG" | atomic "$CI_STATE/config.json"
+    exec 8>"$CI_STATE/.admission.lock"
+    flock 8
+    rm -f "$CI_STATE/draining.json"
+    flock -u 8
+    flock -u 9
+    ci _start
+    printf '%s\n' "$CI_CONFIG"
+
+[private]
+_service suffix image mount +args:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    suffix=$1; image=$2; mount=$3; shift 3
+    name=$CI_CLUSTER-$suffix
+    observation=$(ci _podman-observe "$name" "$CI_STATE/$suffix-read.json")
+    [[ $(jq -r .state <<<"$observation") != unknown ]] || die "service runtime state is unknown"
+    if [[ $(jq -r .state <<<"$observation") == present ]]; then
+        owned "$(jq -r '.container.Config.Labels["acacia.ci.owner"]' <<<"$observation")"
+        podman start "$name" >&2
+    else
+        extra=()
+        while [[ $1 != -- ]]; do extra+=("$1"); shift; done
+        shift
+        mkdir -p "${mount%%:*}"
+        podman run -d --name "$name" --network kind --restart unless-stopped --label "acacia.ci.owner=$CI_OWNER" \
+            --security-opt label=disable --cpus 1 --memory 1g --volume "$mount" "${extra[@]}" "$image" "$@" >&2
+    fi
+    podman container inspect "$name"
+
+# Publish an existing host-built worker image and record its immutable digest.
+image local-image:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    info=$(podman image inspect "$1")
+    jq -e '.[0] | .Os == "linux" and .Architecture == "amd64"' <<<"$info" >/dev/null || die "worker must be Linux amd64"
+    image_id=$(jq -r '.[0].Id | sub("^sha256:"; "")' <<<"$info")
+    repository=localhost:$(jq -r .registry_port <<<"$CI_CONFIG")/acacia-worker
+    temporary=$(mktemp "$CI_STATE/push.XXXXXX")
+    trap 'rm -f "$temporary"' EXIT
+    podman push --tls-verify=false --digestfile "$temporary" "$image_id" "docker://$repository:$image_id" >&2
+    reference=$repository@$(cat "$temporary")
+    image_check "$reference"
+    podman pull --tls-verify=false "$reference" >&2
+    actual=$(podman image inspect "$reference" | jq -r '.[0].Id | sub("^sha256:"; "")')
+    [[ $actual == "$image_id" ]] || die "published image differs from selected image"
+    jq -n --arg id "sha256:$image_id" --arg reference "$reference" '{image_id:$id,reference:$reference}' | atomic "$CI_STATE/worker-image.json"
+    cat "$CI_STATE/worker-image.json"
+
+# Print shared-cache settings for the existing direct Podman launcher.
+cache-env:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    printf 'export SCCACHE_REDIS_ENDPOINT=%q\nexport SCCACHE_REDIS_KEY_PREFIX=acacia-ci\nexport ACACIA_CACHE_NETWORK=kind\n' "$(jq -r .podman_cache_endpoint <<<"$CI_CONFIG")"
+
+# Remove idle cluster nodes after retaining results. Registry/cache data survives.
+down:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
+    exec 9>"$CI_STATE/.infrastructure.lock" 8>"$CI_STATE/.admission.lock"
+    flock 9; flock 8
+    atomic "$CI_STATE/draining.json" jq -n --argjson at "$(now)" '{started_at:$at}'
+    touch "$CI_STATE/.coordinator-stop"
+    flock -u 8
+    for spec in "$CI_STATE"/runs/*/input/spec.json; do
+        [[ ! -f ${spec%/input/spec.json}/cleaned.json ]] || continue
+        name=$(jq -r .id "$spec")
+        ci status "$name" | jq -e '.terminal == true' >/dev/null || die "finish or cancel queued and active runs first"
+        if [[ ! -f ${spec%/input/spec.json}/cleaned.json ]]; then ci collect "$name" >/dev/null; ci cleanup "$name" >/dev/null; fi
+    done
+    for stage in "$CI_STATE"/stages/*/stage.json; do
+        jq -e '.phase == "cleaned"' "$stage" >/dev/null || die "finish or cancel staging first"
+    done
+    if node_owned; then
+        kube get pods -n "$CI_NAMESPACE" -o json | jq -e 'all(.items[]; .status.phase == "Succeeded" or .status.phase == "Failed")' >/dev/null || die "cluster still has active workers"
+        touch "$CI_STATE/.coordinator-stop"
+        kind delete cluster --name "$CI_CLUSTER" --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" >&2
+    fi

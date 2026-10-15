@@ -4,6 +4,7 @@
 set working-directory := "../../.."
 
 import "fast.just"
+import "linux.just"
 import "import.just"
 import "editor.just"
 import "replay.just"

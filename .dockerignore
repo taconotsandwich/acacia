@@ -11,4 +11,5 @@
 !containers/fedora/packages.txt
 !containers/fedora/image-smoke-test
 !containers/fedora/session
+!containers/fedora/worker
 !containers/android/device
