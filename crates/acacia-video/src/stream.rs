@@ -95,7 +95,8 @@
 //!   `interrupt_handle` on its decoder.
 
 #[cfg(test)]
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -127,6 +128,7 @@ pub struct StreamState {
     responses: Option<Mutex<mpsc::Receiver<DecodeResponse>>>,
     finished: Mutex<mpsc::Receiver<()>>,
     worker: Option<JoinHandle<()>>,
+    shutdown: Arc<AtomicBool>,
     /// Pulled by teardown, if this stream's backend has one.
     ///
     /// `None` is a backend that cannot be interrupted, and it is read as one:
@@ -216,6 +218,8 @@ impl StreamState {
         // decoder rather than accumulate its output.
         let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
         let (finished_tx, finished_rx) = mpsc::channel::<()>();
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let worker_shutdown = Arc::clone(&shutdown);
         #[cfg(test)]
         let completed_sequence = Arc::new(AtomicU64::new(0));
         #[cfg(test)]
@@ -231,6 +235,7 @@ impl StreamState {
                     decoder,
                     request_rx,
                     response_tx,
+                    worker_shutdown,
                     #[cfg(test)]
                     worker_completed_sequence,
                 );
@@ -242,6 +247,7 @@ impl StreamState {
             responses: Some(Mutex::new(response_rx)),
             finished: Mutex::new(finished_rx),
             worker: Some(worker),
+            shutdown,
             interrupt,
             clip,
             current: None,
@@ -455,6 +461,7 @@ impl StreamState {
 
 impl Drop for StreamState {
     fn drop(&mut self) {
+        self.shutdown.store(true, Ordering::Relaxed);
         // Asked to stop before being told there is nothing more to do: a worker
         // inside a decode is not reading its request channel, so disconnecting
         // alone reaches only a worker that is already between frames.
@@ -532,9 +539,15 @@ fn decode_worker(
     mut decoder: DecoderPosition,
     requests: mpsc::Receiver<FrameRequest>,
     responses: mpsc::SyncSender<DecodeResponse>,
+    shutdown: Arc<AtomicBool>,
     #[cfg(test)] completed_sequence: Arc<AtomicU64>,
 ) {
     for request in requests {
+        // Decoder interruption is acknowledged per operation. Shutdown must
+        // remain terminal even after that acknowledgement clears its flag.
+        if shutdown.load(Ordering::Relaxed) {
+            break;
+        }
         let update = decoder.frame_at(request.clock, request.seek);
         if responses
             .send(DecodeResponse {

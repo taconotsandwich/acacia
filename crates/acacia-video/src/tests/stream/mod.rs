@@ -103,8 +103,6 @@ fn budget() -> Arc<DecodeBudget> {
     Arc::new(DecodeBudget::for_host())
 }
 
-// Only the audio-gated combined workload drives a stream over its own decoder.
-#[cfg(feature = "audio")]
 pub(crate) fn stream_over_decoder(
     clip: Arc<VideoClip>,
     budget: &Arc<DecodeBudget>,
@@ -142,6 +140,7 @@ fn stream_with_worker(
         responses: Some(Mutex::new(responses)),
         finished: Mutex::new(finished_rx),
         worker: Some(worker),
+        shutdown: Arc::new(AtomicBool::new(false)),
         interrupt: None,
         clip: clip(),
         current: None,

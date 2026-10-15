@@ -231,6 +231,33 @@ fn dropping_an_interruptible_stream_joins_its_blocked_worker() {
     );
 }
 
+#[test]
+fn shutdown_discards_a_seek_queued_behind_the_interrupted_decode() {
+    let budget = budget();
+    let gate = Arc::new(Gate::default());
+    let calls = Arc::new(AtomicUsize::new(0));
+    let dropped = Arc::new(AtomicBool::new(false));
+    let decoder = BlockingDecoder {
+        gate: Arc::clone(&gate),
+        dropped: Arc::clone(&dropped),
+        interruptible: true,
+        failure_count: Some(Arc::clone(&calls)),
+        frame_after_release: None,
+        returned_frame: Arc::new(AtomicBool::new(false)),
+        live_at_drop: None,
+        drop_gate: None,
+    };
+    let mut stream = stream_over_decoder(clip(), &budget, Box::new(decoder));
+    enter_blocked_decode(&mut stream, &gate);
+    stream.seek_frame(0.02).expect("queue seek behind blocked decode");
+    assert!(stream.pending_request.is_none(), "seek must reach worker queue");
+
+    drop(stream);
+    wait_until_dropped(&dropped);
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "shutdown started a queued decode");
+    assert_eq!(budget.live_decoders(), 0);
+}
+
 /// A worker with no interrupt handle is detached after the shutdown budget,
 /// then finishes normally once the decode it was blocked in is released.
 #[test]
