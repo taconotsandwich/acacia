@@ -139,6 +139,9 @@ impl PlaybackLease {
     }
 
     pub fn terminate(&self, outcome: TweenOutcome) -> TweenResult {
+        // Use the same lock order as waiter registration. Publishing the result
+        // and taking its wake/cleanup ownership must be atomic to observer teardown.
+        let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
         let mut snapshot = self
             .snapshot
             .lock()
@@ -158,15 +161,11 @@ impl PlaybackLease {
             snapshot.progress = 1.0;
         }
         let retired = *snapshot;
+        let waiters = core::mem::take(&mut observers.waiters);
+        let cancellations = core::mem::take(&mut observers.cancellations);
+        let retirement = observers.retirement.take();
         drop(snapshot);
-        let (waiters, cancellations, retirement) = {
-            let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
-            (
-                core::mem::take(&mut observers.waiters),
-                core::mem::take(&mut observers.cancellations),
-                observers.retirement.take(),
-            )
-        };
+        drop(observers);
         drop(cancellations);
         if let Some(notify) = retirement {
             if let Err(error) =

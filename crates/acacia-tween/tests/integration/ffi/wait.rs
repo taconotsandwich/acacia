@@ -134,24 +134,34 @@ fn dropping_world_signals_wait_with_a_retained_foreign_lease() {
 }
 
 #[test]
-fn concurrent_retirement_and_wait_registration_signal_once() {
-    let mut world = make_world(128);
-    let _world = enter(&mut world);
+fn concurrent_retirement_registration_and_world_drop_signal_once() {
     for iteration in 0..64 {
+        let mut world = make_world(4);
+        let active_world = enter(&mut world);
         let lease = Lease::play(&delay(), 800 + iteration).unwrap();
+        drop(active_world);
         let signals = Arc::new(Signals::default());
         let context = context(&lease, &signals) as usize;
         let pointer = lease.0 as usize;
+        let start = &std::sync::Barrier::new(3);
         std::thread::scope(|scope| {
-            // SAFETY: registration and operation 8 are world-independent; the
-            // owning lease stays alive until both threads join.
-            let registered = scope.spawn(move || unsafe {
-                acacia_tween_lease_wait(pointer as *const u8, Some(notify), context as *mut u8)
+            let registered = scope.spawn(move || {
+                start.wait();
+                // SAFETY: registration and operation 8 are world-independent;
+                // the owning lease stays alive until both threads join.
+                unsafe {
+                    acacia_tween_lease_wait(pointer as *const u8, Some(notify), context as *mut u8)
+                }
             });
-            // SAFETY: same retained ownership; retirement only reads shared state.
-            let retired = scope.spawn(move || unsafe {
-                acacia_tween::ffi::acacia_tween_lease_control(pointer as *const u8, 8, 0.)
+            let retired = scope.spawn(move || {
+                start.wait();
+                // SAFETY: same retained ownership; retirement only reads shared state.
+                unsafe {
+                    acacia_tween::ffi::acacia_tween_lease_control(pointer as *const u8, 8, 0.)
+                }
             });
+            start.wait();
+            drop(world);
             assert_eq!(registered.join().unwrap(), StatusCode::Ok);
             assert_eq!(retired.join().unwrap(), StatusCode::Ok);
         });

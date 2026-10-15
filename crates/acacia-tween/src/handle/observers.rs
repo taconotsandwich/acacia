@@ -38,8 +38,8 @@ impl Future for TweenWait {
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
-        // Serialize registration with retirement's wake pass, then check the
-        // snapshot. Retirement releases its snapshot lock before taking this.
+        // Registration and retirement both acquire observers before the snapshot,
+        // so a waiter cannot miss retirement's transfer of wake ownership.
         let mut observers = this
             .lease
             .observers
