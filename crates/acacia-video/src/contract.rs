@@ -10,7 +10,12 @@
 //!
 //! # 1. Supported targets
 //!
-//! Windows, Linux, and macOS. macOS ships Apple Silicon only --
+//! Desktop build targets are Windows, Linux, and macOS. A release claim also
+//! requires a completed packaged-player qualification report for its exact
+//! candidate revision on each advertised target. Registration of a test is not
+//! deployment evidence. Mac ARM64 and Linux x86-64 have qualification hosts;
+//! Windows packaged playback remains unqualified until a Windows host passes.
+//! macOS ships Apple Silicon only --
 //! `Platform::MacOs` maps to `aarch64-apple-darwin` and there is no x86_64 game
 //! target, so Intel Macs are out of scope. That removes the x86 assembly path,
 //! nasm, and universal binaries from the macOS build.
@@ -23,13 +28,17 @@
 //! **AV1 video, Opus audio.** One profile, no compatibility profile, no second
 //! format path.
 //!
-//! A source outside that profile is refused at import with a structured reason
-//! naming the codec, container, or audio codec, not with a decoder error
-//! string. The refusal is a capability answer, so an author can act on it.
+//! Runtime soundtracks are mono or stereo Opus. The eight-channel author-input
+//! ceiling allows surround sources to be converted; it does not promise
+//! multistream Opus playback. Automatic import preserves only runtime-compatible
+//! media and otherwise transcodes or explicitly refuses it. Strict preservation
+//! rejects incompatible profiles before publication. The existing
+//! `reject_unsupported_profile = false` setting explicitly opts out of that guard.
 //!
-//! Containers: Matroska and MP4 for import inspection; the engine's canonical
-//! transcoded artifact is what the runtime plays. The importer is the only
-//! place FFmpeg exists, and it does not ship in the player.
+//! Runtime supports compatible Matroska/WebM and MP4 sources as well as the
+//! canonical transcoded artifact. Preserved artifacts pass the runtime container
+//! and picture validator, plus the soundtrack channel-profile check. FFmpeg
+//! belongs to the importer and does not ship in the player.
 //!
 //! **What the importer accepts is a host capability, not a guarantee.**
 //! Editor-side FFmpeg is system-linked, so Acacia guarantees none of H.264,
@@ -177,37 +186,40 @@
 //!
 //! # 5. Licensing and patents
 //!
-//! **A game shipping on Acacia carries no codec licensing obligation and no
-//! patent exposure for media playback.** That is a property of the format
-//! choice, not of a licence negotiation.
+//! AV1 and Opus use royalty-free licensing frameworks. That is not a guarantee
+//! of zero distribution obligations or freedom from third-party patent claims.
+//! Preserve required copyright, licence and patent notices for the actual
+//! shipped dependency graph. Opus's terms include notice conditions and
+//! expressly do not assure non-infringement of third-party rights:
+//! <https://opus-codec.org/license/>.
 //!
-//! AV1 and Opus are royalty-free. dav1d, its Rust port rav1d, and libopus are
-//! BSD. Acacia ships the decoder itself and still hands game developers a clean
-//! bill.
+//! The player includes MPL-2.0 components such as Symphonia. MPL is file-level
+//! copyleft: distribution requires source availability for covered files and
+//! preservation of applicable notices. It permits combination with proprietary
+//! code; it does not require an entire game to become open source. See
+//! <https://www.mozilla.org/en-US/MPL/2.0/FAQ/>.
 //!
-//! The alternative was worse in both halves. Linking system H.264/HEVC decoders
-//! drags in at best LGPL section 6 relinking and notice obligations, and makes
-//! the H.264/HEVC patent question Acacia's to answer rather than the OS
-//! vendor's, since LGPL covers copyright and not patents. Choosing AV1 plus
-//! Opus closes the patent half independently of any copyright outcome.
-//!
-//! FFmpeg exists only in the editor's import path and is never reachable from
-//! the shipped player. The engine copyleft gate asserts that no crate reachable
-//! from the player is copyleft or pulls a copyleft native dependency. The gate
-//! preserves licensing options rather than implementing one: an engine binary
-//! free of copyleft native dependencies is compatible with every outcome still
-//! under consideration.
-//!
-//! Acacia's own licence is not settled and nothing in this contract depends on
-//! it.
+//! FFmpeg is confined to authoring/import builds. The player dependency gate
+//! enforces the repository's licence policy, not a blanket absence of copyleft,
+//! and cannot establish patent clearance. Release packaging must retain the
+//! notices and source-access information required by the resolved dependencies.
 //!
 //! # 6. Media limits
 //!
-//! Every limit is validated **before** allocation, against the container's own
-//! account of itself -- codec, container, coded size, frame rate, duration,
-//! audio, stream count, metadata bytes -- read without decoding a frame. A
-//! refusal names the limit, the value, and the ceiling. The constants are
-//! `crates/acacia-video/src/decode/limits.rs`.
+//! Decoder/header checks bound the corresponding dimensions, timing, tracks
+//! and parser work before the guarded decode allocations. They do not precede
+//! every allocation: `VideoClip::from_bytes` first copies the entire borrowed
+//! compressed payload into owned memory, then opens its decoder. Clip clones
+//! and decoder readers share that allocation. The ordinary asset loader is
+//! therefore whole-source resident, not zero-copy archive-range playback.
+//!
+//! v1 assumes controlled authored assets whose compressed residency is budgeted
+//! by the application. There is no per-source or aggregate compressed-residency
+//! admission ceiling. Arbitrarily large or untrusted source loading is outside
+//! this guarantee until such a policy is implemented. Header/decode ceilings
+//! below are safety limits, not supported real-time workload dimensions.
+//!
+//! Author-input limits use `crates/acacia-video/src/decode/limits.rs` defaults:
 //!
 //! | Limit | Ceiling |
 //! |---|---|
@@ -219,8 +231,12 @@
 //! | `MAX_STREAMS` | 16 |
 //! | `MAX_AUDIO_CHANNELS` | 8 |
 //! | `MAX_AUDIO_SAMPLE_RATE` | 192000 |
-//! | `MAX_SOURCE_METADATA_BYTES` | 1048576 |
+//! | `MAX_SOURCE_METADATA_BYTES` | 1048576 (author input) |
 //! | `MAX_DECODE_WORK` | 1e12 |
+//!
+//! Runtime Matroska `Tags` payloads have a separate 64 KiB structural limit.
+//! Rich author metadata can be normalized by transcoding; strict preservation
+//! must satisfy the runtime guard. Successful publication is atomic.
 //!
 //! **Two of these are not stated by any header, and they are the two that
 //! matter.** Total pixels is what an allocation actually costs, so a 30000x1200
@@ -244,6 +260,18 @@
 //! chroma plane for a one-pixel dimension.
 //!
 //! # 7. Threading model and surface concurrency budget
+//!
+//! The release qualification workload is four concurrent 1920x1080 AV1/Opus
+//! sessions plus four Balanced time-stretched voices, 48 kHz stereo, 512-frame
+//! render blocks, with pause, seek, rate changes and thirty scene replacements.
+//! On a named qualification host it requires zero render calls over 10.667 ms,
+//! zero soundtrack underrun frames, exactly four peak decoder leases, and at
+//! most 50 ms for each complete scene unload. Unload timing begins before stop,
+//! drop, lease release and worker reaping. The test fails on these limits.
+//! This manual-output mixer workload is distinct from the packaged native-output
+//! test; it is not a physical loopback or a general OS callback deadline guarantee.
+//! Limits beyond this workload require additional host-specific qualification.
+//! The allocation-accounting soaks remain narrower tests, not substitutes for it.
 //!
 //! **The budget is stated in decode threads and enforced as a product.** It is
 //! not one thread per surface, and the premise that it was is the thing
@@ -404,24 +432,16 @@
 //! a rendering intent is a decision this lane has no evidence to make and
 //! clipping is at least the decision the display would make.
 //!
-//! **Named gap, carried into v1 rather than hidden, and measured rather than
-//! assumed.** `ColorPrimaries` carries three values, and `Bt601` stands for
-//! four different sets of chromaticities: BT.470M, BT.470BG (625-line PAL),
-//! SMPTE 170M (525-line NTSC), and EBU Tech 3213-E. It returns the identity
-//! matrix. `re_rav1d` reports H.273 primaries 5 and 6 as one value, so the
-//! runtime decoder cannot tell the 625-line set from the 525-line one, and the
-//! two are far apart. Over a uniform sample of encoded colours, against the
-//! truth for SMPTE 170M content, ignoring primaries costs 4.4 levels of mean
-//! error and applying the 625-line matrix costs 6.9. **Guessing is worse than
-//! not guessing, so the engine does not guess**, and says so here rather than
-//! leaving a reader to assume the case was missed. Splitting the variant is
-//! what happens the day the AV1 sequence header's `color_config` is parsed in
-//! the engine instead.
+//! The terminal AV1 decoder accepts explicit BT.709 and BT.601-family matrix
+//! coefficients (BT.470BG/BT.601). Only unspecified matrix metadata receives the
+//! resolution-based fallback. Explicit BT.2020 NCL/CL, identity, FCC, SMPTE240
+//! and other unsupported coefficients are rejected, never silently read as 709.
+//! Import must normalize a supported conversion or refuse the source.
 //!
-//! BT.2020 has no such ambiguity and is not close to the output space, so it
-//! does get a real matrix: ignoring it would cost 19.9 levels of mean error and
-//! 167 at worst. Wide gamut is not by itself high dynamic range -- BT.2020 with
-//! an SDR transfer function is ordinary content and plays.
+//! Primaries are a separate property from the YUV matrix. BT.2020 primary
+//! conversion exists but does not imply support for BT.2020 matrix coefficients
+//! or HDR. `ColorPrimaries::Bt601` still combines several primary sets and uses
+//! identity conversion; exact distinction between those sets is deferred.
 //!
 //! `wgpu::ExternalTexture` is deliberately not used in v1.
 //! `BindingType::ExternalTexture` is `unimplemented!()` -- a panic, not a
@@ -491,9 +511,14 @@
 //! `Stalled`, and `Error`, which carries the playback error.
 //!
 //! Import publishes no partially written asset. The artifact appears by rename
-//! from a deterministic sibling temporary that a `Drop` sweeps, so a failure
-//! after the output was opened publishes nothing. A failing stream is named by
-//! kind and index.
+//! from a deterministic sibling temporary. Cooperative work checks one shared
+//! deadline/cancellation control through inspection, validation and conversion.
+//! Calls into native codecs may not cooperate: the production worker supervisor
+//! bounds the request, grants 250 ms for cancellation, then terminates the worker
+//! process and cleans temporary artifacts. The previous successful artifact is
+//! preserved. This bounded guarantee belongs to the supervised process path;
+//! an in-process native call alone is not forcibly interruptible. A failing
+//! stream is named by kind and index.
 //!
 //! # 12. Explicitly deferred, and stated as such
 //!
