@@ -16,13 +16,32 @@ pub enum TweenPreviewTarget {
         field: String,
         kind: TweenValueKind,
     },
+    CameraFieldOfView,
+    CameraOrthographicSize,
+    AudioVolume,
+    AudioPitch,
+    Material {
+        parameter: String,
+        kind: TweenValueKind,
+    },
+    Ui {
+        element: String,
+        property: String,
+        kind: TweenValueKind,
+    },
 }
 
 impl TweenPreviewTarget {
     pub fn kind(&self) -> TweenValueKind {
         use TransformProperty::*;
         match self {
-            Self::Component { kind, .. } => *kind,
+            Self::Component { kind, .. } | Self::Material { kind, .. } | Self::Ui { kind, .. } => {
+                *kind
+            }
+            Self::CameraFieldOfView
+            | Self::CameraOrthographicSize
+            | Self::AudioVolume
+            | Self::AudioPitch => TweenValueKind::Scalar,
             Self::Transform(property) => match property {
                 LocalRotation2D | WorldRotation2D => TweenValueKind::Scalar,
                 LocalPosition2D | LocalScale2D | WorldPosition2D | WorldScale2D => {
@@ -40,6 +59,12 @@ impl TweenPreviewTarget {
         use TransformProperty::*;
         match self {
             Self::Component { .. } => "Component field",
+            Self::CameraFieldOfView => "Camera field of view",
+            Self::CameraOrthographicSize => "Camera orthographic size",
+            Self::AudioVolume => "Audio source volume",
+            Self::AudioPitch => "Audio source pitch",
+            Self::Material { .. } => "Renderer material",
+            Self::Ui { .. } => "UI property",
             Self::Transform(property) => match property {
                 LocalPosition2D => "Local position 2D",
                 LocalPosition3D => "Local position 3D",
@@ -82,6 +107,62 @@ impl TweenPreviewTarget {
             field: String::new(),
             kind,
         });
+        if kind == TweenValueKind::Scalar {
+            choices.extend([
+                Self::CameraFieldOfView,
+                Self::CameraOrthographicSize,
+                Self::AudioVolume,
+                Self::AudioPitch,
+            ]);
+        }
+        if matches!(kind, TweenValueKind::Scalar | TweenValueKind::Vector4) {
+            choices.push(Self::Material {
+                parameter: String::new(),
+                kind,
+            });
+        }
+        if matches!(
+            kind,
+            TweenValueKind::Scalar | TweenValueKind::Vector2 | TweenValueKind::Vector4
+        ) {
+            choices.push(Self::Ui {
+                element: String::new(),
+                property: String::new(),
+                kind,
+            });
+        }
         choices
+    }
+
+    pub(crate) fn fields(&self) -> Vec<(&'static str, &'static str, &str)> {
+        match self {
+            Self::Component {
+                component, field, ..
+            } => vec![
+                ("Component", "component", component),
+                ("Field", "field", field),
+            ],
+            Self::Material { parameter, .. } => vec![("Parameter", "parameter", parameter)],
+            Self::Ui {
+                element, property, ..
+            } => vec![
+                ("Element ID", "element", element),
+                ("CSS property", "property", property),
+            ],
+            _ => Vec::new(),
+        }
+    }
+
+    pub(crate) fn set_field(&mut self, field: &str, value: &str) -> Result<(), String> {
+        let target = match (self, field) {
+            (Self::Component { component, .. }, "component") => component,
+            (Self::Component { field, .. }, "field") => field,
+            (Self::Material { parameter, .. }, "parameter") => parameter,
+            (Self::Ui { element, .. }, "element") => element,
+            (Self::Ui { property, .. }, "property") => property,
+            _ => return Err("Field does not belong to the selected preview target".into()),
+        };
+        *target = value.into();
+        Ok(())
     }
 }

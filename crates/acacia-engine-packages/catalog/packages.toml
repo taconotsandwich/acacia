@@ -169,7 +169,7 @@ editor_manifest_feature_entries = ["dep:acacia-render2d", "acacia-render2d/autho
 editor_runtime_feature_entries = ["dep:acacia-render2d", "acacia-runtime/acacia-rendering2d", "acacia-editor?/editor-package-acacia-rendering2d", "acacia-editor-manifest?/editor-package-acacia-rendering2d", "acacia-editor-host?/editor-package-acacia-rendering2d"]
 facade_features = ["acacia-rendering2d"]
 facade_feature_entries = ["dep:acacia-render2d", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d", "acacia-tween?/camera-2d"]
-editor_host_feature_entries = ["dep:acacia-render2d", "acacia-editor-manifest?/editor-package-acacia-rendering2d"]
+editor_host_feature_entries = ["dep:acacia-render2d", "acacia-editor-manifest?/editor-package-acacia-rendering2d", "acacia-tween?/camera-2d"]
 build_feature_entries = ["dep:acacia-render2d"]
 
 [[packages]]
@@ -301,7 +301,7 @@ editor_runtime_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:
 editor_app_feature_entries = ["dep:acacia-mesh", "acacia-editor-ui/editor-package-acacia-rendering3d"]
 facade_features = ["acacia-rendering3d"]
 facade_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-post/post3d", "dep:acacia-render3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-animation3d?/runtime-render", "acacia-tween?/camera-3d", "acacia-tween?/material"]
-editor_host_feature_entries = ["dep:acacia-light3d", "dep:acacia-lightbake", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d", "acacia-render/immediate", "acacia-environment?/runtime-render", "acacia-post/post3d", "acacia-animation3d?/runtime-render", "acacia-editor-manifest?/editor-package-acacia-rendering3d"]
+editor_host_feature_entries = ["dep:acacia-light3d", "dep:acacia-lightbake", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d", "acacia-render/immediate", "acacia-environment?/runtime-render", "acacia-post/post3d", "acacia-animation3d?/runtime-render", "acacia-editor-manifest?/editor-package-acacia-rendering3d", "acacia-tween?/camera-3d", "acacia-tween?/material"]
 build_feature_entries = ["dep:acacia-render3d", "dep:acacia-light3d"]
 
 [[packages]]
@@ -445,7 +445,7 @@ editor_manifest_feature_entries = ["dep:acacia-ui", "acacia-ui/authoring"]
 editor_runtime_feature_entries = ["dep:acacia-ui", "acacia-render2d?/ui-integration", "acacia-runtime/acacia-ui", "acacia-editor?/editor-package-acacia-ui", "acacia-editor-manifest?/editor-package-acacia-ui", "acacia-test-host?/ui", "acacia-editor-host?/editor-package-acacia-ui"]
 facade_features = ["acacia-ui"]
 facade_feature_entries = ["dep:acacia-ui", "acacia-render2d?/ui-integration", "acacia-tween?/ui"]
-editor_host_feature_entries = ["acacia-editor?/editor-package-acacia-ui", "dep:acacia-ui", "dep:acacia-ui-paint", "acacia-render2d?/ui-integration", "acacia-editor-manifest?/editor-package-acacia-ui"]
+editor_host_feature_entries = ["acacia-editor?/editor-package-acacia-ui", "dep:acacia-ui", "dep:acacia-ui-paint", "acacia-render2d?/ui-integration", "acacia-editor-manifest?/editor-package-acacia-ui", "acacia-tween?/ui"]
 build_feature_entries = ["dep:acacia-ui"]
 
 [[packages]]
@@ -469,7 +469,7 @@ editor_manifest_feature_entries = ["dep:acacia-audio", "acacia-audio/authoring",
 editor_runtime_feature_entries = ["dep:acacia-audio", "dep:acacia-audio-device", "acacia-runtime/acacia-audio", "acacia-editor?/editor-package-acacia-audio", "acacia-editor-manifest?/editor-package-acacia-audio", "acacia-editor-host?/editor-package-acacia-audio"]
 facade_features = ["acacia-audio"]
 facade_feature_entries = ["dep:acacia-audio", "acacia-tween?/audio"]
-editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-audio"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-audio", "dep:acacia-audio", "acacia-tween?/audio"]
 build_feature_entries = ["dep:acacia-audio"]
 
 [[packages]]

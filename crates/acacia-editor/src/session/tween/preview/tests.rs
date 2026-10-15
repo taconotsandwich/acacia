@@ -108,3 +108,71 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
         node_id
     );
 }
+
+#[test]
+fn subsystem_preview_fields_require_complete_bindings_without_editing_the_asset() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::create_dir(temp.path().join("assets")).unwrap();
+    std::fs::write(
+        temp.path().join("acacia.toml"),
+        "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
+    )
+    .unwrap();
+    let (mut session, _) = EditorSession::open_project(temp.path()).unwrap();
+    assert!(session.new_world(None).is_success());
+    let (_, node) = session.create_node_with_options(
+        Some("Preview"),
+        NewNodeParent::TopLevel,
+        None,
+        NodeDimension::D3,
+    );
+    let node = node.unwrap();
+    assert!(
+        session
+            .create_and_select_asset(crate::session::AssetCreation::Tween)
+            .is_success()
+    );
+    let id = session.snapshot().selected_asset_id;
+    assert!(
+        session
+            .tween_compose(&id, 0, "Float", "Append", 0.)
+            .is_success()
+    );
+    let snapshot = session.snapshot();
+    let file = temp.path().join(
+        &snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.id == id)
+            .unwrap()
+            .path,
+    );
+    let before = std::fs::read(&file).unwrap();
+    let revision = snapshot.timeline_panel.unwrap().revision;
+    fn set(session: &mut EditorSession, asset: &str, name: &str, value: &str) {
+        let snapshot = session.snapshot();
+        let key = &snapshot
+            .inspector_fields
+            .iter()
+            .find(|field| field.name == format!("Preview value: {name}"))
+            .unwrap()
+            .field_key;
+        let result = session.set_asset_field(asset, key, value);
+        assert!(result.is_success(), "{result:?}");
+    }
+    set(&mut session, &id, "Node", &node);
+    set(&mut session, &id, "Target", "UI property");
+    assert!(session.tween_preview_request(&revision).is_err());
+    set(&mut session, &id, "Element ID", "panel");
+    assert!(session.tween_preview_request(&revision).is_err());
+    set(&mut session, &id, "CSS property", "opacity");
+    let (_, bindings) = session.tween_preview_request(&revision).unwrap();
+    assert!(
+        matches!(&bindings[0].target, TweenPreviewTarget::Ui { element, property, kind: TweenValueKind::Scalar } if element == "panel" && property == "opacity")
+    );
+    set(&mut session, &id, "Target", "Renderer material");
+    assert!(session.tween_preview_request(&revision).is_err());
+    set(&mut session, &id, "Parameter", "roughness");
+    assert!(session.tween_preview_request(&revision).is_ok());
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+}

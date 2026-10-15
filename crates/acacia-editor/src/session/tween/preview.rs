@@ -122,12 +122,11 @@ impl EditorSession {
             .expanded_nodes()
             .iter()
             .any(|node| node.id == binding.node_id)
-            && match &binding.target {
-                TweenPreviewTarget::Transform(_) => true,
-                TweenPreviewTarget::Component {
-                    component, field, ..
-                } => !component.trim().is_empty() && !field.trim().is_empty(),
-            }
+            && binding
+                .target
+                .fields()
+                .iter()
+                .all(|(_, _, value)| !value.trim().is_empty())
     }
 
     fn preview_fields(&self, asset: &TweenPreviewAsset) -> Vec<InspectorField> {
@@ -162,12 +161,8 @@ impl EditorSession {
                 .map(|choice| choice.label().to_owned())
                 .collect();
             fields.push(property);
-            if let TweenPreviewTarget::Component {
-                component, field, ..
-            } = &binding.target
-            {
-                fields.push(row("Component", "component", component, "text"));
-                fields.push(row("Field", "field", field, "text"));
+            for (label, path, value) in binding.target.fields() {
+                fields.push(row(label, path, value, "text"));
             }
         }
         fields
@@ -226,22 +221,7 @@ impl EditorSession {
                         .ok_or("Target does not match the binding's value type")?;
                 }
             }
-            "component" | "field" => {
-                let TweenPreviewTarget::Component {
-                    component,
-                    field: path,
-                    ..
-                } = &mut binding.target
-                else {
-                    return Err("Choose Component field first".into());
-                };
-                if field == "component" {
-                    *component = value.into();
-                } else {
-                    *path = value.into();
-                }
-            }
-            _ => return Err("Unknown preview binding field".into()),
+            _ => binding.target.set_field(field, value)?,
         }
         self.tween_preview_bindings
             .entry(asset_id.into())

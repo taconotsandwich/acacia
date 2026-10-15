@@ -11,6 +11,14 @@ impl ViewportRenderer {
         bindings: &[TweenPreviewBinding],
         position: f64,
     ) -> Result<(), String> {
+        #[cfg(feature = "editor-package-acacia-ui")]
+        if bindings
+            .iter()
+            .any(|binding| matches!(binding.target, super::TweenPreviewTarget::Ui { .. }))
+        {
+            acacia_ui::systems::ui_canvas_sync_system(&mut self.app.world);
+            super::refresh_derived(&mut self.app.world);
+        }
         let bindings = resolve_bindings(&self.app.world, bindings, |node| {
             self.entity_to_node
                 .iter()

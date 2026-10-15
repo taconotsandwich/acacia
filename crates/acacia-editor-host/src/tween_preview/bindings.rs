@@ -9,6 +9,8 @@ use acacia_tween::{
 };
 use glam::{Quat, Vec2, Vec3, Vec4};
 
+mod adapters;
+
 pub fn resolve_bindings(
     world: &World,
     descriptions: &[TweenPreviewBinding],
@@ -96,6 +98,7 @@ fn bind(
                 TweenValueKind::Quaternion => component!(Quat),
             };
         }
+        target => adapters::bind(world, bindings, &binding.name, target, entity)?,
     }
     Ok(())
 }

@@ -56,14 +56,16 @@ impl TweenFramePreview {
         let result = catch_unwind(AssertUnwindSafe(|| {
             let mut preview = TweenPreview::begin(&mut app.world, &self.clip, &self.bindings)?;
             preview.seek(self.position)?;
+            refresh_derived(preview.world_mut());
             app.schedule
                 .run_frame(preview.world_mut(), FrameExecution::RenderOnly);
             rendered = true;
             preview.restore()?;
-            preview.world_mut().propagate_transforms_3d();
-            preview.world_mut().propagate_transforms_2d();
             Ok(())
         }));
+        // The guard restored storage even if rendering unwound. Input on the
+        // next frame must also see authored transforms, styles, and geometry.
+        refresh_derived(&mut app.world);
         match result {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => {
@@ -82,6 +84,17 @@ impl TweenFramePreview {
                     .unwrap_or_else(|| "panic with non-string payload".into()),
             })),
         }
+    }
+}
+
+fn refresh_derived(world: &mut World) {
+    world.propagate_transforms_3d();
+    world.propagate_transforms_2d();
+    #[cfg(feature = "editor-package-acacia-ui")]
+    if world.get_resource::<acacia_ui::UiDocumentStore>().is_some() {
+        acacia_ui::systems::ui_style_resolution_system(world);
+        acacia_ui::systems::ui_layout_system(world);
+        acacia_ui::systems::ui_text_shaping_system(world);
     }
 }
 
