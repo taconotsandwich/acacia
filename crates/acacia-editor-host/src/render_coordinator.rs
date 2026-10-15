@@ -71,6 +71,10 @@ struct RenderState {
     viewport_requests: u8,
     asset_preview_requests: u8,
     game_view_requests: u8,
+    /// Whether the frontend has reported the Viewport's size yet. The editor
+    /// 2D camera frames the world from the size of its first render, so the
+    /// Viewport draws nothing before then.
+    viewport_measured: bool,
     active_viewport_preview: Option<ViewportPreviewKey>,
     active_asset_preview: Option<ViewportPreviewKey>,
     timeline_scrub: TimelineScrubState,
@@ -92,6 +96,7 @@ impl RenderCoordinator {
                 viewport_requests: initial_requests,
                 asset_preview_requests: initial_requests,
                 game_view_requests: initial_requests,
+                viewport_measured: false,
                 active_viewport_preview: None,
                 active_asset_preview: None,
                 timeline_scrub: TimelineScrubState::default(),

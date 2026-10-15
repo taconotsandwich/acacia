@@ -6,11 +6,11 @@ use acacia_render2d::sprite_asset::{StoredSprite, StoredTextureAtlas};
 use std::path::Path;
 use std::time::Duration;
 
-fn publish<T: Asset>(root: &Path, id: AssetId, bytes: &[u8]) {
+pub(super) fn publish<T: Asset>(root: &Path, id: AssetId, bytes: &[u8]) {
     record_import_output(root, id, bytes, T::TYPE_NAME);
 }
 
-fn sprite_bytes(atlas: AssetId, pixels_per_unit: f32) -> Vec<u8> {
+pub(super) fn sprite_bytes(atlas: AssetId, pixels_per_unit: f32) -> Vec<u8> {
     let stored = StoredSprite {
         atlas,
         rect: acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::ONE),

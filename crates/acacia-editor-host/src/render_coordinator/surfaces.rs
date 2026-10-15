@@ -116,6 +116,7 @@ impl RenderCoordinator {
             viewport_requests,
             asset_preview_requests,
             game_view_requests,
+            viewport_measured,
             active_viewport_preview,
             active_asset_preview,
             timeline_scrub,
@@ -125,6 +126,7 @@ impl RenderCoordinator {
             world_input,
             viewport,
             viewport_requests,
+            viewport_measured,
             active_viewport_preview,
         );
         let asset = drive_asset_preview_surface(
@@ -197,6 +199,7 @@ fn drive_world_viewport_surface(
     input: WorldViewportSurfaceDrive<'_>,
     renderer: &mut ViewportRenderer,
     frame_requests: &mut u8,
+    measured: &mut bool,
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> WorldViewportSurfaceTick {
     let WorldViewportSurfaceDrive {
@@ -232,6 +235,7 @@ fn drive_world_viewport_surface(
         .then(|| viewport_render_metrics(surface, scale))
         .flatten();
     if let Some(metrics) = render_size {
+        *measured = true;
         let (width, height) = metrics.size();
         let old_size = (renderer.width(), renderer.height());
         renderer.resize_display(width, height, metrics.scale_factor);
@@ -242,13 +246,14 @@ fn drive_world_viewport_surface(
     }
 
     let requested_frames = *frame_requests;
-    let should_render = editor_surface_should_render(
-        drive_continuously,
-        visible,
-        requested_frames,
-        size_changed,
-        live_frame_available,
-    );
+    let should_render = *measured
+        && editor_surface_should_render(
+            drive_continuously,
+            visible,
+            requested_frames,
+            size_changed,
+            live_frame_available,
+        );
     if !should_render {
         let frame = capture_presentation(renderer, None).filter(|_| visible);
         return WorldViewportSurfaceTick {

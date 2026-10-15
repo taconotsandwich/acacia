@@ -42,6 +42,23 @@ fn tick(
     )
 }
 
+/// One tick with the Viewport shown at a size the frontend measured.
+fn measure_viewport(render: &RenderCoordinator, session: &mut EditorSession, dock: &DockState) {
+    assert!(dock.is_viewport_visible());
+    let published = session.publish_snapshot();
+    render.tick_visible(
+        session,
+        &published,
+        dock,
+        &ViewportInput::default(),
+        EditorSurfaceMetrics {
+            world: Some(RenderBufferMetrics::new(64, 64, 1.0)),
+            ..metrics()
+        },
+        Instant::now(),
+    );
+}
+
 #[test]
 fn game_view_profiles_preserve_the_selected_windows_display_scale() {
     let main = RenderBufferMetrics::from_logical(800.0, 600.0, 1.0);
@@ -108,12 +125,29 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
     let render = render();
     let mut session = session(Backend::default());
     let mut dock = DockState::new();
+    measure_viewport(&render, &mut session, &dock);
     dock.select_panel(ASSET_PREVIEW);
     dock.open_or_select_panel(PROFILER);
     let update = tick(&render, &mut session, &dock);
     assert!(update.surfaces.renderer_advanced);
     let profiler = update.profiler.unwrap();
     assert!(profiler.enabled && profiler.follow_live);
+    render.shutdown();
+}
+
+#[test]
+fn the_profiler_does_not_draw_a_viewport_the_frontend_never_measured() {
+    let render = render();
+    let mut session = session(Backend::default());
+    let mut dock = DockState::new();
+    dock.select_panel(ASSET_PREVIEW);
+    dock.open_or_select_panel(PROFILER);
+    assert!(
+        !tick(&render, &mut session, &dock)
+            .surfaces
+            .renderer_advanced
+    );
+    assert_eq!(render.viewport_size(), (1, 1));
     render.shutdown();
 }
 
