@@ -182,19 +182,23 @@ fn invalidated_stream_handles_cannot_be_resumed_after_server_restart() {
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))
             .unwrap()
         {
-            cpal::ErrorKind::StreamInvalidated => invalidated += 1,
+            cpal::ErrorKind::StreamInvalidated | cpal::ErrorKind::DeviceNotAvailable => {
+                invalidated += 1
+            }
             cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied => {}
-            error => panic!("server restart reported {error:?} instead of invalidation"),
+            error => panic!("server restart reported {error:?} instead of stream loss"),
         }
     }
-    for stream in [&input, &output] {
-        for result in [
-            stream.play(),
-            stream.pause(),
-            stream.buffer_size().map(|_| ()),
+    for (direction, stream) in [("input", &input), ("output", &output)] {
+        for (operation, result) in [
+            ("play", stream.play()),
+            ("pause", stream.pause()),
+            ("buffer query", stream.buffer_size().map(|_| ())),
         ] {
             assert!(
-                matches!(result, Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated)
+                matches!(result, Err(ref error) if matches!(error.kind(),
+                    cpal::ErrorKind::StreamInvalidated | cpal::ErrorKind::DeviceNotAvailable)),
+                "{direction} {operation} accepted a lost stream or returned the wrong error: {result:?}"
             );
         }
     }
@@ -207,5 +211,32 @@ fn invalidated_stream_handles_cannot_be_resumed_after_server_restart() {
     let recovered = cpal::host_from_id(cpal::HostId::Jack).unwrap();
     assert!(recovered.default_input_device().is_some());
     assert!(recovered.default_output_device().is_some());
+    assert_eq!(control(json!({"action": "inspect"}))["ports"], json!([]));
+}
+
+#[test]
+#[ignore = "requires the isolated JACK fixture"]
+fn server_restart_during_discovery_keeps_native_stream_drop_safe() {
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    let _test = SERVER_TEST
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let host = cpal::host_from_id(cpal::HostId::Jack).unwrap();
+    let input = host.default_input_device().unwrap();
+    let stream = input
+        .build_input_stream(
+            input.default_input_config().unwrap().config(),
+            |_: &[f32], _| {},
+            |_| {},
+            None,
+        )
+        .unwrap();
+    stream.play().unwrap();
+    let discovery = DiscoveryProbe::start();
+    control(json!({"action": "restart", "downtime_ms": 500}));
+    drop(discovery);
+    // Discovery may reopen the server while this old safe Rust handle exists.
+    // Releasing it must remain safe across the server generation change.
+    drop(stream);
     assert_eq!(control(json!({"action": "inspect"}))["ports"], json!([]));
 }

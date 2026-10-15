@@ -1,10 +1,11 @@
 #![cfg(all(feature = "jack", target_os = "linux", target_pointer_width = "64"))]
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{AudioBackend, PlaybackState};
-use cpal::traits::{DeviceTrait, HostTrait};
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde_json::json;
 
 #[path = "support/backend_control.rs"]
@@ -93,7 +94,7 @@ fn rejected_activations_release_callbacks_ports_and_allow_duplex_after_restart()
 
 #[test]
 #[ignore = "requires the isolated JACK fixture with --connection-failure"]
-fn failed_connection_retires_existing_clients_before_reopening() {
+fn failed_connection_preserves_existing_stream_and_allows_retry() {
     assert_eq!(
         std::env::var("ACACIA_JACK_CONNECTION_FAULTS").as_deref(),
         Ok("1")
@@ -102,37 +103,71 @@ fn failed_connection_retires_existing_clients_before_reopening() {
     let output = host.default_output_device().unwrap();
     let config = output.default_output_config().unwrap().config();
     let (errors, notices) = std::sync::mpsc::channel();
+    let frames = Arc::new(AtomicUsize::new(0));
+    let rendered = frames.clone();
     let stream = output
         .build_output_stream(
             config,
-            |pcm: &mut [f32], _| pcm.fill(0.0),
+            move |pcm: &mut [f32], _| {
+                pcm.fill(0.0);
+                rendered.fetch_add(pcm.len() / config.channels as usize, Ordering::Relaxed);
+            },
             move |error| {
                 let _ = errors.send(error.kind());
             },
             None,
         )
         .unwrap();
+    stream.play().unwrap();
+    assert_progress(&frames, 0);
+    let ports = control(json!({"action": "inspect"}))["ports"].clone();
+    assert!(!ports.as_array().unwrap().is_empty());
     let error = output
         .build_output_stream(config, |_: &mut [f32], _| {}, |_| {}, None)
         .err()
         .expect("second stream connection must fail");
     assert_eq!(error.kind(), cpal::ErrorKind::DeviceNotAvailable);
-    assert_eq!(
-        notices.recv_timeout(Duration::from_secs(3)).unwrap(),
-        cpal::ErrorKind::StreamInvalidated
-    );
-    assert!(!cpal::platform::JackHost::is_available());
-    let closing = cpal::host_from_id(cpal::HostId::Jack).unwrap();
-    assert!(closing.default_output_device().is_none());
-    assert!(closing.default_input_device().is_none());
-    drop(stream);
-    assert_released();
-    let recovered = cpal::host_from_id(cpal::HostId::Jack).unwrap();
-    let stream = recovered
-        .default_output_device()
-        .unwrap()
-        .build_output_stream(config, |_: &mut [f32], _| {}, |_| {}, None)
+    assert_eq!(control(json!({"action": "inspect"}))["ports"], ports);
+    assert_progress(&frames, frames.load(Ordering::Relaxed));
+
+    let retry_frames = Arc::new(AtomicUsize::new(0));
+    let retry_rendered = retry_frames.clone();
+    let retry = output
+        .build_output_stream(
+            config,
+            move |pcm: &mut [f32], _| {
+                pcm.fill(0.0);
+                retry_rendered.fetch_add(pcm.len() / config.channels as usize, Ordering::Relaxed);
+            },
+            |_| {},
+            None,
+        )
         .unwrap();
+    retry.play().unwrap();
+    assert_progress(&retry_frames, 0);
+    drop(retry);
+    assert_eq!(control(json!({"action": "inspect"}))["ports"], ports);
+    assert_progress(&frames, frames.load(Ordering::Relaxed));
+    for error in notices.try_iter() {
+        assert!(
+            matches!(
+                error,
+                cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied
+            ),
+            "failed connection interrupted the existing stream: {error:?}"
+        );
+    }
     drop(stream);
     assert_released();
+}
+
+fn assert_progress(frames: &AtomicUsize, before: usize) {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while frames.load(Ordering::Relaxed) <= before {
+        assert!(
+            Instant::now() < deadline,
+            "JACK stream stopped producing frames"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }

@@ -8,15 +8,12 @@
 
 static void *(*real_open)(const char *, unsigned int, unsigned int *, ...);
 static int (*real_close)(void *);
-static atomic_uint attempts;
-static atomic_bool waiting_for_close;
+static int (*real_activate)(void *);
+static atomic_uintptr_t active_client;
+static atomic_bool injected;
 
 static void *reject_second_stream(const char *name, unsigned int options, unsigned int *status) {
-    if (atomic_load(&waiting_for_close)) {
-        abort();
-    }
-    if (atomic_fetch_add(&attempts, 1) == 3) {
-        atomic_store(&waiting_for_close, 1);
+    if (atomic_load(&active_client) && !atomic_exchange(&injected, 1)) {
         *status = JackFailure | JackServerError;
         return NULL;
     }
@@ -25,7 +22,17 @@ static void *reject_second_stream(const char *name, unsigned int options, unsign
 
 static int close_client(void *client) {
     int result = real_close(client);
-    atomic_store(&waiting_for_close, 0);
+    uintptr_t expected = (uintptr_t)client;
+    atomic_compare_exchange_strong(&active_client, &expected, 0);
+    return result;
+}
+
+static int activate_client(void *client) {
+    int result = real_activate(client);
+    if (result == 0) {
+        uintptr_t expected = 0;
+        atomic_compare_exchange_strong(&active_client, &expected, (uintptr_t)client);
+    }
     return result;
 }
 
@@ -53,6 +60,10 @@ uintptr_t la_symbind64(Elf64_Sym *symbol, unsigned int index, uintptr_t *referen
     if (strcmp(name, "jack_client_close") == 0) {
         real_close = (int (*)(void *))symbol->st_value;
         return (uintptr_t)close_client;
+    }
+    if (strcmp(name, "jack_activate") == 0) {
+        real_activate = (int (*)(void *))symbol->st_value;
+        return (uintptr_t)activate_client;
     }
     return symbol->st_value;
 }
