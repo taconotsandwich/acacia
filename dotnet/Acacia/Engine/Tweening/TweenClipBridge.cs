@@ -9,23 +9,48 @@ internal static class TweenClipBridge
     internal static unsafe TweenHandle Play(TweenClip clip, TweenBindings bindings)
     {
         var playback = new TweenPlayback();
-        var callbacks = new List<ulong>();
+        var callbacks = new Registrations(stackalloc ulong[8]);
         ulong observer = TweenCallbackRegistry.RegisterPlayback(playback);
         callbacks.Add(observer);
         IntPtr lease = IntPtr.Zero;
         try
         {
-            lease = clip.Prepared.Play(bindings, callbacks, observer);
+            lease = clip.Prepared.Play(bindings, ref callbacks, observer);
             playback.Attach(lease);
-            foreach (ulong callback in callbacks) TweenCallbackRegistry.SetOwner(callback, playback.Id);
+            foreach (ulong callback in callbacks.Items) TweenCallbackRegistry.SetOwner(callback, playback.Id);
             return new(playback);
         }
         catch
         {
             // Ownership transfers only when native Play succeeds.
             if (lease == IntPtr.Zero)
-                foreach (ulong callback in callbacks) TweenCallbackRegistry.Take(callback);
+                foreach (ulong callback in callbacks.Items) TweenCallbackRegistry.Take(callback);
             throw;
+        }
+        finally { callbacks.Dispose(); }
+    }
+
+    internal ref struct Registrations(Span<ulong> storage)
+    {
+        private Span<ulong> _storage = storage;
+        private ulong[]? _rented;
+        private int _count;
+        internal readonly ReadOnlySpan<ulong> Items => _storage[.._count];
+        internal void Add(ulong id)
+        {
+            if (_count == _storage.Length)
+            {
+                var next = ArrayPool<ulong>.Shared.Rent(checked(_storage.Length * 2));
+                Items.CopyTo(next);
+                if (_rented is not null) ArrayPool<ulong>.Shared.Return(_rented);
+                _rented = next;
+                _storage = next;
+            }
+            _storage[_count++] = id;
+        }
+        internal void Dispose()
+        {
+            if (_rented is not null) ArrayPool<ulong>.Shared.Return(_rented);
         }
     }
 

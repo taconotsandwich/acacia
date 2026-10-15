@@ -36,7 +36,7 @@ internal sealed class TweenPreparedClip : IDisposable
         _definition = new(definition);
     }
 
-    internal unsafe IntPtr Play(TweenBindings bindings, List<ulong> registered, ulong observer)
+    internal unsafe IntPtr Play(TweenBindings bindings, ref TweenClipBridge.Registrations registered, ulong observer)
     {
         var writer = new BindingWriter();
         bool retained = false;
@@ -49,7 +49,7 @@ internal sealed class TweenPreparedClip : IDisposable
             {
                 writer.UInt32((uint)index);
                 writer.Byte((byte)clip.ValueKind);
-                writer.Target(bindings.Resolve(clip.Target!, clip.ValueKind), registered);
+                writer.Target(bindings.Resolve(clip.Target!, clip.ValueKind), ref registered);
             }
             foreach (var (index, clip) in _callbacks)
             {
@@ -105,13 +105,13 @@ internal sealed class TweenPreparedClip : IDisposable
             UInt32((uint)bytes);
             Encoding.UTF8.GetBytes(value, Reserve(bytes));
         }
-        internal void Target(TweenTargetBinding target, List<ulong> registered, int depth = 0)
+        internal void Target(TweenTargetBinding target, ref TweenClipBridge.Registrations registered, int depth = 0)
         {
             if (depth > 64) throw new TweenException(TweenError.InvalidComposition);
             if (target.Source is { } source)
             {
                 Byte(3); Byte((byte)target.SourceKind); Byte(target.Mask);
-                Target(source, registered, depth + 1);
+                Target(source, ref registered, depth + 1);
             }
             else if (target.Output is { } output)
             {

@@ -97,6 +97,30 @@ public sealed class TweenPreparedClipTests
         });
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    [InlineData(129)]
+    public void FailedRegistrationBatchesReleaseEveryEntryAndReplay(int markers)
+    {
+        WithWorld(() =>
+        {
+            int calls = 0;
+            var clip = TweenClip.Sequence();
+            for (int i = 0; i < markers; i++) clip = clip.Append(TweenClip.Callback(() => calls++));
+            clip = clip.Append(TweenClip.Callback("last")).With(new() { Clock = TweenClock.Manual });
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                Assert.Throws<TweenException>(() => clip.Play());
+                Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+                clip.Play(new TweenBindings().BindCallback("last", () => calls++));
+                TweenPlugin.Advance(0);
+                Assert.Equal((attempt + 1) * (markers + 1), calls);
+                Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+            }
+        });
+    }
+
     [Fact]
     public void ReleasingPreparedDefinitionDoesNotInvalidateRunningPlayback()
     {
