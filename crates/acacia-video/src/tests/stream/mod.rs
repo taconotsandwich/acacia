@@ -615,8 +615,13 @@ fn a_world_that_is_already_decoding_its_share_refuses_another_surface() {
         "another surface stopping is what frees the room"
     );
 
-    // Dropping a responsive stream joins its worker, which returns the room.
+    // Retirement keeps the lease until the worker has destroyed its decoder.
     streams.pop();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while budget.live_decoders() == DecodeBudget::MAX_DECODERS {
+        assert!(Instant::now() < deadline, "retired decoder kept its lease");
+        std::thread::yield_now();
+    }
     StreamState::for_clip(clip(), &budget).expect("the room came back with the stream");
 }
 
