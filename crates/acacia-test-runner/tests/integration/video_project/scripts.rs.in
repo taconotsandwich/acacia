@@ -57,10 +57,11 @@ mod tests {
                 .resolve_node(test.fixture.node("Video")?)
                 .ok_or_else(|| failure("canvas absent"))?;
             let token = VideoSurfaceId::authored(entity, "picture").token();
-            let Some(snapshot) = cx
+            let snapshot = cx
                 .resource::<VideoState>()
-                .and_then(|video| video.snapshot(token))
-            else {
+                .ok_or_else(|| failure("VideoState is not accessible to scripts"))?
+                .snapshot(token);
+            let Some(snapshot) = snapshot else {
                 return Ok(TestStep::WaitFrames(1));
             };
             if let Some(error) = snapshot.last_error {

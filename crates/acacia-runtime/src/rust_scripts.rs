@@ -438,6 +438,8 @@ mod wiring {
             resources.register::<acacia_audio::AudioInput>();
             resources.register::<acacia_audio::AudioDevices>();
         }
+        #[cfg(feature = "acacia-video")]
+        resources.register::<acacia_video::VideoState>();
         resources
     }
 
