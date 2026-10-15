@@ -90,7 +90,7 @@ impl Playback {
         bindings: &TweenBindings,
         lease: Arc<PlaybackLease>,
         sequence: u64,
-        storage: super::storage::Storage,
+        storage: &mut super::storage::Storage,
     ) -> Result<Self, TweenError> {
         Self::compile_storage(world, clip, bindings, lease, sequence, false, storage)
     }
@@ -110,7 +110,7 @@ impl Playback {
             lease,
             sequence,
             preview,
-            Default::default(),
+            &mut Default::default(),
         )
     }
 
@@ -122,23 +122,23 @@ impl Playback {
         lease: Arc<PlaybackLease>,
         sequence: u64,
         preview: bool,
-        storage: super::storage::Storage,
+        storage: &mut super::storage::Storage,
     ) -> Result<Self, TweenError> {
         measure_stage!(Instantiation);
         let prepared = clip.prepared()?;
         let super::storage::Storage {
-            mut nodes,
-            mut completion_backup,
-            mut activation_order,
-            mut times,
-            mut capture_order,
-            mut ordered_writes,
+            nodes,
+            completion_backup,
+            activation_order,
+            times,
+            capture_order,
+            ordered_writes,
         } = storage;
         nodes.reserve(prepared.nodes.len());
         for template in &prepared.nodes {
             nodes.push(instantiate_node(world, template, bindings, preview)?);
         }
-        super::capture::prepare_offsets(&mut nodes);
+        super::capture::prepare_offsets(nodes);
         let count = nodes.len();
         let writes = count + nodes.iter().map(|node| node.offsets.len()).sum::<usize>();
         let has_world_targets = nodes
@@ -158,13 +158,13 @@ impl Playback {
         let mut playback = Self {
             lease,
             marker_reservations: None,
-            completion_backup,
-            nodes,
-            activation_order,
-            times,
-            capture_order,
+            completion_backup: std::mem::take(completion_backup),
+            nodes: std::mem::take(nodes),
+            activation_order: std::mem::take(activation_order),
+            times: std::mem::take(times),
+            capture_order: std::mem::take(capture_order),
             capture_cursor: 0,
-            ordered_writes,
+            ordered_writes: std::mem::take(ordered_writes),
             elapsed: 0.0,
             last_step: u64::MAX,
             started: false,

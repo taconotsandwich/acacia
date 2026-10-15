@@ -40,20 +40,22 @@ impl StoragePool {
         storage
     }
     pub fn recycle(&mut self, playback: &mut Playback) {
-        let nodes = playback.nodes.capacity();
-        if self.spare.len() == self.spare.capacity()
-            || nodes > self.node_limit - self.retained_nodes
-        {
-            return;
-        }
-        let mut storage = Storage {
+        self.restore(Storage {
             nodes: std::mem::take(&mut playback.nodes),
             completion_backup: std::mem::take(&mut playback.completion_backup),
             activation_order: std::mem::take(&mut playback.activation_order),
             times: std::mem::take(&mut playback.times),
             capture_order: std::mem::take(&mut playback.capture_order),
             ordered_writes: std::mem::take(&mut playback.ordered_writes),
-        };
+        });
+    }
+    pub fn restore(&mut self, mut storage: Storage) {
+        let nodes = storage.nodes.capacity();
+        if self.spare.len() == self.spare.capacity()
+            || nodes > self.node_limit - self.retained_nodes
+        {
+            return;
+        }
         // Release every target, delegate, curve and restoration value. Retained
         // handles and queued notifications own leases independently of buffers.
         storage.nodes.clear();
