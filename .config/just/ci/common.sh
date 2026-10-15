@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Shared shell primitives only; the Just recipes own the execution lifecycle.
+set -euo pipefail
+shopt -s nullglob
+CI_RECIPES=${ACACIA_CI_RECIPES:?}
+export ACACIA_CI_STATE
+ACACIA_CI_STATE=$(realpath -m "${ACACIA_CI_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/acacia-ci}")
+CI_STATE=$ACACIA_CI_STATE
+
+die() { printf 'acacia-ci: %s\n' "$*" >&2; exit 1; }
+ci() { just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" "$@" 6>&- 7>&- 8>&- 9>&-; }
+now() { date +%s.%N; }
+identity() { printf '%s-%s-%s\n' "${1:-ci}" "$(date -u +%Y%m%d-%H%M%S)" "$(tr -d - </proc/sys/kernel/random/uuid | cut -c1-12)"; }
+digest() { local value; value=$(sha256sum -- "$1"); printf '%s\n' "${value:0:64}"; }
+name_check() { [[ $1 =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || die "invalid resource name: $1"; }
+image_check() { [[ $1 =~ ^[^[:space:]@]+@sha256:[a-f0-9]{64}$ ]] || die "image must be pinned by registry digest"; }
+positive() { [[ $2 =~ ^[1-9][0-9]*$ ]] || die "$1 must be a positive integer"; }
+relative_check() {
+    [[ -n $1 && $1 != /* && $1 != . && /$1/ != */../* && /$1/ != */.git/* ]] || die "expected a relative non-Git path: $1"
+}
+inside() { [[ $(realpath -m -- "$2") == "$1"/* ]] || die "path escapes workspace: $2"; }
+atomic() {
+    local destination=$1 temporary
+    mkdir -p -- "${destination%/*}"
+    temporary=$(mktemp "${destination}.XXXXXX")
+    if ! jq -S . >"$temporary"; then rm -f -- "$temporary"; return 1; fi
+    sync -f "$temporary"
+    mv -f -- "$temporary" "$destination"
+    sync -f "${destination%/*}"
+}
+config() {
+    [[ -f $CI_STATE/config.json ]] || die "initialize CI first with just ci up"
+    CI_CONFIG=$(cat "$CI_STATE/config.json")
+    CI_OWNER=$(jq -r .owner <<<"$CI_CONFIG")
+    CI_CLUSTER=$(jq -r .cluster <<<"$CI_CONFIG")
+    CI_NAMESPACE=$(jq -r .namespace <<<"$CI_CONFIG")
+}
+kube() {
+    kubectl --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --context "kind-$CI_CLUSTER" --request-timeout=30s "$@"
+}
+kind() { KIND_EXPERIMENTAL_PROVIDER=podman "$(jq -r .kind <<<"$CI_CONFIG")" "$@"; }
+run_dir() {
+    name_check "$1"
+    CI_RUN=$CI_STATE/runs/$1
+    [[ -f $CI_RUN/input/spec.json ]] || die "unknown run: $1"
+    CI_SPEC=$(cat "$CI_RUN/input/spec.json")
+}
+owned() { [[ $1 == "$CI_OWNER" ]] || die "resource belongs to another CI state"; }
+node_owned() {
+    local node
+    if ! node=$(podman container inspect "$CI_CLUSTER-control-plane" 2>/dev/null); then return 1; fi
+    jq -e --arg state "$CI_STATE" '.[0].Mounts | any(.Destination == "/acacia-ci" and .Source == $state)' <<<"$node" >/dev/null || die "cluster is not backed by this state directory"
+}
+inventory() {
+    local directory=$1 path
+    while IFS= read -r -d '' path; do
+        [[ ! -L $path ]] || die "result contains a symlink: $path"
+        [[ -f $path ]] || continue
+        jq -nc --arg path "${path#"$directory"/}" --arg sha256 "$(digest "$path")" --argjson bytes "$(stat -c %s -- "$path")" '{path: $path, sha256: $sha256, bytes: $bytes}'
+    done < <(find "$directory" -mindepth 1 -print0 | sort -z)
+}

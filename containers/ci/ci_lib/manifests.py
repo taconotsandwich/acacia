@@ -10,13 +10,13 @@ def job(config, spec):
               for name, path in (("input", "/input"), ("results", "/results"),
                                  ("workspace", "/workspace"), ("home", "/root"),
                                  ("runtime", "/run"), ("tmp", "/tmp"), ("vartmp", "/var/tmp"))]
-    env = {"PYTHONPATH": "/input", "RUSTC_WRAPPER": "sccache", "SCCACHE_IDLE_TIMEOUT": "0",
+    env = {"RUSTC_WRAPPER": "sccache", "SCCACHE_IDLE_TIMEOUT": "0",
            "SCCACHE_REDIS_ENDPOINT": config["cache_endpoint"],
            "SCCACHE_REDIS_KEY_PREFIX": spec["cache_prefix"],
            "CARGO_INCREMENTAL": "0", "CARGO_BUILD_JOBS": str(max(1, spec["cpus"] // spec["jobs"])),
            "RUST_TEST_THREADS": "1", "NEXTEST_TEST_THREADS": "1"}
     worker = {"name": "worker", "image": spec["image"], "imagePullPolicy": "IfNotPresent",
-              "command": ["bash", "/input/bootstrap", "python3", "-m", "ci_lib.worker"],
+              "command": ["bash", "/input/bootstrap", "just", "--tempdir", "/tmp", "--justfile", "/input/recipes/mod.just", "_worker"],
               "workingDir": "/input", "volumeMounts": mounts,
               "env": [{"name": key, "value": value} for key, value in env.items()] + [
                   {"name": "ACACIA_ATTEMPT", "valueFrom": {"fieldRef": {"fieldPath": "metadata.uid"}}}],

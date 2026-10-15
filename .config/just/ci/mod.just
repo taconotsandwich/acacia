@@ -1,0 +1,11 @@
+set positional-arguments
+set no-cd
+
+export ACACIA_CI_RECIPES := module_directory()
+
+# List local CI commands. ACACIA_CI_STATE selects the persistent state directory.
+[default]
+help:
+    @just --justfile {{ quote(module_file()) }} --list
+
+import "worker.just"

@@ -115,7 +115,7 @@ def resume(config, name):
         if not (test_dir / "input/spec.json").exists():
             if test_dir.exists():
                 shutil.rmtree(test_dir)
-            command = ["python3", "-m", "ci_lib.stage_probe", f"http://{pod['status']['podIP']}:8080",
+            command = ["just", "--tempdir", "/tmp", "--justfile", "/input/recipes/mod.just", "_stage-probe", f"http://{pod['status']['podIP']}:8080",
                        f"http://acacia-server.{name}.svc.cluster.local:8080"]
             specifications.create(stage["root"], test_dir.parent, stage["worker_image"],
                                   revision=stage["revision"], name=stage["test_run"], cpus=1,

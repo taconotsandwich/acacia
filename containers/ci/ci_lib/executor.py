@@ -55,12 +55,13 @@ def run_podman(config, directory, spec):
             "--security-opt", "label=disable", "--volume", "/root", "--volume", "/tmp",
             "--volume", "/var/tmp", "--volume", "/workspace", "--tmpfs", "/run",
             "--volume", f"{directory / 'input'}:/input:ro", "--volume", f"{directory / 'results'}:/results",
-            "--env", "PYTHONPATH=/input", "--env", f"ACACIA_ATTEMPT={attempt}",
+            "--env", f"ACACIA_ATTEMPT={attempt}",
             "--env", "RUSTC_WRAPPER=sccache", "--env", "SCCACHE_IDLE_TIMEOUT=0",
             "--env", f"SCCACHE_REDIS_ENDPOINT={config['podman_cache_endpoint']}",
             "--env", f"SCCACHE_REDIS_KEY_PREFIX={spec['cache_prefix']}",
             "--env", "CARGO_INCREMENTAL=0", "--env", "RUST_TEST_THREADS=1",
             "--env", "NEXTEST_TEST_THREADS=1", "--env",
             f"CARGO_BUILD_JOBS={max(1, spec['cpus'] // spec['jobs'])}",
-            "--workdir", "/input", spec["image"], "bash", "/input/bootstrap", "python3", "-m", "ci_lib.worker"]
+            "--workdir", "/input", spec["image"], "bash", "/input/bootstrap", "just", "--tempdir", "/tmp",
+            "--justfile", "/input/recipes/mod.just", "_worker"]
     run(argv)

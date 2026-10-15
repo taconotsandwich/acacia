@@ -35,8 +35,7 @@ def create(root, runs, image, *, backend="kubernetes", mode="commit", revision="
                 "artifacts": [relative_path(path) for path in artifacts]}
         # Freeze worker code alongside the source, even when verifying an older
         # revision that predates this executor. It is mounted read-only.
-        shutil.copytree(Path(__file__).parent, inputs / "ci_lib",
-                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(Path(__file__).resolve().parents[3] / ".config/just/ci", inputs / "recipes")
         bootstrap = Path(__file__).resolve().parents[2] / "fedora/worker"
         shutil.copy2(bootstrap, inputs / "bootstrap")
         atomic_json(inputs / "spec.json", spec)
