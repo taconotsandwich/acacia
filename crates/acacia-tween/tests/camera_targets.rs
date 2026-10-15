@@ -55,6 +55,82 @@ fn fov(world: &World, entity: Entity) -> f32 {
 }
 
 #[test]
+fn camera_overshoot_saturates_without_invalidating_valid_playback() {
+    for kind in 0..3 {
+        for small in [false, true] {
+            let (mut world, two, three) = setup();
+            if kind == 1 {
+                world
+                    .get_component_mut::<Camera3D>(three)
+                    .unwrap()
+                    .projection = Projection::Orthographic {
+                    left: -3.,
+                    right: 5.,
+                    bottom: 2.,
+                    top: 6.,
+                    near: 0.5,
+                    far: 500.,
+                };
+            }
+            let target = match kind {
+                0 => TweenTarget::camera_field_of_view(three).unwrap(),
+                1 => TweenTarget::camera_orthographic_size(three).unwrap(),
+                _ => TweenTarget::camera_orthographic_size(two).unwrap(),
+            };
+            let end = if kind == 0 { 3. } else { 0.1 };
+            let handle = clip(target, end)
+                .with(TweenSettings {
+                    ease: acacia_tween::TweenEase::out_back(2.).unwrap(),
+                    ..Default::default()
+                })
+                .unwrap()
+                .play(&mut world)
+                .unwrap();
+            tick(&mut world, 0.5);
+            assert!(handle.is_active(), "camera kind {kind}");
+            if kind == 0 {
+                assert_eq!(fov(&world, three), core::f32::consts::PI.next_down());
+            } else if kind == 2 {
+                let zoom = world.get_component::<Camera2D>(two).unwrap().zoom;
+                assert!(zoom.is_finite() && zoom > 1.);
+            }
+            if small {
+                for _ in 0..4 {
+                    tick(&mut world, 0.125);
+                }
+            } else {
+                tick(&mut world, 0.5);
+            }
+            assert_eq!(
+                handle.get_snapshot().unwrap().result.unwrap().outcome,
+                TweenOutcome::Completed
+            );
+            match kind {
+                0 => assert_eq!(fov(&world, three), end),
+                1 => {
+                    let Projection::Orthographic {
+                        left,
+                        right,
+                        top,
+                        bottom,
+                        ..
+                    } = world.get_component::<Camera3D>(three).unwrap().projection
+                    else {
+                        unreachable!()
+                    };
+                    assert!((top - bottom - end).abs() < 1e-5);
+                    assert!(((right - left) / (top - bottom) - 2.).abs() < 1e-4);
+                    assert!((top + bottom - 8.).abs() < 1e-5);
+                }
+                _ => {
+                    assert!((world.get_component::<Camera2D>(two).unwrap().zoom - 30.).abs() < 1e-4)
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn camera_fov_sequences_use_radians_and_capture_at_activation() {
     for small in [false, true] {
         let (mut world, _, entity) = setup();

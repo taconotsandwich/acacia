@@ -30,6 +30,42 @@ fn tick(world: &mut World, delta: f64) {
 }
 
 #[test]
+fn audio_easing_overshoot_stays_alive_and_returns_to_the_endpoint() {
+    let mut world = World::new();
+    let (voice, _rx) = install(&mut world);
+    let settings = TweenSettings {
+        ease: acacia_tween::TweenEase::out_back(2.).unwrap(),
+        ..Default::default()
+    };
+    let volume_handle = clip(voice, 0.)
+        .with(settings.clone())
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    let pitch = TweenClip::to(TweenTarget::audio_pitch(voice), 0.01, 1., settings)
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    tick(&mut world, 0.5);
+    assert!(volume_handle.is_active() && pitch.is_active());
+    assert_eq!(volume(&world, voice), 0.);
+    assert_eq!(
+        world
+            .get_resource::<AudioState>()
+            .unwrap()
+            .voice_pitch(voice),
+        Some(1. / 16.)
+    );
+    tick(&mut world, 0.5);
+    for handle in [volume_handle, pitch] {
+        assert_eq!(
+            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            TweenOutcome::Completed
+        );
+    }
+}
+
+#[test]
 fn audio_sequence_captures_each_start_at_activation_and_delays_pitch() {
     for small in [false, true] {
         let mut world = World::new();

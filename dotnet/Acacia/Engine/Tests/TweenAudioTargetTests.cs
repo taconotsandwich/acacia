@@ -9,6 +9,27 @@ public sealed class TweenAudioTargetTests
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
     private static TweenClip Volume(AudioVoice voice, float to) => TweenClip.To(TweenTargets.AudioVolume(voice), to, 1, Manual);
 
+    [Fact]
+    public void OvershootingEaseKeepsValidAudioTweensAlive()
+    {
+        WithVoice(voice =>
+        {
+            var settings = Manual with { Ease = TweenEase.OutBack(2) };
+            int completions = 0;
+            var volume = Volume(voice, 0).With(settings).Play().OnComplete(() => completions++);
+            var pitch = TweenClip.To(TweenTargets.AudioPitch(voice), 0.01f, 1, settings)
+                .Play().OnComplete(() => completions++);
+            TweenPlugin.Advance(0.5);
+            Assert.True(volume.IsActive && pitch.IsActive);
+            Assert.Equal(0f, voice.Volume);
+            Assert.Equal(1f / 16f, voice.Pitch);
+            TweenPlugin.Advance(0.5);
+            Assert.False(volume.IsActive || pitch.IsActive);
+            Assert.Equal(2, completions);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

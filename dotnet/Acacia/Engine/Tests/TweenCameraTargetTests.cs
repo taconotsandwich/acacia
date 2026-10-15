@@ -12,6 +12,34 @@ public sealed class TweenCameraTargetTests
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
 
     [Theory]
+    [InlineData((byte)0)]
+    [InlineData((byte)1)]
+    [InlineData((byte)2)]
+    public void OvershootingEaseKeepsValidCameraTweensAlive(byte kind)
+    {
+        WithCamera(kind, entity =>
+        {
+            var camera = kind == 2 ? CameraRef.From(new Camera2D(entity)) : CameraRef.From(new Camera3D(entity));
+            var target = kind == 0 ? TweenTargets.CameraFieldOfView(camera) : TweenTargets.CameraOrthographicSize(camera);
+            float end = kind == 0 ? 3f : 0.1f;
+            int completions = 0;
+            var handle = TweenClip.To(target, end, 1, Manual with { Ease = TweenEase.OutBack(2) })
+                .Play().OnComplete(() => completions++);
+            TweenPlugin.Advance(0.5);
+            Assert.True(handle.IsActive);
+            if (kind == 0) Assert.Equal(MathF.BitDecrement(MathF.PI), new Camera3D(entity).Fov);
+            else if (kind == 2) Assert.True(float.IsFinite(new Camera2D(entity).Zoom));
+            TweenPlugin.Advance(0.5);
+            Assert.False(handle.IsActive);
+            Assert.Equal(1, completions);
+            if (kind == 0) Assert.Equal(end, new Camera3D(entity).Fov);
+            else if (kind == 1) Assert.Equal(end, new Camera3D(entity).OrthographicSize, 5);
+            else Assert.Equal(30f, new Camera2D(entity).Zoom, 3);
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        });
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void FieldOfViewSequencesUseRadiansAndCaptureOnActivation(bool small)

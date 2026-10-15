@@ -84,6 +84,12 @@ impl AudioTarget {
         let TweenValue::F32(value) = value else {
             return Err(TweenOutcome::BindingInvalidated);
         };
+        if !value.is_finite() {
+            return Err(TweenOutcome::BindingInvalidated);
+        }
+        // Explicit endpoints are validated by accepts; finite easing overshoot
+        // is constrained here, at the property boundary.
+        let value = value.max(if self.pitch { f32::MIN_POSITIVE } else { 0. });
         let state = world
             .get_resource_mut::<AudioState>()
             .ok_or(TweenOutcome::TargetDestroyed)?;

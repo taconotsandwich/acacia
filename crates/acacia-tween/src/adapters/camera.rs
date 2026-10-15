@@ -169,12 +169,14 @@ impl CameraTarget {
 
     pub(super) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
         self.read(world)?;
-        if !self.accepts(value) {
+        let TweenValue::F32(value) = value else {
+            return Err(TweenOutcome::BindingInvalidated);
+        };
+        if !value.is_finite() {
             return Err(TweenOutcome::BindingInvalidated);
         }
-        let TweenValue::F32(value) = value else {
-            unreachable!("validated scalar")
-        };
+        // Explicit endpoints stay strict; finite easing overshoot saturates.
+        let value = value.max(f32::MIN_POSITIVE);
         match self.property {
             #[cfg(feature = "camera-3d")]
             CameraProperty::FieldOfView | CameraProperty::Size3D => {
@@ -183,7 +185,9 @@ impl CameraTarget {
                     .get_component_mut::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
                 match &mut camera.projection {
-                    Projection::Perspective { fov_y, .. } => *fov_y = value,
+                    Projection::Perspective { fov_y, .. } => {
+                        *fov_y = value.min(core::f32::consts::PI.next_down());
+                    }
                     Projection::Orthographic {
                         left,
                         right,
@@ -191,11 +195,20 @@ impl CameraTarget {
                         top,
                         ..
                     } => {
-                        let height = f64::from(value);
-                        let width = (f64::from(*right) - f64::from(*left)) * height
+                        let aspect = (f64::from(*right) - f64::from(*left))
                             / (f64::from(*top) - f64::from(*bottom));
                         let x = (f64::from(*left) + f64::from(*right)) * 0.5;
                         let y = (f64::from(*top) + f64::from(*bottom)) * 0.5;
+                        // Preserve the center and aspect within representable
+                        // bounds, including cameras centered away from zero.
+                        let minimum = minimum_extent(y).max(minimum_extent(x) / aspect);
+                        let maximum = (2. * (f64::from(f32::MAX) - y.abs()))
+                            .min(2. * (f64::from(f32::MAX) - x.abs()) / aspect);
+                        if !minimum.is_finite() || !maximum.is_finite() || minimum > maximum {
+                            return Err(TweenOutcome::BindingInvalidated);
+                        }
+                        let height = f64::from(value).clamp(minimum, maximum);
+                        let width = aspect * height;
                         let bounds = [
                             (x - width * 0.5) as f32,
                             (x + width * 0.5) as f32,
@@ -220,7 +233,8 @@ impl CameraTarget {
                     let camera = world
                         .get_component::<acacia_render2d::Camera2D>(self.entity)
                         .ok_or(TweenOutcome::BindingInvalidated)?;
-                    height_at_unit_zoom(world, &camera)? / value
+                    (f64::from(height_at_unit_zoom(world, &camera)?) / f64::from(value))
+                        .min(f64::from(f32::MAX)) as f32
                 };
                 if !zoom.is_finite() || zoom <= 0. {
                     return Err(TweenOutcome::BindingInvalidated);
@@ -257,6 +271,22 @@ impl CameraTarget {
             self.property = CameraProperty::Zoom2D;
         }
     }
+}
+
+#[cfg(feature = "camera-3d")]
+fn minimum_extent(center: f64) -> f64 {
+    let rounded = center as f32;
+    let lower = if f64::from(rounded) >= center {
+        rounded.next_down()
+    } else {
+        rounded
+    };
+    let upper = if f64::from(rounded) <= center {
+        rounded.next_up()
+    } else {
+        rounded
+    };
+    2. * (center - f64::from(lower)).max(f64::from(upper) - center)
 }
 
 #[cfg(feature = "camera-2d")]
