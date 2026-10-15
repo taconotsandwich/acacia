@@ -2,6 +2,7 @@ import argparse
 import ctypes
 import os
 from pathlib import Path
+import shlex
 import signal
 import subprocess
 import sys
@@ -139,18 +140,32 @@ class Server:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--jackd', required=True)
-    parser.add_argument('--binary', required=True)
+    parser.add_argument('--binary')
     parser.add_argument('--filter', default='')
     parser.add_argument('--expect-failure', action='store_true')
     faults = parser.add_mutually_exclusive_group()
     faults.add_argument('--activation-failure', action='store_true')
     faults.add_argument('--connection-failure', action='store_true')
+    faults.add_argument('--native-lifecycle', action='store_true')
     arguments = parser.parse_args()
+    if bool(arguments.binary) == arguments.native_lifecycle:
+        parser.error('provide either --binary or --native-lifecycle')
     os.environ['JACK_DEFAULT_SERVER'] = f'acacia-runtime-{os.getpid()}'
     with tempfile.TemporaryDirectory(prefix='acacia-jack-') as temporary:
         directory = Path(temporary)
         server = Server(arguments.jackd, directory)
         environment = {}
+        if arguments.native_lifecycle:
+            binary = directory / 'native-lifecycle'
+            flags = shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'jack'], text=True))
+            subprocess.run([
+                'cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-g', '-O0',
+                str(Path(__file__).with_name('native_lifecycle.c')), '-o', str(binary),
+                '-pthread', *flags,
+            ], check=True)
+            arguments.binary = str(binary)
+            if not arguments.filter:
+                arguments.filter = 'reopen'
         if arguments.activation_failure or arguments.connection_failure:
             if sys.platform != 'linux' or ctypes.sizeof(ctypes.c_void_p) != 8:
                 raise RuntimeError('client fault injection requires 64-bit Linux with glibc')
