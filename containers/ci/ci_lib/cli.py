@@ -7,7 +7,7 @@ import shlex
 import sys
 
 from .common import Error, config_at, read_json
-from . import executor
+from . import executor, results
 from . import infrastructure
 
 
@@ -45,6 +45,9 @@ def parser():
     submit.add_argument("--cache-prefix", default="acacia-ci")
     submit.add_argument("--command", nargs=argparse.REMAINDER,
                         help="explicit workload argv instead of just check (no shell interpolation)")
+    for action in ("status", "collect"):
+        command = commands.add_parser(action, help=f"{action} a recorded run")
+        command.add_argument("run")
     return cli
 
 
@@ -57,7 +60,11 @@ def main():
                                       max_runs=args.max_runs, node_image=args.node_image)
         else:
             config = config_at(args.state)
-            if args.action == "submit":
+            if args.action == "status":
+                value = results.observe(config, args.run)
+            elif args.action == "collect":
+                value = results.collect(config, args.run)
+            elif args.action == "submit":
                 image = args.image or read_json(Path(config["state"]) / "worker-image.json")["reference"]
                 value = executor.submit(config, args.root, image, backend=args.backend, mode=args.source,
                                         revision=args.revision, tiers=args.tiers, only=args.only,

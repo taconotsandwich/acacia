@@ -11,6 +11,7 @@ import uuid
 
 from .common import Error, atomic_json, read_json
 from .source import extract
+from .artifacts import archive_artifacts
 
 
 class Worker:
@@ -92,6 +93,16 @@ class Worker:
                   "outcome": outcome, "started": self.started, "finished": time.time(),
                   "metrics": self.metrics, "error": error,
                   "peak_child_rss_kib": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss}
+        try:
+            result["peak_memory_bytes"] = int(Path("/sys/fs/cgroup/memory.peak").read_text())
+        except (OSError, ValueError):
+            result["peak_memory_bytes"] = None
+        if self.spec.get("artifacts"):
+            result["artifacts"] = archive_artifacts(self.workspace / "source",
+                self.directory / "artifacts.tar", self.spec["artifacts"], self.spec["disk_mib"] * 1024**2)
+            if result["artifacts"]["missing"] and outcome == "passed":
+                result["outcome"] = "infrastructure-failed"
+                result["error"] = "required artifacts were not produced"
         cache = subprocess.run(["sccache", "--show-stats", "--stats-format", "json"],
                                capture_output=True, text=True, timeout=10)
         if cache.returncode == 0:
@@ -99,6 +110,7 @@ class Worker:
                 atomic_json(self.directory / "sccache.json", json.loads(cache.stdout))
             except ValueError:
                 (self.directory / "sccache.log").write_text(cache.stdout)
+        subprocess.run(["sccache", "--stop-server"], capture_output=True, timeout=10)
         atomic_json(self.directory / "result.json", result)
         return result
 
@@ -114,7 +126,7 @@ def main():
     except BaseException:
         outcome, error = "infrastructure-failed", traceback.format_exc()
     try:
-        worker.finish(outcome, error)
+        outcome = worker.finish(outcome, error)["outcome"]
     except BaseException:
         atomic_json(worker.directory / "result.json", {"run": worker.spec["id"],
                     "attempt": worker.attempt, "outcome": "infrastructure-failed",
