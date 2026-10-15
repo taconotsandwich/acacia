@@ -1,10 +1,46 @@
 using Acacia.Engine.Tweening;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 public sealed partial class TweenNativeTimelineTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DroppedMaterializedPrefixesReleaseFlattenedPlacementStorage(bool prepare)
+    {
+        WithWorld(() =>
+        {
+            var (clip, caches) = MaterializeGrowingPrefixes(prepare);
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            int retainedEntries = 0;
+            foreach (var cache in caches)
+                if (cache.TryGetTarget(out var entries)) retainedEntries += entries.Length;
+            Assert.Equal(4096, retainedEntries);
+            Assert.Equal(4096, clip.Children.Length);
+            GC.KeepAlive(clip);
+        });
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (TweenClip, List<WeakReference<TweenClip.Placement[]>>) MaterializeGrowingPrefixes(bool prepare)
+    {
+        var clip = TweenClip.Sequence();
+        var child = TweenClip.Delay(1);
+        var caches = new List<WeakReference<TweenClip.Placement[]>>();
+        for (int count = 1; count <= 4096; count++)
+        {
+            clip = clip.Append(child);
+            if (count % 32 != 0) continue;
+            if (prepare) _ = clip.Prepared;
+            else _ = clip.Serialize();
+            if (count > 32) caches.Add(new(clip.Children));
+        }
+        return (clip, caches);
+    }
+
     [Fact]
     public void CompositionPrefixesAndBuilderSnapshotsRemainImmutable()
     {
