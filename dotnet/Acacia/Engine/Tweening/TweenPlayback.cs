@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Tweening;
 
@@ -80,6 +82,17 @@ internal sealed class TweenLease : SafeHandle
         finally { if (retained) DangerousRelease(); }
     }
 
+    internal void ObserveRetirement(IntPtr callback, IntPtr context)
+    {
+        bool retained = false;
+        try
+        {
+            DangerousAddRef(ref retained);
+            Check(NativeMethods.acacia_tween_lease_wait(DangerousGetHandle(), callback, context));
+        }
+        finally { if (retained) DangerousRelease(); }
+    }
+
     internal static void Check(StatusCode status)
     {
         if (CaptureError(status) is { } error) throw error;
@@ -135,8 +148,14 @@ internal sealed class TweenPlayback
         lock (_gate)
         {
             if (Snapshot().Result is { } result) return ValueTask.FromResult(result);
-            _wait ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
-            if (token.CanBeCanceled)
+            if (_wait is null)
+            {
+                _wait = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                try { SubscribeRetirement(); }
+                catch { _wait = null; throw; }
+            }
+            // Registration can synchronously report a concurrent retirement.
+            if (!_wait.Task.IsCompleted && token.CanBeCanceled)
             {
                 var cancellations = _cancellations ??= [];
                 if (!cancellations.ContainsKey(token))
@@ -144,6 +163,44 @@ internal sealed class TweenPlayback
             }
             return new(_wait.Task);
         }
+    }
+
+    private unsafe void SubscribeRetirement()
+    {
+        var context = RuntimeGCHandle.Alloc(this);
+        delegate* unmanaged[Cdecl]<IntPtr, FfiTweenSnapshot*, void> callback = &Retired;
+        try { Lease.ObserveRetirement((IntPtr)callback, RuntimeGCHandle.ToIntPtr(context)); }
+        catch { context.Free(); throw; }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe void Retired(IntPtr context, FfiTweenSnapshot* snapshot)
+    {
+        // Native owns one notification and keeps this context alive until it.
+        // No registry lookup or world access is needed, including world teardown.
+        var owned = RuntimeGCHandle.FromIntPtr(context);
+        var playback = (TweenPlayback)owned.Target!;
+        try { playback.SettleWait(TweenSnapshot.FromNative(*snapshot).Result!.Value); }
+        catch (Exception error) { playback._wait!.TrySetException(error); }
+        finally { owned.Free(); }
+    }
+
+    private void SettleWait(TweenResult result)
+    {
+        Dictionary<CancellationToken, CancellationTokenRegistration>? cancellations;
+        lock (_gate)
+        {
+            cancellations = _cancellations;
+            _cancellations = null;
+        }
+        List<Exception>? failures = null;
+        if (cancellations is not null) foreach (var registration in cancellations.Values)
+        {
+            try { registration.Dispose(); }
+            catch (Exception error) { (failures ??= []).Add(error); }
+        }
+        if (failures is not null) _wait!.TrySetException(new AggregateException(failures));
+        else _wait!.TrySetResult(result);
     }
 
     internal void Abandon()
@@ -158,7 +215,6 @@ internal sealed class TweenPlayback
     {
         Action? complete;
         Action<TweenResult>? terminated;
-        Dictionary<CancellationToken, CancellationTokenRegistration>? cancellations;
         TweenResult result = Snapshot().Result ?? throw new InvalidOperationException("A terminal notification needs a result.");
         lock (_gate)
         {
@@ -168,16 +224,8 @@ internal sealed class TweenPlayback
             terminated = _terminated;
             _complete = null;
             _terminated = null;
-            _wait?.TrySetResult(result);
-            cancellations = _cancellations;
-            _cancellations = null;
         }
         dispatch.Released += (complete is null ? 0u : 1u) + (terminated is null ? 0u : 1u);
-        if (cancellations is not null) foreach (var registration in cancellations.Values)
-        {
-            try { registration.Dispose(); }
-            catch (Exception error) { dispatch.Failed(Id, error); }
-        }
         if (!suppressCompletion && result.Outcome == TweenOutcome.Completed && complete is not null)
             dispatch.Invoke(Id, complete);
         if (!suppressTermination && terminated is not null)

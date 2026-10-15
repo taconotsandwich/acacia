@@ -7,7 +7,7 @@ use std::{
 
 use acacia_ecs::world::World;
 
-use super::{PlaybackLease, TweenResult};
+use super::{PlaybackLease, TweenResult, TweenSnapshot};
 use crate::clip::NativeCallback;
 
 type TerminatedCallback = Arc<dyn Fn(&mut World, TweenResult) + Send + Sync>;
@@ -23,6 +23,7 @@ pub(crate) struct Observers {
     pub waiters: Vec<(u64, Waker)>,
     pub next_waiter: u64,
     pub(super) cancellations: hashbrown::HashMap<usize, super::cancellation::Subscription>,
+    pub(super) retirement: Option<Box<dyn FnOnce(TweenSnapshot) + Send>>,
     pub failures: Vec<Box<dyn core::any::Any + Send>>,
 }
 

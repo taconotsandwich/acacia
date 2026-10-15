@@ -4446,6 +4446,7 @@ acacia_status_code acacia_tween_reset_dispatch(acacia_tween_dispatch_report_ffi*
 acacia_status_code acacia_tween_init_capacity(const acacia_tween_capacity_ffi* capacity);
 acacia_status_code acacia_tween_get_statistics(acacia_tween_statistics_ffi* output);
 acacia_status_code acacia_tween_lease_observe(const uint8_t* lease, uint8_t kind, uint8_t* applied);
+acacia_status_code acacia_tween_lease_wait(const uint8_t* lease, const uint8_t* callback, uint8_t* context);
 uint8_t acacia_tween_last_error(void);
 acacia_status_code acacia_tween_definition_create(const uint8_t* bytes, uint32_t length, uint8_t** output);
 acacia_status_code acacia_tween_definition_play(const uint8_t* definition, const uint8_t* bytes, uint32_t length, uint64_t observer, uint8_t** output);

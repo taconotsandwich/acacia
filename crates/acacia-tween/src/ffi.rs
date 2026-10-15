@@ -42,6 +42,8 @@ mod playback;
 pub use output::{acacia_tween_output_create, acacia_tween_output_release};
 mod preview;
 mod session;
+mod wait;
+pub use wait::acacia_tween_lease_wait;
 #[cfg(feature = "test-support")]
 #[path = "../tests/support/audio_fixture.rs"]
 pub mod test_fixtures;
@@ -90,7 +92,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_clip_validate_definition, acacia_tween_copy_snapshots, acacia_tween_copy_scheduled_diagnostics,
         acacia_tween_preview_begin, acacia_tween_preview_seek, acacia_tween_preview_restore, acacia_tween_preview_release,
         acacia_tween_binding_register, acacia_tween_binding_resolve,
-        acacia_tween_clip_play, acacia_tween_lease_release, acacia_tween_lease_snapshot,
+        acacia_tween_clip_play, acacia_tween_lease_release, acacia_tween_lease_snapshot, acacia_tween_lease_wait,
         acacia_tween_lease_control, acacia_tween_advance_manual, acacia_tween_advance, acacia_tween_dispatch,
         acacia_tween_curve_create, acacia_tween_curve_release, acacia_tween_curve_evaluate,
         acacia_tween_ease_evaluate, acacia_tween_active_count, acacia_tween_kill_all_for_entity,

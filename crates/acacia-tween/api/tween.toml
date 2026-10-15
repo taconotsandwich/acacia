@@ -356,6 +356,15 @@ params = [
     { name = "applied", type = "*mut u8" },
 ]
 
+[[functions]]
+name = "acacia_tween_lease_wait"
+returns = "StatusCode"
+params = [
+    { name = "lease", type = "*const u8" },
+    { name = "callback", type = "*const u8" },
+    { name = "context", type = "*mut u8" },
+]
+
 [[types]]
 name = "TweenError"
 kind = "enum"

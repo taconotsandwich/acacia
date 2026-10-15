@@ -6,7 +6,7 @@ namespace Acacia.Engine.Tests;
 public sealed class TweenNotificationOrderTests
 {
     [Fact]
-    public void PendingManagedWaitSettlesAtDispatchButTerminalSnapshotIsImmediate()
+    public async Task PendingManagedWaitSettlesAtRetirementWhileUserCallbacksRemainDeferred()
     {
         if (!NativeFfiFixture.IsAvailable("tween wait timing", "acacia_tween_definition_play", "acacia_test_world_install")) return;
         TweenCallbackRegistry.Clear();
@@ -20,14 +20,15 @@ public sealed class TweenNotificationOrderTests
             var pending = handle.WaitAsync();
             TweenPlugin.AdvanceManual(1);
             Assert.Equal(TweenOutcome.Completed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
-            Assert.False(pending.IsCompleted);
+            Assert.True(pending.IsCompletedSuccessfully);
             Assert.Equal(0, called);
             var terminal = handle.WaitAsync();
             Assert.True(terminal.IsCompletedSuccessfully);
-            Assert.Equal(TweenOutcome.Completed, terminal.Result.Outcome);
+            var terminalResult = await terminal;
+            Assert.Equal(TweenOutcome.Completed, terminalResult.Outcome);
             Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
             Assert.True(pending.IsCompletedSuccessfully);
-            Assert.Equal(terminal.Result, pending.Result);
+            Assert.Equal(terminalResult, await pending);
             Assert.Equal(1, called);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         }

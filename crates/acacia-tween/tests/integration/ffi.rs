@@ -16,6 +16,7 @@ mod lifecycle;
 mod playback;
 mod session;
 mod validation;
+mod wait;
 
 struct WorldGuard;
 impl Drop for WorldGuard {

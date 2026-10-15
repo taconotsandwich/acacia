@@ -157,15 +157,28 @@ impl PlaybackLease {
         if outcome == TweenOutcome::Completed {
             snapshot.progress = 1.0;
         }
+        let retired = *snapshot;
         drop(snapshot);
-        let (waiters, cancellations) = {
+        let (waiters, cancellations, retirement) = {
             let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
             (
                 core::mem::take(&mut observers.waiters),
                 core::mem::take(&mut observers.cancellations),
+                observers.retirement.take(),
             )
         };
         drop(cancellations);
+        if let Some(notify) = retirement {
+            if let Err(error) =
+                std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| notify(retired)))
+            {
+                self.observers
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .failures
+                    .push(error);
+            }
+        }
         for (_, waiter) in waiters {
             if let Err(error) =
                 std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| waiter.wake()))
@@ -178,6 +191,22 @@ impl PlaybackLease {
             }
         }
         result
+    }
+
+    #[cfg(feature = "ffi")]
+    pub(crate) fn observe_retirement(&self, notify: Box<dyn FnOnce(TweenSnapshot) + Send>) -> bool {
+        let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
+        let snapshot = self.snapshot();
+        if snapshot.result.is_none() {
+            if observers.retirement.is_some() {
+                return false;
+            }
+            observers.retirement = Some(notify);
+        } else {
+            drop(observers);
+            notify(snapshot);
+        }
+        true
     }
 
     pub(crate) fn abandon_observers(&self) {

@@ -43,7 +43,6 @@ public sealed class TweenCancellationTests
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             Assert.True(tokenSource.IsAlive);
             handle.Kill();
-            TweenPlugin.DrainCallbacks();
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             Assert.False(tokenSource.IsAlive);
             Assert.Equal(TweenOutcome.Killed, handle.GetSnapshot()!.Value.Result!.Value.Outcome);
