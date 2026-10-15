@@ -63,6 +63,10 @@ fn traced(
     #[cfg(feature = "profiler")]
     let initial = super::active_count(world);
     let result = advance(world);
+    #[cfg(any(feature = "measurement", feature = "profiler"))]
+    if let Some(runtime) = world.get_resource::<TweenRuntime>() {
+        runtime.storage.report();
+    }
     #[cfg(feature = "profiler")]
     {
         let live = super::active_count(world);

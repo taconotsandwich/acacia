@@ -35,11 +35,14 @@ pub struct Metrics {
     pub maintenance_roots: u64,
     pub failure_checks: u64,
     pub ancestor_visits: u64,
+    pub retained_storage_bytes: u64,
+    pub retained_storage_limit_bytes: u64,
 }
 thread_local! { static METRICS: Cell<Metrics> = const { Cell::new(Metrics {
     stages: [StageMetrics { calls: 0, nanos: 0 }; 11], candidates: 0,
     overlap_checks: 0, conflicts: 0, boundaries: 0, writes: 0, visited_roots: 0,
     maintenance_roots: 0, failure_checks: 0, ancestor_visits: 0,
+    retained_storage_bytes: 0, retained_storage_limit_bytes: 0,
 }) }; }
 pub fn take() -> Metrics {
     METRICS.with(|value| value.replace(Metrics::default()))

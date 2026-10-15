@@ -37,6 +37,9 @@ pub(crate) fn begin_reset(world: &mut World) -> bool {
     super::preview::restore_all(world);
     crate::lifecycle::reset(world);
     super::retire_session(world);
+    if let Some(runtime) = world.get_resource_mut::<super::TweenRuntime>() {
+        runtime.storage.trim();
+    }
     true
 }
 

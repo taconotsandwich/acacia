@@ -18,13 +18,38 @@ pub(super) struct StoragePool {
     spare: Vec<Storage>,
     retained_nodes: usize,
     node_limit: usize,
+    retained_bytes: usize,
+    byte_limit: usize,
 }
+
+impl Storage {
+    fn retained_bytes(&self) -> usize {
+        self.nodes.capacity() * size_of::<Node>()
+            + self.completion_backup.capacity() * size_of::<(u64, f64, f64)>()
+            + self.activation_order.capacity() * size_of::<usize>()
+            + self.times.capacity() * size_of::<Option<NodeTime>>()
+            + self.capture_order.capacity() * size_of::<CaptureEvent>()
+            + self.ordered_writes.capacity() * size_of::<(usize, TweenValue, u32, usize)>()
+    }
+}
+
 impl StoragePool {
     pub fn new(roots: usize, nodes: usize) -> Self {
         Self {
             spare: Vec::with_capacity(roots),
             retained_nodes: 0,
             node_limit: nodes,
+            retained_bytes: 0,
+            // Normal provisioning per timeline node, allowing vector growth.
+            // Large capture/write histories must fit this byte budget too.
+            byte_limit: nodes.saturating_mul(
+                2 * (size_of::<Node>()
+                    + size_of::<(u64, f64, f64)>()
+                    + size_of::<usize>()
+                    + size_of::<Option<NodeTime>>()
+                    + 2 * size_of::<CaptureEvent>()
+                    + size_of::<(usize, TweenValue, u32, usize)>()),
+            ),
         }
     }
     pub fn take(&mut self, count: usize) -> Storage {
@@ -37,6 +62,8 @@ impl StoragePool {
         };
         let storage = self.spare.swap_remove(index);
         self.retained_nodes -= storage.nodes.capacity();
+        self.retained_bytes -= storage.retained_bytes();
+        self.report();
         storage
     }
     pub fn recycle(&mut self, playback: &mut Playback) {
@@ -51,8 +78,10 @@ impl StoragePool {
     }
     pub fn restore(&mut self, mut storage: Storage) {
         let nodes = storage.nodes.capacity();
+        let bytes = storage.retained_bytes();
         if self.spare.len() == self.spare.capacity()
             || nodes > self.node_limit - self.retained_nodes
+            || bytes > self.byte_limit - self.retained_bytes
         {
             return;
         }
@@ -65,12 +94,109 @@ impl StoragePool {
         storage.capture_order.clear();
         storage.ordered_writes.clear();
         self.retained_nodes += nodes;
+        self.retained_bytes += bytes;
         self.spare.push(storage);
+        self.report();
+    }
+    pub fn trim(&mut self) {
+        self.spare.clear();
+        self.retained_nodes = 0;
+        self.retained_bytes = 0;
+        self.report();
+    }
+    pub fn report(&self) {
+        #[cfg(feature = "measurement")]
+        crate::measurement::count(|metrics| {
+            metrics.retained_storage_bytes = self.retained_bytes as u64;
+            metrics.retained_storage_limit_bytes = self.byte_limit as u64;
+        });
+        #[cfg(feature = "profiler")]
+        {
+            acacia_profiler::scope::counter(
+                "tween_spare_storage_bytes",
+                self.retained_bytes as u64,
+            );
+            acacia_profiler::scope::counter(
+                "tween_spare_storage_limit_bytes",
+                self.byte_limit as u64,
+            );
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn byte_budget_counts_all_vectors_and_rejects_oversized_histories() {
+        let mut pool = StoragePool::new(4, 16);
+        let storage = Storage {
+            nodes: Vec::with_capacity(2),
+            completion_backup: Vec::with_capacity(4),
+            activation_order: Vec::with_capacity(4),
+            times: Vec::with_capacity(4),
+            capture_order: Vec::with_capacity(8),
+            ordered_writes: Vec::with_capacity(4),
+        };
+        let bytes = storage.retained_bytes();
+        assert!(bytes > storage.nodes.capacity() * size_of::<Node>());
+        pool.restore(storage);
+        assert_eq!(pool.retained_bytes, bytes);
+        let mut storage = pool.take(2);
+        assert_eq!(pool.retained_bytes, 0);
+        storage.ordered_writes.reserve(pool.byte_limit);
+        pool.restore(storage);
+        assert_eq!(pool.retained_bytes, 0);
+        assert!(pool.spare.is_empty());
+    }
+
+    #[test]
+    fn reset_trims_spare_storage_without_erasing_retained_results() {
+        use crate::{TweenClip, TweenOutcome, TweenPlugin, runtime::TweenRuntime};
+        let mut world = acacia_ecs::World::new();
+        let clip = TweenClip::delay(1.).unwrap();
+        let old = clip.play(&mut world).unwrap();
+        old.kill(&mut world).unwrap();
+        TweenPlugin::drain_callbacks(&mut world);
+        assert!(
+            world
+                .get_resource::<TweenRuntime>()
+                .unwrap()
+                .storage
+                .retained_bytes
+                > 0
+        );
+        let active = clip.play(&mut world).unwrap();
+        TweenPlugin::reset(&mut world);
+        assert_eq!(
+            world
+                .get_resource::<TweenRuntime>()
+                .unwrap()
+                .storage
+                .retained_bytes,
+            0
+        );
+        assert_eq!(
+            old.get_snapshot().unwrap().result.unwrap().outcome,
+            TweenOutcome::Killed
+        );
+        assert_eq!(
+            active.get_snapshot().unwrap().result.unwrap().outcome,
+            TweenOutcome::SessionReset
+        );
+        clip.play(&mut world).unwrap().complete(&mut world).unwrap();
+        TweenPlugin::drain_callbacks(&mut world);
+        assert!(
+            world
+                .get_resource::<TweenRuntime>()
+                .unwrap()
+                .storage
+                .retained_bytes
+                > 0
+        );
+    }
+
     #[test]
     fn recycled_storage_releases_captures_while_old_results_remain_retained() {
         use crate::{TweenClip, TweenOutcome, TweenPlugin};
