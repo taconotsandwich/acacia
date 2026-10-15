@@ -6,11 +6,11 @@
   </ui-template>
   <ui-template name="timeline-track">
     <div id="timeline-track-row" class="timeline-track-row" data-item-key="$key" data-bind-class="$item.class">
-      <button id="timeline-track" class="timeline-track-gutter" data-action="timeline-select-track">
-        <div class="timeline-track-labels"><label data-bind-text="$item.name"></label><label class="timeline-caption" data-bind-text="$item.type"></label><label class="timeline-caption" data-bind-text="$item.binding"></label></div>
-        <div class="timeline-badge"><img src="icons/speaker-x-mark.png" data-bind-visible="$item.muted"></div>
-        <div class="timeline-badge"><img src="icons/lock-closed.png" data-bind-visible="$item.locked"></div>
-      </button>
+      <div class="timeline-track-gutter">
+        <div class="timeline-track-labels"><label id="timeline-track-name" data-bind-text="$item.name"></label><label class="timeline-caption" data-bind-text="$item.type"></label><label class="timeline-caption" data-bind-text="$item.binding"></label></div>
+        <div class="timeline-badge"><img src="project://assets/ui/icons/speaker-x-mark.png" data-bind-visible="$item.muted"></div>
+        <div class="timeline-badge"><img src="project://assets/ui/icons/lock-closed.png" data-bind-visible="$item.locked"></div>
+      </div>
     </div>
   </ui-template>
   <ui-template name="timeline-tick">
@@ -18,9 +18,9 @@
   </ui-template>
   <ui-template name="timeline-clip">
     <div id="timeline-clip" class="timeline-clip" data-item-key="$key" data-bind-class="$item.class">
-      <button id="timeline-clip-body" class="timeline-clip-body" data-bind-text="$item.label" data-bind-enabled="$item.editable" title="Drag to move clip"></button>
-      <button id="timeline-clip-start" class="timeline-clip-grip start" data-bind-enabled="$item.editable" title="Trim clip start" accessibility-label="Trim clip start"></button>
-      <button id="timeline-clip-end" class="timeline-clip-grip end" data-bind-enabled="$item.editable" title="Trim clip end" accessibility-label="Trim clip end"></button>
+      <button id="timeline-clip-body" class="timeline-clip-body" data-bind-text="$item.label" focusable="false"></button>
+      <button id="timeline-clip-start" class="timeline-clip-grip start" focusable="false" accessibility-label="Trim clip start"></button>
+      <button id="timeline-clip-end" class="timeline-clip-grip end" focusable="false" accessibility-label="Trim clip end"></button>
     </div>
   </ui-template>
   <ui-template name="animation-lane">
@@ -319,15 +319,16 @@
       <ui-use component="debugger-panel"></ui-use>
       <ui-use component="profiler-panel"></ui-use>
       <div id="timeline-panel" class="panel">
-        <div class="panel-scope"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
+        <div class="panel-scope scope-header"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
         <div class="timeline-toolbar">
           <label data-bind-text="timeline-status"></label>
-          <button id="timeline-add-track" data-action="timeline-add-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" title="Append a new track"><img src="icons/plus.png"><label>Track</label></button>
-          <button id="timeline-add-clip" data-action="timeline-add-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-clip" title="Append a clip to the selected track"><img src="icons/plus.png"><label>Clip</label></button>
-          <button id="timeline-remove-clip" class="destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" title="Remove selected clip" accessibility-label="Remove selected clip"><img src="icons/trash.png"></button>
+          <button id="timeline-add-track" class="flat-button" data-action="timeline-add-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Track</label><ui-use component="tooltip" text="Append a new track"></ui-use></button>
+          <button id="timeline-add-clip" class="flat-button" data-action="timeline-add-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-clip" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><ui-use component="tooltip" text="Append a clip to the selected track"></ui-use></button>
+          <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" focusable="false" accessibility-label="Remove selected clip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove selected clip"></ui-use></button>
         </div>
         <label class="empty-state" data-bind-visible="timeline-empty">Select a Timeline asset or a node with a Timeline player.</label>
         <div id="timeline-ruler" data-bind-visible="timeline-selected">
+          <div class="timeline-ruler-border"></div>
           <label class="timeline-ruler-caption">Tracks</label>
           <div id="timeline-scrub" focusable="false" accessibility-label="Timeline playhead" data-bind-enabled="timeline-playback"></div>
           <div id="timeline-ticks" data-items="timeline-ticks" data-item-template="timeline-tick"></div>
@@ -339,10 +340,10 @@
           <div id="timeline-playhead-line" data-bind-visible="timeline-playback"></div>
           <label class="empty-state" data-bind-visible="timeline-no-tracks" data-bind-text="timeline-empty-tracks"></label>
         </div>
-        <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label data-bind-text="timeline-counts"></label></div>
+        <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label class="timeline-counts" data-bind-text="timeline-counts"></label></div>
       </div>
       <div id="animation-panel" class="panel">
-        <div class="panel-scope"><label data-bind-text="animation-title"></label><label data-bind-text="animation-context"></label></div>
+        <div class="panel-scope scope-header"><label data-bind-text="animation-title"></label><label data-bind-text="animation-context"></label></div>
         <div class="animation-toolbar">
           <label class="animation-status" data-bind-text="animation-status"></label>
           <label class="animation-key-count" data-bind-visible="animation-selected" data-bind-text="animation-key-count"></label>
@@ -352,7 +353,7 @@
         <label class="empty-state" data-bind-visible="animation-empty">Select an AnimationClip asset or a node with an Animator.</label>
         <div id="animation-ruler" data-bind-visible="animation-selected">
           <label class="animation-ruler-caption">Properties</label>
-          <div id="animation-scrub" tabindex="0" accessibility-label="Animation playhead"></div>
+          <div id="animation-scrub" focusable="false" accessibility-label="Animation playhead"></div>
           <div class="animation-tick start"><label>0s</label></div>
           <div id="animation-middle-tick" class="animation-tick"><label data-bind-text="animation-middle"></label></div>
           <div class="animation-tick end"><label data-bind-text="animation-duration"></label></div>
@@ -362,7 +363,7 @@
           <div id="animation-lanes" data-items="animation-lanes" data-item-template="animation-lane"></div>
           <div id="animation-middle-line" data-bind-visible="animation-has-lanes"></div>
           <div id="animation-playhead-line" data-bind-visible="animation-has-lanes"></div>
-          <div id="animation-lane-scrub" tabindex="0" data-bind-visible="animation-has-lanes" accessibility-label="Animation lane playhead"></div>
+          <div id="animation-lane-scrub" focusable="false" data-bind-visible="animation-has-lanes" accessibility-label="Animation lane playhead"></div>
           <div id="animation-keys" data-items="animation-keys" data-item-template="animation-key"></div>
           <label class="empty-state" data-bind-visible="animation-no-lanes" data-bind-text="animation-status"></label>
         </div>

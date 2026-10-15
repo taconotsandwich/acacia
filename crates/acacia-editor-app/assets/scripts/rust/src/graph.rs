@@ -38,26 +38,7 @@ impl Graph {
         if self.menus.current != Some(popup) {
             return None;
         }
-        match popup {
-            "graph-context" => Some(self.menus.context_menu(self.clipboard)),
-            "graph-enum-popup" => Some(acacia_window::WindowMenu::new(
-                popup,
-                "Value",
-                self.menus
-                    .view
-                    .enum_options
-                    .iter()
-                    .enumerate()
-                    .map(|(index, option)| {
-                        let mut item =
-                            acacia_window::WindowMenuItem::new(&option.value, &option.label, true);
-                        item.checked = Some(index == self.menus.view.enum_highlight);
-                        acacia_window::WindowMenuEntry::Item(item)
-                    })
-                    .collect(),
-            )),
-            _ => None,
-        }
+        (popup == "graph-context").then(|| self.menus.context_menu(self.clipboard))
     }
 
     pub(crate) fn native_menu_position(&self) -> [f64; 2] {
@@ -76,13 +57,9 @@ impl Graph {
         if self.menus.current != Some(popup) {
             return Err("The graph menu changed; the action was discarded.".into());
         }
-        if popup == "graph-enum-popup" {
-            self.menus.choose(session, Some(command.into()))
-        } else {
-            self.menus
-                .choose_context(command, session, self.bounds)
-                .unwrap_or_else(|| Err("Unknown graph menu command.".into()))
-        }
+        self.menus
+            .choose_context(command, session, self.bounds)
+            .unwrap_or_else(|| Err("Unknown graph menu command.".into()))
     }
 
     pub(crate) fn cancel_native_menu(&mut self, session: &SessionHandle) {

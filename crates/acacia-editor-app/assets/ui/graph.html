@@ -1,68 +1,92 @@
-<html><head><link rel="ui-component" href="slider.html"><style>
-.graph-toolbar { display: flex; align-items: center; flex-shrink: 0; height: 30px; padding: 0 8px; gap: 4px; background-color: #111111; border-bottom-width: 1px; border-color: #343434; }
-.graph-toolbar button, .graph-toolbar toggle { display: flex; align-items: center; justify-content: center; gap: 4px; height: 22px; padding: 0 8px; flex-shrink: 0; }
-.graph-toolbar img { width: 14px; height: 14px; pointer-events: none; }
-.graph-toolbar .graph-icon { width: 26px; padding: 0; }
-.graph-toolbar toggle { appearance: none; background-color: transparent; border-width: 1px; border-color: transparent; border-radius: 2px; }
-.graph-toolbar toggle::before, .graph-toolbar toggle::after { display: none; }
-.graph-toolbar toggle:checked { background-color: #2b2b2b; border-color: #505050; }
-.graph-toolbar toggle:hover { background-color: #222222; }
-.graph-toolbar .graph-add { background-color: #282828; border-color: #505050; }
-.graph-toolbar .graph-zoom-label { width: 48px; padding: 0; background-color: transparent; border-color: transparent; color: #9a9a9a; font-size: 11px; }
+<html><head><link rel="ui-component" href="slider.html"><link rel="ui-component" href="tooltip.html"><style>
+.graph-toolbar { position: relative; display: flex; align-items: center; flex-shrink: 0; height: 26px; padding: 2px 8px; gap: 4px; background-color: #111111; }
+.graph-toolbar .flat-button { height: 24px; flex-shrink: 0; align-self: flex-start; }
+.graph-toolbar .flat-button.graph-icon { padding: 0 6px; }
+.graph-toolbar .flat-button.prominent { padding: 0 7px; }
+.graph-toolbar .flat-button:active { background-color: #2b2b2b; }
+.graph-toolbar .flat-button:disabled { color: #868686; }
+.graph-toolbar .flat-button img.graph-nudge { position: relative; top: -1px; }
+.graph-toolbar .flat-toggle { height: 24px; padding: 4px 6px; align-self: flex-start; }
+.graph-toolbar .flat-toggle:disabled { background-color: transparent; }
+#graph-toolbar-rule { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background-color: #343434; }
+.graph-toolbar .graph-zoom-label { width: 48px; flex-shrink: 0; text-align: center; color: #9a9a9a; font-size: 11px; }
 .graph-toolbar .graph-separator { width: 1px; height: 22px; background-color: #343434; flex-shrink: 0; }
-.graph-toolbar > label { flex-grow: 1; min-width: 0; text-align: right; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; }
-.graph-item.dim { opacity: 0.4; }
+.graph-toolbar .graph-stretch { flex-grow: 1; }
+.graph-toolbar .graph-domain { min-width: 0; max-width: 260px; text-align: right; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-item.dim .graph-port-dot, .graph-item.dim .graph-port-label { opacity: 0.4; }
 #graph-canvas { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #050505; }
+#graph-canvas > .empty-state { position: absolute; left: 8px; right: 8px; top: 0; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
 #graph-surface { transform-origin: 0 0; }
 #graph-grid, #graph-wires, #graph-backdrops, .graph-wire { pointer-events: none; }
 .graph-wire { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .graph-item, .graph-backdrop, .graph-minimap-node { position: absolute; }
 .graph-item { pointer-events: box-none; }
-.graph-node { position: absolute; width: 100%; height: 100%; padding: 0; background-color: #0a0a0a; border-width: 1px; border-color: #343434; border-radius: 4px; pointer-events: box-only; }
+.graph-node { position: absolute; width: 100%; height: 100%; padding: 0; background-color: #0a0a0a; border-width: 1px; border-color: #343434; border-radius: 2px; pointer-events: box-only; }
 .graph-node:hover { background-color: #0a0a0a; }
-.graph-item.selected .graph-node { border-width: 2px; border-color: #eeeeee; box-shadow: 0 0 10px #ffffff55; }
-.graph-node-header { position: absolute; display: flex; align-items: center; left: 1px; right: 1px; top: 1px; height: 28px; padding: 0 10px; background-color: #111111; border-bottom-width: 1px; border-color: #202020; border-radius: 3px 3px 0 0; }
-.graph-node-title { width: 62%; font-weight: 700; overflow: hidden; white-space: nowrap; font-size: 11px; }
-.graph-node-kind { width: 38%; font-size: 10px; color: #9a9a9a; text-align: right; overflow: hidden; white-space: nowrap; }
-.graph-port { position: absolute; display: flex; align-items: center; width: 100%; height: 100%; padding: 0 0 0 20px; background-color: transparent; pointer-events: box-only; }
+.graph-item.selected .graph-node { border-width: 2px; border-color: #ffffff; box-shadow: 0 0 10px #ffffff55; }
+.graph-node-header { position: absolute; display: flex; align-items: center; left: -1px; right: -1px; top: -1px; height: 28px; padding: 1px 8px 0 8px; background-color: #111111; border-bottom-width: 1px; border-color: #343434; }
+.graph-node-title { width: 62%; flex-shrink: 0; font-weight: 700; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-node-kind { min-width: 0; max-width: 38%; margin-left: auto; font-size: 10px; color: #9a9a9a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-port { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: transparent; border-radius: 50%; pointer-events: box-only; }
 .graph-port:hover { background-color: transparent; }
-.graph-port label { width: 100%; color: #9a9a9a; overflow: hidden; white-space: nowrap; font-size: 10px; }
-.graph-item.output .graph-port { padding: 0 20px 0 0; text-align: right; }
-.graph-port-dot { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-width: 1.5px; border-radius: 50%; }
-.graph-item.output .graph-port-dot { left: auto; right: 0; }
-.graph-item.selected .graph-port-dot { border-color: #eeeeee; }
-.graph-property { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; }
-.graph-property-name { width: 72px; flex-shrink: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; font-size: 10px; }
-.graph-property-controls { position: relative; display: flex; align-items: center; gap: 2px; flex-grow: 1; min-width: 0; height: 22px; }
-.graph-property-controls > input, .graph-property-controls > button { flex-grow: 1; width: 0; min-width: 0; height: 22px; padding: 2px 4px; background-color: #0c0c0c; border-width: 1px; border-color: #202020; border-radius: 2px; font-size: 10px; }
+.graph-port-dot { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; pointer-events: none; }
+.graph-port-label { position: absolute; left: 14px; top: -4px; width: 98px; height: 18px; line-height: 18px; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.graph-item.output .graph-port-label { left: -102px; text-align: right; }
+.graph-property { position: relative; display: flex; align-items: center; width: 100%; height: 30px; border-bottom-width: 1px; border-color: #202020; }
+.graph-property-name { width: 82px; flex-shrink: 0; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-property-controls { position: absolute; display: flex; align-items: center; gap: 2px; left: 86px; right: 0; top: 4px; height: 22px; }
+.graph-property-controls > input, .graph-property-controls > button { flex-grow: 1; width: 0; min-width: 0; height: 22px; padding: 0 2px; background-color: #0c0c0c; border-width: 1px; border-color: #202020; border-radius: 2px; color: #eeeeee; font-size: 10px; }
+.graph-property-controls > input { padding: 3px 2px 0 2px; overflow: hidden; }
 .graph-property-controls > input:focus { border-color: #ffffff; }
+.graph-property-controls > input.graph-channel { text-align: center; }
 .graph-property-controls > .graph-slider { flex-grow: 1; min-width: 0; height: 22px; }
-.graph-slider .slider-host { width: 100%; }
-.graph-property-controls > .graph-swatch { width: 14px; height: 18px; flex-shrink: 0; border-width: 1px; border-color: #343434; border-radius: 2px; }
-.graph-backdrop { background-color: #080808; border-width: 1px; border-color: #343434; border-radius: 4px; }
-.graph-backdrop.selected { border-color: #eeeeee; }
-.graph-backdrop.note { background-color: #111111; }
-.graph-backdrop-title { height: 26px; padding: 5px 8px; font-weight: 700; font-size: 10px; }
-.graph-backdrop.note .graph-backdrop-title { font-size: 11px; }
-.graph-backdrop-text { padding: 0 8px; white-space: pre-wrap; font-size: 10px; }
-#graph-minimap { position: absolute; right: 12px; bottom: 12px; width: 160px; height: 108px; padding: 0; background-color: #080808dd; border-width: 1px; border-color: #343434; border-radius: 3px; overflow: hidden; pointer-events: box-only; }
-.graph-minimap-node { background-color: #343434; border-width: 1px; border-color: #505050; }
-.graph-minimap-node.selected { background-color: #707070; border-color: #eeeeee; }
-#graph-minimap-viewport { position: absolute; background-color: #ffffff08; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
-#graph-marquee { position: absolute; background-color: #ffffff18; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
+.graph-slider .slider-host { width: 100%; transform-origin: 0 0; }
+.graph-property-controls > .graph-swatch { width: 14px; height: 18px; flex-shrink: 0; margin-right: 2px; border-width: 1px; border-color: #505050; border-radius: 2px; }
+.graph-property-controls > .graph-enum { display: flex; align-items: center; gap: 6px; padding: 0 5px 0 7px; border-color: #343434; pointer-events: box-only; }
+.graph-property-controls > .graph-enum:hover { background-color: #0c0c0c; }
+.graph-enum label { flex-grow: 1; min-width: 0; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-enum img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
+.graph-backdrop { background-color: #080808; border-width: 1px; border-color: #343434; border-radius: 2px; }
+.graph-backdrop.selected { border-width: 2px; border-color: #ffffff; }
+.graph-backdrop.note { background-color: #111111; border-color: #505050; }
+.graph-backdrop.note.selected { border-color: #ffffff; }
+.graph-backdrop-title { position: absolute; left: 7px; right: 7px; top: 3px; color: #9a9a9a; font-size: 10px; font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-backdrop.selected .graph-backdrop-title { left: 6px; right: 6px; top: 2px; }
+.graph-backdrop.note .graph-backdrop-title { top: 5px; color: #eeeeee; font-size: 11px; font-weight: 700; }
+.graph-backdrop.note.selected .graph-backdrop-title { top: 4px; }
+.graph-backdrop-text { position: absolute; left: 7px; right: 7px; top: 24px; bottom: 5px; color: #9a9a9a; font-size: 10px; white-space: pre-wrap; overflow: hidden; }
+.graph-backdrop.selected .graph-backdrop-text { left: 6px; right: 6px; top: 23px; bottom: 4px; }
+#graph-minimap { position: absolute; right: 12px; bottom: 12px; width: 160px; height: 108px; padding: 0; background-color: #0a0a0a; border-width: 1px; border-color: #343434; border-radius: 2px; overflow: hidden; pointer-events: box-only; }
+#graph-minimap:hover { background-color: #0a0a0a; }
+.graph-minimap-node { background-color: #202020; border-width: 1px; border-color: #505050; }
+.graph-minimap-node.selected { background-color: #ffffff; border-width: 0; }
+#graph-minimap-viewport { position: absolute; background-color: transparent; border-width: 1px; border-color: #505050; pointer-events: none; }
+#graph-marquee { position: absolute; background-color: #ffffff14; border-width: 1px; border-color: #505050; pointer-events: none; }
 #graph-guides { pointer-events: none; }
 #graph-menu-anchor { position: absolute; width: 1px; height: 0; pointer-events: none; }
-.graph-popover { min-width: 230px; max-width: 480px; padding: 4px 0; background-color: #111111; border-width: 1px; border-color: #343434; }
-#graph-create-popup { width: 320px; padding: 8px; gap: 6px; }
-#graph-create-filter { height: 26px; }
-#graph-create-options { max-height: 300px; overflow-y: auto; }
-.graph-option { display: flex; width: 100%; height: 28px; align-items: center; padding: 0 8px; gap: 8px; text-align: left; background-color: transparent; font-size: 11px; }
-.graph-option.highlighted { background-color: #282828; }
-.graph-option-category { flex-grow: 1; text-align: right; color: #9a9a9a; font-size: 10px; }
-.graph-footer { display: flex; gap: 8px; height: 20px; flex-shrink: 0; padding: 0 8px; background-color: #080808; border-top-width: 1px; border-color: #343434; color: #9a9a9a; font-size: 11px; }
-.graph-footer label { overflow: hidden; white-space: nowrap; }
-.graph-footer .graph-status { flex-grow: 1; text-align: right; font-size: 10px; }
+.graph-popover { background-color: #070707; border-width: 1px; border-color: #505050; border-radius: 2px; overflow: hidden; }
+.graph-popover > * { flex-shrink: 0; }
+#graph-create-popup { display: flex; flex-direction: column; width: 300px; max-height: 360px; padding: 7px 7px 31px 7px; }
+.graph-create-head { display: flex; align-items: flex-start; height: 24px; gap: 6px; }
+#graph-create-filter { width: 248px; height: 22px; padding: 2px 2px 0 2px; background-color: #0c0c0c; border-width: 1px; border-color: #202020; border-radius: 2px; font-size: 12px; }
+#graph-create-filter:focus { border-color: #ffffff; }
+#graph-create-exact { width: 30px; padding: 0; flex-shrink: 0; }
+.graph-create-separator { height: 1px; margin: 10px 0 1px 0; background-color: #343434; }
+.graph-option { position: relative; width: 100%; height: 20px; padding: 0; background-color: transparent; pointer-events: box-only; }
+.graph-option:hover { background-color: transparent; }
+.graph-option.highlighted { background-color: #181818; }
+.graph-option:active { background-color: #2b2b2b; }
+.graph-option-label { position: absolute; left: 4px; top: 0; width: 62%; line-height: 20px; color: #eeeeee; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-option-category { position: absolute; left: 62%; right: 4px; top: 0; line-height: 20px; text-align: right; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#graph-enum-popup { display: flex; flex-direction: column; width: 200px; max-height: 320px; padding: 3px; }
+#graph-enum-popup .graph-option-label { left: 6px; right: 6px; width: auto; }
+#graph-enum-popup .graph-option-label.current { color: #ffffff; }
+.graph-footer { display: flex; align-items: center; gap: 6px; height: 20px; flex-shrink: 0; padding: 0 8px 1px 8px; background-color: #080808; border-top-width: 1px; border-color: #343434; }
+.graph-footer .graph-name { min-width: 0; color: #eeeeee; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-footer .graph-stretch { flex-grow: 1; }
+.graph-footer .graph-status { min-width: 0; max-width: 420px; text-align: right; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-footer .graph-status.warn { color: #e8b339; }
 </style></head><body>
 <ui-template name="graph-wire-row">
   <vector-path id="graph-wire" class="graph-wire" data-item-key="$key" data-bind-path="$item.path" data-bind-stroke-width="$item.stroke"></vector-path>
@@ -76,23 +100,24 @@
 <ui-template name="graph-item-row">
   <div id="graph-item" class="graph-item" data-item-key="$key">
     <button id="graph-node" class="graph-node" data-bind-visible="$item.graph-node">
-      <div class="graph-node-header"><label class="graph-node-title" data-bind-text="$item.title"></label><label class="graph-node-kind" data-bind-text="$item.kind"></label></div>
+      <div id="graph-node-header" class="graph-node-header"><label id="graph-node-title" class="graph-node-title" data-bind-text="$item.title"></label><label id="graph-node-kind" class="graph-node-kind" data-bind-text="$item.kind"></label></div>
     </button>
     <button id="graph-port" class="graph-port" data-bind-visible="$item.graph-port">
-      <div id="graph-port-dot" class="graph-port-dot"></div><label data-bind-text="$item.title"></label>
+      <div id="graph-port-dot" class="graph-port-dot"></div><ui-use component="bound-tooltip" text="$item.tooltip" side="top" offset="6" variant="above" delay="450"></ui-use>
     </button>
-    <div class="graph-property" data-bind-visible="$item.graph-property">
+    <label id="graph-port-label" class="graph-port-label" data-bind-visible="$item.graph-port" data-bind-text="$item.title"></label>
+    <div id="graph-property" class="graph-property" data-bind-visible="$item.graph-property">
       <label class="graph-property-name" data-bind-text="$item.title"></label>
       <div class="graph-property-controls">
         <div id="graph-property-swatch" class="graph-swatch" data-bind-visible="$item.color"></div>
         <input id="graph-property-value" data-bind-visible="$item.scalar" data-bind-value="$item.value">
         <div class="graph-slider" data-bind-visible="$item.slider"><ui-use component="flat-slider" id="graph-property-slider" binding="$item.slider-value" sliding="$item.slider-sliding" editing="$item.slider-editing" draft="$item.slider-draft" label="Graph property value"></ui-use></div>
         <toggle id="graph-property-toggle" data-bind-visible="$item.toggle" data-bind-checked="$item.checked"></toggle>
-        <button id="graph-property-enum" data-action="graph-property-enum" data-bind-visible="$item.enum" data-bind-text="$item.value"></button>
-        <input id="graph-property-0" data-bind-visible="$item.vector" data-bind-value="$item.x">
-        <input id="graph-property-1" data-bind-visible="$item.vector" data-bind-value="$item.y">
-        <input id="graph-property-2" data-bind-visible="$item.z-visible" data-bind-value="$item.z">
-        <input id="graph-property-3" data-bind-visible="$item.w-visible" data-bind-value="$item.w">
+        <button id="graph-property-enum" class="graph-enum" data-action="graph-property-enum" data-bind-visible="$item.enum"><label data-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
+        <input id="graph-property-0" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.x">
+        <input id="graph-property-1" class="graph-channel" data-bind-visible="$item.vector" data-bind-value="$item.y">
+        <input id="graph-property-2" class="graph-channel" data-bind-visible="$item.z-visible" data-bind-value="$item.z">
+        <input id="graph-property-3" class="graph-channel" data-bind-visible="$item.w-visible" data-bind-value="$item.w">
       </div>
     </div>
   </div>
@@ -101,15 +126,15 @@
   <div id="graph-minimap-node" class="graph-minimap-node" data-item-key="$key" data-bind-class="$item.class"></div>
 </ui-template>
 <ui-template name="graph-create-option-row">
-  <button id="graph-create-option" class="graph-option" data-action="graph-create-option" data-item-key="$key" data-bind-class="$item.class"><label data-bind-text="$item.label"></label><label class="graph-option-category" data-bind-text="$item.category"></label></button>
+  <button id="graph-create-option" class="graph-option" data-action="graph-create-option" data-item-key="$key" data-bind-class="$item.class" focusable="false"><label class="graph-option-label" data-bind-text="$item.label"></label><label class="graph-option-category" data-bind-text="$item.category"></label></button>
 </ui-template>
 <ui-template name="graph-enum-option-row">
-  <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" data-item-key="$key" data-bind-class="$item.class" data-bind-text="$item.label" default-focus="true"></button>
+  <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" data-item-key="$key" data-bind-class="$item.class" default-focus="true"><label class="graph-option-label" data-bind-class="$item.tone" data-bind-text="$item.label"></label></button>
 </ui-template>
 <ui-template name="graph-context-row">
   <div id="menu-row" class="menu-row" data-item-key="$key">
     <div class="menu-separator" data-bind-visible="$item.separator"></div>
-    <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" pointer-events="box-only" focusable="false">
+    <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
       <div class="menu-check"><img class="menu-check-mark" src="project://assets/ui/icons/menu-check.png" data-bind-visible="$item.checked"></div>
       <label class="menu-label" data-bind-text="$item.label"></label>
       <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
@@ -119,17 +144,19 @@
 <ui-component name="graph-panel">
   <div id="graph-panel" class="panel">
     <div class="graph-toolbar">
-      <button id="graph-create" class="graph-add" data-action="graph-create" data-bind-enabled="graph-selected" title="Create a node at the view centre (Space)"><img src="project://assets/ui/icons/plus.png">Node</button>
-      <button id="graph-delete" class="graph-icon destructive" data-action="graph-delete" data-bind-enabled="graph-selected" title="Delete selected graph elements"><img src="project://assets/ui/icons/trash.png"></button>
+      <button id="graph-create" class="flat-button prominent" data-action="graph-create" data-bind-enabled="graph-selected" focusable="false"><img class="graph-nudge" src="project://assets/ui/icons/plus.png"><label>Node</label><ui-use component="tooltip" text="Create a node at the view centre (Space)"></ui-use></button>
+      <button id="graph-delete" class="flat-button graph-icon destructive" data-action="graph-delete" data-bind-enabled="graph-selected" focusable="false"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Delete selected graph elements"></ui-use></button>
       <div class="graph-separator"></div>
-      <button id="graph-zoom-out" class="graph-icon" data-action="graph-zoom-out" data-bind-enabled="graph-selected" title="Zoom out"><img src="project://assets/ui/icons/minus.png"></button>
-      <button id="graph-zoom-reset" class="graph-zoom-label" data-action="graph-zoom-reset" data-bind-enabled="graph-selected" data-bind-text="graph-zoom" title="Reset zoom"></button>
-      <button id="graph-zoom-in" class="graph-icon" data-action="graph-zoom-in" data-bind-enabled="graph-selected" title="Zoom in"><img src="project://assets/ui/icons/plus.png"></button>
-      <button id="graph-frame" data-action="graph-frame" data-bind-enabled="graph-selected" title="Frame selection (F)"><img src="project://assets/ui/icons/arrows-pointing-out.png">Frame</button>
+      <button id="graph-zoom-out" class="flat-button graph-icon" data-action="graph-zoom-out" data-bind-enabled="graph-selected" focusable="false"><img src="project://assets/ui/icons/minus.png"><ui-use component="tooltip" text="Zoom out"></ui-use></button>
+      <label id="graph-zoom-label" class="graph-zoom-label" data-bind-text="graph-zoom"></label>
+      <button id="graph-zoom-in" class="flat-button graph-icon" data-action="graph-zoom-in" data-bind-enabled="graph-selected" focusable="false"><img src="project://assets/ui/icons/plus.png"><ui-use component="tooltip" text="Zoom in"></ui-use></button>
+      <button id="graph-frame" class="flat-button" data-action="graph-frame" data-bind-enabled="graph-selected" focusable="false"><img class="graph-nudge" src="project://assets/ui/icons/arrows-pointing-in.png"><label>Frame</label><ui-use component="tooltip" text="Frame selection (F)"></ui-use></button>
       <div class="graph-separator"></div>
-      <toggle id="graph-snap" class="graph-icon" data-bind-checked="graph-snap" data-bind-enabled="graph-selected" title="Snap to grid" accessibility-label="Snap to grid"><img src="project://assets/ui/icons/squares-2x2.png"></toggle>
-      <toggle id="graph-map" class="graph-icon" data-bind-checked="graph-map" data-bind-enabled="graph-selected" title="Minimap" accessibility-label="Minimap"><img src="project://assets/ui/icons/map.png"></toggle>
-      <label data-bind-text="graph-domain"></label>
+      <toggle id="graph-snap" class="flat-toggle" data-bind-checked="graph-snap" data-bind-enabled="graph-selected" focusable="false" accessibility-label="Snap to grid"><img src="project://assets/ui/icons/squares-2x2.png"><ui-use component="tooltip" text="Snap to grid"></ui-use></toggle>
+      <toggle id="graph-map" class="flat-toggle" data-bind-checked="graph-map" data-bind-enabled="graph-selected" focusable="false" accessibility-label="Minimap"><img src="project://assets/ui/icons/map.png"><ui-use component="tooltip" text="Minimap"></ui-use></toggle>
+      <div class="graph-stretch"></div>
+      <label class="graph-domain" data-bind-text="graph-domain"></label>
+      <div id="graph-toolbar-rule"></div>
     </div>
     <div id="graph-canvas" tab-index="0" accessibility-label="Graph canvas">
       <label class="empty-state" data-bind-visible="graph-empty">Select a type = "Graph" .acaciadata asset to begin authoring.</label>
@@ -140,21 +167,24 @@
         <div id="graph-items" class="graph-layer" data-items="graph-items" data-item-template="graph-item-row"></div>
         <div id="graph-guides" class="graph-layer" data-items="graph-guides" data-item-template="graph-wire-row"></div>
       </div>
+      <div id="graph-marquee" data-bind-visible="graph-marquee"></div>
       <button id="graph-minimap" data-bind-visible="graph-map-visible" accessibility-label="Graph minimap">
         <div id="graph-minimap-nodes" class="graph-layer" data-items="graph-minimap-nodes" data-item-template="graph-minimap-row"></div>
         <div id="graph-minimap-viewport"></div>
       </button>
-      <div id="graph-marquee" data-bind-visible="graph-marquee"></div>
       <div id="graph-menu-anchor"></div>
       <context-menu id="graph-create-popup" class="graph-popover" popup-placement="bottom" modal="true">
-        <input id="graph-create-filter" placeholder="Search nodes…" data-bind-value="graph-create-filter" default-focus="true">
+        <div class="graph-create-head">
+          <input id="graph-create-filter" placeholder="Search or type a node kind" data-bind-value="graph-create-filter" default-focus="true">
+          <button id="graph-create-exact" class="flat-button prominent" data-action="graph-create-exact" data-bind-enabled="graph-create-has-filter" focusable="false"><img src="project://assets/ui/icons/plus.png"><ui-use component="tooltip" text="Create exact descriptor kind"></ui-use></button>
+        </div>
+        <div class="graph-create-separator"></div>
         <div id="graph-create-options" data-items="graph-create-options" data-item-template="graph-create-option-row"></div>
-        <label data-bind-visible="graph-create-empty">Enter a node kind and press Enter.</label>
       </context-menu>
       <context-menu id="graph-enum-popup" class="graph-popover" popup-placement="bottom" modal="true" data-items="graph-enum-options" data-item-template="graph-enum-option-row"></context-menu>
       <context-menu id="graph-context" class="editor-menu" popup-placement="bottom" modal="true" data-items="graph-context" data-item-template="graph-context-row"></context-menu>
     </div>
-    <div class="graph-footer"><label data-bind-text="graph-name"></label><label class="graph-status" data-bind-text="graph-status"></label></div>
+    <div class="graph-footer"><label class="graph-name" data-bind-text="graph-name"></label><div class="graph-stretch"></div><label class="graph-status" data-bind-class="graph-status-class" data-bind-text="graph-status"></label></div>
   </div>
 </ui-component>
 </body></html>

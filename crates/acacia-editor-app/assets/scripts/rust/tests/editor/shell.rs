@@ -178,7 +178,7 @@ fn panel_text_follows_the_editor_type_scale() {
             ("#asset-filter", 12.0),
             ("#structure-filter", 12.0),
             ("#preview-source", 11.0),
-            ("#graph-zoom-reset", 11.0),
+            ("#graph-zoom-label", 11.0),
             ("#build-panel .build-label", 12.0),
             ("#inspector-name", 11.0),
             ("#picker-filter", 11.0),

@@ -14,6 +14,10 @@ mod controls;
 mod editing;
 #[path = "graph/navigation.rs"]
 mod navigation;
+#[path = "graph/parity.rs"]
+mod parity;
+#[path = "graph/zoom.rs"]
+mod zoom;
 
 fn project_fixture() -> (
     tempfile::TempDir,
@@ -86,6 +90,14 @@ fn item(
             local,
         )
         .unwrap()
+}
+
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
+    let store = app.world.resource::<UiDocumentStore>();
+    let rect =
+        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+            .unwrap();
+    [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
 /// Presses an empty spot of the canvas, which takes focus as Slint's canvas

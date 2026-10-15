@@ -113,12 +113,6 @@ impl Timeline {
                 "timeline-remove-clip" => {
                     session.command(|session| session.timeline_remove_selected_clip())
                 }
-                "timeline-track" => {
-                    let track = event.item_text_key()?.to_owned();
-                    session
-                        .with_session(move |session| session.select_timeline_clip(&track, ""))?;
-                    return Some(Ok(()));
-                }
                 _ => return None,
             }?;
             return Some(crate::actions::result(result));
@@ -147,11 +141,10 @@ impl Timeline {
                     .clips
                     .iter()
                     .find(|clip| clip_key(&clip.track_id, &clip.id) == key)?;
+                // As Slint's clip TouchArea does, a press on a clip that cannot
+                // move still selects it; the session starts no drag for it.
                 let track = clip.track_id.clone();
                 let clip = clip.id.clone();
-                if !view.editable || !view.tracks.iter().any(|row| row.id == track && !row.locked) {
-                    return Some(Ok(()));
-                }
                 let anchor = pointer.window_x;
                 let scale = self.scale(&snapshot);
                 session.with_session(move |session| {

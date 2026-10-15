@@ -28,15 +28,18 @@ pub(super) struct Menus {
 
 impl Menus {
     pub(super) fn context_menu(&self, clipboard: bool) -> acacia_window::WindowMenu {
+        // An empty key is Slint's separator line between the node's copy
+        // and its destructive commands.
         let context = match self.kind.as_str() {
             "node" => vec![
                 ("copy", "Copy"),
                 ("duplicate", "Duplicate"),
+                ("", ""),
                 ("delete", "Delete"),
                 ("disconnect", "Disconnect All"),
             ],
             "edge" => vec![("delete", "Delete Wire")],
-            "port" => vec![("disconnect", "Disconnect All")],
+            "port" => vec![("disconnect", "Disconnect")],
             _ => vec![
                 ("create", "Create Node"),
                 ("frame", "Frame Selection"),
@@ -49,12 +52,13 @@ impl Menus {
             "Graph",
             context
                 .into_iter()
-                .map(|(key, label)| {
-                    acacia_window::WindowMenuEntry::Item(acacia_window::WindowMenuItem::new(
+                .map(|(key, label)| match key {
+                    "" => acacia_window::WindowMenuEntry::Separator,
+                    _ => acacia_window::WindowMenuEntry::Item(acacia_window::WindowMenuItem::new(
                         key,
                         label,
                         key != "paste" || clipboard,
-                    ))
+                    )),
                 })
                 .collect(),
         )
@@ -136,15 +140,42 @@ impl Menus {
                 .map(|option| option.value.clone());
             return Some(Ok(()));
         }
-        if event.authored_id() == "graph-enum-option" && event.kind() == UiActionKind::Focus {
+        // Hover writes the shared highlight, as Slint's rows do, so the
+        // pointer and the arrow keys move one cursor. An enum row also takes
+        // focus under the pointer, because Return chooses the focused row.
+        if matches!(
+            event.kind(),
+            UiActionKind::Focus | UiActionKind::PointerEnter
+        ) && event.authored_id() == "graph-enum-option"
+        {
+            let key = event.item_text_key()?;
             let index = self
                 .view
                 .enum_options
                 .iter()
-                .position(|option| Some(option.value.as_str()) == event.item_text_key())?
-                as i32;
+                .position(|option| option.value == key)?;
+            if event.kind() == UiActionKind::PointerEnter {
+                self.enum_focus = Some(key.to_owned());
+            }
             session.with_services(move |services| {
-                services.graph_surface().highlight_enum(&owner, index)
+                services
+                    .graph_surface()
+                    .highlight_enum(&owner, index as i32)
+            })?;
+            return Some(Ok(()));
+        }
+        if event.authored_id() == "graph-create-option"
+            && event.kind() == UiActionKind::PointerEnter
+        {
+            let index = self
+                .view
+                .rows
+                .iter()
+                .position(|row| Some(row.kind.as_str()) == event.item_text_key())?;
+            session.with_services(move |services| {
+                services
+                    .graph_surface()
+                    .highlight_create(&owner, index as i32)
             })?;
             return Some(Ok(()));
         }
@@ -176,6 +207,9 @@ impl Menus {
             "graph-create-option" | "graph-enum-option" => {
                 Some(self.choose(session, event.item_text_key().map(str::to_owned)))
             }
+            "graph-create-exact" if !self.view.filter.is_empty() => {
+                Some(self.choose(session, Some(self.view.filter.clone())))
+            }
             "graph-property-enum" => {
                 let (node, property) = event
                     .item_text_key()?
@@ -184,7 +218,9 @@ impl Menus {
                 let node = node.to_owned();
                 let property = property.to_owned();
                 self.cancel(session);
-                // The node's property position is stable for the captured revision.
+                // The node's property position is stable for the captured
+                // revision. Slint anchors the popover at the value field's
+                // top-left: 86 right of the row and 4 + 22 down it.
                 let point = session.with_services(move |services| {
                     let session = services.session().borrow();
                     let snapshot = session.graph_snapshot()?;
@@ -196,8 +232,8 @@ impl Menus {
                         .iter()
                         .find(|row| row.node.to_string() == node && row.property == property)?;
                     let point = [
-                        row.x * snapshot.view.zoom + snapshot.view.pan[0],
-                        (row.y + 30.0) * snapshot.view.zoom + snapshot.view.pan[1],
+                        (row.x + 86.0) * snapshot.view.zoom + snapshot.view.pan[0],
+                        (row.y + 26.0) * snapshot.view.zoom + snapshot.view.pan[1],
                     ];
                     services
                         .graph_surface()
@@ -345,12 +381,33 @@ impl Menus {
         Some(Ok(()))
     }
 
+    /// Slint keeps its create and enum popovers 8 px inside the canvas;
+    /// the context menu is placed by the shared popup rules instead.
+    fn popover_origin(&self, bounds: [f32; 4]) -> [f32; 2] {
+        let (width, height) = match self.current {
+            Some("graph-create-popup") => (
+                300.0,
+                (76.0 + 20.0 * self.view.rows.len() as f32).min(360.0),
+            ),
+            Some("graph-enum-popup") => (
+                200.0,
+                (8.0 + 20.0 * self.view.enum_options.len() as f32).min(320.0),
+            ),
+            _ => return self.point,
+        };
+        [
+            self.point[0].clamp(8.0, (bounds[2] - width - 8.0).max(8.0)),
+            self.point[1].clamp(8.0, (bounds[3] - height - 8.0).max(8.0)),
+        ]
+    }
+
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         elements: &Elements,
         collections: &mut UiCollectionRows,
+        bounds: [f32; 4],
     ) {
         if (self.current == Some("graph-create-popup") && !self.view.create_open)
             || (self.current == Some("graph-enum-popup") && !self.view.enum_open)
@@ -361,8 +418,8 @@ impl Menus {
         flag(
             commands,
             document,
-            "graph-create-empty",
-            self.view.rows.is_empty(),
+            "graph-create-has-filter",
+            !self.view.filter.is_empty(),
         );
         collections.publish(
             commands,
@@ -406,6 +463,7 @@ impl Menus {
                                 ""
                             },
                         )
+                        .text("tone", if row.selected { "current" } else { "" })
                 })
                 .collect(),
         );
@@ -415,24 +473,27 @@ impl Menus {
                 commands.try_focus_collection_item(popup, key, "graph-enum-option");
             }
         }
+        let anchor = elements.get("graph-menu-anchor");
+        if let Some(anchor) = anchor.filter(|_| self.current.is_some()) {
+            // Restated every frame: the popover follows its own height as
+            // the filter changes how many rows it holds.
+            let [x, y] = self.popover_origin(bounds);
+            geometry::rect(
+                commands,
+                anchor,
+                acacia_editor_host::graph_projection::GraphRect {
+                    x,
+                    y,
+                    width: 1.0,
+                    height: 0.0,
+                },
+            );
+        }
         if self.shown != self.current {
             if let Some(old) = self.shown.and_then(|id| elements.get(id)) {
                 commands.close_popup(old);
             }
             if let Some(popup) = self.current.and_then(|id| elements.get(id)) {
-                let anchor = elements.get("graph-menu-anchor");
-                if let Some(anchor) = anchor {
-                    geometry::rect(
-                        commands,
-                        anchor,
-                        acacia_editor_host::graph_projection::GraphRect {
-                            x: self.point[0],
-                            y: self.point[1],
-                            width: 1.0,
-                            height: 0.0,
-                        },
-                    );
-                }
                 commands.open_popup(popup, anchor);
                 self.shown = self.current;
             } else if self.current.is_none() {

@@ -207,19 +207,14 @@ impl Timeline {
                             ("width", (duration * scale).max(3.0)),
                         ],
                     );
-                    Some(
-                        UiCollectionRow::new(key)
-                            .text("label", &clip.id)
-                            .text(
-                                "class",
-                                if selection.clip == clip.id && selection.track == clip.track_id {
-                                    "selected"
-                                } else {
-                                    ""
-                                },
-                            )
-                            .flag("editable", editable && !tracks[lane].locked),
-                    )
+                    Some(UiCollectionRow::new(key).text("label", &clip.id).text(
+                        "class",
+                        if selection.clip == clip.id && selection.track == clip.track_id {
+                            "selected"
+                        } else {
+                            ""
+                        },
+                    ))
                 })
                 .collect(),
         );

@@ -17,7 +17,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32) -> Vec<Item> {
     for node in &projection.nodes {
         let key = format!("node:{}", node.id);
         items.push(Item {
-            row: row(&key, &node.title, &node.kind, "node", None),
+            row: row(&key, &node.title, &node.kind, "node", None, ""),
             key,
             rect: node.rect,
             selected: node.selected,
@@ -27,25 +27,25 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32) -> Vec<Item> {
         });
         for port in &projection.ports[node.port_start..node.port_start + node.port_count] {
             let key = format!("port:{}", port.id);
-            let output = port.direction == PortDirection::Output;
-            let radius = 6.0_f32.max(5.0 / zoom);
-            let width = node.rect.width * 0.5 + radius;
-            let height = 22.0_f32.max(2.0 * radius);
+            // Slint's port cell keeps its top-left and never draws smaller
+            // than 10 screen pixels; its label takes no presses.
             items.push(Item {
-                row: row(&key, &port.label, "", "port", None),
+                row: row(
+                    &key,
+                    &port.label,
+                    "",
+                    "port",
+                    None,
+                    &format!("{} : {}", port.label, port.type_label),
+                ),
                 key,
                 rect: GraphRect {
-                    x: if output {
-                        port.anchor[0] + radius - width
-                    } else {
-                        port.anchor[0] - radius
-                    },
-                    y: port.anchor[1] - height / 2.0,
-                    width,
-                    height,
+                    width: port.rect.width.max(10.0 / zoom),
+                    height: port.rect.height.max(10.0 / zoom),
+                    ..port.rect
                 },
                 selected: port.selected,
-                output,
+                output: port.direction == PortDirection::Output,
                 port: Some((port.tint, port.connected)),
                 swatch: None,
             });
@@ -53,7 +53,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32) -> Vec<Item> {
         for property in &projection.properties[node.prop_start..node.prop_start + node.prop_count] {
             let key = format!("property:{}:{}", property.node, property.property);
             items.push(Item {
-                row: row(&key, &property.label, "", "property", Some(property)),
+                row: row(&key, &property.label, "", "property", Some(property), ""),
                 key,
                 rect: GraphRect {
                     x: property.x,
@@ -77,12 +77,14 @@ fn row(
     kind: &str,
     category: &str,
     property: Option<&GraphPropertyProjection>,
+    tooltip: &str,
 ) -> UiCollectionRow {
     let control = property.map_or("", |property| property.control_kind);
     let count = property.map_or(0, |property| property.component_count);
     UiCollectionRow::new(key)
         .text("title", title)
         .text("kind", kind)
+        .text("tooltip", tooltip)
         .flag("graph-node", category == "node")
         .flag("graph-port", category == "port")
         .flag("graph-property", category == "property")

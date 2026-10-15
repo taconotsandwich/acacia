@@ -145,20 +145,19 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
         .graph_frame(None, None, Some(OUTPUT.into()))
         .unwrap();
     assert_eq!(frame.compatible_ports, vec![INPUT.to_owned()]);
+    // Opacity paints only the box that carries it, so the dim must land on
+    // the dot and the label that `node.slint` fades with its port cell.
     for (port, opacity) in [(INPUT, 1.0), (OUTPUT, 1.0), (PREVIEW, 0.4)] {
-        let root = item(
-            &app,
-            entity,
-            "graph-items",
-            &format!("port:{port}"),
-            "graph-item",
-        );
-        let store = app.world.resource::<UiDocumentStore>();
-        let document = store.get(entity).unwrap();
-        assert_eq!(
-            document.style(document.resolve(root).unwrap()).opacity,
-            opacity
-        );
+        for local in ["graph-port-dot", "graph-port-label"] {
+            let painted = item(&app, entity, "graph-items", &format!("port:{port}"), local);
+            let store = app.world.resource::<UiDocumentStore>();
+            let document = store.get(entity).unwrap();
+            assert_eq!(
+                document.style(document.resolve(painted).unwrap()).opacity,
+                opacity,
+                "{port} {local}"
+            );
+        }
     }
     pointer_frame(&mut app, end, false);
     settle(&mut app);

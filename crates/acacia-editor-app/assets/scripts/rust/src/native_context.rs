@@ -48,7 +48,6 @@ impl crate::EditorShell {
                 | "structure-menu"
                 | "asset-context"
                 | "graph-context"
-                | "graph-enum-popup"
                 | "inspector-component-menu"
                 | "inspector-overrides-menu"
         ) {
@@ -73,7 +72,6 @@ impl crate::EditorShell {
             "structure-menu" => "structure-menu",
             "asset-context" => "asset-context",
             "graph-context" => "graph-context",
-            "graph-enum-popup" => "graph-enum-popup",
             "inspector-component-menu" => "inspector-component-menu",
             "inspector-overrides-menu" => "inspector-overrides-menu",
             _ => return false,

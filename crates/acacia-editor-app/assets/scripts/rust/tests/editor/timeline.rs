@@ -342,3 +342,203 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// The rect of the element written at `selector`.
+fn node_rect(
+    app: &App,
+    entity: acacia_core::Entity,
+    selector: &str,
+) -> acacia_ui_api::UiElementRect {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let node = document.dom().query_selector(selector).unwrap();
+    let element = acacia_ui::UiActionSource::new(document, node).element;
+    acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+}
+
+/// The rect of the element `local` in the item `key` of the collection `view`.
+fn item_rect(
+    app: &App,
+    entity: acacia_core::Entity,
+    view: &str,
+    key: &str,
+    local: &str,
+) -> acacia_ui_api::UiElementRect {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let item = document
+        .collection_item_handle(
+            document.element_handle(view).unwrap(),
+            &acacia_ui::UiSelectionKey::Text(key.into()),
+            local,
+        )
+        .unwrap();
+    acacia_ui::presentation_element_rect(&app.world, document, item).unwrap()
+}
+
+fn element_rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementRect {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let element = document.element_handle(id).unwrap();
+    acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+}
+
+/// The middle of the body of the timeline's `index`th clip.
+fn clip_body(
+    app: &App,
+    thread: &SessionThread,
+    entity: acacia_core::Entity,
+    index: usize,
+) -> [f32; 2] {
+    let snapshot = thread.handle().read().snapshot;
+    let clip = &snapshot.timeline_panel.as_ref().unwrap().clips[index];
+    let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
+    let rect = item_rect(app, entity, "timeline-clips", &key, "timeline-clip-body");
+    [
+        rect.x + rect.width.get() / 2.0,
+        rect.y + rect.height.get() / 2.0,
+    ]
+}
+
+fn selected_clip(thread: &SessionThread) -> String {
+    thread
+        .handle()
+        .read()
+        .snapshot
+        .timeline_selection
+        .clip
+        .clone()
+}
+
+/// Slint's timeline has no deselect path (`panels/timeline.slint`): the track
+/// gutter, an empty lane and Escape leave the clip selected, and only a press
+/// on another clip moves the selection.
+#[test]
+fn only_a_press_on_another_clip_moves_the_clip_selection() {
+    let (_temp, mut app, thread, entity, source) = project_fixture();
+    add_clip(&mut app, entity);
+    let point = menus::point(&app, entity, "timeline-add-clip", None);
+    click_at(&mut app, point);
+    let clips: Vec<String> = thread
+        .handle()
+        .read()
+        .snapshot
+        .timeline_panel
+        .as_ref()
+        .unwrap()
+        .clips
+        .iter()
+        .map(|clip| clip.id.clone())
+        .collect();
+    assert_eq!(clips.len(), 2);
+    let before = std::fs::read(&source).unwrap();
+    let first = clip_body(&app, &thread, entity, 0);
+    click_at(&mut app, first);
+    assert_eq!(selected_clip(&thread), clips[0]);
+    let ruler = element_rect(&app, entity, "timeline-ruler");
+    for at in [
+        [ruler.x + 90.0, first[1]],
+        [ruler.x + ruler.width.get() - 20.0, first[1]],
+        [ruler.x + ruler.width.get() / 2.0, first[1] + 40.0],
+    ] {
+        click_at(&mut app, at);
+        assert_eq!(selected_clip(&thread), clips[0], "{at:?}");
+    }
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    settle(&mut app);
+    assert_eq!(selected_clip(&thread), clips[0]);
+    let second = clip_body(&app, &thread, entity, 1);
+    click_at(&mut app, second);
+    assert_eq!(selected_clip(&thread), clips[1]);
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A panel's `PanelScopeHeader` row: 20 px tall, with a 120 px title.
+fn scope_header(
+    app: &App,
+    entity: acacia_core::Entity,
+    panel: &str,
+) -> acacia_ui_api::UiElementRect {
+    let scope = node_rect(app, entity, &format!("#{panel}-panel > .scope-header"));
+    let title = node_rect(
+        app,
+        entity,
+        &format!("#{panel}-panel > .scope-header > label"),
+    );
+    assert_eq!(
+        [scope.height.get(), title.width.get()],
+        [20.0, 120.0],
+        "{panel}"
+    );
+    scope
+}
+
+/// The scope rows, toolbar and track gutter as `panels/timeline.slint`,
+/// `panels/animation.slint` and `PanelScopeHeader` lay them out.
+#[test]
+fn timeline_header_toolbar_and_gutter_follow_the_slint_layout() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    add_clip(&mut app, entity);
+    let first = clip_body(&app, &thread, entity, 0);
+    click_at(&mut app, first);
+    let scope = scope_header(&app, entity, "timeline");
+    let toolbar = node_rect(&app, entity, "#timeline-panel > .timeline-toolbar");
+    assert_eq!(toolbar.y, scope.y + 20.0);
+    let track = element_rect(&app, entity, "timeline-add-track");
+    let clip = element_rect(&app, entity, "timeline-add-clip");
+    let trash = element_rect(&app, entity, "timeline-remove-clip");
+    assert_eq!(track.height.get(), 22.0);
+    assert_eq!(trash.width.get(), 28.0);
+    assert_eq!(clip.x, track.x + track.width.get() + 6.0);
+    assert_eq!(trash.x, clip.x + clip.width.get() + 6.0);
+    assert_eq!(
+        trash.x + trash.width.get(),
+        toolbar.x + toolbar.width.get() - 8.0
+    );
+    for (id, words) in [
+        ("timeline-add-track", "Append a new track"),
+        ("timeline-add-clip", "Append a clip to the selected track"),
+        ("timeline-remove-clip", "Remove selected clip"),
+    ] {
+        let element = {
+            let store = app.world.resource::<UiDocumentStore>();
+            store.get(entity).unwrap().element_handle(id).unwrap()
+        };
+        assert_eq!(
+            tooltips::hint(&mut app, entity, element).as_deref(),
+            Some(words),
+            "{id}"
+        );
+    }
+    let track = thread
+        .handle()
+        .read()
+        .snapshot
+        .timeline_panel
+        .as_ref()
+        .unwrap()
+        .tracks[0]
+        .id
+        .clone();
+    let row = item_rect(
+        &app,
+        entity,
+        "timeline-tracks",
+        &track,
+        "timeline-track-row",
+    );
+    let name = item_rect(
+        &app,
+        entity,
+        "timeline-tracks",
+        &track,
+        "timeline-track-name",
+    );
+    assert_eq!(name.y, row.y, "the gutter's lines start at the row's top");
+    asset_preview::show(&mut app, "timeline", "animation");
+    scope_header(&app, entity, "animation");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

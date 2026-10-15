@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use acacia_editor_host::graph_projection::{GraphRect, MinimapTransform};
+use acacia_editor_host::graph_projection::{minimap_transform, GraphRect, MinimapTransform};
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::{
     UiElementId, UiLengthPercentage, UiPosition2, UiStyleValue, UiStyleValueData, UiTransformList,
@@ -19,6 +19,21 @@ pub(super) fn length(
         UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
             value,
         ))),
+    );
+}
+
+pub(super) fn percent(
+    commands: &mut UiPresentationCommands,
+    element: UiElementId,
+    name: &str,
+    value: f32,
+) {
+    commands.set_style(
+        element,
+        acacia_ui::longhand_id(name).unwrap(),
+        UiStyleValue::new(UiStyleValueData::LengthPercentage(
+            UiLengthPercentage::percent(value),
+        )),
     );
 }
 
@@ -70,6 +85,15 @@ pub(super) fn transform(
         }))
     });
     commands.set_style(element, acacia_ui::longhand_id("transform").unwrap(), value);
+}
+
+/// Slint's minimap fit: `region` centred in the frame less its 6 px pad,
+/// measured from the frame's outer top-left.
+pub(super) fn minimap_fit(region: GraphRect, frame: [f32; 2]) -> MinimapTransform {
+    let mut transform = minimap_transform(region, [frame[0] - 12.0, frame[1] - 12.0]);
+    transform.offset[0] += 6.0;
+    transform.offset[1] += 6.0;
+    transform
 }
 
 pub(super) fn minimap_rect(transform: MinimapTransform, rect: GraphRect) -> GraphRect {

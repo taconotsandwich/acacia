@@ -368,43 +368,49 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 #component-build { height: 22px; }
 .status { display: flex; flex-direction: row; align-items: flex-start; height: 20px; flex-shrink: 0; background-color: #080808; color: #9a9a9a; padding: 1px 8px 0; gap: 12px; border-top-width: 1px; border-color: #343434; font-size: 11px; }
 .timeline-toolbar { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: #111111; }
-.timeline-toolbar > label { flex-grow: 1; min-width: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; font-size: 11px; }
-.timeline-toolbar button { display: flex; align-items: center; height: 22px; padding: 0 6px; gap: 4px; pointer-events: box-only; }
-.timeline-toolbar img { width: 14px; height: 14px; object-fit: contain; }
-.timeline-toolbar button:disabled img { opacity: 0.45; }
-.timeline-toolbar .destructive:hover { background-color: #402020; }
-#timeline-ruler { position: relative; height: 22px; flex-shrink: 0; background-color: #111111; border-bottom-width: 1px; border-color: #343434; overflow: hidden; }
-.timeline-ruler-caption { height: 100%; padding-left: 8px; font-size: 10px; font-weight: 700; color: #9a9a9a; }
+.panel-scope.scope-header { height: 20px; justify-content: flex-start; gap: 6px; background-color: #0a0a0a; }
+.scope-header label:first-child { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
+.scope-header label:last-child { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#timeline-panel > .empty-state, #animation-panel > .empty-state { padding: 0 8px; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.timeline-toolbar > label { flex-grow: 1; min-width: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
+.timeline-toolbar .flat-button { height: 22px; flex-shrink: 0; }
+.timeline-toolbar .flat-button.timeline-icon { padding: 0 6px; }
+.timeline-toolbar .flat-button:active { background-color: #2b2b2b; }
+.timeline-toolbar .flat-button:disabled { color: #868686; }
+.timeline-toolbar .flat-button img.timeline-nudge { position: relative; top: -1px; }
+#timeline-ruler { position: relative; height: 22px; flex-shrink: 0; background-color: #111111; overflow: hidden; }
+.timeline-ruler-border { position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; background-color: #343434; }
+.timeline-ruler-caption { position: relative; height: 100%; padding-left: 8px; align-content: center; font-size: 10px; font-weight: 700; color: #9a9a9a; }
 #timeline-scrub { position: absolute; left: 186px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
 #timeline-scrub:disabled { cursor: default; }
 #timeline-ticks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .timeline-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: #202020; }
-.timeline-tick label { position: absolute; left: 3px; height: 100%; width: 60px; font-size: 10px; color: #9a9a9a; }
+.timeline-tick label { position: absolute; left: 3px; height: 100%; width: 60px; align-content: center; font-size: 10px; color: #9a9a9a; }
 #timeline-marker { position: absolute; top: 3px; width: 9px; height: 9px; border-radius: 1px; background-color: #ffffff; pointer-events: none; }
 .timeline-lanes { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
 #timeline-tracks, #timeline-clips { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
 .timeline-track-row { position: absolute; left: 0; width: 100%; height: 32px; border-bottom-width: 1px; border-color: #202020; pointer-events: box-none; }
-.timeline-track-gutter { display: flex; align-items: center; width: 186px; height: 100%; padding: 0 2px 0 8px; gap: 2px; border-right-width: 1px; border-color: #343434; background-color: #111111; text-align: left; pointer-events: box-only; }
-.timeline-track-labels { display: flex; flex-direction: column; justify-content: center; flex-grow: 1; min-width: 0; font-size: 11px; }
-.timeline-track-labels label { overflow: hidden; white-space: nowrap; }
+.timeline-track-gutter { display: flex; align-items: stretch; width: 186px; height: 32px; padding: 0 4px 0 8px; gap: 4px; border-right-width: 1px; border-color: #343434; background-color: #111111; }
+.timeline-track-labels { display: flex; flex-direction: column; justify-content: flex-start; flex-grow: 1; min-width: 0; font-size: 11px; }
+.timeline-track-labels label { flex-shrink: 0; line-height: 1.32; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .timeline-caption { font-size: 10px; color: #9a9a9a; }
 .timeline-track-row.muted { color: #9a9a9a; }
-.timeline-badge { width: 14px; height: 14px; flex-shrink: 0; }
-.timeline-badge img { width: 14px; height: 14px; opacity: 0.6; }
+.timeline-badge { display: flex; align-items: center; justify-content: center; width: 14px; flex-shrink: 0; }
+.timeline-badge img { width: 12px; height: 12px; opacity: 0.6; }
 .timeline-clip { position: absolute; height: 23px; min-width: 3px; border-width: 1px; border-color: #505050; border-radius: 2px; background-color: #1d1d1d; }
 .timeline-clip.selected { background-color: #2b2b2b; border-color: #ffffff; }
 .timeline-clip button { position: absolute; top: 0; height: 100%; background-color: transparent; padding: 0; }
-.timeline-clip .timeline-clip-body { left: 0; width: 100%; text-align: left; font-size: 10px; padding-left: 5px; overflow: hidden; white-space: nowrap; cursor: grab; }
+.timeline-clip .timeline-clip-body { left: 0; width: 100%; text-align: left; font-size: 10px; padding: 0 4px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; }
 .timeline-clip-body:active { cursor: grabbing; }
 .timeline-clip-grip { width: 7px; cursor: ew-resize; }
 .timeline-clip-grip.start { left: 0; }
 .timeline-clip-grip.end { right: 0; }
-.timeline-clip button:disabled { cursor: default; }
 #timeline-playhead-line { position: absolute; top: 0; width: 1px; height: 100%; background-color: #ffffff; pointer-events: none; }
 .timeline-lanes > .empty-state { pointer-events: none; font-size: 11px; }
-.timeline-transport { display: flex; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; gap: 12px; border-top-width: 1px; border-color: #343434; background-color: #080808; font-size: 10px; }
+.timeline-transport { display: flex; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; gap: 8px; border-top-width: 1px; border-color: #343434; background-color: #080808; font-size: 10px; }
 .timeline-transport label { min-width: 0; white-space: nowrap; overflow: hidden; }
 .timeline-duration { flex-grow: 1; color: #9a9a9a; }
+.timeline-counts { color: #9a9a9a; }
 .animation-toolbar { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: #111111; }
 .animation-toolbar label { color: #9a9a9a; overflow: hidden; white-space: nowrap; }
 .animation-status { flex-grow: 1; min-width: 0; font-size: 11px; }
@@ -412,7 +418,7 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .animation-fps { width: 28px; text-align: right; font-size: 10px; }
 #animation-sample-rate { width: 64px; height: 22px; font-size: 10px; text-align: right; }
 #animation-ruler { position: relative; height: 24px; flex-shrink: 0; background-color: #111111; border-bottom-width: 1px; border-color: #343434; overflow: hidden; }
-.animation-ruler-caption { width: 240px; height: 100%; padding-left: 8px; border-right-width: 1px; border-color: #343434; font-size: 10px; font-weight: 700; color: #9a9a9a; }
+.animation-ruler-caption { width: 240px; height: 100%; padding: 0 8px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 700; color: #9a9a9a; }
 #animation-scrub { position: absolute; left: 240px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
 .animation-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: #202020; pointer-events: none; }
 .animation-tick.start { left: 240px; }
@@ -423,8 +429,8 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .animation-lanes-host { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
 #animation-lanes, #animation-keys { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
 .animation-lane { position: absolute; left: 0; width: 100%; height: 32px; border-bottom-width: 1px; border-color: #202020; pointer-events: none; }
-.animation-property { display: flex; flex-direction: column; justify-content: center; width: 240px; height: 100%; padding: 0 2px 0 8px; background-color: #111111; border-right-width: 1px; border-color: #343434; }
-.animation-property label { color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; }
+.animation-property { display: flex; flex-direction: column; justify-content: flex-start; width: 240px; height: 100%; padding: 0 2px 0 8px; background-color: #111111; border-right-width: 1px; border-color: #343434; }
+.animation-property label { flex-shrink: 0; line-height: 1.32; color: #9a9a9a; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .animation-property .animation-property-name { color: #ffffff; font-size: 12px; font-weight: 700; }
 .animation-lane-line { position: absolute; left: 240px; right: 0; top: 16px; height: 1px; background-color: #202020; }
 #animation-middle-line, #animation-playhead-line { position: absolute; top: 0; width: 1px; height: 100%; background-color: #202020; pointer-events: none; }

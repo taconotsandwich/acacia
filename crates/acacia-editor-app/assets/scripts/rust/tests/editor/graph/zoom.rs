@@ -1,0 +1,134 @@
+//! Graph content that keeps Slint's screen metrics while the canvas zooms.
+
+use super::*;
+
+const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
+const INPUT: &str = "55555555-5555-4555-8555-555555555555";
+
+/// `node.slint` lays a port's label out in screen pixels beside the zoomed
+/// port cell: 98 x 18, 14 px right of an input or 102 px left of an output,
+/// 4 px up, in the 10 px caption font at every zoom.
+#[test]
+fn graph_port_labels_keep_their_screen_size_at_any_zoom() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    thread
+        .handle()
+        .with_session(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
+        .unwrap();
+    settle(&mut app);
+    for (id, left) in [(INPUT, 14.0), (OUTPUT, -102.0)] {
+        let key = format!("port:{id}");
+        let cell = rect(
+            &app,
+            entity,
+            item(&app, entity, "graph-items", &key, "graph-item"),
+        );
+        let label = item(&app, entity, "graph-items", &key, "graph-port-label");
+        let expected = [cell[0] + left, cell[1] - 4.0, 98.0, 18.0];
+        let actual = rect(&app, entity, label);
+        assert!(
+            actual
+                .iter()
+                .zip(expected)
+                .all(|(a, e)| (a - e).abs() < 0.01),
+            "{id}: {actual:?} != {expected:?}"
+        );
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let font = document.style(document.resolve(label).unwrap()).font_size;
+        assert_eq!(font * 2.0, 10.0, "{id}");
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// `FlatSlider` zooms only its box on a graph node: the 12 px knob, the
+/// 4 px groove and its 6 px inset stay screen pixels at every zoom.
+#[test]
+fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    thread
+        .handle()
+        .with_session(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
+        .unwrap();
+    settle(&mut app);
+    let key = format!("property:{SOURCE}:factor");
+    let part = |local: &str| rect(&app, entity, item(&app, entity, "graph-items", &key, local));
+    let host = part("graph-property-slider-host");
+    let travel = host[2] - 12.0;
+    assert!((host[3] - 44.0).abs() < 0.01, "{host:?}");
+    for (local, expected) in [
+        (
+            "graph-property-slider-knob",
+            [host[0] + travel / 2.0, host[1] + 16.0, 12.0, 12.0],
+        ),
+        (
+            "graph-property-slider-fill",
+            [host[0] + 6.0, host[1] + 20.0, travel / 2.0, 4.0],
+        ),
+    ] {
+        let actual = part(local);
+        assert!(
+            actual
+                .iter()
+                .zip(expected)
+                .all(|(a, e)| (a - e).abs() < 0.01),
+            "{local}: {actual:?} != {expected:?}"
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// `node.slint` strokes a node's edge, its header rule and its property
+/// rules in screen pixels over the zoomed body: at 2x each is half a
+/// surface pixel, a selected edge one, and the header still covers the
+/// edge it sits on.
+#[test]
+fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    thread
+        .handle()
+        .command(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
+        .unwrap();
+    settle(&mut app);
+    let node = format!("node:{SOURCE}");
+    let body = item(&app, entity, "graph-items", &node, "graph-node");
+    let header = item(&app, entity, "graph-items", &node, "graph-node-header");
+    let property = format!("property:{SOURCE}:factor");
+    let rule = item(&app, entity, "graph-items", &property, "graph-property");
+    let rules = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let style = |element| document.style(document.resolve(element).unwrap());
+        format!(
+            "{:?} {:?} {:?} {:?} {:?}",
+            style(body).border_width.left,
+            style(body).border_radius.top_left,
+            style(header).border_width.bottom,
+            style(header).padding.top,
+            style(rule).border_width.bottom
+        )
+    };
+    let covers = |app: &App| {
+        let [x, y, width, _] = rect(app, entity, body);
+        let top = rect(app, entity, header);
+        assert!(
+            top.iter()
+                .zip([x, y, width, 56.0])
+                .all(|(a, e)| (a - e).abs() < 0.01),
+            "{top:?}"
+        );
+    };
+    assert_eq!(rules(&app), "Px(0.5) Px(1.0) Px(0.5) Px(0.5) Px(0.5)");
+    covers(&app);
+    thread
+        .handle()
+        .command(|session| session.select_graph_element_by_id("node", SOURCE, false))
+        .unwrap();
+    settle(&mut app);
+    assert!(rules(&app).starts_with("Px(1.0) "), "{}", rules(&app));
+    covers(&app);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

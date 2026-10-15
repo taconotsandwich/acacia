@@ -16,7 +16,9 @@
      place it the way that control's Slint site does; the `above` variant opens
      it over the control. `anchor` names the control instead, for one that
      cannot hold it, such as a toggle whose box is drawn from being empty.
-     `bound-tooltip` takes a binding for its words. -->
+     `delay` holds it back for that many milliseconds of hover, as a Slint site
+     with its own dwell timer does. `bound-tooltip` takes a binding for its
+     words. -->
 <ui-component name="tooltip">
   <ui-param name="text"></ui-param>
   <ui-param name="side" default="bottom"></ui-param>
@@ -24,7 +26,8 @@
   <ui-param name="offset" default="5"></ui-param>
   <ui-param name="variant" default=""></ui-param>
   <ui-param name="anchor" default=""></ui-param>
-  <tooltip class="tooltip $variant" tooltip-delay="0" popup-anchor="$anchor" popup-placement="$side" popup-alignment="$align" popup-offset="$offset" popup-flip="false" dismiss-on-click-away="false" dismiss-on-escape="false"><div class="tooltip-bubble"><label class="tooltip-size">$text</label><label class="tooltip-text">$text</label><div class="tooltip-caret" popup-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></tooltip>
+  <ui-param name="delay" default="0"></ui-param>
+  <tooltip class="tooltip $variant" tooltip-delay="$delay" popup-anchor="$anchor" popup-placement="$side" popup-alignment="$align" popup-offset="$offset" popup-flip="false" dismiss-on-click-away="false" dismiss-on-escape="false"><div class="tooltip-bubble"><label class="tooltip-size">$text</label><label class="tooltip-text">$text</label><div class="tooltip-caret" popup-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></tooltip>
 </ui-component>
 <ui-component name="bound-tooltip">
   <ui-param name="text"></ui-param>
@@ -33,6 +36,7 @@
   <ui-param name="offset" default="5"></ui-param>
   <ui-param name="variant" default=""></ui-param>
   <ui-param name="anchor" default=""></ui-param>
-  <tooltip class="tooltip $variant" tooltip-delay="0" popup-anchor="$anchor" popup-placement="$side" popup-alignment="$align" popup-offset="$offset" popup-flip="false" dismiss-on-click-away="false" dismiss-on-escape="false"><div class="tooltip-bubble"><label class="tooltip-size" data-bind-text="$text"></label><label class="tooltip-text" data-bind-text="$text"></label><div class="tooltip-caret" popup-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></tooltip>
+  <ui-param name="delay" default="0"></ui-param>
+  <tooltip class="tooltip $variant" tooltip-delay="$delay" popup-anchor="$anchor" popup-placement="$side" popup-alignment="$align" popup-offset="$offset" popup-flip="false" dismiss-on-click-away="false" dismiss-on-escape="false"><div class="tooltip-bubble"><label class="tooltip-size" data-bind-text="$text"></label><label class="tooltip-text" data-bind-text="$text"></label><div class="tooltip-caret" popup-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></tooltip>
 </ui-component>
 </body></html>

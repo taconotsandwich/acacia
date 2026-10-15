@@ -1,6 +1,6 @@
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{
-    graph_projection::{minimap_fit_region, minimap_transform, GraphRect, MinimapTransform},
+    graph_projection::{minimap_fit_region, GraphRect, MinimapTransform},
     graph_surface::gesture::{zoom_graph_at, GraphGesture, GraphGesturePreview, GraphPress},
     input_focus::InputContext,
     session_thread::SessionHandle,
@@ -268,8 +268,7 @@ impl Graph {
             event.kind(),
             UiActionKind::Command | UiActionKind::ValueChanged
         ) {
-            let zoom = panel.zoom;
-            return self.toolbar(event, zoom, session);
+            return self.toolbar(event, session);
         }
         let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
@@ -342,11 +341,11 @@ impl Graph {
                     height: self.bounds[3] / panel.zoom,
                 };
                 Some((
-                    minimap_transform(
+                    super::geometry::minimap_fit(
                         minimap_fit_region(panel.content, viewport),
-                        [rect.width.get() - 2.0, rect.height.get() - 2.0],
+                        [rect.width.get(), rect.height.get()],
                     ),
-                    [rect.x + 1.0, rect.y + 1.0],
+                    [rect.x, rect.y],
                 ))
             } else {
                 None
@@ -454,18 +453,21 @@ impl Graph {
         }
         if let Some((window, _)) = self.input.hovered {
             let window = WindowId(window);
-            if let (Some(frame), Some(panel)) = (frames.get(window), self.panel.as_ref()) {
+            if let (Some(frame), Some(_)) = (frames.get(window), self.panel.as_ref()) {
                 let travel = crate::wheel::travel(frame, windows, window)[1];
-                if !frame.focus_lost()
+                // Slint's context menu holds every pointer event, the wheel
+                // included, while it is open.
+                if self.menus.current != Some("graph-context")
                     && travel != 0.0
                     && self.input.capture.is_none()
                     && self.bounds[2] > 0.0
                     && self.bounds[3] > 0.0
                 {
                     // Every line down zooms in a step, the way Slint's graph
-                    // takes a wheel, whether or not its window has the keyboard.
-                    let zoom = panel.zoom * 1.12f32.powf(-travel / WindowWheelUnit::LINE);
-                    return Some(self.zoom(session, zoom, self.input.cursor));
+                    // takes a wheel, whether or not its window has the keyboard
+                    // or loses it in this frame.
+                    let step = 1.12f32.powf(-travel / WindowWheelUnit::LINE);
+                    return Some(self.zoom(session, step, self.input.cursor));
                 }
             }
         }
@@ -528,19 +530,17 @@ impl Graph {
     fn toolbar(
         &mut self,
         event: &UiActionEvent,
-        zoom: f32,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if event.kind() == UiActionKind::Command {
-            let zoom = match id {
-                "graph-zoom-in" => zoom * 1.2,
-                "graph-zoom-out" => zoom / 1.2,
-                "graph-zoom-reset" => 1.0,
+            let step = match id {
+                "graph-zoom-in" => 1.2,
+                "graph-zoom-out" => 1.0 / 1.2,
                 "graph-frame" => return Some(self.frame_selection(session)),
                 _ => return None,
             };
-            return Some(self.zoom(session, zoom, [self.bounds[2] / 2.0, self.bounds[3] / 2.0]));
+            return Some(self.zoom(session, step, [self.bounds[2] / 2.0, self.bounds[3] / 2.0]));
         }
         let UiActionPayloadData::Value(value) = event.payload()? else {
             return None;
@@ -579,11 +579,16 @@ impl Graph {
             .unwrap_or_else(|| Err("Graph services are unavailable".into()))
     }
 
-    fn zoom(&mut self, session: &SessionHandle, zoom: f32, point: [f32; 2]) -> Result<(), String> {
+    /// Scales the session's current zoom, not the frame's projection, so
+    /// every step that lands in one frame counts.
+    fn zoom(&mut self, session: &SessionHandle, step: f32, point: [f32; 2]) -> Result<(), String> {
         self.input.cancel_capture();
         session
             .with_session(move |session| {
-                zoom_graph_at(session, zoom, point).map_or(Ok(()), crate::actions::result)
+                let Some(zoom) = session.graph_snapshot().map(|graph| graph.view.zoom) else {
+                    return Ok(());
+                };
+                zoom_graph_at(session, zoom * step, point).map_or(Ok(()), crate::actions::result)
             })
             .unwrap_or_else(|| Err("Graph services are unavailable".into()))
     }
