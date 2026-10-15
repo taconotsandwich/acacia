@@ -33,9 +33,15 @@ _observe run:
         if [[ -z $object ]] && jq -e '.items | length > 0' <<<"$pods" >/dev/null; then present=true; fi
         runtime=$(jq -n --argjson job "${object:-null}" --argjson pods "$pods" '{job:$job,pods:$pods}')
     else
-        if object=$(podman container inspect "$1" 2>/dev/null); then
+        observation=$(ci _podman-observe "$1" "$CI_RUN/runtime-read.json")
+        if [[ $(jq -r .state <<<"$observation") == unknown ]]; then
+            jq -n --arg id "$1" --argjson attempts "$attempts" --argjson observation "$observation" \
+                '{id:$id,terminal:false,outcome:"unknown",reason:"runtime inspection failed; reservation retained",attempts:$attempts,runtime:{observation:$observation}}'
+            exit 0
+        fi
+        if [[ $(jq -r .state <<<"$observation") == present ]]; then
             present=true
-            object=$(jq '.[0]' <<<"$object")
+            object=$(jq .container <<<"$observation")
             owned "$(jq -r '.Config.Labels["acacia.ci.owner"]' <<<"$object")"
             completed=$(jq '.State.Status == "exited" or .State.Status == "stopped"' <<<"$object")
             passed=$(jq '.State.ExitCode == 0' <<<"$object")
@@ -72,6 +78,7 @@ collect run:
     evidence=$CI_RUN/results/controller
     mkdir -p "$evidence"
     jq '.runtime // {}' <<<"$result" | atomic "$evidence/runtime.json"
+    [[ ! -f $CI_RUN/runtime-read.json ]] || atomic "$evidence/runtime-read.json" <"$CI_RUN/runtime-read.json"
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
         pods=$(kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json)
         while IFS= read -r name; do
@@ -102,10 +109,14 @@ cleanup run:
             owned "$(jq -r '.metadata.labels["acacia.ci.owner"]' <<<"$object")"
             kube delete job "$1" -n "$CI_NAMESPACE" --wait=true --timeout=60s >&2
         fi
-    elif object=$(podman container inspect "$1" 2>/dev/null); then
-        owned "$(jq -r '.[0].Config.Labels["acacia.ci.owner"]' <<<"$object")"
-        jq -e '.[0].State.Running == false' <<<"$object" >/dev/null || die "refusing to remove a running worker"
-        podman rm --volumes "$1" >&2
+    else
+        observation=$(ci _podman-observe "$1" "$CI_RUN/runtime-read.json")
+        [[ $(jq -r .state <<<"$observation") != unknown ]] || die "runtime inspection failed; cleanup and reservation retained"
+        if [[ $(jq -r .state <<<"$observation") == present ]]; then
+            owned "$(jq -r '.container.Config.Labels["acacia.ci.owner"]' <<<"$observation")"
+            jq -e '.container.State.Running == false' <<<"$observation" >/dev/null || die "refusing to remove a running worker"
+            podman rm --volumes "$1" >&2
+        fi
     fi
     jq -n --argjson cleaned_at "$(now)" '{cleaned_at:$cleaned_at}' | atomic "$CI_RUN/cleaned.json"
     jq --arg results "$CI_RUN/results" '{id:.id,outcome:.outcome,cleaned:true,results:$results}' "$CI_RUN/retained.json"
@@ -120,6 +131,7 @@ cancel run:
     state=$(ci _observe "$1")
     if [[ $(jq -r .terminal <<<"$state") == true ]]; then flock -u 6; ci collect "$1"; exit 0; fi
     jq -n --argjson requested_at "$(now)" '{requested_at:$requested_at}' | atomic "$CI_RUN/cancelled.json"
+    if [[ $(jq -r .outcome <<<"$state") == unknown ]]; then flock -u 6; printf '%s\n' "$state"; exit 0; fi
     if [[ $(jq -r .outcome <<<"$state") == queued ]]; then flock -u 6; ci collect "$1"; exit 0; fi
     mkdir -p "$CI_RUN/results/controller"
     printf '%s\n' "$state" | atomic "$CI_RUN/results/controller/before-cancel.json"

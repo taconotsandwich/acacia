@@ -186,4 +186,6 @@ test:
     jq -n '{terminal:true,files:[],outcome:"passed"}' >"$CI_STATE/runs/$name/retained.json"
     reject ci cleanup "$name"
     record 'cleanup refuses missing or changed retained evidence'
+    ci _test-runtime
+    record 'unknown Podman state retains capacity and cleanup recovers after confirmed absence'
     printf '%s checks passed\n' "$passed"

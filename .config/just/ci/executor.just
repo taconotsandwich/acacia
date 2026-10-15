@@ -43,7 +43,7 @@ _available name cpus memory:
         [[ $(jq -r .id "$path") != "$1" ]] || continue
         [[ ! -f ${path%/input/spec.json}/cleaned.json ]] || continue
         state=$(ci status "$(jq -r .id "$path")")
-        if [[ $(jq -r .outcome <<<"$state") == running ]]; then
+        if [[ -f ${path%/input/spec.json}/submitted.json || $(jq -r .outcome <<<"$state") == running || $(jq -r .outcome <<<"$state") == unknown ]]; then
             cpu=$((cpu + $(jq -r .cpus "$path")))
             memory=$((memory + $(jq -r .memory_mib "$path")))
             count=$((count+1))
@@ -126,7 +126,8 @@ _coordinate:
                 if ci collect "$name" >/dev/null && ci cleanup "$name" >/dev/null; then :; else pending=true; fi
             else
                 pending=true
-                if [[ $(jq -r .outcome <<<"$state") == queued ]]; then ci _launch "$name" || true; fi
+                if [[ -f $directory/cancelled.json && $(jq -r .outcome <<<"$state") != unknown ]]; then ci cancel "$name" >/dev/null || true
+                elif [[ $(jq -r .outcome <<<"$state") == queued ]]; then ci _launch "$name" || true; fi
             fi
         done
         jq -n --argjson pid "$$" --argjson checked_at "$(now)" --argjson pending "$pending" '{pid:$pid,checked_at:$checked_at,pending:$pending}' | atomic "$CI_STATE/coordinator.json"
