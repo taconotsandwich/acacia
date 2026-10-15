@@ -90,9 +90,15 @@ fn frame(app: &mut App, groups: &[Vec<Report>]) {
 
 /// Click the field `id`, type `first` in the frame the first key wakes the
 /// window for and `rest` in the frame after it, and read what the field holds
-/// once the editor has settled.
+/// once the editor has settled. A New Project field is typed into with File >
+/// New Project open.
 fn typed_in(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> String {
     let (mut app, thread, entity) = fixture();
+    if id.starts_with("new-project-") {
+        menus::open(&mut app, entity, "menu-file");
+        let point = menus::point(&app, entity, "menu-file", Some("new-project"));
+        click_at(&mut app, point);
+    }
     let point = menus::point(&app, entity, id, None);
     click_at(&mut app, point);
     // The platform turns text input on at the start of the frame after the
@@ -115,11 +121,21 @@ fn typed_in(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> String {
 #[test]
 fn select_all_typed_between_letters_in_one_frame_takes_in_the_letters_before_it() {
     let rest = [typing("bc"), chord(&["LeftCtrl"], "A"), typing("x")];
-    assert_eq!(typed_in("hierarchy-filter", &[typing("a")], &rest), "x");
+    for id in ["hierarchy-filter", "new-project-name"] {
+        assert_eq!(typed_in(id, &[typing("a")], &rest), "x", "{id}");
+    }
 }
 
 #[test]
 fn home_typed_between_letters_in_one_frame_puts_the_next_letter_first() {
     let rest = [typing("b"), tap("End"), tap("Home"), typing("c")];
-    assert_eq!(typed_in("hierarchy-filter", &[typing("a")], &rest), "cab");
+    for id in ["hierarchy-filter", "new-project-name"] {
+        assert_eq!(typed_in(id, &[typing("a")], &rest), "cab", "{id}");
+    }
+}
+
+#[test]
+fn the_first_letter_typed_into_the_new_project_name_stays() {
+    let typed = typed_in("new-project-name", &[typing("B")], &[typing("ad Name")]);
+    assert_eq!(typed, "Bad Name");
 }

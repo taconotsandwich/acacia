@@ -239,9 +239,6 @@ impl Update for EditorShell {
                 .report(cx.elapsed(), actions::result(result));
             changed = true;
         }
-        changed |= cx
-            .resource::<EditorPlatform>()
-            .is_some_and(|platform| self.projects.observe(&platform));
         if let Some(authoring) = cx.resource::<EditorAuthoring>() {
             changed |= self.authoring != *authoring;
             self.authoring = authoring.clone();
@@ -564,6 +561,12 @@ impl Update for EditorShell {
             changed |= self.open_native_context(cx, &session);
             changed |= self.keyboard(cx, &session, window, text_focused, shortcut);
         }
+        // Read once this frame's events have edited the dialog's draft: the
+        // draft read before them would put the text from before this frame's
+        // typing back into the field being typed in.
+        changed |= cx
+            .resource::<EditorPlatform>()
+            .is_some_and(|platform| self.projects.observe(&platform));
         self.publish_shell(
             cx,
             &session,
