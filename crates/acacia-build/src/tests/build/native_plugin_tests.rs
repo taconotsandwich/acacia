@@ -184,8 +184,14 @@ fn native_plugin_snapshots_isolate_client_and_server_artifacts() {
 #[test]
 fn native_plugin_build_lock_covers_shared_target_artifact() {
     let dir = tempfile::tempdir().unwrap();
-    let first = acquire_native_plugin_build_lock(dir.path(), "x86_64-unknown-linux-gnu", "release")
-        .unwrap();
+    let first = acquire_native_plugin_build_lock(
+        dir.path(),
+        "x86_64-unknown-linux-gnu",
+        "release",
+        None,
+        &|| false,
+    )
+    .unwrap();
     let second = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)

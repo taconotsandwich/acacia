@@ -75,9 +75,14 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
             &mut metadata_command,
         )
         .unwrap();
-        let _lock =
-            acquire_native_plugin_build_lock(target_directory.as_std_path(), triple, "debug")
-                .unwrap();
+        let _lock = acquire_native_plugin_build_lock(
+            target_directory.as_std_path(),
+            triple,
+            "debug",
+            None,
+            &|| false,
+        )
+        .unwrap();
         assert_eq!(
             target_directory.canonicalize().unwrap(),
             expected.canonicalize().unwrap(),

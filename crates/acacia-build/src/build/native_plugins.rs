@@ -186,6 +186,12 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             target_directory.as_std_path(),
             &target_triple,
             profile_subdir,
+            ctx.process_deadline,
+            &|| {
+                ctx.process_cancellation
+                    .as_ref()
+                    .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+            },
         )?;
         let mut command = std::process::Command::new("cargo");
         command
@@ -196,12 +202,12 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         super::cargo_jobs::append_explicit_jobs(&mut command);
         configure_native_plugin_server_build(&mut command, parsed, ctx.is_server());
         configure_runtime_build_env(ctx.target, &target_triple, &mut command)?;
-        let status = command.status().map_err(|e| {
-            CliError::Other(format!("native plugin '{key}': failed to run cargo: {e}"))
-        })?;
-        if !status.success() {
+        let output = ctx.run_command(&mut command, &format!("build native plugin '{key}'"))?;
+        if !output.status.success() {
             return Err(CliError::Other(format!(
-                "native plugin '{key}' failed to build ({status})"
+                "native plugin '{key}' failed to build ({}): {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
             )));
         }
 
@@ -303,7 +309,10 @@ pub(super) fn acquire_native_plugin_build_lock(
     target_dir: &Path,
     target_triple: &str,
     profile: &str,
+    deadline: Option<std::time::Instant>,
+    canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<FileLock, CliError> {
+    acacia_process_supervisor::check_cancellation("lock native plugin build", deadline, canceled)?;
     std::fs::create_dir_all(target_dir)?;
     let lock_path = target_dir.join(format!(
         ".acacia-native-plugin-{}-{profile}.lock",
@@ -315,12 +324,8 @@ pub(super) fn acquire_native_plugin_build_lock(
         .read(true)
         .write(true)
         .open(&lock_path)?;
-    FileLock::lock(lock_file).map_err(|error| {
-        CliError::Other(format!(
-            "failed to lock native plugin build at {}: {error}",
-            lock_path.display()
-        ))
-    })
+    acacia_process_supervisor::lock_file(lock_file, "lock native plugin build", deadline, canceled)
+        .map_err(Into::into)
 }
 
 pub(super) fn snapshot_native_plugin_artifact(
