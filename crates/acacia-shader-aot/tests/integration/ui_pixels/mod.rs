@@ -18,6 +18,7 @@ mod canvas_scale;
 mod colors;
 mod gallery;
 mod glyph_alpha;
+mod gradients;
 mod modes;
 mod resize;
 mod shadows;

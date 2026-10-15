@@ -61,7 +61,7 @@ pub(super) fn gradient_quad(
     let size = [box_.rect.width, box_.rect.height];
     let geometry = paint_geometry(gradient.geometry, size);
     let line_length = geometry.line_length(size);
-    let stops: Vec<acacia_ui_paint::GradientStop> = gradient
+    let mut stops: Vec<acacia_ui_paint::GradientStop> = gradient
         .stops
         .iter()
         .map(|stop| acacia_ui_paint::GradientStop {
@@ -75,11 +75,24 @@ pub(super) fn gradient_quad(
             }),
         })
         .collect();
+    // The ramp stores eight-bit channels. Keep a shared low opacity in the
+    // floating-point draw color so faint stops retain the full alpha range
+    // during ramp interpolation instead of collapsing to a few levels.
+    let alpha_scale = stops
+        .iter()
+        .map(|stop| stop.color[3])
+        .fold(0.0, f32::max)
+        .min(1.0);
+    if alpha_scale > 0.0 && alpha_scale < 1.0 {
+        for stop in &mut stops {
+            stop.color[3] /= alpha_scale;
+        }
+    }
     Some(UiGradientQuad {
         position: [box_.rect.x, box_.rect.y],
         size,
         corner_radii: box_.corner_radii,
-        color: [1.0, 1.0, 1.0, opacity],
+        color: [1.0, 1.0, 1.0, opacity * alpha_scale],
         gradient: NormalizedGradient::normalize(geometry, &stops)?,
     })
 }
