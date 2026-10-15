@@ -223,7 +223,7 @@ impl Av1Decoder {
             width,
             height,
             color: FrameColor {
-                matrix: color_matrix(header.mtrx, width, height),
+                matrix: color_matrix(header.mtrx, width, height)?,
                 range: color_range(header.color_range),
                 primaries: color_primaries(header.pri),
                 transfer: transfer_function(header.trc)?,
@@ -364,21 +364,21 @@ fn decode_error(what: &str, error: i32) -> VideoError {
     ))
 }
 
-/// Pick the conversion matrix, falling back the way the FFmpeg backend does.
-///
-/// AV1 signals `Unspecified` for most encoder output, including everything the
-/// canonical import path produces, so the fallback is the common case rather
-/// than an edge. It has to match the FFmpeg backend's exactly: the two decode
-/// the same fixtures during conformance and a disagreement here would read as
-/// a decoder bug.
-fn color_matrix(matrix: headers::Dav1dMatrixCoefficients, width: u32, height: u32) -> ColorMatrix {
+/// Guess from dimensions only when metadata is unspecified. An explicit
+/// unsupported matrix must not be interpreted with different coefficients.
+pub(super) fn color_matrix(
+    matrix: headers::Dav1dMatrixCoefficients,
+    width: u32,
+    height: u32,
+) -> Result<ColorMatrix, VideoError> {
     match matrix {
-        headers::DAV1D_MC_FCC
-        | headers::DAV1D_MC_BT470BG
-        | headers::DAV1D_MC_BT601
-        | headers::DAV1D_MC_SMPTE240 => ColorMatrix::Bt601,
-        headers::DAV1D_MC_UNKNOWN if width < 1280 && height <= 576 => ColorMatrix::Bt601,
-        _ => ColorMatrix::Bt709,
+        headers::DAV1D_MC_BT470BG | headers::DAV1D_MC_BT601 => Ok(ColorMatrix::Bt601),
+        headers::DAV1D_MC_BT709 => Ok(ColorMatrix::Bt709),
+        headers::DAV1D_MC_UNKNOWN if width < 1280 && height <= 576 => Ok(ColorMatrix::Bt601),
+        headers::DAV1D_MC_UNKNOWN => Ok(ColorMatrix::Bt709),
+        explicit => Err(VideoError::Unsupported(format!(
+            "AV1 matrix coefficients {explicit:?} are not supported; expected BT.601 or BT.709"
+        ))),
     }
 }
 
