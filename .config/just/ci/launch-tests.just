@@ -51,6 +51,29 @@ _test-launch:
     esac
     SH
     chmod +x "$temporary/bin/kubectl"
+    cat >"$temporary/bin/podman" <<'SH'
+    #!/usr/bin/env bash
+    set -eu
+    case "$1 $2" in
+        'container exists') [[ -f $CI_LAUNCH_FIXTURE/$3/container ]] ;;
+        'container inspect')
+            running=true; status=running
+            if [[ -f $CI_LAUNCH_FIXTURE/$3/completed ]]; then running=false; status=exited; fi
+            jq -n --argjson running "$running" --arg status "$status" '[{Config:{Labels:{"acacia.ci.owner":"fixture"}},State:{Running:$running,Status:$status,ExitCode:0}}]' ;;
+        'run -d')
+            while [[ $1 != --name ]]; do shift; done
+            directory=$CI_LAUNCH_FIXTURE/$2
+            printf 'create\n' >>"$directory/creates"
+            [[ $(cat "$directory/mode") != accepted-stall ]] || touch "$directory/container"
+            printf '%s\n' "$$" >"$directory/stalled-pid"
+            trap '' TERM
+            while :; do sleep 1; done ;;
+        'logs stalled'|'logs accepted-stall') echo 'submission fixture log' ;;
+        'rm --volumes') rm -f "$CI_LAUNCH_FIXTURE/$3/container" ;;
+        *) exit 125 ;;
+    esac
+    SH
+    chmod +x "$temporary/bin/podman"
     export PATH="$temporary/bin:$PATH"
     check() { "$@" >/dev/null || die "launch assertion failed: $*"; }
     fixture() {
@@ -133,3 +156,35 @@ _test-launch:
     ci collect exhausted >/dev/null
     ci cleanup exhausted >/dev/null
     check test "$(ci _available unrelated 1 1024)" = true
+    jq '.cpus=2 | .memory_mib=2048 | .max_runs=2' "$CI_STATE/config.json" | atomic "$CI_STATE/config.json"
+    for name in stalled accepted-stall; do
+        fixture "$name" "$name"
+        jq '.backend="podman" | .submission_deadline=2' "$CI_STATE/runs/$name/input/spec.json" | atomic "$CI_STATE/runs/$name/input/spec.json"
+        started=$SECONDS
+        ci _launch "$name" &
+        launcher=$!
+        until=$((SECONDS+3))
+        until [[ -f $CI_LAUNCH_FIXTURE/$name/stalled-pid ]]; do
+            ((SECONDS < until)) || die 'submission did not reach the stall'
+            sleep 0.05
+        done
+        check flock -w 1 "$CI_STATE/.admission.lock" true
+        check test "$(ci _available unrelated 1 1024)" = true
+        if [[ $name == stalled ]]; then
+            fixture unrelated accepted
+            timeout 2 just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _launch unrelated
+            check test -f "$CI_STATE/runs/unrelated/submitted.json"
+            timeout 2 just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" cancel "$name" >"$temporary/cancel.json"
+            check test -f "$CI_STATE/runs/$name/cancelled.json"
+            check jq -e '.outcome == "cancelling" and .terminal == false' "$temporary/cancel.json"
+            complete unrelated
+        fi
+        wait "$launcher"
+        check test "$((SECONDS-started))" -lt 8
+        check jq -e '.attempts[0].timed_out and (.attempts[0].error|contains("deadline"))' "$CI_STATE/runs/$name/launch.json"
+        if [[ $name == accepted-stall ]]; then
+            ci _launch "$name"
+            check test "$(wc -l <"$CI_LAUNCH_FIXTURE/$name/creates")" -eq 1
+            complete "$name"
+        else ci collect "$name" >/dev/null; ci cleanup "$name" >/dev/null; fi
+    done

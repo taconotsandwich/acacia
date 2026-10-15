@@ -35,10 +35,11 @@ _available name cpus memory:
         reserved=false
         for test_run in "${reserved_tests[@]}"; do [[ $(jq -r .id "$path") != "$test_run" ]] || reserved=true; done
         $reserved && continue
-        state=$(ci status "$(jq -r .id "$path")")
+        # Runtime operations must never occur under the admission lock.
+        # Intent is persisted before submitting, and cleanup releases it.
         pending=false
         [[ ! -f ${path%/input/spec.json}/launch.json ]] || pending=$(jq .pending "${path%/input/spec.json}/launch.json")
-        if [[ $pending == true || -f ${path%/input/spec.json}/submitted.json || $(jq -r .outcome <<<"$state") == running || $(jq -r .outcome <<<"$state") == unknown ]]; then
+        if [[ $pending == true || -f ${path%/input/spec.json}/submitted.json ]]; then
             cpu=$((cpu + $(jq -r .cpus "$path")))
             memory=$((memory + $(jq -r .memory_mib "$path")))
             count=$((count+1))
@@ -119,7 +120,7 @@ _coordinate:
             else
                 pending=true
                 if [[ -f $directory/cancelled.json && $(jq -r .outcome <<<"$state") != unknown ]]; then ci cancel "$name" >/dev/null || true
-                elif [[ $(jq -r .outcome <<<"$state") == queued || -f $directory/launch.json && ! -f $directory/submitted.json ]]; then ci _launch "$name" || true; fi
+                elif [[ $(jq -r .outcome <<<"$state") == queued || -f $directory/launch.json && ! -f $directory/submitted.json ]]; then ci _launch "$name" & fi
             fi
         done
         jq -n --argjson pid "$$" --argjson checked_at "$(now)" --argjson pending "$pending" '{pid:$pid,checked_at:$checked_at,pending:$pending}' | atomic "$CI_STATE/coordinator.json"

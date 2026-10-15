@@ -1,7 +1,7 @@
 # Options: --source commit|worktree, --revision REF, --root PATH, --image DIGEST,
 # --backend kubernetes|podman, --tier NAME, --only FILTER, --artifact PATH,
 # --cpus N, --memory-mib N, --disk-mib N, --output-mib N, --jobs N, --deadline SECONDS,
-# --iterations N, --cache-prefix PREFIX, --command ARGV...
+# --submission-deadline SECONDS, --iterations N, --cache-prefix PREFIX, --command ARGV...
 # Capture an immutable source snapshot and enqueue one verification workload.
 submit *args:
     #!/usr/bin/env bash
@@ -29,7 +29,7 @@ _capture *args:
             --image) image=${2:?}; shift 2 ;;
             --name) name=${2:?}; shift 2 ;;
             --backend|--cache-prefix) key=${1#--}; key=${key//-/_}; spec=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$spec"); shift 2 ;;
-            --cpus|--memory-mib|--disk-mib|--output-mib|--jobs|--deadline|--iterations)
+            --cpus|--memory-mib|--disk-mib|--output-mib|--jobs|--deadline|--submission-deadline|--iterations)
                 positive "$1" "${2:?}"; key=${1#--}; key=${key//-/_}
                 spec=$(jq -c --arg key "$key" --argjson value "$2" '.[$key]=$value' <<<"$spec"); shift 2 ;;
             --tier|--only|--artifact)

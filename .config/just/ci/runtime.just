@@ -18,9 +18,9 @@ _podman-observe name record:
     temporary=$(mktemp -d "${record%/*}/read.XXXXXX")
     trap 'rm -rf "$temporary"' EXIT
     state=unknown; object=null; operation=exists; code=0
-    if timeout 15 podman container exists "$name" >"$temporary/stdout" 2>"$temporary/error"; then
+    if timeout --kill-after=2 15 podman container exists "$name" >"$temporary/stdout" 2>"$temporary/error"; then
         operation=inspect
-        if timeout 15 podman container inspect "$name" >"$temporary/object" 2>"$temporary/error"; then
+        if timeout --kill-after=2 15 podman container inspect "$name" >"$temporary/object" 2>"$temporary/error"; then
             if object=$(jq -e 'if type == "array" and length == 1 and (.[0].State|type) == "object" then .[0] else error("invalid container inspection") end' "$temporary/object" 2>"$temporary/error"); then state=present; else code=125; object=null; fi
         else code=$?; fi
     else

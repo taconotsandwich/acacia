@@ -52,7 +52,8 @@ _observe run:
     outcome=running
     if ! $present; then
         reason='"execution object is absent"'
-        if $cancelled; then outcome=cancelled; completed=true
+        if $cancelled && [[ -f $CI_RUN/launch.json ]] && jq -e --argjson at "$(now)" '.state == "submitting" and .attempts[-1].expires_at > $at' "$CI_RUN/launch.json" >/dev/null; then outcome=cancelling
+        elif $cancelled; then outcome=cancelled; completed=true
         elif [[ -f $CI_RUN/submission-failed.json ]]; then outcome=infrastructure-failed; completed=true; reason=$(jq .reason "$CI_RUN/submission-failed.json")
         elif $submitted; then outcome=infrastructure-failed; completed=true
         else outcome=queued; fi
@@ -131,13 +132,21 @@ cancel run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
-    exec 8>"$CI_STATE/.admission.lock" 9>"$CI_RUN/.launch.lock" 6>"$CI_RUN/.collect.lock"
-    flock 8; flock 9; flock 6
-    state=$(ci _observe "$1")
-    if [[ $(jq -r .terminal <<<"$state") == true ]]; then flock -u 6; flock -u 9; flock -u 8; ci collect "$1"; exit 0; fi
+    if [[ -f $CI_RUN/retained.json ]]; then cat "$CI_RUN/retained.json"; exit 0; fi
+    # Intent never waits for external submission or observation. The
+    # coordinator finishes cancellation once the bounded launcher settles.
     jq -n --argjson requested_at "$(now)" '{requested_at:$requested_at}' | atomic "$CI_RUN/cancelled.json"
+    exec 9>"$CI_RUN/.launch.lock" 6>"$CI_RUN/.collect.lock"
+    if ! flock -n 9; then
+        jq -n --arg id "$1" '{id:$id,terminal:false,outcome:"cancelling",reason:"cancellation recorded; launch reconciliation pending"}'
+        exit 0
+    fi
+    flock 6
+    state=$(ci _observe "$1")
+    if [[ $(jq -r .terminal <<<"$state") == true ]]; then flock -u 6; flock -u 9; ci collect "$1"; exit 0; fi
     if [[ $(jq -r .outcome <<<"$state") == unknown ]]; then flock -u 6; printf '%s\n' "$state"; exit 0; fi
-    if [[ $(jq -r .outcome <<<"$state") == queued ]]; then flock -u 6; flock -u 9; flock -u 8; ci collect "$1"; exit 0; fi
+    if [[ $(jq -r .outcome <<<"$state") == cancelling ]]; then printf '%s\n' "$state"; exit 0; fi
+    if [[ $(jq -r .outcome <<<"$state") == queued ]]; then flock -u 6; flock -u 9; ci collect "$1"; exit 0; fi
     mkdir -p "$CI_RUN/results/controller"
     printf '%s\n' "$state" | atomic "$CI_RUN/results/controller/before-cancel.json"
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
@@ -145,7 +154,7 @@ cancel run:
         while IFS= read -r name; do retained_log "$CI_RUN/results/controller/$name-cancel.log" kube logs "$name" -n "$CI_NAMESPACE" -c worker || true; done < <(jq -r '.items[].metadata.name' "$CI_RUN/results/controller/cancel-pods.json")
         kube delete job "$1" -n "$CI_NAMESPACE" --ignore-not-found --cascade=foreground --wait=false >&2
     else
-        podman stop --time 20 "$1" >&2
+        timeout --kill-after=2 30 podman stop --time 20 "$1" >&2
     fi
     flock -u 6
     ci status "$1"
