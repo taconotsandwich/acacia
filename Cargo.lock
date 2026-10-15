@@ -5033,8 +5033,6 @@ dependencies = [
 ]
 
 [[package]]
-
-[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10240,8 +10238,6 @@ dependencies = [
  "rustix 1.1.4",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
 
 [[package]]
 name = "textwrap"
