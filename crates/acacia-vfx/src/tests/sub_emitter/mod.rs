@@ -1,4 +1,5 @@
 use super::*;
+mod culling;
 use std::sync::Arc;
 
 use acacia_core::AssetId;
@@ -58,7 +59,12 @@ fn release_children(
     parent: &ParticleEffect,
     children: &[Option<&ParticleEffect>],
 ) {
-    emitter.simulate_sub_emitters(&CompiledEffect::compile(parent), &resolved(children), STEP);
+    emitter.simulate_sub_emitters(
+        &CompiledEffect::compile(parent),
+        &resolved(children),
+        STEP,
+        None,
+    );
 }
 
 fn sub(event: SubEmitterEventDesc, effect: AssetRef<ParticleEffect>, count: u32) -> SubEmitterDesc {
@@ -284,6 +290,7 @@ fn a_gpu_system_releases_nothing_on_the_cpu() {
         &CompiledEffect::compile(&parent),
         &resolved(&[Some(&child)]),
         STEP,
+        None,
     );
 
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
@@ -378,6 +385,7 @@ fn a_2d_emitter_releases_children_the_same_way() {
         &CompiledEffect::compile(&parent),
         &resolved(&[Some(&child)]),
         STEP,
+        None,
     );
 
     assert_eq!(emitter.sub_emitter_particle_count(), 6);

@@ -40,12 +40,16 @@ macro_rules! define_emitter_sub_emitters {
                 effect: &CompiledEffect,
                 children: &[Option<Arc<CompiledEffect>>],
                 dt: f32,
+                budget: Option<&mut crate::budget::VfxBudget>,
             ) {
                 if effect.sub_emitters.is_empty() && self.core.sub_emitters.is_empty() {
                     return;
                 }
                 sync_states(&mut self.core.sub_emitters, &effect.sub_emitters);
-                self.release_children(effect, children, dt);
+                if !self.core.frame_simulated {
+                    return;
+                }
+                self.release_children(effect, children, dt, budget);
             }
         }
     };

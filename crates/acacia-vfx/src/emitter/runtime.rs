@@ -18,6 +18,7 @@ pub(crate) trait ParticleSystemComponent:
     fn authored_seed(&self) -> u64;
     fn finished_action(&self) -> FinishedAction;
     fn core(&self) -> &EmitterCore<Self::Vec>;
+    fn invalidate_effect(&mut self);
     fn capacity_for(&self, effect_max: u32) -> u32;
     fn simulate_compiled(
         &mut self,
@@ -36,6 +37,7 @@ pub(crate) trait ParticleSystemComponent:
         effect: &CompiledEffect,
         children: &[Option<Arc<CompiledEffect>>],
         dt: f32,
+        budget: Option<&mut crate::budget::VfxBudget>,
     );
     fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent>;
     fn drain_collision_events(&mut self) -> std::vec::Drain<'_, ParticleCollisionEvent>;
@@ -78,6 +80,10 @@ macro_rules! define_particle_system {
                 &self.core
             }
 
+            fn invalidate_effect(&mut self) {
+                self.core.invalidate_effect();
+            }
+
             fn capacity_for(&self, effect_max: u32) -> u32 {
                 $name::capacity_for(self, effect_max)
             }
@@ -108,8 +114,9 @@ macro_rules! define_particle_system {
                 effect: &CompiledEffect,
                 children: &[Option<Arc<CompiledEffect>>],
                 dt: f32,
+                budget: Option<&mut crate::budget::VfxBudget>,
             ) {
-                $name::simulate_sub_emitters(self, effect, children, dt);
+                $name::simulate_sub_emitters(self, effect, children, dt, budget);
             }
 
             fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent> {

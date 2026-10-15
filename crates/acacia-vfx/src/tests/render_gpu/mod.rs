@@ -4,6 +4,8 @@ use crate::effect::{ParticleEffect, SubEmitterDesc};
 use crate::gpu::{GpuChildStep, GpuStepPlan};
 use acacia_core::AssetRef;
 
+mod lifecycle;
+
 fn compiled(effect: &ParticleEffect) -> Arc<CompiledEffect> {
     Arc::new(CompiledEffect::compile(effect))
 }
@@ -78,6 +80,7 @@ fn a_child_step_names_its_trigger_event() {
             effect: Arc::clone(&effect),
             event,
             count: 4,
+            spawn: 3,
             seed: 5,
             dt: 0.25,
             time: 2.0,
@@ -85,7 +88,11 @@ fn a_child_step_names_its_trigger_event() {
         };
         let step = child_step(&child, 64, 6);
         assert_eq!(step.spawn, [64, 4, kind, 0]);
-        assert_eq!(step.limits, [0; 4], "a sub-emitter fills its pool");
+        assert_eq!(
+            step.limits,
+            [3, 0, 0, 0],
+            "the child release carries its reservation"
+        );
         assert_eq!(step.time[..2], [0.25, 2.0]);
         assert_eq!(step.misc[0], 5);
     }
@@ -96,18 +103,22 @@ fn readback_counts_split_into_emitter_samples() {
     let first = GpuEmitterId {
         entity: Entity::new(1, 0),
         dimension: ParticleDimension::D3,
+        instance: crate::gpu::GpuInstance::default(),
     };
     let second = GpuEmitterId {
         entity: Entity::new(1, 0),
         dimension: ParticleDimension::D2,
+        instance: crate::gpu::GpuInstance::default(),
     };
     let entries = [
         ReadbackEntry {
+            clear_generation: 7,
             id: first,
             frame: 8,
             children: 2,
         },
         ReadbackEntry {
+            clear_generation: 7,
             id: second,
             frame: 4,
             children: 0,
@@ -120,6 +131,7 @@ fn readback_counts_split_into_emitter_samples() {
             (
                 first,
                 AliveSample {
+                    clear_generation: 7,
                     frame: 8,
                     alive: 10,
                     children: 7,
@@ -128,6 +140,7 @@ fn readback_counts_split_into_emitter_samples() {
             (
                 second,
                 AliveSample {
+                    clear_generation: 7,
                     frame: 4,
                     alive: 7,
                     children: 0,

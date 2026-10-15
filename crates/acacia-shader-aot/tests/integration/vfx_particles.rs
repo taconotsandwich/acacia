@@ -23,6 +23,8 @@ use acacia_vfx::{
 };
 use glam::{Quat, Vec3, Vec4};
 
+mod conformance;
+
 pub(super) const DT: f32 = 1.0 / 30.0;
 pub(super) const FRAMES: usize = 45;
 pub(super) const SEED: u64 = 0x5eed;

@@ -83,6 +83,9 @@ fn run_frames(
     match encode_frame(gpu, state, &scripts) {
         Ok(()) => {
             for script in scripts {
+                if let Some(emitter) = emitter_mut(world, script.id) {
+                    emitter.record_execution(script.frame, &script.step_deltas, script.child_dt);
+                }
                 if let Some(grow) = script.grow {
                     grow.release(&mut state.pool);
                 }
@@ -174,8 +177,20 @@ fn encode_slot(
     let capacity = slot.capacity();
     if let Some(grow) = &script.grow {
         // The moved particles' alive and free lists, before anything spawns.
-        dispatch(pass, &pipelines.compact_reset, &groups.compact, grow.compact, 1);
-        dispatch(pass, &pipelines.compact, &groups.compact, grow.compact, capacity);
+        dispatch(
+            pass,
+            &pipelines.compact_reset,
+            &groups.compact,
+            grow.compact,
+            1,
+        );
+        dispatch(
+            pass,
+            &pipelines.compact,
+            &groups.compact,
+            grow.compact,
+            capacity,
+        );
     }
     if let Some(offset) = script.clear {
         dispatch(
@@ -342,6 +357,7 @@ fn copy_alive_counts(
             .collect();
         entries.push(ReadbackEntry {
             id: script.id,
+            clear_generation: slot.clear_generation,
             frame: slot.last_frame,
             children: children.len() as u32,
         });

@@ -10,6 +10,7 @@ const READBACK_INTERVAL: u64 = 4;
 #[derive(Debug, Clone, Copy)]
 struct ReadbackEntry {
     id: GpuEmitterId,
+    clear_generation: u32,
     frame: u64,
     children: u32,
 }
@@ -176,6 +177,7 @@ fn samples(entries: &[ReadbackEntry], counts: &[u32]) -> Vec<(GpuEmitterId, Aliv
         out.push((
             entry.id,
             AliveSample {
+                clear_generation: entry.clear_generation,
                 frame: entry.frame,
                 alive: window[0],
                 children: window[1..]

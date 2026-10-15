@@ -23,6 +23,9 @@ struct SortScript {
 /// ring is uploaded and encoded after.
 struct SlotScript {
     id: GpuEmitterId,
+    frame: u64,
+    step_deltas: Vec<f32>,
+    child_dt: f32,
     /// Dynamic offset of the emitter pool's clear, when it needs one.
     clear: Option<u32>,
     /// Each step's dynamic offset and spawn threads.
@@ -94,6 +97,7 @@ fn child_step(step: &crate::gpu::GpuChildStep, capacity: u32, index_count: u32) 
     let mut gpu_step = GpuStep {
         time: [step.dt, step.time, residual, step.effect.trail_interval],
         spawn: [capacity, step.count, event_kind(step.event), 0],
+        limits: [step.spawn, 0, 0, 0],
         misc: [
             step.seed,
             shift,
@@ -289,6 +293,21 @@ fn prepare_slot(
     let limit = frame.requested.min(capacity);
     let mut script = SlotScript {
         id,
+        frame: plan.frame,
+        step_deltas: plan.steps.iter().map(|step| step.dt).collect(),
+        child_dt: slot
+            .children
+            .iter()
+            .enumerate()
+            .filter(|(_, child)| child.is_some())
+            .map(|(index, _)| {
+                plan.children
+                    .iter()
+                    .find(|step| step.index == index)
+                    .map_or(0.0, |step| step.dt)
+            })
+            .reduce(f32::min)
+            .unwrap_or_else(|| plan.steps.iter().map(|step| step.dt).sum()),
         clear: None,
         steps: Vec::with_capacity(plan.steps.len()),
         children: Vec::new(),
@@ -305,7 +324,13 @@ fn prepare_slot(
         }
     }
     for step in &plan.steps {
-        let offset = ring.push(&main_step(plan, step, effect, (capacity, limit), index_count));
+        let offset = ring.push(&main_step(
+            plan,
+            step,
+            effect,
+            (capacity, limit),
+            index_count,
+        ));
         script.steps.push((offset, step.spawn.min(limit)));
     }
     if !plan.steps.is_empty() && slot.events_capacity > 0 {
@@ -323,7 +348,8 @@ fn prepare_slot(
         let threads = slot
             .events_capacity
             .saturating_mul(step.count)
-            .min(child_capacity);
+            .min(child_capacity)
+            .min(step.spawn);
         script.children.push(ChildScript {
             index: step.index,
             clear,

@@ -8,6 +8,7 @@
 pub(crate) struct GpuEmitterId {
     pub entity: Entity,
     pub dimension: ParticleDimension,
+    pub instance: crate::gpu::GpuInstance,
 }
 
 /// The half of an emitter component the executor writes: it takes the
@@ -16,6 +17,7 @@ trait GpuPlanExchange {
     fn take_plan(&mut self) -> GpuFramePlan;
     fn return_plan(&mut self, plan: GpuFramePlan);
     fn record_sample(&mut self, sample: AliveSample);
+    fn record_execution(&mut self, frame: u64, steps: &[f32], child_dt: f32);
 }
 
 /// The executor's view of an emitter component, for either dimension.
@@ -47,6 +49,10 @@ macro_rules! impl_gpu_emitter_component {
 
             fn record_sample(&mut self, sample: AliveSample) {
                 self.record_gpu_sample(sample);
+            }
+
+            fn record_execution(&mut self, frame: u64, steps: &[f32], child_dt: f32) {
+                self.record_gpu_execution(frame, steps, child_dt);
             }
         }
 
@@ -114,12 +120,14 @@ fn emitter_mut(world: &mut World, id: GpuEmitterId) -> Option<&mut dyn GpuPlanEx
     if id.dimension == ParticleDimension::D3 {
         return world
             .get_component_mut::<GpuParticleSystem3D>(id.entity)
+            .filter(|emitter| emitter.core().gpu.instance == id.instance)
             .map(|emitter| emitter as &mut dyn GpuPlanExchange);
     }
     #[cfg(feature = "particles2d")]
     if id.dimension == ParticleDimension::D2 {
         return world
             .get_component_mut::<GpuParticleSystem2D>(id.entity)
+            .filter(|emitter| emitter.core().gpu.instance == id.instance)
             .map(|emitter| emitter as &mut dyn GpuPlanExchange);
     }
     None
@@ -350,6 +358,7 @@ fn emitter_frame<C: GpuEmitterComponent>(
         id: GpuEmitterId {
             entity,
             dimension: C::DIMENSION,
+            instance: core.gpu.instance,
         },
         plan: GpuFramePlan::default(),
         requested: emitter

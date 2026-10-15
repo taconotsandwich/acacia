@@ -38,10 +38,14 @@ pub(crate) struct EmitterCore<V: SimVec> {
     /// The emitter's transform at its last step (emitter velocity and
     /// distance travelled are measured against it).
     pub transform: Option<EmitterTransform<V>>,
+    /// Whether the parent's current frame advanced, allowing its children
+    /// to release and advance too.
+    pub frame_simulated: bool,
     /// Whether the particles are stored in the emitter's frame.
     pub local: bool,
     /// The effect's own particle cap, once the effect has resolved.
     pub effect_max: Option<u32>,
+    pub resolved_effect: Option<acacia_core::AssetId>,
     pub death_events: Vec<ParticleDeathEvent>,
     /// The seed of the particle behind each death event.
     pub death_seeds: Vec<u32>,
@@ -87,8 +91,10 @@ impl<V: SimVec> EmitterCore<V> {
             declared: Arc::from(Vec::new()),
             override_warned: false,
             transform: None,
+            frame_simulated: false,
             local: false,
             effect_max: None,
+            resolved_effect: None,
             death_events: Vec::new(),
             death_seeds: Vec::new(),
             collision_events: Vec::new(),
@@ -158,6 +164,7 @@ impl<V: SimVec> EmitterCore<V> {
         self.pending_emit = 0;
         self.emit_requests.clear();
         self.seek = None;
+        self.frame_simulated = false;
         self.births.clear();
         self.death_events.clear();
         self.death_seeds.clear();
@@ -230,6 +237,20 @@ impl<V: SimVec> EmitterCore<V> {
         count
     }
 
+    pub(crate) fn budget_count(&self) -> u32 {
+        let count = self
+            .sub_emitters
+            .iter()
+            .fold(self.particles.count(), |sum, sub| {
+                sum.saturating_add(sub.particles().count())
+            });
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+        let count = count
+            .saturating_add(self.gpu.main_admissions.count())
+            .saturating_add(self.gpu.child_admissions.count());
+        count
+    }
+
     /// Whether any particle, the emitter's own or a sub-emitter's, is alive.
     pub(crate) fn has_live_particles(&self) -> bool {
         !self.particles.is_empty()
@@ -249,6 +270,8 @@ impl<V: SimVec> EmitterCore<V> {
     /// finished so the simulate system reports it.
     pub(crate) fn finish(&mut self) {
         self.playback.stop();
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+        self.clear_gpu_particles();
         self.finished = true;
     }
 
@@ -269,14 +292,27 @@ impl<V: SimVec> EmitterCore<V> {
         }
     }
 
+    pub(crate) fn invalidate_effect(&mut self) {
+        self.frame_simulated = false;
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+        if self.resolved_effect.is_some() {
+            // The executor releases a pool whose effect is unavailable.
+            // Its old readbacks and admissions cannot describe the next pool.
+            self.clear_gpu_particles();
+        }
+        self.resolved_effect = None;
+        self.effect_max = None;
+        self.declared = Arc::from([]);
+        self.parameters.clear();
+        self.override_warned = false;
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+        self.gpu.plan.clear();
+    }
+
     /// Resolve this step's parameter values from the effect's declarations
     /// and the instance's overrides, warning once about any override that
     /// does not apply.
-    fn resolve_parameters(
-        &mut self,
-        effect: &CompiledEffect,
-        overrides: &ParameterOverrides,
-    ) {
+    fn resolve_parameters(&mut self, effect: &CompiledEffect, overrides: &ParameterOverrides) {
         if !Arc::ptr_eq(&self.declared, &effect.parameters) {
             self.declared = Arc::clone(&effect.parameters);
             self.override_warned = false;

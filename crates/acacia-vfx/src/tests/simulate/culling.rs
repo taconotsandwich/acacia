@@ -56,7 +56,8 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
     assert_eq!(
         handle.state(),
         HandleState::Loaded,
-        "test effect must load synchronously"
+        "test effect must load synchronously: {:?}",
+        handle.error()
     );
     server
 }
@@ -110,7 +111,10 @@ fn spawn_camera_3d(world: &mut World, position: Vec3, camera: Camera3D) -> Entit
 #[cfg(feature = "particles3d")]
 fn spawn_emitter_3d(world: &mut World, effect_id: AssetId, position: Vec3) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, CpuParticleSystem3D::from_ref(AssetRef::new(effect_id)));
+    world.add_component(
+        entity,
+        CpuParticleSystem3D::from_ref(AssetRef::new(effect_id)),
+    );
     world.add_component(entity, transform_3d(position));
     entity
 }
@@ -378,7 +382,10 @@ fn spawn_camera_2d(world: &mut World, position: Vec2) {
 #[cfg(feature = "particles2d")]
 fn spawn_emitter_2d(world: &mut World, effect_id: AssetId, position: Vec2) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, CpuParticleSystem2D::from_ref(AssetRef::new(effect_id)));
+    world.add_component(
+        entity,
+        CpuParticleSystem2D::from_ref(AssetRef::new(effect_id)),
+    );
     world.add_component(entity, transform_2d(position));
     entity
 }

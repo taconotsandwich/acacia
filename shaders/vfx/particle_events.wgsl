@@ -42,7 +42,7 @@ fn firings() -> u32 {
 fn admitted_count() -> vec2<u32> {
     let free = min(dead_indices[0], step.spawn.x);
     let total = firings() * step.spawn.y;
-    return vec2<u32>(free, min(total, free));
+    return vec2<u32>(free, min(min(total, free), step.limits.x));
 }
 
 @compute @workgroup_size(64)

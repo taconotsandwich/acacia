@@ -131,6 +131,7 @@ enum GpuPipelinesState {
 
 /// One GPU pool the pass draws this frame.
 struct GpuDrawEntry {
+    id: GpuEmitterId,
     shape: GpuDrawShape,
     blend: BlendMode,
     texture: Option<AssetId>,
@@ -140,24 +141,13 @@ struct GpuDrawEntry {
 
 /// One GPU pool staged for this frame's draw order.
 struct GpuStaged {
+    id: GpuEmitterId,
     key: EmitterKey,
     shape: GpuDrawShape,
     blend: BlendMode,
     texture: Option<AssetId>,
     uniform: VfxDrawUniform,
     rank: DrawRank,
-}
-
-impl VfxEmitterView {
-    /// The emitter dimension this view draws.
-    fn dimension(self) -> ParticleDimension {
-        match self {
-            #[cfg(feature = "particles3d")]
-            Self::ThreeD => ParticleDimension::D3,
-            #[cfg(feature = "particles2d")]
-            Self::TwoD => ParticleDimension::D2,
-        }
-    }
 }
 
 /// How one dimension's GPU pools join the draw order: the keys they draw
@@ -187,6 +177,7 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
         .on_gpu();
         let render = &item.effect.render;
         scratch.gpu.push(GpuStaged {
+            id: item.id,
             key,
             shape: item.shape,
             blend: render.blend,
@@ -237,6 +228,7 @@ impl VfxRenderResources {
             self.gpu_draws.insert(
                 item.key,
                 GpuDrawEntry {
+                    id: item.id,
                     shape: item.shape,
                     blend: item.blend,
                     texture: item.texture,
@@ -261,11 +253,7 @@ fn draw_gpu_pool(
     let GpuPipelinesState::Built(pipelines) = &resources.gpu_pipelines else {
         return;
     };
-    let id = GpuEmitterId {
-        entity: key.entity,
-        dimension: key.view.dimension(),
-    };
-    let Some(binding) = state.draw_binding(id, key.sub) else {
+    let Some(binding) = state.draw_binding(entry.id, key.sub) else {
         return;
     };
     pass.set_pipeline(pipelines.get(entry.shape, entry.blend));

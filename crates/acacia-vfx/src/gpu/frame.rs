@@ -54,6 +54,8 @@ pub(crate) struct GpuChildStep {
     pub event: SubEmitterEventDesc,
     /// Children released per event.
     pub count: u32,
+    /// Maximum total release admitted by the global budget this frame.
+    pub spawn: u32,
     /// The entry's seed (`sub_emitter_seed`).
     pub seed: u32,
     pub dt: f32,
@@ -97,6 +99,7 @@ impl GpuFramePlan {
 /// An alive-count readback: the device's live particles after a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct AliveSample {
+    pub clear_generation: u32,
     /// The plan frame whose work the counts include.
     pub frame: u64,
     /// The emitter's own particles.
@@ -106,10 +109,15 @@ pub(crate) struct AliveSample {
 }
 
 /// What the CPU knows about a GPU emitter's particles.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub(crate) struct GpuTracking {
+    pub instance: GpuInstance,
+    pub main_admissions: super::admissions::Admissions,
+    pub child_admissions: super::admissions::Admissions,
     /// Frames planned so far.
     pub planned: u64,
+    /// Last plan successfully submitted to the device.
+    pub executed: u64,
     /// The last frame whose plan could release particles.
     pub last_spawn: u64,
     /// The newest alive-count readback.
@@ -129,9 +137,46 @@ pub(crate) struct GpuTracking {
     pub plan: GpuFramePlan,
 }
 
+/// Unique even when a component is replaced on the same living entity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct GpuInstance(u64);
+
+impl Default for GpuInstance {
+    fn default() -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self(
+            NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+                .expect("GPU particle instance IDs exhausted"),
+        )
+    }
+}
+
+impl Clone for GpuTracking {
+    fn clone(&self) -> Self {
+        // Device buffers and asynchronous results belong only to the original.
+        Self::default()
+    }
+}
+
 impl GpuTracking {
+    pub(crate) fn discard_plan(&mut self) {
+        if !self.plan.is_empty() {
+            self.cancel_plan(self.plan.frame);
+            self.plan.clear();
+        }
+    }
+
+    pub(crate) fn cancel_plan(&mut self, frame: u64) {
+        self.main_admissions.cancel(frame);
+        self.child_admissions.cancel(frame);
+    }
+
     /// Forget everything about the device's particles (they were cleared).
     pub(crate) fn clear(&mut self) {
+        self.plan.clear();
+        self.main_admissions.clear();
+        self.child_admissions.clear();
         self.sample = None;
         self.trail_clock = 0.0;
         self.idle = 0.0;
@@ -152,8 +197,8 @@ impl GpuTracking {
     /// late by the difference between that bound and the real lifetimes.
     pub(crate) fn all_dead(&self) -> bool {
         if let Some(sample) = self.sample {
-            if sample.frame >= self.last_spawn {
-                return sample.alive == 0 && sample.children == 0;
+            if sample.frame >= self.last_spawn && sample.alive == 0 && sample.children == 0 {
+                return true;
             }
         }
         self.idle > self.lifetime_bound + self.child_lifetime
@@ -295,6 +340,9 @@ impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
         }
         if spawn > 0 {
             core.gpu.lifetime_bound = core.gpu.lifetime_bound.max(longest);
+            core.gpu
+                .main_admissions
+                .admit(core.gpu.planned, spawn, longest);
         }
         // Children are only released at this emitter's own particles'
         // events, so its releases bound theirs too.
