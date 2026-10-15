@@ -10,7 +10,45 @@ const PREWARM_STEP: f32 = 1.0 / 30.0;
 
 /// The most fixed steps one prewarm or seek runs (about five and a half
 /// minutes of simulated time).
-const MAX_FIXED_STEPS: f32 = 10_000.0;
+const MAX_FIXED_STEPS: u32 = 10_000;
+
+/// Set once a prewarm or seek has been cut short, so the warning is given
+/// once.
+static FIXED_STEPS_CUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The step lengths a prewarm or seek of `seconds` runs: whole
+/// [`PREWARM_STEP`]s, then one shorter step for what is left, so the steps
+/// add up to `seconds`. At most [`MAX_FIXED_STEPS`] run; a longer span is
+/// cut short, with a one-time warning.
+pub(crate) fn fixed_steps(seconds: f32) -> impl Iterator<Item = f32> {
+    let seconds = if seconds.is_finite() {
+        seconds.max(0.0)
+    } else {
+        0.0
+    };
+    let steps = seconds / PREWARM_STEP;
+    // Within rounding of a whole number of steps, there is no remainder.
+    let nearest = steps.round();
+    let (whole, remainder) = if (steps - nearest).abs() <= steps.max(1.0) * 4.0 * f32::EPSILON {
+        (nearest, 0.0)
+    } else {
+        let whole = steps.floor();
+        (whole, seconds - whole * PREWARM_STEP)
+    };
+    let wanted = whole + if remainder > 0.0 { 1.0 } else { 0.0 };
+    if wanted > MAX_FIXED_STEPS as f32
+        && !FIXED_STEPS_CUT.swap(true, std::sync::atomic::Ordering::Relaxed)
+    {
+        tracing::warn!(
+            seconds,
+            max_steps = MAX_FIXED_STEPS,
+            "a particle prewarm or seek this long is cut short"
+        );
+    }
+    let whole = (whole as u32).min(MAX_FIXED_STEPS);
+    let remainder = (remainder > 0.0 && whole < MAX_FIXED_STEPS).then_some(remainder);
+    std::iter::repeat_n(PREWARM_STEP, whole as usize).chain(remainder)
+}
 
 /// Sanitize a frame delta: non-finite becomes `0`, the rest is clamped to
 /// `[0, MAX_DELTA_SECS]`.
@@ -215,20 +253,17 @@ pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
 
     if core.playback.start_pending && core.playback.begin(effect, seed, &core.parameters) {
         if let Some(duration) = effect.lifecycle.duration {
-            let steps = (duration / PREWARM_STEP).ceil().min(MAX_FIXED_STEPS) as u32;
-            for _ in 0..steps {
+            for step in fixed_steps(duration) {
+                ctx.dt = step;
                 runner.step(core, ctx, capacity, None);
             }
         }
     }
 
     if let Some(seconds) = seek {
-        let steps = (seconds / PREWARM_STEP).ceil().min(MAX_FIXED_STEPS) as u32;
-        if steps > 0 {
-            ctx.dt = seconds / steps as f32;
-            for _ in 0..steps {
-                runner.step(core, ctx, capacity, None);
-            }
+        for step in fixed_steps(seconds) {
+            ctx.dt = step;
+            runner.step(core, ctx, capacity, None);
         }
         core.playback.run = RunState::Paused;
         return;

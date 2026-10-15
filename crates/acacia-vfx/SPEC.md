@@ -181,11 +181,15 @@ A system advances by the frame's delta times its `simulation_speed`. An effect
 lasts `lifecycle.duration` seconds (or forever when unset), loops when
 `lifecycle.looping`, and starts after `lifecycle.start_delay`.
 `lifecycle.prewarm` starts a looping effect with a finite duration as if it
-had already run one full cycle.
+had already run exactly one full cycle.
 
 `simulate(seconds, restart)` advances the system by `seconds` at its next
-update, in fixed 1/30 s steps, and leaves it `Paused`: use it to start an
-effect partway through or to scrub it. With `restart` it first starts over
+update and leaves it `Paused`: use it to start an effect partway through or
+to scrub it. A seek, like a prewarm, runs whole 1/30 s steps and then one
+shorter step for the rest, so it covers exactly `seconds` and replays the
+same way at any frame rate. One seek or prewarm runs at most 10,000 steps
+(about five and a half minutes); a longer one is cut short with a one-time
+warning. With `restart` it first starts over
 with the same seed; otherwise it continues from where it is (a stopped system
 starts playing). Repeated calls add up. Events are not reported for skipped
 time, and sub-emitters do not advance.
