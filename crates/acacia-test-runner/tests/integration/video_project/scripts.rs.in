@@ -15,7 +15,7 @@ mod tests {
         AudioState, BusId,
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
-    use acacia_test::{acacia_test, TestFailure, TestHost};
+    use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
     use acacia_video::{PlaybackState, Readiness, VideoState, VideoSurfaceId};
     use std::time::{Duration, Instant};
 
@@ -23,7 +23,7 @@ mod tests {
         TestFailure::assertion(error.to_string())
     }
 
-    #[acacia_test(host = TestHost::Player, fixture = "assets/worlds/video.acacia", max_frames = 3000)]
+    #[acacia_test(host = TestHost::Player, presentation = TestPresentation::Offscreen, fixture = "assets/worlds/video.acacia", max_frames = 3000)]
     #[derive(Default)]
     struct PackedVideo {
         stage: u8,
