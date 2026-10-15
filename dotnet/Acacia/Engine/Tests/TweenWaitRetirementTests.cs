@@ -148,6 +148,64 @@ public sealed class TweenWaitRetirementTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Cancel(WeakReference source) => ((CancellationTokenSource)source.Target!).Cancel();
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ForceRetirementRacingAdvancementOrCompletionPreservesOneResult(bool complete)
+    {
+        WithWorld(() =>
+        {
+            for (int iteration = 0; iteration < 64; iteration++)
+            {
+                var handle = TweenClip.Delay(1).With(Manual).Play();
+                Assert.True(TweenCallbackRegistry.TryGet(TweenCallbackRegistry.LastIssued, false, out var entry));
+                var lease = entry.Playback!.Lease;
+                int completed = 0;
+                var terminated = new List<TweenResult>();
+                handle.OnComplete(() => completed++).OnTerminated(terminated.Add);
+                var pending = handle.WaitAsync();
+                Assert.False(pending.IsCompleted);
+                using var start = new Barrier(2);
+                Exception? retirementError = null;
+                var retirement = new Thread(() =>
+                {
+                    start.SignalAndWait();
+                    try { lease.Control(8); }
+                    catch (Exception error) { retirementError = error; }
+                });
+                retirement.Start();
+                start.SignalAndWait();
+                try
+                {
+                    if (complete) handle.Complete();
+                    else TweenPlugin.AdvanceManual(1);
+                }
+                finally { retirement.Join(); }
+                Assert.Null(retirementError);
+                Assert.True(pending.IsCompletedSuccessfully);
+                var terminal = handle.GetSnapshot()!.Value;
+                var result = pending.Result;
+                Assert.Contains(result.Outcome, new[] { TweenOutcome.Completed, TweenOutcome.SessionReset });
+                Assert.Equal(TweenPlaybackState.Terminated, terminal.State);
+                Assert.Equal(result, terminal.Result);
+                Assert.False(handle.IsActive);
+                Assert.Empty(terminated);
+                Assert.Equal(0, completed);
+
+                TweenPlugin.AdvanceManual(0);
+                Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
+                Assert.Equal(result, Assert.Single(terminated));
+                Assert.Equal(result.Outcome == TweenOutcome.Completed ? 1 : 0, completed);
+                Assert.Equal(terminal, handle.GetSnapshot());
+                Assert.Equal(result, handle.WaitAsync().Result);
+                Assert.Equal(0u, TweenPlugin.GetStatistics().LiveTweens);
+                Assert.Equal(0u, TweenPlugin.GetStatistics().ReservedCallbacks);
+                Assert.Equal(0u, TweenPlugin.GetStatistics().PendingNotifications);
+                Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+            }
+        });
+    }
+
     [Fact]
     public void CompletedTaskDoesNotRetainTheRetiredBridgeContext()
     {

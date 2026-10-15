@@ -14,6 +14,9 @@ use crate::{
 
 use super::{TweenRuntime, playback::NodeContent};
 
+#[cfg(test)]
+mod tests;
+
 pub(super) enum Notification {
     OutputRelease {
         callback: crate::output::OutputCallback,
@@ -73,7 +76,7 @@ impl TweenRuntime {
                 .iter()
                 .filter(|node| matches!(node.content, NodeContent::Callback(_)))
                 .count();
-        playback.lease.terminate(outcome);
+        let result = playback.lease.terminate(outcome);
         let entity = playback
             .nodes
             .iter()
@@ -82,19 +85,19 @@ impl TweenRuntime {
                 _ => None,
             })
             .unwrap_or(Entity::PLACEHOLDER);
-        if outcome == TweenOutcome::Completed {
+        if result.outcome == TweenOutcome::Completed {
             world.register_event::<TweenCompleted>();
             world.send_event(TweenCompleted {
-                tween_id: playback.lease.identity(),
+                tween_id: result.id,
                 entity,
                 callback_id: 0,
             });
         }
         world.register_event::<TweenTerminated>();
         world.send_event(TweenTerminated {
-            tween_id: playback.lease.identity(),
+            tween_id: result.id,
             entity,
-            outcome,
+            outcome: result.outcome,
         });
         self.endings.push(Notification::Termination {
             lease: playback.lease.clone(),
