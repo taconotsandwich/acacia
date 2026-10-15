@@ -172,7 +172,12 @@ fn probe_and_initialization_defects_are_failures() {
 
 #[test]
 fn packed_player_claimed_hosts_are_ready() {
-    for host in ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"] {
+    for host in [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "x86_64-pc-windows-gnu",
+        "x86_64-pc-windows-msvc",
+    ] {
         assert_eq!(
             packed_player_host_preflight_for(Some(host)),
             CapabilityPreflight::Ready
@@ -183,7 +188,7 @@ fn packed_player_claimed_hosts_are_ready() {
 #[test]
 fn packed_player_unclaimed_host_is_unavailable_with_wanted_rows() {
     let CapabilityPreflight::Unavailable(reason) =
-        packed_player_host_preflight_for(Some("x86_64-pc-windows-msvc"))
+        packed_player_host_preflight_for(Some("aarch64-linux-android"))
     else {
         panic!("an unclaimed packed-player host must be unavailable");
     };

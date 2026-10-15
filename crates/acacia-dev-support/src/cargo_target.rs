@@ -37,10 +37,15 @@ pub const fn current_host_triple() -> Option<&'static str> {
     {
         Some("x86_64-pc-windows-msvc")
     }
+    #[cfg(all(target_os = "windows", target_arch = "x86_64", target_env = "gnu"))]
+    {
+        Some("x86_64-pc-windows-gnu")
+    }
     #[cfg(not(any(
         all(target_os = "macos", target_arch = "aarch64"),
         all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
-        all(target_os = "windows", target_arch = "x86_64", target_env = "msvc")
+        all(target_os = "windows", target_arch = "x86_64", target_env = "msvc"),
+        all(target_os = "windows", target_arch = "x86_64", target_env = "gnu")
     )))]
     {
         None

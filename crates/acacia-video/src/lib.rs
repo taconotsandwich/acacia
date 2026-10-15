@@ -132,7 +132,8 @@ pub use ui::{VideoUiExtension, video_ui_bind_pump};
     feature = "audio",
     any(
         all(target_os = "macos", target_arch = "aarch64"),
-        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu")
+        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
+        all(target_os = "windows", target_arch = "x86_64")
     )
 ))]
 #[path = "tests/packed_lifecycle/mod.rs"]
