@@ -453,6 +453,24 @@ pub fn bake_atex_texture(
         height = new_h;
     }
 
+    // The GPU contract requires a compressed texture's base extent to be
+    // block aligned. Padding only the encoded bytes cannot make that extent
+    // valid, and resizing would change authored image/sprite coordinates.
+    // Choose one legal format for the entire chain after size limiting;
+    // sub-block tail mips of an aligned base remain valid compressed mips.
+    let format = match target_format(format) {
+        Some((id, _)) => {
+            let (block_w, block_h, _) =
+                compression_block_size(id).expect("every compression target has a block layout");
+            if width.is_multiple_of(block_w) && height.is_multiple_of(block_h) {
+                format
+            } else {
+                TextureFormatOverride::Original
+            }
+        }
+        None => format,
+    };
+
     let mut linear = to_linear(&rgba);
     if premultiply {
         premultiply_linear(&mut linear);

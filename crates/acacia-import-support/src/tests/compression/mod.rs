@@ -1,6 +1,49 @@
 use super::*;
 
 #[test]
+fn baked_texture_base_extent_satisfies_its_gpu_format_without_resizing() {
+    for format in [
+        TextureFormatOverride::Bc,
+        TextureFormatOverride::Astc,
+        TextureFormatOverride::Etc2,
+    ] {
+        for (width, height, max_size) in [
+            (26, 26, 64),
+            (13, 9, 64),
+            (1, 1, 64),
+            (52, 52, 64),
+            (64, 64, 26),
+        ] {
+            let baked = bake_atex_texture(
+                vec![255; (width * height * 4) as usize],
+                width,
+                height,
+                AtexBakeOptions {
+                    max_size,
+                    generate_mips: true,
+                    format,
+                    premultiply: false,
+                    input_space: InputColorSpace::Srgb,
+                },
+            )
+            .unwrap();
+            let pixel_format = u32::from_le_bytes(baked.atex[16..20].try_into().unwrap());
+            let (block_w, block_h, _) = compression_block_size(pixel_format).unwrap();
+            assert_eq!(baked.width, width.min(max_size));
+            assert_eq!(baked.height, height.min(max_size));
+            assert_eq!(baked.width % block_w, 0, "{width}x{height}, {format:?}");
+            assert_eq!(baked.height % block_h, 0, "{width}x{height}, {format:?}");
+            if width == 52 {
+                assert_ne!(
+                    pixel_format, FORMAT_RGBA8,
+                    "aligned images retain compression"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn baked_atex_uses_the_sole_v1_contract() {
     let baked = bake_atex_texture(
         vec![255, 0, 0, 255],

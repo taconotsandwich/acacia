@@ -13,14 +13,15 @@ use acacia_ui_paint::{UiDrawList, UiGpuBuffers, UiLayerEffect, UiLayerId, UiRect
 pub const SIZE: u32 = 64;
 mod atlas_growth;
 mod backdrop;
-mod canvas_scale;
 mod canvas_lifecycle;
+mod canvas_scale;
 mod colors;
 mod gallery;
 mod glyph_alpha;
 mod modes;
 mod resize;
 mod shadows;
+mod small_images;
 mod world_entries;
 mod world_text;
 pub use modes::CanvasMode;
