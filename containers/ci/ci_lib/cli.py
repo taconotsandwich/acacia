@@ -6,7 +6,8 @@ import subprocess
 import shlex
 import sys
 
-from .common import Error, config_at
+from .common import Error, config_at, read_json
+from . import executor
 from . import infrastructure
 
 
@@ -26,6 +27,24 @@ def parser():
     image = commands.add_parser("image", help="publish an existing Podman worker image by digest")
     image.add_argument("image")
     commands.add_parser("cache-env", help="print shared-cache environment for containers/fedora/run")
+    submit = commands.add_parser("submit", help="capture source and submit an independent verification run")
+    submit.add_argument("--root", default=".")
+    submit.add_argument("--image", help="immutable worker reference; defaults to the published worker")
+    submit.add_argument("--backend", choices=("kubernetes", "podman"), default="kubernetes")
+    submit.add_argument("--source", choices=("commit", "worktree"), default="commit")
+    submit.add_argument("--revision", default="HEAD")
+    submit.add_argument("--tier", action="append", dest="tiers")
+    submit.add_argument("--only", action="append")
+    submit.add_argument("--cpus", type=int, default=2)
+    submit.add_argument("--memory-mib", type=int, default=4096)
+    submit.add_argument("--disk-mib", type=int, default=16384)
+    submit.add_argument("--jobs", type=int, default=1)
+    submit.add_argument("--deadline", type=int, default=1800)
+    submit.add_argument("--artifact", action="append", default=[])
+    submit.add_argument("--iterations", type=int, default=1)
+    submit.add_argument("--cache-prefix", default="acacia-ci")
+    submit.add_argument("--command", nargs=argparse.REMAINDER,
+                        help="explicit workload argv instead of just check (no shell interpolation)")
     return cli
 
 
@@ -38,7 +57,15 @@ def main():
                                       max_runs=args.max_runs, node_image=args.node_image)
         else:
             config = config_at(args.state)
-            if args.action == "down":
+            if args.action == "submit":
+                image = args.image or read_json(Path(config["state"]) / "worker-image.json")["reference"]
+                value = executor.submit(config, args.root, image, backend=args.backend, mode=args.source,
+                                        revision=args.revision, tiers=args.tiers, only=args.only,
+                                        command=args.command, cpus=args.cpus, memory_mib=args.memory_mib,
+                                        disk_mib=args.disk_mib, jobs=args.jobs, deadline=args.deadline,
+                                        artifacts=args.artifact, iterations=args.iterations,
+                                        cache_prefix=args.cache_prefix)
+            elif args.action == "down":
                 value = infrastructure.down(config)
             elif args.action == "image":
                 value = infrastructure.publish_worker(config, args.image)

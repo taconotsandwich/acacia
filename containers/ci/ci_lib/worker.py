@@ -1,0 +1,127 @@
+import json
+import os
+from pathlib import Path
+import resource
+import signal
+import subprocess
+import sys
+import time
+import traceback
+import uuid
+
+from .common import Error, atomic_json, read_json
+from .source import extract
+
+
+class Worker:
+    def __init__(self, inputs, outputs, workspace):
+        self.inputs, self.outputs, self.workspace = map(Path, (inputs, outputs, workspace))
+        self.spec = read_json(self.inputs / "spec.json")
+        self.attempt = os.environ.get("ACACIA_ATTEMPT", str(uuid.uuid4()))
+        self.directory = self.outputs / self.attempt
+        self.directory.mkdir(parents=True, exist_ok=False)
+        self.started = time.time()
+        self.until = time.monotonic() + self.spec["deadline"]
+        self.interrupted = False
+        self.metrics = []
+        self.child = None
+
+    def signal(self, signum, frame):
+        self.interrupted = True
+        if self.child and self.child.poll() is None:
+            try:
+                os.killpg(self.child.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+    def execute(self, command, log, cwd):
+        started = time.monotonic()
+        with log.open("wb") as stream:
+            self.child = subprocess.Popen(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT,
+                                          start_new_session=True)
+            stop_at = None
+            reason = None
+            while self.child.poll() is None:
+                now = time.monotonic()
+                if stop_at is None and (self.interrupted or now >= self.until):
+                    reason = "cancelled" if self.interrupted else "timed-out"
+                    os.killpg(self.child.pid, signal.SIGTERM)
+                    stop_at = now + 10
+                if stop_at is not None and now >= stop_at:
+                    try:
+                        os.killpg(self.child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                time.sleep(0.1)
+            code = self.child.wait()
+        if self.interrupted:
+            reason = "cancelled"
+        self.metrics.append({"command": command, "seconds": time.monotonic() - started,
+                             "exit_code": code, "reason": reason})
+        return reason or ("passed" if code == 0 else "failed")
+
+    def run(self):
+        atomic_json(self.directory / "started.json", {"run": self.spec["id"],
+                    "attempt": self.attempt, "started": self.started})
+        self.workspace.mkdir(parents=True, exist_ok=True)
+        extract(self.inputs / "source.tar", self.workspace, self.spec["source"]["sha256"])
+        root = self.workspace / "source"
+        # The archive owns its Git directory, but container UID mapping can
+        # differ from its original owner. Trust only this captured workspace.
+        subprocess.run(["git", "config", "--global", "--add", "safe.directory", str(root)], check=True)
+        if not self.spec.get("command"):
+            selection = [*self.spec["tiers"]]
+            for item in self.spec["only"]:
+                selection += ["--only", item]
+            outcome = self.execute(["just", "plan", *selection, "--json"], self.directory / "plan.json", root)
+            if outcome != "passed":
+                return outcome
+        for index in range(self.spec["iterations"]):
+            command = self.spec.get("command")
+            if not command:
+                command = ["just", "check", *selection, "--jobs", str(self.spec["jobs"]),
+                           "--log-dir", str(self.directory / f"steps-{index}")]
+            outcome = self.execute(command, self.directory / f"workload-{index}.log", root)
+            if outcome != "passed":
+                return outcome
+        return "passed"
+
+    def finish(self, outcome, error=None):
+        result = {"schema": 1, "run": self.spec["id"], "attempt": self.attempt,
+                  "source": self.spec["source"], "image": self.spec["image"],
+                  "outcome": outcome, "started": self.started, "finished": time.time(),
+                  "metrics": self.metrics, "error": error,
+                  "peak_child_rss_kib": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss}
+        cache = subprocess.run(["sccache", "--show-stats", "--stats-format", "json"],
+                               capture_output=True, text=True, timeout=10)
+        if cache.returncode == 0:
+            try:
+                atomic_json(self.directory / "sccache.json", json.loads(cache.stdout))
+            except ValueError:
+                (self.directory / "sccache.log").write_text(cache.stdout)
+        atomic_json(self.directory / "result.json", result)
+        return result
+
+
+def main():
+    worker = Worker(os.environ.get("ACACIA_INPUT", "/input"),
+                    os.environ.get("ACACIA_RESULTS", "/results"),
+                    os.environ.get("ACACIA_WORKSPACE", "/workspace"))
+    signal.signal(signal.SIGTERM, worker.signal)
+    signal.signal(signal.SIGINT, worker.signal)
+    try:
+        outcome, error = worker.run(), None
+    except BaseException:
+        outcome, error = "infrastructure-failed", traceback.format_exc()
+    try:
+        worker.finish(outcome, error)
+    except BaseException:
+        atomic_json(worker.directory / "result.json", {"run": worker.spec["id"],
+                    "attempt": worker.attempt, "outcome": "infrastructure-failed",
+                    "error": traceback.format_exc(), "workload_outcome": outcome})
+        outcome = "infrastructure-failed"
+    return 0 if outcome == "passed" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
