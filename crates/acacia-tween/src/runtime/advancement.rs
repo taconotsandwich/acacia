@@ -159,10 +159,11 @@ impl TweenRuntime {
         // this boundary before incoming children claim overlapping fields. New
         // zero-duration children at the endpoint still activate in authored order.
         if ending {
-            for (_, playback) in self.playbacks.iter_mut() {
+            for (id, playback) in self.playbacks.iter_mut() {
                 if playback.advances_in(step.clock, step.phase)
                     && playback.elapsed + step.delta * playback.time_scale >= playback.duration()
                 {
+                    self.ownership.release(id, playback);
                     for node in &mut playback.nodes {
                         node.end_candidate |= node.owned;
                         node.owned = false;
@@ -229,6 +230,7 @@ impl TweenRuntime {
             playback.last_step = self.step_sequence;
             if let Some(outcome) = outcome {
                 if outcome == TweenOutcome::Completed {
+                    self.ownership.release(id, playback);
                     for node in &mut playback.nodes {
                         node.end_candidate |= node.owned;
                         node.owned = false;

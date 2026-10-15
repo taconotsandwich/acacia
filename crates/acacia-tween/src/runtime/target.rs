@@ -461,7 +461,7 @@ impl ResolvedTarget {
             .physical_range()
             .map(|(owner, start, length)| {
                 owner.hash(&mut hasher);
-                start / 16..(start + length).div_ceil(16)
+                start / 4..(start + length).div_ceil(4)
             })
             .unwrap_or(0..0);
         let owner = hasher.finish();
