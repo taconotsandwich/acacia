@@ -192,4 +192,6 @@ test:
     record 'concurrent stages reserve their verifier capacity and worker slots atomically'
     ci _test-launch
     record 'launch rejection settles while transient errors and lost responses reconcile safely'
+    ci _test-worker-liveness "$root" "$temporary/liveness"
+    record 'worker supervision bounds inherited pipes and finalization while preserving command failures'
     printf '%s checks passed\n' "$passed"

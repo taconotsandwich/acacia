@@ -1,9 +1,10 @@
 # Frozen with each input snapshot and invoked inside its isolated worker.
 [private]
-_worker:
+_worker-attempt:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     source "$ACACIA_CI_RECIPES/output.sh"
+    source "$ACACIA_CI_RECIPES/process.sh"
     inputs=${ACACIA_INPUT:-/input}
     outputs=${ACACIA_RESULTS:-/results}
     workspace=${ACACIA_WORKSPACE:-/workspace}
@@ -31,7 +32,7 @@ _worker:
         if (($1 != 0)) && [[ $outcome == passed ]]; then outcome=infrastructure-failed; error='"worker bookkeeping failed"'; fi
         [[ -z $monitor ]] || { kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true; }
         [[ -z $child ]] || { kill -KILL -- "-$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; }
-        for reader in "${readers[@]}"; do wait "$reader" 2>/dev/null || true; done
+        for reader in "${readers[@]}"; do stop_group "$reader" 0 || true; wait "$reader" 2>/dev/null || true; done
         if $interrupted; then outcome=cancelled; fi
         if [[ -f $directory/disk-exceeded ]]; then outcome=infrastructure-failed; error='"worker exceeded its disk budget"'; fi
         if [[ -r /sys/fs/cgroup/memory.events ]] && awk '$1 == "oom_kill" && $2 > 0 {found=1} END {exit !found}' /sys/fs/cgroup/memory.events; then
@@ -62,8 +63,8 @@ _worker:
             fi
         fi
         if command -v sccache >/dev/null; then
-            timeout 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache.json" || true
-            timeout 10 sccache --stop-server 2>&1 | capture_output "$directory/sccache.log" || true
+            timeout --foreground --kill-after=1 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache.json" || true
+            timeout --foreground --kill-after=1 10 sccache --stop-server 2>&1 | capture_output "$directory/sccache.log" || true
         fi
         peak=null
         [[ ! -r /sys/fs/cgroup/memory.peak ]] || read -r peak </sys/fs/cgroup/memory.peak
@@ -95,7 +96,7 @@ _worker:
     git config --global --add safe.directory "$root"
     cd "$root"
     execute() {
-        local output=$1 errors=$2 beginning code reason=null remaining
+        local output=$1 errors=$2 beginning code reason=null remaining command_outcome forced=false drain_until
         shift 2
         beginning=$(now)
         remaining=$((until - SECONDS))
@@ -103,16 +104,19 @@ _worker:
         if ((remaining <= 0)); then outcome=timed-out; return; fi
         # timeout owns a process group; cancellation and disk limits signal it.
         mkfifo "$output_control/stdout" "$output_control/stderr"
-        capture_output "$output" <"$output_control/stdout" &
+        setsid just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _capture-output "$output" "$output_control" "$log_limit" <"$output_control/stdout" &
         readers=("$!")
+        printf '%s\n' "$!" >"$ACACIA_WORKER_CONTROL/group-stdout"
         if [[ $errors == - ]]; then
             setsid timeout --kill-after=10 "$remaining" "$@" >"$output_control/stdout" 2>&1 &
         else
-            capture_output "$errors" <"$output_control/stderr" &
+            setsid just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _capture-output "$errors" "$output_control" "$log_limit" <"$output_control/stderr" &
             readers+=("$!")
+            printf '%s\n' "$!" >"$ACACIA_WORKER_CONTROL/group-stderr"
             setsid timeout --kill-after=10 "$remaining" "$@" >"$output_control/stdout" 2>"$output_control/stderr" &
         fi
         child=$!
+        printf '%s\n' "$child" >"$ACACIA_WORKER_CONTROL/group-command"
         (
             trap 'exit 0' TERM INT
             while kill -0 "$child" 2>/dev/null; do
@@ -138,18 +142,36 @@ _worker:
             reason='"cancelled"'
         elif [[ -f $directory/disk-exceeded ]]; then reason='"infrastructure-failed"'
         elif ((SECONDS >= until && (code == 124 || code == 137))); then reason='"timed-out"'; fi
+        if [[ $reason != null ]]; then command_outcome=$(jq -r . <<<"$reason"); elif ((code)); then command_outcome=failed; else command_outcome=passed; fi
+        # Publish the original command result before draining. The outer
+        # watchdog can preserve it if finalization needs forced termination.
+        metrics=$(jq -c --argjson command "$(jq -cn --args '$ARGS.positional' -- "$@")" --argjson start "$beginning" --argjson end "$(now)" --argjson code "$code" --argjson reason "$reason" --arg command_outcome "$command_outcome" \
+            '. + [{command:$command,seconds:($end-$start),exit_code:$code,reason:$reason,command_outcome:$command_outcome}]' <<<"$metrics")
+        printf '%s\n' "$metrics" | atomic "$ACACIA_WORKER_CONTROL/metrics.json"
+        stop_group "$child" 1 || forced=true
+        drain_until=$((SECONDS+1))
+        for reader in "${readers[@]}"; do
+            while group_active "$reader" && ((SECONDS < drain_until && SECONDS < until)); do sleep 0.05; done
+            if group_active "$reader"; then forced=true; stop_group "$reader" 0 || true; fi
+        done
+        for reader in "${readers[@]}"; do wait "$reader" || forced=true; done
+        readers=()
         kill "$monitor" 2>/dev/null || true
         wait "$monitor" 2>/dev/null || true
-        # Stop descendants holding a pipe open after the leader exited.
-        kill -TERM -- "-$child" 2>/dev/null || true
-        for reader in "${readers[@]}"; do wait "$reader" || touch "$output_control/exceeded"; done
-        readers=()
         rm -f "$output_control/stdout" "$output_control/stderr"
+        rm -f "$ACACIA_WORKER_CONTROL"/group-*
         child=; monitor=
-        metrics=$(jq -c --argjson command "$(jq -cn --args '$ARGS.positional' -- "$@")" --argjson start "$beginning" --argjson end "$(now)" --argjson code "$code" --argjson reason "$reason" \
-            '. + [{command: $command, seconds: ($end-$start), exit_code: $code, reason: $reason}]' <<<"$metrics")
-        if [[ $reason != null ]]; then outcome=$(jq -r . <<<"$reason"); elif ((code)); then outcome=failed; else outcome=passed; fi
+        if ((SECONDS >= until)); then reason='"timed-out"'; elif $forced; then reason='"infrastructure-failed"'; fi
+        metrics=$(jq -c --argjson forced "$forced" --argjson end "$(now)" --argjson start "$beginning" --argjson reason "$reason" '. [-1] += {seconds:($end-$start),reason:$reason,cleanup_forced:$forced}' <<<"$metrics")
+        printf '%s\n' "$metrics" | atomic "$ACACIA_WORKER_CONTROL/metrics.json"
+        if [[ $command_outcome == failed ]]; then outcome=failed
+        elif [[ $reason != null ]]; then outcome=$(jq -r . <<<"$reason")
+        else outcome=$command_outcome; fi
         [[ ! -f $output_control/exceeded ]] || output_failure
+        if $forced; then
+            error='"worker descendants or output readers required forced cleanup"'
+            [[ $command_outcome != failed ]] || outcome=failed
+        fi
     }
     mapfile -d '' -t command < <(jq -j '(.command // [])[] | ., "\u0000"' <<<"$spec")
     selection=()
@@ -165,7 +187,7 @@ _worker:
     for ((index=0; index<$(jq -r .iterations <<<"$spec"); index++)); do
         if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --jobs "$(jq -r .jobs <<<"$spec")" --log-dir "$scratch/steps-$index"); fi
         execute "$directory/workload-$index.log" - "${workload[@]}"
-        timeout 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache-$index.json" || true
+        timeout --foreground --kill-after=1 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache-$index.json" || true
         [[ $outcome == passed ]] || exit 1
     done
 

@@ -41,6 +41,8 @@ verify *args:
     jq -e '(map(.started)|max) < (map(.finished)|min)' <<<"$windows" >/dev/null || die "independent workers did not overlap"
     record 'concurrent isolated workers share cached compilation' "$(jq -cn --args '$ARGS.positional' -- "${pair[@]}")"
     for backend in kubernetes podman; do
+        record "$backend reconciles stalled submissions and preserves cancellation intent" "$(ci _verify-submission "$directory/source" "$backend" "$name")"
+        record "$backend bounds stdout, stderr, detached and late pipe holders" "$(ci _verify-pipes "$directory/source" "$backend" "$name")"
         run=$(submit --backend "$backend" --artifact report.txt --command bash -c 'printf "failure evidence\n" > report.txt; printf "failure log\n"; exit 7')
         verify_run "$run" failed
         record "$backend failure retains artifacts" "[\"$run\"]"

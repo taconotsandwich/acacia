@@ -48,7 +48,7 @@ fast-editor-clippy:
 
 # Local CI source isolation, worker lifecycle and retained artifact contracts.
 [group("fast"), group("general")]
-[metadata("id=fast.local-ci-tests", "timeout=60", "host=linux")]
+[metadata("id=fast.local-ci-tests", "timeout=120", "host=linux")]
 fast-local-ci-tests:
     just ci test
 

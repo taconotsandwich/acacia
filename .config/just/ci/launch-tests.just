@@ -181,6 +181,8 @@ _test-launch:
         fi
         wait "$launcher"
         check test "$((SECONDS-started))" -lt 8
+        state=$(ps -o stat= -p "$(cat "$CI_LAUNCH_FIXTURE/$name/stalled-pid")") || true
+        [[ -z $state || $state == Z* ]] || die 'timed-out submission process survived'
         check jq -e '.attempts[0].timed_out and (.attempts[0].error|contains("deadline"))' "$CI_STATE/runs/$name/launch.json"
         if [[ $name == accepted-stall ]]; then
             ci _launch "$name"

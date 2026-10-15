@@ -9,6 +9,9 @@ help:
     @just --justfile {{ quote(module_file()) }} --list
 
 import "worker.just"
+import "supervision.just"
+import "liveness-tests.just"
+import "liveness-acceptance.just"
 import "source.just"
 import "infrastructure.just"
 import "executor.just"
