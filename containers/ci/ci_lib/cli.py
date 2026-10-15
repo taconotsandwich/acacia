@@ -7,7 +7,7 @@ import shlex
 import sys
 
 from .common import Error, config_at, read_json
-from . import executor, results, lifecycle, staging
+from . import executor, results, lifecycle, staging, scheduler
 from . import infrastructure
 
 
@@ -59,6 +59,7 @@ def parser():
     resume.add_argument("stage")
     cancel = commands.add_parser("stage-cancel", help="retain evidence and remove interrupted staging resources")
     cancel.add_argument("stage")
+    commands.add_parser("drain", help="reconcile the queue until all submitted runs finish")
     return cli
 
 
@@ -69,9 +70,13 @@ def main():
             value = infrastructure.up(args.state, cluster=args.cluster, registry_port=args.registry_port,
                                       cpus=args.cpus, memory_mib=args.memory_mib,
                                       max_runs=args.max_runs, node_image=args.node_image)
+            scheduler.ensure(value)
         else:
             config = config_at(args.state)
-            if args.action in ("stage", "stage-resume", "stage-cancel"):
+            if args.action == "drain":
+                scheduler.drain(config)
+                value = {"queue": "reconciled"}
+            elif args.action in ("stage", "stage-resume", "stage-cancel"):
                 if args.action == "stage":
                     image = read_json(Path(config["state"]) / "worker-image.json")["reference"]
                     value = staging.create(config, args.receipt, args.variant, args.root, image)
@@ -83,6 +88,7 @@ def main():
                 return 0 if value["outcome"] == "passed" else 1
             elif args.action == "resume":
                 executor.launch(config, args.run)
+                scheduler.ensure(config)
                 value = results.observe(config, args.run)
             elif args.action == "cancel":
                 value = lifecycle.cancel(config, args.run)
@@ -108,6 +114,7 @@ def main():
                                         disk_mib=args.disk_mib, jobs=args.jobs, deadline=args.deadline,
                                         artifacts=args.artifact, iterations=args.iterations,
                                         cache_prefix=args.cache_prefix)
+                scheduler.ensure(config)
             elif args.action == "down":
                 value = infrastructure.down(config)
             elif args.action == "image":

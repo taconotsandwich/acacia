@@ -81,7 +81,7 @@ def lock(path):
 
 def kube(config, *args, input=None, check=True):
     return run(["kubectl", "--kubeconfig", config["kubeconfig"], "--context",
-                f"kind-{config['cluster']}", *args], input=input, check=check)
+                f"kind-{config['cluster']}", "--request-timeout=30s", *args], input=input, check=check)
 
 
 def apply(config, obj):

@@ -20,7 +20,8 @@ def launch(config, name):
     with lock(Path(config["state"]) / ".admission.lock"), lock(directory / ".launch.lock"):
         spec = read_json(directory / "input/spec.json")
         if (directory / "cancelled.json").exists() or (directory / "retained.json").exists():
-            raise Error("a cancelled or finalized run cannot be launched again")
+            return name
+        atomic_json(directory / "queued.json", {"id": name})
         if spec["backend"] == "kubernetes":
             manifest = job(config, spec)
             atomic_json(directory / "job.json", manifest)

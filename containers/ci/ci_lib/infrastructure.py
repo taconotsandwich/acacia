@@ -120,12 +120,21 @@ def up(state, *, cluster="acacia-ci", registry_port=5055, cpus=4, memory_mib=819
 
 
 def down(config):
-    with lock(Path(config["state"]) / ".infrastructure.lock"):
+    with lock(Path(config["state"]) / ".infrastructure.lock"), lock(Path(config["state"]) / ".admission.lock"):
+        from .results import observe
+        for path in (Path(config["state"]) / "runs").glob("*/input/spec.json"):
+            name = read_json(path)["id"]
+            if not observe(config, name)["terminal"]:
+                raise Error("finish or cancel queued and active runs before deleting the CI cluster")
+        for path in (Path(config["state"]) / "stages").glob("*/stage.json"):
+            if read_json(path)["phase"] != "cleaned":
+                raise Error("finish or cancel staging verification before deleting the CI cluster")
         if ensure_node_owned(config):
             active = kube(config, "get", "pods", "-n", config["namespace"], "-o", "json")
             if any(p.get("status", {}).get("phase") not in ("Succeeded", "Failed")
                    for p in json.loads(active.stdout)["items"]):
                 raise Error("cancel or finish active runs before deleting the CI cluster")
+            (Path(config["state"]) / ".coordinator-stop").touch()
             kind(config, "delete", "cluster", "--name", config["cluster"],
                  "--kubeconfig", config["kubeconfig"])
         # Host-backed registry, cache and results intentionally outlive nodes.

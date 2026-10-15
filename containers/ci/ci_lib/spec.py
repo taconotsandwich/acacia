@@ -33,13 +33,13 @@ def create(root, runs, image, *, backend="kubernetes", mode="commit", revision="
                 "disk_mib": disk_mib, "jobs": jobs, "deadline": deadline,
                 "iterations": iterations, "cache_prefix": cache_prefix,
                 "artifacts": [relative_path(path) for path in artifacts]}
-        atomic_json(inputs / "spec.json", spec)
         # Freeze worker code alongside the source, even when verifying an older
         # revision that predates this executor. It is mounted read-only.
         shutil.copytree(Path(__file__).parent, inputs / "ci_lib",
                         ignore=shutil.ignore_patterns("__pycache__"))
         bootstrap = Path(__file__).resolve().parents[2] / "fedora/worker"
         shutil.copy2(bootstrap, inputs / "bootstrap")
+        atomic_json(inputs / "spec.json", spec)
         return spec
     except BaseException:
         shutil.rmtree(directory)
