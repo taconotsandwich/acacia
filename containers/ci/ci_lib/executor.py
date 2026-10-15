@@ -17,7 +17,7 @@ def submit(config, root, image, **options):
 
 def launch(config, name):
     directory = run_at(config, name)
-    with lock(directory / ".launch.lock"):
+    with lock(Path(config["state"]) / ".admission.lock"), lock(directory / ".launch.lock"):
         spec = read_json(directory / "input/spec.json")
         if (directory / "cancelled.json").exists() or (directory / "retained.json").exists():
             raise Error("a cancelled or finalized run cannot be launched again")
@@ -29,10 +29,16 @@ def launch(config, name):
                             "-o", "json", "--ignore-not-found")
             if existing.stdout.strip():
                 return name
+            from .lifecycle import available
+            if not available(config, spec):
+                return name
             kube(config, "create", "-f", "-", input=json.dumps(manifest))
         else:
             existing = run(["podman", "container", "exists", name], check=False)
             if existing.returncode == 0:
+                return name
+            from .lifecycle import available
+            if not available(config, spec):
                 return name
             run_podman(config, directory, spec)
         atomic_json(directory / "submitted.json", {"id": name, "backend": spec["backend"]})

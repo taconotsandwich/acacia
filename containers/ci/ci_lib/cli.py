@@ -7,7 +7,7 @@ import shlex
 import sys
 
 from .common import Error, config_at, read_json
-from . import executor, results
+from . import executor, results, lifecycle
 from . import infrastructure
 
 
@@ -45,9 +45,12 @@ def parser():
     submit.add_argument("--cache-prefix", default="acacia-ci")
     submit.add_argument("--command", nargs=argparse.REMAINDER,
                         help="explicit workload argv instead of just check (no shell interpolation)")
-    for action in ("status", "collect"):
+    for action in ("status", "collect", "resume", "cancel", "cleanup", "wait", "logs"):
         command = commands.add_parser(action, help=f"{action} a recorded run")
         command.add_argument("run")
+        if action in ("wait", "logs"):
+            command.add_argument("--follow", action="store_true")
+            command.add_argument("--timeout", type=int, default=0)
     return cli
 
 
@@ -60,7 +63,22 @@ def main():
                                       max_runs=args.max_runs, node_image=args.node_image)
         else:
             config = config_at(args.state)
-            if args.action == "status":
+            if args.action == "resume":
+                executor.launch(config, args.run)
+                value = results.observe(config, args.run)
+            elif args.action == "cancel":
+                value = lifecycle.cancel(config, args.run)
+            elif args.action == "cleanup":
+                value = lifecycle.cleanup(config, args.run)
+            elif args.action == "wait" or (args.action == "logs" and args.follow):
+                value = lifecycle.wait(config, args.run, args.timeout, args.follow)
+                print(json.dumps(value, indent=2))
+                return 0 if value["outcome"] == "passed" else 1
+            elif args.action == "logs":
+                from .common import run_at
+                lifecycle.logs(run_at(config, args.run), {})
+                return 0
+            elif args.action == "status":
                 value = results.observe(config, args.run)
             elif args.action == "collect":
                 value = results.collect(config, args.run)
@@ -82,6 +100,8 @@ def main():
                                    "ACACIA_CACHE_NETWORK": "kind"}.items():
                     print(f"export {key}={shlex.quote(value)}")
                 return 0
+        if isinstance(value, dict):
+            value.pop("runtime", None)
         print(json.dumps(value, indent=2))
         return 0
     except (Error, OSError, ValueError, subprocess.SubprocessError) as error:

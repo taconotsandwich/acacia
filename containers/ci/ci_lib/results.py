@@ -49,12 +49,12 @@ def observe(config, name):
         except ValueError:
             pass
     if not completed:
-        return {"id": name, "terminal": False, "outcome": "running", "attempts": attempts}
+        return {"id": name, "terminal": False, "outcome": "running", "attempts": attempts, "runtime": evidence}
     if cancelled:
         outcome = "cancelled"
     elif attempts and all(a.get("outcome") == "passed" for a in attempts) and runtime_passed:
         outcome = "passed"
-    elif attempts and not reason:
+    elif attempts and reason not in ("DeadlineExceeded", "OOMKilled"):
         outcome = next((a.get("outcome", "infrastructure-failed") for a in attempts
                         if a.get("outcome") != "passed"), "infrastructure-failed")
     return {"id": name, "terminal": True, "outcome": outcome, "reason": reason,
@@ -65,7 +65,8 @@ def absent(directory, cancelled):
     submitted = (directory / "submitted.json").exists()
     return {"id": directory.name, "terminal": submitted or cancelled,
             "outcome": "cancelled" if cancelled else ("infrastructure-failed" if submitted else "queued"),
-            "reason": "execution object is absent", "attempts": []}
+            "reason": "execution object is absent", "attempts": [read_json(p) for p in
+                sorted((directory / "results").glob("*/result.json"))]}
 
 
 def collect(config, name):
