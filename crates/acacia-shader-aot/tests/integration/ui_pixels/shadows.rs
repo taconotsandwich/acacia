@@ -92,3 +92,38 @@ fn transformed_effect_layers_retain_the_rounded_shadow_halo() {
         }
     }
 }
+
+#[test]
+fn layered_shadows_keep_the_first_authored_shadow_on_top() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for effect in ["", "filter: opacity(100%);"] {
+        let pixels = shadow(&gpu, "0 0 0 2px black, 0 0 0 6px white", 12, effect);
+        assert_pixel(&pixels, [19, 32], [0, 0, 0, 255], 1);
+        assert_pixel(&pixels, [15, 32], [255; 4], 1);
+        let inset = shadow(&gpu, "inset 0 0 8px red, inset 0 0 8px blue", 0, effect);
+        let edge = pixel(&inset, [20, 32]);
+        assert!(
+            edge[0] > edge[2],
+            "the first inset shadow must be above the second: {edge:?}"
+        );
+    }
+}
+
+#[test]
+fn spread_preserves_circular_shadow_contours() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for effect in ["", "filter: opacity(100%);"] {
+        let pixels = shadow(&gpu, "0 0 0 6px white", 12, effect);
+        assert_pixel(&pixels, [17, 18], [0, 0, 0, 255], 1);
+        assert_pixel(&pixels, [15, 32], [255; 4], 1);
+        let contracted = shadow(&gpu, "0 0 0 -6px white", 12, effect);
+        assert_pixel(&contracted, [27, 32], [255; 4], 1);
+        assert_pixel(&contracted, [26, 26], [0, 0, 0, 255], 1);
+        let collapsed = shadow(&gpu, "0 0 8px -12px white", 12, effect);
+        assert_pixel(&collapsed, [32, 32], [0, 0, 0, 255], 1);
+    }
+}
