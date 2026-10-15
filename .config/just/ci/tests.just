@@ -17,6 +17,8 @@ test:
     done < <(jq -r '.recipes | to_entries[] | select(.value.shebang) | .key' "$temporary/recipes.json")
     bash -n "$CI_RECIPES/common.sh"
     record 'every shell recipe parses as Bash'
+    ci _test-catalog
+    record 'required baseline recipes match their supported host selections'
     root=$temporary/repo
     mkdir -p "$root" "$CI_STATE"
     git init --quiet --template= "$root"
