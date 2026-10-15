@@ -41,6 +41,7 @@ fn packaged_video_renders_streams_and_releases_its_output() {
         "seek",
         "ended",
         "replacement",
+        "voice_cleanup",
         "cleanup",
     ] {
         assert!(
@@ -77,7 +78,7 @@ fn packaged_video_renders_streams_and_releases_its_output() {
         "available_parallelism": std::thread::available_parallelism().unwrap().get(),
         "rendered_content": "playing, paused seek, replacement: four quadrant interiors within 12 RGB levels",
         "seek": "presented frame interval contains target after request",
-        "cleanup": "sessions and decoder leases zero; native mixer PCM silent; output closed",
+        "cleanup": "sessions, decoder leases, active and scheduled mixer voices zero; native mixer PCM silent; output closed",
         "audio_evidence": "mixer PCM and healthy native backend, not physical loopback",
     })).unwrap()).unwrap();
 }

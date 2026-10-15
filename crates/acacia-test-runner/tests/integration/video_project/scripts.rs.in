@@ -11,8 +11,8 @@ impl Update for Gameplay {
 mod tests {
     use super::*;
     use acacia_audio::{
-        AudioClipData, AudioMixer, AudioOutputMode, AudioRecording, AudioRecordingOptions,
-        AudioState, BusId,
+        AudioCheckpointStatus, AudioClipData, AudioCommandCapture, AudioCommandCaptureOptions,
+        AudioMixer, AudioOutputMode, AudioRecording, AudioRecordingOptions, AudioState, BusId,
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
@@ -31,6 +31,7 @@ mod tests {
         position: f64,
         generation: u32,
         recording: Option<AudioRecording>,
+        cleanup_capture: Option<AudioCommandCapture>,
     }
     impl ScriptTest for PackedVideo {
         fn before_each(
@@ -202,6 +203,12 @@ mod tests {
                         (video.sessions.len(), video.budget().live_decoders()),
                     )?;
                     drop(video);
+                    self.cleanup_capture = Some(
+                        cx.resource::<AudioState>()
+                            .unwrap()
+                            .capture_commands(AudioCommandCaptureOptions::default())
+                            .map_err(failure)?,
+                    );
                     self.recording = Some(
                         cx.resource_mut::<AudioMixer>()
                             .unwrap()
@@ -211,6 +218,25 @@ mod tests {
                     self.stage = 10;
                 }
                 10 if self.recording.as_ref().unwrap().status().frames >= 4096 => {
+                    let capture = self.cleanup_capture.as_ref().unwrap();
+                    let log = capture.snapshot();
+                    if log.status.checkpoint == AudioCheckpointStatus::Pending {
+                        return Ok(TestStep::WaitFrames(1));
+                    }
+                    Expect::equal(log.status.checkpoint, AudioCheckpointStatus::Ready)?;
+                    let state = log
+                        .checkpoint
+                        .ok_or_else(|| failure("cleanup checkpoint absent"))?;
+                    let active = state.active.iter().flatten().count();
+                    let scheduled = state.scheduled.iter().flatten().count();
+                    Expect::equal(active, 0)?;
+                    Expect::equal(scheduled, 0)?;
+                    Expect::is_true(
+                        state.groups.is_empty() && state.transitions.iter().all(Option::is_none),
+                    )?;
+                    test.observe("voice_cleanup", (active, scheduled))?;
+                    capture.stop();
+                    self.cleanup_capture = None;
                     let take = self.recording.take().unwrap().finish();
                     Expect::equal(take.status.dropped_frames, 0)?;
                     let AudioClipData::Buffer(samples) = &take.clip.data else {
@@ -239,7 +265,7 @@ mod tests {
                     Expect::equal(audio.diagnostics().commands_dropped, 0)?;
                     test.observe(
                         "cleanup",
-                        "zero sessions and decoder leases, silent mixer, native output closed",
+                        "zero sessions, decoder leases and mixer voices; silent PCM; native output closed",
                     )?;
                     return Ok(TestStep::Complete);
                 }
@@ -254,6 +280,7 @@ mod tests {
             _: &mut TestContext,
         ) -> Result<(), TestFailure> {
             self.recording = None;
+            self.cleanup_capture = None;
             if let Some(mut audio) = cx.resource_mut::<AudioState>() {
                 audio
                     .set_output_mode(AudioOutputMode::Manual)
