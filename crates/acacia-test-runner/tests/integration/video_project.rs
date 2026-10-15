@@ -102,7 +102,7 @@ startup_world = "assets/worlds/video.acacia"
     .unwrap();
     fs::write(
         project.join("assets/worlds/video.acacia"),
-        include_str!("video_project/video.acacia"),
+        include_str!("video_project/video.acacia").replace("$DOCUMENT_ID", &document_id(project)),
     )
     .unwrap();
     fs::write(project.join("assets/ui/video.html"), r#"<Panel style="width: 100%; height: 100%; background-color: #101010; align-items: center; justify-content: center;"><Video id="picture" src="project://assets/videos/stereo.webm" autoplay="true" loop="true" style="width: 512px; height: 512px;" /></Panel>"#).unwrap();
@@ -115,4 +115,28 @@ startup_world = "assets/worlds/video.acacia"
         )
         .unwrap();
     }
+}
+
+fn document_id(project: &Path) -> String {
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project).unwrap();
+    if let Some(entry) = write.registry_mut().lookup_by_path("assets/ui/video.html") {
+        return entry.id().to_string();
+    }
+    let id = uuid::Uuid::new_v4().to_string();
+    let registry = format!(
+        r#"{}
+[[assets]]
+id = "{id}"
+path = "assets/ui/video.html"
+key = "project://assets/ui/video.html"
+type_name = "acacia.uicore.compileduidocument"
+[assets.importer]
+importer_id = "ui-document"
+[assets.importer.settings]
+"#,
+        write.registry_mut().to_toml().unwrap()
+    );
+    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&registry).unwrap();
+    write.commit().unwrap();
+    id
 }
