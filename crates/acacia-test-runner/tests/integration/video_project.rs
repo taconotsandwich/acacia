@@ -167,6 +167,10 @@ fn document_id(project: &Path) -> String {
         return entry.id().to_string();
     }
     let id = uuid::Uuid::new_v4().to_string();
+    // An empty registry serializes `assets = []`; it cannot also declare
+    // `[[assets]]`. Preserve the schema and existing entries in both cases.
+    let existing = write.registry_mut().to_toml().unwrap();
+    let existing = existing.replace("assets = []\n", "");
     let registry = format!(
         r#"{}
 [[assets]]
@@ -178,9 +182,26 @@ type_name = "acacia.uicore.compileduidocument"
 importer_id = "ui-document"
 [assets.importer.settings]
 "#,
-        write.registry_mut().to_toml().unwrap()
+        existing
     );
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&registry).unwrap();
     write.commit().unwrap();
     id
+}
+
+#[test]
+fn fresh_qualification_project_keeps_its_imported_document_identity() {
+    let directory = tempfile::tempdir().unwrap();
+    write_project(directory.path());
+    let first = document_id(directory.path());
+    write_project(directory.path());
+    assert_eq!(document_id(directory.path()), first);
+    let world = fs::read_to_string(directory.path().join("assets/worlds/video.acacia")).unwrap();
+    assert!(world.contains(&first));
+    let mut write = acacia_asset::ProjectImportStore::begin_write(directory.path()).unwrap();
+    let entry = write
+        .registry_mut()
+        .lookup_by_path("assets/ui/video.html")
+        .unwrap();
+    assert_eq!(entry.importer().unwrap().importer_id(), "ui-document");
 }
