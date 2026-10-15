@@ -25,6 +25,7 @@ public enum UiPropertyId : uint
     OverscrollBehaviorX = 14,
     OverscrollBehaviorY = 15,
     ScrollbarVisibility = 16,
+    Appearance = 17,
 
     FlexDirection = 20,
     FlexWrap = 21,
@@ -119,6 +120,7 @@ public enum UiPropertyId : uint
     Direction = 186,
     TextTransform = 187,
     FontStyle = 188,
+    PlaceholderColor = 189,
 
     Opacity = 190,
     BoxShadow = 191,
@@ -160,4 +162,30 @@ public enum UiPropertyId : uint
 
     Filter = 270,
     BackdropFilter = 271,
+
+    ScrollbarSize = 280,
+    ScrollbarThumbSize = 281,
+    ScrollbarHoverThumbSize = 282,
+    ScrollbarThumbMinLength = 283,
+    ScrollbarTrackInset = 284,
+    ScrollbarThumbInset = 285,
+    ScrollbarRadius = 286,
+    ScrollbarThumbColor = 287,
+    ScrollbarTrackColor = 288,
+    ScrollbarHoverTrackColor = 289,
+
+    ScrollbarButtonShape = 290,
+    ScrollbarButtonBreadth = 291,
+    ScrollbarButtonLength = 292,
+    ScrollbarButtonInset = 293,
+    ScrollbarButtonRadius = 294,
+    ScrollbarButtonTipRadius = 295,
+    ScrollbarButtonColor = 296,
+    ScrollbarHoverButtonColor = 297,
+    ScrollbarActiveButtonColor = 298,
+    ScrollbarActiveButtonShrink = 299,
+
+    ScrollbarButtonStep = 300,
+    ScrollbarTrackPress = 301,
+    ScrollbarTransition = 302,
 }
