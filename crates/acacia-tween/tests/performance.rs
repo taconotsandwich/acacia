@@ -84,8 +84,10 @@ fn playback_costs() {
                         clip = clip.append(movement(entity, Default::default())).unwrap();
                     }
                     if !cold {
-                        clip.play(&mut world).unwrap().kill(&mut world).unwrap();
-                        TweenPlugin::drain_callbacks(&mut world);
+                        for _ in 0..16 {
+                            clip.play(&mut world).unwrap().kill(&mut world).unwrap();
+                            TweenPlugin::drain_callbacks(&mut world);
+                        }
                     }
                     (world, clip)
                 },
