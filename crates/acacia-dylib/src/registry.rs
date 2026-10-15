@@ -1,5 +1,4 @@
 use alloc::sync::Arc;
-#[cfg(feature = "hot-reload")]
 use core::sync::atomic::{AtomicU64, Ordering};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -14,7 +13,6 @@ use crate::loader;
 #[cfg(feature = "native-importer")]
 use crate::native_importer::{self, LoadedNativeImporter};
 
-#[cfg(feature = "hot-reload")]
 static RELOAD_COPY_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(feature = "native-importer")]
@@ -59,7 +57,6 @@ impl LibrarySnapshot {
 enum TemporaryLibraryImage {
     #[cfg(feature = "native-importer")]
     VerifiedSnapshot(LibrarySnapshot),
-    #[cfg(feature = "hot-reload")]
     ReloadShadow(PathBuf),
 }
 
@@ -74,6 +71,17 @@ pub struct LoadedLibrary {
     library_sha256: Option<Sha256Digest>,
 }
 
+impl core::fmt::Debug for LoadedLibrary {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter
+            .debug_struct("LoadedLibrary")
+            .field("metadata", &self.meta)
+            .field("source_path", &self.path)
+            .field("loaded_image_path", &self.loaded_image_path())
+            .finish_non_exhaustive()
+    }
+}
+
 impl LoadedLibrary {
     fn cleanup_temporary_image(&mut self) {
         drop(self.library.take());
@@ -81,7 +89,6 @@ impl LoadedLibrary {
             match image {
                 #[cfg(feature = "native-importer")]
                 TemporaryLibraryImage::VerifiedSnapshot(snapshot) => drop(snapshot),
-                #[cfg(feature = "hot-reload")]
                 TemporaryLibraryImage::ReloadShadow(path) => {
                     let _ = std::fs::remove_file(path);
                 }
@@ -91,6 +98,15 @@ impl LoadedLibrary {
 
     pub fn metadata(&self) -> &LibMeta {
         &self.meta
+    }
+
+    pub fn loaded_image_path(&self) -> &Path {
+        match self.temporary_image.as_ref() {
+            #[cfg(feature = "native-importer")]
+            Some(TemporaryLibraryImage::VerifiedSnapshot(snapshot)) => snapshot.path(),
+            Some(TemporaryLibraryImage::ReloadShadow(path)) => path,
+            _ => &self.path,
+        }
     }
 
     #[cfg(feature = "native-importer")]
@@ -179,6 +195,22 @@ impl FunctionRegistry {
         {
             self.load_inner(path, path, None)
         }
+    }
+
+    /// Load an immutable generation for consumers that retain native imports.
+    pub fn load_generation(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
+        let load_path = shadow_copy_for_reload(path)?;
+        let result = self.load_inner(
+            &load_path,
+            path,
+            Some(TemporaryLibraryImage::ReloadShadow(load_path.clone())),
+            #[cfg(feature = "native-importer")]
+            None,
+        );
+        if result.is_err() {
+            let _ = std::fs::remove_file(load_path);
+        }
+        result
     }
 
     /// Load a native plugin only when the file matches the host-attested
@@ -272,7 +304,7 @@ impl FunctionRegistry {
     /// The library must already be loaded under `name`. If loading or
     /// validation fails, the previous library remains registered.
     #[cfg(feature = "hot-reload")]
-    pub fn reload(&mut self, name: &str, path: &Path) -> Result<&LibMeta, DylibError> {
+    pub fn reload(&mut self, name: &str, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
         if !self.libraries.contains_key(name) {
             return Err(DylibError::NotLoaded {
                 name: name.to_owned(),
@@ -306,9 +338,8 @@ impl FunctionRegistry {
             #[cfg(feature = "native-importer")]
             library_sha256: None,
         });
-        self.libraries.insert(loaded_name.clone(), replacement);
-
-        Ok(&self.libraries[&loaded_name].meta)
+        self.libraries.insert(loaded_name, Arc::clone(&replacement));
+        Ok(replacement)
     }
 
     /// Iterate over all loaded libraries' metadata.
@@ -391,7 +422,6 @@ fn verify_library_digest(
     }
 }
 
-#[cfg(feature = "hot-reload")]
 fn shadow_copy_for_reload(path: &Path) -> Result<PathBuf, DylibError> {
     let counter = RELOAD_COPY_COUNTER.fetch_add(1, Ordering::Relaxed);
     let pid = std::process::id();

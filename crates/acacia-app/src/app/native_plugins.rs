@@ -1,11 +1,7 @@
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 use alloc::string::String;
-#[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
-use alloc::vec::Vec;
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 use std::path::Path;
-#[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
-use std::path::PathBuf;
 
 use acacia_ecs::Resource;
 
@@ -19,9 +15,15 @@ impl Resource for DylibRegistry {}
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 #[derive(Default)]
-struct PluginImportNames(std::collections::HashMap<String, String>);
+struct PluginLibraries {
+    names: std::collections::HashMap<String, String>,
+    // Keep published paths resident through app teardown, including concurrent
+    // managed resolution and imports cached against previous generations.
+    #[cfg(feature = "hot-reload")]
+    images: alloc::vec::Vec<alloc::sync::Arc<acacia_dylib::LoadedLibrary>>,
+}
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
-impl Resource for PluginImportNames {}
+impl Resource for PluginLibraries {}
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "native-plugin-dylib"))]
 impl core::ops::Deref for DylibRegistry {
@@ -82,13 +84,13 @@ impl App {
         import_name: &str,
         path: &Path,
     ) -> Result<String, acacia_dylib::DylibError> {
-        if self.world.get_resource::<PluginImportNames>().is_none() {
-            self.world.insert_resource(PluginImportNames::default());
+        if self.world.get_resource::<PluginLibraries>().is_none() {
+            self.world.insert_resource(PluginLibraries::default());
         }
         if self
             .world
-            .resource::<PluginImportNames>()
-            .0
+            .resource::<PluginLibraries>()
+            .names
             .values()
             .any(|name| name == import_name)
         {
@@ -100,15 +102,34 @@ impl App {
             self.world
                 .insert_resource(DylibRegistry(acacia_dylib::FunctionRegistry::new()));
         }
-        let name = {
-            let registry = self.world.resource_mut::<DylibRegistry>();
-            registry.load(path)?.metadata().name.clone()
+        #[cfg(feature = "hot-reload")]
+        let published = self
+            .world
+            .get_resource::<PluginLibraryNotifier>()
+            .is_some_and(|notifier| notifier.register.is_some());
+        #[cfg(feature = "hot-reload")]
+        let image = if published {
+            self.world
+                .resource_mut::<DylibRegistry>()
+                .load_generation(path)?
+        } else {
+            self.world.resource_mut::<DylibRegistry>().load(path)?
         };
+        #[cfg(not(feature = "hot-reload"))]
+        let image = self.world.resource_mut::<DylibRegistry>().load(path)?;
+        let name = image.metadata().name.clone();
         self.world
-            .resource_mut::<PluginImportNames>()
-            .0
+            .resource_mut::<PluginLibraries>()
+            .names
             .insert(name.clone(), import_name.into());
-        self.notify_plugin_registered(import_name, path);
+        #[cfg(feature = "hot-reload")]
+        if published {
+            self.world
+                .resource_mut::<PluginLibraries>()
+                .images
+                .push(alloc::sync::Arc::clone(&image));
+        }
+        self.notify_plugin_registered(import_name, image.loaded_image_path());
         Ok(name)
     }
 
@@ -123,13 +144,13 @@ impl App {
         }
         let import_name = self
             .world
-            .get_resource::<PluginImportNames>()
-            .and_then(|names| names.0.get(name).cloned());
+            .get_resource::<PluginLibraries>()
+            .and_then(|names| names.names.get(name).cloned());
         if let Some(import_name) = import_name {
             self.notify_plugin_unregistered(&import_name);
             self.world
-                .resource_mut::<PluginImportNames>()
-                .0
+                .resource_mut::<PluginLibraries>()
+                .names
                 .remove(name);
         }
         let registry = self.world.resource_mut::<DylibRegistry>();
@@ -209,6 +230,42 @@ impl App {
         }
     }
 
+    #[cfg(all(not(target_arch = "wasm32"), feature = "hot-reload"))]
+    pub fn reload_native_plugin(
+        &mut self,
+        name: &str,
+        path: &Path,
+    ) -> Result<(), acacia_dylib::DylibError> {
+        let image = self
+            .world
+            .get_resource_mut::<DylibRegistry>()
+            .ok_or_else(|| acacia_dylib::DylibError::NotLoaded { name: name.into() })?
+            .reload(name, path)?;
+        tracing::info!(
+            "Hot-reloaded native plugin '{}' v{}",
+            image.metadata().name,
+            image.metadata().version
+        );
+        let import_name = self
+            .world
+            .get_resource::<PluginLibraries>()
+            .and_then(|plugins| plugins.names.get(name).cloned());
+        if let Some(import_name) = import_name {
+            if self
+                .world
+                .get_resource::<PluginLibraryNotifier>()
+                .is_some_and(|notifier| notifier.register.is_some())
+            {
+                self.world
+                    .resource_mut::<PluginLibraries>()
+                    .images
+                    .push(alloc::sync::Arc::clone(&image));
+            }
+            self.notify_plugin_registered(&import_name, image.loaded_image_path());
+        }
+        Ok(())
+    }
+
     /// Poll for library hot-reload events and reload changed plugins.
     ///
     /// This reloads the dylib on the Rust side -- engine code immediately sees
@@ -240,29 +297,16 @@ impl App {
         if events.is_empty() {
             return;
         }
-        let registry = match self.world.get_resource_mut::<DylibRegistry>() {
-            Some(r) => &mut r.0 as *mut acacia_dylib::FunctionRegistry,
-            None => {
-                if let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
-                    watcher.0.request_rescan();
-                }
-                return;
+        if self.world.get_resource::<DylibRegistry>().is_none() {
+            if let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
+                watcher.0.request_rescan();
             }
-        };
-        let mut reloaded: Vec<(String, PathBuf)> = Vec::new();
+            return;
+        }
         let mut retry = false;
         for event in events {
-            // SAFETY: DylibWatcher and DylibRegistry are disjoint resources.
-            let reg = unsafe { &mut *registry };
-            match reg.reload(&event.name, &event.path) {
-                Ok(meta) => {
-                    tracing::info!(
-                        "Hot-reloaded native plugin '{}' v{}",
-                        meta.name,
-                        meta.version
-                    );
-                    reloaded.push((meta.name.clone(), event.path.clone()));
-                }
+            match self.reload_native_plugin(&event.name, &event.path) {
+                Ok(()) => {}
                 Err(e) => {
                     tracing::warn!("Failed to hot-reload '{}': {}", event.name, e);
                     retry = true;
@@ -272,17 +316,6 @@ impl App {
         if retry {
             if let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
                 watcher.0.request_rescan();
-            }
-        }
-        // Notify outside the raw-pointer/registry-borrow region to avoid
-        // conflicting borrows of `self`.
-        for (name, path) in reloaded {
-            if let Some(import_name) = self
-                .world
-                .get_resource::<PluginImportNames>()
-                .and_then(|names| names.0.get(&name).cloned())
-            {
-                self.notify_plugin_registered(&import_name, &path);
             }
         }
     }

@@ -12,8 +12,7 @@ fn verified_load_rejects_a_library_digest_mismatch() {
 
     let error = registry
         .load_verified(&dylib_path, &wrong_digest)
-        .err()
-        .expect("mismatched library digest must fail before registration");
+        .expect_err("mismatched library digest must fail before registration");
 
     assert!(matches!(
         error,

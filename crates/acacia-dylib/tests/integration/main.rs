@@ -236,8 +236,7 @@ fn test_abi_mismatch() {
     let mut registry = FunctionRegistry::new();
     let err = registry
         .load(&dylib_path)
-        .err()
-        .expect("should fail with ABI mismatch");
+        .expect_err("should fail with ABI mismatch");
 
     assert!(
         matches!(
@@ -259,8 +258,7 @@ fn test_missing_export() {
     let mut registry = FunctionRegistry::new();
     let err = registry
         .load(&dylib_path)
-        .err()
-        .expect("should fail with SymbolNotFound");
+        .expect_err("should fail with SymbolNotFound");
 
     assert!(
         matches!(err, DylibError::SymbolNotFound { .. }),
@@ -276,8 +274,7 @@ fn test_empty_manifest() {
     let mut registry = FunctionRegistry::new();
     let err = registry
         .load(&dylib_path)
-        .err()
-        .expect("should fail with EmptyManifest");
+        .expect_err("should fail with EmptyManifest");
 
     assert!(
         matches!(err, DylibError::EmptyManifest { .. }),
@@ -293,8 +290,7 @@ fn test_panicking_manifest() {
     let mut registry = FunctionRegistry::new();
     let err = registry
         .load(&dylib_path)
-        .err()
-        .expect("should fail with ManifestPanic");
+        .expect_err("should fail with ManifestPanic");
 
     assert!(
         matches!(err, DylibError::ManifestPanic { .. }),
@@ -314,8 +310,7 @@ fn test_duplicate_name() {
 
     let err = registry
         .load(&dylib_path)
-        .err()
-        .expect("second load should fail with DuplicateName");
+        .expect_err("second load should fail with DuplicateName");
 
     assert!(
         matches!(err, DylibError::DuplicateName { .. }),
@@ -414,8 +409,8 @@ fn test_reload() {
         .reload("test_plugin", &dylib_path)
         .expect("reload should succeed");
 
-    assert_eq!(meta.name, "test_plugin");
-    assert_eq!(meta.version, "0.1.0");
+    assert_eq!(meta.metadata().name, "test_plugin");
+    assert_eq!(meta.metadata().version, "0.1.0");
     assert_eq!(registry.loaded_libraries().count(), 1);
 }
 

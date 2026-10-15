@@ -1,6 +1,7 @@
 use super::*;
 use crate::app::PluginLibraryNotifier;
-use std::{cell::RefCell, path::PathBuf};
+use core::cell::RefCell;
+use std::path::PathBuf;
 
 thread_local! {
     static REGISTRATIONS: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
@@ -8,25 +9,55 @@ thread_local! {
 }
 
 unsafe extern "C" fn register(name: *const u8, len: i32, path: *const u8, path_len: i32) {
-    let name = std::str::from_utf8(std::slice::from_raw_parts(name, len as usize)).unwrap();
-    let path = std::str::from_utf8(std::slice::from_raw_parts(path, path_len as usize)).unwrap();
+    let name = core::str::from_utf8(core::slice::from_raw_parts(name, len as usize)).unwrap();
+    let path = core::str::from_utf8(core::slice::from_raw_parts(path, path_len as usize)).unwrap();
     REGISTRATIONS.with_borrow_mut(|log| log.push((name.into(), path.into())));
 }
 
 unsafe extern "C" fn unregister(name: *const u8, len: i32) {
-    let name = std::str::from_utf8(std::slice::from_raw_parts(name, len as usize)).unwrap();
+    let name = core::str::from_utf8(core::slice::from_raw_parts(name, len as usize)).unwrap();
     REMOVALS.with_borrow_mut(|log| log.push(name.into()));
 }
 
 fn fixture() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../acacia-dylib/tests/fixtures/error-plugin/Cargo.toml");
+    let dependency = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../acacia-dylib")
+        .canonicalize()
+        .unwrap();
+    let manifest = dir.path().join("Cargo.toml");
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    let source =
+        std::fs::read_to_string(dependency.join("tests/fixtures/error-plugin/src/lib.rs")).unwrap();
+    std::fs::write(
+        dir.path().join("src/lib.rs"),
+        format!(
+            "{source}\n{}",
+            r#"
+static VALUE: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
+#[no_mangle]
+pub extern "C" fn fixture_exchange(value: i32) -> i32 {
+    VALUE.swap(value, core::sync::atomic::Ordering::Relaxed)
+}
+"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        &manifest,
+        format!(
+            "[package]\nname = 'vendor-package'\nversion = '0.1.0'\nedition = '2021'\n\
+             [workspace]\n[lib]\nname = 'vendor_math'\ncrate-type = ['cdylib']\n\
+             [dependencies]\nacacia-dylib = {{ path = {} }}\n",
+            toml::Value::String(dependency.to_str().unwrap().to_owned()),
+        ),
+    )
+    .unwrap();
     let output = std::process::Command::new(env!("CARGO"))
-        .args(["build", "--locked", "--manifest-path"])
+        .args(["build", "--offline", "--manifest-path"])
         .arg(manifest)
         .arg("--target-dir")
-        .arg(dir.path())
+        .arg(dir.path().join("target"))
         .output()
         .unwrap();
     assert!(
@@ -36,8 +67,8 @@ fn fixture() -> (tempfile::TempDir, PathBuf) {
     );
     let path = dir
         .path()
-        .join("debug")
-        .join(acacia_dylib::dylib_filename("error_plugin"));
+        .join("target/debug")
+        .join(acacia_dylib::dylib_filename("vendor_math"));
     (dir, path)
 }
 
@@ -52,9 +83,29 @@ fn native_plugin_import_identity_survives_load_unload_and_embedding() {
     let name = app.load_dylib_plugin("math_adapter", &path).unwrap();
     assert_eq!(name, "error_plugin");
     REGISTRATIONS.with_borrow(|log| assert_eq!(log.last().unwrap().0, "math_adapter"));
+    let initial_path = REGISTRATIONS.with_borrow(|log| PathBuf::from(&log.last().unwrap().1));
+    #[cfg(feature = "hot-reload")]
+    assert_ne!(initial_path, path.canonicalize().unwrap());
     assert!(app.load_dylib_plugin("math_adapter", &path).is_err());
     app.unload_native_plugin(&name).unwrap();
     REMOVALS.with_borrow(|log| assert_eq!(log.last().unwrap(), "math_adapter"));
+    assert!(
+        initial_path.is_file(),
+        "published image must survive unload"
+    );
+    let name = app.load_dylib_plugin("math_adapter", &path).unwrap();
+    assert_eq!(name, "error_plugin");
+    let replacement_path = REGISTRATIONS.with_borrow(|log| PathBuf::from(&log.last().unwrap().1));
+    #[cfg(feature = "hot-reload")]
+    assert_ne!(replacement_path, path.canonicalize().unwrap());
+    #[cfg(feature = "hot-reload")]
+    assert_ne!(replacement_path, initial_path);
+    assert!(replacement_path.is_file());
+    assert!(
+        initial_path.is_file(),
+        "prior image must survive registration"
+    );
+    app.unload_native_plugin(&name).unwrap();
     #[cfg(feature = "native-plugin-embedded")]
     {
         app.register_embedded_native_plugin("math_adapter");
@@ -66,3 +117,98 @@ fn native_plugin_import_identity_survives_load_unload_and_embedding() {
         });
     }
 }
+
+#[test]
+#[cfg(feature = "hot-reload")]
+fn reloaded_plugin_notifier_selects_the_same_stateful_image() {
+    use crate::app::DylibRegistry;
+    let (_directory, source) = fixture();
+    let mut app = App::new();
+    app.add_resource(PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+    app.load_dylib_plugin("error_api", &source).unwrap();
+    let initial_path = REGISTRATIONS.with_borrow(|log| PathBuf::from(&log.last().unwrap().1));
+    assert_ne!(initial_path, source.canonicalize().unwrap());
+    app.reload_native_plugin("error_plugin", &source).unwrap();
+    let first_path = REGISTRATIONS.with_borrow(|log| PathBuf::from(&log.last().unwrap().1));
+    assert_ne!(first_path, source.canonicalize().unwrap());
+    unsafe {
+        let trigger = app
+            .world
+            .resource::<DylibRegistry>()
+            .symbol_value::<extern "C" fn() -> i32>("error_plugin", b"trigger_error\0")
+            .unwrap()
+            .unwrap();
+        assert_eq!(trigger(), -1);
+        let managed = acacia_dylib::DynamicLibrary::load(&first_path).unwrap();
+        let getter = managed
+            .symbol_value::<extern "C" fn() -> *const core::ffi::c_char>(
+                b"acacia_plugin_get_last_error\0",
+            )
+            .unwrap();
+        assert_eq!(
+            core::ffi::CStr::from_ptr(getter()).to_str().unwrap(),
+            "error-plugin failure: boom"
+        );
+        app.reload_native_plugin("error_plugin", &source).unwrap();
+        assert!(
+            first_path.is_file(),
+            "published generation must survive a subsequent reload"
+        );
+        assert_eq!(
+            core::ffi::CStr::from_ptr(getter()).to_str().unwrap(),
+            "error-plugin failure: boom"
+        );
+    }
+}
+
+#[test]
+#[cfg(all(unix, not(feature = "hot-reload")))]
+fn managed_plugin_without_reload_loads_from_read_only_directory() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_directory, path) = fixture();
+    let parent = path.parent().unwrap();
+    let permissions = std::fs::metadata(parent).unwrap().permissions();
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let mut app = App::new();
+    app.add_resource(PluginLibraryNotifier {
+        register: Some(register),
+        unregister: Some(unregister),
+    });
+    let result = app.load_dylib_plugin("read_only", &path);
+    std::fs::set_permissions(parent, permissions).unwrap();
+    let name = result.unwrap();
+    unsafe {
+        let exchange = app
+            .world
+            .resource::<crate::app::DylibRegistry>()
+            .symbol_value::<extern "C" fn(i32) -> i32>(&name, b"fixture_exchange\0")
+            .unwrap()
+            .unwrap();
+        assert_eq!(exchange(73), 0);
+    }
+    app.unload_native_plugin(&name).unwrap();
+    app.load_dylib_plugin("read_only", &path).unwrap();
+    unsafe {
+        let exchange = app
+            .world
+            .resource::<crate::app::DylibRegistry>()
+            .symbol_value::<extern "C" fn(i32) -> i32>(&name, b"fixture_exchange\0")
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            exchange(0),
+            0,
+            "explicit unload must release the source image when no managed consumer loaded it"
+        );
+    }
+    REGISTRATIONS.with_borrow(|log| {
+        assert_eq!(
+            PathBuf::from(&log.last().unwrap().1),
+            path.canonicalize().unwrap()
+        );
+    });
+}
+
