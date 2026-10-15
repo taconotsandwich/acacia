@@ -9,6 +9,59 @@ namespace Acacia.Engine.Tests;
 public sealed class TweenAllocationTests(ITestOutputHelper output)
 {
     [Fact]
+    public void MeasurePlaybackCostsWhenExplicitlyRequested()
+    {
+        if (Environment.GetEnvironmentVariable("ACACIA_TWEEN_PERF") != "1") return;
+        Assert.True(NativeFfiFixture.IsAvailable("tween performance", "acacia_tween_definition_play", "acacia_test_world_install"));
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            foreach (int children in new[] { 1, 16, 128 })
+            foreach (bool markers in new[] { false, true })
+            foreach (bool cold in new[] { false, true })
+            {
+                var clip = TweenClip.Sequence();
+                for (int i = 0; i < children; i++)
+                {
+                    clip = clip.Append(TweenClip.To(TweenTarget<Vector3>.Named("position"), Vector3.One, 1));
+                    if (markers) clip = clip.Append(TweenClip.Callback("marker"));
+                }
+                var bindings = new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity))
+                    .BindCallback("marker", static () => {});
+                for (int i = 0; i < 128; i++) Retire(clip.Play(bindings));
+                var samples = new double[512];
+                long allocated = 0;
+                int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    var candidate = cold ? clip.With(clip.Settings) : clip;
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    long start = Stopwatch.GetTimestamp();
+                    var handle = candidate.Play(bindings);
+                    samples[i] = Stopwatch.GetElapsedTime(start).TotalNanoseconds;
+                    allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+                    Retire(handle);
+                    if (cold) candidate.Prepared.Dispose();
+                }
+                gen0 = GC.CollectionCount(0) - gen0;
+                gen1 = GC.CollectionCount(1) - gen1;
+                gen2 = GC.CollectionCount(2) - gen2;
+                Array.Sort(samples);
+                output.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {
+                    @case = $"managed.play.{(cold ? "cold" : "warm")}.{children}.markers-{markers}",
+                    samples = samples.Length, p50_ns = samples[256], p95_ns = samples[486], p99_ns = samples[506],
+                    managed_bytes = allocated / samples.Length, gen0, gen1, gen2,
+                    gc_scope = "whole measured loop including retirement", native_allocations = "measured separately"
+                }));
+            }
+            Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+        }
+        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+    }
+
+    [Fact]
     public void ReplayingPreparedDefinitionsAvoidsRepeatedGraphEncodingAllocations()
     {
         if (!NativeFfiFixture.IsAvailable("prepared tween allocations", "acacia_tween_definition_play", "acacia_test_world_install")) return;

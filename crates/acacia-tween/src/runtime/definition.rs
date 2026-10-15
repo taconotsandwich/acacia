@@ -30,6 +30,7 @@ pub(crate) struct PreparedClip {
 
 impl PreparedClip {
     pub(crate) fn compile(clip: &TweenClip) -> Result<Arc<Self>, TweenError> {
+        measure_stage!(Preparation);
         let mut nodes = Vec::new();
         append(clip, None, 0., &mut nodes)?;
         #[cfg(feature = "ffi")]

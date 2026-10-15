@@ -333,6 +333,7 @@ pub(crate) fn preflight(
     clock: TweenClock,
     phase: Option<TweenUpdatePhase>,
 ) -> Result<(), TweenError> {
+    measure_stage!(Preflight);
     let Some(runtime) = world.get_resource::<TweenRuntime>() else {
         return Ok(());
     };
@@ -380,6 +381,7 @@ pub(crate) fn dispatch_into(world: &mut World, sink: &mut impl crate::dispatch::
 }
 
 pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::Sink, reset: bool) {
+    measure_stage!(Delivery);
     let Some(runtime) = world.get_resource_mut::<TweenRuntime>() else {
         return;
     };

@@ -1,5 +1,23 @@
 //! Immutable tween definitions and shared native playback for Rust and C#.
 
+// Instrumentation is opt-in and excluded from ordinary runtime builds.
+#[cfg(feature = "measurement")]
+#[doc(hidden)]
+pub mod measurement;
+
+macro_rules! measure_stage {
+    ($stage:ident) => {
+        #[cfg(feature = "measurement")]
+        let _measurement = crate::measurement::Scope::new(crate::measurement::Stage::$stage);
+    };
+}
+macro_rules! measure_count {
+    ($field:ident) => {
+        #[cfg(feature = "measurement")]
+        crate::measurement::count(|metrics| metrics.$field += 1);
+    };
+}
+
 mod adapters;
 mod arena;
 pub mod bindings;

@@ -12,6 +12,7 @@ impl TweenRuntime {
         through: f64,
         step: Option<Step>,
     ) -> bool {
+        measure_stage!(Claims);
         let Some(playback) = self.playbacks.get(id) else {
             return false;
         };
@@ -51,6 +52,7 @@ impl TweenRuntime {
                 };
                 if policy != TweenConflictPolicy::Coexist {
                     for (other_id, other_node) in self.ownership.candidates(target) {
+                        measure_count!(candidates);
                         if other_id == id
                             || self.claim_seen[other_id.index as usize] == self.claim_epoch
                         {
@@ -61,11 +63,15 @@ impl TweenRuntime {
                             .get(other_id)
                             .expect("indexed playback")
                             .nodes[other_node];
-                        if other.owned
-                            && matches!(&other.content,
+                        if !other.owned {
+                            continue;
+                        }
+                        measure_count!(overlap_checks);
+                        if matches!(&other.content,
                             NodeContent::Leaf { target: other, .. } if target.overlaps(other))
                         {
                             self.claim_seen[other_id.index as usize] = self.claim_epoch;
+                            measure_count!(conflicts);
                             self.claims.push(other_id);
                         }
                     }

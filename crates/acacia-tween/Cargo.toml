@@ -6,6 +6,7 @@ publish = false
 
 [features]
 default = []
+measurement = []
 dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core/dimension-3d"]
 profiler = ["dep:acacia-profiler"]

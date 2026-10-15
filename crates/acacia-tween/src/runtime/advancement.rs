@@ -40,30 +40,36 @@ pub(super) fn run(
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         #[cfg(feature = "profiler")]
         let initial = runtime.playbacks.len();
-        runtime.ordered.clear();
-        runtime.ordered.extend_from_slice(runtime.playbacks.ids());
-        runtime
-            .ordered
-            .sort_unstable_by_key(|id| runtime.playbacks.get(*id).map(|p| p.sequence));
+        {
+            measure_stage!(Ordering);
+            runtime.ordered.clear();
+            runtime.ordered.extend_from_slice(runtime.playbacks.ids());
+            runtime
+                .ordered
+                .sort_unstable_by_key(|id| runtime.playbacks.get(*id).map(|p| p.sequence));
+        }
         runtime.scheduled.clear();
         let mut offset = 0.0;
         loop {
             let remaining = delta - offset;
-            let boundary = runtime
-                .ordered
-                .iter()
-                .filter_map(|&id| {
-                    let p = runtime.playbacks.get(id)?;
-                    if !p.advances_in(clock, phase) {
-                        return None;
-                    }
-                    if !p.started {
-                        return Some(0.0);
-                    }
-                    p.next_capture_time()
-                        .map(|start| ((start - p.elapsed) / p.time_scale).max(0.0))
-                })
-                .min_by(f64::total_cmp);
+            let boundary = {
+                measure_stage!(Boundaries);
+                runtime
+                    .ordered
+                    .iter()
+                    .filter_map(|&id| {
+                        let p = runtime.playbacks.get(id)?;
+                        if !p.advances_in(clock, phase) {
+                            return None;
+                        }
+                        if !p.started {
+                            return Some(0.0);
+                        }
+                        p.next_capture_time()
+                            .map(|start| ((start - p.elapsed) / p.time_scale).max(0.0))
+                    })
+                    .min_by(f64::total_cmp)
+            };
             let capture = boundary.is_some_and(|at| at <= remaining);
             let amount = if capture {
                 let at = boundary.unwrap_or(remaining);
@@ -83,6 +89,7 @@ pub(super) fn run(
                 phase,
                 capture,
             };
+            measure_count!(boundaries);
             runtime.step(world, step);
             if amount >= remaining {
                 break;
@@ -165,6 +172,7 @@ impl TweenRuntime {
         }
 
         for i in 0..self.ordered.len() {
+            measure_count!(visited_roots);
             let id = self.ordered[i];
             let through = self
                 .playbacks
@@ -195,6 +203,7 @@ impl TweenRuntime {
                 let callback_end = (previous + step.delta * playback.time_scale).min(f64::MAX);
                 let next = callback_end.min(playback.duration());
                 let first = !playback.started;
+                measure_stage!(Evaluation);
                 match playback.evaluate(world, next, false) {
                     Ok(completed) => {
                         if completed {

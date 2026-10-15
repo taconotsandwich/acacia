@@ -23,6 +23,7 @@ struct Callback {
 }
 
 pub(crate) fn decode(bytes: &[u8], observer: u64) -> Result<TweenBindings, TweenError> {
+    measure_stage!(Bindings);
     if bytes.is_empty() {
         return Ok(TweenBindings::new());
     }

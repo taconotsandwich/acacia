@@ -99,6 +99,7 @@ impl Playback {
         sequence: u64,
         preview: bool,
     ) -> Result<Self, TweenError> {
+        measure_stage!(Instantiation);
         let prepared = clip.prepared()?;
         let mut nodes = Vec::with_capacity(prepared.nodes.len());
         for template in &prepared.nodes {

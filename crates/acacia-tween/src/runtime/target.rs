@@ -322,6 +322,8 @@ impl ResolvedTarget {
     }
 
     pub fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+        measure_stage!(Writes);
+        measure_count!(writes);
         let value = value.saturated();
         if value.kind() != self.kind {
             return Err(TweenOutcome::BindingInvalidated);
