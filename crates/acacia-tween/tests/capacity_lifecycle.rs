@@ -5,7 +5,11 @@ use acacia_tween::{
     TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat,
     TweenSettings, TweenStatistics, TweenTarget, TweenUpdatePhase,
 };
-use std::sync::{Arc, Mutex};
+use std::{
+    future::Future,
+    sync::{Arc, Mutex},
+    task::{Context, Poll, Waker},
+};
 
 #[test]
 fn rejected_steps_still_retire_canceled_and_invalid_roots() {
@@ -43,6 +47,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
         let before = blocker.get_snapshot().unwrap();
         let delivered = Arc::new(Mutex::new(Vec::new()));
         let mut handles = Vec::new();
+        let mut waits = Vec::new();
         for outcome in [
             TweenOutcome::Canceled,
             TweenOutcome::TargetDestroyed,
@@ -67,6 +72,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             .play(&mut world)
             .unwrap();
             let delivered = delivered.clone();
+            waits.push(Box::pin(handle.wait_async(None).unwrap()));
             handle
                 .on_terminated(move |_, result| {
                     assert_eq!(result.outcome, outcome);
@@ -105,6 +111,11 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
                 assert_eq!(
                     handle.get_snapshot().unwrap().result.unwrap().outcome,
                     *outcome
+                );
+            }
+            for (wait, (_, outcome)) in waits.iter_mut().zip(&handles) {
+                assert!(
+                    matches!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(result) if result.outcome == *outcome)
                 );
             }
             assert_eq!(
