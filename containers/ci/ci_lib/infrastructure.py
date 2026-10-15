@@ -121,11 +121,15 @@ def up(state, *, cluster="acacia-ci", registry_port=5055, cpus=4, memory_mib=819
 
 def down(config):
     with lock(Path(config["state"]) / ".infrastructure.lock"), lock(Path(config["state"]) / ".admission.lock"):
-        from .results import observe
+        from .results import observe, collect
+        from .lifecycle import cleanup
         for path in (Path(config["state"]) / "runs").glob("*/input/spec.json"):
             name = read_json(path)["id"]
             if not observe(config, name)["terminal"]:
                 raise Error("finish or cancel queued and active runs before deleting the CI cluster")
+            if not (path.parent.parent / "cleaned.json").exists():
+                collect(config, name)
+                cleanup(config, name)
         for path in (Path(config["state"]) / "stages").glob("*/stage.json"):
             if read_json(path)["phase"] != "cleaned":
                 raise Error("finish or cancel staging verification before deleting the CI cluster")
