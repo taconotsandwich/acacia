@@ -31,6 +31,7 @@ mod events;
 use events::Notification;
 mod playback;
 pub(crate) mod preview;
+mod storage;
 pub use preview::TweenPreview;
 pub(crate) mod schedule;
 mod target;
@@ -58,6 +59,7 @@ pub struct TweenRuntime {
     scheduled_diagnostics: [diagnostics::TweenAdvanceDiagnostic; 8],
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
+    storage: storage::StoragePool,
     claims: Vec<SlotId>,
     claim_seen: Vec<u64>,
     claim_epoch: u64,
@@ -116,6 +118,7 @@ impl TweenRuntime {
             scheduled_diagnostics: diagnostics::empty(),
             playbacks: Arena::new(capacity),
             ordered: Vec::with_capacity(capacity as usize),
+            storage: storage::StoragePool::new(capacity as usize, limits.timeline_nodes as usize),
             claims: Vec::with_capacity(capacity as usize),
             claim_seen: vec![0; capacity as usize],
             claim_epoch: 0,
@@ -229,7 +232,9 @@ pub(crate) fn play(
                 clip.settings().time_scale,
                 runtime.callback_budget.clone(),
             ));
-            let mut playback = Playback::compile(world, clip, bindings, lease, runtime.sequence)?;
+            let storage = runtime.storage.take(clip.prepared()?.nodes.len());
+            let mut playback =
+                Playback::compile(world, clip, bindings, lease, runtime.sequence, storage)?;
             preview::check_conflicts(world, &playback)?;
             let is_sequence = matches!(playback.nodes[0].content, playback::NodeContent::Sequence);
             let roots = if is_sequence {

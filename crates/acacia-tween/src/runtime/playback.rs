@@ -21,7 +21,7 @@ use super::{
 pub(super) enum NodeContent {
     Leaf {
         target: ResolvedTarget,
-        restore_target: Box<ResolvedTarget>,
+        restore_target: ResolvedTarget,
         baseline: TweenValue,
         from: Option<TweenValue>,
         to: TweenValue,
@@ -61,7 +61,7 @@ pub(super) struct NodeTime {
 pub(super) struct Playback {
     pub lease: Arc<PlaybackLease>,
     pub marker_reservations: Option<crate::capacity::CallbackReservation>,
-    completion_backup: Vec<(u64, f64, f64)>,
+    pub(super) completion_backup: Vec<(u64, f64, f64)>,
     pub nodes: Vec<Node>,
     pub activation_order: Vec<usize>,
     pub(super) times: Vec<Option<NodeTime>>,
@@ -87,8 +87,9 @@ impl Playback {
         bindings: &TweenBindings,
         lease: Arc<PlaybackLease>,
         sequence: u64,
+        storage: super::storage::Storage,
     ) -> Result<Self, TweenError> {
-        Self::compile_mode(world, clip, bindings, lease, sequence, false)
+        Self::compile_storage(world, clip, bindings, lease, sequence, false, storage)
     }
 
     pub(super) fn compile_mode(
@@ -99,9 +100,38 @@ impl Playback {
         sequence: u64,
         preview: bool,
     ) -> Result<Self, TweenError> {
+        Self::compile_storage(
+            world,
+            clip,
+            bindings,
+            lease,
+            sequence,
+            preview,
+            Default::default(),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn compile_storage(
+        world: &World,
+        clip: &TweenClip,
+        bindings: &TweenBindings,
+        lease: Arc<PlaybackLease>,
+        sequence: u64,
+        preview: bool,
+        storage: super::storage::Storage,
+    ) -> Result<Self, TweenError> {
         measure_stage!(Instantiation);
         let prepared = clip.prepared()?;
-        let mut nodes = Vec::with_capacity(prepared.nodes.len());
+        let super::storage::Storage {
+            mut nodes,
+            mut completion_backup,
+            mut activation_order,
+            mut times,
+            mut capture_order,
+            mut ordered_writes,
+        } = storage;
+        nodes.reserve(prepared.nodes.len());
         for template in &prepared.nodes {
             nodes.push(instantiate_node(world, template, bindings, preview)?);
         }
@@ -112,7 +142,11 @@ impl Playback {
             .iter()
             .any(|n| matches!(&n.content, NodeContent::Leaf { target, .. } if target.is_world()));
         let has_warps = nodes.iter().any(|node| node.warp.is_some());
-        let mut activation_order = Vec::with_capacity(count);
+        activation_order.reserve(count);
+        completion_backup.reserve(count);
+        times.resize(count, None);
+        capture_order.reserve(count * 2);
+        ordered_writes.reserve(writes);
         if preview {
             activation_order.extend(nodes.iter().enumerate().filter_map(|(i, node)| {
                 matches!(node.content, NodeContent::Leaf { .. }).then_some(i)
@@ -121,13 +155,13 @@ impl Playback {
         let mut playback = Self {
             lease,
             marker_reservations: None,
-            completion_backup: Vec::with_capacity(count),
+            completion_backup,
             nodes,
             activation_order,
-            times: vec![None; count],
-            capture_order: Vec::with_capacity(count * 2),
+            times,
+            capture_order,
             capture_cursor: 0,
-            ordered_writes: Vec::with_capacity(writes),
+            ordered_writes,
             elapsed: 0.0,
             last_step: u64::MAX,
             started: false,
@@ -469,7 +503,7 @@ fn instantiate_node(
                 .map_err(|_| TweenError::MissingBinding)?;
             NodeContent::Leaf {
                 target,
-                restore_target: Box::new(restore_target),
+                restore_target,
                 baseline,
                 from: *from,
                 to: *to,

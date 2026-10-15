@@ -112,6 +112,7 @@ impl TweenRuntime {
                 });
             }
         }
+        self.storage.recycle(&mut playback);
     }
 
     pub(super) fn release_outputs(&mut self, playback: &mut super::playback::Playback) {
