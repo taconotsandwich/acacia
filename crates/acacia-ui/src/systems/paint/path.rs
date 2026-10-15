@@ -2,7 +2,7 @@ use acacia_ui_layout::LayoutResult;
 use acacia_ui_paint::UiPathVertex;
 use lyon_tessellation::{
     path::{
-        math::{point, Point},
+        math::{point, vector, Point, Vector},
         Path,
     },
     BuffersBuilder, LineCap, LineJoin, StrokeOptions, StrokeTessellator, StrokeVertex,
@@ -72,29 +72,71 @@ fn stroke_path(
         .with_line_cap(LineCap::Round)
         .with_line_join(LineJoin::Round)
         .with_tolerance(0.1);
-    let mut mesh: VertexBuffers<UiPathVertex, u32> = VertexBuffers::new();
+    let mut mesh: VertexBuffers<[Point; 2], u32> = VertexBuffers::new();
     StrokeTessellator::new()
         .tessellate_path(
             &path,
             &options,
             &mut BuffersBuilder::new(&mut mesh, |vertex: StrokeVertex<'_, '_>| {
-                let position = vertex.position();
-                let center = vertex.position_on_path();
-                UiPathVertex {
-                    position: [position.x + origin[0], position.y + origin[1]],
-                    center: [center.x + origin[0], center.y + origin[1]],
-                    color,
-                    radius: width * 0.5,
-                    padding: [0.0; 3],
-                }
+                [vertex.position(), vertex.position_on_path()]
             }),
         )
         .map_err(|error| error.to_string())?;
-    Ok(mesh
-        .indices
+    let mut corners = Vec::with_capacity(mesh.indices.len());
+    for triangle in mesh.indices.as_chunks::<3>().0 {
+        let triangle = triangle.map(|corner| mesh.vertices[corner as usize]);
+        center_on_covered_path(triangle, options.line_width * 0.5, &mut corners);
+    }
+    Ok(corners
         .into_iter()
-        .map(|i| mesh.vertices[i as usize])
+        .map(|[position, center]| UiPathVertex {
+            position: [position.x + origin[0], position.y + origin[1]],
+            center: [center.x + origin[0], center.y + origin[1]],
+            color,
+            radius: width * 0.5,
+            padding: [0.0; 3],
+        })
         .collect())
+}
+
+/// The shader covers a fragment by its distance to the interpolated center.
+/// Lyon gives a join's vertices the join as their point on the path, but its
+/// inner vertex lies where the edges' sides cross, away from the join along
+/// both edges, so that distance grew along each edge and dropped it. Each
+/// triangle's centers go onto the path line it covers: an edge's triangle
+/// projects them onto that edge, and a join's inner triangle splits at the
+/// join into one part per edge and the round part between them.
+fn center_on_covered_path(triangle: [[Point; 2]; 3], half_width: f32, out: &mut Vec<[Point; 2]>) {
+    let join = triangle[0][1];
+    let end = triangle
+        .iter()
+        .map(|[_, center]| *center)
+        .find(|center| *center != join);
+    if let Some(end) = end {
+        out.extend(triangle.map(|[position, _]| [position, on_line(position, join, end - join)]));
+        return;
+    }
+    let inner = triangle
+        .iter()
+        .position(|[position, _]| (*position - join).length() > half_width * 1.001);
+    let Some(inner) = inner else {
+        out.extend(triangle);
+        return;
+    };
+    let sides = [1, 2].map(|step| triangle[(inner + step) % 3][0]);
+    for side in sides {
+        let normal = side - join;
+        let along = vector(-normal.y, normal.x);
+        out.extend(
+            [side, triangle[inner][0], join]
+                .map(|position| [position, on_line(position, join, along)]),
+        );
+    }
+    out.extend([sides[0], sides[1], join].map(|position| [position, join]));
+}
+
+fn on_line(position: Point, through: Point, along: Vector) -> Point {
+    through + along * ((position - through).dot(along) / along.square_length())
 }
 
 fn parse_path(data: &str) -> Result<Path, String> {
@@ -182,6 +224,59 @@ mod tests {
         assert!(vertices
             .iter()
             .all(|v| v.center[0] <= 40.1 || v.center[0] >= 79.9));
+    }
+
+    /// The shader covers a fragment by the length of its offset from the
+    /// interpolated center, so on the path itself that length must be zero in
+    /// every triangle, also next to a sharp join.
+    #[test]
+    fn interpolated_offsets_vanish_along_every_edge_of_a_sharp_shape() {
+        let corners = [[4.0, 44.0], [44.0, 44.0], [24.0, 4.0]];
+        let vertices = stroke_path("M 4 44 L 44 44 L 24 4 Z", 2.0, [8.0; 2], [1.0; 4]).unwrap();
+        for edge in 0..3 {
+            let (from, to) = (corners[edge], corners[(edge + 1) % 3]);
+            for step in 0..=20 {
+                let t = step as f32 / 20.0;
+                let point = [0, 1].map(|axis| 8.0 + from[axis] + (to[axis] - from[axis]) * t);
+                let offsets = interpolated_offsets(&vertices, point);
+                assert!(!offsets.is_empty(), "{point:?} is outside the stroke");
+                assert!(offsets.iter().all(|o| *o < 1e-3), "{point:?}: {offsets:?}");
+            }
+        }
+    }
+
+    fn interpolated_offsets(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> Vec<f32> {
+        let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| {
+            (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        };
+        vertices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter_map(|triangle| {
+                let [a, b, c] = [0, 1, 2].map(|i| triangle[i].position);
+                let area = cross(a, b, c);
+                if area.abs() < 1e-6 {
+                    return None;
+                }
+                let weights = [
+                    cross([x, y], b, c) / area,
+                    cross(a, [x, y], c) / area,
+                    cross(a, b, [x, y]) / area,
+                ];
+                if weights.iter().any(|w| *w < -1e-4) {
+                    return None;
+                }
+                let offset = [0, 1].map(|axis| {
+                    triangle
+                        .iter()
+                        .zip(weights)
+                        .map(|(v, w)| w * (v.position[axis] - v.center[axis]))
+                        .sum::<f32>()
+                });
+                Some(offset[0].hypot(offset[1]))
+            })
+            .collect()
     }
 
     #[test]

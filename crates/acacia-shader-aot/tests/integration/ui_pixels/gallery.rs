@@ -401,3 +401,23 @@ fn authored_vector_curve_keeps_opacity_inside_shaped_clips() {
     assert_pixel(&pixels, [8, 16], [0, 0, 0, 255], 1);
     assert_pixel(&pixels, [32, 16], [0, 0, 0, 255], 1);
 }
+
+#[test]
+fn authored_vector_path_strokes_whole_edges_between_sharp_joins_after_a_clipped_sibling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } .cut { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; background-color: blue; clip-path: polygon(24px 0, 48px 48px, 0 48px); } vector-path { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; color: red; }";
+    let mut world = authored(
+        css,
+        r#"<div class="cut"></div><vector-path d="M 4 44 L 44 44 L 24 4 Z" stroke-width="2"></vector-path>"#,
+        false,
+        SIZE,
+    );
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [32, 40], [0, 0, 255, 255], 1);
+    assert_pixel(&pixels, [4, 4], [0, 0, 0, 255], 1);
+    for middle in [[32, 51], [42, 32], [21, 32]] {
+        assert_pixel(&pixels, middle, [255, 0, 0, 255], 2);
+    }
+}
