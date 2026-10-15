@@ -77,16 +77,27 @@ impl WorkerSupervisor {
         let mut process = self
             .checkout()
             .map_err(|error| checkout_failure(target, importer_id, &request, error))?;
-        match process.invoke(
-            importer_id,
-            &request,
-            target,
-            self.config.request_timeout(),
-            progress,
-        ) {
+        let timeout = request_timeout(importer_id, &request, self.config.request_timeout());
+        match process.invoke(importer_id, &request, target, timeout, progress) {
             Err(InvocationError::Process(error)) => {
                 process.terminate();
-                let error = self.finish_failure(error);
+                let mut error = self.finish_failure(error);
+                if error.cleanup_complete
+                    && let Err(detail) = cleanup_request(importer_id, &request)
+                {
+                    error.cleanup_complete = false;
+                    error.stderr.extend_from_slice(detail.as_bytes());
+                }
+                Err(failure::unavailable(target, importer_id, &request, &error).with_process(error))
+            }
+            Err(InvocationError::RequestCanceled(mut error)) => {
+                if let Err(detail) = process
+                    .terminate_and_wait()
+                    .and_then(|()| cleanup_request(importer_id, &request))
+                {
+                    error.cleanup_complete = false;
+                    error.stderr.extend_from_slice(detail.as_bytes());
+                }
                 Err(failure::unavailable(target, importer_id, &request, &error).with_process(error))
             }
             Ok(response) => {
@@ -98,7 +109,19 @@ impl WorkerSupervisor {
                 Err(remote)
             }
             Err(InvocationError::Transport(error)) => {
-                process.terminate();
+                if let Err(detail) = process
+                    .terminate_and_wait()
+                    .and_then(|()| cleanup_request(importer_id, &request))
+                {
+                    let cleanup = acacia_process_supervisor::ProcessRunError::cleanup_failure(
+                        &error.to_string(),
+                        &detail,
+                    );
+                    return Err(
+                        failure::unavailable(target, importer_id, &request, &cleanup)
+                            .with_process(cleanup),
+                    );
+                }
                 if error.timed_out() {
                     Err(failure::timed_out(target, importer_id, &request, error))
                 } else {
@@ -206,6 +229,30 @@ impl WorkerSupervisor {
             }
         }
     }
+}
+
+fn request_timeout(importer_id: &str, request: &ImporterRequest, fallback: Duration) -> Duration {
+    #[cfg(feature = "acacia-video")]
+    if importer_id == "video"
+        && let ImporterRequest::Execute(request) = request
+        && let Some(timeout) = crate::video_work::timeout(request.settings())
+    {
+        return fallback.min(timeout);
+    }
+    let _ = (importer_id, request);
+    fallback
+}
+
+fn cleanup_request(importer_id: &str, request: &ImporterRequest) -> Result<(), String> {
+    #[cfg(feature = "acacia-video")]
+    if importer_id == "video"
+        && let ImporterRequest::Execute(request) = request
+    {
+        crate::video_work::cleanup(request)
+            .map_err(|error| format!("remove partial video import: {error}"))?;
+    }
+    let _ = (importer_id, request);
+    Ok(())
 }
 
 impl Drop for WorkerSupervisor {

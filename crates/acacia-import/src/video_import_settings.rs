@@ -26,7 +26,7 @@ use serde::Deserialize;
 
 use crate::video_limits::VideoLimits;
 
-const DEFAULT_MAX_IMPORT_SECONDS: f64 = 1200.0;
+use crate::video_work::DEFAULT_MAX_IMPORT_SECONDS;
 
 /// The first persisted video-import settings contract.
 pub const VIDEO_IMPORT_SETTINGS_V1: i64 = 1;

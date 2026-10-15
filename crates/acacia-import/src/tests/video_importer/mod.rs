@@ -266,12 +266,8 @@ fn an_expired_import_budget_names_its_value_source_and_stage() {
     let budget_seconds = 0.000_000_001;
 
     for (tag, mode, stage) in [
-        (
-            "validation",
-            VideoImportMode::Preserve,
-            "runtime compatibility",
-        ),
-        ("transcode", VideoImportMode::Transcode, "transcode"),
+        ("validation", VideoImportMode::Preserve, "probing"),
+        ("transcode", VideoImportMode::Transcode, "probing"),
     ] {
         let cache_dir = make_temp_dir(tag);
         let settings = authored(&VideoImportSettings {

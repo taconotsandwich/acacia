@@ -1,6 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::fs;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,15 @@ use crate::video_import_settings::{
     VideoImportMode, VideoValidation, decode_video_settings, video_import_settings_schema,
 };
 
+mod output;
 mod runtime_profile;
+mod work_control;
+
+use crate::video_work::{
+    remove_stale_file, temporary_output_path, temporary_transcoded_media_path,
+};
+use output::PendingVideoOutput;
+use work_control::WorkControl;
 
 const _: () = assert!(
     acacia_video_ffmpeg::PROFILE_VERSION == 1,
@@ -80,9 +88,10 @@ impl VideoImporter {
 
         let settings = decode_video_settings(ctx.settings())?;
         let deadline = import_deadline(settings.max_import_seconds)?;
+        let control = WorkControl::new(source_path, settings.max_import_seconds, deadline);
 
-        ensure_not_cancelled(progress)?;
-        progress.report(progress_update("probing", 0, None));
+        control.check(progress)?;
+        control.stage(progress, "probing", None)?;
         // Three questions in the order that costs least. What does the header
         // claim? Is the claim within the source limits? Does the requested
         // mode preserve that claim or send it through the transcoder? Only the
@@ -90,7 +99,7 @@ impl VideoImporter {
         let inspection = acacia_video_ffmpeg::inspect_path(source_path).map_err(|error| {
             AssetRegistryError::Import(format!("video could not be read: {error}"))
         })?;
-        ensure_not_cancelled(progress)?;
+        control.check(progress)?;
         settings
             .limits()
             .check(&inspection)
@@ -103,7 +112,8 @@ impl VideoImporter {
         let source_profile = if inspection.codec == acacia_video::VideoCodec::Av1
             && profile_affects_decision
         {
-            ensure_not_cancelled(progress)?;
+            control.check(progress)?;
+            control.stage(progress, "profile", None)?;
             Some(
                 acacia_video_ffmpeg::inspect_video_profile_path(source_path).map_err(|error| {
                     AssetRegistryError::Import(format!(
@@ -128,6 +138,7 @@ impl VideoImporter {
                 refuse_noncanonical_pixel_format(source_profile.as_ref())?;
                 refuse_unplayable_profile(&inspection, registry()?.terminal())?;
             }
+            control.stage(progress, "runtime compatibility", None)?;
             match runtime_profile::validate(source_path, false, deadline, progress) {
                 Ok(()) => {}
                 Err(acacia_video::VideoError::Unsupported(_))
@@ -154,7 +165,8 @@ impl VideoImporter {
             }
 
             if settings.validation == VideoValidation::Full {
-                ensure_not_cancelled(progress)?;
+                control.stage(progress, "validation", None)?;
+                control.check(progress)?;
                 if settings.reject_unsupported_profile {
                     runtime_profile::validate(source_path, true, deadline, progress).map_err(
                         |error| {
@@ -179,11 +191,11 @@ impl VideoImporter {
                         )
                     },
                 )?;
-                ensure_not_cancelled(progress)?;
+                control.check(progress)?;
             }
         }
 
-        ensure_not_cancelled(progress)?;
+        control.check(progress)?;
         if let Some(parent) = pending_output.output_path().parent() {
             fs::create_dir_all(parent)?;
         }
@@ -191,7 +203,7 @@ impl VideoImporter {
             let total_frames = inspection
                 .frame_count
                 .and_then(|count| u64::try_from(count).ok());
-            progress.report(progress_update("transcoding", 0, total_frames));
+            control.stage(progress, "transcoding", total_frames)?;
             // A transcode decodes every packet of both selected tracks. A
             // separate full validation would perform the same whole-source
             // work immediately before the transcoder does it again.
@@ -230,6 +242,7 @@ impl VideoImporter {
                     "video frame count contradicted its demuxer total: {error}"
                 )));
             }
+            control.stage(progress, "transcoded validation", None)?;
             runtime_profile::validate(
                 pending_output.transcoded_media_path(),
                 true,
@@ -245,13 +258,15 @@ impl VideoImporter {
                     deadline,
                 )
             })?;
-            pending_output.wrap_transcoded(progress)?;
+            control.stage(progress, "wrapping", None)?;
+            pending_output.wrap_transcoded(progress, &control)?;
         } else {
-            copy_with_cancellation(source_path, pending_output.path(), progress)?;
+            control.stage(progress, "copying", None)?;
+            copy_with_cancellation(source_path, pending_output.path(), progress, &control)?;
         }
-        ensure_not_cancelled(progress)?;
-        progress.report(progress_update("publishing", 0, None));
-        ensure_not_cancelled(progress)?;
+        control.check(progress)?;
+        control.stage(progress, "publishing", None)?;
+        control.check(progress)?;
         let output_path = pending_output.publish()?;
 
         Ok(ImportResult::single(
@@ -294,34 +309,26 @@ impl DecodeInterrupt for ImportProgressInterrupt<'_> {
     }
 }
 
-fn ensure_not_cancelled(progress: &dyn ImportProgressSink) -> Result<(), AssetRegistryError> {
-    if progress.is_cancelled() {
-        Err(AssetRegistryError::Import(
-            "video import was cancelled".to_string(),
-        ))
-    } else {
-        Ok(())
-    }
-}
-
 fn copy_with_cancellation(
     source_path: &Path,
     output_path: &Path,
     progress: &dyn ImportProgressSink,
+    control: &WorkControl,
 ) -> Result<(), AssetRegistryError> {
     let mut source = fs::File::open(source_path)?;
     let mut output = fs::File::create(output_path)?;
-    copy_stream_with_cancellation(&mut source, &mut output, progress)
+    copy_stream_with_cancellation(&mut source, &mut output, progress, control)
 }
 
 fn copy_stream_with_cancellation(
     source: &mut fs::File,
     output: &mut fs::File,
     progress: &dyn ImportProgressSink,
+    control: &WorkControl,
 ) -> Result<(), AssetRegistryError> {
     let mut buffer = [0_u8; 64 * 1024];
     loop {
-        ensure_not_cancelled(progress)?;
+        control.check(progress)?;
         let read = source.read(&mut buffer)?;
         if read == 0 {
             return Ok(());
@@ -335,93 +342,9 @@ fn progress_update(stage: &str, completed: u64, total: Option<u64>) -> ImportPro
         .expect("video progress never exceeds its stated frame total")
 }
 
-/// A sibling artifact that becomes visible only after every byte is written.
-struct PendingVideoOutput {
-    temporary_path: Option<PathBuf>,
-    transcoded_media_path: PathBuf,
-    output_path: PathBuf,
-}
-
-impl PendingVideoOutput {
-    fn new(output_path: PathBuf, asset_id: acacia_core::AssetId) -> std::io::Result<Self> {
-        let temporary_path = temporary_output_path(&output_path, asset_id);
-        let transcoded_media_path = temporary_transcoded_media_path(&output_path, asset_id);
-        remove_stale_file(&temporary_path)?;
-        remove_stale_file(&transcoded_media_path)?;
-        Ok(Self {
-            temporary_path: Some(temporary_path),
-            transcoded_media_path,
-            output_path,
-        })
-    }
-
-    fn path(&self) -> &Path {
-        self.temporary_path
-            .as_deref()
-            .expect("a pending video output keeps its path until publication")
-    }
-
-    fn transcoded_media_path(&self) -> &Path {
-        &self.transcoded_media_path
-    }
-
-    fn output_path(&self) -> &Path {
-        &self.output_path
-    }
-
-    fn wrap_transcoded(&self, progress: &dyn ImportProgressSink) -> Result<(), AssetRegistryError> {
-        let payload_len = fs::metadata(&self.transcoded_media_path)?.len();
-        let header = acacia_video::canonical_video_artifact_header_v1(payload_len);
-        let mut media = fs::File::open(&self.transcoded_media_path)?;
-        let mut artifact = fs::File::create(self.path())?;
-        artifact.write_all(&header)?;
-        copy_stream_with_cancellation(&mut media, &mut artifact, progress)?;
-        artifact.flush()?;
-        fs::remove_file(&self.transcoded_media_path)?;
-        Ok(())
-    }
-
-    fn publish(mut self) -> std::io::Result<PathBuf> {
-        let temporary_path = self
-            .temporary_path
-            .take()
-            .expect("a pending video output is published once");
-        if let Err(error) = fs::rename(&temporary_path, &self.output_path) {
-            self.temporary_path = Some(temporary_path);
-            return Err(error);
-        }
-        Ok(self.output_path.clone())
-    }
-}
-
-impl Drop for PendingVideoOutput {
-    fn drop(&mut self) {
-        if let Some(path) = self.temporary_path.as_ref() {
-            let _ = fs::remove_file(path);
-        }
-        let _ = fs::remove_file(&self.transcoded_media_path);
-    }
-}
-
-fn temporary_output_path(output_path: &Path, asset_id: acacia_core::AssetId) -> PathBuf {
-    output_path.with_file_name(format!(".{asset_id}.video-import"))
-}
-
 fn default_backend_registry() -> Result<&'static BackendRegistry, AssetRegistryError> {
     acacia_video::default_registry()
         .map_err(|error| AssetRegistryError::Import(format!("video backends: {error}")))
-}
-
-fn temporary_transcoded_media_path(output_path: &Path, asset_id: acacia_core::AssetId) -> PathBuf {
-    output_path.with_file_name(format!(".{asset_id}.video-transcode"))
-}
-
-fn remove_stale_file(path: &Path) -> std::io::Result<()> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
-    }
 }
 
 fn import_deadline(seconds: f64) -> Result<Option<Instant>, AssetRegistryError> {

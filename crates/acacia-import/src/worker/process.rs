@@ -22,6 +22,7 @@ use super::process_retirement::ProcessRetirement;
 const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const CANCELLATION_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+const REQUEST_CANCEL_GRACE: Duration = Duration::from_millis(250);
 
 #[path = "process/protocol.rs"]
 mod protocol;
@@ -251,8 +252,22 @@ impl WorkerProcess {
             .map_err(|_| InvocationError::Transport(WorkerTransportError::DriverStopped))?;
         let mut request_id = None;
         let mut cancellation_sent = false;
+        let mut cancel_deadline = None;
         loop {
             self.control.check().map_err(InvocationError::Process)?;
+            if importer_id == "video" && progress.is_cancelled() {
+                let end =
+                    *cancel_deadline.get_or_insert_with(|| Instant::now() + REQUEST_CANCEL_GRACE);
+                if Instant::now() >= end {
+                    let error = acacia_process_supervisor::check_cancellation(
+                        "import request",
+                        None,
+                        &|| true,
+                    )
+                    .expect_err("cancellation was requested");
+                    return Err(InvocationError::RequestCanceled(error));
+                }
+            }
             if Instant::now() >= deadline {
                 return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
                     timeout,
@@ -316,6 +331,16 @@ impl WorkerProcess {
     pub(super) fn terminate(mut self) {
         terminate_shared_process(&self.process);
         self.handoff_cleanup();
+    }
+
+    pub(super) fn terminate_and_wait(self) -> Result<(), String> {
+        let retirement = self
+            .retirement
+            .as_ref()
+            .expect("active process owns retirement")
+            .clone();
+        self.terminate();
+        retirement.wait_until(Instant::now() + CLEANUP_TIMEOUT)
     }
 
     fn commands(&self) -> &mpsc::Sender<DriverCommand> {
