@@ -17,9 +17,6 @@ pub(super) fn keyboard(
 ) -> bool {
     let mut escape_consumed = false;
     let modifiers = keyboard.modifiers;
-    if keyboard.select_all {
-        text_edit::apply_op(state, focused, TextFieldOp::SelectAll);
-    }
     let number_before = field_variant::is_numeric(state.view(), focused)
         .then(|| controls::control_value(state.view(), focused));
     let mut edits = keyboard.edit_keys;
@@ -34,6 +31,11 @@ pub(super) fn keyboard(
         &keyboard.composition,
         edits,
     );
+    // After the text, which arrived before the key: what was just typed is
+    // part of everything.
+    if keyboard.select_all {
+        text_edit::apply_op(state, focused, TextFieldOp::SelectAll);
+    }
     report_text(
         state,
         focused,

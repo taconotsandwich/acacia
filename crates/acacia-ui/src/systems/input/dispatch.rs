@@ -8,8 +8,8 @@ use super::system::WindowAnswer;
 use super::*;
 use super::{drag, focus, gesture, navigate, popup, shortcut, window};
 
-/// Route one ordered pointer step through this window's canvases. Keyboard
-/// actions accompany only the final step of the window's frame.
+/// Route one ordered input step through this window's canvases. Keyboard
+/// actions accompany only a step that takes the keys.
 pub(super) fn route_step(
     world: &World,
     frame_context: &UiFrameContext,

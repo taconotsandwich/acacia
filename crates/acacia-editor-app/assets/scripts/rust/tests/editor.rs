@@ -454,3 +454,6 @@ mod tooltips;
 
 #[path = "editor/press_focus.rs"]
 mod press_focus;
+
+#[path = "editor/typing.rs"]
+mod typing;

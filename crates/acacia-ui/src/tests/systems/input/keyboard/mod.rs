@@ -18,7 +18,7 @@ fn released_chords_keep_their_modifiers_until_the_frame_is_consumed() {
                 });
             }
             assert_eq!(input.keys_held().count(), 0);
-            let frame = from_window(&input, macos);
+            let frame = only_step(&input, macos);
             match key {
                 "A" => assert!(frame.select_all),
                 "C" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Copy)),
@@ -27,21 +27,80 @@ fn released_chords_keep_their_modifiers_until_the_frame_is_consumed() {
             }
             assert_eq!(modifiers(&input), UiActionModifiers::EMPTY);
             input.begin_frame();
-            let next = from_window(&input, macos);
+            let next = only_step(&input, macos);
             assert!(!next.select_all && next.clipboard.is_none() && next.history.is_none());
         }
+    }
+}
+
+/// The one step a frame with at most one non-modifier press routes as.
+fn only_step(input: &WindowInputFrame, macos: bool) -> KeyboardFrame {
+    let mut steps = from_window(input, macos);
+    assert_eq!(steps.len(), 1, "one press is one step");
+    steps.remove(0)
+}
+
+fn key(name: &str, pressed: bool) -> WindowEventKind {
+    WindowEventKind::KeyboardInput {
+        control_path: format!("Keyboard/{name}"),
+        pressed,
     }
 }
 
 fn keys(names: &[&str], macos: bool) -> KeyboardFrame {
     let mut input = WindowInputFrame::new(WindowId(2));
     for name in names {
-        input.ingest(&WindowEventKind::KeyboardInput {
-            control_path: format!("Keyboard/{name}"),
-            pressed: true,
-        });
+        input.ingest(&key(name, true));
     }
-    from_window(&input, macos)
+    only_step(&input, macos)
+}
+
+#[test]
+fn each_press_is_its_own_step_after_the_text_that_came_before_it() {
+    let mut input = WindowInputFrame::new(WindowId(2));
+    for event in [
+        WindowEventKind::Text(acacia_window::WindowTextEvent::Committed("a".into())),
+        key("A", true),
+        key("A", false),
+        key("ArrowLeft", true),
+        key("ArrowLeft", false),
+        key("LeftShift", true),
+        key("ArrowLeft", true),
+        WindowEventKind::Text(acacia_window::WindowTextEvent::Committed("b".into())),
+    ] {
+        input.ingest(&event);
+    }
+    let steps = from_window(&input, false);
+    let read: Vec<_> = steps
+        .iter()
+        .map(|step| {
+            (
+                step.chords
+                    .iter()
+                    .map(|press| press.key.as_str())
+                    .collect::<Vec<_>>(),
+                step.text_events.len(),
+                step.edit_keys.left,
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        vec![
+            (vec!["A"], 1, false),
+            (vec!["ArrowLeft"], 0, true),
+            (vec!["ArrowLeft"], 0, true),
+            (Vec::new(), 1, false),
+        ],
+        "a key's own text comes before it, and text after the last key is a step of its own"
+    );
+    assert!(!steps[1].edit_keys.extend && steps[2].edit_keys.extend);
+    assert_eq!(steps[2].modifiers, UiActionModifiers::SHIFT);
+    assert_eq!(
+        from_window(&WindowInputFrame::new(WindowId(2)), false).len(),
+        1,
+        "a frame with no keys and no text is still one step"
+    );
 }
 
 #[test]
@@ -112,7 +171,7 @@ fn editing_accelerators_survive_release_before_the_frame_runs() {
                     pressed,
                 });
             }
-            let frame = from_window(&input, macos);
+            let frame = only_step(&input, macos);
             match key {
                 "A" => assert!(frame.select_all),
                 "C" => assert_eq!(frame.clipboard, Some(ClipboardIntent::Copy)),
@@ -147,7 +206,7 @@ fn word_selection_keeps_shift_and_control_when_released_in_the_same_frame() {
             pressed,
         });
     }
-    let frame = from_window(&input, false);
+    let frame = only_step(&input, false);
     assert!(frame.edit_keys.word && frame.edit_keys.extend && frame.edit_keys.left);
     assert_eq!(modifiers(&input), UiActionModifiers::EMPTY);
 }

@@ -42,6 +42,20 @@ pub struct WindowKeyTransition {
     pub modifiers: WindowKeyModifiers,
 }
 
+/// One key going down inside the frame, in arrival order, and where it came
+/// among the frame's text.
+///
+/// Consumers that act once per press read these; consumers that track what
+/// is held read [`WindowKeyTransition`]s.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowKeyPress {
+    pub control_path: String,
+    /// Modifiers held when the key went down.
+    pub modifiers: WindowKeyModifiers,
+    /// How many of this frame's text events arrived before the key went down.
+    pub text_before: usize,
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct WindowKeyModifiers {
     pub control: bool,
@@ -60,6 +74,7 @@ pub struct WindowInputFrame {
     pointer_sequence: usize,
     keys_held: BTreeSet<String>,
     key_transitions: Vec<WindowKeyTransition>,
+    key_presses: Vec<WindowKeyPress>,
     text: WindowTextInput,
     clipboard: WindowClipboardExchange,
 }
@@ -74,6 +89,7 @@ impl WindowInputFrame {
             pointer_sequence: 0,
             keys_held: BTreeSet::new(),
             key_transitions: Vec::new(),
+            key_presses: Vec::new(),
             text: WindowTextInput::default(),
             clipboard: WindowClipboardExchange::default(),
         }
@@ -137,6 +153,11 @@ impl WindowInputFrame {
     /// Key edges reported inside this frame, in arrival order.
     pub fn key_transitions(&self) -> &[WindowKeyTransition] {
         &self.key_transitions
+    }
+
+    /// Keys that went down inside this frame, in arrival order.
+    pub fn key_presses(&self) -> &[WindowKeyPress] {
+        &self.key_presses
     }
 
     pub fn is_key_held(&self, control_path: &str) -> bool {
@@ -211,6 +232,7 @@ impl WindowInputFrame {
         self.focus_lost = false;
         self.pointer_sequence = 0;
         self.key_transitions.clear();
+        self.key_presses.clear();
         for pointer in self.pointers.values_mut() {
             pointer.begin_frame();
         }
@@ -301,10 +323,18 @@ impl WindowInputFrame {
         } else if !self.keys_held.remove(control_path) {
             return;
         }
+        let modifiers = self.modifiers();
+        if pressed {
+            self.key_presses.push(WindowKeyPress {
+                control_path: control_path.to_owned(),
+                modifiers,
+                text_before: self.text.events().len(),
+            });
+        }
         self.key_transitions.push(WindowKeyTransition {
             control_path: control_path.to_owned(),
             pressed,
-            modifiers: self.modifiers(),
+            modifiers,
         });
     }
 

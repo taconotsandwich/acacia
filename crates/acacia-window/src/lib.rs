@@ -29,8 +29,8 @@ pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCursorIcon};
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
-    WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
-    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    WindowKeyPress, WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId,
+    WindowPointerKind, WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 pub use menu::{
     WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,

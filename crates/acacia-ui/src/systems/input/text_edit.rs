@@ -196,9 +196,11 @@ pub(super) fn place_caret(
     apply_op(state, control, op);
 }
 
-/// Reports the control's new committed text when this frame changed it. An
+/// Reports the control's new committed text when this step changed it. An
 /// uncommitted IME preedit never enters the document, so it never reports a
 /// change; the text a consumer reads is the text the control holds.
+///
+/// The step's text arrived before its key, so the text goes in first.
 pub(super) fn apply_text_input_frame(
     state: &mut MountedUiInstance,
     focused: u32,
@@ -207,9 +209,19 @@ pub(super) fn apply_text_input_frame(
     mut keys: TextEditKeys,
 ) -> Option<String> {
     let before = state.direct_text_content(focused);
-    // A frame that opens a composition is not also a frame of editing keys: the
-    // preedit about to arrive owns the field, and the field cannot know that
-    // until it is told.
+    for event in events {
+        match event {
+            WindowTextEvent::Committed(text) => {
+                apply_op(state, focused, TextFieldOp::Commit(text));
+            }
+            WindowTextEvent::CompositionEnded => clear_text_composition(state, focused),
+            WindowTextEvent::CompositionStarted | WindowTextEvent::CompositionUpdated { .. } => {}
+        }
+    }
+
+    // A composition still open is not also a time for editing keys: the
+    // preedit owns the field, and the field cannot know that until it is
+    // told.
     let composing = state
         .text_field(focused)
         .is_some_and(TextFieldState::is_composing)
@@ -231,16 +243,6 @@ pub(super) fn apply_text_input_frame(
             }
         }
         apply_op(state, focused, TextFieldOp::Keys(keys));
-    }
-
-    for event in events {
-        match event {
-            WindowTextEvent::Committed(text) => {
-                apply_op(state, focused, TextFieldOp::Commit(text));
-            }
-            WindowTextEvent::CompositionEnded => clear_text_composition(state, focused),
-            WindowTextEvent::CompositionStarted | WindowTextEvent::CompositionUpdated { .. } => {}
-        }
     }
 
     sync_text_composition(state, focused, composition);

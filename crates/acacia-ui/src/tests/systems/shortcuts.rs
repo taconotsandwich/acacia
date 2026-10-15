@@ -94,18 +94,18 @@ fn command_action(world: &World) -> Option<acacia_ui_api::UiActionId> {
     published.first().map(|&(_, _, action)| action)
 }
 
-/// Hold `key` down while `text` is committed on the same frame, the way a
-/// field being typed into reports both at once.
+/// Commit `text` and hold `key` down on the same frame, the way a field being
+/// typed into reports both at once: the key's text first, then the key.
 fn key_and_text(world: &mut World, key: &str, text: &str) {
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, AWAY_FROM_EVERYTHING, &[]);
-    window_keys(world, PRIMARY_WINDOW_ID, &[key]);
     window_text(
         world,
         PRIMARY_WINDOW_ID,
         acacia_window::WindowTextEvent::Committed(text.to_owned()),
     );
+    window_keys(world, PRIMARY_WINDOW_ID, &[key]);
     route_frame(world);
 }
 

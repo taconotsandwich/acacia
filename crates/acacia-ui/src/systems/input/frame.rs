@@ -77,27 +77,30 @@ pub(super) struct KeyPress {
     pub(super) modifiers: UiActionModifiers,
 }
 
-/// Everything one frame's keyboard contributes to routing.
+/// Everything one keyboard step contributes to routing: at most one key that
+/// went down, and the text that arrived before it.
 pub(super) struct KeyboardFrame {
-    /// Modifier keys held this frame.
+    /// Modifier keys held when the key went down.
     pub(super) modifiers: UiActionModifiers,
     /// Whether the platform editing shortcut selected the entire value.
     pub(super) select_all: bool,
-    /// Text committed this frame.
+    /// Text committed before the key.
     pub(super) text_events: Vec<WindowTextEvent>,
     /// Uncommitted composition state.
     pub(super) composition: WindowComposition,
-    /// Editing keys held this frame.
+    /// The editing key pressed.
     pub(super) edit_keys: TextEditKeys,
-    /// Clipboard exchange asked for this frame.
+    /// Clipboard exchange asked for.
     pub(super) clipboard: Option<ClipboardIntent>,
-    /// Step through the edit history asked for this frame.
+    /// Step through the edit history asked for.
     pub(super) history: Option<HistoryStep>,
-    /// Slider step requested this frame.
+    /// Slider step requested.
     pub(super) slider_step: Option<StepOp>,
-    /// Where the keys asked focus to move this frame.
+    /// Where the key asked focus to move.
     pub(super) navigation: Option<UiFocusDirection>,
-    /// Key presses in event order, with the modifiers held at each press.
+    /// The key that went down, by the name the device gives it, with the
+    /// modifiers held at its press, unless it is a modifier. A chord is
+    /// modifiers plus this key.
     pub(super) chords: Vec<KeyPress>,
 }
 
@@ -147,6 +150,26 @@ impl PointerFrames {
     /// from the same order names the pointer the single-pointer route follows.
     pub(super) fn primary_index(&self) -> usize {
         self.primary
+    }
+
+    /// The same pointers with nothing happening to them: where they are,
+    /// holding what they hold, with no travel, edge or wheel. A key pressed
+    /// after the frame's last pointer step routes with this.
+    pub(super) fn at_rest(&self) -> Self {
+        Self {
+            all: self
+                .all
+                .iter()
+                .map(|frame| PointerFrame {
+                    delta: [0.0; 2],
+                    down: None,
+                    up: None,
+                    ..*frame
+                })
+                .collect(),
+            primary: self.primary,
+            wheels: Vec::new(),
+        }
     }
 }
 
@@ -268,7 +291,8 @@ pub(super) fn read_pointer_frames(
         current[index].up = None;
     }
     // The final step carries remaining travel and wheel movement exactly once.
-    // Keyboard actions are routed with this step after all pointer edges.
+    // The frame's first key press is routed with this step after all pointer
+    // edges.
     for (frame, pointer) in current.iter_mut().zip(pointers.iter().copied()) {
         let previous = frame.position;
         *frame = pointer_frame(pointer, pointer.sample(), scale);

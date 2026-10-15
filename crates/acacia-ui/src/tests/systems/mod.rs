@@ -19,6 +19,7 @@ include!("window_partition.rs");
 include!("window_views.rs");
 include!("window_routing.rs");
 mod caret_blink;
+mod key_order;
 mod pointer_hover;
 mod press_focus;
 mod wheel_motion;
