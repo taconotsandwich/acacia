@@ -17,6 +17,7 @@ use crate::{
 mod advancement;
 mod capture;
 mod ownership;
+mod ownership_index;
 mod sampling;
 pub(crate) mod session;
 mod warp;
@@ -56,6 +57,9 @@ pub struct TweenRuntime {
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
     claims: Vec<SlotId>,
+    claim_seen: Vec<u64>,
+    claim_epoch: u64,
+    ownership: ownership_index::OwnershipIndex,
     step_sequence: u64,
     limits: crate::TweenCapacity,
     callback_budget: Arc<crate::capacity::CallbackBudget>,
@@ -111,6 +115,9 @@ impl TweenRuntime {
             playbacks: Arena::new(capacity),
             ordered: Vec::with_capacity(capacity as usize),
             claims: Vec::with_capacity(capacity as usize),
+            claim_seen: vec![0; capacity as usize],
+            claim_epoch: 0,
+            ownership: ownership_index::OwnershipIndex::default(),
             step_sequence: 0,
             limits,
             callback_budget: crate::capacity::CallbackBudget::new(limits.callbacks),
@@ -281,6 +288,7 @@ pub(crate) fn play(
                     .filter(|node| matches!(node.content, playback::NodeContent::Callback(_)))
                     .count();
             runtime.provision(world);
+            runtime.ownership.insert(id, &playback);
             let allocated = runtime
                 .playbacks
                 .insert(playback)

@@ -5,6 +5,47 @@ use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
+    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_tween::{TweenClip, TweenConflictPolicy, TweenOutcome, TweenSettings, TweenTarget};
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    TweenPlugin::initialize(&mut world, 1024).unwrap();
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::default());
+    let clip = TweenClip::to(
+        TweenTarget::local_rotation_3d(entity).unwrap(),
+        glam::Quat::from_rotation_x(1.),
+        1.,
+        TweenSettings {
+            conflict: TweenConflictPolicy::Coexist,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let handles: Vec<_> = (0..512).map(|_| clip.play(&mut world).unwrap()).collect();
+    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    let incoming = clip
+        .with(Default::default())
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+    let (_, allocations) = allocations_during(|| {
+        runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        TweenPlugin::drain_callbacks(&mut world);
+    });
+    assert_eq!(allocations, 0);
+    assert!(incoming.is_active());
+    for handle in handles {
+        assert_eq!(
+            handle.get_snapshot().unwrap().result.unwrap().outcome,
+            TweenOutcome::Replaced
+        );
+    }
+}
+
 #[cfg(all(feature = "camera-2d", feature = "camera-3d"))]
 #[test]
 fn camera_adapter_sampling_and_completion_allocate_nothing() {

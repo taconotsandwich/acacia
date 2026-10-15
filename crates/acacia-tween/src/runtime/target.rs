@@ -451,6 +451,22 @@ impl ResolvedTarget {
         }
     }
 
+    pub(super) fn ownership_keys(&self) -> impl Iterator<Item = (u64, u64)> {
+        use core::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        self.entity().hash(&mut hasher);
+        let range = self
+            .physical_range()
+            .map(|(owner, start, length)| {
+                owner.hash(&mut hasher);
+                start / 16..(start + length).div_ceil(16)
+            })
+            .unwrap_or(0..0);
+        let owner = hasher.finish();
+        // Hash collisions only add candidates: overlaps still decides conflicts.
+        range.map(move |word| (owner, word))
+    }
+
     fn physical_range(&self) -> Option<(PhysicalOwner<'_>, u64, u64)> {
         match &self.binding {
             TargetBinding::Output(output) => Some((
@@ -562,7 +578,7 @@ impl ResolvedTarget {
     }
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(PartialEq, Eq, Hash)]
 enum PhysicalOwner<'a> {
     Resource(u8, u128),
     Component(ComponentTypeId),

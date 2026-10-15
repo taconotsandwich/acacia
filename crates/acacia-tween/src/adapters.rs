@@ -12,7 +12,7 @@ mod ui;
 
 /// Concrete resource identities are runtime bindings; serialized definitions
 /// refer to them through symbolic target names.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum AdapterTarget {
     Ui {

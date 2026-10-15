@@ -23,6 +23,11 @@ impl TweenRuntime {
         let count = playback.nodes.len();
         for index in 0..count {
             self.claims.clear();
+            self.claim_epoch = self.claim_epoch.wrapping_add(1);
+            if self.claim_epoch == 0 {
+                self.claim_seen.fill(0);
+                self.claim_epoch = 1;
+            }
             let baseline;
             {
                 let node = &self.playbacks.get(id).expect("claimant retained").nodes[index];
@@ -45,20 +50,29 @@ impl TweenRuntime {
                     }
                 };
                 if policy != TweenConflictPolicy::Coexist {
-                    for (other_id, other) in self.playbacks.iter() {
-                        if other_id == id {
+                    for (other_id, other_node) in self.ownership.candidates(target) {
+                        if other_id == id
+                            || self.claim_seen[other_id.index as usize] == self.claim_epoch
+                        {
                             continue;
                         }
-                        if other.nodes.iter().any(|node| {
-                            node.owned
-                                && matches!(&node.content,
+                        let other = &self
+                            .playbacks
+                            .get(other_id)
+                            .expect("indexed playback")
+                            .nodes[other_node];
+                        if other.owned
+                            && matches!(&other.content,
                             NodeContent::Leaf { target: other, .. } if target.overlaps(other))
-                        }) {
+                        {
+                            self.claim_seen[other_id.index as usize] = self.claim_epoch;
                             self.claims.push(other_id);
                         }
                     }
                 }
             }
+            self.claims
+                .sort_unstable_by_key(|id| (id.index, id.generation));
             if policy == TweenConflictPolicy::Reject && !self.claims.is_empty() {
                 self.retire_claim(world, id, TweenOutcome::ConflictRejected, step);
                 return false;
@@ -99,8 +113,20 @@ impl TweenRuntime {
                 let NodeContent::Leaf { target, .. } = &node.content else {
                     continue;
                 };
-                !self.playbacks.iter().any(|(other_id, other)| other_id != id && other.nodes.iter().any(|node|
-                    node.owned && matches!(&node.content, NodeContent::Leaf { target: other, .. } if target.overlaps(other))))
+                !self
+                    .ownership
+                    .candidates(target)
+                    .any(|(other_id, other_node)| {
+                        let node = &self
+                            .playbacks
+                            .get(other_id)
+                            .expect("indexed playback")
+                            .nodes[other_node];
+                        other_id != id
+                            && node.owned
+                            && matches!(&node.content,
+                        NodeContent::Leaf { target: other, .. } if target.overlaps(other))
+                    })
             };
             self.playbacks.get_mut(id).expect("retained playback").nodes[index].write_enabled =
                 enabled;

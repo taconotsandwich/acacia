@@ -61,6 +61,11 @@ name = "runtime_costs"
 harness = false
 required-features = ["dimension-3d"]
 
+[[bench]]
+name = "admission_costs"
+harness = false
+required-features = ["dimension-3d"]
+
 [lints]
 workspace = true
 
