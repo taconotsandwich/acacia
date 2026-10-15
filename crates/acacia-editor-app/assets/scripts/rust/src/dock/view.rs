@@ -511,9 +511,9 @@ fn redock_tooltip(frame: &DockFrame) -> String {
 }
 
 /// Places `element` on `rect` with its edges on whole pixels. The dock
-/// solves leaves to fractions of a pixel, and a panel left at a fraction
-/// passes it to its content, whose boxes then round apart and leave one
-/// pixel seams between neighbours where Slint's meet.
+/// solves leaves to fractions of a pixel, while Slint places each panel on
+/// a whole pixel; the snap keeps a panel's content, its text included, on
+/// the pixels Slint draws it on.
 fn set_rect(commands: &mut UiPresentationCommands, element: UiElementId, rect: [f32; 4]) {
     let [x, y, w, h] = rect;
     let (left, top) = (x.round(), y.round());
