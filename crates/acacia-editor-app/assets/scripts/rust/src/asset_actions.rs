@@ -189,14 +189,19 @@ pub(crate) fn execute(
 ) -> Result<Option<PlatformRequest>, String> {
     match key {
         "asset-open" | "asset-reveal" => {
-            let paths = session
+            // Slint does nothing without a selected asset source
+            // (`asset_actions/edit.rs` 51-106).
+            let Some((relative, path)) = session
                 .with_session(|session| {
                     acacia_editor_host::file_selection::selected_asset_paths(session)
                 })
                 .flatten()
-                .ok_or("The asset source is unavailable.")?;
+            else {
+                return Ok(None);
+            };
             Ok(Some(PlatformRequest::AssetSource {
-                path: paths.1,
+                relative,
+                path,
                 reveal: key == "asset-reveal",
             }))
         }

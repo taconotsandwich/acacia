@@ -6,6 +6,7 @@ pub enum PlatformRequest {
     ImportAsset,
     MoveAsset(acacia_editor_host::file_selection::FileSelection),
     AssetSource {
+        relative: String,
         path: std::path::PathBuf,
         reveal: bool,
     },

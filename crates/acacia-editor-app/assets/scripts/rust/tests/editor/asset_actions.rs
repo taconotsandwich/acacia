@@ -81,7 +81,7 @@ fn native_asset_menu_forwards_file_requests_and_respects_modal_ownership() {
             assert!(result.is_none());
         } else {
             assert!(
-                matches!(result, Some(PlatformRequest::AssetSource { path, reveal: true }) if path == source)
+                matches!(result, Some(PlatformRequest::AssetSource { relative, path, reveal: true }) if path == source && relative == asset.path)
             );
         }
     }
@@ -310,9 +310,15 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
             .requests
             .pop()
             .unwrap();
-        let PlatformRequest::AssetSource { path, reveal } = request else {
+        let PlatformRequest::AssetSource {
+            relative,
+            path,
+            reveal,
+        } = request
+        else {
             panic!("asset source request")
         };
+        assert_eq!(relative, asset.path);
         assert_eq!(path, source);
         assert_eq!(reveal, expected_reveal);
     }

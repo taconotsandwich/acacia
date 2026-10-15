@@ -21,6 +21,8 @@ use acacia_window::{WindowCloseRequests, WindowCommands, PRIMARY_WINDOW_ID};
 
 mod projects;
 mod requests;
+#[cfg(test)]
+mod tests;
 use requests::{FileAction, PendingDialog};
 
 enum DialogKind {
@@ -160,7 +162,6 @@ fn update(world: &mut World) {
             PlatformRequest::OpenRecentProject(path) => projects::recent(world, &session, path),
             PlatformRequest::MoveAsset(selection) => {
                 let dialog = rfd::AsyncFileDialog::new()
-                    .set_title("Move Asset")
                     .set_directory(&selection.directory)
                     .set_file_name(&selection.filename);
                 Some(PendingDialog::file(
@@ -170,31 +171,18 @@ fn update(world: &mut World) {
                     FileAction::Save,
                 ))
             }
-            PlatformRequest::AssetSource { path, reveal } => {
+            PlatformRequest::AssetSource {
+                relative,
+                path,
+                reveal,
+            } => {
                 let result = if reveal {
                     opener::reveal(&path)
                 } else {
                     opener::open(&path)
                 };
-                let message = match result {
-                    Ok(()) => acacia_editor::state::ConsoleEntry::info(
-                        format!(
-                            "{} {}.",
-                            if reveal { "Revealed" } else { "Opened" },
-                            path.display()
-                        ),
-                        "assets",
-                    ),
-                    Err(error) => acacia_editor::state::ConsoleEntry::error(
-                        format!(
-                            "Failed to {} {}: {error}",
-                            if reveal { "reveal" } else { "open" },
-                            path.display()
-                        ),
-                        "assets",
-                    ),
-                };
-                session.with_session(move |session| session.push_console_entry(message));
+                let entry = asset_source_entry(&relative, reveal, result);
+                session.with_session(move |session| session.push_console_entry(entry));
                 None
             }
             PlatformRequest::ImportAsset => session
@@ -207,7 +195,6 @@ fn update(world: &mut World) {
                         DialogKind::ImportAsset(selection),
                         world,
                         rfd::AsyncFileDialog::new()
-                            .set_title("Import Asset")
                             .set_directory(directory)
                             .set_file_name(filename),
                         FileAction::Open,
@@ -224,8 +211,7 @@ fn update(world: &mut World) {
                         world,
                         rfd::AsyncFileDialog::new()
                             .set_directory(directory)
-                            .set_file_name(filename)
-                            .add_filter("Acacia world", &["acacia"]),
+                            .set_file_name(filename),
                         FileAction::Save,
                     )
                 }),
@@ -254,6 +240,31 @@ fn update(world: &mut World) {
     *world.resource_mut::<NativeDialogs>().0.get_mut().unwrap() = pending;
     if changed {
         demand.request_frame();
+    }
+}
+
+/// The console line Slint writes after revealing or opening an asset's
+/// source, naming it by its project path (`asset_actions/edit.rs` 51-106).
+fn asset_source_entry(
+    relative: &str,
+    reveal: bool,
+    result: Result<(), impl std::fmt::Display>,
+) -> acacia_editor::state::ConsoleEntry {
+    use acacia_editor::state::ConsoleEntry;
+    match (result, reveal) {
+        (Ok(()), true) => ConsoleEntry::info(
+            format!("Revealed {relative} in the file manager."),
+            "assets",
+        ),
+        (Ok(()), false) => {
+            ConsoleEntry::info(format!("Opened {relative} in the default app."), "assets")
+        }
+        (Err(error), true) => {
+            ConsoleEntry::error(format!("Failed to reveal {relative}: {error}"), "assets")
+        }
+        (Err(error), false) => {
+            ConsoleEntry::error(format!("Failed to open {relative}: {error}"), "assets")
+        }
     }
 }
 
@@ -317,13 +328,17 @@ fn present_document_update(
             },
         )),
         DocumentRequest::ChooseWorld => {
-            let root = PathBuf::from(&session.read().snapshot.project_path);
+            let mut dialog = rfd::AsyncFileDialog::new();
+            if let Some(root) = session
+                .with_services(|services| services.project_root())
+                .flatten()
+            {
+                dialog = dialog.set_directory(root);
+            }
             Some(PendingDialog::file(
                 DialogKind::World,
                 world,
-                rfd::AsyncFileDialog::new()
-                    .set_directory(root)
-                    .add_filter("Acacia world", &["acacia"]),
+                dialog,
                 FileAction::Open,
             ))
         }

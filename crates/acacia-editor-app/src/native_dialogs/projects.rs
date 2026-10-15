@@ -19,23 +19,23 @@ pub(super) fn open(world: &World) -> PendingDialog {
     PendingDialog::file(
         DialogKind::Project,
         world,
-        rfd::AsyncFileDialog::new().set_title("Open Acacia Project"),
+        rfd::AsyncFileDialog::new(),
         FileAction::Folder,
     )
 }
 
 pub(super) fn browse(world: &World) -> PendingDialog {
-    let directory = world
-        .resource::<EditorPlatform>()
-        .new_project
-        .location
-        .clone();
+    // Slint starts the picker in the typed location only when it is a
+    // folder (`project_actions/projects.rs` 72-92).
+    let current = PathBuf::from(&world.resource::<EditorPlatform>().new_project.location);
+    let mut dialog = rfd::AsyncFileDialog::new();
+    if current.is_dir() {
+        dialog = dialog.set_directory(current);
+    }
     PendingDialog::file(
         DialogKind::ProjectLocation,
         world,
-        rfd::AsyncFileDialog::new()
-            .set_title("Project Location")
-            .set_directory(directory),
+        dialog,
         FileAction::Folder,
     )
 }
