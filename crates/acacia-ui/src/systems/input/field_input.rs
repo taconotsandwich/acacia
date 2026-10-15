@@ -156,7 +156,7 @@ fn key(keyboard: &KeyboardFrame, name: &str) -> bool {
     keyboard
         .chords
         .iter()
-        .any(|key| key.eq_ignore_ascii_case(name))
+        .any(|key| key.key.eq_ignore_ascii_case(name))
 }
 
 fn report_text(

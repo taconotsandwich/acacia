@@ -535,23 +535,27 @@ pub(super) fn route_window(
 
             // An authored chord stands for the same command a press on the
             // element stands for, so it is invoked rather than published apart.
-            if let Some((_, target)) = commanding.filter(|&(canvas, _)| canvas == entity) {
+            if let Some((_, target, command_modifiers)) =
+                commanding.filter(|&(canvas, _, _)| canvas == entity)
+            {
                 invoke(
                     state,
                     stream.as_deref_mut(),
                     entity,
                     window,
-                    modifiers,
+                    command_modifiers,
                     target,
                 );
             } else if commanding.is_none() {
-                if let Some(target) = super::publish::keyboard_target(state, keyboard) {
+                if let Some((target, key_modifiers)) =
+                    super::publish::keyboard_target(state, keyboard)
+                {
                     invoke(
                         state,
                         stream.as_deref_mut(),
                         entity,
                         window,
-                        modifiers,
+                        key_modifiers,
                         target,
                     );
                 }

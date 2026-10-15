@@ -50,10 +50,12 @@ pub(super) fn answering_canvas(
     store: &UiDocumentStore,
     canvases: &[acacia_core::Entity],
     keyboard: &KeyboardFrame,
-) -> Option<(acacia_core::Entity, u32)> {
+) -> Option<(acacia_core::Entity, u32, UiActionModifiers)> {
     canvases.iter().copied().find_map(|entity| {
         let state = store.get(entity)?;
-        Some((entity, commanded(state, keyboard)?))
+        let node = commanded(state, keyboard)?;
+        let chord = state.view().value(node, SHORTCUT).and_then(parse)?;
+        Some((entity, node, chord.modifiers))
     })
 }
 
@@ -101,8 +103,8 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> boo
                 || keyboard.clipboard.is_some()
                 || keyboard.history.is_some()
                 || keyboard.chords.iter().any(|key| {
-                    key.eq_ignore_ascii_case("Enter")
-                        || (key.eq_ignore_ascii_case("Escape")
+                    key.key.eq_ignore_ascii_case("Enter")
+                        || (key.key.eq_ignore_ascii_case("Escape")
                             && controls::field_variant::is_search(view, focused))
                 })
         }
@@ -118,13 +120,13 @@ fn fires(view: MountedDom<'_>, node: u32, keyboard: &KeyboardFrame) -> bool {
     let Some(chord) = view.value(node, SHORTCUT).and_then(parse) else {
         return false;
     };
-    if chord.modifiers != keyboard.modifiers || !there(view, node) {
+    if !there(view, node) {
         return false;
     }
     keyboard
         .chords
         .iter()
-        .any(|down| down.eq_ignore_ascii_case(chord.key))
+        .any(|down| down.modifiers == chord.modifiers && down.key.eq_ignore_ascii_case(chord.key))
 }
 
 /// Whether `node` is somewhere a press could have reached at all: shown, and

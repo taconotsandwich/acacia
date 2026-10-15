@@ -69,6 +69,13 @@ impl PointerFrame {
     }
 }
 
+/// A key-down edge and the modifiers held when it arrived.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct KeyPress {
+    pub(super) key: String,
+    pub(super) modifiers: UiActionModifiers,
+}
+
 /// Everything one frame's keyboard contributes to routing.
 pub(super) struct KeyboardFrame {
     /// Modifier keys held this frame.
@@ -89,9 +96,8 @@ pub(super) struct KeyboardFrame {
     pub(super) slider_step: Option<StepOp>,
     /// Where the keys asked focus to move this frame.
     pub(super) navigation: Option<UiFocusDirection>,
-    /// The keys that went down this frame, by the name the device gives them,
-    /// with the modifiers left out. A chord is modifiers plus one of these.
-    pub(super) chords: Vec<String>,
+    /// Key presses in event order, with the modifiers held at each press.
+    pub(super) chords: Vec<KeyPress>,
 }
 
 /// This frame's pointers on one window, and which of them a single-pointer

@@ -279,8 +279,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
 
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed {
-                    if let Some(text) = event.text.as_ref() {
-                        self.push_committed_text(id, text.as_str());
+                    #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
+                    let text = {
+                        use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
+                        event.text_with_all_modifiers()
+                    };
+                    #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
+                    let text = event.text.as_deref();
+                    if let Some(text) = text {
+                        self.push_committed_text(id, text);
                     }
                 }
                 if let PhysicalKey::Code(key_code) = event.physical_key {
