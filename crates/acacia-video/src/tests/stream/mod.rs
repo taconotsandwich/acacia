@@ -103,6 +103,25 @@ fn budget() -> Arc<DecodeBudget> {
     Arc::new(DecodeBudget::for_host())
 }
 
+// Only the audio-gated combined workload drives a stream over its own decoder.
+#[cfg(feature = "audio")]
+pub(crate) fn stream_over_decoder(
+    clip: Arc<VideoClip>,
+    budget: &Arc<DecodeBudget>,
+    decoder: Box<dyn VideoDecoder>,
+) -> StreamState {
+    StreamState::over_decoder(
+        clip,
+        budget.reserve().expect("test decoder lease"),
+        decoder,
+        Selection {
+            chosen: BackendId::Av1Software,
+            declined: Vec::new(),
+        },
+    )
+    .expect("test decoder worker")
+}
+
 /// A stream over a hand-built worker, plus the budget room it stands for.
 ///
 /// A real stream hands its lease to the worker, so the room lasts as long as

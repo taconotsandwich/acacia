@@ -6,6 +6,8 @@ use acacia_audio::{
 use acacia_loader::AssetLoaderPlugin;
 use std::time::{Duration, Instant};
 
+mod failures;
+
 const FRAMES: usize = 512;
 const RATE: u32 = 48_000;
 const BLOCK: Duration = Duration::from_nanos(FRAMES as u64 * 1_000_000_000 / RATE as u64);
@@ -153,13 +155,8 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             let state = app.world.resource::<AudioState>();
             let clock = app.world.resource::<AudioClock>();
             for (index, session) in sessions.iter_mut().enumerate() {
-                session.tick(BLOCK.as_secs_f64(), Some(route(&state, &clock, index)));
-                assert_ne!(
-                    session.readiness(),
-                    Readiness::Failed,
-                    "{:?}",
-                    session.last_error()
-                );
+                let update = session.tick(BLOCK.as_secs_f64(), Some(route(&state, &clock, index)));
+                assert_playback_healthy(session, &update);
                 advanced[index] |= session.position() > 0.01;
                 if let Some(frame) = session.presented() {
                     assert!(frame.frame.pts.is_finite());
@@ -201,7 +198,8 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             for (index, session) in sessions.iter_mut().enumerate() {
                 underruns += session.audio_underrun_frames();
                 session.stop();
-                session.tick(0.0, Some(route(&state, &clock, index)));
+                let update = session.tick(0.0, Some(route(&state, &clock, index)));
+                assert_playback_healthy(session, &update);
             }
             state.render_into(&mut output).unwrap();
         }
@@ -266,6 +264,28 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             "whole scene unload exceeded 50 ms: {max_teardown:?}"
         );
     }
+}
+
+fn assert_playback_healthy(session: &PlaybackSession, update: &SessionUpdate) {
+    assert_ne!(
+        update.readiness,
+        Readiness::Failed,
+        "playback failed: {:?}",
+        session.last_error()
+    );
+    assert!(
+        update
+            .events
+            .iter()
+            .all(|event| !matches!(event, VideoEventKind::Error(_))),
+        "playback error event: {:?}",
+        update.events
+    );
+    assert!(
+        session.last_error().is_none(),
+        "retained playback error: {:?}",
+        session.last_error()
+    );
 }
 
 // Wall time remains the release gate. CPU time only distinguishes processor
