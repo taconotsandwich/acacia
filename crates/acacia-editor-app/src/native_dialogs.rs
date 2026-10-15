@@ -106,44 +106,22 @@ fn update(world: &mut World) {
                     session.with_services(move |services| services.export_trace(trace, &path));
                 }
                 (DialogKind::Trace(_), DialogResponse::File(None)) => {}
+                // Slint posts no toast for an import, a move or a Save As
+                // (`browser.rs` 70-92, `edit.rs` 15-37, `world.rs` 114-137).
                 (
-                    DialogKind::ImportAsset(selection) | DialogKind::MoveAsset(selection),
+                    DialogKind::ImportAsset(selection)
+                    | DialogKind::MoveAsset(selection)
+                    | DialogKind::SaveWorld(selection),
                     DialogResponse::File(Some(path)),
                 ) => {
-                    if let Some(result) =
-                        session.command(move |session| selection.finish(session, &path))
-                    {
-                        use acacia_editor_host::notifications::{
-                            EditorNotification, NotificationKind,
-                        };
-                        world.resource_mut::<EditorPlatform>().notifications.push(
-                            EditorNotification {
-                                kind: if result.is_success() {
-                                    NotificationKind::Info
-                                } else {
-                                    NotificationKind::Error
-                                },
-                                message: result.message,
-                            },
-                        );
-                    }
+                    session.command(move |session| selection.finish(session, &path));
                 }
                 (
-                    DialogKind::ImportAsset(_) | DialogKind::MoveAsset(_),
+                    DialogKind::ImportAsset(_)
+                    | DialogKind::MoveAsset(_)
+                    | DialogKind::SaveWorld(_),
                     DialogResponse::File(None),
                 ) => {}
-                (DialogKind::SaveWorld(selection), DialogResponse::File(Some(path))) => {
-                    if let Some(result) =
-                        session.command(move |session| selection.finish(session, &path))
-                    {
-                        world.resource_mut::<EditorPlatform>().notifications.push(
-                            acacia_editor_host::notifications::EditorNotification::world_saved(
-                                &result,
-                            ),
-                        );
-                    }
-                }
-                (DialogKind::SaveWorld(_), DialogResponse::File(None)) => {}
                 (DialogKind::SaveChanges, DialogResponse::SaveChanges(decision)) => {
                     let update = transition(&session, move |services| {
                         services

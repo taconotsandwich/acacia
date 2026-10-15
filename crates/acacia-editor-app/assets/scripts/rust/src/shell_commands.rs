@@ -32,6 +32,29 @@ impl EditorShell {
         {
             return Some(Ok(()));
         }
+        if action == acacia_ui_api::UiActionId::from_name("save") {
+            // Slint posts every save's outcome as a main window toast
+            // (`app/project_actions/world.rs` 58-71). The session's failure
+            // already reads "Save failed: ...", so it is not prefixed again.
+            use acacia_editor_host::notifications::{EditorNotification, NotificationKind};
+            let notification = match actions::execute(action, session)? {
+                Ok(()) => EditorNotification {
+                    kind: NotificationKind::Info,
+                    message: "World saved".into(),
+                },
+                Err(message) => EditorNotification {
+                    kind: NotificationKind::Error,
+                    message,
+                },
+            };
+            if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
+                platform.notifications.push(notification);
+            }
+            if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+                commands.request_frame_after(std::time::Duration::ZERO);
+            }
+            return Some(Ok(()));
+        }
         if action == acacia_ui_api::UiActionId::from_name("add-component") {
             self.inspector.open_components();
             return Some(Ok(()));

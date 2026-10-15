@@ -25,11 +25,10 @@ pub fn execute(
     session: &acacia_editor_host::session_thread::SessionHandle,
 ) -> Option<Result<(), String>> {
     if let Some(request) = request(action) {
-        let response = session.dispatch(request);
-        return Some(if response.is_success() {
-            Ok(())
-        } else {
-            Err(response.message)
+        // A failed command's words are in its error, not in its message.
+        return Some(match session.dispatch(request).error {
+            None => Ok(()),
+            Some(error) => Err(error.message),
         });
     }
     if action == UiActionId::from_name("clear-recent") {

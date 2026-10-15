@@ -124,6 +124,12 @@ impl Projects {
             draft.open && *owner == Some(window),
         );
         presentation::flag(commands, document, "new-project-editable", !busy);
+        presentation::flag(
+            commands,
+            document,
+            "new-project-has-error",
+            !draft.error.is_empty(),
+        );
         for (name, value) in [
             ("name", &draft.name),
             ("location", &draft.location),

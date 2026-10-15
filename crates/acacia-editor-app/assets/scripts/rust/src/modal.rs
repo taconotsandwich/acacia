@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ui_api::UiActionKind;
 
 impl EditorShell {
     /// Queued actions can predate the modal's first rendered frame. Gate them
@@ -16,22 +17,27 @@ impl EditorShell {
             }
             if platform.new_project.open {
                 projects::Projects::handle(event, &mut platform);
-                if let Some(UiActionPayloadData::Command(command)) = event.payload() {
-                    if [
+                let action = match (event.kind(), event.payload()) {
+                    (UiActionKind::Command, Some(UiActionPayloadData::Command(command))) => {
+                        Some(command.action)
+                    }
+                    // Slint's name field creates on Enter (`new_project_dialog.slint`
+                    // 70-73).
+                    (UiActionKind::Submit, _) if event.authored_id() == "new-project-name" => {
+                        Some(acacia_ui_api::UiActionId::from_name("new-project-confirm"))
+                    }
+                    _ => None,
+                };
+                if let Some(action) = action.filter(|action| {
+                    [
                         "new-project-cancel",
                         "new-project-confirm",
                         "new-project-browse",
                     ]
                     .iter()
-                    .any(|name| acacia_ui_api::UiActionId::from_name(name) == command.action)
-                    {
-                        projects::Projects::command(
-                            command.action,
-                            event.window(),
-                            &mut platform,
-                            session,
-                        );
-                    }
+                    .any(|name| acacia_ui_api::UiActionId::from_name(name) == *action)
+                }) {
+                    projects::Projects::command(action, event.window(), &mut platform, session);
                 }
                 return Some(Ok(()));
             }
