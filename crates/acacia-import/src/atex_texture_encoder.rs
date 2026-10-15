@@ -6,10 +6,9 @@
 //! image file gets. The asset pipeline injects [`AtexTextureEncoder`] instead,
 //! routing the same pixels through the shared texture baking
 //! path so a model's embedded texture is byte-identical to the same opaque
-//! image, of whole-block extent, imported as a loose file under the exact
-//! target. The encoder premultiplies alpha and keeps the target codec at any
-//! extent, where a loose texture keeps straight alpha and keeps an extent of
-//! partial blocks as RGBA8.
+//! image imported as a loose file under the exact target. The encoder
+//! premultiplies alpha, where a loose texture keeps straight alpha, and both
+//! store an extent of partial blocks as RGBA8.
 
 use acacia_asset::{AssetRegistryError, ImportTarget, TextureFormatOverride};
 use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
