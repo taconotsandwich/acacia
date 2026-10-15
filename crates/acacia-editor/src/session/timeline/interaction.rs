@@ -51,6 +51,10 @@ impl EditorSession {
                 vec![EditorRefreshHint::Inspector],
             );
         };
+        #[cfg(feature = "editor-package-acacia-tweening")]
+        if let Some(view) = self.snapshot().timeline_panel.filter(|view| view.is_tween) {
+            return self.move_tween_view_clip(&view, &edit.track, &edit.clip, edit.range.start);
+        }
         match edit.mode {
             TimeSpanDrag::Move => {
                 self.timeline_move_clip(&edit.asset, &edit.track, &edit.clip, edit.range.start)
@@ -66,7 +70,11 @@ impl EditorSession {
     }
 
     pub fn timeline_add_default_track(&mut self) -> EditorCommandResult {
-        let Some(view) = self.snapshot().timeline_panel.filter(|view| view.editable) else {
+        let Some(view) = self
+            .snapshot()
+            .timeline_panel
+            .filter(|view| view.editable && !view.is_tween)
+        else {
             return timeline_edit_rejected("Select an editable timeline to add a track.");
         };
         self.timeline_add_track(
@@ -104,6 +112,10 @@ impl EditorSession {
         let Some(view) = snapshot.timeline_panel else {
             return timeline_edit_rejected("Select a timeline to remove a clip.");
         };
+        #[cfg(feature = "editor-package-acacia-tweening")]
+        if view.is_tween {
+            return self.remove_tween_view_clip(&view, &snapshot.timeline_selection.clip);
+        }
         self.timeline_remove_clip(
             &view.asset_id,
             &snapshot.timeline_selection.track,

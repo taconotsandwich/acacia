@@ -94,12 +94,12 @@ fn view(asset: &AssetEntry, document: &TweenDocument) -> TimelinePanelView {
         clips.push(TimelineClipView {
             id: label(index, node),
             track_id: parent_label,
-            start: finite_display_time(start),
-            duration: finite_display_time(if durations[index].is_finite() {
+            start,
+            duration: if durations[index].is_finite() {
                 durations[index]
             } else {
                 extent - start
-            }),
+            },
         });
     }
     TimelinePanelView {

@@ -1,5 +1,6 @@
 use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession, project};
 use acacia_tween::TweenClip;
+mod controls;
 pub(super) mod preview;
 
 impl EditorSession {

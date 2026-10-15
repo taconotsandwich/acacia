@@ -24,8 +24,8 @@
   <ui-template name="timeline-clip">
     <div id="timeline-clip" class="timeline-clip" data-item-key="$key" data-bind-class="$item.class">
       <button id="timeline-clip-body" class="timeline-clip-body" data-bind-text="$item.label" focusable="false"></button>
-      <button id="timeline-clip-start" class="timeline-clip-grip start" focusable="false" accessibility-label="Trim clip start"></button>
-      <button id="timeline-clip-end" class="timeline-clip-grip end" focusable="false" accessibility-label="Trim clip end"></button>
+      <button id="timeline-clip-start" class="timeline-clip-grip start" focusable="false" data-bind-enabled="$item.trimmable" data-bind-visible="$item.trimmable" accessibility-label="Trim clip start"></button>
+      <button id="timeline-clip-end" class="timeline-clip-grip end" focusable="false" data-bind-enabled="$item.trimmable" data-bind-visible="$item.trimmable" accessibility-label="Trim clip end"></button>
     </div>
   </ui-template>
   <ui-template name="animation-lane">
@@ -371,16 +371,29 @@
           <div class="panel-scope scope-header"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
           <div class="timeline-toolbar">
             <label data-bind-text="timeline-status"></label>
-            <button id="timeline-add-marker" class="flat-button" data-action="timeline-add-marker" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Marker</label><ui-use component="tooltip" text="Add a marker at the playhead"></ui-use></button>
-            <button id="timeline-remove-marker" class="flat-button timeline-icon destructive" data-action="timeline-remove-marker" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-marker" focusable="false" accessibility-label="Remove selected marker"><img src="project://assets/ui/icons/trash.png"><label>Marker</label><ui-use component="tooltip" text="Remove selected marker"></ui-use></button>
-            <button id="timeline-add-key" class="flat-button" data-action="timeline-add-key" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-key" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Key</label><ui-use component="tooltip" text="Key the selected clip at the playhead"></ui-use></button>
-            <button id="timeline-remove-track" class="flat-button timeline-icon destructive" data-action="timeline-remove-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-track" focusable="false" accessibility-label="Remove selected track"><img src="project://assets/ui/icons/trash.png"><label>Track</label><ui-use component="tooltip" text="Remove the selected track and its clips"></ui-use></button>
-            <input id="timeline-track-type" class="timeline-track-type" accessibility-label="New track type" data-bind-value="timeline-track-type" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable">
-            <button id="timeline-track-type-next" class="flat-button timeline-icon" data-action="timeline-track-type-next" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false" accessibility-label="Next track type">&gt;</button>
-            <button id="timeline-add-track" class="flat-button" data-action="timeline-add-track" data-bind-visible="timeline-selected" data-bind-enabled="timeline-editable" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Track</label><ui-use component="tooltip" text="Append a new track"></ui-use></button>
-            <button id="timeline-add-clip" class="flat-button" data-action="timeline-add-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-add-clip" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><ui-use component="tooltip" text="Append a clip to the selected track"></ui-use></button>
+            <button id="timeline-add-marker" class="flat-button" data-action="timeline-add-marker" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Marker</label><ui-use component="tooltip" text="Add a marker at the playhead"></ui-use></button>
+            <button id="timeline-remove-marker" class="flat-button timeline-icon destructive" data-action="timeline-remove-marker" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-remove-marker" focusable="false" accessibility-label="Remove selected marker"><img src="project://assets/ui/icons/trash.png"><label>Marker</label><ui-use component="tooltip" text="Remove selected marker"></ui-use></button>
+            <button id="timeline-add-key" class="flat-button" data-action="timeline-add-key" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-add-key" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Key</label><ui-use component="tooltip" text="Key the selected clip at the playhead"></ui-use></button>
+            <button id="timeline-remove-track" class="flat-button timeline-icon destructive" data-action="timeline-remove-track" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-remove-track" focusable="false" accessibility-label="Remove selected track"><img src="project://assets/ui/icons/trash.png"><label>Track</label><ui-use component="tooltip" text="Remove the selected track and its clips"></ui-use></button>
+            <input id="timeline-track-type" class="timeline-track-type" accessibility-label="New track type" data-bind-value="timeline-track-type" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable">
+            <button id="timeline-track-type-next" class="flat-button timeline-icon" data-action="timeline-track-type-next" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false" accessibility-label="Next track type">&gt;</button>
+            <button id="timeline-add-track" class="flat-button" data-action="timeline-add-track" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Track</label><ui-use component="tooltip" text="Append a new track"></ui-use></button>
+            <button id="timeline-add-clip" class="flat-button" data-action="timeline-add-clip" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-add-clip" focusable="false"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><ui-use component="tooltip" text="Append a clip to the selected track"></ui-use></button>
             <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" focusable="false" accessibility-label="Remove selected clip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove selected clip"></ui-use></button>
           </div>
+        <div class="timeline-toolbar tween-composition" data-bind-visible="timeline-tween">
+          <label>Parent</label><label class="tween-parent" data-bind-text="tween-parent"></label>
+          <button id="timeline-tween-kind" data-action="timeline-tween-kind" data-bind-text="tween-kind" title="Cycle clip type: Float, Vector2, Vector3, Vector4, Quaternion, Delay, Callback, Sequence"></button>
+          <button id="timeline-tween-append" data-action="timeline-tween-append" data-bind-enabled="timeline-can-add-clip">Append</button>
+          <button id="timeline-tween-join" data-action="timeline-tween-join" data-bind-enabled="timeline-can-add-clip">Join</button>
+          <button id="timeline-tween-insert" data-action="timeline-tween-insert" data-bind-enabled="timeline-can-add-clip">Insert at</button>
+          <input id="timeline-tween-offset" class="tween-seconds" data-bind-value="tween-offset" accessibility-label="Tween insertion offset in seconds"><label>s</label>
+        </div>
+        <div class="timeline-toolbar tween-preview" data-bind-visible="timeline-tween">
+          <label>Preview time</label><input id="timeline-tween-time" class="tween-seconds" data-bind-value="tween-time" accessibility-label="Tween preview time in seconds"><label>s</label>
+          <button id="timeline-tween-preview" data-action="timeline-tween-preview" data-bind-enabled="timeline-playback">Preview</button>
+          <button id="timeline-tween-stop" data-action="timeline-tween-stop">Stop</button>
+        </div>
           <label class="empty-state" data-bind-visible="timeline-empty">Select a Timeline asset or a node with a Timeline player.</label>
           <div class="timeline-body" data-bind-visible="timeline-selected">
           <div class="timeline-main">
@@ -392,12 +405,14 @@
             <div id="timeline-marker-marks" data-items="timeline-marker-marks" data-item-template="timeline-marker-mark"></div>
             <div id="timeline-marker" data-bind-visible="timeline-playback"></div>
           </div>
-          <div class="timeline-lanes">
+          <div id="timeline-lanes" class="timeline-lanes">
+            <div id="timeline-lane-content" class="timeline-lane-content">
             <div id="timeline-tracks" data-items="timeline-tracks" data-item-template="timeline-track"></div>
             <div id="timeline-clips" data-items="timeline-clips" data-item-template="timeline-clip"></div>
             <div id="timeline-key-marks" data-items="timeline-key-marks" data-item-template="timeline-key-mark"></div>
             <div id="timeline-playhead-line" data-bind-visible="timeline-playback"></div>
             <label class="empty-state" data-bind-visible="timeline-no-tracks" data-bind-text="timeline-empty-tracks"></label>
+            </div>
           </div>
           </div>
           <ui-use component="timeline-details"></ui-use>

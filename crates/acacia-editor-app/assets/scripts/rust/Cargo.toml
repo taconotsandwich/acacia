@@ -18,8 +18,8 @@ glam.workspace = true
 acacia-core = { path = "../../../../acacia-core" }
 acacia-ecs = { path = "../../../../acacia-ecs" }
 acacia-loader = { path = "../../../../acacia-loader" }
-acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
-acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
+acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-tweening", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
+acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-tweening", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
 acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../../../../acacia-editor-theme" }
 acacia-graph = { path = "../../../../acacia-graph" }

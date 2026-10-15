@@ -56,9 +56,10 @@ impl EditorSession {
     pub fn scrub_timeline(&mut self, time: f32) -> TimelineSelection {
         let snapshot = self.snapshot();
         let selection = self.timeline_view.scrub(&snapshot, time);
+        // A tween previews through its own bindings, not as a timeline.
         let shown = snapshot
             .timeline_panel
-            .filter(|view| view.playback_enabled)
+            .filter(|view| view.playback_enabled && !view.is_tween)
             .filter(|_| !self.play_session_state().is_active());
         if let Some(view) = shown {
             self.show_timeline_preview(view.asset_id, selection.playhead);

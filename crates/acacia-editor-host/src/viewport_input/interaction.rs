@@ -28,6 +28,12 @@ impl ViewportInput {
         if event.pressed {
             let mut result = None;
             if event.button == "left" && !event.alt && !session.play_session_state().is_active() {
+                #[cfg(feature = "editor-package-acacia-tweening")]
+                if render.end_tween_preview() {
+                    // The displayed sample and authored picking geometry differ.
+                    // Restore the authored frame before accepting an edit gesture.
+                    return None;
+                }
                 let start = selected_transform(&session.snapshot());
                 let grabbed = start.as_ref().is_some_and(|(_, transform)| {
                     render.begin_gizmo_drag(bx as f64, by as f64, *transform)

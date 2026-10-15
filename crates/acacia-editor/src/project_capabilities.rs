@@ -37,6 +37,7 @@ pub struct EditorPackageCapabilities {
     pub can_create_animation_clip: bool,
     pub can_create_sprite_clip: bool,
     pub can_create_timeline: bool,
+    pub can_create_tween: bool,
     pub can_create_ui_document: bool,
     pub can_create_primitive_mesh: bool,
 }
@@ -51,6 +52,7 @@ pub fn editor_package_capabilities_for_project(project_root: &Path) -> EditorPac
         can_create_animation_clip: packages.contains("acacia-animation3d"),
         can_create_sprite_clip: packages.contains("acacia-animation2d"),
         can_create_timeline: packages.contains("acacia-timeline"),
+        can_create_tween: packages.contains("acacia-tweening"),
         can_create_ui_document: packages.contains("acacia-ui"),
         can_create_primitive_mesh: packages.contains("acacia-rendering3d"),
     }
