@@ -38,3 +38,7 @@ pub(crate) fn join_detached() {
         let _ = worker.join();
     }
 }
+
+#[cfg(test)]
+#[path = "tests/worker/mod.rs"]
+mod tests;
