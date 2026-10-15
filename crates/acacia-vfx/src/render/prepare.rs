@@ -367,6 +367,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             key: EmitterKey::three_d, sub_key: EmitterKey::three_d_sub,
             camera: camera, mask: mask, position: position,
         );
+        stage_gpu_draws(world, &mut scratch, camera.position);
     }
 
     #[cfg(feature = "particles2d")]
@@ -404,7 +405,23 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     let mut resources = world
         .remove_resource::<VfxRenderResources>()
         .expect("VfxRenderResources confirmed present above");
-    if scratch.active_uploads_empty() && resources.emitter_instances.is_empty() {
+    #[cfg(feature = "particles3d")]
+    {
+        if !scratch.gpu.is_empty() {
+            if let Some(shaders) = world
+                .get_resource::<ShaderVariantCache>()
+                .map(|cache| Arc::clone(cache.library()))
+            {
+                resources.ensure_gpu_pipelines(&gpu, &shaders);
+            }
+        }
+        resources.set_gpu_draws(&scratch.gpu);
+    }
+    if scratch.active_uploads_empty()
+        && resources.emitter_instances.is_empty()
+        && !resources.has_staged_gpu_draws()
+    {
+        resources.draw_order.clear();
         world.insert_resource(resources);
         world.insert_resource(scratch);
         return;

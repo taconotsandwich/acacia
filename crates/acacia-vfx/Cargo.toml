@@ -43,6 +43,10 @@ serde = { workspace = true }
 bytemuck = { workspace = true }
 tracing = { workspace = true }
 
+# The GPU alive-count readback waits on its worker thread (native only).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster.workspace = true
+
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 

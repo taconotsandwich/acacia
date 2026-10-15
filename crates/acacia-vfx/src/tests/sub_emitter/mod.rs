@@ -410,6 +410,7 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
     let births = [TriggerPoint {
         position: Vec3::X,
         velocity: Vec3::Y,
+        seed: 5,
     }];
     let deaths = [ParticleDeathEvent::new(
         Vec3::new(1.0, 2.0, 3.0),
@@ -424,7 +425,9 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
     let sources = TriggerSources::<Vec3> {
         births: &births,
         deaths: &deaths,
+        death_seeds: &[7],
         collisions: &collisions,
+        collision_seeds: &[9],
     };
 
     assert_eq!(sources.len(SubEmitterEvent::Birth), 1);
@@ -441,11 +444,21 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
         Some(Vec3::NEG_Z)
     );
     assert!(sources.get(SubEmitterEvent::Birth, 1).is_none());
+    // Each trigger carries the seed of the particle behind it.
+    let seeds = [
+        SubEmitterEvent::Birth,
+        SubEmitterEvent::Death,
+        SubEmitterEvent::Collision,
+    ]
+    .map(|event| sources.get(event, 0).map(|point| point.seed));
+    assert_eq!(seeds, [Some(5), Some(7), Some(9)]);
 
     let empty = TriggerSources::<Vec3> {
         births: &[],
         deaths: &[],
+        death_seeds: &[],
         collisions: &[],
+        collision_seeds: &[],
     };
     assert!(empty.is_empty(SubEmitterEvent::Collision));
 }

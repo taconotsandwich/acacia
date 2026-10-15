@@ -55,6 +55,8 @@ acacia-mesh = { path = "../acacia-mesh" }
 bytemuck.workspace = true
 pollster.workspace = true
 acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["particles3d", "shader-authoring"] }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-ui = { path = "../acacia-ui" }

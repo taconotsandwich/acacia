@@ -2367,6 +2367,7 @@ name = "acacia-shader-aot"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -2790,6 +2791,7 @@ dependencies = [
  "glam 0.33.7",
  "insta",
  "naga",
+ "pollster 1.0.1",
  "proptest",
  "serde",
  "serde_json",

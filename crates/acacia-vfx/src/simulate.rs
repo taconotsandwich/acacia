@@ -44,7 +44,6 @@ use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleInit, MAX_PARTICLE_CAPACITY};
 use crate::compiled::{sheet_frame, CompiledEffect, CompiledEffectCache, EvalContext, Op};
 use crate::effect::ParticleEffect;
-#[cfg(feature = "particles2d")]
 use crate::emitter::ParticleBackend;
 #[cfg(feature = "particles2d")]
 use crate::emitter::ParticleSystem2D;
@@ -60,6 +59,7 @@ use crate::parameters::ParameterOverrides;
 use crate::random::{channel, fold_seed, particle_seed, ParticleRandom};
 use crate::space::{EmitterTransform, SimFrame, SimVec, SurfaceSamples};
 use crate::sub_emitter::TriggerPoint;
+use crate::validate::ValidationTarget;
 
 include!("simulate/collision.rs");
 include!("simulate/core.rs");

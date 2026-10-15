@@ -398,18 +398,15 @@ fn pack_fails_on_unresolved_wgsl_import() {
     assert!(err.contains("assets/shaders/root.wgsl"), "{err}");
 }
 
-/// A packed particle-effect document inserts its exact modifier-derived
-/// `particle_sim` variant into the runtime library.
-#[test]
-fn pack_bakes_binary_particle_effect_variant() {
-    let dir = tempfile::tempdir().unwrap();
-    let project_dir = dir.path();
+/// Pack a project holding one particle-effect document baked from `toml`.
+fn pack_particle_effect(
+    project_dir: &std::path::Path,
+    toml: &str,
+) -> Result<shader_validation::ShaderBuildOutput, CliError> {
     write_shader_test_manifest(project_dir);
-
     let id = AssetId::new();
-    let imported = bake_acaciadata(EFFECT_TOML);
+    let imported = bake_acaciadata(toml);
     assert_eq!(&imported[..4], b"AVAL");
-    assert!(std::str::from_utf8(&imported).is_err());
     write_import_output(
         project_dir,
         &test_target(),
@@ -426,11 +423,16 @@ fn pack_bakes_binary_particle_effect_variant() {
         )
     );
     write_project_registry(project_dir, &registry_toml);
-
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let output = build_and_pack_content_groups(&ctx).unwrap();
+    build_and_pack_content_groups(&ctx)
+}
 
-    assert!(ctx.build_dir.join("data/groups/default.group").exists());
+/// A packed particle-effect document is validated and adds no shader
+/// variant: the particle kernels interpret every effect at runtime.
+#[test]
+fn pack_validates_binary_particle_effects_without_content_variants() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = pack_particle_effect(dir.path(), EFFECT_TOML).unwrap();
     let library = acacia_shader::ShaderLibrary::decode(
         &std::fs::read(output.library_path.expect("client shader library")).unwrap(),
     )
@@ -439,7 +441,28 @@ fn pack_bakes_binary_particle_effect_variant() {
         .into_iter()
         .collect();
     let key = acacia_shader::VariantKey::new("vfx_particle_sim", defines);
-    assert!(library.package(&key).is_ok());
+    assert!(library.package(&key).is_err(), "no effect-derived variant");
+}
+
+/// A packed particle effect with an authoring error fails the build, naming
+/// the asset.
+#[test]
+fn pack_fails_on_an_invalid_particle_effect() {
+    let dir = tempfile::tempdir().unwrap();
+    let error = pack_particle_effect(
+        dir.path(),
+        r#"
+type = "acacia.vfx.particleeffect"
+schema = 2
+
+[initial]
+speed = { mode = "Binding", parameter = "missing" }
+"#,
+    )
+    .expect_err("a binding to an undeclared parameter fails the build");
+    let message = error.to_string();
+    assert!(message.contains("sparks.acaciadata"), "{message}");
+    assert!(message.contains("missing"), "{message}");
 }
 
 #[test]

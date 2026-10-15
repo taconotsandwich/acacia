@@ -26,7 +26,7 @@ use crate::parameters::ParameterDecl;
 use crate::random::{channel, ParticleRandom};
 use crate::space::SurfaceSamples;
 use crate::sub_emitter::{authored_events, AuthoredEvents};
-use crate::validate::{validate_effect, EffectReport};
+use crate::validate::{capability_errors, validate_effect, EffectReport, ValidationTarget};
 use crate::value::{ParticleColor, ParticleValue, RandomMode, ValueType};
 
 include!("compiled/lut.rs");
@@ -251,6 +251,8 @@ pub(crate) struct CompiledEffectCache {
 struct CacheEntry {
     source: Weak<ParticleEffect>,
     compiled: Arc<CompiledEffect>,
+    /// The targets whose capability errors were already reported.
+    reported: Vec<ValidationTarget>,
 }
 
 impl Resource for CompiledEffectCache {}
@@ -272,9 +274,35 @@ impl CompiledEffectCache {
             CacheEntry {
                 source: Arc::downgrade(effect),
                 compiled: Arc::clone(&compiled),
+                reported: Vec::new(),
             },
         );
         compiled
+    }
+
+    /// Warn, once per effect and target, about the features of `effect` (the
+    /// asset `id`, already compiled by [`get`](Self::get)) that `target`
+    /// does not run. The runtime skips them.
+    pub(crate) fn report_capabilities(
+        &mut self,
+        id: AssetId,
+        effect: &ParticleEffect,
+        target: ValidationTarget,
+    ) {
+        let Some(entry) = self.entries.get_mut(&id) else {
+            return;
+        };
+        if entry.reported.contains(&target) {
+            return;
+        }
+        entry.reported.push(target);
+        for diagnostic in capability_errors(effect, Some(&entry.compiled), target) {
+            tracing::warn!(
+                effect = %id,
+                %diagnostic,
+                "particle effect feature not run by this emitter's backend; it is skipped"
+            );
+        }
     }
 
     /// Drop entries whose asset is no longer loaded.

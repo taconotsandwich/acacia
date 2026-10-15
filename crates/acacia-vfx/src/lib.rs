@@ -48,6 +48,7 @@ mod value;
 
 pub use budget::{
     CullingConfig, VfxBudget, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
+    DEFAULT_GPU_BUDGET_BYTES,
 };
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
@@ -75,12 +76,14 @@ pub use parameters::{
     ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue,
 };
 pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
-pub use validate::{validate_effect, Diagnostic, EffectReport, Severity};
+pub use validate::{
+    validate_effect, validate_effect_for, Capability, Diagnostic, EffectReport, Severity,
+    ValidationTarget, CAPABILITIES,
+};
 pub use value::{ParticleColor, ParticleValue, RandomMode, ValueType};
 
 /// Engine tooling hooks: node-descriptor registration for the authoring
-/// registry, the GPU shader variant key and the shader sources the offline
-/// compiler bakes.
+/// registry and the shader sources the offline compiler bakes.
 ///
 /// Nothing here is covered by the crate's stability promise; game code
 /// should not depend on it.
@@ -92,11 +95,26 @@ pub mod unstable {
     #[cfg(feature = "particles3d")]
     pub use crate::node_descriptors::register_particle_emitter_descriptor;
 
-    #[cfg(feature = "particles3d")]
-    pub use crate::gpu::ParticleVariantKey;
-
     #[cfg(feature = "shader-authoring")]
     pub use crate::shader_registry::*;
+
+    /// Run the GPU particle executor once, as `PreRender` does: replay every
+    /// GPU emitter's recorded frame plan on the world's device.
+    #[cfg(feature = "particles3d")]
+    pub fn run_gpu_particles(world: &mut acacia_ecs::world::World) {
+        crate::render_gpu::prepare_gpu_particles_system(world);
+    }
+
+    /// The live particles of a GPU 3D emitter after the last executed frame,
+    /// in world space and draw order, read back from the device. Blocks on
+    /// the device; for the CPU/GPU parity tests.
+    #[cfg(all(feature = "particles3d", not(target_arch = "wasm32")))]
+    pub fn read_gpu_particles(
+        world: &acacia_ecs::world::World,
+        entity: Entity,
+    ) -> Option<Vec<crate::Particle3D>> {
+        crate::render_gpu::read_gpu_particles(world, entity)
+    }
 
     use crate::{ParticleCollisionEvent, ParticleDeathEvent};
     use acacia_core::Entity;

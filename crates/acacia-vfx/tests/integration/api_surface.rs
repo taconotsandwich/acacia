@@ -8,20 +8,21 @@
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use acacia_vfx::{
-    decode_effect, validate_effect, BlendMode, Burst, CollisionConfig, CollisionMode,
-    ColorModifier, CullingConfig, Curve, CurveKey, DecodedEffect, Diagnostic, DragModifier,
-    EffectDecodeError, EffectReport, EmissionConfig, EmitFrom, EmitParams, EmitterShapeDesc,
-    EmitterState, EventConfig, FinishedAction, ForceModifier, Gradient, GravityModifier,
-    InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp, LifecycleConfig,
-    LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier, ParameterDecl,
-    ParameterId, ParameterKind, ParameterOverrides, ParameterValue, Particle, ParticleAccessError,
-    ParticleBackend, ParticleCollisionEvent, ParticleColor, ParticleDeathEvent, ParticleDimension,
-    ParticleEffect, ParticleSystemFinishedEvent, ParticleValue, RandomMode, RenderConfig,
-    RenderMode, RotationModifier, SeedMode, Severity, ShapeOptions, SimulationSpace, SizeModifier,
-    SortMode, StopBehavior, StretchConfig, SubEmitterDesc, SubEmitterEventDesc,
-    TextureSheetModifier, TrailConfig, ValueType, VelocityModifier, VfxBudget, VfxPlugin,
-    VfxRenderPlugin, CURRENT_SCHEMA, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
-    PARTICLE_SIMULATE_SET,
+    decode_effect, validate_effect, validate_effect_for, BlendMode, Burst, Capability,
+    CollisionConfig, CollisionMode, ColorModifier, CullingConfig, Curve, CurveKey, DecodedEffect,
+    Diagnostic, DragModifier, EffectDecodeError, EffectReport, EmissionConfig, EmitFrom,
+    EmitParams, EmitterShapeDesc, EmitterState, EventConfig, FinishedAction, ForceModifier,
+    Gradient, GravityModifier, InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp,
+    LifecycleConfig, LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier,
+    ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue, Particle,
+    ParticleAccessError, ParticleBackend, ParticleCollisionEvent, ParticleColor,
+    ParticleDeathEvent, ParticleDimension, ParticleEffect, ParticleSystemFinishedEvent,
+    ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, SeedMode, Severity,
+    ShapeOptions, SimulationSpace, SizeModifier, SortMode, StopBehavior, StretchConfig,
+    SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig, ValidationTarget,
+    ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, CAPABILITIES,
+    CURRENT_SCHEMA, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
+    DEFAULT_GPU_BUDGET_BYTES, PARTICLE_SIMULATE_SET,
 };
 #[cfg(feature = "particles2d")]
 use acacia_vfx::{EmitParams2D, Particle2D, ParticleSystem2D};
@@ -198,4 +199,17 @@ fn effects_decode_and_validate_through_the_root() {
     let _: &[Diagnostic] = report.diagnostics();
     let _: bool = report.has_errors();
     assert_eq!(CURRENT_SCHEMA, 2);
+}
+
+#[test]
+fn effects_validate_against_a_backend_through_the_root() {
+    let _: fn(&ParticleEffect, ValidationTarget) -> EffectReport = validate_effect_for;
+    let _: fn(ParticleBackend, ParticleDimension) -> ValidationTarget = ValidationTarget::new;
+    let _: &[Capability] = CAPABILITIES;
+    for dimension in [ParticleDimension::D2, ParticleDimension::D3] {
+        for backend in [ParticleBackend::Cpu, ParticleBackend::Gpu] {
+            let target = ValidationTarget::new(backend, dimension);
+            assert_eq!((target.backend, target.dimension), (backend, dimension));
+        }
+    }
 }

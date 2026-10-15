@@ -39,8 +39,6 @@ use crate::emitter::ParticleSystem3D;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent, ParticleSystemFinishedEvent};
 use crate::node_descriptors::register_emitter_descriptors;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
-#[cfg(feature = "particles3d")]
-use crate::render_gpu::{register_vfx_gpu_systems, VfxGpuRenderFeature};
 #[cfg(feature = "particles2d")]
 use crate::simulate::particle_simulate_2d;
 #[cfg(feature = "particles3d")]
@@ -176,26 +174,20 @@ impl Plugin for VfxRenderPlugin {
         // tonemap/composite stage reads an `"hdr"` texture to the screen).
         // Record the same target in `VfxBillboardTarget` so the cached-pipeline
         // lazy-init builds a pipeline whose color format matches the pass.
+        // The same feature draws GPU emitters (and runs their depth
+        // collisions), so one pass orders every emitter.
         let billboard = VfxBillboardFeature::new();
         let billboard_target = billboard.target().to_string();
-        app.add_resource(VfxBillboardTarget::new(billboard_target.clone()));
+        app.add_resource(VfxBillboardTarget::new(billboard_target));
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
             pipeline.add_feature(Box::new(billboard));
-            // GPU indirect particle pass, parallel to the CPU billboard pass
-            // (compile-verified only; draws only `backend == Gpu` emitters).
-            #[cfg(feature = "particles3d")]
-            pipeline.add_feature(Box::new(VfxGpuRenderFeature::with_target(
-                billboard_target.clone(),
-            )));
         } else {
             tracing::warn!(
                 "VfxRenderPlugin: RenderPipeline resource missing; vfx render feature not registered"
             );
         }
+        // Includes the GPU executor (PreRender), a no-op without a GPU.
         register_vfx_render_systems(app);
-        // GPU particle simulation orchestration (PreRender). No-op without a GPU.
-        #[cfg(feature = "particles3d")]
-        register_vfx_gpu_systems(app);
     }
 }
 

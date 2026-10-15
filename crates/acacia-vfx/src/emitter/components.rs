@@ -229,10 +229,11 @@ macro_rules! define_emitter {
             }
 
             /// Run this emitter on the CPU from now on without touching the
-            /// authored [`backend`](Self::backend). Returns `true` only the
-            /// first time, so callers warn once per emitter.
-            pub(crate) fn route_to_cpu(&mut self) -> bool {
-                !std::mem::replace(&mut self.core.cpu_route, true)
+            /// authored [`backend`](Self::backend).
+            // Only 2D GPU emitters are routed, until the 2D GPU backend lands.
+            #[allow(dead_code)]
+            pub(crate) fn route_to_cpu(&mut self) {
+                self.core.cpu_route = true;
             }
 
             /// How many times this emitter has been cleared. The GPU backend

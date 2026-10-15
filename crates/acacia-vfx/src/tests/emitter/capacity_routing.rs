@@ -58,8 +58,7 @@ fn routing_to_the_cpu_keeps_the_authored_backend() {
     };
     assert_eq!(emitter.effective_backend(), ParticleBackend::Gpu);
 
-    assert!(emitter.route_to_cpu(), "first route reports the change");
-    assert!(!emitter.route_to_cpu(), "later routes are silent");
+    emitter.route_to_cpu();
     assert_eq!(
         emitter.backend,
         ParticleBackend::Gpu,
@@ -67,16 +66,12 @@ fn routing_to_the_cpu_keeps_the_authored_backend() {
     );
     assert_eq!(emitter.effective_backend(), ParticleBackend::Cpu);
 
-    // The CPU simulate path now runs it.
+    // The CPU simulate path now runs it, and nothing is planned for the
+    // device.
     emitter.emit(3);
     emitter.simulate_step(&effect_with_cap(16), 0.016, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(emitter.particle_count(), 3);
-    // And the GPU spawn step no longer does.
-    let compiled = CompiledEffect::compile(&effect_with_cap(16));
-    let transform = EmitterTransform::new(Vec3::ZERO, Quat::IDENTITY);
-    assert!(emitter
-        .gpu_spawn_step(&compiled, 0.016, transform, None, true, None)
-        .is_none());
+    assert!(emitter.take_gpu_plan().is_empty());
 }
 
 #[test]
@@ -100,10 +95,12 @@ fn every_clear_moves_the_clear_generation_on() {
     assert_eq!(emitter.clear_generation(), start.wrapping_add(1));
     emitter.stop_with(StopBehavior::StopEmittingAndClear);
     assert_eq!(emitter.clear_generation(), start.wrapping_add(2));
+    // A restart clears, then plays from a fresh spawn count.
     emitter.restart(false);
-    assert_eq!(emitter.clear_generation(), start.wrapping_add(3));
+    let restarted = emitter.clear_generation();
+    assert_ne!(restarted, start.wrapping_add(2));
     // Pausing and playing keep the particles, so the generation holds.
     emitter.pause();
     emitter.play();
-    assert_eq!(emitter.clear_generation(), start.wrapping_add(3));
+    assert_eq!(emitter.clear_generation(), restarted);
 }

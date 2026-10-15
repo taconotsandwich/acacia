@@ -22,7 +22,9 @@ macro_rules! define_emitter_simulation {
             /// emitter. Compiles `effect` on every call; the systems share one
             /// compiled form per asset.
             ///
-            /// Does nothing unless the emitter runs on the CPU backend.
+            /// A GPU emitter only records the step for the GPU executor,
+            /// which runs it in the engine's render systems; standalone, its
+            /// particles never simulate.
             pub fn simulate_step(
                 &mut self,
                 effect: &ParticleEffect,
@@ -48,12 +50,13 @@ macro_rules! define_emitter_simulation {
                 dt: f32,
                 mut inputs: StepInputs<'_, $vec>,
             ) {
-                if self.effective_backend() == ParticleBackend::Gpu {
-                    self.core.transform = Some(inputs.transform);
-                    return;
-                }
                 let dt = self.scaled_dt(dt);
                 inputs.seed = self.active_seed();
+                if self.effective_backend() == ParticleBackend::Gpu {
+                    self.plan_gpu_frame(effect, dt, inputs);
+                    return;
+                }
+                self.core.leave_gpu();
                 simulate_emitter(&mut self.core, effect, inputs, &self.parameters, dt);
             }
 
@@ -97,106 +100,6 @@ macro_rules! define_emitter_simulation {
                 &mut self,
             ) -> std::vec::Drain<'_, ParticleCollisionEvent> {
                 self.core.collision_events.drain(..)
-            }
-
-            /// Advance a GPU emitter's timeline by `dt` seconds of frame time
-            /// and return what the GPU spawn kernel should release this frame.
-            ///
-            /// The CPU owns the lifecycle and the spawn plan on both backends,
-            /// so the counts match the CPU path for the same timeline. Returns
-            /// `None` for an emitter that does not run on the GPU, is not
-            /// running, is frozen by off-screen culling, or saw no time pass.
-            ///
-            /// Once emission ended, the emitter finishes when its longest
-            /// possible particle lifetime has passed without a spawn. An effect
-            /// whose lifetime a parameter decides keeps finishing until the
-            /// GPU reports its alive count.
-            #[allow(dead_code, clippy::too_many_arguments)]
-            pub(crate) fn gpu_spawn_step(
-                &mut self,
-                effect: &CompiledEffect,
-                dt: f32,
-                transform: EmitterTransform<$vec>,
-                distance: Option<f32>,
-                visible: bool,
-                budget: Option<&mut VfxBudget>,
-            ) -> Option<GpuSpawnStep<$vec>> {
-                let frozen = !should_simulate_while_culled(visible, &effect.culling);
-                let dt = sanitize_dt(self.scaled_dt(dt));
-                let active_seed = self.active_seed();
-                let seed = fold_seed(active_seed);
-                let core = &mut self.core;
-                if self.backend != ParticleBackend::Gpu
-                    || core.cpu_route
-                    || core.playback.run != RunState::Running
-                    || frozen
-                    || dt <= 0.0
-                {
-                    core.transform = Some(transform);
-                    return None;
-                }
-                if core.seek.take().is_some() {
-                    tracing::warn!(
-                        "ParticleSystem simulate() is not supported on the GPU backend yet; ignoring it"
-                    );
-                }
-                core.resolve_parameters(effect, &self.parameters);
-                if core.playback.start_pending {
-                    core.playback.begin(effect, seed, &core.parameters);
-                }
-                let previous = core.transform.unwrap_or(transform);
-                core.transform = Some(transform);
-                let delta = transform.position + previous.position * -1.0;
-                let elapsed_prev = core.playback.time;
-                let lod_scale = match (&effect.lod, distance) {
-                    (Some(lod), Some(distance)) => lod_spawn_scale(distance, lod),
-                    _ => 1.0,
-                };
-                let mut pending = std::mem::take(&mut core.pending_emit);
-                if !core.emit_requests.is_empty() {
-                    tracing::warn!(
-                        "ParticleSystem emit_with overrides are not supported on the GPU backend yet; spawning the particles without them"
-                    );
-                    for request in core.emit_requests.drain(..) {
-                        pending = pending.saturating_add(request.count);
-                    }
-                }
-                core.playback.plan(
-                    effect,
-                    PlanInputs {
-                        seed,
-                        parameters: &core.parameters,
-                        dt,
-                        lod_scale,
-                        moved: delta.length(),
-                        pending,
-                    },
-                    &mut core.batches,
-                );
-                let mut want = core
-                    .batches
-                    .iter()
-                    .fold(0u32, |sum, batch| sum.saturating_add(batch.count));
-                if let Some(budget) = budget {
-                    want = budget.reserve(want);
-                }
-                core.playback.spawned = core.playback.spawned.wrapping_add(want);
-                if want > 0 || core.playback.emitting || core.playback.start_pending {
-                    core.idle = 0.0;
-                } else {
-                    core.idle += dt;
-                    if effect.max_lifetime.is_some_and(|longest| core.idle > longest) {
-                        core.finish();
-                    }
-                }
-                Some(GpuSpawnStep {
-                    spawn_count: want,
-                    world_pos: transform.position,
-                    world_vel: delta * (1.0 / dt),
-                    elapsed: core.playback.time,
-                    elapsed_prev,
-                    seed: active_seed,
-                })
             }
         }
     };

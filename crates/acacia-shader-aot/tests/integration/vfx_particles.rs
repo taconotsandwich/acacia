@@ -1,0 +1,210 @@
+//! CPU/GPU particle parity on a real device.
+//!
+//! Two worlds play the same effect with the same seed, one on each backend;
+//! every frame the GPU emitter's particles are read back and compared with
+//! the CPU emitter's. Both backends draw from the same counter-based random
+//! stream and replay the same frame plan, so the live set must match
+//! exactly in size and each particle's state within float tolerance.
+
+use std::sync::Arc;
+
+use acacia_app::{App, FrameExecution, Time};
+use acacia_binary::binary_value::encode as encode_binary_value;
+use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_ecs::GlobalTransform3D;
+use acacia_loader::{AssetServer, HandleState};
+use acacia_shader::{ShaderLibrary, ShaderVariantCache};
+use acacia_shader_aot::{build_shader_library, ShaderBackend};
+use acacia_vfx::{
+    ColorModifier, Curve, DragModifier, EmitterShapeDesc, Gradient, GravityModifier, ModifierDesc,
+    Particle3D, ParticleBackend, ParticleColor, ParticleEffect, ParticleSystem3D, ParticleValue,
+    SimulationSpace, SizeModifier, VfxPlugin,
+};
+use glam::{Quat, Vec3, Vec4};
+
+const DT: f32 = 1.0 / 30.0;
+const FRAMES: usize = 45;
+const SEED: u64 = 0x5eed;
+
+fn library(gpu: &acacia_gpu::GpuDevice) -> Arc<ShaderLibrary> {
+    let backend = match gpu.backend().id {
+        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
+        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
+        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
+        backend => panic!("unsupported particle fixture backend: {backend:?}"),
+    };
+    let registries: &[(&str, &[acacia_shader::ShaderVariantSet])] =
+        &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)];
+    Arc::new(build_shader_library(registries, &[backend]).unwrap())
+}
+
+/// A looping fountain using the shared core: rate emission from a cone,
+/// random initial values, gravity, drag, and color and size over lifetime
+/// (linear curves, which the GPU's curve rows reproduce exactly).
+fn fountain(space: SimulationSpace) -> ParticleEffect {
+    let mut effect = ParticleEffect::default();
+    effect.lifecycle.max_particles = 256;
+    effect.lifecycle.looping = true;
+    effect.lifecycle.simulation_space = space;
+    effect.emission.rate_over_time = ParticleValue::constant(45.0);
+    effect.shape = EmitterShapeDesc::Cone {
+        angle: 0.4,
+        radius: 0.5,
+    };
+    effect.initial.lifetime = ParticleValue::range(0.4, 1.2);
+    effect.initial.speed = ParticleValue::range(2.0, 4.0);
+    effect.initial.size = ParticleValue::range(0.1, 0.3);
+    effect.initial.rotation = ParticleValue::range(0.0, 6.0);
+    effect.initial.angular_velocity = ParticleValue::range(-1.0, 1.0);
+    effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 0.5, 0.2, 1.0));
+    effect.modifiers = vec![
+        ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
+        ModifierDesc::LinearDrag(DragModifier::new(0.5)),
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(
+            Gradient::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::new(1.0, 0.0, 0.0, 0.0))]),
+        ))),
+        ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(Curve::from_pairs(
+            [(0.0, 1.0), (1.0, 0.25)],
+        )))),
+    ];
+    effect
+}
+
+/// One world playing `effect` on `backend`, the emitter at `transform`.
+fn fixture(
+    gpu: &acacia_gpu::GpuDevice,
+    shaders: &Arc<ShaderLibrary>,
+    effect: &ParticleEffect,
+    backend: ParticleBackend,
+    transform: GlobalTransform3D,
+) -> (App, Entity) {
+    let mut app = App::new();
+    app.add_resource(gpu.clone());
+    app.add_resource(ShaderVariantCache::new(Arc::clone(shaders)));
+    app.world.insert_resource(Time::new());
+    app.add_plugin(VfxPlugin);
+    app.world
+        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let id = AssetId::new();
+    let value = acacia_binary::to_value(effect).expect("the effect serializes");
+    let server = app.world.resource_mut::<AssetServer>();
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value));
+    assert_eq!(
+        handle.state(),
+        HandleState::Loaded,
+        "the effect loads synchronously"
+    );
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(id));
+    emitter.backend = backend;
+    emitter.seed = SEED;
+    let entity = app.world.spawn();
+    app.world.add_component(entity, emitter);
+    app.world.add_component(entity, transform);
+    (app, entity)
+}
+
+fn step(app: &mut App) {
+    app.world
+        .resource_mut::<Time>()
+        .advance_seconds_before_schedule(DT);
+    app.run_frame(FrameExecution::UpdateOnly);
+    acacia_vfx::unstable::run_gpu_particles(&mut app.world);
+}
+
+fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle3D> {
+    let mut out = Vec::new();
+    app.world
+        .get_component::<ParticleSystem3D>(entity)
+        .expect("the CPU emitter exists")
+        .read_particles(&mut out)
+        .expect("CPU particles are readable");
+    out
+}
+
+fn sorted(mut particles: Vec<Particle3D>) -> Vec<Particle3D> {
+    particles.sort_by(|a, b| {
+        a.lifetime
+            .total_cmp(&b.lifetime)
+            .then(a.age.total_cmp(&b.age))
+    });
+    particles
+}
+
+fn close(a: f32, b: f32) -> bool {
+    (a - b).abs() <= 2e-3 * (1.0 + a.abs().max(b.abs()))
+}
+
+fn assert_same(frame: usize, cpu: &Particle3D, gpu: &Particle3D) {
+    let pairs = [
+        ("lifetime", cpu.lifetime, gpu.lifetime),
+        ("age", cpu.age, gpu.age),
+        ("position.x", cpu.position.x, gpu.position.x),
+        ("position.y", cpu.position.y, gpu.position.y),
+        ("position.z", cpu.position.z, gpu.position.z),
+        ("velocity.x", cpu.velocity.x, gpu.velocity.x),
+        ("velocity.y", cpu.velocity.y, gpu.velocity.y),
+        ("velocity.z", cpu.velocity.z, gpu.velocity.z),
+        ("size", cpu.size, gpu.size),
+        ("rotation", cpu.rotation, gpu.rotation),
+        (
+            "angular_velocity",
+            cpu.angular_velocity,
+            gpu.angular_velocity,
+        ),
+        ("color.r", cpu.color.x, gpu.color.x),
+        ("color.g", cpu.color.y, gpu.color.y),
+        ("color.b", cpu.color.z, gpu.color.z),
+        ("color.a", cpu.color.w, gpu.color.w),
+    ];
+    for (name, expected, actual) in pairs {
+        assert!(
+            close(expected, actual),
+            "frame {frame}: {name} differs: CPU {expected}, GPU {actual}\nCPU {cpu:?}\nGPU {gpu:?}"
+        );
+    }
+}
+
+fn assert_parity(space: SimulationSpace, transform: GlobalTransform3D) {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = library(&gpu);
+    let effect = fountain(space);
+    let (mut cpu_app, cpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Cpu, transform);
+    let (mut gpu_app, on_gpu) = fixture(&gpu, &shaders, &effect, ParticleBackend::Gpu, transform);
+    let mut peak = 0;
+    for frame in 0..FRAMES {
+        step(&mut cpu_app);
+        step(&mut gpu_app);
+        let expected = sorted(cpu_particles(&cpu_app, cpu));
+        let actual = sorted(
+            acacia_vfx::unstable::read_gpu_particles(&gpu_app.world, on_gpu)
+                .unwrap_or_else(|| panic!("frame {frame}: the GPU emitter holds a device slot")),
+        );
+        assert_eq!(
+            expected.len(),
+            actual.len(),
+            "frame {frame}: the backends hold different live sets"
+        );
+        for (cpu, gpu) in expected.iter().zip(&actual) {
+            assert_same(frame, cpu, gpu);
+        }
+        peak = peak.max(expected.len());
+    }
+    assert!(peak > 20, "the fixture spawned particles ({peak} at most)");
+}
+
+#[test]
+fn gpu_particles_match_the_cpu_backend_in_world_space() {
+    assert_parity(SimulationSpace::World, GlobalTransform3D::identity());
+}
+
+#[test]
+fn gpu_particles_match_the_cpu_backend_in_a_moved_local_frame() {
+    let transform = GlobalTransform3D {
+        position: Vec3::new(3.0, -1.0, 2.0),
+        rotation: Quat::from_rotation_z(0.7) * Quat::from_rotation_x(-0.3),
+        scale: Vec3::ONE,
+    };
+    assert_parity(SimulationSpace::Local, transform);
+}

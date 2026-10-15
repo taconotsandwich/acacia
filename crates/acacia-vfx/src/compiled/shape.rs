@@ -128,8 +128,7 @@ impl CompiledShape {
     }
 
     /// Whether the shape options leave the plain shape draw untouched.
-    // Only the GPU backend reads it, and that backend is 3D-only for now.
-    #[cfg_attr(not(feature = "particles3d"), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn is_plain(&self) -> bool {
         !self.placed && self.emit_from == EmitFrom::Volume && self.arc >= std::f32::consts::TAU
     }

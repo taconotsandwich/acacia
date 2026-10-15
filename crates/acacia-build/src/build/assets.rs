@@ -326,6 +326,13 @@ fn pack_node_file(
                 source_path.display()
             ))
         })?;
+    // Read before canonicalization, while the emitters' values are plain
+    // tables.
+    capabilities.observe_particle_emitters(super::particle_validation::particle_emitters(
+        source_path,
+        &tree_file,
+        &authoring.registry,
+    ));
     // Players decode only descriptor-id component keys, so authored names
     // must leave the build in canonical form or fail here, not at boot.
     let (tree_file, issues) =

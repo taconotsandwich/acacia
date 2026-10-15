@@ -1,128 +1,243 @@
-// GPU particle simulation uber-shader (Phase 2).
+// GPU particle simulation kernel.
 //
-// COMPILE-VERIFIED ONLY (no GPU in CI; the base variant is validated via the
-// naga parse test after preprocessing the `#ifdef` blocks away).
+// One thread per particle slot; one dispatch per simulation step. Mirrors the
+// CPU step (`simulate/core.rs` `step`, `simulate/execute.rs`) after spawning:
 //
-// One thread per particle slot. Mirrors the CPU op executor
-// (`simulate/execute.rs`) for the ops the interim GPU path accepts; the
-// router sends every other effect to the CPU:
+//     age += dt
+//     color and size restart from their start values when an op scales them;
+//     rotation restarts from start_rotation + angular_velocity * age
+//     every op of the program, in authored order (`run_ops`)
+//     position += (velocity + offset) * dt          (`integrate`)
+//     trail history                                 (`ParticleBuffer::record_trail`)
+//     retire when age >= lifetime                   (`kill_expired_in`)
 //
-//     age += dt;
-//     velocity ops: gravity, force, noise (they commute), then drag, then the
-//         speed limit;
-//     offsets: velocity over lifetime and current inherited velocity, added
-//         to this step's motion only;
-//     visual ops: color and size multiply the start value, rotation adds;
-//     pos += (vel + offset) * dt;
-//     if (age >= lifetime) { mark dead }
-//
-// Modifier blocks are gated by `#ifdef MOD_*` symbols injected by the variant
-// system (see `ParticleVariantKey` in gpu/variant.rs). Each unique active-modifier
-// set yields one cached variant, exactly like the engine's other variant
-// shaders (doc 6b). Only the base variant (no MOD_* defined) is parse-tested
-// without a GPU; the gated blocks are compile-verified when a device builds the
-// concrete variant.
+// Retired slots only lose `PARTICLE_ALIVE` here; the compact kernel returns
+// them to the free list.
 
 #import "particle_common.wgsl"
+#import "particle_values.wgsl"
 
-@group(0) @binding(0) var<uniform> params: SimParams;
-@group(0) @binding(1) var<storage, read_write> particles: array<Particle>;
-// Baked over-lifetime curve/gradient LUTs (color/size/rotation/force/velocity).
-// A DEDICATED UNIFORM — uniforms do NOT count against the downlevel
-// maxStorageBuffersPerShaderStage = 4 cap (this pass already binds one storage
-// buffer; the budget stays well clear). Always bound (a zeroed dummy when the
-// emitter has no over-lifetime modifier) so the bind-group LAYOUT is uniform
-// across variants; only the active modifiers' tables are ever sampled, inside
-// their `#ifdef MOD_*` blocks.
-@group(0) @binding(2) var<uniform> luts: OverLifetimeLuts;
+@group(0) @binding(0) var<uniform> program: GpuProgram;
+@group(0) @binding(1) var<uniform> step: GpuStep;
+@group(0) @binding(2) var luts: texture_2d<f32>;
+@group(0) @binding(3) var<storage, read_write> particles: array<Particle>;
+// TRAIL_SAMPLES positions per slot, newest first (`w` unused); one element
+// when the effect draws no trail.
+@group(0) @binding(4) var<storage, read_write> trails: array<vec4<f32>>;
+// Trigger points for sub-emitters (`particle_events.wgsl`); one header word
+// and no room when the effect releases none.
+@group(0) @binding(5) var<storage, read_write> events: array<atomic<u32>>;
+
+// Samples per trail (`buffer::TRAIL_SAMPLES`).
+const TRAIL_SAMPLES: u32 = 8u;
+
+// Record a trigger event of `kind` for the effect's sub-emitters, when this
+// step captures events and the effect fires on `kind`. Events past the
+// region's capacity are counted and dropped.
+fn record_event(kind: u32, fires: u32, position: vec3<f32>, direction: vec3<f32>, seed: u32) {
+    if ((step.misc.z & STEP_CAPTURE) == 0u || (program.flags.x & fires) == 0u) {
+        return;
+    }
+    let capacity = atomicLoad(&events[EVENT_CAPACITY]);
+    let at = atomicAdd(&events[kind], 1u);
+    if (at >= capacity) {
+        return;
+    }
+    let base = EVENT_BASE + (kind * capacity + at) * EVENT_WORDS;
+    atomicStore(&events[base], bitcast<u32>(position.x));
+    atomicStore(&events[base + 1u], bitcast<u32>(position.y));
+    atomicStore(&events[base + 2u], bitcast<u32>(position.z));
+    atomicStore(&events[base + 3u], seed);
+    atomicStore(&events[base + 4u], bitcast<u32>(direction.x));
+    atomicStore(&events[base + 5u], bitcast<u32>(direction.y));
+    atomicStore(&events[base + 6u], bitcast<u32>(direction.z));
+}
+
+// A vector an op authored in the emitter's frame (`OP_LOCAL`) or in world
+// space, in storage space (`OpContext::spaced_vector`).
+fn spaced_vector(local: bool, op_local: bool, value: vec3<f32>) -> vec3<f32> {
+    if (op_local) {
+        return vector_from_emitter(local, step, value);
+    }
+    return vector_from_world(local, step, value);
+}
+
+// `compiled::sheet_frame`: the sprite-sheet cell for playback `progress`
+// looped `cycles` times over `frames` cells.
+fn sheet_frame(progress: f32, cycles_in: u32, frames_in: u32) -> u32 {
+    let frames = max(frames_in, 1u);
+    let cycles = f32(max(cycles_in, 1u));
+    let raw = clamp(finite_or_zero(progress), 0.0, 1.0) * cycles;
+    var at = 1.0;
+    if (raw < cycles) {
+        at = fract(raw);
+    }
+    return min(u32(at * f32(frames)), frames - 1u);
+}
+
+// `ParticleBuffer::record_trail` for one particle: shift the history by the
+// step's `shift` samples, placing the new ones along this step's path, and
+// make sample 0 the current position.
+fn record_trail(slot: u32, position: vec3<f32>) {
+    let base = slot * TRAIL_SAMPLES;
+    let previous = trails[base].xyz;
+    let shift = min(step.misc.y, TRAIL_SAMPLES - 1u);
+    if (shift > 0u) {
+        // samples.copy_within(1..TRAIL_SAMPLES - shift, 1 + shift)
+        for (var k = TRAIL_SAMPLES - 1u; k >= 1u + shift; k = k - 1u) {
+            trails[base + k] = trails[base + k - shift];
+        }
+        let dt = step.time.x;
+        let residual = step.time.z;
+        let interval = step.time.w;
+        let timed = (step.misc.z & STEP_TRAIL_TIMED) != 0u;
+        for (var j = 0u; j < shift; j = j + 1u) {
+            var along = 0.0;
+            if (timed) {
+                if (dt > 0.0) {
+                    along = clamp(1.0 - (residual + f32(j) * interval) / dt, 0.0, 1.0);
+                } else {
+                    along = 1.0;
+                }
+            }
+            trails[base + 1u + j] = vec4<f32>(previous * (1.0 - along) + position * along, 0.0);
+        }
+    }
+    trails[base] = vec4<f32>(position, 0.0);
+}
 
 @compute @workgroup_size(64)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let idx = gid.x;
-    if (idx >= params.capacity) {
+    let slot = gid.x;
+    if (slot >= step.spawn.x) {
         return;
     }
-
-    var p = particles[idx];
+    var p = particles[slot];
     if ((p.flags & PARTICLE_ALIVE) == 0u) {
         return;
     }
 
-    let dt = params.delta_time;
-    p.age = p.age + dt;
+    let dt = step.time.x;
+    let local = program_is_local(program);
+    let seed = p.seed;
+    let flags = program.flags.x;
 
-    // Normalized age for over-lifetime values; a particle without a lifetime
-    // reads the end of its curves, as on the CPU.
-    var life_t = 1.0;
-    if (p.lifetime > 0.0) {
-        life_t = clamp(p.age / p.lifetime, 0.0, 1.0);
+    if ((p.flags & PARTICLE_NEW) != 0u) {
+        // Born this step: its spawn position and velocity.
+        record_event(
+            EVENT_BIRTH,
+            PROGRAM_FIRES_BIRTH,
+            point_to_world(local, step, p.position),
+            vector_to_world(local, step, p.velocity),
+            seed,
+        );
     }
-    // Motion added this step only (never stored in the velocity).
+
+    p.age = p.age + dt;
+    var t = 1.0;
+    if (p.lifetime > 0.0) {
+        t = clamp(p.age / p.lifetime, 0.0, 1.0);
+    }
     var offset = vec3<f32>(0.0);
 
-    // --- 1. Velocity ops ---
-    #ifdef MOD_GRAVITY
-        p.velocity = p.velocity + params.gravity * dt;
-    #endif
+    if ((flags & PROGRAM_HAS_COLOR_OP) != 0u) {
+        p.color = p.start_color;
+    }
+    if ((flags & PROGRAM_HAS_SIZE_OP) != 0u) {
+        p.size = p.start_size;
+    }
+    p.rotation = p.start_rotation + p.angular_velocity * p.age;
 
-    #ifdef MOD_FORCE_OVER_LIFETIME
-        // Acceleration over normalized age: vel += force(t) * dt.
-        p.velocity = p.velocity + sample_lut_vec4(luts.force, life_t).xyz * dt;
-    #endif
-
-    #ifdef MOD_NOISE
-        let sample = p.position * params.noise_frequency
-            + vec3<f32>(params.elapsed * params.noise_scroll);
-        p.velocity = p.velocity
-            + curl_noise3(sample, params.noise_octaves) * params.noise_amplitude * dt;
-    #endif
-
-    #ifdef MOD_DRAG
-        p.velocity = p.velocity * clamp(1.0 - params.drag * dt, 0.0, 1.0);
-    #endif
-
-    #ifdef MOD_LIMIT_VELOCITY
-        let spd = length(p.velocity);
-        let limit = max(params.max_speed, 0.0);
-        if (spd > limit && spd > 0.0) {
-            let clamped = p.velocity * (limit / spd);
-            p.velocity = mix(p.velocity, clamped, clamp(params.velocity_damping, 0.0, 1.0));
+    let count = min(program.counts.z, MAX_OPS);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let op = program.ops[i];
+        let kind = op.head.x & 0xffu;
+        let channel = op.head.y;
+        let value = op.head.z;
+        let op_local = (op.head.w & OP_LOCAL) != 0u;
+        switch (kind) {
+            case OP_GRAVITY: {
+                let acceleration = value_vec3(value, t, seed, channel);
+                p.velocity = p.velocity + vector_from_world(local, step, acceleration) * dt;
+            }
+            case OP_FORCE: {
+                let force = value_vec3(value, t, seed, channel);
+                p.velocity = p.velocity + spaced_vector(local, op_local, force) * dt;
+            }
+            case OP_VELOCITY_OFFSET: {
+                let velocity = value_vec3(value, t, seed, channel);
+                offset = offset + spaced_vector(local, op_local, velocity);
+            }
+            case OP_NOISE: {
+                // f.x = frequency, f.y = scroll speed; octaves in head.w >> 8.
+                let amplitude = value_scalar(value, t, seed, channel);
+                let point = p.position * op.f.x + vec3<f32>(step.time.y * op.f.y);
+                let push = curl_noise3(point, op.head.w >> 8u) * (amplitude * dt);
+                p.velocity = p.velocity + push;
+            }
+            case OP_DRAG: {
+                let drag = value_scalar(value, t, seed, channel);
+                p.velocity = p.velocity * clamp(1.0 - drag * dt, 0.0, 1.0);
+            }
+            case OP_LIMIT_VELOCITY: {
+                // f.x = damping.
+                let limit = max(value_scalar(value, t, seed, channel), 0.0);
+                let speed = length(p.velocity);
+                if (speed > limit && speed > 0.0) {
+                    let target_speed = speed + (limit - speed) * op.f.x;
+                    p.velocity = p.velocity * (target_speed / speed);
+                }
+            }
+            case OP_INHERIT_CURRENT: {
+                // Local-space particles already move with the emitter.
+                if (!local) {
+                    let factor = value_scalar(value, t, seed, channel);
+                    offset = offset + step.emitter_velocity.xyz * finite_or_zero(factor);
+                }
+            }
+            case OP_COLOR: {
+                p.color = p.color * value_eval(value, t, seed, channel);
+            }
+            case OP_SIZE: {
+                p.size = p.size * value_scalar(value, t, seed, channel);
+            }
+            case OP_ROTATION: {
+                p.rotation = p.rotation + value_scalar(value, t, seed, channel);
+            }
+            case OP_TEXTURE_SHEET: {
+                // Cell count in head.x >> 8, cycles in head.w >> 8.
+                let progress = value_scalar(value, t, seed, channel);
+                let cells = op.head.x >> 8u;
+                p.frame = f32(sheet_frame(progress, op.head.w >> 8u, cells));
+            }
+            default: {}
         }
-    #endif
-
-    // --- 2. Offsets ---
-    #ifdef MOD_VELOCITY_OVER_LIFETIME
-        offset = offset + sample_lut_vec4(luts.velocity, life_t).xyz;
-    #endif
-
-    #ifdef MOD_INHERIT_VELOCITY
-        // Current-mode inheritance follows the emitter's motion this step.
-        offset = offset + params.emitter_velocity * params.inherit_current_factor;
-    #endif
-
-    // --- 3. Visual ops ---
-    #ifdef MOD_COLOR_OVER_LIFETIME
-        p.color = params.start_color * sample_lut_vec4(luts.color, life_t);
-    #endif
-
-    #ifdef MOD_SIZE_OVER_LIFETIME
-        p.size = params.start_size * sample_lut_scalar(luts.size, life_t);
-    #endif
-
-    #ifdef MOD_ROTATION_OVER_LIFETIME
-        p.rotation = params.start_rotation + sample_lut_scalar(luts.rotation, life_t);
-    #endif
-
-    // Integrate position with the post-op velocity plus this step's offset
-    // (semi-implicit Euler, matching the CPU path).
-    p.position = p.position + (p.velocity + offset) * dt;
-
-    // Mark expired particles dead. The compact pass reclaims their slots. Same
-    // rule as the CPU `kill_expired`: `age >= lifetime`, so a zero lifetime
-    // dies on its first step instead of living forever.
-    if (p.age >= p.lifetime) {
-        p.flags = p.flags & ~PARTICLE_ALIVE;
     }
 
-    particles[idx] = p;
+    let previous = p.position;
+    p.position = previous + (p.velocity + offset) * dt;
+
+    if ((flags & PROGRAM_TRAIL) != 0u) {
+        if ((p.flags & PARTICLE_NEW) != 0u) {
+            // A new particle's whole history is its spawn point.
+            let base = slot * TRAIL_SAMPLES;
+            for (var k = 0u; k < TRAIL_SAMPLES; k = k + 1u) {
+                trails[base + k] = vec4<f32>(previous, 0.0);
+            }
+        }
+        record_trail(slot, p.position);
+    }
+    p.flags = p.flags & ~PARTICLE_NEW;
+
+    if (p.age >= p.lifetime) {
+        p.flags = p.flags & ~PARTICLE_ALIVE;
+        record_event(
+            EVENT_DEATH,
+            PROGRAM_FIRES_DEATH,
+            point_to_world(local, step, p.position),
+            vector_to_world(local, step, p.velocity),
+            seed,
+        );
+    }
+    particles[slot] = p;
 }

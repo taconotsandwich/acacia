@@ -135,9 +135,11 @@ macro_rules! define_emitter_controls {
                 self.state() != EmitterState::Stopped
             }
 
-            /// Number of live particles (sub-emitters' excluded).
+            /// Number of live particles (sub-emitters' excluded). On the GPU
+            /// backend this is the device's count as of its latest readback,
+            /// a few frames behind (and zero on the web, which has none).
             pub fn particle_count(&self) -> u32 {
-                self.core.particles.count()
+                self.core.live_count()
             }
 
             /// Seconds simulated since playback started (the start delay

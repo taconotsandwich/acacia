@@ -6,13 +6,15 @@
 //!   are composed, validated, and compiled together. Runtime project roots are
 //!   replaced by compact immutable shader assets; include-only WGSL remains a
 //!   build input and is omitted from content groups.
-//! * **Packed particle content** — the exact `particle_sim` variant derived
-//!   from every packed particle-effect document is inserted into that library.
+//! * **Packed particle content** — every packed particle-effect document is
+//!   decoded and validated ([`ParticleEffects`]); the particle kernels need no
+//!   content-driven variants.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
 use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
+use super::particle_validation::ParticleEffects;
 use super::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::GraphicsBackend;
@@ -76,6 +78,8 @@ impl ProjectShaders {
 pub(super) struct ShaderBuildOutput {
     pub(super) library_path: Option<PathBuf>,
     pub(super) project_assets: ProjectShaders,
+    /// The packed particle effects, for the emitter check after packing.
+    pub(super) particle_effects: ParticleEffects,
 }
 
 pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, CliError> {
@@ -90,6 +94,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
                 runtime: HashMap::new(),
                 build_only,
             },
+            particle_effects: inputs.particle_effects,
         });
     }
 
@@ -106,7 +111,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     let (library, built_project) = acacia_shader_aot::build_player_shader_library(
         &engine_registries,
         &inputs.sources,
-        &inputs.content_variants,
+        &[],
         &backends,
         ctx.process_deadline,
         &|| {
@@ -211,13 +216,14 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     Ok(ShaderBuildOutput {
         library_path: Some(path),
         project_assets,
+        particle_effects: inputs.particle_effects,
     })
 }
 
 struct ProjectShaderInputs {
     sources: Vec<acacia_shader_aot::ProjectShaderSource>,
     source_ids: BTreeMap<String, AssetId>,
-    content_variants: Vec<acacia_shader_aot::ComposedVariant>,
+    particle_effects: ParticleEffects,
     material_shaders: Vec<(AssetId, acacia_material::MaterialShaderDescriptor)>,
     material_instances: Vec<(AssetId, acacia_material::MaterialInstanceDescriptor)>,
 }
@@ -229,7 +235,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
     let excluded = editor_only_graph_view_asset_ids(registry, &output_index)?;
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
-    let mut content_variants = Vec::new();
+    let mut particle_effects = ParticleEffects::default();
     let mut material_shaders = Vec::new();
     let mut material_instances = Vec::new();
     for entry in registry.all_entries() {
@@ -280,15 +286,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
                     ))
                 })?
                 .effect;
-            let variant =
-                acacia_shader_aot::compose_particle_effect_variant(&effect).map_err(|error| {
-                    CliError::Other(format!(
-                        "particle effect '{}' ({}) failed build-time shader composition: {error}",
-                        virtual_path(key.as_str()),
-                        entry.id()
-                    ))
-                })?;
-            content_variants.push(variant);
+            particle_effects.insert(entry.id(), virtual_path(key.as_str()), effect)?;
         } else if type_name == MATERIAL_SHADER_TYPE_NAME {
             let value = acacia_binary::binary_value::decode(&imported).map_err(|error| {
                 CliError::Other(format!(
@@ -326,17 +324,12 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
         }
     }
     sources.sort_by(|left, right| left.library_key.cmp(&right.library_key));
-    content_variants.sort_by(|left, right| {
-        left.set_name
-            .cmp(&right.set_name)
-            .then_with(|| left.defines.cmp(&right.defines))
-    });
     material_shaders.sort_by_key(|(id, _)| id.uuid());
     material_instances.sort_by_key(|(id, _)| id.uuid());
     Ok(ProjectShaderInputs {
         sources,
         source_ids,
-        content_variants,
+        particle_effects,
         material_shaders,
         material_instances,
     })

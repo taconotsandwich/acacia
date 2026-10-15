@@ -121,6 +121,8 @@ pub struct TriggerPoint<V> {
     pub position: V,
     /// World-space direction the child is oriented along and inherits.
     pub velocity: V,
+    /// The parent particle's random seed, which keys its children's seeds.
+    pub seed: u32,
 }
 
 /// The parent-particle events captured during one simulate step, in the form
@@ -134,8 +136,12 @@ pub struct TriggerSources<'a, V: ParticleVec> {
     pub births: &'a [TriggerPoint<V>],
     /// Parent particles that expired this step.
     pub deaths: &'a [ParticleDeathEvent],
+    /// The seed of each parent particle in `deaths`.
+    pub death_seeds: &'a [u32],
     /// Parent particle collisions recorded this step.
     pub collisions: &'a [ParticleCollisionEvent],
+    /// The seed of each colliding parent particle in `collisions`.
+    pub collision_seeds: &'a [u32],
 }
 
 impl<V: ParticleVec> TriggerSources<'_, V> {
@@ -161,6 +167,7 @@ impl<V: ParticleVec> TriggerSources<'_, V> {
             SubEmitterEvent::Death => self.deaths.get(index).map(|death| TriggerPoint {
                 position: V::from_vec3(death.position),
                 velocity: V::from_vec3(death.velocity),
+                seed: self.death_seeds.get(index).copied().unwrap_or(0),
             }),
             SubEmitterEvent::Collision => {
                 self.collisions.get(index).map(|hit| TriggerPoint {
@@ -168,6 +175,7 @@ impl<V: ParticleVec> TriggerSources<'_, V> {
                     // Debris sprays along the surface normal, not along the
                     // incoming particle's velocity.
                     velocity: V::from_vec3(hit.normal),
+                    seed: self.collision_seeds.get(index).copied().unwrap_or(0),
                 })
             }
         }
@@ -186,8 +194,9 @@ pub struct SubEmitterState<V: ParticleVec> {
     event: SubEmitterEvent,
     particles: ParticleBuffer<V>,
     elapsed: f32,
-    /// Particles released so far; the next particle's seed index.
-    spawned: u32,
+    /// Seconds simulated since the GPU backend's trail history last shifted
+    /// (the CPU keeps its own in the particle buffer).
+    pub(crate) gpu_trail_clock: f32,
     nested_reported: bool,
     scratch: StepScratch<V>,
 }
@@ -200,7 +209,7 @@ impl<V: ParticleVec> SubEmitterState<V> {
             event,
             particles: ParticleBuffer::default(),
             elapsed: 0.0,
-            spawned: 0,
+            gpu_trail_clock: 0.0,
             nested_reported: false,
             scratch: StepScratch::default(),
         }
@@ -228,9 +237,16 @@ impl<V: ParticleVec> SubEmitterState<V> {
         &mut self.particles
     }
 
-    /// Seconds of simulation this sub-emitter's particles have seen.
+    /// Seconds this sub-emitter has run (it scrolls the children's noise).
     #[cfg(test)]
     pub fn elapsed(&self) -> f32 {
+        self.elapsed
+    }
+
+    /// Advance the sub-emitter's clock by `dt`; returns the new time. Both
+    /// backends advance it every step the parent runs, alive children or not.
+    pub(crate) fn tick(&mut self, dt: f32) -> f32 {
+        self.elapsed += dt;
         self.elapsed
     }
 
@@ -238,7 +254,7 @@ impl<V: ParticleVec> SubEmitterState<V> {
     pub fn clear(&mut self) {
         self.particles.clear();
         self.elapsed = 0.0;
-        self.spawned = 0;
+        self.gpu_trail_clock = 0.0;
     }
 
     /// Warn once when `child` authors sub-emitters of its own, which this
@@ -255,6 +271,12 @@ impl<V: ParticleVec> SubEmitterState<V> {
             "particle sub-emitter chains stop after one level: this child effect's own sub_emitters are never released"
         );
     }
+}
+
+/// The seed sub-emitter entry `index` of an emitter seeded `seed` releases
+/// its children with.
+pub(crate) fn sub_emitter_seed(seed: u32, index: usize) -> u32 {
+    hash_u32(seed ^ channel::SUB_EMITTER.wrapping_add(index as u32))
 }
 
 /// Keep `states` one-to-one with the authored `descs`.
@@ -283,8 +305,10 @@ pub fn sync_states<V: ParticleVec>(states: &mut Vec<SubEmitterState<V>>, descs: 
 /// Release `count` particles of `child` at every firing of `state`'s event.
 ///
 /// `seed` is the parent emitter's 32-bit seed and `index` the entry's place
-/// in the parent effect's `sub_emitters`; together with the state's own
-/// release counter they key each child particle's seed.
+/// in the parent effect's `sub_emitters`; with the parent particle's seed and
+/// the child's place in its firing they key each child particle's seed, so a
+/// child's values do not depend on the order the events were recorded in
+/// (the GPU backend records them in no particular order).
 pub(crate) fn release<V: SimVec>(
     state: &mut SubEmitterState<V>,
     child: &CompiledEffect,
@@ -303,7 +327,7 @@ pub(crate) fn release<V: SimVec>(
         state.particles = ParticleBuffer::with_capacity(cap);
     }
     state.particles.apply_layout(&child.layout);
-    let seed = hash_u32(seed ^ channel::SUB_EMITTER.wrapping_add(index as u32));
+    let seed = sub_emitter_seed(seed, index);
     let eval = EvalContext {
         luts: &child.luts,
         parameters: &child.default_parameters,
@@ -313,10 +337,9 @@ pub(crate) fn release<V: SimVec>(
             break;
         };
         let transform = EmitterTransform::new(point.position, V::rotation_from_dir(point.velocity));
-        for _ in 0..count {
-            let spawn_index = state.spawned;
-            state.spawned = spawn_index.wrapping_add(1);
-            let random = ParticleRandom::new(particle_seed(seed, spawn_index));
+        let first = hash_u32(point.seed);
+        for particle in 0..count {
+            let random = ParticleRandom::new(particle_seed(seed, first.wrapping_add(particle)));
             let (position, direction) = V::sample_shape(&child.shape, random, None);
             let speed = child.initial.speed.eval(0.0, random, channel::SPEED, eval);
             let mut inherit = 0.0;
@@ -343,10 +366,13 @@ pub(crate) fn release<V: SimVec>(
 /// only feed further releases, and the chain stops here.
 pub(crate) fn advance<V: SimVec>(state: &mut SubEmitterState<V>, child: &CompiledEffect, dt: f32) {
     let dt = sanitize_dt(dt);
-    if dt <= 0.0 || state.particles.is_empty() {
+    if dt <= 0.0 {
         return;
     }
-    state.elapsed += dt;
+    state.tick(dt);
+    if state.particles.is_empty() {
+        return;
+    }
     for age in state.particles.ages_mut() {
         *age += dt;
     }

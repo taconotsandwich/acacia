@@ -64,22 +64,76 @@ impl<V: SimVec> StepInputs<'_, V> {
 
 /// The per-step values every phase of a step reads.
 #[derive(Clone, Copy)]
-struct StepContext<'a, V: SimVec> {
-    effect: &'a CompiledEffect,
-    frame: SimFrame<V>,
-    seed: u32,
-    dt: f32,
+pub(crate) struct StepContext<'a, V: SimVec> {
+    pub effect: &'a CompiledEffect,
+    pub frame: SimFrame<V>,
+    pub seed: u32,
+    pub dt: f32,
     /// World-space emitter velocity.
-    emitter_velocity: V,
-    moved: f32,
-    lod_scale: f32,
-    mesh: Option<&'a SurfaceSamples>,
-    collision: Option<&'a dyn CollisionProvider>,
-    /// Whether this step reports events (prewarm steps do not).
-    capture: bool,
+    pub emitter_velocity: V,
+    pub moved: f32,
+    pub lod_scale: f32,
+    pub mesh: Option<&'a SurfaceSamples>,
+    pub collision: Option<&'a dyn CollisionProvider>,
+    /// Whether this step reports events (prewarm and seek steps do not).
+    pub capture: bool,
 }
 
-/// Advance one emitter by `dt`.
+/// Where an emitter's steps run.
+///
+/// [`drive_emitter`] owns the timeline (start, prewarm, seek, the frame's
+/// step, finishing) for both backends; a runner owns the particles. The CPU
+/// runner simulates each step at once; the GPU runner records it for the
+/// GPU executor, which replays the same steps on the device.
+pub(crate) trait StepRunner<V: SimVec> {
+    /// Whether every particle (sub-emitters' included) is known to have died.
+    fn all_dead(&self, core: &EmitterCore<V>, effect: &CompiledEffect) -> bool;
+
+    /// Get the particle store ready for `effect` before this frame's steps.
+    fn prepare(&mut self, core: &mut EmitterCore<V>, effect: &CompiledEffect, capacity: u32);
+
+    /// Run (or record) one step.
+    fn step(
+        &mut self,
+        core: &mut EmitterCore<V>,
+        ctx: StepContext<'_, V>,
+        capacity: u32,
+        budget: Option<&mut VfxBudget>,
+    );
+}
+
+/// Runs steps on the CPU, in place.
+pub(crate) struct CpuRunner;
+
+impl<V: SimVec> StepRunner<V> for CpuRunner {
+    fn all_dead(&self, core: &EmitterCore<V>, _effect: &CompiledEffect) -> bool {
+        !core.has_live_particles()
+    }
+
+    fn prepare(&mut self, core: &mut EmitterCore<V>, effect: &CompiledEffect, capacity: u32) {
+        if core.particles.is_empty() && core.particles.capacity() < capacity {
+            core.particles = ParticleBuffer::with_capacity(capacity);
+        }
+        core.particles.apply_layout(&effect.layout);
+        if core.local != effect.lifecycle.local {
+            // Stored positions are in the other space now; start over.
+            core.particles.clear();
+            core.local = effect.lifecycle.local;
+        }
+    }
+
+    fn step(
+        &mut self,
+        core: &mut EmitterCore<V>,
+        ctx: StepContext<'_, V>,
+        capacity: u32,
+        budget: Option<&mut VfxBudget>,
+    ) {
+        step(core, ctx, capacity, budget);
+    }
+}
+
+/// Advance one emitter by `dt` on the CPU.
 ///
 /// A running emitter (not culled by its effect's off-screen policy) plans
 /// its spawns from the lifecycle timeline, spawns, ages its particles, runs
@@ -93,12 +147,28 @@ struct StepContext<'a, V: SimVec> {
 pub(crate) fn simulate_emitter<V: SimVec>(
     core: &mut EmitterCore<V>,
     effect: &CompiledEffect,
-    mut inputs: StepInputs<'_, V>,
+    inputs: StepInputs<'_, V>,
     overrides: &ParameterOverrides,
     dt: f32,
 ) {
+    drive_emitter(core, effect, inputs, overrides, dt, &mut CpuRunner);
+}
+
+/// Run one emitter's frame through `runner`: the start of playback (with its
+/// prewarm), a queued seek, or the frame's own step. See
+/// [`simulate_emitter`] for what a step does.
+pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
+    core: &mut EmitterCore<V>,
+    effect: &CompiledEffect,
+    mut inputs: StepInputs<'_, V>,
+    overrides: &ParameterOverrides,
+    dt: f32,
+    runner: &mut R,
+) {
     core.death_events.clear();
+    core.death_seeds.clear();
     core.collision_events.clear();
+    core.collision_seeds.clear();
     core.births.clear();
     let seek = core
         .seek
@@ -113,7 +183,7 @@ pub(crate) fn simulate_emitter<V: SimVec>(
         return;
     }
 
-    if seek.is_none() && core.is_spent() {
+    if seek.is_none() && core.is_spent() && runner.all_dead(core, effect) {
         // Emission ended and the last particle (sub-emitters' included) died
         // on an earlier step, whose events have been delivered: finished.
         core.finish();
@@ -122,15 +192,7 @@ pub(crate) fn simulate_emitter<V: SimVec>(
     }
 
     let capacity = inputs.capacity.min(MAX_PARTICLE_CAPACITY);
-    if core.particles.is_empty() && core.particles.capacity() < capacity {
-        core.particles = ParticleBuffer::with_capacity(capacity);
-    }
-    core.particles.apply_layout(&effect.layout);
-    if core.local != effect.lifecycle.local {
-        // Stored positions are in the other space now; start over.
-        core.particles.clear();
-        core.local = effect.lifecycle.local;
-    }
+    runner.prepare(core, effect, capacity);
     core.resolve_parameters(effect, overrides);
 
     let seed = fold_seed(inputs.seed);
@@ -161,7 +223,7 @@ pub(crate) fn simulate_emitter<V: SimVec>(
         if let Some(duration) = effect.lifecycle.duration {
             let steps = (duration / PREWARM_STEP).ceil().min(MAX_FIXED_STEPS) as u32;
             for _ in 0..steps {
-                step(core, ctx, capacity, None);
+                runner.step(core, ctx, capacity, None);
             }
         }
     }
@@ -171,7 +233,7 @@ pub(crate) fn simulate_emitter<V: SimVec>(
         if steps > 0 {
             ctx.dt = seconds / steps as f32;
             for _ in 0..steps {
-                step(core, ctx, capacity, None);
+                runner.step(core, ctx, capacity, None);
             }
         }
         core.playback.run = RunState::Paused;
@@ -184,7 +246,7 @@ pub(crate) fn simulate_emitter<V: SimVec>(
     ctx.moved = delta.length();
     ctx.collision = inputs.collision.filter(|_| effect.queries_world());
     ctx.capture = true;
-    step(core, ctx, capacity, inputs.budget.as_deref_mut());
+    runner.step(core, ctx, capacity, inputs.budget.as_deref_mut());
     for event in &mut core.death_events {
         event.emitter = inputs.owner;
         event.dimension = V::DIMENSION;
@@ -247,13 +309,15 @@ fn step<V: SimVec>(
 
     if ctx.capture && effect.fires.birth {
         let start = live as usize;
-        for (position, velocity) in core.particles.positions()[start..]
+        let born = core.particles.positions()[start..]
             .iter()
             .zip(&core.particles.velocities()[start..])
-        {
+            .zip(&core.particles.seeds()[start..]);
+        for ((position, velocity), seed) in born {
             core.births.push(TriggerPoint {
                 position: ctx.frame.point_to_world(*position),
                 velocity: ctx.frame.vector_to_world(*velocity),
+                seed: *seed,
             });
         }
     }
@@ -272,8 +336,9 @@ fn step<V: SimVec>(
         },
     };
     run_ops(&mut core.particles, effect, &ops, &mut core.scratch);
-    let collisions = (ctx.capture && (effect.events.collision || effect.fires.collision))
-        .then_some(&mut core.collision_events);
+    let capture_collisions = ctx.capture && (effect.events.collision || effect.fires.collision);
+    let collisions =
+        capture_collisions.then_some((&mut core.collision_events, &mut core.collision_seeds));
     integrate(
         &mut core.particles,
         &core.scratch.offset,
@@ -284,8 +349,8 @@ fn step<V: SimVec>(
     if effect.layout.trail {
         core.particles.record_trail(ctx.dt, effect.trail_interval);
     }
-    let deaths = (ctx.capture && (effect.events.death || effect.fires.death))
-        .then_some(&mut core.death_events);
+    let capture_deaths = ctx.capture && (effect.events.death || effect.fires.death);
+    let deaths = capture_deaths.then_some((&mut core.death_events, &mut core.death_seeds));
     kill_expired_in(&mut core.particles, ctx.frame, deaths);
 }
 

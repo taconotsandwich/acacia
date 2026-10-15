@@ -1,192 +1,205 @@
 use super::*;
 
-use crate::effect::ParticleEffect;
-use crate::value::ParticleValue;
+use crate::effect::{ParticleEffect, SubEmitterDesc};
+use crate::gpu::{GpuChildStep, GpuStepPlan};
+use acacia_core::AssetRef;
 
-/// Why the GPU path would hand `effect` to the CPU.
-fn reason(effect: &ParticleEffect) -> Option<CpuOnlyReason> {
-    cpu_only_reason(&CompiledEffect::compile(effect))
+fn compiled(effect: &ParticleEffect) -> Arc<CompiledEffect> {
+    Arc::new(CompiledEffect::compile(effect))
 }
 
 #[test]
-fn gpu_feature_ids_and_slots() {
-    let f = VfxGpuRenderFeature::new();
-    assert_eq!(f.id(), "acacia::vfx_gpu");
-    assert_eq!(f.name(), "VFX GPU Particle Renderer");
-    assert!(f
-        .produces()
-        .contains(&PipelineSlot::Color(VFX_COLOR_TARGET.to_string())));
-    assert!(f
-        .requires()
-        .contains(&PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string())));
-}
-
-#[test]
-fn prepare_system_no_op_without_gpu() {
+fn the_executor_is_a_no_op_without_a_device() {
     let mut world = World::new();
-    // No GpuDevice: must not panic and must not insert GPU resources.
     prepare_gpu_particles_system(&mut world);
-    assert!(world.get_resource::<VfxGpuPipelines>().is_none());
     assert!(world.get_resource::<GpuParticleState>().is_none());
+    let draws = world
+        .get_resource::<GpuDrawList>()
+        .expect("the draw list is always published");
+    assert!(draws.items.is_empty());
 }
 
 #[test]
-fn prepare_billboard_pipeline_no_op_without_gpu() {
-    let mut world = World::new();
-    // No GpuDevice: the draw-pipeline lazy-init must not panic and must not
-    // insert the pipeline resource.
-    prepare_gpu_billboard_pipeline_system(&mut world);
-    assert!(world.get_resource::<VfxGpuBillboardPipeline>().is_none());
+fn workgroups_cover_every_thread() {
+    assert_eq!(workgroups(0), 0);
+    assert_eq!(workgroups(1), 1);
+    assert_eq!(workgroups(WORKGROUP_SIZE), 1);
+    assert_eq!(workgroups(WORKGROUP_SIZE + 1), 2);
 }
 
-/// Device-less compose + naga validation of the billboard shaders through
-/// the registry harness — the SAME preprocess path the pipeline uses
-/// (resolving `#import "particle_common.wgsl"` for the packed `Particle`
-/// struct). A WGSL syntax/type error is caught in `--lib` (no GPU) rather
-/// than only when the render pipeline is built on hardware.
-#[cfg(feature = "shader-authoring")]
 #[test]
-fn wgsl_billboard_shaders_validate() {
-    use crate::shader_registry::{BILLBOARD, BILLBOARD_GPU};
-    for set in [&BILLBOARD, &BILLBOARD_GPU] {
-        acacia_shader::validate_variant_set(set).unwrap_or_else(|e| panic!("{e}"));
+fn trail_indices_join_neighboring_samples() {
+    let indices = trail_indices();
+    assert_eq!(indices.len() as u32, TRAIL_INDEX_COUNT);
+    assert_eq!(&indices[..6], &[0, 1, 2, 1, 3, 2]);
+    let vertices = 2 * crate::buffer::TRAIL_SAMPLES as u16;
+    assert!(indices.iter().all(|&index| index < vertices));
+}
+
+#[test]
+fn a_main_step_carries_the_plan() {
+    let plan = GpuFramePlan {
+        position: Vec3::new(1.0, 2.0, 3.0),
+        seed: 77,
+        ..GpuFramePlan::default()
+    };
+    let step = GpuStepPlan {
+        dt: 0.5,
+        time: 1.5,
+        first_record: 2,
+        record_count: 3,
+        spawn: 9,
+        trail: None,
+        capture: true,
+        emitter_velocity: Vec3::X,
+    };
+    let effect = compiled(&ParticleEffect::default());
+    let gpu = main_step(&plan, &step, &effect, 100, 6);
+    assert_eq!(gpu.time[..2], [0.5, 1.5]);
+    assert_eq!(gpu.spawn, [100, 9, 2, 3]);
+    assert_eq!(gpu.misc[0], 77);
+    assert_eq!(gpu.misc[2], STEP_CAPTURE, "captures, no timed trail");
+    assert_eq!(gpu.misc[3], 6);
+    assert_eq!(gpu.emitter_position, [1.0, 2.0, 3.0, 0.0]);
+    assert_eq!(gpu.emitter_velocity, [1.0, 0.0, 0.0, 0.0]);
+}
+
+#[test]
+fn a_child_step_names_its_trigger_event() {
+    let effect = compiled(&ParticleEffect::default());
+    for (event, kind) in [
+        (SubEmitterEventDesc::Birth, 0),
+        (SubEmitterEventDesc::Death, 1),
+        (SubEmitterEventDesc::Collision, 2),
+    ] {
+        let child = GpuChildStep {
+            index: 0,
+            effect: Arc::clone(&effect),
+            event,
+            count: 4,
+            seed: 5,
+            dt: 0.25,
+            time: 2.0,
+            trail: None,
+        };
+        let step = child_step(&child, 64, 6);
+        assert_eq!(step.spawn, [64, 4, kind, 0]);
+        assert_eq!(step.time[..2], [0.25, 2.0]);
+        assert_eq!(step.misc[0], 5);
     }
 }
 
-/// The GPU indirect draw bound no texture at all: its pipeline declared only
-/// the view + storage groups and the shader emitted the raw particle color.
-/// It now resolves each emitter's effect to pick the `@group(2)` binding, so
-/// the resolution must run per emitter and degrade to the default white for
-/// an entity that carries no emitter or no resolvable effect. The
-/// `set_bind_group(2, ..)` itself stays compile-verified only, like the rest
-/// of this module's draw.
 #[test]
-fn gpu_emitter_draw_resolves_a_texture_per_emitter() {
-    use acacia_core::AssetRef;
-
-    let mut world = World::new();
-    world.register_enableable_component::<ParticleSystem3D>("ParticleSystem3D");
-    let bare = world.spawn();
-    let emitting = world.spawn();
-    let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(AssetId::new()));
-    emitter.backend = ParticleBackend::Gpu;
-    world.add_component(emitting, emitter);
-
-    // No emitter component at all -> default 1x1 white, never a panic.
-    assert_eq!(gpu_emitter_texture(&world, bare), None);
-    // An emitter whose effect has not resolved -> default white this frame.
-    assert_eq!(gpu_emitter_texture(&world, emitting), None);
+fn readback_counts_split_into_emitter_samples() {
+    let entries = [
+        ReadbackEntry {
+            entity: Entity::new(1, 0),
+            frame: 8,
+            children: 2,
+        },
+        ReadbackEntry {
+            entity: Entity::new(2, 0),
+            frame: 4,
+            children: 0,
+        },
+    ];
+    let samples_read = samples(&entries, &[10, 3, 4, 7]);
+    assert_eq!(
+        samples_read,
+        vec![
+            (
+                Entity::new(1, 0),
+                AliveSample {
+                    frame: 8,
+                    alive: 10,
+                    children: 7,
+                }
+            ),
+            (
+                Entity::new(2, 0),
+                AliveSample {
+                    frame: 4,
+                    alive: 7,
+                    children: 0,
+                }
+            ),
+        ]
+    );
+    // A short buffer yields only the samples it covers.
+    assert_eq!(samples(&entries, &[10, 3]).len(), 0);
+    assert_eq!(samples(&entries, &[10, 3, 4]).len(), 1);
 }
 
 #[test]
-fn cpu_only_reason_names_each_capability_the_gpu_path_lacks() {
-    use crate::effect::{SubEmitterDesc, SubEmitterEventDesc};
+fn readbacks_run_every_few_frames_one_at_a_time() {
+    let mut readback = AliveReadback::default();
+    assert!(readback.due(0));
+    assert!(!readback.due(1));
+    assert!(readback.due(READBACK_INTERVAL));
+    readback.in_flight = true;
+    assert!(!readback.due(READBACK_INTERVAL));
+}
 
-    // A billboard effect with no sub-emitters and no collisions stays on
-    // the GPU.
-    let plain = ParticleEffect::default();
-    assert_eq!(reason(&plain), None);
+#[test]
+fn storage_cost_matches_the_pools_it_allocates() {
+    let effect = compiled(&ParticleEffect::default());
+    let cost = storage_cost(&effect, &[]);
+    for capacity in [1, 10, 1000] {
+        assert_eq!(
+            cost.bytes(capacity),
+            pool_layout(&effect, capacity).bytes() + EVENT_BASE * 4,
+            "capacity {capacity}"
+        );
+    }
+    assert_eq!(
+        events_capacity(1000, &effect),
+        0,
+        "no sub-emitters, no events"
+    );
+}
 
-    let children = ParticleEffect {
+#[test]
+fn sub_emitters_add_their_pools_and_event_space() {
+    let mut child = ParticleEffect::default();
+    child.lifecycle.max_particles = 50;
+    let child = compiled(&child);
+    let parent = ParticleEffect {
         sub_emitters: vec![SubEmitterDesc::new(
             SubEmitterEventDesc::Death,
-            Default::default(),
-            1,
+            AssetRef::new(AssetId::new()),
+            2,
         )],
-        ..Default::default()
+        ..ParticleEffect::default()
     };
-    assert_eq!(reason(&children), Some(CpuOnlyReason::SubEmitters));
-
-    let mut ribbon = ParticleEffect::default();
-    ribbon.render.mode = RenderMode::Trail;
-    assert_eq!(reason(&ribbon), Some(CpuOnlyReason::RenderMode));
+    let parent = compiled(&parent);
+    let alone = storage_cost(&parent, &[]);
+    let with_child = storage_cost(&parent, &[Some(Arc::clone(&child))]);
+    assert_eq!(
+        with_child.fixed - alone.fixed,
+        child_layout(&child).bytes(),
+        "the child pool is sized by the child's own cap"
+    );
+    assert_eq!(
+        alone.per_particle,
+        pool_layout(&parent, 1).per_particle_bytes() + EVENT_KINDS * EVENT_WORDS * 4,
+        "each parent particle reserves an event of every kind"
+    );
+    assert_eq!(events_capacity(1000, &parent), 1000);
 }
 
 #[test]
-fn collision_effects_are_handed_to_the_cpu_backend() {
-    // The GPU sim has no collision provider: it cannot raycast the physics
-    // world. An effect that asks to publish collision events or to bounce
-    // its particles must therefore take the same lossless CPU handover the
-    // other GPU-unsupported capabilities take, rather than silently
-    // simulating without either.
-    let mut events = ParticleEffect::default();
-    events.collision.mode = CollisionMode::World;
-    events.events.collision = true;
-    assert_eq!(reason(&events), Some(CpuOnlyReason::Collision));
-
-    let mut response = ParticleEffect::default();
-    response.collision.mode = CollisionMode::World;
-    response.collision.response = true;
-    assert_eq!(reason(&response), Some(CpuOnlyReason::Collision));
-
-    // Without world collision there is nothing to query.
-    response.collision.mode = CollisionMode::None;
-    assert_eq!(reason(&response), None);
-}
-
-#[test]
-fn tiny_gpu_budget_forces_fallback_decision() {
-    // The prepare system gates the spawn-step on the admission decision: an
-    // emitter whose buffers don't fit even at one particle decides
-    // `FallBackToCpu` and is NOT spawn-stepped. Confirm a tiny GPU memory
-    // budget produces that decision (the pure function the reorder relies on).
-    use crate::gpu::{decide_admission, AdmissionDecision, GpuParticleState};
-    let state = GpuParticleState::new(16); // < the fixed per-emitter overhead
+fn draw_shapes_follow_the_render_mode() {
+    let mut effect = ParticleEffect::default();
     assert_eq!(
-        decide_admission(state.budget_state(), 1000),
-        AdmissionDecision::FallBackToCpu,
-        "a budget below one particle's overhead must fall back to CPU"
+        GpuDrawShape::of(&compiled(&effect)),
+        GpuDrawShape::Billboard
+    );
+    effect.render.mode = RenderMode::Trail;
+    assert_eq!(GpuDrawShape::of(&compiled(&effect)), GpuDrawShape::Trail);
+    // A mesh mode without a mesh keeps drawing billboards, as on the CPU.
+    effect.render.mode = RenderMode::Mesh;
+    assert_eq!(
+        GpuDrawShape::of(&compiled(&effect)),
+        GpuDrawShape::Billboard
     );
 }
-
-#[test]
-fn fallback_emitter_is_not_spawn_stepped_so_emits_survive() {
-    // S1: an emitter denied GPU admission must not have its spawn bookkeeping
-    // consumed — its scripted Emit() + first-frame state must survive for the
-    // CPU path. The prepare system enforces this by ordering admission BEFORE
-    // the spawn step and skipping `gpu_spawn_step` on fall-back. Here we drive
-    // that exact decision sequence (decide_admission -> skip spawn-step ->
-    // flip to CPU -> CPU simulate) without a device.
-    use crate::gpu::{decide_admission, AdmissionDecision, GpuParticleState};
-    use acacia_core::AssetId;
-    use acacia_loader::Handle;
-
-    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
-    emitter.backend = ParticleBackend::Gpu;
-    emitter.max_particles = 64;
-    emitter.emit(11); // scripted pending queued this frame
-    let mut effect = crate::test_support::rate_effect(0.0, 1000.0);
-    effect.initial.speed = ParticleValue::constant(1.0);
-    effect.lifecycle.max_particles = 64;
-    let requested_max = emitter.effective_capacity(&effect);
-
-    // Admission pass: a tiny GPU budget decides FallBackToCpu, so the prepare
-    // system would NOT call gpu_spawn_step for this emitter.
-    let state = GpuParticleState::new(16);
-    let decision = decide_admission(state.budget_state(), requested_max);
-    assert_eq!(decision, AdmissionDecision::FallBackToCpu);
-
-    // Because spawn-step is skipped on fallback, pending_emit + elapsed are
-    // untouched (the bug would have drained them in phase 1).
-    assert_eq!(emitter.pending_emit(), 11, "fallback must not drain emits");
-    assert_eq!(
-        emitter.playback_time(),
-        0.0,
-        "fallback must not advance elapsed"
-    );
-
-    // Route to the CPU (as the prepare system does, leaving the authored
-    // backend alone) and run the CPU sim: the preserved 11 emits now spawn —
-    // none were dropped in the handoff.
-    assert!(emitter.route_to_cpu());
-    assert_eq!(emitter.backend, ParticleBackend::Gpu);
-    emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
-    assert_eq!(
-        emitter.particle_count(),
-        11,
-        "the first-frame emits survived the GPU->CPU fallback"
-    );
-    assert_eq!(emitter.pending_emit(), 0);
-}
-
-mod routing;

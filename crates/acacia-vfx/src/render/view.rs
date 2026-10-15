@@ -389,7 +389,7 @@ fn camera_facing(transform: &GlobalTransform3D) -> Vec3 {
 /// texture path has. Mirrors [`resolve_effect_texture`]'s resolution chain:
 /// prefer an existing handle, else start a load that lands on a later frame.
 #[cfg(feature = "particles3d")]
-fn resolve_mesh_geometry(
+pub(crate) fn resolve_mesh_geometry(
     world: &World,
     mesh: AssetId,
     vertices: &mut Vec<VfxGeometryVertex>,

@@ -41,13 +41,18 @@ pub(crate) struct EmitterCore<V: SimVec> {
     /// Whether the particles are stored in the emitter's frame.
     pub local: bool,
     pub death_events: Vec<ParticleDeathEvent>,
+    /// The seed of the particle behind each death event.
+    pub death_seeds: Vec<u32>,
     pub collision_events: Vec<ParticleCollisionEvent>,
+    /// The seed of the particle behind each collision event.
+    pub collision_seeds: Vec<u32>,
     /// Set by the step that found the emitter finished; taken by the
     /// simulate system, which reports it.
     pub finished: bool,
-    /// Seconds a GPU emitter has gone without emitting, which bounds how long
-    /// its particles can still live.
-    pub idle: f32,
+    /// What the CPU knows about a GPU emitter's particles, and its next
+    /// frame plan.
+    #[cfg(feature = "particles3d")]
+    pub gpu: GpuTracking,
     /// Particles born in the last step, for `Birth` sub-emitters (world
     /// space).
     pub births: Vec<TriggerPoint<V>>,
@@ -84,9 +89,12 @@ impl<V: SimVec> EmitterCore<V> {
             transform: None,
             local: false,
             death_events: Vec::new(),
+            death_seeds: Vec::new(),
             collision_events: Vec::new(),
+            collision_seeds: Vec::new(),
             finished: false,
-            idle: 0.0,
+            #[cfg(feature = "particles3d")]
+            gpu: GpuTracking::default(),
             births: Vec::new(),
             sub_emitters: Vec::new(),
             cpu_route: false,
@@ -97,7 +105,27 @@ impl<V: SimVec> EmitterCore<V> {
     }
 
     pub(crate) fn play(&mut self) {
+        self.restart_spawn_count();
         self.playback.play();
+    }
+
+    /// A stopped emitter's next play counts spawns from zero again; the GPU
+    /// backend keeps that count on the device, so it resets its particles
+    /// (a stopped emitter has none left).
+    fn restart_spawn_count(&mut self) {
+        if self.playback.run == RunState::Stopped {
+            self.clear_generation = self.clear_generation.wrapping_add(1);
+            #[cfg(feature = "particles3d")]
+            self.gpu.clear();
+        }
+    }
+
+    /// Drop a GPU emitter's particles: the executor resets the device
+    /// buffers before its next step.
+    #[cfg(feature = "particles3d")]
+    pub(crate) fn clear_gpu_particles(&mut self) {
+        self.clear_generation = self.clear_generation.wrapping_add(1);
+        self.gpu.clear();
     }
 
     pub(crate) fn pause(&mut self) {
@@ -132,16 +160,21 @@ impl<V: SimVec> EmitterCore<V> {
         self.seek = None;
         self.births.clear();
         self.death_events.clear();
+        self.death_seeds.clear();
         self.collision_events.clear();
+        self.collision_seeds.clear();
         for sub in &mut self.sub_emitters {
             sub.clear();
         }
+        #[cfg(feature = "particles3d")]
+        self.gpu.clear();
     }
 
     /// Queue `count` particles for the next step. A stopped emitter starts
     /// running without emitting of its own, so it finishes once they die.
     pub(crate) fn emit(&mut self, count: u32) {
         if count > 0 {
+            self.restart_spawn_count();
             self.playback.run_without_emission();
             self.pending_emit = self.pending_emit.saturating_add(count);
         }
@@ -150,6 +183,7 @@ impl<V: SimVec> EmitterCore<V> {
     /// Queue `count` particles spawned with `params` for the next step.
     pub(crate) fn emit_with(&mut self, count: u32, params: EmitParams<V>) {
         if count > 0 {
+            self.restart_spawn_count();
             self.playback.run_without_emission();
             self.emit_requests.push(EmitRequest { count, params });
         }
@@ -175,6 +209,36 @@ impl<V: SimVec> EmitterCore<V> {
         self.seek = Some(self.seek.unwrap_or(0.0) + seconds);
     }
 
+    /// The emitter's own live particles: the CPU buffer's, or what the GPU
+    /// backend last read back (a few frames behind the device).
+    pub(crate) fn live_count(&self) -> u32 {
+        let count = self.particles.count();
+        #[cfg(feature = "particles3d")]
+        let count = count.max(self.gpu.alive());
+        count
+    }
+
+    /// Every sub-emitter's live particles, counted like
+    /// [`live_count`](Self::live_count).
+    pub(crate) fn sub_live_count(&self) -> u32 {
+        let count = self
+            .sub_emitters
+            .iter()
+            .fold(0u32, |sum, sub| sum.saturating_add(sub.particles().count()));
+        #[cfg(feature = "particles3d")]
+        let count = count.max(self.gpu.sample.map_or(0, |sample| sample.children));
+        count
+    }
+
+    /// Forget what the GPU backend reported, once the emitter runs on the
+    /// CPU.
+    pub(crate) fn leave_gpu(&mut self) {
+        #[cfg(feature = "particles3d")]
+        if self.gpu.sample.is_some() || self.gpu.planned > 0 {
+            self.gpu = GpuTracking::default();
+        }
+    }
+
     /// Whether any particle, the emitter's own or a sub-emitter's, is alive.
     pub(crate) fn has_live_particles(&self) -> bool {
         !self.particles.is_empty()
@@ -184,13 +248,10 @@ impl<V: SimVec> EmitterCore<V> {
                 .any(|sub| !sub.particles().is_empty())
     }
 
-    /// Whether the emitter has nothing left to do: its emission ended, nothing
-    /// is queued and every particle died.
+    /// Whether the emitter will release nothing more: its emission ended
+    /// and nothing is queued. It finishes once its particles died too.
     pub(crate) fn is_spent(&self) -> bool {
-        !self.playback.emitting
-            && !self.playback.start_pending
-            && self.queued_emits() == 0
-            && !self.has_live_particles()
+        !self.playback.emitting && !self.playback.start_pending && self.queued_emits() == 0
     }
 
     /// Stop an emitter that has nothing left to do, and remember that it

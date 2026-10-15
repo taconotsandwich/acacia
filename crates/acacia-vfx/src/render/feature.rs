@@ -2,11 +2,12 @@
 // Render feature
 // ---------------------------------------------------------------------------
 
-/// The CPU particle render feature. Registered into the active
-/// `RenderPipeline` by `VfxRenderPlugin`. Adds the `vfx_billboard` pass which
-/// composites every CPU emitter's billboards, ribbons and meshes into the
-/// configured color target, each with its effect's blend mode, depth-tested
-/// against the scene depth.
+/// The particle render feature. Registered into the active `RenderPipeline`
+/// by `VfxRenderPlugin`. Adds the `vfx_billboard` pass which composites every
+/// emitter's billboards, ribbons and meshes, CPU and GPU, into the configured
+/// color target, each with its effect's blend mode, depth-tested against the
+/// scene depth. With a GPU emitter colliding with the scene depth, a compute
+/// pass before it runs the collisions.
 ///
 /// By default the pass writes the always-imported graph output (the swapchain,
 /// [`VFX_COLOR_TARGET`]) so particles are visible in a pure-2D pipeline that
@@ -62,7 +63,7 @@ impl RenderFeature for VfxBillboardFeature {
     }
 
     fn description(&self) -> &str {
-        "Draws CPU particle emitters as camera-facing billboards"
+        "Draws particle emitters (CPU and GPU) with their effects' render modes"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -85,6 +86,10 @@ impl RenderFeature for VfxBillboardFeature {
             .unwrap_or_default()
             .depth_format;
         let target = self.target.clone();
+
+        // GPU particles collide with the scene depth before they draw.
+        #[cfg(feature = "particles3d")]
+        crate::render_gpu::add_depth_collision_pass(graph, world);
 
         graph.add_pass("vfx_billboard", move |b| {
             // Composite over whatever earlier features wrote into the color
@@ -109,18 +114,31 @@ impl RenderFeature for VfxBillboardFeature {
                 let Some(view) = world.get_resource::<VfxViewBuffer>() else {
                     return;
                 };
-                if resources.emitter_instances.is_empty() {
+                if !resources.has_draws() {
                     return;
                 }
+                #[cfg(feature = "particles3d")]
+                let gpu_state = world.get_resource::<GpuParticleState>();
 
                 let _ = res; // RenderResources unused: all GPU state is cached.
                 let pass = ctx.pass();
                 // One loop in draw order, so sorting order and back-to-front
-                // emitter sorting hold across billboards, ribbons and meshes
-                // alike. The pipeline only changes when the shape or blend
-                // does.
+                // emitter sorting hold across billboards, ribbons and meshes,
+                // CPU and GPU emitters alike. The pipeline only changes when
+                // the shape or blend does.
                 let mut bound: Option<(PipelineShape, BlendMode)> = None;
-                for (key, entry) in resources.ordered_instances() {
+                for &key in &resources.draw_order {
+                    #[cfg(feature = "particles3d")]
+                    if let Some(entry) = resources.gpu_draws.get(&key) {
+                        if let Some(state) = gpu_state.as_deref() {
+                            draw_gpu_pool(pass, &resources, view.bind_group(), state, key, entry);
+                            bound = None;
+                        }
+                        continue;
+                    }
+                    let Some(entry) = resources.emitter_instances.get(&key) else {
+                        continue;
+                    };
                     if entry.count == 0 {
                         continue;
                     }
@@ -210,6 +228,10 @@ impl RenderFeature for VfxBillboardFeature {
 /// so the instance buffers reflect this frame's state. This mirrors the sibling
 /// GPU prep (`render_gpu::prepare_gpu_particles_system`) and the sprite
 /// renderer (`prepare_sprite_frame_system`), which both prep in `PreRender`.
+///
+/// The GPU executor runs between the view uniform and the instance prep: it
+/// replays the frame's GPU plans and publishes the GPU draws the instance prep
+/// merges into the draw order.
 pub(crate) fn register_vfx_render_systems(app: &mut App) {
     if app.world.get_resource::<VfxInstancePrepScratch>().is_none() {
         app.add_resource(VfxInstancePrepScratch::default());
@@ -220,5 +242,7 @@ pub(crate) fn register_vfx_render_systems(app: &mut App) {
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_particle_textures_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_view_uniform_system);
+    #[cfg(feature = "particles3d")]
+    crate::render_gpu::register_vfx_gpu_systems(app);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_instances_system);
 }

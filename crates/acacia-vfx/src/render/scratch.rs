@@ -80,6 +80,9 @@ struct VfxInstancePrepScratch {
     order: Vec<u32>,
     /// The instances being reordered, reused across emitters.
     spare: Vec<ParticleInstance3D>,
+    /// This frame's GPU pool draws, merged into the draw order.
+    #[cfg(feature = "particles3d")]
+    gpu: Vec<GpuStaged>,
     /// Effects already warned about for authoring `Mesh` without a mesh.
     ///
     /// Deliberately **not** cleared per frame: the warning names an authoring
@@ -95,6 +98,8 @@ impl VfxInstancePrepScratch {
         self.upload_count = 0;
         self.existing.clear();
         self.live.clear();
+        #[cfg(feature = "particles3d")]
+        self.gpu.clear();
         for upload in &mut self.uploads {
             upload.reset();
         }
@@ -123,11 +128,17 @@ impl VfxInstancePrepScratch {
     /// The keys uploaded this frame in draw order, each with its draw
     /// uniform.
     fn draw_order(&self) -> Vec<(EmitterKey, VfxDrawUniform)> {
-        let mut uploads: Vec<&VfxInstanceUpload> = self.active_uploads().iter().collect();
-        uploads.sort_by(|a, b| compare_draws((a.key, a.rank), (b.key, b.rank)));
-        uploads
+        let mut draws: Vec<(EmitterKey, DrawRank, VfxDrawUniform)> = self
+            .active_uploads()
+            .iter()
+            .map(|upload| (upload.key, upload.rank, upload.uniform))
+            .collect();
+        #[cfg(feature = "particles3d")]
+        draws.extend(self.gpu.iter().map(|gpu| (gpu.key, gpu.rank, gpu.uniform)));
+        draws.sort_by(|a, b| compare_draws((a.0, a.1), (b.0, b.1)));
+        draws
             .into_iter()
-            .map(|upload| (upload.key, upload.uniform))
+            .map(|(key, _, uniform)| (key, uniform))
             .collect()
     }
 }

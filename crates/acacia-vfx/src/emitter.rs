@@ -44,18 +44,24 @@ use glam::Vec4;
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::budget::{should_simulate_while_culled, VfxBudget};
+#[cfg(feature = "particles3d")]
+use crate::buffer::TrailTick;
 use crate::buffer::{ParticleBuffer, ParticleInit, MAX_PARTICLE_CAPACITY};
 use crate::compiled::{CompiledBurst, CompiledEffect, EvalContext};
 use crate::effect::ParticleEffect;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
-use crate::lod::lod_spawn_scale;
+#[cfg(feature = "particles3d")]
+use crate::gpu::{AliveSample, GpuChildStep, GpuFramePlan, GpuRunner, GpuTracking};
 use crate::parameters::{
     resolve_parameters, ParameterDecl, ParameterId, ParameterOverrides, ParameterValue,
 };
 use crate::random::{channel, event_seed, fold_seed, particle_seed, ParticleRandom};
-use crate::simulate::{sanitize_dt, simulate_emitter, StepInputs};
+#[cfg(feature = "particles3d")]
+use crate::simulate::{drive_emitter, sanitize_dt};
+use crate::simulate::{simulate_emitter, StepInputs};
 use crate::space::{EmitterTransform, SimVec};
+#[cfg(feature = "particles3d")]
+use crate::sub_emitter::sub_emitter_seed;
 use crate::sub_emitter::{
     advance, release, sync_states, SubEmitterState, TriggerPoint, TriggerSources,
 };
@@ -101,7 +107,7 @@ impl EmitterState {
 /// Which simulation backend an emitter uses.
 ///
 /// Set per-emitter so the same [`ParticleEffect`] asset can drive either path.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ParticleBackend {
     /// Modifiers run in Rust on the CPU; the instance buffer is uploaded each
@@ -121,6 +127,7 @@ include!("emitter/controls.rs");
 include!("emitter/components.rs");
 include!("emitter/simulation.rs");
 include!("emitter/sub_emitters.rs");
+include!("emitter/gpu.rs");
 include!("emitter/runtime.rs");
 #[cfg(test)]
 #[path = "tests/emitter/mod.rs"]

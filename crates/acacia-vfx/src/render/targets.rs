@@ -284,10 +284,6 @@ fn view_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupL
     })
 }
 
-/// The particle texture + sampler bind-group layout: `@group(1)` for the CPU
-/// billboard pipeline and `@group(2)` for the GPU indirect one, which builds it
-/// from this same function so a bind group cached in [`VfxRenderResources`]
-/// binds to either pipeline.
 /// The `@group(2)` layout: one emitter's [`VfxDrawUniform`], selected by a
 /// dynamic offset.
 fn draw_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
@@ -308,6 +304,9 @@ fn draw_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupL
     })
 }
 
+/// The particle texture + sampler bind-group layout, `@group(1)` of every
+/// particle pipeline (CPU and GPU draws alike), so a bind group cached in
+/// [`VfxRenderResources`] binds to any of them.
 pub(crate) fn texture_bind_group_layout(
     gpu: &GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
@@ -490,6 +489,36 @@ fn create_particle_pipeline(
         ),
     };
     let vertex_layouts = [slot0, instance::vertex_buffer_layout()];
+    let stage = ParticleStage {
+        label,
+        vertex_entry,
+        buffers: &vertex_layouts,
+    };
+    build_particle_pipeline(gpu, inputs, layout, &stage, blend)
+}
+
+/// One particle pipeline's vertex stage.
+#[derive(Clone, Copy)]
+struct ParticleStage<'a> {
+    label: &'a str,
+    vertex_entry: &'a str,
+    buffers: &'a [acacia_gpu::api::VertexBufferLayout<'a>],
+}
+
+/// A particle pipeline: `stage` with `blend`'s fragment entry point and
+/// blend state, depth-tested without depth writes.
+fn build_particle_pipeline(
+    gpu: &GpuDevice,
+    inputs: &ParticlePipelineInputs<'_>,
+    layout: &acacia_gpu::api::PipelineLayout,
+    stage: &ParticleStage<'_>,
+    blend: BlendMode,
+) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
+    let ParticleStage {
+        label,
+        vertex_entry,
+        buffers,
+    } = *stage;
     let ParticlePipelineInputs {
         shader,
         color_format,
@@ -511,7 +540,7 @@ fn create_particle_pipeline(
         vertex: acacia_gpu::api::VertexState {
             module: shader,
             entry_point: Some(vertex_entry),
-            buffers: &vertex_layouts,
+            buffers,
             compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         },
         fragment: Some(acacia_gpu::api::FragmentState {

@@ -35,7 +35,7 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 /// those buffers.
 #[cfg(any(feature = "particles3d", feature = "particles2d"))]
 macro_rules! release_sub_emitters {
-    ($server:expr, $cache:expr, $emitter:expr, $effect:expr, $dt:expr) => {{
+    ($server:expr, $cache:expr, $emitter:expr, $effect:expr, $dt:expr, $target:expr) => {{
         // Reborrow: the caller keeps using its `&mut` emitter after this.
         let emitter = &mut *$emitter;
         let effect: &CompiledEffect = $effect;
@@ -45,7 +45,11 @@ macro_rules! release_sub_emitters {
                 .iter()
                 .map(|desc| {
                     let id = desc.effect.id();
-                    resolve_effect($server, id).map(|child| $cache.get(id, &child))
+                    resolve_effect($server, id).map(|child| {
+                        let compiled = $cache.get(id, &child);
+                        $cache.report_capabilities(id, &child, $target);
+                        compiled
+                    })
                 })
                 .collect();
             emitter.simulate_sub_emitters(effect, &children, $dt);
@@ -249,13 +253,19 @@ pub(crate) fn particle_simulate_3d(
             continue;
         };
         let compiled = effect_cache.get(id, &effect);
+        let target = ValidationTarget::new(emitter.backend, ParticleDimension::D3);
+        effect_cache.report_capabilities(id, &effect, target);
         // The mesh-surface sampling data, built once per mesh and `None` while
         // the mesh loads (the shape then spawns at the emitter origin).
         let mesh_data = compiled
             .shape
             .mesh
             .and_then(|mesh| mesh_cache.get_or_build(&server, mesh));
-        let radius = emitter_bounding_radius(emitter.core(), transform.position);
+        let radius = if emitter.effective_backend() == ParticleBackend::Gpu {
+            gpu_effect_bound_radius(&compiled)
+        } else {
+            emitter_bounding_radius(emitter.core(), transform.position)
+        };
         let (distance, visible) =
             emitter_lod_inputs_3d(camera.as_ref(), transform.position, radius);
         let inputs = StepInputs {
@@ -270,7 +280,7 @@ pub(crate) fn particle_simulate_3d(
             collision: collision_provider,
         };
         emitter.simulate_compiled(&compiled, dt, inputs);
-        release_sub_emitters!(&server, effect_cache, emitter, &compiled, dt);
+        release_sub_emitters!(&server, effect_cache, emitter, &compiled, dt, target);
         publish_emitter_events!(
             emitter,
             entity,
@@ -334,19 +344,18 @@ pub(crate) fn particle_simulate_2d(
         ppu.as_deref(),
     );
     for (entity, emitter, transform) in emitters.iter_mut() {
-        // The 2D GPU backend does not exist yet: run the emitter on the CPU and
-        // say so once, rather than leave it simulating nothing.
-        if emitter.backend == ParticleBackend::Gpu && emitter.route_to_cpu() {
-            tracing::warn!(
-                effect = ?emitter.effect.id(),
-                "ParticleSystem2D backend = Gpu has no GPU path yet; simulating this emitter on the CPU"
-            );
+        // The 2D GPU backend does not exist yet: the emitter runs on the CPU,
+        // and the capability report below says so once.
+        if emitter.backend == ParticleBackend::Gpu {
+            emitter.route_to_cpu();
         }
         let id = emitter.effect.id();
         let Some(effect) = resolve_effect(&server, id) else {
             continue;
         };
         let compiled = effect_cache.get(id, &effect);
+        let target = ValidationTarget::new(emitter.backend, ParticleDimension::D2);
+        effect_cache.report_capabilities(id, &effect, target);
         let radius = emitter_bounding_radius(emitter.core(), transform.position);
         let (distance, visible) =
             emitter_lod_inputs_2d(camera.as_ref(), transform.position, radius);
@@ -363,7 +372,7 @@ pub(crate) fn particle_simulate_2d(
             collision: collision_provider,
         };
         emitter.simulate_compiled(&compiled, dt, inputs);
-        release_sub_emitters!(&server, effect_cache, emitter, &compiled, dt);
+        release_sub_emitters!(&server, effect_cache, emitter, &compiled, dt, target);
         publish_emitter_events!(
             emitter,
             entity,

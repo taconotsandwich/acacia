@@ -192,6 +192,10 @@ pub(crate) fn run_ops<V: SimVec>(
     }
 }
 
+/// Where a step reports its events: the events, and beside each the seed of
+/// the particle it happened to (sub-emitters key their children on it).
+pub(crate) type EventSink<'a, E> = Option<(&'a mut Vec<E>, &'a mut Vec<u32>)>;
+
 /// Move every particle by `(velocity + offset) * dt`, then (with a collision
 /// provider) raycast each swept segment in world space, bounce on contact
 /// and report the hit.
@@ -200,7 +204,7 @@ pub(crate) fn integrate<V: SimVec>(
     offset: &[V],
     cx: &OpContext<'_, V>,
     collision: Option<(&dyn CollisionProvider, &CollisionConfig)>,
-    mut events: Option<&mut Vec<ParticleCollisionEvent>>,
+    mut events: EventSink<'_, ParticleCollisionEvent>,
 ) {
     let lanes = particles.lanes();
     let frame = cx.frame;
@@ -232,8 +236,9 @@ pub(crate) fn integrate<V: SimVec>(
                 lanes.age[i] += lifetime_loss * lanes.lifetime[i];
             }
         }
-        if let Some(events) = events.as_deref_mut() {
+        if let Some((events, seeds)) = events.as_mut() {
             events.push(hit);
+            seeds.push(lanes.seed[i]);
         }
     }
 }
@@ -243,17 +248,18 @@ pub(crate) fn integrate<V: SimVec>(
 pub(crate) fn kill_expired_in<V: SimVec>(
     particles: &mut ParticleBuffer<V>,
     frame: SimFrame<V>,
-    mut deaths: Option<&mut Vec<ParticleDeathEvent>>,
+    mut deaths: EventSink<'_, ParticleDeathEvent>,
 ) {
     let mut i = 0;
     while i < particles.count() as usize {
         if particles.ages()[i] >= particles.lifetimes()[i] {
-            if let Some(deaths) = deaths.as_deref_mut() {
+            if let Some((deaths, seeds)) = deaths.as_mut() {
                 deaths.push(ParticleDeathEvent::new(
                     frame.point_to_world(particles.positions()[i]).to_vec3(),
                     frame.vector_to_world(particles.velocities()[i]).to_vec3(),
                     particles.lifetimes()[i],
                 ));
+                seeds.push(particles.seeds()[i]);
             }
             particles.swap_remove(i as u32);
         } else {

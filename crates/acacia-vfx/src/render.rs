@@ -1,4 +1,4 @@
-//! CPU particle billboard rendering.
+//! Particle rendering: CPU instance buffers and GPU indirect draws.
 //!
 //! This module mirrors `acacia-render2d`'s instanced renderer
 //! (`render_feature.rs` + `render_resources.rs` + `view_uniform.rs` +
@@ -59,10 +59,14 @@
 //! to front. Within an emitter, [`SortMode`] orders the particles (by camera
 //! distance or by age).
 //!
-//! GPU rendering in this module is **compile-verified only** — it cannot be
-//! visually validated in CI (no GPU). The CPU-side pieces (instance building,
-//! color packing, uv rect, sort order) are unit-tested in
-//! [`crate::instance`] and below.
+//! GPU emitters join the same loop: `render_gpu` publishes each GPU pool it
+//! ran this frame ([`GpuDrawList`]), the instance prep ranks them with the CPU
+//! emitters, and the pass draws each with the GPU draw pipeline of its shape
+//! and blend (`draw_gpu.wgsl`) from one indirect draw.
+//!
+//! The CPU-side pieces (instance building, color packing, uv rect, sort
+//! order) are unit-tested in [`crate::instance`] and below; the draws are
+//! checked on a software adapter.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
@@ -78,6 +82,8 @@ use crate::emitter::{EmitterCore, EmitterState, ParticleBackend};
 use crate::geometry::{build_trail_ribbons, TrailStyle, VfxGeometryVertex};
 use crate::instance::{self, ParticleInstance3D};
 use crate::random::{channel, ParticleRandom};
+#[cfg(feature = "particles3d")]
+use crate::render_gpu::{GpuDrawList, GpuDrawShape, GpuParticleState};
 use crate::space::SimVec;
 use acacia_app::App;
 use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
@@ -109,12 +115,15 @@ use glam::Vec3;
 
 include!("render/targets.rs");
 include!("render/resources.rs");
+include!("render/draw_order.rs");
 include!("render/draw_ring.rs");
 include!("render/scratch.rs");
 include!("render/textures.rs");
 include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/feature.rs");
+#[cfg(feature = "particles3d")]
+include!("render/gpu_draw.rs");
 #[cfg(test)]
 #[path = "tests/render/geometry_tests/mod.rs"]
 mod geometry_tests;

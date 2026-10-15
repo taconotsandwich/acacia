@@ -4,7 +4,7 @@
 
 /// Bytes between consecutive slots of a dynamic-offset uniform ring: `size`
 /// rounded up to the device's dynamic-offset `alignment`.
-fn draw_slot_stride(size: u32, alignment: u32) -> u32 {
+pub(crate) fn draw_slot_stride(size: u32, alignment: u32) -> u32 {
     if alignment <= 1 {
         size
     } else {

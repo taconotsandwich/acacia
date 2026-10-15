@@ -2,8 +2,10 @@
 
 use glam::Vec4;
 
+mod trail;
 mod vector;
 
+pub(crate) use trail::TrailTick;
 pub use vector::ParticleVec;
 
 /// Upper bound on a single CPU particle buffer's capacity.
@@ -196,18 +198,13 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         let Some(trail) = self.trail.as_mut() else {
             return;
         };
-        let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
-        let timed = interval > 0.0 && interval.is_finite();
-        let shift = if timed {
-            self.trail_clock += dt;
-            let due = (self.trail_clock / interval).floor();
-            self.trail_clock -= due * interval;
-            (due as usize).min(TRAIL_SAMPLES - 1)
-        } else {
-            1
-        };
-        // How long before now the newest due sample fell.
-        let residual = self.trail_clock;
+        let TrailTick {
+            dt,
+            shift,
+            residual,
+            timed,
+        } = TrailTick::advance(&mut self.trail_clock, dt, interval);
+        let shift = shift as usize;
         for (samples, position) in trail.iter_mut().zip(&self.position[..self.count as usize]) {
             let previous = samples[0];
             if shift > 0 {
