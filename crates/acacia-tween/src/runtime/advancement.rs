@@ -44,8 +44,12 @@ pub(crate) fn run_manual(world: &mut World, delta: f64) -> Result<(), TweenError
             TweenUpdatePhase::Update,
             TweenUpdatePhase::LateUpdate,
         ] {
-            run_inner(world, delta, TweenClock::Manual, phase)?;
+            evaluate_domain(world, delta, TweenClock::Manual, phase);
         }
+        // One exclusive world borrow covers all phases; callbacks are deferred.
+        // Selected roots validate at each boundary. Recheck every other root
+        // after writes so paused or other-clock targets cannot remain invalid.
+        maintain(world);
         Ok(())
     })
 }
@@ -80,6 +84,11 @@ fn run_inner(
     crate::error::validate_time(delta)?;
     maintain(world);
     super::preflight(world, delta, clock, Some(phase))?;
+    evaluate_domain(world, delta, clock, phase);
+    Ok(())
+}
+
+fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) {
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         {
             measure_stage!(Ordering);
@@ -136,7 +145,6 @@ fn run_inner(
         }
         runtime.flush_scheduled();
     });
-    Ok(())
 }
 
 pub(crate) fn maintain(world: &mut World) {
