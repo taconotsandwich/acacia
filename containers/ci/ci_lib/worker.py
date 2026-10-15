@@ -1,4 +1,5 @@
 import json
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import resource
@@ -36,10 +37,12 @@ class Worker:
             except ProcessLookupError:
                 pass
 
-    def execute(self, command, log, cwd):
+    def execute(self, command, log, cwd, stderr_log=None):
         started = time.monotonic()
-        with log.open("wb") as stream:
-            self.child = subprocess.Popen(command, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT,
+        with ExitStack() as files:
+            stream = files.enter_context(log.open("wb"))
+            errors = files.enter_context(stderr_log.open("wb")) if stderr_log else subprocess.STDOUT
+            self.child = subprocess.Popen(command, cwd=cwd, stdout=stream, stderr=errors,
                                           start_new_session=True)
             stop_at = None
             reason = None
@@ -86,9 +89,12 @@ class Worker:
             selection = [*self.spec["tiers"]]
             for item in self.spec["only"]:
                 selection += ["--only", item]
-            outcome = self.execute(["just", "plan", *selection, "--json"], self.directory / "plan.json", root)
+            outcome = self.execute(["just", "plan", *selection, "--json"],
+                                   self.directory / "plan.json", root, self.directory / "plan.log")
             if outcome != "passed":
-                return outcome
+                return outcome if outcome in ("cancelled", "timed-out") else "infrastructure-failed"
+            if not read_json(self.directory / "plan.json").get("steps"):
+                raise Error("verification plan contains no steps")
         for index in range(self.spec["iterations"]):
             if self.interrupted or time.monotonic() >= self.until:
                 return "cancelled" if self.interrupted else "timed-out"

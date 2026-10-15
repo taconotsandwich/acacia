@@ -29,6 +29,14 @@ class WorkerProcesses(unittest.TestCase):
         self.assertEqual(self.worker.metrics[-1]["exit_code"], 7)
         self.assertIn("failure evidence", (self.root / "log").read_text())
 
+    def test_plan_diagnostics_do_not_corrupt_json_output(self):
+        command = [sys.executable, "-c",
+                   "import sys; print('{\"steps\": [1]}'); print('compiler diagnostic', file=sys.stderr)"]
+        output, errors = self.root / "plan.json", self.root / "plan.log"
+        self.assertEqual(self.worker.execute(command, output, self.root, errors), "passed")
+        self.assertEqual(json.loads(output.read_text()), {"steps": [1]})
+        self.assertIn("compiler diagnostic", errors.read_text())
+
     def test_deadline_stops_real_child(self):
         self.worker.until = time.monotonic() + 0.2
         start = time.monotonic()
