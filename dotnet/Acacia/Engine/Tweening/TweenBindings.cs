@@ -25,7 +25,11 @@ public sealed class TweenBindings
 
     internal TweenTargetBinding Resolve(TweenTargetBinding target, TweenValueKind kind)
     {
-        if (target.Source is { } source) return target with { Source = Resolve(source, target.SourceKind) };
+        if (target.Source is { } source)
+        {
+            var resolved = Resolve(source, target.SourceKind);
+            return ReferenceEquals(resolved, source) ? target : target with { Source = resolved };
+        }
         if (target.Name is null) return target;
         if (!_targets.TryGetValue(target.Name, out var binding))
             throw TweenErrors.Create(TweenError.MissingBinding, $"Tween target '{target.Name}' is not bound.");

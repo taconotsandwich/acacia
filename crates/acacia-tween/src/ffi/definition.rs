@@ -83,12 +83,12 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
             // SAFETY: caller guarantees the bounded readable slice.
             unsafe { core::slice::from_raw_parts(bytes, length as usize) }
         };
-        let bindings = match wire::bindings::decode(bytes, observer) {
+        // SAFETY: the caller retains definition ownership throughout this call.
+        let clip = unsafe { &*definition };
+        let bindings = match wire::bindings::decode(bytes, observer, clip) {
             Ok(bindings) => bindings,
             Err(error) => return status(error),
         };
-        // SAFETY: the caller retains its definition ownership throughout the call.
-        let clip = unsafe { &*definition };
         if let Err(error) = wire::bindings::validate_usage(clip, &bindings) {
             return status(error);
         }

@@ -22,7 +22,14 @@ struct Callback {
     id: u64,
 }
 
-pub(crate) fn decode(bytes: &[u8], observer: u64) -> Result<TweenBindings, TweenError> {
+pub(crate) fn decode(
+    bytes: &[u8],
+    observer: u64,
+    clip: &crate::TweenClip,
+) -> Result<TweenBindings, TweenError> {
+    if bytes.starts_with(b"ATB1") {
+        return super::binary_bindings::decode(bytes, observer, clip);
+    }
     measure_stage!(Bindings);
     if bytes.is_empty() {
         return Ok(TweenBindings::new());

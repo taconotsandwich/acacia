@@ -1,5 +1,7 @@
 use std::sync::Arc;
 #[cfg(feature = "ffi")]
+mod binary_bindings;
+#[cfg(feature = "ffi")]
 pub(crate) mod bindings;
 pub(crate) mod ease;
 
@@ -69,7 +71,7 @@ impl WireEffect {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct WireTarget {
     output: Option<u64>,
