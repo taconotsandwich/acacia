@@ -240,3 +240,64 @@ fn server_restart_during_discovery_keeps_native_stream_drop_safe() {
     drop(stream);
     assert_eq!(control(json!({"action": "inspect"}))["ports"], json!([]));
 }
+
+#[test]
+#[ignore = "requires the isolated JACK fixture"]
+fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
+    use acacia_audio::{AudioError, AudioInput, AudioInputOptions, AudioMemory, AudioPcmOptions};
+    use cpal::traits::HostTrait;
+    let _test = SERVER_TEST
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let clock = AudioClock(Arc::new(acacia_audio::DspClock::new(48_000)));
+    let memory = AudioMemory::default();
+    let mut input = AudioInput::default();
+    let mut capture = input
+        .open(
+            &AudioInputOptions {
+                device: Some("jack:input".into()),
+                channels: 2,
+                ..Default::default()
+            },
+            &clock,
+            &memory,
+        )
+        .unwrap();
+    let options = AudioPcmOptions {
+        capacity_frames: 16,
+    };
+    assert!(capture.subscribe_pcm(options).is_ok());
+    control(json!({"action": "restart", "downtime_ms": 500}));
+    let deadline = Instant::now() + Duration::from_secs(3);
+    // Subscription admission observes loss without closing the session. Do not
+    // pump the game or read capture: those would hide owner-thread retention.
+    loop {
+        match capture.subscribe_pcm(options) {
+            Err(AudioError::InvalidParameter {
+                name: "input",
+                reason: "capture is not running",
+            }) => break,
+            Ok(_) | Err(AudioError::CommandQueueFull) => {}
+            Err(error) => panic!("unexpected subscription error before loss: {error}"),
+        }
+        assert!(
+            Instant::now() < deadline,
+            "capture did not report terminal loss"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(capture.is_capturing());
+    // libjack may retire old clients during a fresh open. The lost stream must
+    // already be closed before publishing loss to callers that may enumerate.
+    let host = cpal::host_from_id(cpal::HostId::Jack).unwrap();
+    assert!(host.default_input_device().is_some());
+    assert!(matches!(
+        capture.read(&mut [0.0; 2]),
+        Err(AudioError::DeviceLost(_))
+    ));
+    assert!(!capture.is_capturing());
+    assert!(capture.error().is_some());
+    assert_eq!(capture.read(&mut [0.0; 2]).unwrap().frames, 0);
+    drop(capture);
+    assert_eq!(control(json!({"action": "inspect"}))["ports"], json!([]));
+}

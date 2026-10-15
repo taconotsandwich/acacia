@@ -76,7 +76,12 @@ impl NativeInput {
                 self.stream.take();
             }
             #[cfg(not(target_os = "ios"))]
-            self.capture.shared.report_lost(error);
+            {
+                // Release native ownership before another caller observes loss
+                // and enumerates devices or opens a replacement input.
+                self.stream.take();
+                self.capture.shared.report_lost(error);
+            }
             return None;
         }
         let now = std::time::Instant::now();
