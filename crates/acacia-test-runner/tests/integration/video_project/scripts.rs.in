@@ -42,7 +42,7 @@ mod tests {
                 .ok_or_else(|| failure("AudioState absent"))?
                 .switch_output_device(None, None)
                 .map_err(failure)?;
-            self.deadline = Some(Instant::now() + Duration::from_secs(30));
+            self.deadline = Some(Instant::now() + Duration::from_secs(20));
             Ok(())
         }
         fn resume(
@@ -50,9 +50,6 @@ mod tests {
             cx: &mut ScriptCtx<'_>,
             test: &mut TestContext,
         ) -> Result<TestStep, TestFailure> {
-            if Instant::now() >= self.deadline.unwrap() {
-                return Err(failure(format!("video stage {} timed out", self.stage)));
-            }
             let entity = cx
                 .resolve_node(test.fixture.node("Video")?)
                 .ok_or_else(|| failure("canvas absent"))?;
@@ -61,7 +58,16 @@ mod tests {
                 .resource::<VideoState>()
                 .ok_or_else(|| failure("VideoState is not accessible to scripts"))?
                 .snapshot(token);
+            if Instant::now() >= self.deadline.unwrap() {
+                return Err(failure(format!(
+                    "video stage {} timed out: snapshot={snapshot:?}, recording={:?}, output={:?}",
+                    self.stage,
+                    self.recording.as_ref().map(AudioRecording::status),
+                    cx.resource::<AudioState>().unwrap().output_format(),
+                )));
+            }
             let Some(snapshot) = snapshot else {
+                std::thread::sleep(Duration::from_millis(5));
                 return Ok(TestStep::WaitFrames(1));
             };
             if let Some(error) = snapshot.last_error {
