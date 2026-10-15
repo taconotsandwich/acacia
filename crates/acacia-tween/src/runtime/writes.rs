@@ -22,12 +22,25 @@ impl TweenRuntime {
         sample_at: Option<f64>,
     ) {
         self.writes.clear();
+        for &id in &self.ordered {
+            if let Some(playback) = self.playbacks.get_mut(id) {
+                playback.write_failed = false;
+            }
+        }
+        for &(id, outcome, _) in &self.retiring {
+            if outcome != TweenOutcome::Completed {
+                if let Some(playback) = self.playbacks.get_mut(id) {
+                    playback.write_failed = true;
+                }
+            }
+        }
         for i in 0..self.ordered.len() {
             let id = self.ordered[i];
             let Some(playback) = self.playbacks.get_mut(id) else {
                 continue;
             };
-            if !playback.advances_in(clock, phase)
+            if playback.write_failed
+                || !playback.advances_in(clock, phase)
                 || playback
                     .lease
                     .cancel_requested
@@ -52,25 +65,25 @@ impl TweenRuntime {
                 })
             });
             if let Err(outcome) = result {
+                playback.write_failed = true;
                 self.retiring.push((id, outcome, at));
             }
         }
         self.writes
             .sort_unstable_by_key(|write| (write.depth, write.order));
         for write in self.writes.drain(..) {
-            if self.retiring.iter().any(|(id, outcome, _)| {
-                measure_count!(failure_checks);
-                *id == write.owner && *outcome != TweenOutcome::Completed
-            }) {
-                continue;
-            }
-            let Some(playback) = self.playbacks.get(write.owner) else {
+            let Some(playback) = self.playbacks.get_mut(write.owner) else {
                 continue;
             };
+            measure_count!(failure_checks);
+            if playback.write_failed {
+                continue;
+            }
             let NodeContent::Leaf { target, .. } = &playback.nodes[write.node].content else {
                 continue;
             };
             if let Err(outcome) = target.write(world, write.value) {
+                playback.write_failed = true;
                 self.retiring.push((write.owner, outcome, at));
             }
         }
