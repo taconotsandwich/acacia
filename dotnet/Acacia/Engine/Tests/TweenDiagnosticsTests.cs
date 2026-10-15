@@ -6,6 +6,32 @@ namespace Acacia.Engine.Tests;
 public sealed class TweenDiagnosticsTests
 {
     [Fact]
+    public void ScheduledDiagnosticsCopyFixedDomainOrderWithoutAllocating()
+    {
+        if (!NativeFfiFixture.IsAvailable("scheduled tween diagnostics", "acacia_tween_copy_scheduled_diagnostics", "acacia_test_world_install")) return;
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            var values = new TweenAdvanceDiagnostic[9];
+            Assert.Equal(0, TweenPlugin.CopyScheduledDiagnostics([]));
+            Assert.Equal(3, TweenPlugin.CopyScheduledDiagnostics(values.AsSpan(0, 3)));
+            for (int i = 0; i < 128; i++) TweenPlugin.CopyScheduledDiagnostics(values);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            int count = TweenPlugin.CopyScheduledDiagnostics(values);
+            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Equal(8, count);
+            for (int i = 0; i < count; i++)
+                Assert.Equal(new TweenAdvanceDiagnostic((TweenClock)(i % 2), (TweenUpdatePhase)(i / 2), null, 0, 0), values[i]);
+            Assert.Equal(default, values[8]);
+            TweenPlugin.Initialize();
+            TweenPlugin.Reset();
+            Assert.Equal(8, TweenPlugin.CopyScheduledDiagnostics(values));
+        }
+        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+    }
+
+    [Fact]
     public void ManualAdvanceUpdatesEveryManualPhaseAndDefersUserCode()
     {
         if (!NativeFfiFixture.IsAvailable("manual tween advancement", "acacia_tween_advance_manual", "acacia_test_world_install")) return;

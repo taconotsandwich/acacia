@@ -17,6 +17,7 @@ use crate::{
 mod advancement;
 mod capture;
 pub(crate) mod definition;
+pub(crate) mod diagnostics;
 mod ownership;
 mod ownership_index;
 mod sampling;
@@ -54,7 +55,7 @@ pub struct TweenRuntime {
     sequence: u64,
     dispatching: bool,
     reset_dispatching: bool,
-    scheduled_errors: [Option<TweenError>; 8],
+    scheduled_diagnostics: [diagnostics::TweenAdvanceDiagnostic; 8],
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
     claims: Vec<SlotId>,
@@ -112,7 +113,7 @@ impl TweenRuntime {
             sequence: 0,
             dispatching: false,
             reset_dispatching: false,
-            scheduled_errors: [None; 8],
+            scheduled_diagnostics: diagnostics::empty(),
             playbacks: Arena::new(capacity),
             ordered: Vec::with_capacity(capacity as usize),
             claims: Vec::with_capacity(capacity as usize),
@@ -488,6 +489,7 @@ pub fn reset(world: &mut World) -> crate::TweenDispatchReport {
 fn retire_session(world: &mut World) {
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
         runtime.session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
+        runtime.scheduled_diagnostics = diagnostics::empty();
         // Keep releases and terminal delivery, suppress user markers and pending
         // completion handlers from the ending session. Waiters still settle.
         for event in &mut runtime.callbacks {

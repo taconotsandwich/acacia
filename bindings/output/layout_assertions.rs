@@ -1380,6 +1380,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenStatisticsFfi, live_sequences) == 4);
     assert!(std::mem::offset_of!(FfiTweenStatisticsFfi, reserved_callbacks) == 8);
     assert!(std::mem::offset_of!(FfiTweenStatisticsFfi, pending_notifications) == 12);
+    assert!(std::mem::size_of::<FfiTweenAdvanceDiagnosticFfi>() == 24);
+    assert!(std::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, clock) == 0);
+    assert!(std::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, phase) == 1);
+    assert!(std::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, has_error) == 2);
+    assert!(std::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, last_error) == 3);
+    assert!(std::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, consecutive_rejections) == 8);
+    assert!(std::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, discarded_time) == 16);
     assert!(std::mem::size_of::<FfiEntity>() == 8);
     assert!(std::mem::offset_of!(FfiEntity, bits) == 0);
     assert!(std::mem::size_of::<FfiVec2>() == 8);

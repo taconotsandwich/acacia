@@ -412,3 +412,26 @@ params = [
 name = "acacia_tween_output_release"
 returns = "StatusCode"
 params = [{ name = "lease", type = "*mut u8" }]
+
+[[types]]
+name = "TweenAdvanceDiagnosticFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenAdvanceDiagnostic"
+fields = [
+    { name = "clock", type = "u8" },
+    { name = "phase", type = "u8" },
+    { name = "has_error", type = "u8" },
+    { name = "last_error", type = "u8" },
+    { name = "consecutive_rejections", type = "u64" },
+    { name = "discarded_time", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_tween_copy_scheduled_diagnostics"
+returns = "StatusCode"
+params = [
+    { name = "output", type = "*mut TweenAdvanceDiagnosticFfi" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+]

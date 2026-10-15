@@ -2332,6 +2332,17 @@ impl FfiTweenError {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenAdvanceDiagnosticFfi {
+    pub clock: u8,
+    pub phase: u8,
+    pub has_error: u8,
+    pub last_error: u8,
+    pub consecutive_rejections: u64,
+    pub discarded_time: f64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNodeSpawnOptions {
     pub parent: FfiEntity,
     pub placement: u8,

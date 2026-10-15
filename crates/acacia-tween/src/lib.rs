@@ -66,7 +66,7 @@ pub use id::TweenId;
 pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use registry::TweenRegistry;
 pub use repeat::TweenRepeat;
-pub use runtime::TweenPreview;
+pub use runtime::{TweenPreview, diagnostics::TweenAdvanceDiagnostic};
 pub use sequence::TweenSequence;
 pub use settings::{
     TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase,
@@ -106,6 +106,13 @@ impl TweenPlugin {
             runtime::advance(world, delta_seconds, TweenClock::Manual, phase)?;
         }
         Ok(())
+    }
+
+    pub fn copy_scheduled_diagnostics(
+        world: &acacia_ecs::World,
+        destination: &mut [TweenAdvanceDiagnostic],
+    ) -> usize {
+        runtime::diagnostics::copy(world, destination)
     }
 
     pub fn copy_snapshots(world: &acacia_ecs::World, destination: &mut [TweenSnapshot]) -> usize {

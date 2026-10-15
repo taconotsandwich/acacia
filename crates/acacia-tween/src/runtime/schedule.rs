@@ -79,10 +79,7 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
         let report = world
             .get_resource_mut::<super::TweenRuntime>()
             .is_some_and(|runtime| {
-                let previous = &mut runtime.scheduled_errors[phase as usize * 2 + index];
-                let changed = error.is_some() && *previous != error;
-                *previous = error;
-                changed
+                runtime.scheduled_diagnostics[phase as usize * 2 + index].record(error, delta)
             });
         if report {
             tracing::error!(

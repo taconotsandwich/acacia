@@ -219,6 +219,7 @@ typedef struct acacia_tween_dispatch_report_ffi acacia_tween_dispatch_report_ffi
 typedef struct acacia_tween_callback_failure_ffi acacia_tween_callback_failure_ffi;
 typedef struct acacia_tween_capacity_ffi acacia_tween_capacity_ffi;
 typedef struct acacia_tween_statistics_ffi acacia_tween_statistics_ffi;
+typedef struct acacia_tween_advance_diagnostic_ffi acacia_tween_advance_diagnostic_ffi;
 typedef struct acacia_entity acacia_entity;
 typedef struct acacia_vec2 acacia_vec2;
 typedef struct acacia_vec3 acacia_vec3;
@@ -1928,6 +1929,15 @@ struct acacia_tween_callback_failure_ffi {
     uint32_t generation;
     const uint8_t* message;
     uint32_t message_length;
+};
+
+struct acacia_tween_advance_diagnostic_ffi {
+    uint8_t clock;
+    uint8_t phase;
+    uint8_t has_error;
+    uint8_t last_error;
+    uint64_t consecutive_rejections;
+    double discarded_time;
 };
 
 struct acacia_behavior_yield {
@@ -4442,6 +4452,7 @@ acacia_status_code acacia_tween_definition_play(const uint8_t* definition, const
 acacia_status_code acacia_tween_definition_release(uint8_t* definition);
 acacia_status_code acacia_tween_output_create(uint8_t kind, float x, float y, float z, float w, uint8_t** lease, uint64_t* id);
 acacia_status_code acacia_tween_output_release(uint8_t* lease);
+acacia_status_code acacia_tween_copy_scheduled_diagnostics(acacia_tween_advance_diagnostic_ffi* output, uint32_t capacity, uint32_t* out_count);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

@@ -9,6 +9,23 @@ public static class TweenPlugin
 
     private const int DrainBatchSize = 64;
 
+    public static unsafe int CopyScheduledDiagnostics(Span<TweenAdvanceDiagnostic> destination)
+    {
+        Span<FfiTweenAdvanceDiagnostic> buffer = stackalloc FfiTweenAdvanceDiagnostic[8];
+        uint count = 0;
+        fixed (FfiTweenAdvanceDiagnostic* pointer = buffer)
+            TweenLease.Check(NativeMethods.acacia_tween_copy_scheduled_diagnostics(
+                (IntPtr)pointer, (uint)Math.Min(destination.Length, buffer.Length), (IntPtr)(&count)));
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly var value = ref buffer[i];
+            destination[i] = new((TweenClock)value.Clock, (TweenUpdatePhase)value.Phase,
+                value.HasError == 0 ? null : (TweenError)value.LastError,
+                value.ConsecutiveRejections, value.DiscardedTime);
+        }
+        return (int)count;
+    }
+
     /// <summary>Copy active root snapshots into caller storage without allocating.</summary>
     public static unsafe int CopySnapshots(Span<TweenSnapshot> destination)
     {

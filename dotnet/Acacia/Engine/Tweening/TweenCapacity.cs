@@ -12,3 +12,6 @@ public readonly record struct TweenCapacity(uint Tweens, uint Sequences, uint Ti
 
 public readonly record struct TweenStatistics(uint LiveTweens, uint LiveSequences,
     uint ReservedCallbacks, uint PendingNotifications);
+
+public readonly record struct TweenAdvanceDiagnostic(TweenClock Clock, TweenUpdatePhase Phase,
+    TweenError? LastError, ulong ConsecutiveRejections, double DiscardedTime);

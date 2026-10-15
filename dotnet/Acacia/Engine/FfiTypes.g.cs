@@ -2581,6 +2581,17 @@ internal enum FfiTweenError : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenAdvanceDiagnostic
+{
+    public byte Clock;
+    public byte Phase;
+    public byte HasError;
+    public byte LastError;
+    public ulong ConsecutiveRejections;
+    public double DiscardedTime;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {
     public ulong Bits;

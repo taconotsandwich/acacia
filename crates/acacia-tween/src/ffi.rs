@@ -59,7 +59,9 @@ pub use curve::{
     acacia_tween_curve_create, acacia_tween_curve_evaluate, acacia_tween_curve_release,
     acacia_tween_ease_evaluate,
 };
-pub use diagnostics::acacia_tween_copy_snapshots;
+pub use diagnostics::{
+    TweenAdvanceDiagnosticFfi, acacia_tween_copy_scheduled_diagnostics, acacia_tween_copy_snapshots,
+};
 pub use dispatch::{
     TweenCallbackFailureFfi, TweenDispatchReportFfi, acacia_tween_callback_failure,
     acacia_tween_callback_failures_release, acacia_tween_drain_callbacks,
@@ -85,7 +87,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_init_capacity, acacia_tween_get_statistics, acacia_tween_lease_observe,
         acacia_tween_reset_begin, acacia_tween_reset_end, acacia_tween_reset_dispatch,
         acacia_tween_drain_callbacks, acacia_tween_callback_failure, acacia_tween_callback_failures_release,
-        acacia_tween_clip_validate_definition, acacia_tween_copy_snapshots,
+        acacia_tween_clip_validate_definition, acacia_tween_copy_snapshots, acacia_tween_copy_scheduled_diagnostics,
         acacia_tween_preview_begin, acacia_tween_preview_seek, acacia_tween_preview_restore, acacia_tween_preview_release,
         acacia_tween_binding_register, acacia_tween_binding_resolve,
         acacia_tween_clip_play, acacia_tween_lease_release, acacia_tween_lease_snapshot,
