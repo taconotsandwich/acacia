@@ -1,0 +1,373 @@
+# Particle systems: one ABI for ParticleSystem3D and ParticleSystem2D.
+#
+# Every entry point names the component by `dimension`, the ParticleDimension
+# code (1 = ParticleSystem2D, 2 = ParticleSystem3D). Vectors cross as Vec3; a
+# 2D emitter reads and writes their x and y.
+
+ffi_group = "Particles"
+
+[[types]]
+name = "ParticleSystem"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleSystem"
+doc = "A particle system's authored fields. Enumerations cross as their discriminants: backend (0 Cpu, 1 Gpu), seed_mode (0 Fixed, 1 Random), finished_action (0 None, 1 Disable, 2 Destroy)."
+fields = [
+    { name = "effect", type = "AssetRef<ParticleEffect>" },
+    { name = "seed", type = "u64" },
+    { name = "max_particles", type = "u32" },
+    { name = "sorting_order", type = "i32" },
+    { name = "simulation_speed", type = "f32" },
+    { name = "backend", type = "u8" },
+    { name = "seed_mode", type = "u8" },
+    { name = "auto_play", type = "u8" },
+    { name = "finished_action", type = "u8" },
+]
+
+[[types]]
+name = "ParticleSystemStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleSystemStatus"
+doc = "A particle system's runtime state. state: 0 Playing, 1 Paused, 2 Stopped, 3 Finishing."
+fields = [
+    { name = "particle_count", type = "u32" },
+    { name = "pending_emit", type = "u32" },
+    { name = "playback_time", type = "f32" },
+    { name = "state", type = "u8" },
+    { name = "emitting", type = "u8" },
+    { name = "alive", type = "u8" },
+]
+
+[[types]]
+name = "ParticleEmitParams"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleEmitParams"
+doc = "Per-particle overrides for an emit. flags selects the fields that apply: 1 position, 2 velocity, 4 lifetime, 8 size, 16 rotation, 32 angular_velocity, 64 color, 128 apply the shape to the position."
+fields = [
+    { name = "position", type = "Vec3" },
+    { name = "velocity", type = "Vec3" },
+    { name = "color", type = "FfiColor" },
+    { name = "lifetime", type = "f32" },
+    { name = "size", type = "f32" },
+    { name = "rotation", type = "f32" },
+    { name = "angular_velocity", type = "f32" },
+    { name = "flags", type = "u32" },
+]
+
+[[types]]
+name = "Particle"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticle"
+doc = "One particle in world space."
+fields = [
+    { name = "position", type = "Vec3" },
+    { name = "velocity", type = "Vec3" },
+    { name = "color", type = "FfiColor" },
+    { name = "age", type = "f32" },
+    { name = "lifetime", type = "f32" },
+    { name = "size", type = "f32" },
+    { name = "rotation", type = "f32" },
+    { name = "angular_velocity", type = "f32" },
+]
+
+[[types]]
+name = "ParticleParameterValue"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleParameterValue"
+doc = "A parameter value. kind: 0 Float (x), 1 Int (int_value), 2 Bool (x != 0), 3 Vec2 (x, y), 4 Vec3 (x, y, z), 5 Color (x, y, z, w)."
+fields = [
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+    { name = "int_value", type = "i32" },
+    { name = "kind", type = "u8" },
+]
+
+[[types]]
+name = "ParticleDeathEvent"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleDeathEvent"
+fields = [
+    { name = "emitter", type = "Entity" },
+    { name = "position", type = "Vec3" },
+    { name = "velocity", type = "Vec3" },
+    { name = "lifetime", type = "f32" },
+    { name = "dimension", type = "u8" },
+]
+
+[[types]]
+name = "ParticleCollisionEvent"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleCollisionEvent"
+fields = [
+    { name = "emitter", type = "Entity" },
+    { name = "collided_entity", type = "Entity" },
+    { name = "position", type = "Vec3" },
+    { name = "normal", type = "Vec3" },
+    { name = "dimension", type = "u8" },
+]
+
+[[types]]
+name = "ParticleSystemFinishedEvent"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiParticleSystemFinishedEvent"
+fields = [
+    { name = "emitter", type = "Entity" },
+    { name = "dimension", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_particle_system_get"
+package = "internal-particles"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "out", type = "*mut ParticleSystem" },
+]
+doc = "Read a particle system's authored fields."
+
+[[functions]]
+name = "acacia_particle_system_set"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "data", type = "*const ParticleSystem" },
+]
+doc = "Update a particle system's authored fields in place; never inserts the component."
+
+[[functions]]
+name = "acacia_particle_system_get_status"
+package = "internal-particles"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "out", type = "*mut ParticleSystemStatus" },
+]
+doc = "Read a particle system's state, live particle count and playback time."
+
+[[functions]]
+name = "acacia_particle_system_play"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+]
+doc = "Start or resume playing."
+
+[[functions]]
+name = "acacia_particle_system_pause"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+]
+doc = "Freeze the system, keeping its particles."
+
+[[functions]]
+name = "acacia_particle_system_stop"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "behavior", type = "u8" },
+]
+doc = "Stop emitting. behavior: 0 lets live particles finish, 1 clears them."
+
+[[functions]]
+name = "acacia_particle_system_restart"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "keep_seed", type = "bool" },
+]
+doc = "Clear the particles and play from the start."
+
+[[functions]]
+name = "acacia_particle_system_clear"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+]
+doc = "Remove every live particle without changing the playback state."
+
+[[functions]]
+name = "acacia_particle_system_simulate"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "seconds", type = "f32" },
+    { name = "restart", type = "bool" },
+]
+doc = "Advance the system by seconds now and leave it paused."
+
+[[functions]]
+name = "acacia_particle_system_emit"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "count", type = "u32" },
+]
+doc = "Emit count particles on the next step."
+
+[[functions]]
+name = "acacia_particle_system_emit_with"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "count", type = "u32" },
+    { name = "params", type = "*const ParticleEmitParams" },
+]
+doc = "Emit count particles on the next step with per-particle overrides."
+
+[[functions]]
+name = "acacia_particle_system_set_parameter"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "value", type = "*const ParticleParameterValue" },
+]
+doc = "Override a named parameter on this instance."
+
+[[functions]]
+name = "acacia_particle_system_get_parameter"
+package = "internal-particles"
+ffi_mode = "query"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out", type = "*mut ParticleParameterValue" },
+]
+doc = "Read a named parameter's value: the instance override, else the effect default. InvalidArgument when the effect declares no such parameter."
+
+[[functions]]
+name = "acacia_particle_system_has_parameter"
+package = "internal-particles"
+ffi_mode = "query"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out_has", type = "*mut bool" },
+]
+doc = "Whether the effect declares a named parameter."
+
+[[functions]]
+name = "acacia_particle_system_reset_parameter"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "name", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "out_removed", type = "*mut bool" },
+]
+doc = "Drop an instance override so the parameter reads its effect default."
+
+[[functions]]
+name = "acacia_particle_system_get_particles"
+package = "internal-particles"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "out_particles", type = "*mut Particle" },
+    { name = "capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Copy up to capacity live particles; out_count receives the live count. CPU backend only."
+
+[[functions]]
+name = "acacia_particle_system_set_particles"
+package = "internal-particles"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "particles", type = "*const Particle" },
+    { name = "count", type = "i32" },
+    { name = "out_written", type = "*mut i32" },
+]
+doc = "Replace the live particles; out_written (optional) receives how many fit the pool. CPU backend only."
+
+[[functions]]
+name = "acacia_particle_death_events_read"
+package = "internal-particles"
+ffi_mode = "event_buffer"
+returns = "i32"
+params = [
+    { name = "out_events", type = "*mut ParticleDeathEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy this frame's unread death events; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."
+
+[[functions]]
+name = "acacia_particle_collision_events_read"
+package = "internal-particles"
+ffi_mode = "event_buffer"
+returns = "i32"
+params = [
+    { name = "out_events", type = "*mut ParticleCollisionEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy this frame's unread collision events; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."
+
+[[functions]]
+name = "acacia_particle_finished_events_read"
+package = "internal-particles"
+ffi_mode = "event_buffer"
+returns = "i32"
+params = [
+    { name = "out_events", type = "*mut ParticleSystemFinishedEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy this frame's unread finished events; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."

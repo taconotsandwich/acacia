@@ -4,14 +4,14 @@ pub fn managed_component_category_exists(category: u32) -> bool {
 
 pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     match category {
-        0 => kind <= 65,
+        0 => matches!(kind, 0..=59 | 61..=65),
         1 => (43..=47).contains(&kind),
         2 => (3..=9).contains(&kind),
         3 => (48..=52).contains(&kind),
         4 => (21..=26).contains(&kind),
-        5 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 32 | 60),
+        5 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 32),
         6 => matches!(kind, 32),
-        7 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 60),
+        7 => matches!(kind, 16 | 17 | 18 | 29 | 30),
         _ => false,
     }
 }

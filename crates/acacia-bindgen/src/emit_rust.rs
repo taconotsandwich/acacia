@@ -425,12 +425,6 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_cloth") {
         return Some("acacia-cloth");
     }
-    if name.starts_with("acacia_particle_emitter_2d") {
-        return Some("acacia-particles2d");
-    }
-    if name.starts_with("acacia_particle_emitter") {
-        return Some("acacia-particles3d");
-    }
     if name.starts_with("acacia_particle") {
         return Some("internal-particles");
     }
@@ -569,6 +563,7 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
         "i32" => "i32".to_owned(),
         "i64" => "i64".to_owned(),
         "bool" => "u8".to_owned(),
+        "Entity" => "FfiEntity".to_owned(),
         _ => {
             if let Some(t) = all_types.iter().find(|t| t.name == ty) {
                 if t.generate_ffi {

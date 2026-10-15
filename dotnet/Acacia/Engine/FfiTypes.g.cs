@@ -657,13 +657,106 @@ internal struct FfiNavMeshStats
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiParticleEmitter
+internal struct FfiParticleSystem
 {
     public FfiAssetRef Effect;
     public ulong Seed;
     public uint MaxParticles;
+    public int SortingOrder;
+    public float SimulationSpeed;
     public byte Backend;
+    public byte SeedMode;
     public byte AutoPlay;
+    public byte FinishedAction;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParticleSystemStatus
+{
+    public uint ParticleCount;
+    public uint PendingEmit;
+    public float PlaybackTime;
+    public byte State;
+    public byte Emitting;
+    public byte Alive;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParticleEmitParams
+{
+    public Vec3 Position;
+    public Vec3 Velocity;
+    public FfiColor Color;
+    public float Lifetime;
+    public float Size;
+    public float Rotation;
+    public float AngularVelocity;
+    public uint Flags;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParticle
+{
+    public Vec3 Position;
+    public Vec3 Velocity;
+    public FfiColor Color;
+    public float Age;
+    public float Lifetime;
+    public float Size;
+    public float Rotation;
+    public float AngularVelocity;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParticleParameterValue
+{
+    public float X;
+    public float Y;
+    public float Z;
+    public float W;
+    public int IntValue;
+    public byte Kind;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParticleDeathEvent
+{
+    public Entity Emitter;
+    public Vec3 Position;
+    public Vec3 Velocity;
+    public float Lifetime;
+    public byte Dimension;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParticleCollisionEvent
+{
+    public Entity Emitter;
+    public Entity CollidedEntity;
+    public Vec3 Position;
+    public Vec3 Normal;
+    public byte Dimension;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiParticleSystemFinishedEvent
+{
+    public Entity Emitter;
+    public byte Dimension;
 }
 
 #endif

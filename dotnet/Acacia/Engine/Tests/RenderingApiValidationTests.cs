@@ -4,9 +4,6 @@ using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Lighting2D;
 using Acacia.Engine.Lighting3D;
-using Acacia.Engine.Particles;
-using Acacia.Engine.Particles2D;
-using Acacia.Engine.Particles3D;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
@@ -403,34 +400,6 @@ public class RenderingApiValidationTests
             () => decal.Material = AssetRef<MaterialAsset>.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => decal.Channels = (DecalChannels)8);
-    }
-
-    [Fact]
-    public void ParticleSystem3D_RejectsInvalidValuesBeforeNativeCall()
-    {
-        var particles = new ParticleSystem3D(TestEntity(60));
-
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Backend = (ParticleBackend)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.MaxParticles = -1);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Emit(-1));
-        particles.Emit(0);
-    }
-
-    [Fact]
-    public void ParticleSystem2D_RejectsInvalidValuesBeforeNativeCall()
-    {
-        var particles = new ParticleSystem2D(TestEntity(61));
-
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Backend = (ParticleBackend)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.MaxParticles = -1);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Emit(-1));
-        particles.Emit(0);
     }
 
     [Fact]

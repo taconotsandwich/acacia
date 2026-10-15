@@ -308,9 +308,18 @@ public class EventTests : IDisposable
         {
             new()
             {
+                Emitter = new Entity { Bits = 0 },
                 Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
                 Velocity = new Vec3 { X = 4f, Y = 5f, Z = 6f },
                 Lifetime = 0.25f,
+                Dimension = 2,
+            },
+            new()
+            {
+                Position = new Vec3 { X = 7f, Y = 8f },
+                Velocity = new Vec3 { X = 9f, Y = 10f },
+                Lifetime = 0.5f,
+                Dimension = 1,
             },
         });
 
@@ -318,9 +327,16 @@ public class EventTests : IDisposable
 
         var events = Read<ParticleDeathEvent>();
         Assert.Equal(1, events.Count);
+        Assert.Null(events[0].Emitter);
         Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
         Assert.Equal(new System.Numerics.Vector3(4f, 5f, 6f), events[0].Velocity);
         Assert.Equal(0.25f, events[0].Lifetime);
+
+        var events2D = Read<ParticleDeathEvent2D>();
+        Assert.Equal(1, events2D.Count);
+        Assert.Equal(new System.Numerics.Vector2(7f, 8f), events2D[0].Position);
+        Assert.Equal(new System.Numerics.Vector2(9f, 10f), events2D[0].Velocity);
+        Assert.Equal(0.5f, events2D[0].Lifetime);
     }
 
     [Fact]
@@ -333,6 +349,13 @@ public class EventTests : IDisposable
                 Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
                 Normal = new Vec3 { X = 0f, Y = 1f, Z = 0f },
                 CollidedEntity = new Entity { Bits = 0 },
+                Dimension = 2,
+            },
+            new()
+            {
+                Position = new Vec3 { X = 4f, Y = 5f },
+                Normal = new Vec3 { X = 1f, Y = 0f },
+                Dimension = 1,
             },
         });
 
@@ -343,6 +366,39 @@ public class EventTests : IDisposable
         Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
         Assert.Equal(new System.Numerics.Vector3(0f, 1f, 0f), events[0].Normal);
         Assert.Null(events[0].CollidedNode);
+        Assert.Null(events[0].Emitter);
+
+        var events2D = Read<ParticleCollisionEvent2D>();
+        Assert.Equal(1, events2D.Count);
+        Assert.Equal(new System.Numerics.Vector2(4f, 5f), events2D[0].Position);
+        Assert.Equal(new System.Numerics.Vector2(1f, 0f), events2D[0].Normal);
+    }
+
+    [Fact]
+    public void ParticleFinishedEvents_Dispatch_By_Dimension()
+    {
+        ParticleEventDispatcher.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
+        {
+            new() { Dimension = 2 },
+            new() { Dimension = 1 },
+            new() { Dimension = 1 },
+        });
+
+        Swap();
+
+        Assert.Equal(1, Read<ParticleSystemFinishedEvent>().Count);
+        Assert.Equal(2, Read<ParticleSystemFinishedEvent2D>().Count);
+        Assert.Null(Read<ParticleSystemFinishedEvent2D>()[0].Emitter);
+    }
+
+    [Fact]
+    public void ParticleEvents_With_An_Unknown_Dimension_Are_Rejected()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            ParticleEventDispatcher.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
+            {
+                new() { Dimension = 3 },
+            }));
     }
 
     [Fact]

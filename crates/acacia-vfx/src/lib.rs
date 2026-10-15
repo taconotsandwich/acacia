@@ -125,7 +125,9 @@ pub mod unstable {
         crate::render_gpu::read_gpu_particles_2d(world, entity)
     }
 
-    use crate::{ParticleCollisionEvent, ParticleDeathEvent};
+    use crate::{
+        ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
+    };
     use acacia_core::Entity;
     use glam::Vec3;
 
@@ -143,5 +145,14 @@ pub mod unstable {
         collided: Option<Entity>,
     ) -> ParticleCollisionEvent {
         ParticleCollisionEvent::new(position, normal, collided)
+    }
+
+    /// A finished event as the simulation reports it, for tests that feed
+    /// the event readers.
+    pub fn finished_event(
+        emitter: Entity,
+        dimension: ParticleDimension,
+    ) -> ParticleSystemFinishedEvent {
+        ParticleSystemFinishedEvent::new(emitter, dimension)
     }
 }

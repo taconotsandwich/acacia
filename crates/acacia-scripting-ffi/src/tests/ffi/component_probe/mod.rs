@@ -33,8 +33,9 @@ const RIGIDBODY_2D_KIND: u32 = 35;
 const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
 const TRANSFORM_2D_KIND: u32 = 53;
+/// The retired `ParticleSystemRenderer3D` facade's kind.
 #[cfg(feature = "acacia-particles3d")]
-const PARTICLE_SYSTEM_RENDERER_3D_KIND: u32 = 60;
+const RETIRED_PARTICLE_RENDERER_KIND: u32 = 60;
 
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
 #[test]
@@ -133,7 +134,7 @@ fn generated_probe_exposes_2d_components_and_categories() {
 
 #[cfg(feature = "acacia-particles3d")]
 #[test]
-fn generated_probe_exposes_particle_renderer_facade() {
+fn a_particle_system_is_not_a_renderer() {
     let mut world = World::new();
     world.register_enableable_component::<acacia_vfx::ParticleSystem3D>("ParticleSystem3D");
 
@@ -145,16 +146,17 @@ fn generated_probe_exposes_particle_renderer_facade() {
         Some(true)
     );
     assert_eq!(
-        managed_component_exists(&world, entity, PARTICLE_SYSTEM_RENDERER_3D_KIND),
-        Some(true)
+        managed_component_exists(&world, entity, RETIRED_PARTICLE_RENDERER_KIND),
+        None,
+        "the renderer facade kind is retired"
     );
     assert_eq!(
         managed_component_count(&world, entity, RENDERER_3D_CATEGORY),
-        Some(1)
+        Some(0)
     );
     assert_eq!(
         managed_component_first(&world, entity, RENDERER_3D_CATEGORY),
-        Some(PARTICLE_SYSTEM_RENDERER_3D_KIND)
+        None
     );
 }
 

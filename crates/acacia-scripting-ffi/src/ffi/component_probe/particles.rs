@@ -6,7 +6,7 @@ pub(super) fn exists(
     let _ = (world, entity);
 
     match kind {
-        31 | 60 => gated_component_exists!(
+        31 => gated_component_exists!(
             feature = "acacia-particles3d",
             acacia_vfx::ParticleSystem3D,
             world

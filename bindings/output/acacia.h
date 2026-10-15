@@ -52,8 +52,6 @@ typedef struct acacia_joint2_d acacia_joint2_d;
 typedef struct acacia_light acacia_light;
 typedef struct acacia_audio_play_options acacia_audio_play_options;
 typedef struct acacia_light2_d acacia_light2_d;
-typedef struct acacia_particle_death_event acacia_particle_death_event;
-typedef struct acacia_particle_collision_event acacia_particle_collision_event;
 typedef struct acacia_mesh_filter acacia_mesh_filter;
 typedef struct acacia_mesh_renderer acacia_mesh_renderer;
 typedef struct acacia_skin_influence acacia_skin_influence;
@@ -67,7 +65,14 @@ typedef struct acacia_ffi_session_status acacia_ffi_session_status;
 typedef struct acacia_ffi_net_stats acacia_ffi_net_stats;
 typedef struct acacia_ffi_replication_bridge_lease acacia_ffi_replication_bridge_lease;
 typedef struct acacia_ffi_replication_bridge_disconnect_lease acacia_ffi_replication_bridge_disconnect_lease;
-typedef struct acacia_particle_emitter acacia_particle_emitter;
+typedef struct acacia_particle_system acacia_particle_system;
+typedef struct acacia_particle_system_status acacia_particle_system_status;
+typedef struct acacia_particle_emit_params acacia_particle_emit_params;
+typedef struct acacia_particle acacia_particle;
+typedef struct acacia_particle_parameter_value acacia_particle_parameter_value;
+typedef struct acacia_particle_death_event acacia_particle_death_event;
+typedef struct acacia_particle_collision_event acacia_particle_collision_event;
+typedef struct acacia_particle_system_finished_event acacia_particle_system_finished_event;
 typedef struct acacia_physics_query_ffi acacia_physics_query_ffi;
 typedef struct acacia_raycast_hit_ffi acacia_raycast_hit_ffi;
 typedef struct acacia_physics_query2_d_ffi acacia_physics_query2_d_ffi;
@@ -349,6 +354,15 @@ struct acacia_nav_mesh_bake_settings_ffi {
     uint8_t _pad5;
 };
 
+struct acacia_particle_system_status {
+    uint32_t particle_count;
+    uint32_t pending_emit;
+    float playback_time;
+    uint8_t state;
+    uint8_t emitting;
+    uint8_t alive;
+};
+
 struct acacia_rigidbody2_d {
     float gravity_scale;
     float linear_damping;
@@ -515,14 +529,6 @@ struct acacia_ffi_net_stats {
 struct acacia_ffi_replication_bridge_disconnect_lease {
     uint64_t request_id;
     uint64_t peer;
-};
-
-struct acacia_particle_emitter {
-    acacia_asset_ref_t effect;
-    uint64_t seed;
-    uint32_t max_particles;
-    uint8_t backend;
-    uint8_t auto_play;
 };
 
 struct acacia_physics_query_ffi {
@@ -701,8 +707,34 @@ struct acacia_ffi_replication_bridge_lease {
     uint32_t _reserved;
 };
 
+struct acacia_particle_system {
+    acacia_asset_ref_t effect;
+    uint64_t seed;
+    uint32_t max_particles;
+    int32_t sorting_order;
+    float simulation_speed;
+    uint8_t backend;
+    uint8_t seed_mode;
+    uint8_t auto_play;
+    uint8_t finished_action;
+};
+
+struct acacia_particle_parameter_value {
+    float x;
+    float y;
+    float z;
+    float w;
+    int32_t int_value;
+    uint8_t kind;
+};
+
 struct acacia_entity {
     uint64_t bits;
+};
+
+struct acacia_particle_system_finished_event {
+    acacia_entity emitter;
+    uint8_t dimension;
 };
 
 struct acacia_vec2 {
@@ -770,18 +802,6 @@ struct acacia_box_collider {
     acacia_vec3 half_extents;
 };
 
-struct acacia_particle_death_event {
-    acacia_vec3 position;
-    acacia_vec3 velocity;
-    float lifetime;
-};
-
-struct acacia_particle_collision_event {
-    acacia_vec3 position;
-    acacia_vec3 normal;
-    acacia_entity collided_entity;
-};
-
 struct acacia_nav_mesh_hit_ffi {
     acacia_vec3 position;
     acacia_vec3 normal;
@@ -809,6 +829,22 @@ struct acacia_nav_mesh_stats_ffi {
     uint32_t _padding;
     acacia_vec3 bounds_min;
     acacia_vec3 bounds_max;
+};
+
+struct acacia_particle_death_event {
+    acacia_entity emitter;
+    acacia_vec3 position;
+    acacia_vec3 velocity;
+    float lifetime;
+    uint8_t dimension;
+};
+
+struct acacia_particle_collision_event {
+    acacia_entity emitter;
+    acacia_entity collided_entity;
+    acacia_vec3 position;
+    acacia_vec3 normal;
+    uint8_t dimension;
 };
 
 struct acacia_raycast_hit_ffi {
@@ -895,6 +931,28 @@ struct acacia_ffi_color {
     float g;
     float b;
     float a;
+};
+
+struct acacia_particle_emit_params {
+    acacia_vec3 position;
+    acacia_vec3 velocity;
+    acacia_ffi_color color;
+    float lifetime;
+    float size;
+    float rotation;
+    float angular_velocity;
+    uint32_t flags;
+};
+
+struct acacia_particle {
+    acacia_vec3 position;
+    acacia_vec3 velocity;
+    acacia_ffi_color color;
+    float age;
+    float lifetime;
+    float size;
+    float rotation;
+    float angular_velocity;
 };
 
 typedef uint8_t acacia_ffi_render_mode;
@@ -1592,8 +1650,6 @@ acacia_status_code acacia_light2d_set(acacia_entity entity, const acacia_light2_
 size_t acacia_shadow_caster2d_get(acacia_entity entity, acacia_vec2* buf, size_t cap);
 acacia_status_code acacia_shadow_caster2d_set(acacia_entity entity, const acacia_vec2* verts, size_t len);
 acacia_status_code acacia_shadow_caster2d_clear(acacia_entity entity);
-int32_t acacia_particle_death_events_read(acacia_particle_death_event* out_events, int32_t out_capacity);
-int32_t acacia_particle_collision_events_read(acacia_particle_collision_event* out_events, int32_t out_capacity);
 acacia_status_code acacia_project_material_set_uniform(uint64_t id_lo, uint64_t id_hi, uint64_t binding_signature, uint64_t property_key, uint8_t kind, const uint32_t* words, size_t word_count);
 acacia_status_code acacia_project_material_get_uniform(uint64_t id_lo, uint64_t id_hi, uint64_t binding_signature, uint64_t property_key, uint8_t kind, uint32_t* out_words, size_t word_count);
 acacia_status_code acacia_project_material_set_texture(uint64_t id_lo, uint64_t id_hi, uint64_t binding_signature, uint64_t property_key, const uint8_t* asset_id);
@@ -1795,26 +1851,26 @@ uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
 acacia_status_code acacia_node_asset_root_dimension(uint64_t handle, uint8_t* out_dimension);
 acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_transform3_d transform, uint8_t has_transform);
-acacia_status_code acacia_particle_emitter_get(acacia_entity entity, acacia_particle_emitter* out);
-acacia_status_code acacia_particle_emitter_set(acacia_entity entity, const acacia_particle_emitter* data);
-acacia_status_code acacia_particle_emitter_play(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_pause(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_stop(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_restart(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_emit(acacia_entity entity, uint32_t count);
-acacia_status_code acacia_particle_emitter_clear(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_is_playing(acacia_entity entity, uint8_t* out_playing);
-acacia_status_code acacia_particle_emitter_get_particle_count(acacia_entity entity, uint32_t* out_count);
-acacia_status_code acacia_particle_emitter_2d_get(acacia_entity entity, acacia_particle_emitter* out);
-acacia_status_code acacia_particle_emitter_2d_set(acacia_entity entity, const acacia_particle_emitter* data);
-acacia_status_code acacia_particle_emitter_2d_play(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_2d_pause(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_2d_stop(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_2d_restart(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_2d_emit(acacia_entity entity, uint32_t count);
-acacia_status_code acacia_particle_emitter_2d_clear(acacia_entity entity);
-acacia_status_code acacia_particle_emitter_2d_is_playing(acacia_entity entity, uint8_t* out_playing);
-acacia_status_code acacia_particle_emitter_2d_get_particle_count(acacia_entity entity, uint32_t* out_count);
+acacia_status_code acacia_particle_system_get(acacia_entity entity, uint8_t dimension, acacia_particle_system* out);
+acacia_status_code acacia_particle_system_set(acacia_entity entity, uint8_t dimension, const acacia_particle_system* data);
+acacia_status_code acacia_particle_system_get_status(acacia_entity entity, uint8_t dimension, acacia_particle_system_status* out);
+acacia_status_code acacia_particle_system_play(acacia_entity entity, uint8_t dimension);
+acacia_status_code acacia_particle_system_pause(acacia_entity entity, uint8_t dimension);
+acacia_status_code acacia_particle_system_stop(acacia_entity entity, uint8_t dimension, uint8_t behavior);
+acacia_status_code acacia_particle_system_restart(acacia_entity entity, uint8_t dimension, uint8_t keep_seed);
+acacia_status_code acacia_particle_system_clear(acacia_entity entity, uint8_t dimension);
+acacia_status_code acacia_particle_system_simulate(acacia_entity entity, uint8_t dimension, float seconds, uint8_t restart);
+acacia_status_code acacia_particle_system_emit(acacia_entity entity, uint8_t dimension, uint32_t count);
+acacia_status_code acacia_particle_system_emit_with(acacia_entity entity, uint8_t dimension, uint32_t count, const acacia_particle_emit_params* params);
+acacia_status_code acacia_particle_system_set_parameter(acacia_entity entity, uint8_t dimension, const uint8_t* name, int32_t len, const acacia_particle_parameter_value* value);
+acacia_status_code acacia_particle_system_get_parameter(acacia_entity entity, uint8_t dimension, const uint8_t* name, int32_t len, acacia_particle_parameter_value* out);
+acacia_status_code acacia_particle_system_has_parameter(acacia_entity entity, uint8_t dimension, const uint8_t* name, int32_t len, uint8_t* out_has);
+acacia_status_code acacia_particle_system_reset_parameter(acacia_entity entity, uint8_t dimension, const uint8_t* name, int32_t len, uint8_t* out_removed);
+acacia_status_code acacia_particle_system_get_particles(acacia_entity entity, uint8_t dimension, acacia_particle* out_particles, int32_t capacity, int32_t* out_count);
+acacia_status_code acacia_particle_system_set_particles(acacia_entity entity, uint8_t dimension, const acacia_particle* particles, int32_t count, int32_t* out_written);
+int32_t acacia_particle_death_events_read(acacia_particle_death_event* out_events, int32_t out_capacity);
+int32_t acacia_particle_collision_events_read(acacia_particle_collision_event* out_events, int32_t out_capacity);
+int32_t acacia_particle_finished_events_read(acacia_particle_system_finished_event* out_events, int32_t out_capacity);
 acacia_status_code acacia_options_load(uint32_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
 acacia_status_code acacia_options_save(uint32_t type_id, const uint8_t* data, uint32_t data_len);
 acacia_status_code acacia_options_reset(uint32_t type_id);

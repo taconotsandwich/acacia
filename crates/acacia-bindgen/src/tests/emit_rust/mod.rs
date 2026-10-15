@@ -145,6 +145,38 @@ fn snapshot_rust_ffi_types() {
 }
 
 #[test]
+fn entity_fields_cross_as_ffi_entity() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[types]]
+            name = "Entity"
+            kind = "struct"
+            fields = [{ name = "bits", type = "u64" }]
+
+            [[types]]
+            name = "Finished"
+            kind = "struct"
+            generate_ffi = true
+            fields = [
+                { name = "emitter", type = "Entity" },
+                { name = "dimension", type = "u8" },
+            ]
+        "#,
+    )
+    .unwrap();
+    let output = emit_rust_ffi_types(&model);
+    assert!(output.contains("pub emitter: FfiEntity,"), "{output}");
+}
+
+#[test]
 fn generated_ffi_retention_is_package_gated() {
     let model = ApiModel::load_str(
         r#"
@@ -178,11 +210,7 @@ fn generated_ffi_retention_is_package_gated() {
             returns = "StatusCode"
 
             [[functions]]
-            name = "acacia_particle_emitter_2d_get"
-            returns = "StatusCode"
-
-            [[functions]]
-            name = "acacia_particle_emitter_get"
+            name = "acacia_particle_system_get"
             returns = "StatusCode"
 
             [[functions]]
@@ -204,10 +232,7 @@ fn generated_ffi_retention_is_package_gated() {
     assert!(output
         .contains("#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"));
     assert!(output.contains(
-        "#[cfg(feature = \"acacia-particles2d\")]\n        fn acacia_particle_emitter_2d_get();"
-    ));
-    assert!(output.contains(
-        "#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_emitter_get();"
+        "#[cfg(feature = \"internal-particles\")]\n        fn acacia_particle_system_get();"
     ));
     assert!(output.contains(
         "#[cfg(feature = \"acacia-animation2d\")]\n        fn acacia_animator2d_play();"
@@ -219,10 +244,7 @@ fn generated_ffi_retention_is_package_gated() {
             "#[cfg(feature = \"acacia-window\")]\n    black_box(acacia_window_width as *const () as usize);"
         ));
     assert!(output.contains(
-            "#[cfg(feature = \"acacia-particles2d\")]\n    black_box(acacia_particle_emitter_2d_get as *const () as usize);"
-        ));
-    assert!(output.contains(
-            "#[cfg(feature = \"acacia-particles3d\")]\n    black_box(acacia_particle_emitter_get as *const () as usize);"
+            "#[cfg(feature = \"internal-particles\")]\n    black_box(acacia_particle_system_get as *const () as usize);"
         ));
     assert!(output.contains(
             "#[cfg(feature = \"acacia-animation2d\")]\n    black_box(acacia_animator2d_play as *const () as usize);"

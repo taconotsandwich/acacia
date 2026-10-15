@@ -164,14 +164,6 @@ csharp_type = "global::Acacia.Engine.Particles2D.ParticleSystem2D"
 rust_probe = "world.get_component::<acacia_vfx::ParticleSystem2D>(entity).is_some()"
 
 [[managed_components]]
-id = 60
-name = "ParticleSystemRenderer3D"
-enableable = true
-csharp_type = "global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D"
-csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_vfx::ParticleSystem3D>(entity).is_some()"
-
-[[managed_components]]
 id = 33
 name = "Transform3D"
 csharp_type = "Transform3D"

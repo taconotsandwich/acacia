@@ -119,8 +119,7 @@ public sealed partial class ImportFacadePass
             "SkinnedMeshRenderer3D" => "acacia.render3d.SkinnedMeshRenderer3D",
             "BillboardRenderer" => "acacia.render3d.BillboardRenderer",
             "Decal" => "acacia.render3d.Decal",
-            "ParticleSystem3D" or "ParticleSystemRenderer3D" =>
-                "acacia.particles3d.ParticleSystem3D",
+            "ParticleSystem3D" => "acacia.particles3d.ParticleSystem3D",
             "ParticleSystem2D" => "acacia.particles2d.ParticleSystem2D",
             "DirectionalLight3D" => "acacia.render3d.DirectionalLight3D",
             "PointLight3D" => "acacia.render3d.PointLight3D",

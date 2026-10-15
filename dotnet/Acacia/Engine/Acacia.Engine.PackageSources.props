@@ -426,18 +426,22 @@
     <Compile Include="NetworkingAttributes.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">
+    <Compile Include="Particles2D/Particle2D.cs" />
     <Compile Include="Particles2D/ParticleSystem2D.cs" />
     <Compile Include="Enablement/ParticleSystem2D.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
-    <Compile Include="ParticleEventNativeMethods.cs" />
     <Compile Include="Particles/ParticleEventDispatcher.cs" />
+    <Compile Include="Particles/ParticleEvents.cs" />
+    <Compile Include="Particles/ParticleParameter.cs" />
+    <Compile Include="Particles/ParticleParameters.cs" />
     <Compile Include="Particles/Particles.cs" />
+    <Compile Include="Particles/ParticleSystemNative.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
+    <Compile Include="Particles3D/Particle3D.cs" />
     <Compile Include="Particles3D/ParticleSystem3D.cs" />
     <Compile Include="Enablement/ParticleSystem3D.g.cs" />
-    <Compile Include="Particles3D/ParticleSystemRenderer3D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE'))))">
     <Compile Include="Persistence/AutoSaveConfig.cs" />
