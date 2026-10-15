@@ -419,7 +419,11 @@ fn ios_bundle_resource_references(
             ));
         };
         let name = top_level.to_string_lossy().into_owned();
-        if matches!(name.as_str(), "data" | "scripts" | "Info.plist") || name == app_name {
+        if matches!(
+            name.to_lowercase().as_str(),
+            "data" | "scripts" | "info.plist"
+        ) || name.to_lowercase() == app_name.to_lowercase()
+        {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 format!(

@@ -15,7 +15,7 @@ use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
 use crate::manifest::{BundleNativeLibrary, BundleResource, BundleSection};
 
 mod destinations;
-pub use destinations::{reserve_destination, reserve_directory, StagedDestinations};
+pub use destinations::{reserve_destination, reserve_directory, reserve_tree, StagedDestinations};
 
 /// Copy every declared native library that applies to `platform` into
 /// `destination_dir`, flat, under its own file name.

@@ -149,3 +149,24 @@ pub fn reserve_directory(
 ) -> Result<(), Error> {
     destinations.reserve(destination, owner, true)
 }
+
+pub fn reserve_tree(
+    destinations: &mut StagedDestinations,
+    path: &Path,
+    owner: &str,
+) -> Result<(), Error> {
+    let metadata = match std::fs::metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    if metadata.is_dir() {
+        reserve_directory(destinations, path, owner)?;
+        for entry in std::fs::read_dir(path)? {
+            reserve_tree(destinations, &entry?.path(), owner)?;
+        }
+        Ok(())
+    } else {
+        reserve_destination(destinations, path, owner)
+    }
+}

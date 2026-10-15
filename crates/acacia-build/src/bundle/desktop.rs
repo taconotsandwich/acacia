@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_fs::copy_dir_if_exists;
 use acacia_project::bundle_staging::{
-    declared_source_metadata, declared_source_path, reserve_destination, stage_native_libraries,
-    stage_resources, StagedDestinations,
+    declared_source_metadata, declared_source_path, reserve_destination, reserve_tree,
+    stage_native_libraries, stage_resources, StagedDestinations,
 };
 use acacia_project::manifest::{BundleSection, ProjectManifest};
 
@@ -70,6 +70,16 @@ pub fn bundle_macos(
             &executable_parent_payload(executable).join("scripts"),
             &resources.join("scripts"),
         )?;
+        reserve_tree(
+            &mut destinations,
+            &resources.join("data"),
+            "generated runtime data",
+        )?;
+        reserve_tree(
+            &mut destinations,
+            &resources.join("scripts"),
+            "generated managed scripts",
+        )?;
         stage_native_libraries(
             project_dir,
             bundle,
@@ -132,6 +142,16 @@ pub fn bundle_windows(
             &executable_parent_payload(executable).join("scripts"),
             &bundle_dir.join("scripts"),
         )?;
+        reserve_tree(
+            &mut destinations,
+            &bundle_dir.join("data"),
+            "generated runtime data",
+        )?;
+        reserve_tree(
+            &mut destinations,
+            &bundle_dir.join("scripts"),
+            "generated managed scripts",
+        )?;
         stage_native_libraries(
             project_dir,
             bundle,
@@ -193,6 +213,16 @@ pub fn bundle_linux(
         copy_dir_if_exists(
             &executable_parent_payload(executable).join("scripts"),
             &bundle_dir.join("scripts"),
+        )?;
+        reserve_tree(
+            &mut destinations,
+            &bundle_dir.join("data"),
+            "generated runtime data",
+        )?;
+        reserve_tree(
+            &mut destinations,
+            &bundle_dir.join("scripts"),
+            "generated managed scripts",
         )?;
         stage_native_libraries(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
         stage_resources(project_dir, bundle, platform, bundle_dir, &mut destinations)?;

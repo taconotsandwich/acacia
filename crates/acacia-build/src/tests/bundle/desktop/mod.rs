@@ -1,4 +1,5 @@
 use super::*;
+mod generated_payload;
 
 fn write_bundle_manifest(project_dir: &Path, bundle_toml: &str) {
     std::fs::write(

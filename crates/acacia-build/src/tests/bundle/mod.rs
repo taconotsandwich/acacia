@@ -463,29 +463,38 @@ fn test_bundle_ios_rejects_resources_that_collide_with_generated_payloads() {
     std::fs::create_dir_all(&linked).unwrap();
     std::fs::write(linked.join("libacacia_runtime.a"), "runtime").unwrap();
     std::fs::write(dir.path().join("settings.bin"), "settings").unwrap();
-    let bundle = BundleSection {
-        resources: vec![BundleResource {
-            source: "settings.bin".to_string(),
-            destination: Some("data/settings.bin".to_string()),
-            platforms: vec!["ios".to_string()],
-        }],
-        ..BundleSection::default()
-    };
+    for destination in [
+        "data/settings.bin",
+        "DATA/settings.bin",
+        "info.plist",
+        "testgame",
+    ] {
+        let bundle = BundleSection {
+            resources: vec![BundleResource {
+                source: "settings.bin".to_string(),
+                destination: Some(destination.to_string()),
+                platforms: vec!["ios".to_string()],
+            }],
+            ..BundleSection::default()
+        };
 
-    let error = bundle_ios(
-        &dir.path().join("out"),
-        "TestGame",
-        &linked,
-        dir.path(),
-        &bundle,
-        TargetPlatform::Ios,
-        false,
-    )
-    .unwrap_err();
+        let error = bundle_ios(
+            &dir.path().join("out"),
+            "TestGame",
+            &linked,
+            dir.path(),
+            &bundle,
+            TargetPlatform::Ios,
+            false,
+        )
+        .unwrap_err();
 
-    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
-    assert!(error.to_string().contains("generated app payload"));
-    assert!(error.to_string().contains("data"));
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+        assert!(error.to_string().contains("generated app payload"));
+        assert!(error
+            .to_string()
+            .contains(destination.split('/').next().unwrap()));
+    }
 }
 
 #[test]
