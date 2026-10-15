@@ -17,6 +17,7 @@
 //! states.
 
 pub(crate) mod field;
+pub(crate) mod field_scroll;
 pub(crate) mod field_variant;
 pub(crate) use field::*;
 mod number;

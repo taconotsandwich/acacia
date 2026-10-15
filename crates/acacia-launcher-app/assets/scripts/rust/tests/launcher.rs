@@ -2,6 +2,8 @@ extern crate acacia_launcher_ui;
 
 #[path = "launcher/framework.rs"]
 mod framework;
+#[path = "launcher/parity.rs"]
+mod parity;
 
 use acacia_app::App;
 use acacia_core::Entity;

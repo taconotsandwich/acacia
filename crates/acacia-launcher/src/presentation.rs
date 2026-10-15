@@ -71,6 +71,12 @@ impl LauncherController {
         self.selected = path;
     }
     pub fn refresh(&mut self) {
+        // A refresh also forgets the editors that have exited since the last
+        // one. A failed save keeps their sessions on disk until a later save,
+        // and every reader checks the pid before trusting a session anyway.
+        if crate::lifecycle::clean_inactive_sessions(&mut self.config) {
+            let _ = self.store.save_config(&self.config);
+        }
         self.projects =
             scan_projects_with_editor_manifest(&self.config, self.editor_manifest.as_ref());
         if self.selection().is_none() {

@@ -107,3 +107,38 @@ fn field_content_transform_keeps_pointer_and_platform_caret_on_the_painted_text(
         "the transformed painted caret must hit the same character"
     );
 }
+
+#[test]
+fn field_content_keeps_the_caret_of_a_focused_overflowing_field_in_view() {
+    let html = r#"<style>
+        html, body { width:100%; height:100%; margin:0; }
+        #f { width:100px; height:30px; box-sizing:border-box;
+            padding:0 10px; border-width:0; font-size:20px; line-height:24px;
+            overflow:hidden; }
+        </style><input id="f">"#;
+    let (mut world, entity) = input_canvas(html, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
+    pointer_frame(&mut world, [20.0, 14.0], &[]);
+    type_frame(&mut world, [20.0, 14.0], "abcdefghijklmnop");
+    key_frame(&mut world, [20.0, 14.0], &[]);
+    placeholder_frame(&mut world);
+    let end = caret_x(&world, entity, input);
+    assert!(
+        end > 80.0 && end <= 90.0,
+        "the caret at the end stays inside the content box: {end}"
+    );
+    let state = canvas(&world, entity);
+    let platform_caret = crate::systems::controls::text_input_caret_rect(&state, input).unwrap();
+    assert_close(platform_caret.x, end, "platform caret x");
+    let hit = crate::systems::controls::text_input_hit(&state, input, [20.0, 14.0]).unwrap();
+    assert!(
+        hit.offset > 4,
+        "a press hits the scrolled text it lands on: {}",
+        hit.offset
+    );
+    drop(state);
+    tap_keys(&mut world, &[], &["Home"]);
+    placeholder_frame(&mut world);
+    assert_close(caret_x(&world, entity, input), 10.0, "caret at the start");
+}

@@ -269,7 +269,10 @@ impl LauncherStore {
         config.project_root = expand_user_path(&config.project_root)?;
         config.known_projects = normalize_records(std::mem::take(&mut config.known_projects))?;
         config.recent_projects = normalize_records(std::mem::take(&mut config.recent_projects))?;
-        if !settings_exists || !state_exists {
+        // Nothing watches an editor close, so the session it leaves behind is
+        // dropped for good by the next launcher that reads the state.
+        let pruned = lifecycle::clean_inactive_sessions(&mut config);
+        if pruned || !settings_exists || !state_exists {
             self.save_config(&config)?;
         }
         Ok(config)

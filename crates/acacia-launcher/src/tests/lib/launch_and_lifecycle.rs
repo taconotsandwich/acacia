@@ -291,6 +291,61 @@ fn active_session_pid_reports_a_running_session_and_prunes_stale_ones() {
     assert_eq!(config.active_sessions.len(), 1);
 }
 
+/// A pid that used to be real but has already exited.
+fn exited_pid() -> u32 {
+    let mut exited = Command::new("true").spawn().unwrap();
+    let pid = exited.id();
+    exited.wait().unwrap();
+    pid
+}
+
+#[test]
+fn load_config_prunes_and_persists_sessions_whose_editor_exited() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap();
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("running-project"),
+        pid: std::process::id(),
+    });
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("stale-project"),
+        pid: exited_pid(),
+    });
+    store.save_config(&config).unwrap();
+
+    let reloaded = store.load_config().unwrap();
+
+    assert_eq!(reloaded.active_sessions.len(), 1);
+    assert_eq!(reloaded.active_sessions[0].pid, std::process::id());
+    let state = fs::read_to_string(store.state_path()).unwrap();
+    assert!(state.contains("running-project"), "{state}");
+    assert!(!state.contains("stale-project"), "{state}");
+}
+
+#[test]
+fn refresh_prunes_and_persists_sessions_whose_editor_exited() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap();
+    config.project_root = temp.path().join("projects");
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("running-project"),
+        pid: std::process::id(),
+    });
+    config.active_sessions.push(EditorSession {
+        project_path: temp.path().join("stale-project"),
+        pid: exited_pid(),
+    });
+    let mut controller = crate::presentation::LauncherController::new(store.clone(), config, None);
+
+    controller.refresh();
+
+    let state = fs::read_to_string(store.state_path()).unwrap();
+    assert!(state.contains("running-project"), "{state}");
+    assert!(!state.contains("stale-project"), "{state}");
+}
+
 #[test]
 #[ignore = "moves a temporary directory to the operating system Trash"]
 fn system_trash_moves_directory_to_os_trash() {

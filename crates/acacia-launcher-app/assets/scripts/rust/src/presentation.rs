@@ -2,6 +2,7 @@ use crate::state::LauncherState;
 use acacia_launcher::presentation::{
     empty_projects_message, movable_to_trash, project_details, removable_from_list,
 };
+use acacia_launcher::ProjectInfo;
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue};
 
@@ -30,10 +31,13 @@ impl View {
             ("detail-title", if create { "New Project".into() } else { selection.map(|project| project.name.clone()).unwrap_or("No project selected".into()) }),
             ("detail-path", if create { controller.project_root().display().to_string() } else { selection.map(|project| project.path.display().to_string()).unwrap_or("Select a project from the list.".into()) }),
             ("detail-status", if create { "Choose engine packages before creating.".into() } else { selection.map(|project| project.status.clone()).unwrap_or("Select a project, create one, or add an existing project.".into()) }),
+            ("detail-tone", if create || selection.is_some_and(|project| project.valid) { "".into() } else { "warn".into() }),
             ("detail-body", selection.map(project_details).unwrap_or_else(|| format!("No project selected.\nProject root: {}\nCreate a new project or add an existing project below.", controller.project_root().display()))),
             ("selected-name", selection.map(|project| project.name.clone()).unwrap_or("No selection".into())),
-            ("delete-name", pending.map(|project| format!("Delete {}?", project.name)).unwrap_or_default()),
+            ("delete-name", pending.map(delete_question).unwrap_or_default()),
             ("create-caption", if !state.create_error.is_empty() { state.create_error.clone() } else if state.project_name.is_empty() { "Enter a project name to continue".into() } else { controller.preview_project_path(&state.project_name) }),
+            ("caption-tone", if !state.create_error.is_empty() || state.project_name.is_empty() { "warn".into() } else { "".into() }),
+            ("name-box", if state.project_name.is_empty() { "invalid".into() } else { "".into() }),
         ];
         let flags = vec![
             ("create-mode", create),
@@ -73,16 +77,13 @@ impl View {
                     )
                     .text(
                         "class",
-                        format!(
-                            "{} {}",
-                            if selection.is_some_and(|selected| selected.path == project.path) {
-                                "selected"
-                            } else {
-                                ""
-                            },
-                            if project.valid { "" } else { "invalid" }
-                        ),
+                        if selection.is_some_and(|selected| selected.path == project.path) {
+                            "selected"
+                        } else {
+                            ""
+                        },
                     )
+                    .text("validity", if project.valid { "" } else { "invalid" })
             })
             .collect();
         let packages = controller
@@ -120,6 +121,7 @@ impl View {
                     .text("state", format!("{} | {}", row.domain, row.state))
                     .text("action", &row.action)
                     .text("tooltip", package_tooltip(&row.action))
+                    .text("toggle", package_toggle(&row.action))
                     .flag("package", !row.is_header)
                     .flag("action-visible", !row.action.is_empty())
                     .flag("editable", row.editable && !row.action.is_empty())
@@ -168,6 +170,29 @@ impl View {
         collections.publish(commands, document, "projects", self.projects);
         collections.publish(commands, document, "packages", self.packages);
         collections.publish(commands, document, "templates", self.templates);
+    }
+}
+
+/// Slint's delete banner asks only what it offers.
+fn delete_question(project: &ProjectInfo) -> String {
+    let name = &project.name;
+    match (
+        removable_from_list(project.external, project.missing),
+        movable_to_trash(project.missing),
+    ) {
+        (true, true) => format!("Remove {name} from the list, or move it to Trash?"),
+        (true, false) => format!("Remove {name} from the list?"),
+        _ => format!("Move {name} to Trash?"),
+    }
+}
+
+/// Slint draws Add and Remove as icon buttons, and the other package actions
+/// as words on a disabled button.
+fn package_toggle(action: &str) -> &'static str {
+    match action {
+        "Add" => "adds",
+        "Remove" => "removes",
+        _ => "",
     }
 }
 

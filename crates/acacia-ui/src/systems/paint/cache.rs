@@ -1,5 +1,6 @@
 use super::*;
 
+use crate::systems::controls::field_scroll;
 use crate::systems::coordinates::NodeCoordinates;
 
 /// What the node at `idx` presents as its own content.
@@ -122,6 +123,7 @@ fn emit_cached_node_geometry(
     opacity: f32,
     text_color: Option<Color>,
     selected: Option<&SelectedRun>,
+    scroll: f32,
 ) -> NodeGeometry {
     let node = view.node(idx);
     let replaced = replaced_image(view, idx);
@@ -184,6 +186,7 @@ fn emit_cached_node_geometry(
         {
             let content =
                 crate::systems::coordinates::content_rect(layout_tree, node, *absolute_layout);
+            let content = field_scroll::scrolled(&content, scroll);
             super::geometry::append_shaped_text(
                 &mut geometry,
                 view.style(idx),
@@ -342,6 +345,13 @@ pub(super) fn paint_node_cached(
             NodeGeometry::default()
         } else {
             let emitted_at = promoted.map_or(style.opacity, |_| 1.0);
+            let text_layout = view.nodes[idx as usize]
+                .taffy_node
+                .map_or(absolute_layout, |node| {
+                    crate::systems::coordinates::content_rect(layout_tree, node, absolute_layout)
+                });
+            // A focused field scrolls its text, caret and selection together.
+            let scroll = field_scroll::paint_scroll(view, idx, &text_layout, &text_input_paint);
             let mut geometry = emit_cached_node_geometry(
                 view,
                 layout_tree,
@@ -352,18 +362,14 @@ pub(super) fn paint_node_cached(
                 emitted_at,
                 placeholder_color,
                 selected_run.as_ref(),
+                scroll,
             );
-            let text_layout = view.nodes[idx as usize]
-                .taffy_node
-                .map_or(absolute_layout, |node| {
-                    crate::systems::coordinates::content_rect(layout_tree, node, absolute_layout)
-                });
             crate::systems::controls::append_control_parts(
                 &mut geometry,
                 view,
                 idx,
                 &absolute_layout,
-                &text_layout,
+                &field_scroll::scrolled(&text_layout, scroll),
                 text_input_paint,
                 emitted_at,
             );

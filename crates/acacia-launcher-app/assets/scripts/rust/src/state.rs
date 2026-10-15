@@ -81,15 +81,28 @@ impl LauncherState {
             .position(|project| project.path.to_string_lossy() == key)
         {
             self.controller.select(index as i32);
+            self.present_projects();
             self.revision += 1;
         }
+    }
+
+    /// Slint redraws the project list after a selection, a removal prompt and
+    /// every rescan, and the redraw puts the project root back in its field.
+    fn present_projects(&mut self) {
+        self.project_root_input = self.controller.project_root().display().to_string();
+    }
+
+    /// Slint's `refresh_window`: rescan the projects, then redraw them.
+    fn refresh_window(&mut self) {
+        self.controller.refresh();
+        self.present_projects();
     }
 
     pub fn command(&mut self, command: &str, key: Option<&str>) {
         self.revision += 1;
         match command {
             "refresh" => {
-                self.controller.refresh();
+                self.refresh_window();
                 self.status = "Projects refreshed".into();
             }
             "new-project" => {
@@ -143,11 +156,13 @@ impl LauncherState {
                     }
                     Err(error) => format!("Add external failed: {error}"),
                 };
+                self.refresh_window();
             }
             "create-project" => match self.controller.create(&self.project_name) {
                 Ok(project) => {
                     self.project_name.clear();
                     self.create_error.clear();
+                    self.present_projects();
                     self.status = format!("Created {}", project.name);
                 }
                 Err(error) => {
@@ -171,12 +186,14 @@ impl LauncherState {
                         }
                         Err(error) => format!("Open failed: {error}"),
                     };
+                self.refresh_window();
             }
             "reveal" => {
                 self.status = match self.controller.reveal(self.controller.selected_index()) {
                     Ok(()) => "Revealed project".into(),
                     Err(error) => format!("Reveal failed: {error}"),
-                }
+                };
+                self.refresh_window();
             }
             "delete-project" => {
                 self.controller
@@ -191,9 +208,11 @@ impl LauncherState {
                     )
                     .into();
                 }
+                self.present_projects();
             }
             "cancel-delete" => {
                 self.controller.cancel_removal();
+                self.present_projects();
                 self.status = "Delete canceled".into();
             }
             "trash-project" | "unregister-project" => {
@@ -212,8 +231,10 @@ impl LauncherState {
                         "Removed project from list"
                     }
                     .into(),
+                    Err(error) if trash => format!("Delete failed: {error}"),
                     Err(error) => format!("Remove failed: {error}"),
                 };
+                self.refresh_window();
             }
             _ => {}
         }
@@ -228,12 +249,10 @@ impl LauncherState {
 
     fn apply_root(&mut self, path: PathBuf) {
         self.status = match self.controller.change_project_root(path) {
-            Ok(()) => {
-                self.project_root_input = self.controller.project_root().display().to_string();
-                "Project root updated".into()
-            }
+            Ok(()) => "Project root updated".into(),
             Err(error) => format!("Project root failed: {error}"),
         };
+        self.refresh_window();
     }
 
     pub fn folder_result(&mut self, target: FolderTarget, path: Option<PathBuf>) {
@@ -245,7 +264,10 @@ impl LauncherState {
                 self.external_path = path.display().to_string();
                 self.status = "External project path selected".into();
             }
-            (FolderTarget::Root, None) => self.status = "Project root browse canceled".into(),
+            (FolderTarget::Root, None) => {
+                self.refresh_window();
+                self.status = "Project root browse canceled".into();
+            }
             (FolderTarget::External, None) => {
                 self.status = "External project browse canceled".into()
             }
