@@ -11,6 +11,8 @@ import resource
 import subprocess
 import sys
 import time
+sys.dont_write_bytecode = True
+from tween_reference import validate_reference
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -68,6 +70,15 @@ def main():
         parser.error("choose a new evidence directory to preserve previous results")
     output.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()
+    config = json.loads((ROOT / "crates/acacia-tween/tests/performance-budgets.json").read_text())
+    reference_identity = None
+    if args.performance:
+        try:
+            environment, reference_identity = validate_reference(
+                ROOT, environment, config["reference"], capture("rustc", "-Vv"),
+                capture("dotnet", "--version"), capture("lscpu"))
+        except ValueError as error:
+            parser.error(str(error))
     environment.update(ACACIA_REQUIRE_NATIVE_FFI="1", DOTNET_CLI_UI_LANGUAGE="en-US",
                        MSBUILDDISABLENODEREUSE="1", UseSharedCompilation="false",
                        DOTNET_CLI_USE_MSBUILD_SERVER="0", CARGO_INCREMENTAL="0",
@@ -85,6 +96,7 @@ def main():
                             "RUSTFLAGS", "CARGO_INCREMENTAL", "CARGO_BUILD_JOBS",
                             "ACACIA_REQUIRE_NATIVE_FFI", "DOTNET_TieredCompilation")},
         "affinity_cpu": args.cpu,
+        "reference_configuration": reference_identity,
         "steps": [],
     }
     evidence_path = output / "execution.json"
@@ -117,10 +129,13 @@ def main():
 
     cargo = ["cargo", "test", "--locked", "-p", "acacia-tween"]
     managed = ["dotnet", "test", "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
+               "--configuration", "Debug", "-p:Optimize=false",
                "--nologo", "-p:AcaciaWorkspaceTargetDir=" + str(ROOT / "target/acacia-dev/managed-tween-adapters-ffi"),
                "--logger", "console;verbosity=detailed", "--results-directory", str(output)]
     save()
     try:
+        run("reference-tests", [sys.executable, "-B", "-m", "unittest", "discover",
+                                "-s", ".config/just", "-p", "test_tween_reference.py"])
         if args.acceptance:
             run("native", cargo + ["--all-features"])
             run("allocations", cargo + ["--no-default-features", "--features",
@@ -130,9 +145,6 @@ def main():
         if args.acceptance:
             run("managed", managed + ["--filter", "FullyQualifiedName~Tween", "--logger", "trx;LogFileName=tween.trx"])
         if args.performance:
-            config = json.loads((ROOT / "crates/acacia-tween/tests/performance-budgets.json").read_text())
-            if config["reference"]["cpu"] not in evidence["cpu"]:
-                raise RuntimeError("latency budgets require their recorded reference CPU")
             evidence["budgets"] = config
             for attempt in range(1, 4):
                 native = f"performance-native-{attempt}"
@@ -150,6 +162,12 @@ def main():
                     raise RuntimeError("\n".join(failures))
         if capture("git", "rev-parse", "HEAD") != evidence["commit"] or capture("git", "status", "--porcelain"):
             raise RuntimeError("source changed during verification")
+        if args.performance:
+            _, final_identity = validate_reference(
+                ROOT, environment, config["reference"], capture("rustc", "-Vv"),
+                capture("dotnet", "--version"), capture("lscpu"))
+            if final_identity != reference_identity:
+                raise RuntimeError("reference configuration changed during verification")
         evidence["passed"] = True
     except Exception as error:
         evidence["passed"] = False

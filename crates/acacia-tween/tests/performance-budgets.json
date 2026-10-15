@@ -2,13 +2,82 @@
   "reference": {
     "cpu": "AMD Ryzen 9 9950X3D",
     "os": "Linux x86_64",
-    "native_profile": "test, workspace opt-level=1, dependencies opt-level=3, debug=0, incremental=false, bfd",
+    "native_profile": "test/dev, workspace opt-level=1, dependencies opt-level=2, selected hot crates opt-level=3, debug=0, incremental=false, bfd",
     "managed_profile": "Debug net10.0, required native adapters, warmed JIT",
     "measurement_feature": false,
     "timing_policy": "p95 per isolated operation; no concurrent builds; three runs must pass",
     "allocation_policy": "exact current-thread requests and bytes; GC counts include cleanup",
     "scope": "local workload budgets; no claim of PrimeTween parity",
-    "affinity": "Optional --cpu pins the entire performance child process; selected CPU is retained in execution.json"
+    "affinity": "Optional --cpu pins the entire performance child process; selected CPU is retained in execution.json",
+    "build": {
+      "host": "x86_64-unknown-linux-gnu",
+      "rust_commit": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+      "dotnet_sdk": "10.0.401",
+      "cargo_profiles": {
+        "dev": {
+          "debug": 1,
+          "opt-level": 1,
+          "package": {
+            "*": {
+              "opt-level": 2
+            },
+            "acacia-ecs": {
+              "opt-level": 3
+            },
+            "acacia-audio": {
+              "opt-level": 3
+            },
+            "acacia-render": {
+              "opt-level": 3
+            },
+            "acacia-gpu": {
+              "opt-level": 3
+            },
+            "acacia-physics3d": {
+              "opt-level": 3
+            },
+            "acacia-physics3d-rapier": {
+              "opt-level": 3
+            },
+            "acacia-material": {
+              "opt-level": 3
+            },
+            "rapier3d": {
+              "opt-level": 3
+            },
+            "rapier2d": {
+              "opt-level": 3
+            },
+            "acacia-physics2d": {
+              "opt-level": 3
+            },
+            "acacia-physics2d-rapier": {
+              "opt-level": 3
+            },
+            "acacia-render2d": {
+              "opt-level": 3
+            },
+            "acacia-animation3d": {
+              "opt-level": 3
+            },
+            "acacia-animation2d": {
+              "opt-level": 3
+            }
+          }
+        }
+      },
+      "environment": {
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "1",
+        "CARGO_PROFILE_TEST_OPT_LEVEL": "1",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0",
+        "CARGO_PROFILE_DEV_INCREMENTAL": "false",
+        "CARGO_PROFILE_TEST_INCREMENTAL": "false",
+        "CARGO_INCREMENTAL": "0",
+        "RUSTFLAGS": "-C link-arg=-fuse-ld=bfd"
+      },
+      "managed_configuration": "Debug"
+    }
   },
   "budgets": {
     "native.play.warm.1": {
