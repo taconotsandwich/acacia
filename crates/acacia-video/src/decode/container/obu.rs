@@ -34,7 +34,7 @@ pub(super) fn is_random_access_point(packet: &[u8]) -> bool {
 }
 
 /// Split one OBU off the front, returning its type and what follows.
-fn next_obu(packet: &[u8]) -> Option<(u8, &[u8])> {
+pub(crate) fn next_obu(packet: &[u8]) -> Option<(u8, &[u8])> {
     let (&header, rest) = packet.split_first()?;
     // obu_forbidden_bit must be zero; anything else is not an OBU stream, and
     // continuing would report a type read out of unrelated bytes.
