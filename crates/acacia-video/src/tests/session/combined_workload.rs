@@ -27,6 +27,9 @@ fn full_hd_video_and_time_stretch_release_soak() {
     if cfg!(debug_assertions) {
         panic!("run this workload with --release");
     }
+    if qualification::run_as_application() {
+        return;
+    }
     let path = std::env::var_os("ACACIA_VIDEO_SOAK_MEDIA").expect("full-HD fixture path");
     let path = std::path::PathBuf::from(path).canonicalize().unwrap();
     let media = std::fs::read(&path).unwrap();
@@ -196,18 +199,30 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
         );
         let teardown_cpu_start = thread_cpu_time();
         let teardown_start = Instant::now();
+        let mut stop_times = [Duration::ZERO; 4];
+        let mut drop_times = [Duration::ZERO; 4];
+        let render_time;
         {
             let state = app.world.resource::<AudioState>();
             let clock = app.world.resource::<AudioClock>();
             for (index, session) in sessions.iter_mut().enumerate() {
+                let start = Instant::now();
                 underruns += session.audio_underrun_frames();
                 session.stop();
                 let update = session.tick(0.0, Some(route(&state, &clock, index)));
                 assert_playback_healthy(session, &update);
+                stop_times[index] = start.elapsed();
             }
+            let start = Instant::now();
             state.render_into(&mut output).unwrap();
+            render_time = start.elapsed();
         }
-        drop(sessions);
+        for (index, session) in sessions.into_iter().enumerate() {
+            let start = Instant::now();
+            drop(session);
+            drop_times[index] = start.elapsed();
+        }
+        let wait_start = Instant::now();
         let deadline = teardown_start + Duration::from_secs(3);
         while budget.live_decoders() != 0 {
             assert!(
@@ -223,7 +238,15 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             let cpu = thread_cpu_time()
                 .zip(teardown_cpu_start)
                 .map(|(end, start)| end.saturating_sub(start));
-            slow_unloads.push((cycle, teardown, cpu));
+            slow_unloads.push((
+                cycle,
+                teardown,
+                cpu,
+                stop_times,
+                render_time,
+                drop_times,
+                wait_start.elapsed(),
+            ));
         }
     }
     {
@@ -251,7 +274,7 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
         started.elapsed()
     );
     println!(
-        "render thread CPU maximum={max_render_cpu:?}; slow renders (cycle, block, wall, thread CPU)={slow_blocks:?}; slow unloads (cycle, wall, thread CPU)={slow_unloads:?}"
+        "render thread CPU maximum={max_render_cpu:?}; slow renders (cycle, block, wall, thread CPU)={slow_blocks:?}; slow unloads (cycle, wall, thread CPU, stops, final render, drops, lease wait)={slow_unloads:?}"
     );
     if paced {
         assert_eq!(max_decoders, 4, "qualification must exercise four decoders");

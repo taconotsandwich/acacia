@@ -1,5 +1,34 @@
 use std::path::{Path, PathBuf};
 
+pub(super) fn run_as_application() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        const CHILD: &str = "ACACIA_VIDEO_APPLICATION_QUALIFICATION";
+        if std::env::var_os(CHILD).is_none() {
+            // A command-line process can have its requested thread QoS clamped
+            // to default priority. Qualify the packaged application's resource
+            // policy; retain the same workload and wall-time thresholds.
+            let status = std::process::Command::new("/usr/sbin/taskpolicy")
+                .arg("-a")
+                .arg(std::env::current_exe().unwrap())
+                .args([
+                    "session::tests::combined_workload::full_hd_video_and_time_stretch_release_soak",
+                    "--ignored", "--exact", "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .status()
+                .expect("launch macOS application-policy qualification");
+            assert!(
+                status.success(),
+                "application-policy workload failed: {status}"
+            );
+            return true;
+        }
+        println!("qualification process policy=macOS application (taskpolicy -a)");
+    }
+    false
+}
+
 pub(super) struct Inputs {
     revision: String,
     fixture: PathBuf,
