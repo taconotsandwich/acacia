@@ -66,11 +66,47 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
                     kind: TweenValueKind::Scalar,
                 },
             ),
+            binding(
+                "color",
+                TweenPreviewTarget::Material {
+                    parameter: "base_color".into(),
+                    kind: TweenValueKind::Color,
+                },
+            ),
+            binding(
+                "hdr",
+                TweenPreviewTarget::Material {
+                    parameter: "emissive_color".into(),
+                    kind: TweenValueKind::Vector4,
+                },
+            ),
         ],
         |_| Some(node),
     )
     .unwrap();
-    let clip = scalar("fov", 0.5).join(scalar("roughness", 0.2)).unwrap();
+    let clip = scalar("fov", 0.5)
+        .join(scalar("roughness", 0.2))
+        .unwrap()
+        .join(
+            TweenClip::to(
+                TweenTarget::named("color").unwrap(),
+                acacia_tween::TweenColor::BLACK,
+                1.,
+                Default::default(),
+            )
+            .unwrap(),
+        )
+        .unwrap()
+        .join(
+            TweenClip::to(
+                TweenTarget::named("hdr").unwrap(),
+                glam::Vec4::new(4., 6., 8., 1.),
+                1.,
+                Default::default(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
     {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(1.).unwrap();
@@ -83,6 +119,15 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             panic!("perspective")
         };
         assert_eq!(fov_y, 0.5);
+        let store = preview.world().get_resource::<MaterialStore>().unwrap();
+        let sampled = store
+            .material(material)
+            .unwrap()
+            .as_any()
+            .downcast_ref::<PbrMaterial>()
+            .unwrap();
+        assert_eq!(sampled.base_color, [0., 0., 0., 1.]);
+        assert_eq!(sampled.emissive_color, [4., 6., 8.]);
         assert_eq!(
             preview
                 .world()
@@ -101,6 +146,20 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
         world.get_component::<Camera3D>(node).unwrap().projection,
         original
     );
+    {
+        let store = world.get_resource::<MaterialStore>().unwrap();
+        let restored = store
+            .material(material)
+            .unwrap()
+            .as_any()
+            .downcast_ref::<PbrMaterial>()
+            .unwrap();
+        assert_eq!(restored.base_color, PbrMaterial::default().base_color);
+        assert_eq!(
+            restored.emissive_color,
+            PbrMaterial::default().emissive_color
+        );
+    }
     assert_eq!(
         world
             .get_resource::<MaterialStore>()
