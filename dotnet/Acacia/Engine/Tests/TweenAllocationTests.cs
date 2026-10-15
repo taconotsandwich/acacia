@@ -56,6 +56,28 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
                     gc_scope = "whole measured loop including retirement", native_allocations = "measured separately"
                 }));
             }
+            var completed = TweenClip.Delay(1).Append(TweenClip.Callback(static () => {}))
+                .With(new() { Clock = TweenClock.Manual });
+            var deliverySamples = new double[128];
+            long deliveryBytes = 0;
+            for (int sample = -16; sample < deliverySamples.Length; sample++)
+            {
+                for (int i = 0; i < 64; i++) completed.Play();
+                TweenPlugin.AdvanceManual(1);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                long start = Stopwatch.GetTimestamp();
+                var report = TweenPlugin.DrainCallbacks();
+                double elapsed = Stopwatch.GetElapsedTime(start).TotalNanoseconds;
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.Empty(report.Failures);
+                Assert.Equal(64u, report.Invoked);
+                if (sample >= 0) { deliverySamples[sample] = elapsed; deliveryBytes += bytes; }
+            }
+            Array.Sort(deliverySamples);
+            output.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {
+                @case = "managed.delivery.64", samples = 128, p50_ns = deliverySamples[64],
+                p95_ns = deliverySamples[121], p99_ns = deliverySamples[126], managed_bytes = deliveryBytes / 128
+            }));
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         }
         finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }

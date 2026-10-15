@@ -18,6 +18,9 @@ use super::{
     target::ResolvedTarget,
 };
 
+// Inline storage lets the bounded node pool reuse restoration targets without
+// allocating one box per leaf on each replay.
+#[allow(clippy::large_enum_variant)]
 pub(super) enum NodeContent {
     Leaf {
         target: ResolvedTarget,
