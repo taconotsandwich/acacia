@@ -25,9 +25,9 @@ fn select(fixture: &mut Fixture, path: &Path) {
 
 fn has_class(fixture: &Fixture, element: acacia_ui_api::UiElementId, class: &str) -> bool {
     let store = fixture.app.world.resource::<UiDocumentStore>();
-    let document = store.get(fixture.canvas).unwrap();
-    let node = document.resolve(element).unwrap();
-    document
+    let mounted = store.get(fixture.canvas).unwrap();
+    let node = mounted.resolve(element).unwrap();
+    mounted
         .view()
         .classes(node)
         .iter()
@@ -36,10 +36,10 @@ fn has_class(fixture: &Fixture, element: acacia_ui_api::UiElementId, class: &str
 
 fn label(fixture: &Fixture, id: &str) -> String {
     let store = fixture.app.world.resource::<UiDocumentStore>();
-    let document = store.get(fixture.canvas).unwrap();
+    let mounted = store.get(fixture.canvas).unwrap();
     text(
-        document.view(),
-        document.resolve(fixture.element(id)).unwrap(),
+        mounted.view(),
+        mounted.resolve(fixture.element(id)).unwrap(),
     )
 }
 
