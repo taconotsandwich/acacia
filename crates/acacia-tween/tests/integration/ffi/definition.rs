@@ -20,8 +20,7 @@ impl Definition {
         Self(pointer)
     }
 
-    fn play(&self, wire: &serde_json::Value, observer: u64) -> Result<Lease, StatusCode> {
-        let bytes = serde_json::to_vec(wire).unwrap();
+    fn play(&self, bytes: &[u8], observer: u64) -> Result<Lease, StatusCode> {
         let mut pointer = ptr::null_mut();
         // SAFETY: self retains the definition; buffers are valid for the entire call.
         let status = unsafe {
@@ -51,10 +50,18 @@ impl Drop for Definition {
     }
 }
 
-fn bindings(entity: Entity, callback: u64) -> serde_json::Value {
-    serde_json::json!({"targets":[{"name":"position","kind":2,
-        "target":{"entity":ffi_entity(entity).0,"transform":1}}],
-        "callbacks":[{"name":"arrived","id":callback}]})
+fn bindings(entity: Entity, callback: u64) -> Vec<u8> {
+    let mut bytes = b"ATB1".to_vec();
+    bytes.extend(1u32.to_le_bytes());
+    bytes.extend(1u32.to_le_bytes());
+    bytes.extend(1u32.to_le_bytes());
+    bytes.push(2); // leaf node and value kind
+    bytes.push(0);
+    bytes.extend(ffi_entity(entity).0.to_le_bytes());
+    bytes.push(1);
+    bytes.extend(4u32.to_le_bytes());
+    bytes.extend(callback.to_le_bytes());
+    bytes
 }
 
 #[test]
@@ -123,29 +130,26 @@ fn invalid_and_unused_bindings_transfer_no_callbacks_or_playback() {
     world.add_component(entity, LocalTransform3D::identity());
     let _guard = enter(&mut world);
     for mutate in [
-        |v: &mut serde_json::Value| {
-            v["callbacks"][0]["id"] = 0.into();
+        |v: &mut Vec<u8>| {
+            v[31..39].copy_from_slice(&0u64.to_le_bytes());
         },
-        |v: &mut serde_json::Value| {
-            v["callbacks"][0]["id"] = 1.into();
+        |v: &mut Vec<u8>| {
+            v[31..39].copy_from_slice(&1u64.to_le_bytes());
         },
-        |v: &mut serde_json::Value| {
-            v["callbacks"][0]["name"] = "unused".into();
+        |v: &mut Vec<u8>| {
+            v[27..31].copy_from_slice(&999u32.to_le_bytes());
         },
-        |v: &mut serde_json::Value| {
-            v["targets"][0]["kind"] = 0.into();
+        |v: &mut Vec<u8>| {
+            v[16] = 0;
         },
-        |v: &mut serde_json::Value| {
-            v["targets"][0]["target"] = serde_json::json!({"name":"unresolved"});
+        |v: &mut Vec<u8>| {
+            v[17] = 255;
         },
-        |v: &mut serde_json::Value| {
-            v["callbacks"]
-                .as_array_mut()
-                .unwrap()
-                .push(serde_json::json!({"name":"extra","id":3}));
+        |v: &mut Vec<u8>| {
+            v[8..12].copy_from_slice(&2u32.to_le_bytes());
         },
-        |v: &mut serde_json::Value| {
-            v["targets"].as_array_mut().unwrap().push(serde_json::json!({"name":"extra","kind":0,"target":{"output":50,"output_callback":3}}));
+        |v: &mut Vec<u8>| {
+            v[4..8].copy_from_slice(&2u32.to_le_bytes());
         },
     ] {
         let mut wire = bindings(entity, 2);

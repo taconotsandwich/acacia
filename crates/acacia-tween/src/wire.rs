@@ -1,7 +1,5 @@
 use std::sync::Arc;
 #[cfg(feature = "ffi")]
-mod binary_bindings;
-#[cfg(feature = "ffi")]
 pub(crate) mod bindings;
 pub(crate) mod ease;
 

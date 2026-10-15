@@ -101,7 +101,7 @@ internal sealed class TweenPreparedClip : IDisposable
         private void Text(string value)
         {
             int bytes = Encoding.UTF8.GetByteCount(value);
-            if (bytes > 4096) throw new TweenException(TweenError.InvalidComposition, "Binding text exceeds its byte limit.");
+            if (bytes > 16 * 1024 * 1024) throw new TweenException(TweenError.InvalidComposition, "Binding text exceeds its byte limit.");
             UInt32((uint)bytes);
             Encoding.UTF8.GetBytes(value, Reserve(bytes));
         }
