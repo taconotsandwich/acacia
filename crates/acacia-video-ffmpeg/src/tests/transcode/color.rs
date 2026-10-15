@@ -2,6 +2,21 @@ use super::*;
 use crate::transcode::{TranscodeOptions, transcode_path};
 use acacia_video::{ColorMatrix, ColorRange, VideoClip};
 
+#[test]
+fn absent_pixel_descriptors_and_unspecified_yuv_keep_the_fallback_separate() {
+    assert!(!is_rgb(ff::format::Pixel::None));
+    for (width, height, expected) in [(64, 64, Space::SMPTE170M), (1920, 1080, Space::BT709)] {
+        let mut frame = ff::frame::Video::new(ff::format::Pixel::YUV420P, width, height);
+        frame.set_color_space(Space::Unspecified);
+        assert_eq!(Color::from_frame(&frame).unwrap().space, expected);
+        frame.set_color_space(Space::RGB);
+        assert!(matches!(
+            Color::from_frame(&frame),
+            Err(VideoError::Unsupported(_))
+        ));
+    }
+}
+
 fn source(path: &std::path::Path, color: Color) {
     ff::init().unwrap();
     let encoding = super::super::Encoding {
