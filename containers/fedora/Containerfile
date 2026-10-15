@@ -528,9 +528,10 @@ COPY --from=pins /pins/image.env /etc/acacia-image.env
 # go afterwards: sdkmanager's cache, Mesa's shader cache and the JVM's perf
 # data, so every run's HOME starts from the tools alone.
 COPY containers/fedora/session /usr/local/bin/acacia-session
+COPY containers/fedora/worker /usr/local/bin/acacia-worker
 COPY containers/fedora/image-smoke-test /usr/local/bin/image-smoke-test
 RUN set -eu \
-    && chmod 0755 /usr/local/bin/acacia-session /usr/local/bin/image-smoke-test \
+    && chmod 0755 /usr/local/bin/acacia-session /usr/local/bin/acacia-worker /usr/local/bin/image-smoke-test \
     && libs="$(ldd "$ACACIA_CHROME_FOR_TESTING_PATH" 2>&1 \
            | sed -nE 's/^[[:space:]]*([^[:space:]]+) => not found.*/\1/p' | tr '\n' ' ')" \
     && if [ -n "$libs" ]; then echo "libraries not found: $libs" >&2; exit 1; fi \

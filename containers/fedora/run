@@ -140,4 +140,8 @@ args+=(--workdir "$workdir")
 
 rm -f "$iid"
 trap - EXIT
-exec podman run "${args[@]}" "$image" acacia-session "$@"
+entrypoint=acacia-session
+if [[ "${ACACIA_HEADLESS:-0}" == 1 ]]; then
+    entrypoint=acacia-worker
+fi
+exec podman run "${args[@]}" "$image" "$entrypoint" "$@"
