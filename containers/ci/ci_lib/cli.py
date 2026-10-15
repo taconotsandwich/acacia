@@ -7,7 +7,7 @@ import shlex
 import sys
 
 from .common import Error, config_at, read_json
-from . import executor, results, lifecycle
+from . import executor, results, lifecycle, staging
 from . import infrastructure
 
 
@@ -51,6 +51,12 @@ def parser():
         if action in ("wait", "logs"):
             command.add_argument("--follow", action="store_true")
             command.add_argument("--timeout", type=int, default=0)
+    stage = commands.add_parser("stage", help="deploy and verify an approved published image receipt")
+    stage.add_argument("receipt")
+    stage.add_argument("--variant", required=True)
+    stage.add_argument("--root", default=".")
+    resume = commands.add_parser("stage-resume", help="reconnect to an interrupted staging verification")
+    resume.add_argument("stage")
     return cli
 
 
@@ -63,7 +69,15 @@ def main():
                                       max_runs=args.max_runs, node_image=args.node_image)
         else:
             config = config_at(args.state)
-            if args.action == "resume":
+            if args.action in ("stage", "stage-resume"):
+                if args.action == "stage":
+                    image = read_json(Path(config["state"]) / "worker-image.json")["reference"]
+                    value = staging.create(config, args.receipt, args.variant, args.root, image)
+                else:
+                    value = staging.resume(config, args.stage)
+                print(json.dumps(value, indent=2))
+                return 0 if value["outcome"] == "passed" else 1
+            elif args.action == "resume":
                 executor.launch(config, args.run)
                 value = results.observe(config, args.run)
             elif args.action == "cancel":

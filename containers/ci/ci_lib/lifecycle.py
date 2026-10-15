@@ -18,6 +18,11 @@ def available(config, spec):
             used_cpu += other["cpus"]
             used_memory += other["memory_mib"]
             used_runs += 1
+    for path in (Path(config["state"]) / "stages").glob("*/stage.json"):
+        stage = read_json(path)
+        if stage["phase"] != "cleaned" and stage["id"] != spec["id"]:
+            used_cpu += 1
+            used_memory += 512
     return (used_runs < config["max_runs"] and used_cpu + spec["cpus"] <= config["cpus"]
             and used_memory + spec["memory_mib"] <= config["memory_mib"])
 
