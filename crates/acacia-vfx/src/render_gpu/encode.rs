@@ -83,6 +83,9 @@ fn run_frames(
     match encode_frame(gpu, state, &scripts) {
         Ok(()) => {
             for script in scripts {
+                if let Some(emitter) = emitter_mut(world, script.id) {
+                    emitter.record_execution(script.frame, &script.step_deltas, script.child_dt);
+                }
                 if let Some(grow) = script.grow {
                     grow.release(&mut state.pool);
                 }

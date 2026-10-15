@@ -255,7 +255,7 @@ pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
         if let Some(duration) = effect.lifecycle.duration {
             for step in fixed_steps(duration) {
                 ctx.dt = step;
-                runner.step(core, ctx, capacity, None);
+                runner.step(core, ctx, capacity, inputs.budget.as_deref_mut());
             }
         }
     }
@@ -263,7 +263,7 @@ pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
     if let Some(seconds) = seek {
         for step in fixed_steps(seconds) {
             ctx.dt = step;
-            runner.step(core, ctx, capacity, None);
+            runner.step(core, ctx, capacity, inputs.budget.as_deref_mut());
         }
         core.playback.run = RunState::Paused;
         return;

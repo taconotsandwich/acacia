@@ -37,6 +37,7 @@ pub(crate) trait ParticleSystemComponent:
         effect: &CompiledEffect,
         children: &[Option<Arc<CompiledEffect>>],
         dt: f32,
+        budget: Option<&mut crate::budget::VfxBudget>,
     );
     fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent>;
     fn drain_collision_events(&mut self) -> std::vec::Drain<'_, ParticleCollisionEvent>;
@@ -113,8 +114,9 @@ macro_rules! define_particle_system {
                 effect: &CompiledEffect,
                 children: &[Option<Arc<CompiledEffect>>],
                 dt: f32,
+                budget: Option<&mut crate::budget::VfxBudget>,
             ) {
-                $name::simulate_sub_emitters(self, effect, children, dt);
+                $name::simulate_sub_emitters(self, effect, children, dt, budget);
             }
 
             fn drain_death_events(&mut self) -> std::vec::Drain<'_, ParticleDeathEvent> {

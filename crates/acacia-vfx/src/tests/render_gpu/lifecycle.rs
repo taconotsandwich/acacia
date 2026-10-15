@@ -108,3 +108,16 @@ fn cloning_and_deserializing_create_fresh_gpu_instances() {
     assert_ne!(emitter.core().gpu.instance, clone.core().gpu.instance);
     assert_ne!(emitter.core().gpu.instance, restored.core().gpu.instance);
 }
+
+#[test]
+fn a_plan_the_executor_could_not_submit_releases_its_reservation() {
+    let mut emitter = Emitter::default();
+    let effect = CompiledEffect::compile(&crate::test_support::rate_effect(100.0, 10.0));
+    let inputs =
+        crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    emitter.simulate_compiled(&effect, 0.1, inputs);
+    let plan = emitter.take_gpu_plan();
+    assert_eq!(emitter.core().budget_count(), 10);
+    emitter.return_gpu_plan(plan);
+    assert_eq!(emitter.core().budget_count(), 0);
+}

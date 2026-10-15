@@ -25,6 +25,7 @@ macro_rules! define_emitter_cpu {
                 effect: &CompiledEffect,
                 children: &[Option<Arc<CompiledEffect>>],
                 dt: f32,
+                mut budget: Option<&mut crate::budget::VfxBudget>,
             ) {
                 let seed = fold_seed(self.active_seed());
                 let dt = self.scaled_dt(dt);
@@ -51,6 +52,7 @@ macro_rules! define_emitter_cpu {
                         &sources,
                         seed,
                         index,
+                        budget.as_deref_mut(),
                     );
                 }
                 for (index, sub) in core.sub_emitters.iter_mut().enumerate() {

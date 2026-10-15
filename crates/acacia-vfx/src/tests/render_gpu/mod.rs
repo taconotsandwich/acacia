@@ -80,6 +80,7 @@ fn a_child_step_names_its_trigger_event() {
             effect: Arc::clone(&effect),
             event,
             count: 4,
+            spawn: 3,
             seed: 5,
             dt: 0.25,
             time: 2.0,
@@ -87,7 +88,11 @@ fn a_child_step_names_its_trigger_event() {
         };
         let step = child_step(&child, 64, 6);
         assert_eq!(step.spawn, [64, 4, kind, 0]);
-        assert_eq!(step.limits, [0; 4], "a sub-emitter fills its pool");
+        assert_eq!(
+            step.limits,
+            [3, 0, 0, 0],
+            "the child release carries its reservation"
+        );
         assert_eq!(step.time[..2], [0.25, 2.0]);
         assert_eq!(step.misc[0], 5);
     }

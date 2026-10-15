@@ -316,6 +316,7 @@ pub(crate) fn release<V: SimVec>(
     sources: &TriggerSources<'_, V>,
     seed: u32,
     index: usize,
+    budget: Option<&mut crate::budget::VfxBudget>,
 ) {
     let firings = sources.len(state.event);
     if firings == 0 || count == 0 {
@@ -327,6 +328,11 @@ pub(crate) fn release<V: SimVec>(
         state.particles = ParticleBuffer::with_capacity(cap);
     }
     state.particles.apply_layout(&child.layout);
+    let room = cap
+        .min(state.particles.capacity())
+        .saturating_sub(state.particles.count());
+    let wanted = (firings as u32).saturating_mul(count).min(room);
+    let mut remaining = budget.map_or(wanted, |budget| budget.reserve(wanted));
     let seed = sub_emitter_seed(seed, index);
     let eval = EvalContext {
         luts: &child.luts,
@@ -339,6 +345,10 @@ pub(crate) fn release<V: SimVec>(
         let transform = EmitterTransform::new(point.position, V::rotation_from_dir(point.velocity));
         let first = hash_u32(point.seed);
         for particle in 0..count {
+            if remaining == 0 {
+                return;
+            }
+            remaining -= 1;
             let random = ParticleRandom::new(particle_seed(seed, first.wrapping_add(particle)));
             let (position, direction) = V::sample_shape(&child.shape, random, None);
             let speed = child.initial.speed.eval(0.0, random, channel::SPEED, eval);

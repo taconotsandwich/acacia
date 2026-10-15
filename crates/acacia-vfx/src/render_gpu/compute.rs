@@ -17,6 +17,7 @@ trait GpuPlanExchange {
     fn take_plan(&mut self) -> GpuFramePlan;
     fn return_plan(&mut self, plan: GpuFramePlan);
     fn record_sample(&mut self, sample: AliveSample);
+    fn record_execution(&mut self, frame: u64, steps: &[f32], child_dt: f32);
 }
 
 /// The executor's view of an emitter component, for either dimension.
@@ -48,6 +49,10 @@ macro_rules! impl_gpu_emitter_component {
 
             fn record_sample(&mut self, sample: AliveSample) {
                 self.record_gpu_sample(sample);
+            }
+
+            fn record_execution(&mut self, frame: u64, steps: &[f32], child_dt: f32) {
+                self.record_gpu_execution(frame, steps, child_dt);
             }
         }
 

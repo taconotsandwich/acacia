@@ -54,6 +54,8 @@ pub(crate) struct GpuChildStep {
     pub event: SubEmitterEventDesc,
     /// Children released per event.
     pub count: u32,
+    /// Maximum total release admitted by the global budget this frame.
+    pub spawn: u32,
     /// The entry's seed (`sub_emitter_seed`).
     pub seed: u32,
     pub dt: f32,
@@ -110,8 +112,12 @@ pub(crate) struct AliveSample {
 #[derive(Debug, Default)]
 pub(crate) struct GpuTracking {
     pub instance: GpuInstance,
+    pub main_admissions: super::admissions::Admissions,
+    pub child_admissions: super::admissions::Admissions,
     /// Frames planned so far.
     pub planned: u64,
+    /// Last plan successfully submitted to the device.
+    pub executed: u64,
     /// The last frame whose plan could release particles.
     pub last_spawn: u64,
     /// The newest alive-count readback.
@@ -154,9 +160,23 @@ impl Clone for GpuTracking {
 }
 
 impl GpuTracking {
+    pub(crate) fn discard_plan(&mut self) {
+        if !self.plan.is_empty() {
+            self.cancel_plan(self.plan.frame);
+            self.plan.clear();
+        }
+    }
+
+    pub(crate) fn cancel_plan(&mut self, frame: u64) {
+        self.main_admissions.cancel(frame);
+        self.child_admissions.cancel(frame);
+    }
+
     /// Forget everything about the device's particles (they were cleared).
     pub(crate) fn clear(&mut self) {
         self.plan.clear();
+        self.main_admissions.clear();
+        self.child_admissions.clear();
         self.sample = None;
         self.trail_clock = 0.0;
         self.idle = 0.0;
@@ -320,6 +340,9 @@ impl<V: SimVec> StepRunner<V> for GpuRunner<'_> {
         }
         if spawn > 0 {
             core.gpu.lifetime_bound = core.gpu.lifetime_bound.max(longest);
+            core.gpu
+                .main_admissions
+                .admit(core.gpu.planned, spawn, longest);
         }
         // Children are only released at this emitter's own particles'
         // events, so its releases bound theirs too.

@@ -552,7 +552,7 @@ fn without_readbacks_a_gpu_system_waits_for_its_sub_emitters() {
     for frame in 1..=100 {
         let inputs = StepInputs::standalone(transform, emitter.seed, capacity);
         emitter.simulate_compiled(&effect, 0.1, inputs);
-        emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1);
+        emitter.simulate_sub_emitters(&effect, &[Some(Arc::clone(&child))], 0.1, None);
         emitter.take_gpu_plan();
         if emitter.state() == EmitterState::Stopped {
             finished = Some(frame as f32 * 0.1);

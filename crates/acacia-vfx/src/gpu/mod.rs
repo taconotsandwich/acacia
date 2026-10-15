@@ -23,6 +23,7 @@
 //! Every kernel binds at most four storage buffers, the downlevel
 //! `maxStorageBuffersPerShaderStage`.
 
+mod admissions;
 pub(crate) mod budget;
 pub(crate) mod buffers;
 pub(crate) mod frame;

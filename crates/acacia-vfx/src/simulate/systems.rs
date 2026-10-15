@@ -38,6 +38,7 @@ fn release_sub_emitters<C: ParticleSystemComponent>(
     effect: &CompiledEffect,
     dt: f32,
     target: ValidationTarget,
+    budget: Option<&mut VfxBudget>,
 ) {
     if effect.sub_emitters.is_empty() && emitter.sub_emitter_states().is_empty() {
         return;
@@ -54,7 +55,7 @@ fn release_sub_emitters<C: ParticleSystemComponent>(
             })
         })
         .collect();
-    emitter.simulate_sub_emitters(effect, &children, dt);
+    emitter.simulate_sub_emitters(effect, &children, dt, budget);
 }
 
 // ---------------------------------------------------------------------------
@@ -73,32 +74,31 @@ fn release_sub_emitters<C: ParticleSystemComponent>(
 /// only the leftover headroom is available for new spawns. No-op when no budget
 /// resource is registered.
 ///
-/// Only emitters that the simulate systems will actually step (those with a
-/// matching transform) are accounted, so the accounting set matches the spawn
-/// set exactly.
+/// Retained populations count even while disabled, inactive or unplaced.
+/// GPU admissions are charged independently of delayed readback statistics.
 ///
 /// [`VfxPlugin`]: crate::plugin::VfxPlugin
 pub fn vfx_budget_begin_frame(
     budget: Option<ResMut<'_, VfxBudget>>,
     #[cfg(feature = "particles3d")] cpu_3d: Query<
         '_,
-        (&'static CpuParticleSystem3D, &'static GlobalTransform3D),
-        Active,
+        &'static CpuParticleSystem3D,
+        IncludeInactive,
     >,
     #[cfg(feature = "particles3d")] gpu_3d: Query<
         '_,
-        (&'static GpuParticleSystem3D, &'static GlobalTransform3D),
-        Active,
+        &'static GpuParticleSystem3D,
+        IncludeInactive,
     >,
     #[cfg(feature = "particles2d")] cpu_2d: Query<
         '_,
-        (&'static CpuParticleSystem2D, &'static GlobalTransform2D),
-        Active,
+        &'static CpuParticleSystem2D,
+        IncludeInactive,
     >,
     #[cfg(feature = "particles2d")] gpu_2d: Query<
         '_,
-        (&'static GpuParticleSystem2D, &'static GlobalTransform2D),
-        Active,
+        &'static GpuParticleSystem2D,
+        IncludeInactive,
     >,
 ) {
     let Some(mut budget) = budget else {
@@ -107,20 +107,20 @@ pub fn vfx_budget_begin_frame(
     budget.begin_frame();
     #[cfg(feature = "particles3d")]
     {
-        for (emitter, _) in cpu_3d.iter() {
-            budget.account(emitter.particle_count());
+        for (_, emitter) in cpu_3d.iter() {
+            budget.account(emitter.core().budget_count());
         }
-        for (emitter, _) in gpu_3d.iter() {
-            budget.account(emitter.particle_count());
+        for (_, emitter) in gpu_3d.iter() {
+            budget.account(emitter.core().budget_count());
         }
     }
     #[cfg(feature = "particles2d")]
     {
-        for (emitter, _) in cpu_2d.iter() {
-            budget.account(emitter.particle_count());
+        for (_, emitter) in cpu_2d.iter() {
+            budget.account(emitter.core().budget_count());
         }
-        for (emitter, _) in gpu_2d.iter() {
-            budget.account(emitter.particle_count());
+        for (_, emitter) in gpu_2d.iter() {
+            budget.account(emitter.core().budget_count());
         }
     }
 }
@@ -333,6 +333,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
             &compiled,
             dt,
             target,
+            budget.as_deref_mut(),
         );
         publish_emitter_events(
             &mut *emitter,
@@ -436,6 +437,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
             &compiled,
             dt,
             target,
+            budget.as_deref_mut(),
         );
         publish_emitter_events(
             &mut *emitter,

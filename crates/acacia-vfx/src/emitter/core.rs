@@ -232,6 +232,20 @@ impl<V: SimVec> EmitterCore<V> {
         count
     }
 
+    pub(crate) fn budget_count(&self) -> u32 {
+        let count = self
+            .sub_emitters
+            .iter()
+            .fold(self.particles.count(), |sum, sub| {
+                sum.saturating_add(sub.particles().count())
+            });
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+        let count = count
+            .saturating_add(self.gpu.main_admissions.count())
+            .saturating_add(self.gpu.child_admissions.count());
+        count
+    }
+
     /// Whether any particle, the emitter's own or a sub-emitter's, is alive.
     pub(crate) fn has_live_particles(&self) -> bool {
         !self.particles.is_empty()
@@ -251,6 +265,8 @@ impl<V: SimVec> EmitterCore<V> {
     /// finished so the simulate system reports it.
     pub(crate) fn finish(&mut self) {
         self.playback.stop();
+        #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+        self.clear_gpu_particles();
         self.finished = true;
     }
 
