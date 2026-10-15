@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 const FRAMES: usize = 512;
 const RATE: u32 = 48_000;
 const BLOCK: Duration = Duration::from_nanos(FRAMES as u64 * 1_000_000_000 / RATE as u64);
+const TEARDOWN_LIMIT: Duration = Duration::from_millis(50);
 const STEREO: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 const MONO: &[u8] = include_bytes!("../../decode/fixtures/mono_audio.webm");
 
@@ -28,12 +29,22 @@ fn full_hd_video_and_time_stretch_release_soak() {
     let clip = VideoClip::from_bytes(&media).unwrap();
     assert_eq!((clip.width, clip.height), (1920, 1080));
     assert!(clip.audio().is_some());
+    let host = std::env::var("ACACIA_VIDEO_QUALIFICATION_HOST")
+        .expect("name the qualification host in ACACIA_VIDEO_QUALIFICATION_HOST");
+    assert!(!host.trim().is_empty());
+    println!(
+        "qualification host={host}, os={}, arch={}, available_parallelism={}",
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        std::thread::available_parallelism().unwrap().get()
+    );
     run(&[media], 30, true);
 }
 
 fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
     let budget = Arc::new(crate::decode::budget::DecodeBudget::for_host());
-    let surfaces = 4.min(budget.max_decoders() as usize);
+    let surfaces = 4;
+    assert!(budget.max_decoders() >= surfaces as u32);
     let clips: Vec<_> = media
         .iter()
         .map(|bytes| VideoClip::from_bytes(bytes).unwrap())
@@ -67,6 +78,8 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
     let mut over_budget = 0u64;
     let mut underruns = 0u64;
     let mut pictures = 0u64;
+    let mut max_teardown = Duration::ZERO;
+    let mut max_decoders = 0;
     let started = Instant::now();
     for cycle in 0..cycles {
         let mut sessions: Vec<_> = (0..surfaces)
@@ -139,6 +152,8 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
                     pictures += 1;
                 }
             }
+            max_decoders = max_decoders.max(budget.live_decoders());
+            assert!(budget.live_decoders() <= surfaces as u32);
             let render_start = Instant::now();
             state.render_into(&mut output).unwrap();
             let elapsed = render_start.elapsed();
@@ -155,6 +170,7 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             seen.iter().all(|seen| *seen),
             "missing picture in cycle {cycle}"
         );
+        let teardown_start = Instant::now();
         {
             let state = app.world.resource::<AudioState>();
             let clock = app.world.resource::<AudioClock>();
@@ -166,7 +182,7 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             state.render_into(&mut output).unwrap();
         }
         drop(sessions);
-        let deadline = Instant::now() + Duration::from_secs(3);
+        let deadline = teardown_start + Duration::from_secs(3);
         while budget.live_decoders() != 0 {
             assert!(
                 Instant::now() < deadline,
@@ -175,6 +191,7 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
             std::thread::sleep(Duration::from_millis(1));
         }
         crate::worker::reap();
+        max_teardown = max_teardown.max(teardown_start.elapsed());
     }
     {
         let state = app.world.resource_mut::<AudioState>();
@@ -192,13 +209,29 @@ fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
         assert_eq!(diagnostics.commands_dropped, 0);
         assert_eq!(diagnostics.voices_rejected, 0);
         assert_eq!(diagnostics.reclaim_overflow, 0);
+        assert_eq!(diagnostics.stream_underrun_frames, 0);
     }
     app.shutdown().unwrap();
     println!(
-        "combined workload: cycles={cycles}, surfaces={surfaces}, threads/decoder={}, stretched_voices=4, frames/block={FRAMES}, elapsed={:?}, pictures={pictures}, max_render={max_render:?}, budget={BLOCK:?}, overruns={over_budget}, video_underrun_frames={underruns}",
+        "combined workload: cycles={cycles}, surfaces={surfaces}, threads/decoder={}, stretched_voices=4, frames/block={FRAMES}, elapsed={:?}, pictures={pictures}, max_render={max_render:?}, budget={BLOCK:?}, overruns={over_budget}, video_underrun_frames={underruns}, max_decoders={max_decoders}, max_scene_teardown={max_teardown:?}, teardown_limit={TEARDOWN_LIMIT:?}",
         budget.threads_per_decoder().get(),
         started.elapsed()
     );
+    if paced {
+        assert_eq!(max_decoders, 4, "qualification must exercise four decoders");
+        assert_eq!(
+            over_budget, 0,
+            "mixer render exceeded the 512-frame deadline"
+        );
+        assert_eq!(
+            underruns, 0,
+            "soundtrack underrun during qualified workload"
+        );
+        assert!(
+            max_teardown <= TEARDOWN_LIMIT,
+            "whole scene unload exceeded 50 ms: {max_teardown:?}"
+        );
+    }
 }
 
 fn route<'a>(state: &'a AudioState, clock: &'a AudioClock, index: usize) -> AudioRoute<'a> {
