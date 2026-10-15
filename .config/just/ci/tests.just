@@ -1,0 +1,154 @@
+# Check source isolation, artifact contracts and worker outcomes without a cluster.
+test:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    temporary=$(mktemp -d)
+    trap 'rm -rf -- "$temporary"' EXIT
+    export ACACIA_CI_STATE=$temporary/state
+    CI_STATE=$ACACIA_CI_STATE
+    passed=0
+    check() { "$@" >/dev/null || die "assertion failed: $*"; }
+    reject() { if ( "$@" ) >"$temporary/rejected.log" 2>&1; then die "unexpected success: $*"; fi; }
+    record() { passed=$((passed+1)); printf 'ok %s - %s\n' "$passed" "$1"; }
+    just --justfile "$CI_RECIPES/mod.just" --dump --dump-format json >"$temporary/recipes.json"
+    while IFS= read -r recipe; do
+        jq -r --arg name "$recipe" '.recipes[$name].body | map(join("")) | join("\n")' "$temporary/recipes.json" | bash -n
+    done < <(jq -r '.recipes | to_entries[] | select(.value.shebang) | .key' "$temporary/recipes.json")
+    bash -n "$CI_RECIPES/common.sh"
+    record 'every shell recipe parses as Bash'
+    root=$temporary/repo
+    mkdir -p "$root" "$CI_STATE"
+    git init --quiet --template= "$root"
+    git -C "$root" config user.name 'CI test'
+    git -C "$root" config user.email ci@example.invalid
+    printf 'committed\n' >"$root/tracked"
+    printf 'target/\n.env\n' >"$root/.gitignore"
+    git -C "$root" add .
+    git -C "$root" commit --quiet -m fixture
+    printf 'edited\n' >"$root/tracked"
+    printf 'untracked\n' >"$root/new file"
+    printf 'ignored\n' >"$root/.env"
+    commit=$(ci _snapshot "$root" "$temporary/commit.tar")
+    worktree=$(ci _snapshot "$root" "$temporary/worktree.tar" worktree)
+    mkdir "$temporary/commit" "$temporary/worktree"
+    tar -xf "$temporary/commit.tar" -C "$temporary/commit"
+    tar -xf "$temporary/worktree.tar" -C "$temporary/worktree"
+    printf 'changed again\n' >"$root/tracked"
+    check test "$(cat "$temporary/commit/source/tracked")" = committed
+    check test "$(cat "$temporary/worktree/source/tracked")" = edited
+    check test -f "$temporary/worktree/source/new file"
+    check test ! -e "$temporary/worktree/source/.env"
+    check test "$(git -C "$temporary/worktree/source" rev-parse HEAD)" = "$(jq -r .revision <<<"$worktree")"
+    record 'commit and worktree snapshots own independent Git state'
+    rm "$root/tracked"
+    ci _snapshot "$root" "$temporary/deleted.tar" worktree >/dev/null
+    reject tar -tf "$temporary/deleted.tar" source/tracked
+    record 'worktree deletion stays deleted'
+    ln -s /etc/passwd "$root/outside"
+    reject ci _snapshot "$root" "$temporary/escape.tar" worktree
+    rm "$root/outside"
+    record 'source links cannot escape the workspace'
+    mkdir "$root/nested"
+    git init --quiet --template= "$root/nested"
+    printf nested >"$root/nested/file"
+    git -C "$root/nested" add .
+    git -C "$root/nested" -c user.name=test -c user.email=ci@example.invalid commit --quiet -m fixture
+    reject ci _snapshot "$root" "$temporary/nested.tar" worktree
+    rm -rf "$root/nested"
+    record 'nested repositories require their own source contract'
+    mkdir "$temporary/artifacts"
+    printf '<testsuite/>\n' >"$temporary/artifacts/report.xml"
+    artifact=$(ci _artifacts "$temporary/artifacts" "$temporary/results.tar" 1000 '["report.xml","missing"]')
+    check jq -e '.missing == ["missing"] and (.sha256|length) == 64' <<<"$artifact"
+    check test "$(tar -xOf "$temporary/results.tar" report.xml)" = '<testsuite/>'
+    record 'artifact receipt records content and missing outputs'
+    ln -s /etc/passwd "$temporary/artifacts/escape"
+    reject ci _artifacts "$temporary/artifacts" "$temporary/escape.tar" 1000 '["escape"]'
+    reject ci _artifacts "$temporary/artifacts" "$temporary/large.tar" 1 '["report.xml"]'
+    reject ci _artifacts "$temporary/artifacts" "$temporary/git.tar" 1000 '["../repo/.git/config"]'
+    reject inventory "$temporary/artifacts"
+    record 'artifact links, traversal and budget overflow are rejected'
+    hash=$(printf '%064d' 0)
+    jq -n --arg hash "$hash" '{complete:true,platform:"linux/amd64",revision:("a"*40),images:[{variant:"rust",passed:true,reference:("localhost/test@sha256:"+$hash),image_id:("sha256:"+$hash)}]}' >"$temporary/published.json"
+    ci _approved "$temporary/published.json" rust >/dev/null
+    reject ci _approved "$temporary/published.json" missing
+    jq '.images[0].reference="localhost/test:mutable"' "$temporary/published.json" >"$temporary/mutable.json"
+    reject ci _approved "$temporary/mutable.json" rust
+    record 'staging selects exactly one tested immutable image'
+    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",cpus:4,memory_mib:8192,max_runs:2,cache_endpoint:"redis://cache:6379",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
+    jq -n --arg reference "localhost/worker@sha256:$hash" '{reference:$reference}' >"$CI_STATE/worker-image.json"
+    spec=$(ci _capture --root "$root" --cpus 2 --memory-mib 512 --command bash -c 'printf "stdout evidence\n"; printf "stderr evidence\n" >&2; exit 7')
+    name=$(jq -r .id <<<"$spec")
+    manifest=$(ci _job "$name")
+    check jq -e '.spec.backoffLimit == 0 and .spec.template.spec.automountServiceAccountToken == false and .spec.template.spec.containers[0].resources.limits.cpu == "2" and .spec.template.spec.containers[0].resources.requests.memory == "512Mi"' <<<"$manifest"
+    reject ci _capture --root "$root" --cpus 5
+    reject ci _capture --root "$root" --jobs 3 --cpus 2
+    record 'submission enforces budgets and produces bounded Jobs'
+    mkdir "$temporary/bin"
+    printf '#!/usr/bin/env bash\nprintf "{}\\n"\n' >"$temporary/bin/sccache"
+    chmod +x "$temporary/bin/sccache"
+    export PATH="$temporary/bin:$PATH" GIT_CONFIG_GLOBAL="$temporary/gitconfig"
+    export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/workspace
+    reject ci _worker
+    result=("$ACACIA_RESULTS"/*/result.json)
+    check jq -e '.outcome == "failed" and .metrics[0].exit_code == 7' "${result[0]}"
+    log=("$ACACIA_RESULTS"/*/workload-0.log)
+    check grep -q 'stdout evidence' "${log[0]}"
+    check grep -q 'stderr evidence' "${log[0]}"
+    record 'worker preserves both output streams and original failure code'
+    spec=$(ci _capture --root "$root" --deadline 1 --command sleep 30)
+    name=$(jq -r .id <<<"$spec")
+    export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/timeout-workspace
+    start=$SECONDS
+    reject ci _worker
+    result=("$ACACIA_RESULTS"/*/result.json)
+    check jq -e '.outcome == "timed-out"' "${result[0]}"
+    check test "$((SECONDS-start))" -lt 10
+    record 'worker deadline stops a real child process'
+    spec=$(ci _capture --root "$root" --command bash -c 'exit 124')
+    name=$(jq -r .id <<<"$spec")
+    export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/exit124-workspace
+    reject ci _worker
+    result=("$ACACIA_RESULTS"/*/result.json)
+    check jq -e '.outcome == "failed" and .metrics[0].exit_code == 124' "${result[0]}"
+    record 'ordinary exit 124 is not confused with the worker deadline'
+    cat >"$root/justfile" <<'JUST'
+    set positional-arguments
+    plan *args:
+        @printf '{"steps":[1]}\n'
+        @printf 'plan diagnostic\n' >&2
+    check *args:
+        @printf 'report\n' > report.txt
+    JUST
+    spec=$(ci _capture --root "$root" --source worktree --artifact report.txt)
+    name=$(jq -r .id <<<"$spec")
+    export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/plan-workspace
+    ci _worker
+    result=("$ACACIA_RESULTS"/*/result.json)
+    check jq -e '.outcome == "passed" and .artifacts.missing == []' "${result[0]}"
+    plans=("$ACACIA_RESULTS"/*/plan.json)
+    check jq -e '.steps == [1]' "${plans[0]}"
+    errors=("$ACACIA_RESULTS"/*/plan.log)
+    check grep -q 'plan diagnostic' "${errors[0]}"
+    record 'verifier plan JSON stays separate from diagnostics'
+    spec=$(ci _capture --root "$root" --artifact absent --command true)
+    name=$(jq -r .id <<<"$spec")
+    export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/missing-workspace
+    reject ci _worker
+    result=("$ACACIA_RESULTS"/*/result.json)
+    check jq -e '.outcome == "infrastructure-failed" and .artifacts.missing == ["absent"]' "${result[0]}"
+    record 'missing required artifacts fail an otherwise passing worker'
+    spec=$(ci _capture --root "$root" --command true)
+    name=$(jq -r .id <<<"$spec")
+    export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/tampered-workspace
+    printf tampered >>"$ACACIA_INPUT/source.tar"
+    reject ci _worker
+    result=("$ACACIA_RESULTS"/*/result.json)
+    check jq -e '.outcome == "infrastructure-failed"' "${result[0]}"
+    check test ! -e "$ACACIA_WORKSPACE/source"
+    record 'worker rejects changed input before extraction'
+    reject ci cleanup "$name"
+    jq -n '{terminal:true,files:[],outcome:"passed"}' >"$CI_STATE/runs/$name/retained.json"
+    reject ci cleanup "$name"
+    record 'cleanup refuses missing or changed retained evidence'
+    printf '%s checks passed\n' "$passed"

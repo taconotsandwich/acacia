@@ -46,6 +46,12 @@ fast-dev-cli-clippy:
 fast-editor-clippy:
     just clippy-editor
 
+# Local CI source isolation, worker lifecycle and retained artifact contracts.
+[group("fast"), group("general")]
+[metadata("id=fast.local-ci-tests", "timeout=60", "host=linux")]
+fast-local-ci-tests:
+    just ci test
+
 # dev runner unit tests
 [group("fast"), group("general")]
 [metadata("id=fast.dev-tests", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
