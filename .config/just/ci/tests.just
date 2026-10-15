@@ -64,6 +64,8 @@ test:
     reject ci _snapshot "$root" "$temporary/nested.tar" worktree
     rm -rf "$root/nested"
     record 'nested repositories require their own source contract'
+    ci _test-source-layouts
+    record 'both source modes reject staged, initialized and uninitialized gitlinks'
     mkdir "$temporary/artifacts"
     printf '<testsuite/>\n' >"$temporary/artifacts/report.xml"
     artifact=$(ci _artifacts "$temporary/artifacts" "$temporary/results.tar" 16384 '["report.xml","missing"]')

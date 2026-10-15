@@ -69,6 +69,18 @@ _snapshot root destination mode="commit" revision="HEAD":
     mkdir -p "${destination%/*}"
     temporary=$(mktemp -d "${destination%/*}/snapshot.XXXXXX")
     trap 'rm -rf -- "$temporary"' EXIT
+    # Reject gitlinks by Git metadata, including uninitialized submodules
+    # whose missing worktree directories would otherwise be skipped.
+    git -C "$root" ls-tree -rz --full-tree "$base" >"$temporary/tree"
+    while IFS= read -r -d '' entry; do
+        [[ $entry != 160000\ * ]] || die "submodules are not supported in source snapshots"
+    done <"$temporary/tree"
+    if [[ $mode == worktree ]]; then
+        git -C "$root" ls-files --stage -z >"$temporary/index"
+        while IFS= read -r -d '' entry; do
+            [[ $entry != 160000\ * ]] || die "submodules are not supported in source snapshots"
+        done <"$temporary/index"
+    fi
     checkout=$temporary/source
     git init --quiet --template= "$checkout"
     git -C "$checkout" -c protocol.file.allow=always fetch --quiet --depth=1 "$root" "$base"
