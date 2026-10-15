@@ -26,6 +26,7 @@ class Worker:
         self.interrupted = False
         self.metrics = []
         self.child = None
+        self.disk_bytes = 0
 
     def signal(self, signum, frame):
         self.interrupted = True
@@ -42,8 +43,19 @@ class Worker:
                                           start_new_session=True)
             stop_at = None
             reason = None
+            disk_check = time.monotonic() + 2
             while self.child.poll() is None:
                 now = time.monotonic()
+                if now >= disk_check and "disk_mib" in self.spec:
+                    paths = [p for p in (self.workspace, Path.home(), Path("/tmp"), Path("/var/tmp")) if p.exists()]
+                    usage = subprocess.run(["du", "-sx", "--block-size=1", *map(str, paths)],
+                                           capture_output=True, text=True, timeout=10)
+                    self.disk_bytes = sum(int(line.split()[0]) for line in usage.stdout.splitlines())
+                    disk_check = now + 5
+                    if self.disk_bytes > self.spec["disk_mib"] * 1024**2 and stop_at is None:
+                        reason = "infrastructure-failed"
+                        os.killpg(self.child.pid, signal.SIGTERM)
+                        stop_at = now + 10
                 if stop_at is None and (self.interrupted or now >= self.until):
                     reason = "cancelled" if self.interrupted else "timed-out"
                     os.killpg(self.child.pid, signal.SIGTERM)
@@ -78,11 +90,17 @@ class Worker:
             if outcome != "passed":
                 return outcome
         for index in range(self.spec["iterations"]):
+            if self.interrupted or time.monotonic() >= self.until:
+                return "cancelled" if self.interrupted else "timed-out"
             command = self.spec.get("command")
             if not command:
                 command = ["just", "check", *selection, "--jobs", str(self.spec["jobs"]),
                            "--log-dir", str(self.directory / f"steps-{index}")]
             outcome = self.execute(command, self.directory / f"workload-{index}.log", root)
+            stats = subprocess.run(["sccache", "--show-stats", "--stats-format", "json"],
+                                   capture_output=True, text=True, timeout=10)
+            if stats.returncode == 0:
+                atomic_json(self.directory / f"sccache-{index}.json", json.loads(stats.stdout))
             if outcome != "passed":
                 return outcome
         return "passed"
@@ -91,15 +109,26 @@ class Worker:
         result = {"schema": 1, "run": self.spec["id"], "attempt": self.attempt,
                   "source": self.spec["source"], "image": self.spec["image"],
                   "outcome": outcome, "started": self.started, "finished": time.time(),
-                  "metrics": self.metrics, "error": error,
+                  "metrics": self.metrics, "error": error, "sampled_disk_bytes": self.disk_bytes,
                   "peak_child_rss_kib": resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss}
         try:
             result["peak_memory_bytes"] = int(Path("/sys/fs/cgroup/memory.peak").read_text())
         except (OSError, ValueError):
             result["peak_memory_bytes"] = None
-        if self.spec.get("artifacts"):
+        try:
+            events = dict(line.split() for line in Path("/sys/fs/cgroup/memory.events").read_text().splitlines())
+            if int(events.get("oom_kill", "0")):
+                result["outcome"] = "infrastructure-failed"
+                result["error"] = "worker exceeded its memory limit"
+        except (OSError, ValueError):
+            pass
+        root = self.workspace / "source"
+        reports = [path.relative_to(root).as_posix() for path in
+                   [root / "target/nextest", *root.glob("dotnet/**/TestResults")] if path.exists()]
+        artifacts = list(dict.fromkeys([*self.spec.get("artifacts", []), *reports]))
+        if artifacts:
             result["artifacts"] = archive_artifacts(self.workspace / "source",
-                self.directory / "artifacts.tar", self.spec["artifacts"], self.spec["disk_mib"] * 1024**2)
+                self.directory / "artifacts.tar", artifacts, self.spec["disk_mib"] * 1024**2)
             if result["artifacts"]["missing"] and outcome == "passed":
                 result["outcome"] = "infrastructure-failed"
                 result["error"] = "required artifacts were not produced"
