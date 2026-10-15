@@ -348,3 +348,77 @@ fn final_world_values_follow_parent_changes_at_the_same_boundary() {
     assert_eq!(x(&world, parent), 100.);
     assert_eq!(x(&world, child), -90.);
 }
+
+#[cfg(feature = "measurement")]
+#[test]
+fn crowded_claims_bound_candidate_work_without_conflicting_adjacent_axes() {
+    use acacia_tween::{TweenAxis, measurement};
+    for count in [32, 256] {
+        for (policy, adjacent) in [
+            (TweenConflictPolicy::Replace, false),
+            (TweenConflictPolicy::Reject, false),
+            (TweenConflictPolicy::Coexist, false),
+            (TweenConflictPolicy::Reject, true),
+        ] {
+            let (mut world, entity) = setup();
+            let target = TweenTarget::local_position_3d(entity).unwrap();
+            let mut owners = Vec::new();
+            for _ in 0..count {
+                let settings = TweenSettings {
+                    conflict: TweenConflictPolicy::Coexist,
+                    ..Default::default()
+                };
+                let clip = if adjacent {
+                    TweenClip::to(
+                        TweenTarget::axis(target.clone(), TweenAxis::X).unwrap(),
+                        10.,
+                        100.,
+                        settings,
+                    )
+                    .unwrap()
+                } else {
+                    movement(entity, 10., 100.).with(settings).unwrap()
+                };
+                owners.push(clip.play(&mut world).unwrap());
+            }
+            tick(&mut world, 0.);
+            let settings = TweenSettings {
+                conflict: policy,
+                ..Default::default()
+            };
+            let clip = if adjacent {
+                TweenClip::to(
+                    TweenTarget::axis(target, TweenAxis::Y).unwrap(),
+                    20.,
+                    100.,
+                    settings,
+                )
+                .unwrap()
+            } else {
+                movement(entity, 20., 100.).with(settings).unwrap()
+            };
+            let incoming = clip.play(&mut world).unwrap();
+            measurement::take();
+            tick(&mut world, 0.);
+            let metrics = measurement::take();
+            if adjacent || policy == TweenConflictPolicy::Coexist {
+                assert_eq!(metrics.candidates, 0);
+            } else if policy == TweenConflictPolicy::Reject {
+                assert_eq!(metrics.overlap_checks, 1);
+            } else {
+                assert_eq!(metrics.overlap_checks, count);
+                assert!(metrics.candidates <= 3 * count);
+            }
+            assert_eq!(
+                incoming.is_active(),
+                adjacent || policy != TweenConflictPolicy::Reject
+            );
+            for owner in owners {
+                assert_eq!(
+                    owner.is_active(),
+                    adjacent || policy != TweenConflictPolicy::Replace
+                );
+            }
+        }
+    }
+}

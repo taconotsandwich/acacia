@@ -129,27 +129,27 @@
     },
     "managed.play.warm.1.markers-False": {
       "p95_ns": 25000,
-      "managed_bytes": 512
+      "managed_bytes": 256
     },
     "managed.play.warm.1.markers-True": {
       "p95_ns": 25000,
-      "managed_bytes": 768
+      "managed_bytes": 256
     },
     "managed.play.warm.16.markers-False": {
       "p95_ns": 75000,
-      "managed_bytes": 1024
+      "managed_bytes": 256
     },
     "managed.play.warm.16.markers-True": {
       "p95_ns": 75000,
-      "managed_bytes": 2048
+      "managed_bytes": 256
     },
     "managed.play.warm.128.markers-False": {
       "p95_ns": 250000,
-      "managed_bytes": 2048
+      "managed_bytes": 256
     },
     "managed.play.warm.128.markers-True": {
       "p95_ns": 250000,
-      "managed_bytes": 8192
+      "managed_bytes": 256
     },
     "native.bridge.warm.1": {
       "p95_ns": 25000,
@@ -202,6 +202,33 @@
     "native.hierarchy.reparent.256": {
       "p95_ns": 250000,
       "allocated_bytes": 16384
+    },
+    "native.construct.clip.1024": {
+      "p95_ns": 2000000,
+      "allocated_bytes": 1048576
+    },
+    "native.construct.builder.1024": {
+      "p95_ns": 2000000,
+      "allocated_bytes": 1048576
+    },
+    "managed.construct.clip.1024": {
+      "p95_ns": 1000000,
+      "managed_bytes": 524288
+    },
+    "managed.construct.builder.1024": {
+      "p95_ns": 1000000,
+      "managed_bytes": 524288
+    },
+    "native.maintenance.2048": {
+      "p95_ns": 400000,
+      "allocations": 0
+    },
+    "native.write-failures.2048": {
+      "p95_ns": 2500000,
+      "allocations": 0
+    },
+    "native.retention.1024": {
+      "net_bytes": 4194304
     }
   }
 }
