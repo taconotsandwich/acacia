@@ -55,6 +55,9 @@ pub struct WindowKeyPress {
     pub modifiers: WindowKeyModifiers,
     /// How many of this frame's text events arrived before the key went down.
     pub text_before: usize,
+    /// The `sequence` the next pointer-button edge would take when the key
+    /// went down: the edges numbered below it arrived first.
+    pub pointer_sequence: usize,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -77,6 +80,9 @@ pub struct WindowInputFrame {
     key_transitions: Vec<WindowKeyTransition>,
     key_presses: Vec<WindowKeyPress>,
     text: WindowTextInput,
+    /// For each text event, the `sequence` the next pointer-button edge would
+    /// have taken when it arrived.
+    text_pointer_sequences: Vec<usize>,
     clipboard: WindowClipboardExchange,
 }
 
@@ -92,6 +98,7 @@ impl WindowInputFrame {
             key_transitions: Vec::new(),
             key_presses: Vec::new(),
             text: WindowTextInput::default(),
+            text_pointer_sequences: Vec::new(),
             clipboard: WindowClipboardExchange::default(),
         }
     }
@@ -213,6 +220,13 @@ impl WindowInputFrame {
         self.text.events()
     }
 
+    /// For each of [`Self::text_events`], the `sequence` the next
+    /// pointer-button edge would have taken when it arrived: the edges
+    /// numbered below it arrived first.
+    pub fn text_pointer_sequences(&self) -> &[usize] {
+        &self.text_pointer_sequences
+    }
+
     /// The uncommitted composition this window holds. It survives across
     /// frames until the platform commits or ends it, or focus leaves.
     pub fn composition(&self) -> &WindowComposition {
@@ -239,6 +253,7 @@ impl WindowInputFrame {
             pointer.begin_frame();
         }
         self.text.begin_frame();
+        self.text_pointer_sequences.clear();
         self.clipboard.begin_frame();
     }
 
@@ -295,7 +310,10 @@ impl WindowInputFrame {
                     left.leave(*ends_press, &mut self.pointer_sequence);
                 }
             }
-            WindowEventKind::Text(event) => self.text.ingest(event),
+            WindowEventKind::Text(event) => {
+                self.text.ingest(event);
+                self.place_text();
+            }
             WindowEventKind::Clipboard(result) => self.clipboard.ingest(result),
             WindowEventKind::Resized { .. }
             | WindowEventKind::Minimized(_)
@@ -330,6 +348,7 @@ impl WindowInputFrame {
                 control_path: control_path.to_owned(),
                 modifiers,
                 text_before: self.text.events().len(),
+                pointer_sequence: self.pointer_sequence,
             });
         }
         if !edge {
@@ -356,7 +375,15 @@ impl WindowInputFrame {
             pointer.lose_focus(&mut self.pointer_sequence);
         }
         self.text.lose_focus();
+        self.place_text();
         self.clipboard.lose_focus();
+    }
+
+    /// Note where among the pointer-button edges the text that just arrived
+    /// came.
+    fn place_text(&mut self) {
+        self.text_pointer_sequences
+            .resize(self.text.events().len(), self.pointer_sequence);
     }
 }
 

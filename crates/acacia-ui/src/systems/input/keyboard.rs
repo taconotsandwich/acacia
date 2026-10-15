@@ -24,7 +24,8 @@ const CHORD_MODIFIERS: [&str; 8] = [
 /// Read the keys and text delivered to this window, as the steps they route
 /// in: one for each key that went down, in arrival order, carrying the text
 /// that arrived since the key before it, then one for the text that arrived
-/// after the last key. A frame with neither is still one step.
+/// after the last key. Text a pointer-button edge came between it and its key
+/// is a step of its own. A frame with neither is still one step.
 pub(super) fn read_keyboard_frames(
     world: &acacia_ecs::World,
     window: WindowId,
@@ -38,6 +39,7 @@ pub(super) fn read_keyboard_frames(
 /// reports a key's own text just before the key, so that text is the step's.
 fn from_window(input: &WindowInputFrame, macos: bool) -> Vec<KeyboardFrame> {
     let text = input.text_events();
+    let marks = input.text_pointer_sequences();
     let mut steps = Vec::new();
     let mut taken = 0;
     for press in input.key_presses() {
@@ -48,34 +50,67 @@ fn from_window(input: &WindowInputFrame, macos: bool) -> Vec<KeyboardFrame> {
             continue;
         }
         let arrived = press.text_before.clamp(taken, text.len());
+        let mark = press.pointer_sequence;
+        let own = taken + marks[taken..arrived].partition_point(|&sequence| sequence < mark);
+        text_steps(input, taken..own, macos, &mut steps);
         steps.push(step(
             input,
             Some(key),
-            &text[taken..arrived],
+            &text[own..arrived],
             press.modifiers,
+            mark,
             macos,
         ));
         taken = arrived;
     }
-    if taken < text.len() || steps.is_empty() {
+    text_steps(input, taken..text.len(), macos, &mut steps);
+    if steps.is_empty() {
         steps.push(step(
             input,
             None,
-            &text[taken..],
+            &[],
             input.keyboard_modifiers(),
+            usize::MAX,
             macos,
         ));
     }
     steps
 }
 
+/// The text events in `range`, as one step for each run of them no
+/// pointer-button edge came between.
+fn text_steps(
+    input: &WindowInputFrame,
+    range: std::ops::Range<usize>,
+    macos: bool,
+    steps: &mut Vec<KeyboardFrame>,
+) {
+    let text = &input.text_events()[range.clone()];
+    let marks = &input.text_pointer_sequences()[range];
+    let mut start = 0;
+    for run in marks.chunk_by(|a, b| a == b) {
+        let end = start + run.len();
+        steps.push(step(
+            input,
+            None,
+            &text[start..end],
+            input.keyboard_modifiers(),
+            run[0],
+            macos,
+        ));
+        start = end;
+    }
+}
+
 /// One step: the text that arrived before `key`, then `key` itself, by the
-/// name the device gives it, with the modifiers it went down with.
+/// name the device gives it, with the modifiers it went down with, after the
+/// pointer-button edges numbered below `pointer_sequence`.
 fn step(
     input: &WindowInputFrame,
     key: Option<&str>,
     text: &[WindowTextEvent],
     facts: WindowKeyModifiers,
+    pointer_sequence: usize,
     macos: bool,
 ) -> KeyboardFrame {
     let key_down = |name: &str| key == Some(name);
@@ -83,6 +118,7 @@ fn step(
     let accelerator = |name: &str| accelerated && key_down(name);
     let word = if macos { facts.alt } else { facts.control };
     KeyboardFrame {
+        pointer_sequence,
         modifiers: action_modifiers(facts),
         select_all: accelerator("A"),
         // Native text-editing facts, reused from the shared keyboard

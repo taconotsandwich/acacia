@@ -1,6 +1,6 @@
-//! Keys and text that arrive in one frame act in the order they arrived, and
-//! every press acts once. The backend reports a key's own text just before
-//! the key, and the frames here are written in that order.
+//! Keys, text and clicks that arrive in one frame act in the order they
+//! arrived, and every press acts once. The backend reports a key's own text
+//! just before the key, and the frames here are written in that order.
 
 use super::*;
 use acacia_window::{WindowEvent, WindowEventKind, WindowTextEvent};
@@ -10,6 +10,9 @@ pub(super) enum Report {
     Text(String),
     Down(String),
     Up(String),
+    /// The pointer moving to a point, and its left button going down and up
+    /// there.
+    Click([f32; 2]),
 }
 
 /// What typing `letters` reports: each letter's text, then its key going down
@@ -59,6 +62,11 @@ pub(super) fn one_frame(world: &mut World, at: [f32; 2], groups: &[Vec<Report>])
                 control_path: format!("Keyboard/{key}"),
                 pressed: matches!(report, Report::Down(_)),
             },
+            Report::Click(point) => {
+                frames.drive_pointer(PRIMARY_WINDOW_ID, *point, &["LeftButton"]);
+                frames.drive_pointer(PRIMARY_WINDOW_ID, *point, &[]);
+                continue;
+            }
         };
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -130,19 +138,60 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #save { width: 40px; height: 28px; }
 </style></head><body><input id="first" type="text"></input><input id="second" type="text"></input><div id="save" data-action="save" data-shortcut="ctrl+s"></div></body></html>"#;
 
+const IN_FIRST: [f32; 2] = [20.0, 14.0];
+const IN_SECOND: [f32; 2] = [100.0, 14.0];
+
+#[test]
+fn text_typed_after_a_click_in_the_same_frame_goes_to_the_clicked_field() {
+    let (mut world, entity) = input_canvas(TWO_FIELDS_AND_A_CHORD, 300, 100);
+    let first = node_index(&world, entity, "#first");
+    let second = node_index(&world, entity, "#second");
+    pointer_frame(&mut world, IN_SECOND, &["LeftButton"]);
+    pointer_frame(&mut world, IN_SECOND, &[]);
+
+    one_frame(
+        &mut world,
+        IN_SECOND,
+        &[vec![Report::Click(IN_FIRST)], typing("ab")],
+    );
+    assert_eq!(field_text(&world, entity, first), "ab");
+    assert_eq!(field_text(&world, entity, second), "");
+}
+
+#[test]
+fn text_typed_before_a_click_in_the_same_frame_stays_where_it_was_typed() {
+    let (mut world, entity) = input_canvas(TWO_FIELDS_AND_A_CHORD, 300, 100);
+    let first = node_index(&world, entity, "#first");
+    let second = node_index(&world, entity, "#second");
+    pointer_frame(&mut world, IN_FIRST, &["LeftButton"]);
+    pointer_frame(&mut world, IN_FIRST, &[]);
+
+    one_frame(
+        &mut world,
+        IN_FIRST,
+        &[typing("ab"), vec![Report::Click(IN_SECOND)], typing("cd")],
+    );
+    assert_eq!(
+        field_text(&world, entity, first),
+        "ab",
+        "what was typed before the click belongs to the field it was typed in"
+    );
+    assert_eq!(field_text(&world, entity, second), "cd");
+    assert_eq!(canvas(&world, entity).focused_node, Some(second));
+}
+
 #[test]
 fn a_shortcut_and_a_tab_beside_typing_act_once_each() {
     let (mut world, entity) = input_canvas(TWO_FIELDS_AND_A_CHORD, 300, 100);
     let first = node_index(&world, entity, "#first");
     let second = node_index(&world, entity, "#second");
     let save = node_index(&world, entity, "#save");
-    let in_first = [20.0, 14.0];
-    pointer_frame(&mut world, in_first, &["LeftButton"]);
-    pointer_frame(&mut world, in_first, &[]);
+    pointer_frame(&mut world, IN_FIRST, &["LeftButton"]);
+    pointer_frame(&mut world, IN_FIRST, &[]);
 
     one_frame(
         &mut world,
-        in_first,
+        IN_FIRST,
         &[
             typing("ab"),
             chord(&["LeftCtrl"], "S"),

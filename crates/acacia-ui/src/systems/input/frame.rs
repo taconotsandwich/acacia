@@ -80,6 +80,9 @@ pub(super) struct KeyPress {
 /// Everything one keyboard step contributes to routing: at most one key that
 /// went down, and the text that arrived before it.
 pub(super) struct KeyboardFrame {
+    /// The step comes after the frame's pointer-button edges numbered below
+    /// this, and before the rest.
+    pub(super) pointer_sequence: usize,
     /// Modifier keys held when the key went down.
     pub(super) modifiers: UiActionModifiers,
     /// Whether the platform editing shortcut selected the entire value.
@@ -115,6 +118,9 @@ pub(super) struct PointerFrames {
     /// The wheel reports the primary pointer sent this frame, in arrival
     /// order. Only the frame's last step carries them.
     wheels: Vec<scroll::wheel::WheelTurn>,
+    /// The `sequence` of the button edge this step routes, or of the release
+    /// whose travel it routes. The frame's last step routes none.
+    edge: Option<usize>,
 }
 
 impl PointerFrames {
@@ -127,7 +133,12 @@ impl PointerFrames {
             all,
             primary,
             wheels: Vec::new(),
+            edge: None,
         }
+    }
+
+    pub(super) fn edge(&self) -> Option<usize> {
+        self.edge
     }
 
     /// The wheel reports the primary pointer sent this frame, in arrival
@@ -169,6 +180,7 @@ impl PointerFrames {
                 .collect(),
             primary: self.primary,
             wheels: Vec::new(),
+            edge: None,
         }
     }
 }
@@ -236,17 +248,21 @@ impl RoutedFrame<'_> {
 /// cursor when the platform has a cursor, otherwise the lowest-numbered live
 /// contact -- and every action it publishes carries that pointer's own
 /// identity, kind and pressure. A contact is never reported as the mouse.
+///
+/// Alongside the steps comes the pointers at rest as the frame began, which a
+/// key pressed before the frame's first button edge routes with.
 pub(super) fn read_pointer_frames(
     world: &acacia_ecs::World,
     window: acacia_window::WindowId,
     scale: f32,
-) -> Option<Vec<PointerFrames>> {
+) -> Option<(PointerFrames, Vec<PointerFrames>)> {
     let frames = world.get_resource::<WindowInputFrames>()?;
     let pointers: Vec<_> = frames.get(window)?.pointers().collect();
     let mut current: Vec<_> = pointers
         .iter()
         .map(|pointer| pointer_frame(pointer, pointer.frame_start(), scale))
         .collect();
+    let start = PointerFrames::new(current.clone()).at_rest();
     let mut edges: Vec<_> = pointers
         .iter()
         .enumerate()
@@ -273,7 +289,10 @@ pub(super) fn read_pointer_frames(
                 away: frame.away,
                 ..current[index]
             };
-            routed.push(PointerFrames::new(current.clone()));
+            routed.push(PointerFrames {
+                edge: Some(edge.sequence),
+                ..PointerFrames::new(current.clone())
+            });
             current[index].delta = [0.0; 2];
             frame.delta = [0.0; 2];
         }
@@ -285,14 +304,17 @@ pub(super) fn read_pointer_frames(
             }
         }
         current[index] = frame;
-        routed.push(PointerFrames::new(current.clone()));
+        routed.push(PointerFrames {
+            edge: Some(edge.sequence),
+            ..PointerFrames::new(current.clone())
+        });
         current[index].delta = [0.0; 2];
         current[index].down = None;
         current[index].up = None;
     }
     // The final step carries remaining travel and wheel movement exactly once.
-    // The frame's first key press is routed with this step after all pointer
-    // edges.
+    // The first key press that came after every pointer edge is routed with
+    // it.
     for (frame, pointer) in current.iter_mut().zip(pointers.iter().copied()) {
         let previous = frame.position;
         *frame = pointer_frame(pointer, pointer.sample(), scale);
@@ -313,7 +335,7 @@ pub(super) fn read_pointer_frames(
             .collect();
     }
     routed.push(last);
-    Some(routed)
+    Some((start, routed))
 }
 
 /// The pointer a single-pointer route follows: the mouse cursor when the window

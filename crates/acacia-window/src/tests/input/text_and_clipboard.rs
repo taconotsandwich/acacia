@@ -270,3 +270,34 @@ fn key_presses_say_how_much_text_arrived_before_them() {
     frames.begin_frame();
     assert!(presses(&frames).is_empty(), "a new frame starts with none");
 }
+
+#[test]
+fn key_presses_and_text_say_which_button_edges_came_before_them() {
+    let mut frames = frames_with(&[
+        committed(PRIMARY_WINDOW_ID, "a"),
+        key(PRIMARY_WINDOW_ID, "Keyboard/A", true),
+        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false),
+        committed(PRIMARY_WINDOW_ID, "b"),
+        key(PRIMARY_WINDOW_ID, "Keyboard/B", true),
+    ]);
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
+    let presses: Vec<usize> = frame
+        .key_presses()
+        .iter()
+        .map(|press| press.pointer_sequence)
+        .collect();
+    let edges: Vec<usize> = frame
+        .pointer(WindowPointerId::MOUSE)
+        .expect("mouse")
+        .transitions()
+        .iter()
+        .map(|edge| edge.sequence)
+        .collect();
+    assert_eq!(edges, [0, 1]);
+    assert_eq!(presses, [0, 2], "A came before both edges and B after them");
+    assert_eq!(frame.text_pointer_sequences(), [0, 2]);
+    frames.begin_frame();
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
+    assert!(frame.text_pointer_sequences().is_empty());
+}
