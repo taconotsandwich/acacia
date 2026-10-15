@@ -14,6 +14,7 @@ impl ResolvedTarget {
         path.clear();
         let mut next = Some(entity);
         while let Some(current) = next {
+            measure_count!(ancestor_visits);
             // A valid ancestry cannot visit more nodes than exist. This also
             // catches malformed cycles without allocating a set each read.
             if path.len() >= world.alive_count() as usize || !world.is_alive(current) {

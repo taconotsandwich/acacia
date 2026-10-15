@@ -15,6 +15,7 @@ pub enum Stage {
     Evaluation,
     Writes,
     Delivery,
+    Maintenance,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -24,17 +25,21 @@ pub struct StageMetrics {
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Metrics {
-    pub stages: [StageMetrics; 10],
+    pub stages: [StageMetrics; 11],
     pub candidates: u64,
     pub overlap_checks: u64,
     pub conflicts: u64,
     pub boundaries: u64,
     pub writes: u64,
     pub visited_roots: u64,
+    pub maintenance_roots: u64,
+    pub failure_checks: u64,
+    pub ancestor_visits: u64,
 }
 thread_local! { static METRICS: Cell<Metrics> = const { Cell::new(Metrics {
-    stages: [StageMetrics { calls: 0, nanos: 0 }; 10], candidates: 0,
+    stages: [StageMetrics { calls: 0, nanos: 0 }; 11], candidates: 0,
     overlap_checks: 0, conflicts: 0, boundaries: 0, writes: 0, visited_roots: 0,
+    maintenance_roots: 0, failure_checks: 0, ancestor_visits: 0,
 }) }; }
 pub fn take() -> Metrics {
     METRICS.with(|value| value.replace(Metrics::default()))

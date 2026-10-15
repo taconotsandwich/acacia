@@ -58,11 +58,10 @@ impl TweenRuntime {
         self.writes
             .sort_unstable_by_key(|write| (write.depth, write.order));
         for write in self.writes.drain(..) {
-            if self
-                .retiring
-                .iter()
-                .any(|(id, outcome, _)| *id == write.owner && *outcome != TweenOutcome::Completed)
-            {
+            if self.retiring.iter().any(|(id, outcome, _)| {
+                measure_count!(failure_checks);
+                *id == write.owner && *outcome != TweenOutcome::Completed
+            }) {
                 continue;
             }
             let Some(playback) = self.playbacks.get(write.owner) else {

@@ -12,6 +12,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
     public void MeasurePlaybackCostsWhenExplicitlyRequested()
     {
         if (Environment.GetEnvironmentVariable("ACACIA_TWEEN_PERF") != "1") return;
+        MeasureConstruction();
         Assert.True(NativeFfiFixture.IsAvailable("tween performance", "acacia_tween_definition_play", "acacia_test_world_install"));
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
@@ -128,6 +129,44 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
     {
         handle.Kill();
         TweenPlugin.DrainCompletions();
+    }
+
+    private void MeasureConstruction()
+    {
+        var child = TweenClip.Delay(0.01);
+        foreach (int count in new[] { 64, 256, 1024 })
+        foreach (bool builder in new[] { false, true })
+        {
+            var samples = new double[128];
+            long allocated = 0;
+            for (int sample = -16; sample < samples.Length; sample++)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                long start = Stopwatch.GetTimestamp();
+                TweenClip clip;
+                if (builder)
+                {
+                    using var sequence = TweenSequence.Create();
+                    for (int i = 0; i < count; i++) sequence.Append(child);
+                    clip = sequence.ToClip();
+                }
+                else
+                {
+                    clip = TweenClip.Sequence();
+                    for (int i = 0; i < count; i++) clip = clip.Append(child);
+                }
+                double elapsed = Stopwatch.GetElapsedTime(start).TotalNanoseconds;
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                GC.KeepAlive(clip);
+                if (sample >= 0) { samples[sample] = elapsed; allocated += bytes; }
+            }
+            Array.Sort(samples);
+            output.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {
+                @case = $"managed.construct.{(builder ? "builder" : "clip")}.{count}", samples = samples.Length,
+                p50_ns = samples[64], p95_ns = samples[121], p99_ns = samples[126],
+                managed_bytes = allocated / samples.Length
+            }));
+        }
     }
 
     [Fact]

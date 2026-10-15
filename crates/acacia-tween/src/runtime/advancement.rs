@@ -140,6 +140,7 @@ fn run_inner(
 }
 
 pub(crate) fn maintain(world: &mut World) {
+    measure_stage!(Maintenance);
     #[cfg(feature = "profiler")]
     let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_maintenance");
     super::preview::collect_abandoned(world);
@@ -168,6 +169,7 @@ impl TweenRuntime {
     // targets remain promptly reaped, including when another domain is stepped.
     fn reap_invalid(&mut self, world: &mut World) {
         for (id, playback) in self.playbacks.iter() {
+            measure_count!(maintenance_roots);
             let outcome = if let Some(result) = playback.lease.snapshot().result {
                 Some(result.outcome)
             } else if playback.lease.cancel_requested.load(Ordering::Acquire) {
