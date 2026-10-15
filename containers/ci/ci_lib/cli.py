@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shlex
 import sys
 
 from .common import Error, config_at
@@ -24,6 +25,7 @@ def parser():
     commands.add_parser("down", help="remove idle cluster nodes while preserving state")
     image = commands.add_parser("image", help="publish an existing Podman worker image by digest")
     image.add_argument("image")
+    commands.add_parser("cache-env", help="print shared-cache environment for containers/fedora/run")
     return cli
 
 
@@ -40,6 +42,12 @@ def main():
                 value = infrastructure.down(config)
             elif args.action == "image":
                 value = infrastructure.publish_worker(config, args.image)
+            elif args.action == "cache-env":
+                for key, value in {"SCCACHE_REDIS_ENDPOINT": config["podman_cache_endpoint"],
+                                   "SCCACHE_REDIS_KEY_PREFIX": "acacia-ci",
+                                   "ACACIA_CACHE_NETWORK": "kind"}.items():
+                    print(f"export {key}={shlex.quote(value)}")
+                return 0
         print(json.dumps(value, indent=2))
         return 0
     except (Error, OSError, ValueError, subprocess.SubprocessError) as error:
