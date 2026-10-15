@@ -123,6 +123,63 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
     thread.stop().unwrap();
 }
 
+/// `node.slint` strokes the selection border on the node a drag moves,
+/// selected or not; only a release selects it.
+#[test]
+fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    thread
+        .handle()
+        .with_services(|services| services.graph_surface().set_snap_enabled(false))
+        .unwrap();
+    let node = item(
+        &app,
+        entity,
+        "graph-items",
+        &format!("node:{SOURCE}"),
+        "graph-node",
+    );
+    let border = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let style = document.style(document.resolve(node).unwrap());
+        let color = style.border_color.top;
+        (
+            format!("{:?}", style.border_width.left),
+            [color.r, color.g, color.b].map(|channel| (channel * 255.0).round() as u8),
+        )
+    };
+    let selection = |thread: &SessionThread| {
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .graph_editor
+            .as_ref()
+            .unwrap()
+            .view
+            .selection
+            .clone()
+    };
+    assert!(selection(&thread).is_empty());
+    assert_eq!(border(&app), ("Px(1.0)".into(), [0x34; 3]));
+    let original = rect(&app, entity, node);
+    let start = [original[0] + 40.0, original[1] + 12.0];
+    let end = [start[0] + 38.0, start[1] + 53.0];
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, end, true);
+    app.world.resource_mut::<WindowInputFrames>().begin_frame();
+    settle(&mut app);
+    assert!(selection(&thread).is_empty(), "a drag selects on release");
+    assert_eq!(border(&app), ("Px(2.0)".into(), [0xff; 3]));
+    pointer_frame(&mut app, end, false);
+    settle(&mut app);
+    assert!(!selection(&thread).is_empty());
+    assert_eq!(border(&app), ("Px(2.0)".into(), [0xff; 3]));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[test]
 fn graph_node_drags_outlive_their_window_focus() {
     let (_temp, mut app, thread, entity, source) = project_fixture();

@@ -29,6 +29,8 @@ struct Paint {
     rect: Option<GraphRect>,
     colors: Vec<(&'static str, [u8; 4])>,
     selected: bool,
+    /// The node a drag moves, which `node.slint` strokes as if selected.
+    dragged: bool,
     output: bool,
     lengths: Vec<(&'static str, f32)>,
     dim: bool,
@@ -45,6 +47,7 @@ impl Paint {
             rect: None,
             colors: Vec::new(),
             selected: false,
+            dragged: false,
             output: false,
             lengths: Vec::new(),
             dim: false,
@@ -338,10 +341,17 @@ impl Graph {
                     paints.push(paint);
                 }
             }
+            let dragged = self
+                .input
+                .preview
+                .node
+                .as_ref()
+                .is_some_and(|(id, _)| item.key == format!("node:{id}"));
             let mut paint = Paint::new(&item.key, "graph-item");
             paint.rect = Some(item.rect);
             paint.selected = item.selected
                 || item.key.strip_prefix("port:") == Some(self.view.pending_port.as_str());
+            paint.dragged = dragged;
             paint.output = item.output;
             paint.dim = item.port.is_some()
                 && self.input.preview.wire.as_ref().is_some_and(|wire| {
@@ -356,7 +366,7 @@ impl Graph {
             // property rules in screen pixels over the zoomed body.
             let hairline = 1.0 / panel.zoom;
             if item.key.starts_with("node:") {
-                let edge = if item.selected { 2.0 } else { 1.0 } * hairline;
+                let edge = if item.selected || dragged { 2.0 } else { 1.0 } * hairline;
                 let mut body = Paint::new(&item.key, "graph-node");
                 body.lengths.extend(BORDER_WIDTHS.map(|name| (name, edge)));
                 body.lengths
@@ -560,6 +570,7 @@ impl Frame<'_> {
             }
             self.commands.set_class(element, "dim", paint.dim);
             self.commands.set_class(element, "selected", paint.selected);
+            self.commands.set_class(element, "dragged", paint.dragged);
             self.commands.set_class(element, "output", paint.output);
         }
     }
