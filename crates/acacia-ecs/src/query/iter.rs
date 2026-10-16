@@ -39,11 +39,35 @@ pub(crate) fn matches_table<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>
     Q::matches_archetype(table) && policy_matches_table::<P>(table) && F::matches_archetype(table)
 }
 
-pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
-    archetypes: &'w Archetypes,
-    cached: Option<&[ArchetypeId]>,
-    write_cursor: ChangeCursor,
-) -> Vec<TableGuard<'w, Q, P, F>> {
+/// Whether a chunk whose active rows are `active_mask` can hold a row the
+/// query visits.
+pub(crate) fn chunk_visible<P: ActivityPolicy, F: QueryFilter<P>>(
+    active_mask: u64,
+    filter: &F::Fetch<'_>,
+    chunk: usize,
+    read: ChangeRead,
+) -> bool {
+    (P::KIND == ActivityPolicyKind::IncludeInactive || active_mask != 0)
+        && F::matches_chunk(filter, chunk, read)
+}
+
+/// Whether the query visits `row` of a chunk that passed
+/// [`chunk_visible`], and if so whether the row is active.
+pub(crate) fn row_visible<P: ActivityPolicy, F: QueryFilter<P>>(
+    active_mask: u64,
+    filter: &F::Fetch<'_>,
+    row: usize,
+    read: ChangeRead,
+) -> Option<bool> {
+    let active = active_mask & (1 << (row % CHANGE_CHUNK_ROWS)) != 0;
+    ((P::KIND == ActivityPolicyKind::IncludeInactive || active)
+        && F::matches_row(filter, row, read))
+    .then_some(active)
+}
+
+/// Validate the query's access and collect the components it requires.
+fn required_components<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>() -> Vec<ComponentTypeId>
+{
     let mut access = Access::new();
     Q::update_access(&mut access);
     F::validate_query_access(&access);
@@ -52,6 +76,15 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilt
     access.merge(&filter_access);
     let mut required = Vec::new();
     Q::required_components(&mut required);
+    required
+}
+
+pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+    archetypes: &'w Archetypes,
+    cached: Option<&[ArchetypeId]>,
+    write_cursor: ChangeCursor,
+) -> Vec<TableGuard<'w, Q, P, F>> {
+    let required = required_components::<Q, P, F>();
 
     let mut tables = Vec::new();
     if let Some(cached) = cached.filter(|ids| !archetypes.should_scan_active(ids.len())) {
@@ -176,9 +209,7 @@ impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, 
             if self.row.is_multiple_of(CHANGE_CHUNK_ROWS) {
                 let chunk = self.row / CHANGE_CHUNK_ROWS;
                 self.active_mask = self.gate.active_mask(chunk);
-                if (P::KIND == ActivityPolicyKind::Active && self.active_mask == 0)
-                    || !F::matches_chunk(self.filter, chunk, read)
-                {
+                if !chunk_visible::<P, F>(self.active_mask, self.filter, chunk, read) {
                     self.row = self.row.saturating_add(CHANGE_CHUNK_ROWS).min(self.len);
                     continue;
                 }
@@ -186,16 +217,60 @@ impl<'q, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> TableRows<'q, '_, 
 
             let row = self.row;
             self.row += 1;
-            let active = self.active_mask & (1 << (row % CHANGE_CHUNK_ROWS)) != 0;
-            if P::KIND == ActivityPolicyKind::Active && !active {
+            let Some(active) = row_visible::<P, F>(self.active_mask, self.filter, row, read) else {
                 continue;
-            }
-            if !F::matches_row(self.filter, row, read) {
-                continue;
-            }
+            };
             let item = Q::fetch(&mut self.fetch, row);
             return Some(P::item(active, item));
         }
         None
+    }
+}
+
+/// One entity's row of a query, from [`World::query_one`] or
+/// [`World::query_one_mut`]. Holds the row's column borrows until dropped.
+///
+/// [`World::query_one`]: crate::World::query_one
+/// [`World::query_one_mut`]: crate::World::query_one_mut
+pub struct QueryOne<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P> = ()> {
+    table: TableGuard<'w, Q, P, F>,
+    row: usize,
+    active: bool,
+}
+
+impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryOne<'w, Q, P, F> {
+    /// The row of the table `archetype` when the query visits it, under the
+    /// rule iteration applies to every row.
+    pub(crate) fn acquire(
+        archetypes: &'w Archetypes,
+        archetype: ArchetypeId,
+        row: usize,
+        read: ChangeRead,
+        write_cursor: ChangeCursor,
+    ) -> Option<Self> {
+        let table = archetypes.get(archetype);
+        if !matches_table::<Q, P, F>(table) {
+            return None;
+        }
+        let table = TableGuard::acquire(table, write_cursor, &required_components::<Q, P, F>());
+        let chunk = row / CHANGE_CHUNK_ROWS;
+        let active_mask = table.gate.active_mask(chunk);
+        if !chunk_visible::<P, F>(active_mask, &table.filter, chunk, read) {
+            return None;
+        }
+        let active = row_visible::<P, F>(active_mask, &table.filter, row, read)?;
+        Some(Self { table, row, active })
+    }
+
+    pub fn get_mut(&mut self) -> P::Item<Q::Item<'_>> {
+        let mut fetch = Q::fetch_mut(&mut self.table.guard);
+        P::item(self.active, Q::fetch(&mut fetch, self.row))
+    }
+}
+
+impl<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryOne<'_, Q, P, F> {
+    pub fn get(&self) -> P::Item<Q::Item<'_>> {
+        let mut fetch = Q::fetch_shared(&self.table.guard);
+        P::item(self.active, Q::fetch(&mut fetch, self.row))
     }
 }

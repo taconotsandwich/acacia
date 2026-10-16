@@ -8,6 +8,6 @@ pub mod state;
 pub use access::{Access, LogicalAccessKey};
 pub use fetch::{ReadOnlyWorldQuery, WorldQuery};
 pub use filter::{Added, Changed, Deactivated, With, Without};
-pub use iter::{QueryIter, QueryIterMut};
+pub use iter::{QueryIter, QueryIterMut, QueryOne};
 pub use policy::{Active, Activity, ActivityPolicy, ActivityPolicyKind, IncludeInactive};
 pub use state::QueryState;

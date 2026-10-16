@@ -1,11 +1,11 @@
 use alloc::vec::Vec;
 use core::marker::PhantomData;
 
-use acacia_core::ArchetypeId;
+use acacia_core::{ArchetypeId, Entity};
 
 use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use super::filter::QueryFilter;
-use super::iter::matches_table;
+use super::iter::{matches_table, QueryOne};
 use super::policy::ActivityPolicy;
 use crate::archetype::Archetypes;
 use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader};
@@ -94,6 +94,35 @@ impl World {
         let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
         let write_cursor = self.next_change_cursor();
         Query::<Q, P, F>::acquire(self.archetypes(), None, read, write_cursor).each_mut(f);
+    }
+
+    /// The row of `entity` when a read-only query visits it: the rule
+    /// [`query_each`](Self::query_each) applies to every row, applied to one.
+    pub fn query_one<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+        &self,
+        entity: Entity,
+    ) -> Option<QueryOne<'_, Q, P, F>> {
+        let (archetype, row) = self.query_row(entity)?;
+        let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
+        QueryOne::acquire(self.archetypes(), archetype, row, read, ChangeCursor::START)
+    }
+
+    /// The row of `entity` when a query visits it, with mutable access.
+    pub fn query_one_mut<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+        &mut self,
+        entity: Entity,
+    ) -> Option<QueryOne<'_, Q, P, F>> {
+        let (archetype, row) = self.query_row(entity)?;
+        let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
+        let write_cursor = self.next_change_cursor();
+        QueryOne::acquire(self.archetypes(), archetype, row, read, write_cursor)
+    }
+
+    /// Where `entity`'s row lives. A reserved entity has no row yet, so no
+    /// query visits it.
+    fn query_row(&self, entity: Entity) -> Option<(ArchetypeId, usize)> {
+        self.entity_location(entity)
+            .filter(|&(_, row)| row != u32::MAX as usize)
     }
 
     pub fn query_each_tracked<Q: ReadOnlyWorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
