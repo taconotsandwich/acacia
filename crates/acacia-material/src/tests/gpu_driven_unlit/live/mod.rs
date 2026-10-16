@@ -48,15 +48,13 @@ fn runtime_texture_is_not_bindless_compatible() {
     assert!(!is_bindless_material_compatible(&material));
 }
 
-#[test]
-fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
+/// A world holding one visible unlit mesh entity whose mesh is already on
+/// the GPU.
+fn unlit_draw_world(gpu: &acacia_gpu::GpuDevice) -> (World, Entity) {
     use acacia_core::AssetId;
     use acacia_loader::Handle;
     use acacia_mesh::{primitives::plane_mesh, Mesh};
 
-    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
-        return;
-    };
     let mesh_handle = Handle::<Mesh>::new(AssetId::new());
     mesh_handle.set_loading();
     mesh_handle.set_loaded(plane_mesh());
@@ -64,7 +62,7 @@ fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
     let mut buffers = BufferStore::new();
     let mut mesh_gpu_store = MeshGpuStore::new();
     mesh_gpu_store
-        .get_or_upload(&mesh_handle, &gpu, &mut buffers)
+        .get_or_upload(&mesh_handle, gpu, &mut buffers)
         .expect("plane mesh uploads");
 
     let mut world = World::new();
@@ -93,6 +91,15 @@ fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
     world.insert_resource(materials);
     world.insert_resource(mesh_gpu_store);
     world.insert_resource(MaterialBindGroupStore::new());
+    (world, entity)
+}
+
+#[test]
+fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let (mut world, entity) = unlit_draw_world(&gpu);
 
     let (inputs, entity_indices, any_unlit) = gather_live_unlit_draws(&world);
     assert!(any_unlit);
@@ -105,6 +112,20 @@ fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
 
     let (inputs, entity_indices, any_unlit) = gather_live_unlit_draws(&world);
     assert!(any_unlit);
+    assert!(inputs.is_empty());
+    assert!(entity_indices.is_empty());
+}
+
+#[test]
+fn disabled_mesh_renderer_is_not_gathered() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let (mut world, entity) = unlit_draw_world(&gpu);
+    world.set_component_enabled::<MeshRenderer3D>(entity, false);
+
+    let (inputs, entity_indices, any_unlit) = gather_live_unlit_draws(&world);
+    assert!(!any_unlit);
     assert!(inputs.is_empty());
     assert!(entity_indices.is_empty());
 }

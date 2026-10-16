@@ -568,3 +568,52 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
         "not-yet-loaded LOD mesh must fall back to the primary mesh"
     );
 }
+
+#[test]
+fn camera_collection_skips_disabled_renderers() {
+    use super::camera_collection::{active_entities, BillboardRows, MeshRows, SkinnedMeshRows};
+
+    let mut world = World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    let mut spawn_mesh = |skinned: bool| {
+        let entity = world.spawn();
+        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(
+            entity,
+            MeshFilter3D {
+                mesh: loaded_mesh_handle(3),
+                lod_meshes: Vec::new(),
+            },
+        );
+        world.add_component(entity, MeshRenderer3D::default());
+        if skinned {
+            world.add_component(entity, SkinnedMeshRenderer3D::default());
+        }
+        entity
+    };
+    let mesh = spawn_mesh(false);
+    let disabled_mesh = spawn_mesh(false);
+    let skinned = spawn_mesh(true);
+    let disabled_skin = spawn_mesh(true);
+    let billboard = world.spawn();
+    let disabled_billboard = world.spawn();
+    for entity in [billboard, disabled_billboard] {
+        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, BillboardRenderer::default());
+    }
+    world.set_component_enabled::<MeshRenderer3D>(disabled_mesh, false);
+    world.set_component_enabled::<SkinnedMeshRenderer3D>(disabled_skin, false);
+    world.set_component_enabled::<BillboardRenderer>(disabled_billboard, false);
+
+    // A disabled skin leaves the mesh to draw unskinned.
+    assert_eq!(
+        active_entities::<MeshRows>(&world),
+        vec![mesh, disabled_skin]
+    );
+    assert_eq!(active_entities::<SkinnedMeshRows>(&world), vec![skinned]);
+    assert_eq!(active_entities::<BillboardRows>(&world), vec![billboard]);
+}

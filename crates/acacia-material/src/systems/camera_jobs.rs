@@ -224,27 +224,25 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         .unwrap_or_default();
     visibility.clear();
 
-    let entities = world.entities(Active).collect::<Vec<_>>();
-    for entity in entities {
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-            continue;
-        };
-        let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
-            continue;
-        };
-        let entity_layers = world
-            .get_component::<RenderLayers>(entity)
-            .map(|layers| *layers)
-            .unwrap_or_default();
-        if !entity_layers.intersects(job.camera.culling_mask) {
-            continue;
+    world.query_each::<(
+        Entity,
+        &GlobalTransform3D,
+        &MeshFilter3D,
+        Option<&RenderLayers>,
+    ), Active, ()>(|(entity, transform, mesh_filter, layers)| {
+        if !layers
+            .copied()
+            .unwrap_or_default()
+            .intersects(job.camera.culling_mask)
+        {
+            return;
         }
         let Some(mesh) = mesh_filter.mesh.get() else {
-            continue;
+            return;
         };
-        let (center, radius) = bounding_sphere(&mesh.bounds, &transform);
+        let (center, radius) = bounding_sphere(&mesh.bounds, transform);
         visibility.set(entity.index(), frustum.contains_sphere(center, radius));
-    }
+    });
 
     world.insert_resource(visibility);
 }
