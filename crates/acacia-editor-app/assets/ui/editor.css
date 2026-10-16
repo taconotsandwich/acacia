@@ -68,7 +68,7 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .hierarchy-cue { height: 20px; flex-shrink: 0; padding: 0 8px; align-content: center; color: #9a9a9a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
 .hierarchy-filter-strip { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px; gap: 6px; background-color: #111111; }
 .hierarchy-search { width: 14px; height: 22px; flex-shrink: 0; background-image: url(project://assets/ui/icons/magnifying-glass.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 4px; }
-#hierarchy-filter, #asset-filter, #structure-filter { flex-grow: 1; min-width: 0; padding: 2px 2px 0; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
+#hierarchy-filter, #asset-filter, #structure-filter { flex-grow: 1; min-width: 0; padding: 0 2px; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
 #hierarchy-filter:focus, #asset-filter:focus, #structure-filter:focus { border-color: #ffffff; }
 #asset-filter { padding-left: 4px; }
 #hierarchy { flex: 0 1 auto; min-height: 0; }
@@ -91,7 +91,7 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .hierarchy-disclosure.collapsed { background-image: url(project://assets/ui/icons/chevron-right.png); }
 .hierarchy-label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .hierarchy-label.inactive { color: #9a9a9a; }
-.hierarchy-rename { flex-grow: 1; min-width: 0; height: 20px; padding: 1px 2px 0; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
+.hierarchy-rename { flex-grow: 1; min-width: 0; height: 20px; padding: 0 2px; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
 .hierarchy-rename:focus { border-color: #ffffff; }
 .hierarchy-badge { width: 12px; height: 12px; flex-shrink: 0; align-self: flex-start; background-size: 12px 12px; background-repeat: no-repeat; pointer-events: none; }
 .hierarchy-badge.flag { background-image: url(project://assets/ui/icons/flag.png); }
@@ -192,7 +192,7 @@ input::selection { background-color: #0078d4; }
 .inspector-icon { position: absolute; left: 10px; top: 2px; width: 18px; height: 22px; background-size: 16px 16px; opacity: 1; }
 .inspector-target.node .inspector-icon { left: 32px; }
 .inspector-target.node .inspector-icon, .inspector-target.asset .inspector-icon { width: 22px; background-color: #0f0f0f; border-width: 1px; border-color: #202020; border-radius: 2px; }
-#inspector-name { position: absolute; left: 46px; right: 78px; top: 2px; height: 22px; padding: 2px 2px 0; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 11px; }
+#inspector-name { position: absolute; left: 46px; right: 78px; top: 2px; height: 22px; padding: 0 2px; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 11px; }
 .inspector-target.node #inspector-name { left: 60px; }
 #inspector-name.overrides { right: 176px; }
 #inspector-name.readonly { background-color: #0a0a0a; color: #9a9a9a; }
@@ -213,7 +213,7 @@ input::selection { background-color: #0078d4; }
 .inspector-meta-path { left: 46px; right: 78px; top: 50px; }
 #inspector-type { position: absolute; left: 84px; right: 78px; top: 4px; height: 22px; padding: 0 5px; background-color: #0a0a0a; border-width: 1px; border-color: #202020; border-radius: 2px; }
 #inspector-type > label { height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#inspector-labels { position: absolute; left: 84px; right: 190px; top: 28px; height: 22px; padding: 4px 2px 0; overflow: hidden; text-overflow: ellipsis; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 10px; }
+#inspector-labels { position: absolute; left: 84px; right: 190px; top: 28px; height: 22px; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 10px; }
 #inspector-labels:focus { border-color: #ffffff; }
 .inspector-empty { display: flex; flex-direction: column; justify-content: center; flex-grow: 1; min-height: 0; padding: 8px; gap: 4px; }
 .inspector-empty > label { height: 20px; flex-shrink: 0; text-align: center; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -355,7 +355,7 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .component-picker-plus { position: absolute; left: 10px; top: 13px; width: 16px; height: 16px; }
 .component-picker-title { position: absolute; left: 35px; top: 9px; width: 262px; height: 24px; align-content: center; overflow: hidden; white-space: nowrap; }
 #component-cancel { position: absolute; left: 305px; top: 7px; width: 22px; height: 22px; padding: 0; }
-#component-filter { position: absolute; left: 9px; top: 41px; width: 320px; height: 26px; padding: 4px 2px 0; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 11px; }
+#component-filter { position: absolute; left: 9px; top: 41px; width: 320px; height: 26px; padding: 0 2px; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 11px; }
 #component-filter:focus { border-color: #ffffff; }
 .component-picker-divider { position: absolute; left: 9px; top: 77px; width: 320px; height: 1px; background-color: #343434; }
 #component-options { position: absolute; left: 9px; top: 83px; width: 320px; height: 226px; }
@@ -472,7 +472,7 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; }
 .dialog .flat-button:active { background-color: #2b2b2b; }
 .dialog-actions .flat-button.prominent { padding: 0 7px; }
-.dialog input { height: 22px; padding: 2px 2px 0; overflow: hidden; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 12px; }
+.dialog input { height: 22px; padding: 0 2px; overflow: hidden; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 12px; }
 .dialog input:focus { border-color: #ffffff; }
 #new-project-error { line-height: 1.32; color: #ff6b6b; font-size: 11px; }
 
