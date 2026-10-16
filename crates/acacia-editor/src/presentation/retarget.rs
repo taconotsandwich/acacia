@@ -5,13 +5,6 @@ pub fn stamp(view: &RetargetEditorSnapshot) -> String {
     format!("{}:{}:{}", view.asset_id, view.source_sha256, view.revision)
 }
 
-fn bone_labels(pose: Option<&SkeletonPoseView>) -> Vec<String> {
-    pose.into_iter()
-        .flat_map(|pose| &pose.bones)
-        .map(|bone| format!("{}: {}", bone.index, path_label(&bone.path)).into())
-        .collect()
-}
-
 pub fn path_label(path: &[String]) -> String {
     path.iter()
         .map(|segment| segment.replace('\\', "\\\\").replace('/', "\\/"))

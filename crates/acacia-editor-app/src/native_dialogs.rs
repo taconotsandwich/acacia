@@ -345,6 +345,23 @@ fn present_document_update(
                 .request_close_for(PRIMARY_WINDOW_ID);
             None
         }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        DocumentRequest::ApplyRetarget(_) => Some(PendingDialog::message(
+            DialogKind::SaveChanges,
+            world,
+            rfd::AsyncMessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title("Unapplied Retarget Map")
+                .set_description("Apply the retarget draft? No discards it; Cancel keeps editing.")
+                .set_buttons(rfd::MessageButtons::YesNoCancel),
+            |response| {
+                DialogResponse::SaveChanges(match response {
+                    rfd::MessageDialogResult::Yes => SaveDecision::Save,
+                    rfd::MessageDialogResult::No => SaveDecision::Discard,
+                    _ => SaveDecision::Cancel,
+                })
+            },
+        )),
         DocumentRequest::SaveChanges(intent) => Some(PendingDialog::message(
             DialogKind::SaveChanges,
             world,

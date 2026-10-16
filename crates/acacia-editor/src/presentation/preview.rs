@@ -42,8 +42,6 @@ impl UiDocumentPreviewMode {
 pub struct AssetPreviewSelection {
     pub asset_id: String,
     pub element_id: String,
-    #[cfg(feature = "editor-package-acacia-animation3d")]
-    pub skeleton_mode: crate::state::SkeletonPreviewMode,
     #[cfg(feature = "editor-package-acacia-ui")]
     pub ui_mode: UiDocumentPreviewMode,
 }
@@ -54,8 +52,6 @@ impl AssetPreviewSelection {
         Self {
             asset_id: structure.asset_id,
             element_id: structure.selected_id,
-            #[cfg(feature = "editor-package-acacia-animation3d")]
-            skeleton_mode: snapshot.presentation.skeleton_preview_mode,
             #[cfg(feature = "editor-package-acacia-ui")]
             ui_mode: snapshot.presentation.ui_preview_mode,
         }

@@ -1,3 +1,9 @@
+#[cfg(all(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-rendering3d"
+))]
+mod skeletal;
+
 use acacia_editor::authoring_source::node_asset_source_path;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::project_source_file;
@@ -122,89 +128,8 @@ pub fn sync_asset_preview(
         feature = "editor-package-acacia-animation3d",
         feature = "editor-package-acacia-rendering3d"
     ))]
-    if let Some(view) = snapshot
-        .retarget_panel
-        .as_ref()
-        .filter(|view| view.asset_id.to_string() == snapshot.selected_asset_id)
-    {
-        let rest = view
-            .preview
-            .is_none()
-            .then(|| view.rest_pose_preview())
-            .flatten();
-        if view.preview.is_some() || rest.is_some() {
-            let clip_id = view.preview.as_ref().map(|preview| preview.clip_id);
-            let key = ViewportPreviewKey::Retarget {
-                asset_id: view.asset_id,
-                clip_id,
-                source_skeleton: view.descriptor.source_skeleton,
-                target_skeleton: view.descriptor.target_skeleton,
-                draft_revision: view.revision,
-                preview_revision: view.preview.as_ref().map_or(0, |preview| preview.revision),
-            };
-            if preview_content_matches(active_key.as_ref(), &key) {
-                return Ok(false);
-            }
-            let frame = !key.preserves_retarget_framing(active_key.as_ref());
-            renderer.reload_world(&empty_viewport_preview_world("retarget").world)?;
-            renderer.set_selection(None);
-            #[cfg(feature = "editor-package-acacia-ui")]
-            renderer.set_ui_selection_highlight(None);
-            let pose = view
-                .preview
-                .as_ref()
-                .and_then(|preview| preview.pose.as_ref().ok())
-                .or(rest.as_ref());
-            if let Some(pose) = pose {
-                renderer.show_retarget_pose(pose, frame);
-            }
-            *active_key = Some(key);
-            return Ok(true);
-        }
-    }
-    #[cfg(all(
-        feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
-    if let Some(view) = &snapshot.skeleton_inspection {
-        #[cfg(feature = "editor-package-acacia-ui")]
-        renderer.set_ui_selection_highlight(None);
-        let pose = match &view.data {
-            Ok(pose) => pose,
-            Err(_) => {
-                let empty = empty_viewport_preview_world("skeleton-error");
-                if preview_content_matches(active_key.as_ref(), &empty.key) {
-                    return Ok(false);
-                }
-                renderer.reload_world(&empty.world)?;
-                renderer.set_selection(None);
-                *active_key = Some(empty.key);
-                return Ok(true);
-            }
-        };
-        let matching_structure = selection.asset_id == view.asset_id;
-        let selected = selection
-            .element_id
-            .as_str()
-            .strip_prefix("bone:")
-            .and_then(|index| index.parse::<usize>().ok())
-            .filter(|index| matching_structure && *index < pose.bones.len());
-        let mode = selection.skeleton_mode;
-        let key = ViewportPreviewKey::Skeleton {
-            asset_id: view.asset_id.clone(),
-            object_sha256: view.object_sha256.clone(),
-            selected,
-            mode,
-        };
-        if preview_content_matches(active_key.as_ref(), &key) {
-            return Ok(false);
-        }
-        let frame = !matches!(active_key, Some(ViewportPreviewKey::Skeleton { asset_id, object_sha256, .. })
-            if *asset_id == view.asset_id && *object_sha256 == view.object_sha256);
-        renderer.reload_world(&empty_viewport_preview_world("skeleton").world)?;
-        renderer.show_skeleton_pose(pose, mode, selected, frame);
-        *active_key = Some(key);
-        return Ok(true);
+    if let Some(changed) = skeletal::sync(selection, &snapshot, renderer, active_key)? {
+        return Ok(changed);
     }
     let preview = asset_preview_world(selection, &snapshot)?;
     renderer.set_selection(preview.selection.clone());
