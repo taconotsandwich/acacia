@@ -71,9 +71,23 @@ impl EditorShell {
             && found.is_empty()
             && self.workflow == workflow
             && self.dock.matches(dock_frame.as_ref())
-            && self.profiler.current(&profiler)
             && (self.presented || !settled)
         {
+            // Profiler updates stream in on every tick while it records, and
+            // change nothing but the profiler panel.
+            if !self.profiler.current(&profiler) {
+                if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+                    self.profiler.publish(
+                        &mut commands,
+                        document,
+                        generation,
+                        &profiler,
+                        &session.read().snapshot.presentation.profiler,
+                        &self.elements,
+                        &mut self.collections,
+                    );
+                }
+            }
             return;
         }
         // The graph is read from the session thread, which a submitted

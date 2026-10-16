@@ -107,6 +107,51 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
     thread.stop().unwrap();
 }
 
+/// A profiler update that came without any session change redraws the
+/// profiler panel and leaves the rest of the shell as it was published.
+#[test]
+fn a_profiler_update_republishes_only_the_profiler_panel() {
+    let (mut app, thread, canvas) = service_fixture();
+    show(&mut app, "profiler");
+    let menus = |app: &App| {
+        app.world
+            .resource::<acacia_window::WindowMenus>()
+            .get(PRIMARY_WINDOW_ID)
+            .len()
+    };
+    assert!(menus(&app) > 0, "the shell publishes the menu bar");
+    // Only a publish of the whole shell puts the menus back.
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .set(PRIMARY_WINDOW_ID, Vec::new());
+
+    app.world
+        .resource_mut::<EditorProfiler>()
+        .receive(ProfilerPanelUpdate {
+            enabled: true,
+            follow_live: true,
+            snapshot: ProfilerSnapshot {
+                summaries: (0..3)
+                    .map(|frame_number| FrameSummary {
+                        frame_number,
+                        total_us: 1_000.0,
+                    })
+                    .collect(),
+                selected_detail: None,
+            },
+        });
+    settle(&mut app);
+
+    assert_eq!(rows(&app, canvas, "profiler-frames").len(), 3);
+    assert_eq!(
+        menus(&app),
+        0,
+        "the menus were published again for a profiler update"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 fn item_rect(
     app: &App,
     canvas: acacia_core::Entity,

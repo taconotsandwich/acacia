@@ -87,7 +87,6 @@ pub(super) struct Tick {
 }
 
 /// The state a [`SessionFrame`] reports, comparable between ticks.
-#[derive(PartialEq)]
 pub(super) struct FrameFacts {
     viewport_view: (ViewportViewMode, bool),
     declarations: EditorDeclarationSnapshot,
@@ -99,6 +98,13 @@ impl FrameFacts {
     /// Whether the profiler panel would show the same of both.
     pub(super) fn same_profiler(&self, other: &Self) -> bool {
         self.profiler == other.profiler
+    }
+
+    /// Whether every panel but the profiler would show the same of both.
+    pub(super) fn same_besides_profiler(&self, other: &Self) -> bool {
+        self.viewport_view == other.viewport_view
+            && self.declarations == other.declarations
+            && self.is_building == other.is_building
     }
 }
 

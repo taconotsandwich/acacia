@@ -8,9 +8,10 @@
 //! [`Pump`] decides when a tick is due and whether a tick or a served message
 //! changed anything the frontend shows -- the snapshot, the dock, or what a
 //! tick made -- and wakes the frontend when one did. A tick that only made
-//! surface images wakes it without raising the revision: the images have to
-//! be drawn, but the panels around them show nothing new. A tick that changed
-//! nothing wakes nobody, so an idle editor stays idle.
+//! surface images or a profiler update wakes it without raising the
+//! revision: they have to be drawn, but the panels around them show nothing
+//! new. A tick that changed nothing wakes nobody, so an idle editor stays
+//! idle.
 
 use std::fmt;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -153,33 +154,34 @@ impl Pump {
             frames.due = (frames.due + frames.interval).max(Instant::now());
         }
         let mut news = self.shown_changed(dock);
-        let mut images = false;
+        let mut redraw = false;
         if let Some(Tick {
             mut frame,
             refreshed,
         }) = tick
         {
             let facts = frame.facts();
+            let seen = self.facts.as_ref();
             // An update the profiler panel already shows would only have the
             // frontend republish it.
-            if self
-                .facts
-                .as_ref()
-                .is_some_and(|seen| seen.same_profiler(&facts))
-            {
+            if seen.is_some_and(|seen| seen.same_profiler(&facts)) {
                 frame.profiler = None;
             }
-            news |=
-                refreshed || frame.rebuild_prompt.is_some() || self.facts.as_ref() != Some(&facts);
-            images = frame.carries_images();
+            news |= refreshed
+                || frame.rebuild_prompt.is_some()
+                || !seen.is_some_and(|seen| seen.same_besides_profiler(&facts));
+            // A new profiler update, like an image, only has to be drawn: it
+            // streams in on every tick while the profiler records, and the
+            // panels around it show nothing new.
+            redraw = frame.carries_images() || frame.profiler.is_some();
             self.facts = Some(facts);
-            if news || images {
+            if news || redraw {
                 self.feed.park(frame);
             }
         }
         if news {
             self.announce();
-        } else if images {
+        } else if redraw {
             self.wake();
         }
     }

@@ -424,3 +424,42 @@ fn an_image_tick_does_not_resend_an_unchanged_profiler_update() {
         "the profiler panel already shows these frames"
     );
 }
+
+#[test]
+fn a_tick_that_only_moved_the_profiler_wakes_without_raising_the_revision() {
+    let temp = tempfile::tempdir().unwrap();
+    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let feed = Arc::new(SessionFeed::default());
+    let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
+    let wakes = Arc::new(Wakes::default());
+    pump.run_frames(TICK, Waker::from(wakes.clone()));
+    pump.ticked(
+        tick(SessionFrame {
+            profiler: Some(profiler_update(7)),
+            ..frame()
+        }),
+        None,
+    );
+    feed.take();
+    let revision = feed.revision();
+
+    pump.ticked(
+        tick(SessionFrame {
+            profiler: Some(profiler_update(8)),
+            ..frame()
+        }),
+        None,
+    );
+
+    assert_eq!(wakes.count(), 2, "the new profiler frame is drawn at once");
+    assert_eq!(
+        feed.revision(),
+        revision,
+        "nothing but the profiler panel has anything new to show"
+    );
+    let taken = feed.take().expect("the update waits for the frontend");
+    assert_eq!(
+        taken.profiler.map(|update| update.snapshot.summaries.len()),
+        Some(9)
+    );
+}
