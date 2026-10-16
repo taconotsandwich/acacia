@@ -23,3 +23,33 @@ fn graphics_install_makes_baked_shaders_available_before_device_creation() {
         assert_eq!(installed.artifacts(), package.artifacts());
     }
 }
+
+#[test]
+fn the_graphics_backend_env_names_the_device_backend() {
+    let config = RuntimeConfig::default();
+    let manifest = config.graphics.to_gpu_config();
+    assert_eq!(gpu_config(&config, None).unwrap(), manifest);
+    for (value, backend) in [
+        ("native", acacia_gpu::GraphicsBackendPreference::Native),
+        ("wgpu", acacia_gpu::GraphicsBackendPreference::Wgpu),
+    ] {
+        assert_eq!(
+            gpu_config(&config, Some(OsStr::new(value))).unwrap(),
+            acacia_gpu::GraphicsConfig {
+                backend,
+                ..manifest.clone()
+            }
+        );
+    }
+}
+
+#[test]
+fn other_graphics_backend_env_values_are_rejected() {
+    let config = RuntimeConfig::default();
+    for value in ["", "Native", "metal", "vulkan"] {
+        assert_eq!(
+            gpu_config(&config, Some(OsStr::new(value))).unwrap_err(),
+            format!("ACACIA_GRAPHICS_BACKEND must be 'native' or 'wgpu', found {value:?}")
+        );
+    }
+}

@@ -109,6 +109,20 @@ fn project_command_does_not_forward_process_local_startup_modes() {
 }
 
 #[test]
+fn project_command_inherits_the_graphics_backend_choice() {
+    let coordinator = ProjectWindowCoordinator::new(PathBuf::from("acacia-editor-app"));
+
+    let command = coordinator.command_for_project(Path::new("/work/games/forest"));
+
+    // Neither set nor removed, so a sibling window opens on the backend the
+    // launcher chose for the window that spawned it.
+    assert_eq!(
+        command_environment(&command).get(OsStr::new("ACACIA_GRAPHICS_BACKEND")),
+        None
+    );
+}
+
+#[test]
 fn open_reports_project_validation_before_attempting_to_spawn() {
     let temp = tempfile::tempdir().expect("tempdir");
     let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
