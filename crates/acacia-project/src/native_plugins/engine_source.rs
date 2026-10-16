@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     image_manifest::script_dependencies,
-    play_image::{PlayImageBuildError, ProjectImageBuildOptions},
+    play_image::{refresh_cargo_lock, PlayImageBuildError, ProjectImageBuildOptions},
     ResolvedNativePlugin,
 };
 
@@ -44,6 +44,7 @@ impl EngineSource {
         } else {
             Some(resolve_script_graph(
                 build_root,
+                &editor.join("Cargo.lock"),
                 plugins,
                 options,
                 deadline,
@@ -107,6 +108,7 @@ mod tests;
 
 fn resolve_script_graph(
     build_root: &Path,
+    engine_lock: &Path,
     plugins: &[ResolvedNativePlugin],
     options: ProjectImageBuildOptions<'_>,
     deadline: Option<Instant>,
@@ -140,6 +142,10 @@ fn resolve_script_graph(
     )
     .map_err(|error| error.to_string())?;
     std::fs::write(probe.join("src/lib.rs"), "").map_err(|error| error.to_string())?;
+    // Start from the engine's resolution, as the image build does. Without a
+    // lockfile Cargo reselects every registry dependency and cannot select a
+    // version the engine still locks after it was yanked.
+    refresh_cargo_lock(engine_lock, &probe)?;
     let target = match options.target {
         Some(target) => target.to_owned(),
         None => {

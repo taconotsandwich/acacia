@@ -394,7 +394,7 @@ fn publish_executable(
     Ok(())
 }
 
-fn refresh_cargo_lock(engine_lock: &Path, source: &Path) -> Result<(), String> {
+pub(super) fn refresh_cargo_lock(engine_lock: &Path, source: &Path) -> Result<(), String> {
     let bytes = std::fs::read(engine_lock).map_err(|error| error.to_string())?;
     let digest = hash_bytes(&bytes);
     let receipt = source.join("engine-lock.sha256");

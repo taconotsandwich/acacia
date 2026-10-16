@@ -20,6 +20,7 @@ fn engine(root: &Path, commit: char, dirty: bool) -> EngineSource {
         "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"2\"\n",
     )
     .unwrap();
+    std::fs::write(root.join("Cargo.lock"), "version = 3\n").unwrap();
     let identity =
         EngineBuildIdentity::new("0.1.0".into(), commit.to_string().repeat(40), dirty).unwrap();
     capture::write(&root.join("engine-build.json"), &identity).unwrap();
@@ -47,6 +48,7 @@ fn plugin(root: &Path, rest: &str) -> ResolvedNativePlugin {
 
 fn graph(
     root: &Path,
+    engine: &EngineSource,
     plugin: &ResolvedNativePlugin,
     target: &str,
     server: bool,
@@ -54,6 +56,7 @@ fn graph(
 ) -> Metadata {
     resolve_script_graph(
         root,
+        &engine.root.join("Cargo.lock"),
         std::slice::from_ref(plugin),
         ProjectImageBuildOptions {
             target: Some(target),
@@ -118,6 +121,7 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
     for (server, tests) in [(false, false), (true, false), (false, true)] {
         let metadata = graph(
             &temp.path().join(format!("probe-{server}-{tests}")),
+            &editor,
             &game,
             "x86_64-unknown-linux-gnu",
             server,
@@ -143,6 +147,7 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
     ] {
         let metadata = graph(
             &temp.path().join(target),
+            &editor,
             &target_game,
             target,
             false,
@@ -168,6 +173,7 @@ fn mixed_engine_packages_are_rejected_before_host_generation() {
         );
     let metadata = graph(
         &temp.path().join("probe"),
+        &first,
         &game,
         "x86_64-unknown-linux-gnu",
         false,
@@ -196,6 +202,7 @@ fn generated_host_preserves_the_scripts_cargo_engine_path_through_a_symlink() {
     );
     let metadata = graph(
         &temp.path().join("probe"),
+        &source,
         &game,
         "x86_64-unknown-linux-gnu",
         false,
