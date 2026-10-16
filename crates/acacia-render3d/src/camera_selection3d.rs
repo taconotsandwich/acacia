@@ -88,12 +88,9 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransfo
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
         .filter(|&entity| ExclusiveCamera3D::admits(exclusive.as_ref(), entity))
-        .filter(|&entity| {
-            world.is_active_in_hierarchy(entity) && world.is_component_enabled::<Camera3D>(entity)
-        })
         .and_then(|entity| {
-            let camera = world.get_component::<Camera3D>(entity)?;
-            let transform = world.get_component::<GlobalTransform3D>(entity)?;
+            let row = world.query_one::<(&Camera3D, &GlobalTransform3D), Active, ()>(entity)?;
+            let (camera, transform) = row.get();
             Some((entity, camera.clone(), *transform))
         });
     current.or_else(|| main_camera3d(world))
