@@ -27,11 +27,41 @@ fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
         };
         assert!(document.element_handle("project-name").is_none());
         let file = rect("menu-file-open");
-        assert_eq!((file.x, file.y, file.height.get()), (0.0, 3.0, 35.0));
+        assert_eq!((file.x, file.y, file.height.get()), (0.0, 0.0, 40.0));
+        let edit = rect("menu-edit-open");
+        assert_eq!(
+            (edit.x, edit.y, edit.height.get()),
+            (file.x + file.width.get() + 10.0, 0.0, 40.0)
+        );
         let dock = rect("dock-area");
         assert_eq!((dock.y, dock.y + dock.height.get()), (40.0, 700.0));
         let status = rect("status");
         assert_eq!((status.y, status.height.get()), (700.0, 20.0));
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Fluent's menu bar shows an item's menu at the item's x and the bar's
+/// height, so the menu hangs flush under its item.
+#[test]
+fn a_bar_menu_opens_flush_under_its_item() {
+    let (mut app, thread, entity) = fixture();
+    menus::open(&mut app, entity, "menu-edit");
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let rect = |id: &str| {
+            acacia_ui::presentation_element_rect(
+                &app.world,
+                document,
+                document.element_handle(id).unwrap(),
+            )
+            .unwrap()
+        };
+        let title = rect("menu-edit-open");
+        let menu = rect("menu-edit");
+        assert_eq!((menu.x, menu.y), (title.x, title.y + title.height.get()));
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();

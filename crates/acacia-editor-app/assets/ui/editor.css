@@ -527,8 +527,8 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .flat-toggle:hover { background-color: #181818; }
 .flat-toggle:active, .flat-toggle:checked { background-color: #2b2b2b; }
 
-.menu-bar { display: flex; flex-direction: row; align-items: flex-start; height: 40px; flex-shrink: 0; padding: 3px 0 2px; background-color: #050505; }
-.menu-bar button { height: 35px; padding: 4px 11px 6px; border-radius: 3px; background-color: transparent; color: #ffffff; font-size: 12px; }
+.menu-bar { display: flex; flex-direction: row; align-items: stretch; height: 40px; flex-shrink: 0; gap: 10px; background-color: #050505; }
+.menu-bar button { padding: 4px 11px 6px; border-radius: 3px; background-color: transparent; color: #ffffff; font-size: 12px; }
 .menu-bar button:hover { background-color: #131313; }
 .menu-bar.open button:hover, .menu-bar.quiet button:hover { background-color: transparent; }
 .editor-menu { min-width: 280px; padding: 4px; border-width: 1px; border-color: #2d2d2d; border-radius: 7px; background-color: #1c1c1c; font-size: 12px; }
