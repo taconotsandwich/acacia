@@ -9,9 +9,9 @@ use acacia_engine_packages::{
     ResolvedEnginePackages,
 };
 use acacia_file_lock::FileLock;
-use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
+use acacia_project::manifest::{BuildFeaturesSection, ProjectKind, TracingLevel};
 
-use crate::platform::{BuildProfile, TargetPlatform};
+use crate::platform::{BuildProfile, GraphicsBackend, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
@@ -149,6 +149,9 @@ pub(super) fn step_compile_runtime(
         ctx.profile,
         ctx.target,
     ));
+    features.extend(
+        graphics_backend_cargo_feature(ctx.target, ctx.manifest.project.kind).map(str::to_string),
+    );
     if ctx.uses_audio_worklet() {
         features.push("audio-web-worklet".to_string());
     }
@@ -347,6 +350,19 @@ pub(super) fn runtime_cargo_features_for_build(
         features.push("web".to_string());
     }
     features
+}
+
+/// The `acacia-runtime` feature that links wgpu next to the target's native
+/// backend, for a project that links more than the player's one backend.
+pub(super) fn graphics_backend_cargo_feature(
+    target: TargetPlatform,
+    kind: ProjectKind,
+) -> Option<&'static str> {
+    let wgpu_is_extra = target.graphics_backend() != GraphicsBackend::Wgpu
+        && target
+            .linked_graphics_backends(kind)
+            .contains(&GraphicsBackend::Wgpu);
+    wgpu_is_extra.then_some("wgpu-alternative")
 }
 
 /// `[build.features]` knob-derived cargo features for the game runtime graph,

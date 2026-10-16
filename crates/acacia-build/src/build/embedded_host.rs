@@ -26,9 +26,10 @@ use super::{
         release_profile_tables_toml,
     },
     runtime::{
-        build_features_cargo_features, remove_runtime_build_receipt,
-        runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
-        runtime_uses_host_target, snapshot_host_runtime_artifact, write_runtime_build_receipt,
+        build_features_cargo_features, graphics_backend_cargo_feature,
+        remove_runtime_build_receipt, runtime_cargo_features_for_build, runtime_cargo_subcommand,
+        runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
+        write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
@@ -125,6 +126,9 @@ pub(super) fn compile_embedded_host_runtime(
         ctx.profile,
         ctx.target,
     ));
+    features.extend(
+        graphics_backend_cargo_feature(ctx.target, ctx.manifest.project.kind).map(str::to_string),
+    );
     if ctx.uses_audio_worklet() {
         features.push("audio-web-worklet".to_string());
     }

@@ -6,9 +6,9 @@ use super::native_plugins::{
 };
 use super::node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities};
 use super::runtime::{
-    build_features_cargo_features, remove_runtime_build_receipt, runtime_target_abi_matches_host,
-    write_runtime_build_receipt, RuntimeBuildReceipt, RUNTIME_BUILD_RECEIPT,
-    RUNTIME_BUILD_RECEIPT_VERSION,
+    build_features_cargo_features, graphics_backend_cargo_feature, remove_runtime_build_receipt,
+    runtime_target_abi_matches_host, write_runtime_build_receipt, RuntimeBuildReceipt,
+    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION,
 };
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
@@ -19,7 +19,8 @@ use acacia_loader::{
     SoftwareAdapterPolicy,
 };
 use acacia_project::{
-    manifest::BuildFeaturesSection, native_plugins::configure_native_plugin_build,
+    manifest::{BuildFeaturesSection, ProjectKind},
+    native_plugins::configure_native_plugin_build,
 };
 use std::path::{Path, PathBuf};
 use std::str::FromStr;

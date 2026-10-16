@@ -40,7 +40,7 @@ pub use acacia_rhi::{
     target_os = "ios",
     all(
         any(target_os = "macos", target_os = "windows", target_os = "linux"),
-        feature = "wgpu"
+        feature = "wgpu-alternative"
     )
 ))]
 pub use acacia_rhi_wgpu::VulkanInterop;
@@ -96,8 +96,8 @@ pub use runtime_texture::{
 };
 pub use sampler_cache::SamplerCache;
 pub use selection::{
-    linked_backend, BackendRequirements, GraphicsConfig, LinkedBackend, SelectionAttempt,
-    SelectionDiagnostics, SelectionFailure, SelectionOutcome,
+    linked_backend, BackendRequirements, GraphicsBackendPreference, GraphicsConfig, LinkedBackend,
+    SelectionAttempt, SelectionDiagnostics, SelectionFailure, SelectionOutcome,
 };
 pub use shader_module_store::ShaderModuleStore;
 pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};

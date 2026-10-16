@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 acacia-launcher-ui = { path = "assets/scripts/rust" }
-acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui"] }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui", "wgpu-alternative"] }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }

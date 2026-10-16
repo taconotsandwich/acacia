@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 use acacia_asset::ImportTarget;
+use acacia_project::manifest::ProjectKind;
 
 mod resolved_target;
 pub use resolved_target::ResolvedBuildTarget;
@@ -106,6 +107,19 @@ impl TargetPlatform {
             Self::Android | Self::Ios | Self::IosSimulator | Self::Web | Self::Bare => {
                 GraphicsBackend::Wgpu
             }
+        }
+    }
+
+    /// Every backend a project of `kind` links for this target. A player links
+    /// exactly its target's backend; a desktop tool also links wgpu next to
+    /// the native one, so whoever launches it can choose either.
+    pub(crate) fn linked_graphics_backends(self, kind: ProjectKind) -> Vec<GraphicsBackend> {
+        let native = self.graphics_backend();
+        match (kind, native) {
+            (ProjectKind::Tool, GraphicsBackend::Metal | GraphicsBackend::Ash) => {
+                vec![native, GraphicsBackend::Wgpu]
+            }
+            _ => vec![native],
         }
     }
 

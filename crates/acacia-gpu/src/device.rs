@@ -69,7 +69,7 @@ impl GpuDevice {
         target_os = "ios",
         all(
             any(target_os = "macos", target_os = "windows", target_os = "linux"),
-            feature = "wgpu"
+            feature = "wgpu-alternative"
         )
     ))]
     pub fn vulkan_interop(&self) -> Option<acacia_rhi_wgpu::VulkanInterop> {

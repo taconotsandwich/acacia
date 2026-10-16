@@ -6,7 +6,7 @@ use crate::RuntimeConfig;
 
 pub(crate) fn install(app: &mut App, config: &RuntimeConfig) -> Result<(), String> {
     let gpu_config = config.graphics.to_gpu_config();
-    let linked_backend = linked_backend()?;
+    let linked_backend = linked_backend(gpu_config.backend)?;
     let library =
         acacia_shader::ShaderLibrary::decode(include_bytes!(env!("ACACIA_SHADER_LIBRARY_PATH")))
             .map_err(|error| error.to_string())?;
@@ -16,8 +16,10 @@ pub(crate) fn install(app: &mut App, config: &RuntimeConfig) -> Result<(), Strin
     Ok(())
 }
 
-fn linked_backend() -> Result<acacia_gpu::LinkedBackend, String> {
-    acacia_gpu::linked_backend().map_err(|error| error.to_string())
+fn linked_backend(
+    preference: acacia_gpu::GraphicsBackendPreference,
+) -> Result<acacia_gpu::LinkedBackend, String> {
+    acacia_gpu::linked_backend(preference).map_err(|error| error.to_string())
 }
 
 fn validate_library_backend(

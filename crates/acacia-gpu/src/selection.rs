@@ -17,8 +17,54 @@ pub struct BackendRequirements {
     pub optional_features: acacia_rhi::GraphicsFeatures,
 }
 
+/// Which linked backend opens the application's graphics device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GraphicsBackendPreference {
+    /// The target's own backend: Metal on macOS, Vulkan through ash on Linux
+    /// and Windows. Web, Android and iOS have none in this workspace.
+    Native,
+    /// The portable wgpu wrapper.
+    Wgpu,
+}
+
+impl Default for GraphicsBackendPreference {
+    /// Native, unless the `wgpu` feature swaps wgpu in for it or the target
+    /// has no native backend.
+    fn default() -> Self {
+        if cfg!(any(
+            feature = "wgpu",
+            not(any(
+                target_os = "macos",
+                target_os = "linux",
+                target_os = "windows"
+            ))
+        )) {
+            Self::Wgpu
+        } else {
+            Self::Native
+        }
+    }
+}
+
+impl GraphicsBackendPreference {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Native => "native",
+            Self::Wgpu => "wgpu",
+        }
+    }
+}
+
+impl fmt::Display for GraphicsBackendPreference {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.name())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphicsConfig {
+    pub backend: GraphicsBackendPreference,
     pub adapter: AdapterSelection,
     pub requirements: BackendRequirements,
 }
@@ -28,6 +74,7 @@ impl Resource for GraphicsConfig {}
 impl Default for GraphicsConfig {
     fn default() -> Self {
         Self {
+            backend: GraphicsBackendPreference::default(),
             adapter: AdapterSelection::default(),
             requirements: BackendRequirements {
                 required: GraphicsRequirements::default(),
@@ -82,37 +129,53 @@ impl BackendProvider {
         })
     }
 
-    /// Construct the backend the target links.
+    /// Construct the linked backend `preference` asks for.
     ///
-    /// Each target has one native backend -- Metal on macOS, Vulkan on Linux
-    /// and Windows -- and `wgpu` swaps the portable wrapper in for it. The
-    /// remaining targets (web, Android, iOS) have no native backend here, so
-    /// they get wgpu whether or not the feature is on. `metal` is the older
-    /// spelling of "keep the native backend even though `wgpu` is enabled" and
-    /// is inert away from macOS.
-    ///
-    /// The three arms below are disjoint and exhaustive over every combination
-    /// of target and feature; a missing arm shows up as a "mismatched types"
-    /// error on this function rather than as a link failure.
-    pub(crate) fn linked() -> Result<Self, GpuError> {
-        #[cfg(all(target_os = "macos", any(not(feature = "wgpu"), feature = "metal")))]
+    /// Every desktop target links its native backend -- Metal on macOS, Vulkan
+    /// on Linux and Windows -- and links wgpu next to it only with the
+    /// `wgpu-alternative` feature. The remaining targets (web, Android, iOS)
+    /// have no native backend here and always link wgpu. Asking for a backend
+    /// the build does not link is an error rather than a reason to open
+    /// another one.
+    pub(crate) fn linked(preference: GraphicsBackendPreference) -> Result<Self, GpuError> {
+        match preference {
+            GraphicsBackendPreference::Native => Self::native(),
+            GraphicsBackendPreference::Wgpu => Self::wgpu(),
+        }
+    }
+
+    fn native() -> Result<Self, GpuError> {
+        #[cfg(target_os = "macos")]
         {
             Self::new(
                 "metal",
                 Arc::new(acacia_rhi_metal::MetalBackendFactory::new()),
             )
         }
-        #[cfg(all(any(target_os = "linux", target_os = "windows"), not(feature = "wgpu")))]
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
             Self::new("ash", Arc::new(acacia_rhi_ash::AshBackendFactory::new()))
         }
+        #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+        {
+            Err(GpuError::UnlinkedBackend(GraphicsBackendPreference::Native))
+        }
+    }
+
+    fn wgpu() -> Result<Self, GpuError> {
         #[cfg(any(
-            all(target_os = "macos", feature = "wgpu", not(feature = "metal")),
-            all(any(target_os = "linux", target_os = "windows"), feature = "wgpu"),
+            feature = "wgpu-alternative",
             not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
         ))]
         {
             Self::new("wgpu", Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()))
+        }
+        #[cfg(not(any(
+            feature = "wgpu-alternative",
+            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+        )))]
+        {
+            Err(GpuError::UnlinkedBackend(GraphicsBackendPreference::Wgpu))
         }
     }
 
@@ -191,9 +254,9 @@ impl BackendProvider {
     }
 }
 
-/// Return the backend the `metal` and `wgpu` features select for this target.
-pub fn linked_backend() -> Result<LinkedBackend, GpuError> {
-    BackendProvider::linked().map(|provider| provider.descriptor)
+/// Return the linked backend `preference` selects for this target.
+pub fn linked_backend(preference: GraphicsBackendPreference) -> Result<LinkedBackend, GpuError> {
+    BackendProvider::linked(preference).map(|provider| provider.descriptor)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

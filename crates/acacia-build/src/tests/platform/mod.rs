@@ -201,6 +201,40 @@ fn player_backend_is_fixed_by_target_platform() {
 }
 
 #[test]
+fn desktop_tools_link_wgpu_next_to_the_native_backend() {
+    assert_eq!(
+        TargetPlatform::MacOS.linked_graphics_backends(ProjectKind::Tool),
+        [GraphicsBackend::Metal, GraphicsBackend::Wgpu]
+    );
+    for target in [
+        TargetPlatform::Windows,
+        TargetPlatform::Linux,
+        TargetPlatform::SteamOS,
+        TargetPlatform::Fedora,
+        TargetPlatform::Ubuntu,
+    ] {
+        assert_eq!(
+            target.linked_graphics_backends(ProjectKind::Tool),
+            [GraphicsBackend::Ash, GraphicsBackend::Wgpu]
+        );
+    }
+    for target in [
+        TargetPlatform::MacOS,
+        TargetPlatform::Windows,
+        TargetPlatform::Linux,
+        TargetPlatform::Android,
+        TargetPlatform::Ios,
+        TargetPlatform::Web,
+        TargetPlatform::Bare,
+    ] {
+        assert_eq!(
+            target.linked_graphics_backends(ProjectKind::Runtime),
+            [target.graphics_backend()]
+        );
+    }
+}
+
+#[test]
 fn windows_target_uses_one_gnu_abi_for_native_and_cross_builds() {
     assert_eq!(
         TargetPlatform::Windows.fixed_rust_target(),

@@ -19,7 +19,7 @@ impl GpuDevice {
         compatible_surface: Option<SharedSurfaceTarget>,
         config: &GraphicsConfig,
     ) -> Result<Self, GpuError> {
-        let backend = BackendProvider::linked()?;
+        let backend = BackendProvider::linked(config.backend)?;
         Self::new_async_with_backend(compatible_surface, config, &backend).await
     }
 

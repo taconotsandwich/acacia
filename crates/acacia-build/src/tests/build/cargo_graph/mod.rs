@@ -179,6 +179,26 @@ fn tool_offscreen_backends_do_not_change_the_application_backend() {
     .is_err());
 }
 
+#[test]
+fn only_tools_may_link_the_wgpu_alternative_next_to_the_native_backend() {
+    for (target, native) in [
+        (TargetPlatform::MacOS, "acacia-rhi-metal"),
+        (TargetPlatform::Linux, "acacia-rhi-ash"),
+    ] {
+        let mut graph = graph_with_packages(&["acacia-gpu", native, "acacia-rhi-wgpu"]);
+        graph
+            .packages
+            .get_mut("acacia-gpu")
+            .unwrap()
+            .insert("wgpu-alternative".into());
+        validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Tool).unwrap();
+        assert!(
+            validate_release_graph(&graph, target, BuildHostKind::Std, ProjectKind::Runtime)
+                .is_err()
+        );
+    }
+}
+
 fn assert_no_std_error(graph: &ReleaseGraph, target: TargetPlatform, finding: &str) {
     let error = validate_release_graph(graph, target, BuildHostKind::NoStd, ProjectKind::Runtime)
         .unwrap_err();

@@ -99,6 +99,10 @@ async-loading = ["acacia-loader/async-loading"]
 # Per-submit RHI command validation: weak forward because acacia-gpu is only
 # present for render-capable package graphs.
 submit-validation = ["acacia-gpu?/submit-validation"]
+# A second graphics backend for desktop tools: weak forward that links wgpu
+# next to the native backend, so `GraphicsConfig::backend` can pick either.
+# acacia-build adds it for tool projects only; a game player keeps one backend.
+wgpu-alternative = ["acacia-gpu?/wgpu-alternative"]
 #
 # Loose-image codecs: weak forward, acacia-image is only in the graph when a
 # render-capable package enabled `dep:acacia-image`. Every runtime-graph edge

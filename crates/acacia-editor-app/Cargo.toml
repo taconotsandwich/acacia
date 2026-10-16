@@ -15,7 +15,7 @@ required-features = [
 
 [dependencies]
 acacia-editor-ui = { path = "assets/scripts/rust" }
-acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui"] }
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui", "wgpu-alternative"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }

@@ -109,6 +109,28 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 }
 
 #[test]
+fn desktop_tools_link_the_wgpu_alternative_and_players_do_not() {
+    for target in [
+        TargetPlatform::MacOS,
+        TargetPlatform::Linux,
+        TargetPlatform::Windows,
+    ] {
+        assert_eq!(
+            graphics_backend_cargo_feature(target, ProjectKind::Tool),
+            Some("wgpu-alternative")
+        );
+        assert_eq!(
+            graphics_backend_cargo_feature(target, ProjectKind::Runtime),
+            None
+        );
+    }
+    assert_eq!(
+        graphics_backend_cargo_feature(TargetPlatform::Web, ProjectKind::Runtime),
+        None
+    );
+}
+
+#[test]
 fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
     let features = BuildFeaturesSection::default();
     let release = vec![
