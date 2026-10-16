@@ -9,7 +9,7 @@
 use acacia_app::{App, Plugin};
 use acacia_core::{Entity, TypedComponentTypeId};
 use acacia_ecs::world::World;
-use acacia_ecs::Phase;
+use acacia_ecs::{Active, Phase};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
 use acacia_render2d::effective_sprite::{
@@ -26,10 +26,13 @@ use crate::node_descriptors::register_animator2d_descriptor;
 pub const ANIMATOR2D_OVERRIDE_ID: &str = "acacia-animation2d::Animator2D";
 
 /// Sprite the entity's `Animator2D` resolves for the current playhead, or
-/// `None` when the entity has no animator, the clip has not loaded, or the
-/// clip has no frames — in which case the authored sprite is drawn.
+/// `None` when the entity has no active animator, the clip has not loaded,
+/// or the clip has no frames — in which case the authored sprite is drawn.
 pub fn animator2d_effective_sprite(world: &World, entity: Entity) -> Option<Handle<Sprite>> {
-    world.get_component::<Animator2D>(entity)?.current_sprite()
+    world
+        .query_one::<&Animator2D, Active, ()>(entity)?
+        .get()
+        .current_sprite()
 }
 
 /// Register the `Animator2D` override into `world`'s
