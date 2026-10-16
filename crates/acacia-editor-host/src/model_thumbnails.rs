@@ -252,8 +252,7 @@ impl ModelThumbnails {
                 return update;
             }
             queue.last_rescan = Some(now);
-            let snapshot = session.snapshot();
-            let targets = renderable_thumbnail_targets(&snapshot.assets);
+            let targets = renderable_thumbnail_targets(session.assets());
             let live = queue.enqueue_missing(&targets, |key| cached.contains(key));
             cached.retain(|key| live.contains(key));
             update.live_keys = Some(live);

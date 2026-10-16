@@ -33,6 +33,11 @@ impl From<EditorProjectError> for ProjectReplacementError {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+thread_local! {
+    static SNAPSHOT_BUILDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 pub(crate) struct PreparedProjectReplacement {
     candidate_state: EditorState,
     import_service: ProjectImportService,
@@ -491,7 +496,16 @@ impl EditorSession {
         self.snapshots.publish(self.build_snapshot())
     }
 
+    /// How many panel snapshots sessions have built on this thread, for tests
+    /// that check a path builds none.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn snapshot_builds() -> u64 {
+        SNAPSHOT_BUILDS.with(std::cell::Cell::get)
+    }
+
     fn build_snapshot(&self) -> EditorPanelSnapshot {
+        #[cfg(any(test, feature = "test-support"))]
+        SNAPSHOT_BUILDS.with(|builds| builds.set(builds.get() + 1));
         let mut snapshot = self.workspace.state.snapshot();
         snapshot.presentation = self.presentation.clone();
         // The state snapshot defaults `jobs` empty; the session owns the queue, so
@@ -538,6 +552,12 @@ impl EditorSession {
     /// Absolute path of the open project, or `""` when none is open.
     pub fn project_path(&self) -> &str {
         self.workspace.state.project_path()
+    }
+
+    /// The project's assets as the Assets panel lists them, read without
+    /// building a snapshot.
+    pub fn assets(&self) -> &[crate::state::AssetEntry] {
+        self.workspace.state.assets()
     }
 
     /// Whether a world document is currently loaded (and therefore playable).

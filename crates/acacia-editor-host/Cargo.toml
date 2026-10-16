@@ -229,6 +229,7 @@ toml = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support"] }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-play-child = { path = "../acacia-play-child", default-features = false }

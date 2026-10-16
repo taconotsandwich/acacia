@@ -3,6 +3,47 @@ use crate::render_coordinator::VisibleRenderers;
 use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
 
 #[test]
+fn idle_background_work_builds_no_snapshot() {
+    let mut session = EditorSession::new();
+    let builds = EditorSession::snapshot_builds();
+    let (_sender, receiver) = LogCollector::channel();
+    let background = BackgroundWorkCoordinator::new(
+        receiver,
+        ViewportRenderer::new(1, 1),
+        &session,
+        Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+    );
+    let render = RenderCoordinator::new(
+        VisibleRenderers {
+            viewport: ViewportRenderer::new(1, 1),
+            asset_preview: ViewportRenderer::new(1, 1),
+            game_view: ViewportRenderer::new(1, 1),
+        },
+        0,
+    );
+    let thumbnails = ThumbnailCache::new(|image| image);
+    let start = Instant::now();
+
+    // Each tick is due for the asset rescan; the first one also refills
+    // the thumbnail queue.
+    for scan in 1..=3 {
+        let idle = background.tick(
+            &mut session,
+            &render,
+            &thumbnails,
+            start + IMPORT_ACTION_SCAN_INTERVAL * scan,
+        );
+        assert!(idle.refresh_hints.is_empty());
+    }
+
+    assert_eq!(
+        EditorSession::snapshot_builds(),
+        builds,
+        "rescanning the assets reads them from the session"
+    );
+}
+
+#[test]
 fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
     let mut session = EditorSession::new();
     let (sender, receiver) = LogCollector::channel();

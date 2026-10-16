@@ -54,7 +54,7 @@ impl BackgroundWorkCoordinator {
                 logs: LogService::new(logs),
                 builds: BuildService::new(),
                 import_watcher: build_import_watcher(session),
-                imported_asset_actions: ImportedAssetActionTracker::new(&session.snapshot().assets),
+                imported_asset_actions: ImportedAssetActionTracker::new(session.assets()),
                 last_import_action_scan: Instant::now(),
                 model_thumbnails: ModelThumbnails::new(thumbnail_renderer),
                 project_windows,
@@ -204,11 +204,7 @@ impl BackgroundWorkCoordinator {
         let scan_due = now.saturating_duration_since(state.last_import_action_scan)
             >= IMPORT_ACTION_SCAN_INTERVAL;
         if !asset_changes.is_empty() || scan_due {
-            asset_changes.extend(
-                state
-                    .imported_asset_actions
-                    .update(&session.snapshot().assets),
-            );
+            asset_changes.extend(state.imported_asset_actions.update(session.assets()));
             state.last_import_action_scan = now;
         }
         if !asset_changes.is_empty() {
