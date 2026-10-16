@@ -370,3 +370,16 @@ fn editor_world_keeps_the_authored_camera3d_enable_state() {
         Some(enabled)
     );
 }
+
+#[test]
+fn editor_2d_view_follows_the_editor_camera_enable() {
+    let mut r = ViewportRenderer::new(1280, 720);
+    r.app
+        .world
+        .set_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d, true);
+    assert!(r.editor_2d_view_active());
+
+    r.disable_editor_camera_2d();
+
+    assert!(!r.editor_2d_view_active());
+}

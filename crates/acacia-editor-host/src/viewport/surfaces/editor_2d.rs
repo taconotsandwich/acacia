@@ -1,5 +1,5 @@
 #[cfg(feature = "editor-package-acacia-rendering2d")]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::{Active, GlobalTransform2D};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -17,7 +17,8 @@ impl ViewportRenderer {
     pub(in crate::viewport) fn editor_2d_view_active(&self) -> bool {
         self.app
             .world
-            .is_component_enabled::<acacia_render2d::Camera2D>(self.editor_camera_2d)
+            .query_one::<&acacia_render2d::Camera2D, Active, ()>(self.editor_camera_2d)
+            .is_some()
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
