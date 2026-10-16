@@ -41,7 +41,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
+use acacia_core::{AssetId, Entity, Resource};
 use acacia_ecs::world::World;
 use acacia_ecs::{IncludeInactive, Phase};
 use acacia_gpu::{GpuDevice, GpuError};
