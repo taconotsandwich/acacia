@@ -8,8 +8,10 @@ use core::alloc::{Layout, LayoutError};
 
 use acacia_ecs::{ComponentTypeId, World};
 
-use crate::registry::records::RegisterColumnFn;
+use crate::mask::Callback;
+use crate::registry::records::{CallbackThunk, RegisterColumnFn};
 use crate::registry::NativeScriptRegistry;
+use crate::transitions::ColumnTransitions;
 use crate::ScriptTypeId;
 
 /// Why [`register_script_components`] could not register a script's column.
@@ -68,6 +70,8 @@ pub fn register_script_components(
             script: entry.type_id(),
             name: entry.name().as_str().to_owned(),
             register_column: entry.register_column(),
+            on_enable: entry.callback(Callback::OnEnable),
+            on_disable: entry.callback(Callback::OnDisable),
         });
     }
 
@@ -84,6 +88,15 @@ pub fn register_script_components(
 
         (item.register_column)(world, id, name);
         crate::behavior::lifecycle::install_owner(world, id);
+        crate::transitions::register_column(
+            world,
+            id,
+            ColumnTransitions {
+                name,
+                on_enable: item.on_enable,
+                on_disable: item.on_disable,
+            },
+        );
 
         // The id was just minted for a type we read out of this very registry,
         // so the assignment cannot miss.
@@ -101,6 +114,8 @@ struct Pending {
     script: ScriptTypeId,
     name: String,
     register_column: RegisterColumnFn,
+    on_enable: Option<CallbackThunk>,
+    on_disable: Option<CallbackThunk>,
 }
 
 #[cfg(test)]

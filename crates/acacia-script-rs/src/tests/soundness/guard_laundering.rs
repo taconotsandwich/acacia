@@ -315,7 +315,11 @@ fn native_script_states_mut_refuses_a_second_borrow_while_its_write_guard_is_hel
         ctx.set_script_enabled(false);
     }
 
-    crate::lifecycle::flush_pending_enables(&mut world);
+    crate::transitions::land_pending_enables(
+        &mut world,
+        &ScriptSeams::default(),
+        crate::invoke::FrameTiming::default(),
+    );
     assert!(
         !world.is_instance_enabled_by_id(entity, cid, 0),
         "the guarded write landed on the world's lifecycle table"

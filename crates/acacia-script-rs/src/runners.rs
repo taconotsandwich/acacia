@@ -45,28 +45,27 @@
 //!   catches a script `panic!`, logs it, and continues - one bad script never
 //!   poisons the others in the pass (the C# "Tier 1" policy).
 //!
-//! # `OnEnable` / `OnDisable`: one transition point
+//! # `OnEnable` / `OnDisable`: where the toggle lands
 //!
-//! Outside attach and teardown, an instance's enable/disable callbacks fire in
-//! exactly **one** place: the transition sub-pass at the head of
-//! [`run_native_update`]. It diffs each instance's current effective gate against
-//! the `lifecycle_active` bit its last transition recorded, fires the callback the
-//! divergence calls for, and advances the bit - even for a type implementing
-//! neither callback, so the bookkeeping teardown pairs against stays current.
+//! A script toggle fires its instance's enable/disable callback at the barrier
+//! that lands it ([`crate::transitions`]): when the exclusive callback that
+//! issued it returns, before the next script callback, or at a declared node's
+//! flush. Managed `Script.enabled` fires inside the setter; the native mirror
+//! fires when the toggling callback returns, the first point its own component
+//! borrow allows.
 //!
-//! Consolidating there means one mechanism covers every way an instance can cross
-//! the gate: a `set_script_enabled` toggle, the node being (de)activated in the
-//! hierarchy, an authored-disabled instance later enabled, and a runtime clone
-//! (which carries no lifecycle entry, so it reads as enabled and not
-//! lifecycle-active, and takes its `OnEnable` on the first update pass that sees
-//! it - exactly as if it had attached enabled).
-//!
-//! Against the managed model this shifts *when*, never *whether*: managed
-//! `Script.enabled` fires its `OnDisable` synchronously inside the setter, while
-//! the native mirror fires it at the next update pass's head. The result is
-//! deterministic and, for any toggle landing before the update phase, same-frame.
-//! Instances that stopped being effective are still skipped immediately - the
-//! gate is evaluated per pass, never cached.
+//! The transition sub-pass at the head of [`run_native_update`] is the
+//! catch-all for every other way an instance can cross the gate: an engine-side
+//! write to the enable bit, the node being (de)activated in the hierarchy, an
+//! authored-disabled instance later enabled, and a runtime clone (which carries
+//! no lifecycle entry, so it reads as enabled and not lifecycle-active, and
+//! takes its `OnEnable` on the first update pass that sees it - exactly as if it
+//! had attached enabled). It diffs each instance's effective gate against the
+//! `lifecycle_active` bit its last transition recorded and fires the callback
+//! the divergence calls for. Both paths advance the bit even for a type
+//! implementing neither callback, so the bookkeeping teardown pairs against
+//! stays current. Instances that stopped being effective are skipped
+//! immediately - the gate is evaluated per dispatch, never cached.
 
 use alloc::vec::Vec;
 
@@ -78,6 +77,7 @@ use crate::lifecycle::{states_mut, NativeScriptStates};
 use crate::mask::Callback;
 use crate::registry::records::CallbackThunk;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
+use crate::transitions::{self, ColumnTransitions};
 
 /// The outcome of one stage-runner pass, for tests and diagnostics.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -86,10 +86,12 @@ pub struct NativeStageReport {
     /// type lacking the stage's callback is never queried, so this is the cheap
     /// proof that gating skips whole columns.
     pub columns_scanned: usize,
-    /// How many `OnEnable`/`OnDisable` transition callbacks fired to completion
-    /// (update runner only; always 0 for the fixed/late runners). Counts only
-    /// callbacks that actually ran: an instance whose type implements neither
-    /// still gets its `lifecycle_active` bit advanced, silently.
+    /// How many `OnEnable`/`OnDisable` callbacks the head transition sub-pass
+    /// fired to completion (update runner only; always 0 for the fixed/late
+    /// runners). A toggle's callback fires where the toggle lands and is not
+    /// counted here. Counts only callbacks that actually ran: an instance whose
+    /// type implements neither still gets its `lifecycle_active` bit advanced,
+    /// silently.
     pub transitioned: usize,
     /// How many `Start` callbacks fired (update runner only; always 0 for the
     /// fixed/late runners).
@@ -122,31 +124,22 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
 
     // Sub-pass 0 - enable/disable transitions, for every instance whose effective
     // gate diverged from the bit its last transition recorded (type-major,
-    // entity-minor). The bit is advanced whether or not a callback exists, so
-    // teardown's `OnDisable` pairing stays exact.
+    // entity-minor). Re-settled at dispatch, so an instance an earlier transition
+    // callback already toggled into line fires nothing more.
     for tp in &plan {
-        for &(entity, now_effective) in &tp.transitions {
-            let (thunk, callback) = match now_effective {
-                true => (tp.enable_thunk, Callback::OnEnable),
-                false => (tp.disable_thunk, Callback::OnDisable),
-            };
-            if let Some(thunk) = thunk {
-                if invoke_callback(
-                    scope.world(),
-                    &seams,
-                    entity,
-                    tp.cid,
-                    thunk,
-                    timing,
-                    tp.entry.name().as_str(),
-                    callback,
-                ) {
-                    report.transitioned += 1;
-                } else {
-                    report.panicked += 1;
-                }
+        for &entity in &tp.transitions {
+            match transitions::settle(
+                scope.world(),
+                &seams,
+                timing,
+                entity,
+                tp.cid,
+                tp.transitions_of,
+            ) {
+                Some(true) => report.transitioned += 1,
+                Some(false) => report.panicked += 1,
+                None => {}
             }
-            states_mut(scope.world()).set_lifecycle_active(entity, tp.cid, now_effective);
         }
     }
 
@@ -292,18 +285,17 @@ fn run_tick_stage(
 }
 
 /// One script type's update-runner plan: the thunks it implements, the instances
-/// crossing an enable/disable transition this pass (`transitions`, each with the
-/// gate value it crossed *to*), its effective instances (`active`), and the
-/// subset of those still needing `Start` (`unstarted`). Every list is in
-/// ascending entity-index order.
+/// whose effective gate diverged from their last transition when the pass was
+/// planned (`transitions`), its effective instances (`active`), and the subset
+/// of those still needing `Start` (`unstarted`). Every list is in ascending
+/// entity-index order.
 struct UpdateTypePlan<'a> {
     entry: &'a ScriptTypeEntry,
     cid: ComponentTypeId,
-    enable_thunk: Option<CallbackThunk>,
-    disable_thunk: Option<CallbackThunk>,
+    transitions_of: ColumnTransitions<'a>,
     start_thunk: Option<CallbackThunk>,
     update_thunk: Option<CallbackThunk>,
-    transitions: Vec<(Entity, bool)>,
+    transitions: Vec<Entity>,
     active: Vec<Entity>,
     unstarted: Vec<Entity>,
 }
@@ -355,7 +347,7 @@ fn collect_update_plan<'a>(
                     .as_ref()
                     .is_some_and(|s| s.is_lifecycle_active(entity, cid));
                 if effective != was {
-                    transitions.push((entity, effective));
+                    transitions.push(entity);
                 }
                 if effective {
                     active.push(entity);
@@ -367,8 +359,7 @@ fn collect_update_plan<'a>(
             UpdateTypePlan {
                 entry,
                 cid,
-                enable_thunk: entry.callback(Callback::OnEnable),
-                disable_thunk: entry.callback(Callback::OnDisable),
+                transitions_of: ColumnTransitions::of(entry),
                 start_thunk: entry.callback(Callback::Start),
                 update_thunk: entry.callback(Callback::Update),
                 transitions,

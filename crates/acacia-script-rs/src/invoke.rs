@@ -144,7 +144,7 @@ pub(crate) fn invoke_instance(
             false
         }
     };
-    crate::lifecycle::flush_pending_enables(world);
+    crate::transitions::land_pending_enables(world, seams, timing);
     completed
 }
 

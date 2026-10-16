@@ -205,9 +205,18 @@ fn set_enabled_toggles_disabled_marker() {
 
 // ---- Structural commands: set_script_enabled (self-targeting) --------------
 
+/// Apply the callback barrier.
+fn land(world: &mut World) {
+    crate::transitions::land_pending_enables(
+        world,
+        &ScriptSeams::default(),
+        crate::invoke::FrameTiming::default(),
+    );
+}
+
 /// Apply the callback barrier and read the ECS bit.
 fn script_enabled(world: &mut World, entity: Entity, cid: ComponentTypeId) -> bool {
-    crate::lifecycle::flush_pending_enables(world);
+    land(world);
     world.is_instance_enabled_by_id(entity, cid, 0)
 }
 
@@ -294,7 +303,7 @@ fn component_toggle_waits_for_the_barrier_and_only_changes_its_target() {
         assert!(!ctx.set_component_enabled::<Health>(other, false));
         assert!(world.is_component_enabled::<EnginePosition>(other));
     }
-    crate::lifecycle::flush_pending_enables(&mut world);
+    land(&mut world);
     assert!(!world.is_component_enabled::<EnginePosition>(other));
     assert!(world.is_component_enabled::<EnginePosition>(entity));
     assert!(world.is_active_in_hierarchy(other));

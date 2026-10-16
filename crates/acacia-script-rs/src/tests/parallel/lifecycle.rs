@@ -197,12 +197,13 @@ fn declared_transitions_fire_for_the_flag_and_for_the_hierarchy_gate() {
     assert_eq!(state.starts, 1, "Start is not re-paid after a transition");
 }
 
-// ---- A declared script toggling itself: buffered to the flush barrier --------
+// ---- A declared script toggling itself: landed at the flush barrier ----------
 
 #[derive(Default, Clone)]
 struct DeclToggle {
     updates: u32,
     trace: Vec<u8>,
+    reads: Vec<bool>,
 }
 impl OnEnable for DeclToggle {
     fn on_enable(&mut self, _cx: &mut ScriptCtx) {
@@ -225,6 +226,7 @@ impl Update for DeclToggle {
         self.trace.push(EV_UPDATE);
         if self.updates == 1 {
             cx.set_script_enabled(false);
+            self.reads.push(cx.is_script_enabled());
         }
     }
 }
@@ -235,7 +237,7 @@ impl LateUpdate for DeclToggle {
 }
 
 #[test]
-fn a_declared_scripts_own_toggle_lands_at_the_flush_barrier() {
+fn a_declared_scripts_own_toggle_fires_on_disable_at_the_flush_barrier() {
     let records = [record_decl!(DeclToggle, "pt::DeclToggle", RP, E, E, E)];
     let (registry, mut world) = setup(&records);
     let cid = cid_of(&registry, "pt::DeclToggle");
@@ -247,7 +249,8 @@ fn a_declared_scripts_own_toggle_lands_at_the_flush_barrier() {
     assert_eq!(install_declared_script_nodes(&mut schedule, &registry), 2);
 
     // Frame 1: Start then the self-disabling Update. The toggle is invisible until
-    // the update phase's barrier applies it - by the Late phase it is in force.
+    // the update phase's barrier lands it and fires OnDisable there - by the Late
+    // phase it is in force.
     schedule.run_once(&mut world);
     assert!(
         !world.is_instance_enabled_by_id(e, cid, 0),
@@ -256,11 +259,16 @@ fn a_declared_scripts_own_toggle_lands_at_the_flush_barrier() {
     // SAFETY: `e` carries DeclToggle's column `cid` (all reads below too).
     assert_eq!(
         { script::<DeclToggle>(&world, e, cid) }.trace,
-        vec![EV_ENABLE, EV_START, EV_UPDATE],
-        "the same frame's LateUpdate already sees the toggle"
+        vec![EV_ENABLE, EV_START, EV_UPDATE, EV_DISABLE],
+        "OnDisable fired at the barrier and the same frame's LateUpdate saw the toggle"
+    );
+    assert_eq!(
+        { script::<DeclToggle>(&world, e, cid) }.reads,
+        vec![false],
+        "the buffered toggle already reads back inside the callback"
     );
 
-    // Frame 2: the owed OnDisable, and nothing else.
+    // Frame 2: nothing is owed and nothing runs.
     schedule.run_once(&mut world);
     assert_eq!(
         { script::<DeclToggle>(&world, e, cid) }.trace,

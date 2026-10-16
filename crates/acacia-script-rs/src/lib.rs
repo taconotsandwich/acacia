@@ -120,6 +120,10 @@ mod fields;
 // stage runners, and teardown. Crate-internal plumbing, no stability guarantee.
 mod invoke;
 
+// `OnEnable` / `OnDisable` at the barrier that lands a script toggle.
+// Crate-internal plumbing, no stability guarantee.
+mod transitions;
+
 // The two lifetime-free handles the `ScriptCtx` is built out of: a stored
 // borrow, and a parked component write guard. Crate-internal plumbing, no
 // stability guarantee.

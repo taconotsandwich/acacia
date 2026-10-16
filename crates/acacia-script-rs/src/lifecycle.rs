@@ -16,6 +16,10 @@ use acacia_core::__private::collections::HashMap;
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 
+use crate::ctx::ScriptSeams;
+use crate::invoke::FrameTiming;
+use crate::transitions;
+
 /// The per-instance lifecycle bookkeeping bits a script column cannot hold.
 #[derive(Clone, Copy, Debug)]
 struct InstanceState {
@@ -85,6 +89,19 @@ impl NativeScriptStates {
 
     pub(crate) fn queue_enable(&mut self, entity: Entity, cid: ComponentTypeId, enabled: bool) {
         self.pending_enables.push((entity, cid, enabled));
+    }
+
+    /// The last queued toggle for this instance that has not landed yet.
+    pub(crate) fn pending_enable(&self, entity: Entity, cid: ComponentTypeId) -> Option<bool> {
+        self.pending_enables
+            .iter()
+            .rev()
+            .find(|&&(e, c, _)| e == entity && c == cid)
+            .map(|&(_, _, enabled)| enabled)
+    }
+
+    pub(crate) fn take_pending_enables(&mut self) -> Vec<(Entity, ComponentTypeId, bool)> {
+        core::mem::take(&mut self.pending_enables)
     }
 
     /// Whether this instance's `Start` has already run.
@@ -168,7 +185,15 @@ pub(crate) enum StateWriteKind {
 /// Apply buffered state writes at a flush barrier, in buffer order. Writes for
 /// an entity a *preceding* node's flush already despawned are dropped (its
 /// teardown pruned the entry; re-creating one would leak a dead key).
-pub(crate) fn apply_state_writes(world: &mut World, writes: Vec<DeferredStateWrite>) {
+///
+/// A toggle lands here and fires the transition it causes. A
+/// `lifecycle_active` advance re-settles its instance, because an earlier
+/// node's toggle may have landed against the value this one replaces.
+pub(crate) fn apply_state_writes(
+    world: &mut World,
+    seams: &ScriptSeams,
+    writes: Vec<DeferredStateWrite>,
+) {
     let live: Vec<DeferredStateWrite> = writes
         .into_iter()
         .filter(|w| world.is_alive(w.entity))
@@ -176,13 +201,15 @@ pub(crate) fn apply_state_writes(world: &mut World, writes: Vec<DeferredStateWri
     if live.is_empty() {
         return;
     }
+    let timing = FrameTiming::read(world);
     for write in live {
         match write.kind {
             StateWriteKind::Enabled(enabled) => {
-                world.set_instance_enabled_by_id(write.entity, write.cid, 0, enabled);
+                transitions::land_enable(world, seams, timing, write.entity, write.cid, enabled);
             }
             StateWriteKind::LifecycleActive(active) => {
-                states_mut(world).set_lifecycle_active(write.entity, write.cid, active)
+                states_mut(world).set_lifecycle_active(write.entity, write.cid, active);
+                transitions::resettle(world, seams, timing, write.entity, write.cid);
             }
             StateWriteKind::Started => states_mut(world).mark_started(write.entity, write.cid),
         }
@@ -228,6 +255,23 @@ pub(crate) fn push_declared_toggle(entity: Entity, cid: ComponentTypeId, enabled
     });
 }
 
+/// The last toggle a declared callback on this worker buffered for this
+/// instance, not yet landed.
+pub(crate) fn declared_toggle(entity: Entity, cid: ComponentTypeId) -> Option<bool> {
+    with_declared_toggles(|queue| {
+        queue
+            .borrow()
+            .iter()
+            .rev()
+            .find_map(|write| match write.kind {
+                StateWriteKind::Enabled(enabled) if write.entity == entity && write.cid == cid => {
+                    Some(enabled)
+                }
+                _ => None,
+            })
+    })
+}
+
 pub(crate) struct DeclaredToggleScope {
     checkpoint: usize,
     committed: bool,
@@ -253,15 +297,5 @@ impl Drop for DeclaredToggleScope {
         if !self.committed {
             with_declared_toggles(|queue| queue.borrow_mut().truncate(self.checkpoint));
         }
-    }
-}
-
-pub(crate) fn flush_pending_enables(world: &mut World) {
-    let Some(states) = world.get_resource_mut::<NativeScriptStates>() else {
-        return;
-    };
-    let pending = core::mem::take(&mut states.pending_enables);
-    for (entity, cid, enabled) in pending {
-        world.set_instance_enabled_by_id(entity, cid, 0, enabled);
     }
 }

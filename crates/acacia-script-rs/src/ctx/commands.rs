@@ -224,7 +224,8 @@ impl ScriptCtx<'_> {
 
     /// Toggle this script's ECS enable bit. Exclusive callbacks apply the
     /// change when their component borrow ends; declared callbacks apply it
-    /// at the node's flush barrier. Lifecycle transitions run on the next update.
+    /// at the node's flush barrier. `OnEnable` / `OnDisable` fire where the
+    /// change lands, before the next script callback runs.
     pub fn set_script_enabled(&mut self, enabled: bool) {
         let entity = self.entity;
         let Some(cid) = self.self_cid.or(self.behavior_owner) else {
@@ -241,6 +242,26 @@ impl ScriptCtx<'_> {
             // Declared arm: buffer for the flush barrier (no write access here).
             Some(_) => crate::lifecycle::push_declared_toggle(entity, cid, enabled),
         }
+    }
+
+    /// Whether this script's ECS enable bit is set, counting a toggle this
+    /// dispatch issued that has not landed yet.
+    pub fn is_script_enabled(&self) -> bool {
+        let entity = self.entity;
+        let Some(cid) = self.self_cid.or(self.behavior_owner) else {
+            panic!("is_script_enabled is only available inside a script callback dispatch");
+        };
+        let pending = match self.declared_view() {
+            None => self
+                .native_script_states()
+                .and_then(|states| states.pending_enable(entity, cid)),
+            Some(_) => crate::lifecycle::declared_toggle(entity, cid),
+        };
+        pending.unwrap_or_else(|| {
+            self.world_access()
+                .world()
+                .is_instance_enabled_by_id(entity, cid, 0)
+        })
     }
 
     /// Toggle a component on a node at the callback or declared-node barrier.

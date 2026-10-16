@@ -46,6 +46,7 @@ use crate::lifecycle;
 use crate::mask::Callback;
 use crate::registry::records::DeserializeStatus;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
+use crate::transitions::{self, ColumnTransitions};
 
 /// The outcome of one native attach pass.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -323,10 +324,9 @@ fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, 
 /// - **`OnEnable`** runs iff the script implements it **and** the instance is
 ///   still enabled **and** the entity is active in the hierarchy - matching the
 ///   managed `lifecycle_active = is_enabled() && is_active_in_hierarchy()`.
-/// - That same `enabled && is_active_in_hierarchy` is finally recorded as the
-///   instance's `lifecycle_active`, so teardown's `OnDisable` pairs with this
-///   `OnEnable` and the update pass's transition sub-pass has a baseline to diff
-///   against.
+/// - That same `enabled && is_active_in_hierarchy` is recorded as the
+///   instance's `lifecycle_active` before `OnEnable` runs, so teardown's
+///   `OnDisable` pairs with it and a toggle `OnEnable` issues lands against it.
 ///
 /// Both callbacks run *after* full deserialization, so a callback that reads its
 /// own `#[field]` sees the authored value, not the default. Every invocation goes
@@ -352,23 +352,14 @@ fn run_attach_callbacks(
             Callback::Awake,
         );
     }
-    let enabled = world.is_instance_enabled_by_id(entity, cid, 0);
-    let lifecycle_active = enabled && world.is_active_in_hierarchy(entity);
-    if lifecycle_active {
-        if let Some(thunk) = entry.callback(Callback::OnEnable) {
-            invoke_callback(
-                world,
-                seams,
-                entity,
-                cid,
-                thunk,
-                timing,
-                entry.name().as_str(),
-                Callback::OnEnable,
-            );
-        }
-    }
-    lifecycle::states_mut(world).set_lifecycle_active(entity, cid, lifecycle_active);
+    transitions::settle(
+        world,
+        seams,
+        timing,
+        entity,
+        cid,
+        ColumnTransitions::of(entry),
+    );
 }
 
 #[cfg(test)]

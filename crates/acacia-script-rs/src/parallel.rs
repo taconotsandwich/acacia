@@ -64,6 +64,9 @@
 //! worker-thread-local queue - the whole pass runs on one worker, so draining it
 //! after the pass yields exactly this pass's toggles.
 //!
+//! The toggle lands at the barrier and fires its `OnEnable` / `OnDisable` there
+//! ([`crate::transitions`]), before the node's structural commands apply.
+//!
 //! One divergence from the exclusive arm follows: because the toggle is invisible
 //! until the barrier, this arm does **not** re-read the enabled bit mid-pass. A
 //! declared script that disables itself keeps ticking for the rest of the pass and
@@ -248,7 +251,8 @@ impl System for DeclaredScriptNode {
         // pre-pass one. Applied unconditionally of `pending`, which may be empty
         // while state writes are not.
         if !self.pending_states.is_empty() {
-            apply_state_writes(world, mem::take(&mut self.pending_states));
+            let seams = self.allowlists.seams();
+            apply_state_writes(world, &seams, mem::take(&mut self.pending_states));
         }
         if self.pending.is_empty() {
             return false;

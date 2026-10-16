@@ -436,6 +436,13 @@ impl<'w> ScriptCtx<'w> {
             .borrow_mut::<crate::lifecycle::NativeScriptStates>()
     }
 
+    /// Shared access to the lifecycle side table, as the live guard.
+    fn native_script_states(&self) -> Option<Borrow<'_, crate::lifecycle::NativeScriptStates>> {
+        self.world_access()
+            .resources()
+            .borrow::<crate::lifecycle::NativeScriptStates>()
+    }
+
     /// Whether `node` is a currently-live entity, per world view. The exclusive
     /// arm owns the entity allocator; a declared node declares the allocator
     /// read, which the scheduler serializes against any allocator writer.
