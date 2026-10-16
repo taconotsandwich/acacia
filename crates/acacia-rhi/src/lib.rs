@@ -25,8 +25,9 @@ pub mod transfers;
 pub mod validation;
 
 pub use access::{
-    collect_access_plan, AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition,
-    CommandSite, SubmissionCatalog, TextureAccess, TextureSubresourceRange, TextureUse,
+    collect_access_plan, take_direct_writes, AccessPlan, BufferAccess, BufferRange, BufferUse,
+    CommandPosition, CommandSite, DirectWrite, SubmissionCatalog, TextureAccess,
+    TextureSubresourceRange, TextureUse,
 };
 pub use adapter::{
     first_graphics_feature_name, AdapterInfo, AdapterSelection, AddressSpace, BackendId,

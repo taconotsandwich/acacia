@@ -4,7 +4,6 @@ mod state;
 mod validation;
 
 pub(super) use presentation::PresentationBarrier;
-pub(super) use state::{overlaps, range_bounds};
 pub(super) use validation::{render_operation_flags, validate_render_pass_hazards};
 
 use std::{cmp::Ordering, sync::Mutex};

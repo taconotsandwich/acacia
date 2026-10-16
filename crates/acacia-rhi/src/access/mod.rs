@@ -1,6 +1,7 @@
 mod bindings;
 mod catalog;
 mod compute;
+mod direct;
 mod plan;
 mod render;
 mod transfer;
@@ -8,6 +9,7 @@ mod walk;
 
 pub use crate::validation::TextureSubresourceRange;
 pub use catalog::SubmissionCatalog;
+pub use direct::{take_direct_writes, DirectWrite};
 pub use plan::{
     AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, TextureAccess,
     TextureUse,

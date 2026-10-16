@@ -1,7 +1,7 @@
 use std::{cmp::Ordering, sync::Arc};
 
 use acacia_rhi::{
-    CommandPosition, CommandSite, ComputeCommand, FrameOperation, OrderedSubmission,
+    CommandPosition, CommandSite, ComputeCommand, DirectWrite, FrameOperation, OrderedSubmission,
     RenderPassPacket, RhiResult, TransferCommand,
 };
 use ash::vk;
@@ -10,7 +10,6 @@ use super::{
     barriers::{render_operation_flags, BarrierBatch, BarrierSchedule},
     compute::ComputeRecorder,
     device::VulkanDevice,
-    direct_writes::DirectWrite,
     error::backend_error,
     queries::reset_written_queries,
     render::RenderRecorder,
@@ -273,7 +272,7 @@ fn record_barrier(device: &VulkanDevice, command_buffer: vk::CommandBuffer, batc
     }
 }
 
-pub(super) fn compare_positions(left: CommandPosition, right: CommandPosition) -> Ordering {
+fn compare_positions(left: CommandPosition, right: CommandPosition) -> Ordering {
     left.operation
         .cmp(&right.operation)
         .then_with(|| site_key(left.site).cmp(&site_key(right.site)))

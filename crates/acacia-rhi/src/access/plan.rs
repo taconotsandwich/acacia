@@ -4,13 +4,15 @@ use crate::{
 
 use super::SubmissionCatalog;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Where a command sits in its submission. Positions order as their commands run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CommandPosition {
     pub operation: usize,
     pub site: CommandSite,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Declared in the order a pass runs them, which is the order they compare in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CommandSite {
     PassBegin,
     Command(usize),
