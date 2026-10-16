@@ -34,15 +34,18 @@ impl Allocation {
         } else {
             Resource::Buffer
         };
-        let info = allocation_info(
+        let result = allocate_by_preference(
             owner.memory_properties(),
             requirements,
             intent,
             resource,
             false,
+            |info| {
+                // SAFETY: VMA queries dedicated requirements for this buffer and honors our
+                // selected type.
+                unsafe { owner.allocator().allocate_memory_for_buffer(buffer, info) }
+            },
         )?;
-        // SAFETY: VMA queries dedicated requirements for this buffer and honors our selected type.
-        let result = unsafe { owner.allocator().allocate_memory_for_buffer(buffer, &info) };
         let value = allocation_result("failed to allocate Vulkan buffer memory", result, || {
             // SAFETY: resource creation holds the API gate, including queue synchronization.
             unsafe { owner.raw().device_wait_idle() }
@@ -66,16 +69,19 @@ impl Allocation {
         intent: MemoryIntent,
         require_lazy: bool,
     ) -> RhiResult<Self> {
-        let info = allocation_info(
+        let result = allocate_by_preference(
             owner.memory_properties(),
             requirements,
             intent,
             Resource::Image,
             require_lazy,
+            |info| {
+                // SAFETY: the caller retains the live, unbound image throughout allocation and
+                // binding. VMA queries dedicated requirements and enforces buffer/image
+                // granularity for blocks.
+                unsafe { owner.allocator().allocate_memory_for_image(image, info) }
+            },
         )?;
-        // SAFETY: the caller retains the live, unbound image throughout allocation and binding.
-        // VMA queries dedicated requirements and enforces buffer/image granularity for blocks.
-        let result = unsafe { owner.allocator().allocate_memory_for_image(image, &info) };
         let value = allocation_result("failed to allocate Vulkan image memory", result, || {
             // SAFETY: resource creation holds the API gate, including queue synchronization.
             unsafe { owner.raw().device_wait_idle() }
@@ -208,6 +214,30 @@ impl Drop for MappedAllocation<'_> {
     fn drop(&mut self) {
         // SAFETY: this guard balances exactly one successful VMA map, including error/unwind paths.
         unsafe { self.owner.allocator().unmap_memory(&mut self.allocation) };
+    }
+}
+
+/// Allocates from the most preferred acceptable memory type, moving on to the
+/// next one while a type's heap is out of memory.
+fn allocate_by_preference<T>(
+    properties: &vk::PhysicalDeviceMemoryProperties,
+    requirements: vk::MemoryRequirements,
+    intent: MemoryIntent,
+    resource: Resource,
+    require_lazy: bool,
+    mut allocate: impl FnMut(&vk_mem::AllocationCreateInfo) -> Result<T, vk::Result>,
+) -> RhiResult<Result<T, vk::Result>> {
+    let mut remaining = requirements;
+    loop {
+        let info = allocation_info(properties, remaining, intent, resource, require_lazy)?;
+        remaining.memory_type_bits &= !info.memory_type_bits;
+        let result = allocate(&info);
+        let exhausted = matches!(result, Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
+        if !exhausted
+            || allocation_info(properties, remaining, intent, resource, require_lazy).is_err()
+        {
+            return Ok(result);
+        }
     }
 }
 

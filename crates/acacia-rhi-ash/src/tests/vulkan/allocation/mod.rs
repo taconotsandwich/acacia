@@ -11,10 +11,11 @@ use acacia_rhi::{
 };
 use ash::vk;
 
-use super::{allocation_info, allocation_result, Resource};
+use super::{allocate_by_preference, allocation_info, allocation_result, Resource};
 use crate::vulkan::{
     device::{lock, VulkanDevice},
     live_device::live_adapter,
+    memory_fixtures::whole_vram_mapped,
 };
 
 #[test]
@@ -113,6 +114,76 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
         assert_eq!(mapped.memory_type_bits, 2);
         assert_eq!(mapped.required_flags, vk::MemoryPropertyFlags::HOST_VISIBLE);
     }
+}
+
+/// Allocates on the mapped-VRAM layout, failing the first `full` attempts with
+/// `error`, and returns the result with the memory types tried in order.
+fn allocate_with_full_heaps(
+    resource: Resource,
+    full: usize,
+    error: vk::Result,
+) -> (Result<u32, vk::Result>, Vec<u32>) {
+    let properties = whole_vram_mapped().properties;
+    let requirements = vk::MemoryRequirements {
+        size: 256,
+        alignment: 16,
+        memory_type_bits: 0b111_1111,
+    };
+    let mut tried = Vec::new();
+    let result = allocate_by_preference(
+        &properties,
+        requirements,
+        MemoryIntent::GpuOnly,
+        resource,
+        false,
+        |info| {
+            let index = info.memory_type_bits.trailing_zeros();
+            tried.push(index);
+            if tried.len() > full {
+                Ok(index)
+            } else {
+                Err(error)
+            }
+        },
+    )
+    .unwrap();
+    (result, tried)
+}
+
+#[test]
+fn a_full_heap_moves_the_allocation_to_the_next_acceptable_type() {
+    let (result, tried) =
+        allocate_with_full_heaps(Resource::Buffer, 2, vk::Result::ERROR_OUT_OF_DEVICE_MEMORY);
+    assert_eq!(result, Ok(3));
+    assert_eq!(tried, [0, 1, 3]);
+}
+
+#[test]
+fn allocation_reports_exhaustion_only_after_every_acceptable_type() {
+    let (result, tried) = allocate_with_full_heaps(
+        Resource::Buffer,
+        usize::MAX,
+        vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+    );
+    assert_eq!(result, Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
+    assert_eq!(tried, [0, 1, 3, 4, 2, 5, 6]);
+
+    // A mapped buffer never falls back to memory the host cannot map.
+    let (result, tried) = allocate_with_full_heaps(
+        Resource::MappedBuffer,
+        usize::MAX,
+        vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+    );
+    assert_eq!(result, Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY));
+    assert_eq!(tried, [3, 4, 2, 5, 6]);
+}
+
+#[test]
+fn only_exhaustion_moves_allocation_to_another_type() {
+    let (result, tried) =
+        allocate_with_full_heaps(Resource::Buffer, 1, vk::Result::ERROR_OUT_OF_HOST_MEMORY);
+    assert_eq!(result, Err(vk::Result::ERROR_OUT_OF_HOST_MEMORY));
+    assert_eq!(tried, [0]);
 }
 
 fn buffer(device: &VulkanDevice, size: u64) -> BufferHandle {
