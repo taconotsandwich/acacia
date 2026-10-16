@@ -24,6 +24,7 @@ pub(crate) mod slot_map;
 pub mod surface;
 #[doc(hidden)]
 pub mod test_helpers;
+pub mod texture_exchange;
 pub mod texture_pool;
 pub mod texture_store;
 pub mod timestamp_query;
@@ -71,7 +72,7 @@ pub use compute_shader::{
     ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType,
     ComputeUniformField, ComputeUniformLayout, PendingDispatch,
 };
-pub use device::{GpuDevice, BINDLESS_TEXTURE_ARRAY_SIZE};
+pub use device::{GpuDevice, GpuDeviceId, BINDLESS_TEXTURE_ARRAY_SIZE};
 pub use error::GpuError;
 pub use frame_upload_batch::FrameUploadBatch;
 pub use handle::{
@@ -101,6 +102,10 @@ pub use selection::{
 };
 pub use shader_module_store::ShaderModuleStore;
 pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};
+pub use texture_exchange::{
+    texture_exchange, ExchangeFrame, ExchangeSlot, TextureConsumer, TextureExchangeDescriptor,
+    TextureProducer, MAX_TEXTURE_EXCHANGE_SLOTS,
+};
 pub use texture_pool::TexturePool;
 pub use texture_store::{TextureDescriptor, TextureStore};
 pub use timestamp_query::TimestampQueryPool;

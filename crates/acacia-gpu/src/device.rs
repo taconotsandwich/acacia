@@ -30,6 +30,11 @@ use crate::surface::{Surface, SurfaceAlpha, SurfacePresentationRegistry};
 
 pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
 
+/// Identifies a device while it lives. Every object created on a device keeps
+/// it alive, so an id taken alongside a live object names only that device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GpuDeviceId(usize);
+
 #[derive(Clone)]
 pub struct GpuDevice {
     raw: Arc<dyn RhiDevice>,
@@ -44,6 +49,12 @@ pub struct GpuDevice {
 impl Resource for GpuDevice {}
 
 impl GpuDevice {
+    /// The same for every clone of this device.
+    #[must_use]
+    pub fn id(&self) -> GpuDeviceId {
+        GpuDeviceId(Arc::as_ptr(&self.raw).cast::<()>().addr())
+    }
+
     #[must_use]
     pub fn backend(&self) -> &LinkedBackend {
         &self.backend
