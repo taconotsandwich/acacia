@@ -5,9 +5,12 @@ use acacia_ui_layout::LayoutTree;
 use crate::canvas_state::{InlineContextState, InlineLayoutState};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
+mod cache;
 mod format;
 mod geometry;
 mod install;
+
+pub(crate) use cache::FormatCache;
 
 pub(crate) fn build_inline_layout_state(
     view: MountedDom<'_>,
@@ -66,6 +69,7 @@ pub(crate) fn build_inline_layout_state(
         box_owner: discovery.box_owner,
         node_boxes: HashMap::new(),
         fragments: HashMap::new(),
+        formatted: FormatCache::default(),
     }
 }
 
@@ -114,9 +118,9 @@ pub(super) fn prepare_inline_layout_styles(
             // The anonymous box must contribute text width before its flex/grid
             // owner is measured. Measuring only after layout leaves an auto-sized
             // title at zero width and puts all its glyphs after the center point.
-            let measured = format::format_context(state, root, f32::INFINITY, font_system);
+            let measured = cache::formatted(state, root, f32::INFINITY, font_system).intrinsic_size;
             let context = state.inline_layout.contexts.get_mut(&root).unwrap();
-            let width = measured.intrinsic_size[0];
+            let width = measured[0];
             context.max_content_width = if width.is_finite() {
                 // Taffy rounds boxes to pixels; never round a measured line down
                 // far enough to wrap a word that fitted its intrinsic width.
@@ -124,7 +128,7 @@ pub(super) fn prepare_inline_layout_styles(
             } else {
                 fallback_width
             };
-            context.intrinsic_size = [context.max_content_width, measured.intrinsic_size[1]];
+            context.intrinsic_size = [context.max_content_width, measured[1]];
         }
     }
     for (&root, context) in &state.inline_layout.contexts {
@@ -174,7 +178,7 @@ pub(super) fn format_inline_layout(
         } else {
             fallback_width
         };
-        let formatted = format::format_context(state, root, width.max(0.0), font_system);
+        let formatted = cache::formatted(state, root, width.max(0.0), font_system).clone();
 
         install::install_context(state, root, context_layout, formatted);
         let fill = inline_context_fills_width(state.style(root));

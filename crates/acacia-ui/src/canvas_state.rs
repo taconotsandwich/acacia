@@ -143,6 +143,9 @@ pub struct InlineLayoutState {
     pub(crate) box_owner: HashMap<u32, u32>,
     pub(crate) node_boxes: HashMap<u32, LayoutResult>,
     pub(crate) fragments: HashMap<u32, Vec<LayoutResult>>,
+    /// What each context was last formatted into, kept until something it
+    /// was formatted from moves.
+    pub(crate) formatted: crate::systems::inline_layout::FormatCache,
 }
 
 impl InlineLayoutState {
