@@ -14,9 +14,6 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-editor-runtime", "scripted_play"),
     // Holds its staged payload paths as process state.
     ("acacia-editor-runtime", "editor_play_native_payload"),
-    // Holds a per-binary lock: concurrent wgpu instances crash the Vulkan
-    // loader.
-    ("acacia-editor-runtime", "render_frame"),
     // Deferred opt-in GUI probe (deferred_targets.tsv).
     ("acacia-editor-shell", "normal_close"),
     // Blocks managed-play service starts for the whole process.
