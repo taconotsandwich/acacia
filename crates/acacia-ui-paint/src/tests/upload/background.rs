@@ -32,7 +32,7 @@ fn resolve_background_for_test(
         },
     );
     let mut output = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &resolved, &HashMap::new(), &mut output);
+    resolved_ui_image_instances_into(&draw_list, &resolved, &HashMap::new(), &[], &mut output);
     output[0]
 }
 

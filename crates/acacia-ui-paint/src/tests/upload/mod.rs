@@ -8,6 +8,7 @@ mod background;
 mod fit;
 mod gradients;
 mod nine_slice;
+mod pixels;
 
 fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatch {
     UiBatch {
@@ -52,7 +53,13 @@ fn sprite_image_uvs_rewrite_matching_image_batches() {
     );
 
     let mut instances = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &sprite_uvs, &HashMap::new(), &mut instances);
+    resolved_ui_image_instances_into(
+        &draw_list,
+        &sprite_uvs,
+        &HashMap::new(),
+        &[],
+        &mut instances,
+    );
     assert_eq!(instances[0].uv_min, [0.25, 0.5]);
     assert_eq!(instances[0].uv_max, [0.5, 0.75]);
     assert_eq!(instances[1].uv_min, [0.25, 0.5]);
@@ -80,7 +87,13 @@ fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
     }];
 
     let mut instances = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &HashMap::new(), &HashMap::new(), &mut instances);
+    resolved_ui_image_instances_into(
+        &draw_list,
+        &HashMap::new(),
+        &HashMap::new(),
+        &[],
+        &mut instances,
+    );
     assert_eq!(instances[0].uv_min, [0.0, 0.0]);
     assert_eq!(instances[0].uv_max, [1.0, 1.0]);
 }

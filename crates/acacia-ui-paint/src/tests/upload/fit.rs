@@ -42,6 +42,17 @@ fn resolve_through(
     natural: [f32; 2],
     transform: Option<[f32; 6]>,
 ) -> UiImageGpuInstance {
+    resolve_onto(placement, area, natural, transform, PixelGrid::CANVAS)
+}
+
+/// [`resolve_through`], with the batch drawn into an attachment on `grid`.
+fn resolve_onto(
+    placement: UiImagePlacement,
+    area: [f32; 2],
+    natural: [f32; 2],
+    transform: Option<[f32; 6]>,
+    grid: PixelGrid,
+) -> UiImageGpuInstance {
     let mut draw_list = UiDrawList::new();
     draw_list.image_instances = vec![quad_of(area, placement)];
     draw_list.batches = vec![UiBatch {
@@ -59,7 +70,7 @@ fn resolve_through(
         },
     );
     let mut output = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &resolved, &HashMap::new(), &mut output);
+    resolved_ui_image_instances_into(&draw_list, &resolved, &HashMap::new(), &[grid], &mut output);
     output[0]
 }
 
@@ -218,7 +229,7 @@ fn an_attached_surface_is_fitted_like_any_other_image() {
         },
     );
     let mut output = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &resolved, &HashMap::new(), &mut output);
+    resolved_ui_image_instances_into(&draw_list, &resolved, &HashMap::new(), &[], &mut output);
     // Contain makes it 100 x 56.25 at 21.875 down, which whole pixels round
     // to 56 rows from the 22nd.
     assert_eq!(output[0].tile_size, [100.0, 56.0]);
@@ -252,6 +263,32 @@ fn a_scaled_image_lands_on_whole_pixels_where_it_is_drawn() {
     assert_eq!(
         drawn(instance.tile_origin[0] + instance.tile_size[0]),
         221.0
+    );
+}
+
+/// A layout pixel is a whole pixel of the window only at a whole scale
+/// factor. At 1.25, a 32 px image centred in 39 starts at 13.5 layout pixels,
+/// which whole layout pixels round to 14: 17.5 window pixels, on a centre
+/// again. On the window's own grid it starts 17 pixels in and is 40 wide.
+#[test]
+fn a_centred_image_lands_on_whole_pixels_of_a_window_at_a_fractional_scale() {
+    let grid = PixelGrid {
+        scale: [1.25; 2],
+        offset: [0.0; 2],
+    };
+    let instance = resolve_onto(
+        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        [39.0, 32.0],
+        [32.0, 32.0],
+        None,
+        grid,
+    );
+    let drawn = |local: f32| (instance.position[0] + local) * 1.25;
+    let near = drawn(instance.tile_origin[0]);
+    let far = drawn(instance.tile_origin[0] + instance.tile_size[0]);
+    assert!(
+        (near - 17.0).abs() < 1e-4 && (far - 57.0).abs() < 1e-4,
+        "drawn from {near} to {far}"
     );
 }
 
@@ -300,7 +337,7 @@ fn resolve_planar(area: [f32; 2], transform: [f32; 6]) -> UiImageGpuInstance {
     let resolved = HashMap::from([(source.clone(), frame)]);
     let transforms = HashMap::from([(source, transform)]);
     let mut output = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &resolved, &transforms, &mut output);
+    resolved_ui_image_instances_into(&draw_list, &resolved, &transforms, &[], &mut output);
     output[0]
 }
 

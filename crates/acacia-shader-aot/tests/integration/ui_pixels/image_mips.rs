@@ -65,7 +65,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     )
 }
 
-fn authored(markup: &str) -> World {
+fn authored(markup: &str, scale_factor: f64) -> World {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled =
         acacia_ui_compiler::compile_ui_document("image-mips.html", markup, &manifest).unwrap();
@@ -92,7 +92,7 @@ fn authored(markup: &str) -> World {
     world.insert_resource(WindowState {
         width: SIZE,
         height: SIZE,
-        scale_factor: 1.0,
+        scale_factor,
         ..Default::default()
     });
     world.insert_resource(UiFrameContext::default());
@@ -116,9 +116,17 @@ fn authored(markup: &str) -> World {
 }
 
 fn draw(gpu: &acacia_gpu::GpuDevice, markup: &str) -> Vec<u8> {
-    let mut world = authored(markup);
+    draw_at(gpu, markup, 1.0)
+}
+
+/// [`draw`], in a window of the same physical size at `scale_factor`. The
+/// window goes along with the canvas laid out against it, which is drawn
+/// across it.
+fn draw_at(gpu: &acacia_gpu::GpuDevice, markup: &str, scale_factor: f64) -> Vec<u8> {
+    let mut world = authored(markup, scale_factor);
     let list = world.remove_resource::<UiDrawList>().unwrap();
     let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
+    let window = world.remove_resource::<WindowState>().unwrap();
     render_configured(
         gpu,
         list,
@@ -126,6 +134,7 @@ fn draw(gpu: &acacia_gpu::GpuDevice, markup: &str) -> Vec<u8> {
         CanvasMode::Overlay,
         |world| {
             world.insert_resource(entries);
+            world.insert_resource(window);
             world.insert_resource(acacia_loader::AssetServer::new());
             let mut resolvers = UiImageResolvers::new();
             resolvers.register(resolve);
@@ -183,6 +192,23 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><img id="image" src="levels.png"></body></html>"#;
     let pixels = draw(&gpu, markup);
     assert_one_span_per_row(&pixels, 9..49);
+}
+
+/// A layout pixel is a whole target pixel only at a whole scale. At 1.25 the
+/// 32 px image centred in a 41 px box starts four and a half layout pixels
+/// in, which rounds to six from the canvas edge: seven and a half target
+/// pixels, on a pixel centre again.
+#[test]
+fn a_centred_image_at_a_fractional_scale_starts_and_ends_on_one_column_on_every_row() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let markup = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#image { position: absolute; left: 1px; top: 9px; width: 41px; height: 32px; object-fit: contain; }
+</style></head><body><img id="image" src="levels.png"></body></html>"#;
+    let pixels = draw_at(&gpu, markup, 1.25);
+    assert_one_span_per_row(&pixels, 12..50);
 }
 
 /// Asserts every row in `rows` covers the same first and last column.

@@ -27,11 +27,13 @@ mod background;
 mod fit;
 mod gradients;
 mod instances;
+mod pixels;
 pub mod resolvers;
 
 use assets::{resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
 use gradients::gradient_gpu_instances_into;
 use instances::resolved_ui_image_instances_into;
+use pixels::{batch_pixel_grids_into, PixelGrid};
 use resolvers::{ResolvedUiImage, UiImageResolvers};
 
 /// Register the loader that turns a catalog image into the pixels the UI
@@ -46,6 +48,7 @@ struct UiGpuUploadScratch {
     image_source_seen: HashSet<UiImageSource>,
     resolved_images: HashMap<UiImageSource, ResolvedUiImage>,
     sample_transforms: HashMap<UiImageSource, [f32; 6]>,
+    pixel_grids: Vec<PixelGrid>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiImageGpuInstance>,
     gradient_instances: Vec<UiGradientGpuInstance>,
@@ -248,10 +251,17 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             &mut upload_scratch.resolved_images,
             &mut upload_scratch.sample_transforms,
         );
+        batch_pixel_grids_into(
+            world,
+            draw_list,
+            &layer_plans,
+            &mut upload_scratch.pixel_grids,
+        );
         resolved_ui_image_instances_into(
             draw_list,
             &upload_scratch.resolved_images,
             &upload_scratch.sample_transforms,
+            &upload_scratch.pixel_grids,
             &mut upload_scratch.resolved_image_instances,
         );
         let image_instances = &upload_scratch.resolved_image_instances;

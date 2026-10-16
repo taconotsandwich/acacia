@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use super::background::resolve_background_image_layout;
 use super::fit::{resolve_object_image_layout, resolve_sampled_picture, snap_to_pixels};
+use super::pixels::PixelGrid;
 use super::resolvers::ResolvedUiImage;
 use crate::batch::{BatchKind, NineSliceSource, UiDrawList};
 use crate::instance::{UiImageGpuInstance, UiImagePlacement, UiImageSource};
@@ -11,10 +12,13 @@ use crate::instance::{UiImageGpuInstance, UiImagePlacement, UiImageSource};
 ///
 /// `sample_transforms` holds the transform from quad to plane of every planar
 /// source the frame draws, which is where its owner put the picture.
+/// `pixel_grids` holds, by batch, the grid of the attachment the batch is
+/// drawn into, which is where a fitted box is rounded onto whole pixels.
 pub(super) fn resolved_ui_image_instances_into(
     draw_list: &UiDrawList,
     resolved_images: &HashMap<UiImageSource, ResolvedUiImage>,
     sample_transforms: &HashMap<UiImageSource, [f32; 6]>,
+    pixel_grids: &[PixelGrid],
     output: &mut Vec<UiImageGpuInstance>,
 ) {
     output.clear();
@@ -24,13 +28,20 @@ pub(super) fn resolved_ui_image_instances_into(
             .iter()
             .map(|image| UiImageGpuInstance::direct(image.instance)),
     );
-    resolve_ui_image_instances_in_place(draw_list, resolved_images, sample_transforms, output);
+    resolve_ui_image_instances_in_place(
+        draw_list,
+        resolved_images,
+        sample_transforms,
+        pixel_grids,
+        output,
+    );
 }
 
 fn resolve_ui_image_instances_in_place(
     draw_list: &UiDrawList,
     resolved_images: &HashMap<UiImageSource, ResolvedUiImage>,
     sample_transforms: &HashMap<UiImageSource, [f32; 6]>,
+    pixel_grids: &[PixelGrid],
     instances: &mut [UiImageGpuInstance],
 ) {
     for (idx, batch) in draw_list.batches.iter().enumerate() {
@@ -46,6 +57,11 @@ fn resolve_ui_image_instances_in_place(
         // neither is absent, which leaves its UVs at 0..1 and its natural size
         // unknown, and an unknown natural size fits to the quad.
         let resolved = resolved_images.get(source).copied();
+        let to_pixels = pixel_grids
+            .get(idx)
+            .copied()
+            .unwrap_or(PixelGrid::CANVAS)
+            .through(batch.transform);
         let start = batch.instance_start as usize;
         let end = start
             .saturating_add(batch.instance_count as usize)
@@ -78,18 +94,18 @@ fn resolve_ui_image_instances_in_place(
             match draw_instance.placement {
                 UiImagePlacement::Background(layout) => {
                     resolve_background_image_layout(instance, layout, natural_size);
-                    snap_to_pixels(instance, batch.transform);
+                    snap_to_pixels(instance, to_pixels);
                 }
                 UiImagePlacement::Object(layout) => {
                     resolve_object_image_layout(instance, layout, natural_size);
-                    snap_to_pixels(instance, batch.transform);
+                    snap_to_pixels(instance, to_pixels);
                 }
                 // The quad and the UVs are the ones the caller built, unless
                 // they frame a planar picture its owner fitted.
                 UiImagePlacement::Authored => {
                     if let Some(&transform) = sample_transforms.get(source) {
                         resolve_sampled_picture(instance, transform);
-                        snap_to_pixels(instance, batch.transform);
+                        snap_to_pixels(instance, to_pixels);
                     }
                 }
             }
