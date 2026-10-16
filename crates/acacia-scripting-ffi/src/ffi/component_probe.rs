@@ -1,3 +1,5 @@
+include!("../../../../bindings/output/managed_component_enablement.rs");
+
 pub fn managed_component_category_exists(category: u32) -> bool {
     (0..=9).contains(&category)
 }
@@ -18,10 +20,24 @@ pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     }
 }
 
+/// Resolve managed component `$kind` to `$ty` when `$cfg` holds. C# gives the
+/// kind an `Enabled` property from its bindgen flag, so the build fails when
+/// that flag and `$ty`'s own enablement declaration disagree.
 macro_rules! gated_component_exists {
-    ($cfg:meta, $ty:ty, $expr:expr) => {{
+    ($kind:literal, $cfg:meta, $ty:ty, $expr:expr) => {{
         #[cfg($cfg)]
         {
+            const _: () = assert!(
+                <$ty as acacia_ecs::Component>::ENABLEABLE
+                    == $crate::ffi::component_probe::managed_component_enableable($kind),
+                concat!(
+                    "the bindgen enableable flag of managed component kind ",
+                    stringify!($kind),
+                    " disagrees with the enablement ",
+                    stringify!($ty),
+                    " declares"
+                )
+            );
             Some((acacia_core::ComponentTypeId::of::<$ty>(), $expr))
         }
         #[cfg(not($cfg))]

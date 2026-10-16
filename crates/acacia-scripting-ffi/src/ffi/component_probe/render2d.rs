@@ -7,6 +7,7 @@ pub(super) fn exists(
 
     match kind {
         32 => gated_component_exists!(
+            32,
             feature = "acacia-rendering2d",
             acacia_render2d::SpriteRenderer,
             {
@@ -25,6 +26,7 @@ pub(super) fn exists(
             }
         ),
         34 => gated_component_exists!(
+            34,
             feature = "acacia-rendering2d",
             acacia_render2d::Camera2D,
             world
@@ -32,6 +34,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         36 => gated_component_exists!(
+            36,
             feature = "acacia-animation2d",
             acacia_animation2d::Animator2D,
             world
@@ -39,6 +42,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         37 => gated_component_exists!(
+            37,
             feature = "acacia-lighting2d",
             acacia_light2d::PointLight2D,
             world
@@ -46,6 +50,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         38 => gated_component_exists!(
+            38,
             feature = "acacia-lighting2d",
             acacia_light2d::DirectionalLight2D,
             world
@@ -53,6 +58,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         39 => gated_component_exists!(
+            39,
             feature = "acacia-lighting2d",
             acacia_light2d::AmbientLight2D,
             world
@@ -60,6 +66,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         40 => gated_component_exists!(
+            40,
             feature = "acacia-lighting2d",
             acacia_light2d::ShadowCaster2D,
             world
@@ -67,6 +74,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         61 => gated_component_exists!(
+            61,
             feature = "acacia-tilemap",
             acacia_tilemap::Tilemap2D,
             world

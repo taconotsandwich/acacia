@@ -7,6 +7,7 @@ pub(super) fn exists(
 
     match kind {
         11 => gated_component_exists!(
+            11,
             feature = "acacia-cloth",
             acacia_cloth::ClothData,
             world
@@ -14,11 +15,13 @@ pub(super) fn exists(
                 .is_some()
         ),
         20 => gated_component_exists!(
+            20,
             feature = "acacia-ui",
             acacia_ui::UICanvas,
             world.get_component::<acacia_ui::UICanvas>(entity).is_some()
         ),
         65 => gated_component_exists!(
+            65,
             feature = "acacia-ui",
             acacia_ui::TextRenderer,
             crate::ffi::ui::text_renderer_exists(world, entity)
