@@ -13,7 +13,7 @@ use acacia_ui_api::{
 };
 
 use crate::{
-    collection_elements::CollectionElements,
+    collection_elements::{CollectionElements, SetStyle},
     elements::Elements,
     platform::{EditorPlatform, PlatformRequest},
     presentation::{flag, text},

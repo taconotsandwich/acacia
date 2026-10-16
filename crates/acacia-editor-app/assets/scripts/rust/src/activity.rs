@@ -10,7 +10,7 @@ use acacia_ui_api::{
 };
 use std::collections::BTreeMap;
 
-use crate::collection_elements::CollectionElements;
+use crate::collection_elements::{CollectionElements, SetStyle};
 use crate::elements::Elements;
 use crate::presentation::{flag, text};
 

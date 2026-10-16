@@ -10,7 +10,7 @@ use acacia_ui_api::{
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 
 use super::{DockAction, DockFrame, DockRequest, EditorDock};
-use crate::elements::Elements;
+use crate::{collection_elements::SetStyle, elements::Elements};
 
 #[derive(Clone, Default)]
 pub struct DockView {
@@ -514,7 +514,7 @@ fn redock_tooltip(frame: &DockFrame) -> String {
 /// solves leaves to fractions of a pixel, while Slint places each panel on
 /// a whole pixel; the snap keeps a panel's content, its text included, on
 /// the pixels Slint draws it on.
-fn set_rect(commands: &mut UiPresentationCommands, element: UiElementId, rect: [f32; 4]) {
+fn set_rect(commands: &mut impl SetStyle, element: UiElementId, rect: [f32; 4]) {
     let [x, y, w, h] = rect;
     let (left, top) = (x.round(), y.round());
     let rect = [left, top, (x + w).round() - left, (y + h).round() - top];

@@ -7,6 +7,7 @@ use acacia_ui_api::{
 use std::collections::BTreeMap;
 
 use crate::{
+    collection_elements::SetStyle,
     elements::Elements,
     presentation::{flag, text},
 };
@@ -231,15 +232,15 @@ impl Timeline {
                 );
             }
         }
-        self.items
-            .retain(commands, |slot, _, _| geometry.contains_key(slot));
-        for (slot, element) in self.items.iter() {
-            if let Some(properties) = geometry.get(slot) {
-                for (name, value) in properties {
-                    style(commands, element, name, *value);
-                }
+        self.items.retain(commands, |slot, element, commands| {
+            let Some(properties) = geometry.get(slot) else {
+                return false;
+            };
+            for (name, value) in properties {
+                style(commands, element, name, *value);
             }
-        }
+            true
+        });
         let playhead = GUTTER + selection.playhead * scale;
         for (id, offset) in [("timeline-marker", -4.5), ("timeline-playhead-line", 0.0)] {
             if let Some(element) = elements.get(id) {
@@ -249,7 +250,7 @@ impl Timeline {
     }
 }
 
-fn style(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, value: f32) {
+fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: f32) {
     commands.set_style(
         element,
         acacia_ui::longhand_id(name).unwrap(),

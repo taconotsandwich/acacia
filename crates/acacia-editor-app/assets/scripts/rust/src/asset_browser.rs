@@ -16,7 +16,11 @@ use acacia_ui_api::{
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_window::WindowInputFrames;
 
-use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
+use crate::{
+    collection_elements::{CollectionElements, SetStyle},
+    elements::Elements,
+    presentation,
+};
 
 /// The folder pane's width bounds, as Slint's splitter clamps them.
 const FOLDER_PANE: (f32, f32) = (120.0, 400.0);
@@ -414,7 +418,7 @@ fn apply_zoom(effect: ValueEffect, session: &SessionHandle) {
 }
 
 fn style(
-    commands: &mut UiPresentationCommands,
+    commands: &mut impl SetStyle,
     element: UiElementId,
     property: &str,
     value: UiLengthPercentage,

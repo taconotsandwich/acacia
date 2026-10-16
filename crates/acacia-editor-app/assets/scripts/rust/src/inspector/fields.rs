@@ -1,5 +1,8 @@
 use super::rows::{field_row, RowContext};
-use crate::{collection_elements::CollectionElements, elements::Elements};
+use crate::{
+    collection_elements::{CollectionElements, SetStyle},
+    elements::Elements,
+};
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel};
 use acacia_ui::script::{UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiStyleValue, UiStyleValueData};

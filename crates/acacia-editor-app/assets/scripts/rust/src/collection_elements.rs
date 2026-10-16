@@ -1,11 +1,74 @@
 use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
-use acacia_ui_api::{UiCommandId, UiCommandResultValueData, UiElementId};
+use acacia_ui_api::{
+    UiCommandId, UiCommandResultValueData, UiElementId, UiPropertyId, UiStyleValue,
+    UiStyleValueData,
+};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Default)]
 pub struct CollectionElements {
     pending: Vec<(String, UiCommandId)>,
     resolved: BTreeMap<String, UiElementId>,
+    /// The styles each resolved element was last sent, by its identity, so an
+    /// update that sends the same value again sends nothing.
+    sent: Sent,
+}
+
+type Sent = BTreeMap<(u64, u32), Vec<(UiPropertyId, UiStyleValue)>>;
+
+/// Somewhere a style can be written: straight onto the frame's commands, or
+/// onto a collection's elements, which skip a value they already hold.
+pub trait SetStyle {
+    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiStyleValue);
+}
+
+impl SetStyle for UiPresentationCommands {
+    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiStyleValue) {
+        UiPresentationCommands::set_style(self, element, property, value);
+    }
+}
+
+/// The frame's commands, as an update of a collection's elements writes them.
+pub struct CollectionCommands<'a> {
+    commands: &'a mut UiPresentationCommands,
+    sent: &'a mut Sent,
+}
+
+impl SetStyle for CollectionCommands<'_> {
+    fn set_style(&mut self, element: UiElementId, property: UiPropertyId, value: UiStyleValue) {
+        // A value that names bytes in the frame's arena compares by where they
+        // sat, which says nothing about what the same place holds next frame,
+        // so only a value that carries everything it says is remembered.
+        if self_contained(&value) {
+            let sent = self.sent.entry(identity(element)).or_default();
+            match sent.iter_mut().find(|(held, _)| *held == property) {
+                Some((_, held)) if *held == value => return,
+                Some((_, held)) => *held = value,
+                None => sent.push((property, value)),
+            }
+        }
+        self.commands.set_style(element, property, value);
+    }
+}
+
+fn self_contained(value: &UiStyleValue) -> bool {
+    matches!(
+        value.data(),
+        Ok(UiStyleValueData::Keyword(_)
+            | UiStyleValueData::Boolean(_)
+            | UiStyleValueData::Integer(_)
+            | UiStyleValueData::Number(_)
+            | UiStyleValueData::LengthPercentage(_)
+            | UiStyleValueData::Angle(_)
+            | UiStyleValueData::Duration(_)
+            | UiStyleValueData::Color(_)
+            | UiStyleValueData::AssetId(_)
+            | UiStyleValueData::Position2(_))
+    )
+}
+
+fn identity(element: UiElementId) -> (u64, u32) {
+    (element.slot, element.generation)
 }
 
 impl CollectionElements {
@@ -40,6 +103,7 @@ impl CollectionElements {
         }
         self.resolved.clear();
         self.pending.clear();
+        self.sent.clear();
     }
 
     pub fn request(
@@ -59,24 +123,118 @@ impl CollectionElements {
         }
         if let Some(old) = self.resolved.remove(&slot) {
             commands.release_access(old);
+            self.sent.remove(&identity(old));
         }
         let key = commands.text_key(key);
         self.pending
             .push((slot, commands.find_collection_item(view, key, local_id)));
     }
 
+    /// Keep the elements `keep` answers true for, releasing the rest. What
+    /// `keep` styles its element with goes through the collection, so a value
+    /// the element already holds is not sent again.
     pub fn retain(
         &mut self,
         commands: &mut UiPresentationCommands,
-        mut keep: impl FnMut(&str, UiElementId, &mut UiPresentationCommands) -> bool,
+        mut keep: impl FnMut(&str, UiElementId, &mut CollectionCommands<'_>) -> bool,
     ) {
+        let mut writes = CollectionCommands {
+            commands,
+            sent: &mut self.sent,
+        };
         self.resolved.retain(|key, element| {
-            if keep(key, *element, commands) {
+            if keep(key, *element, &mut writes) {
                 true
             } else {
-                commands.release_access(*element);
+                writes.commands.release_access(*element);
+                writes.sent.remove(&identity(*element));
                 false
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ui_api::{
+        UiLengthPercentage, UiStyleValue, UiStyleValueData, UiTransformList, UiTransformOp,
+        UiTransformOpData, UiTransformScale,
+    };
+
+    fn width(percent: f32) -> UiStyleValue {
+        UiStyleValue::new(UiStyleValueData::LengthPercentage(
+            UiLengthPercentage::percent(percent),
+        ))
+    }
+
+    /// Run one update that gives every resolved element `value` as its width,
+    /// answering how many commands it queued.
+    fn update(
+        elements: &mut CollectionElements,
+        commands: &mut UiPresentationCommands,
+        value: UiStyleValue,
+    ) -> usize {
+        elements.retain(commands, |_, element, commands| {
+            commands.set_style(element, acacia_ui::longhand_id("width").unwrap(), value);
+            true
+        });
+        commands.take().0.len()
+    }
+
+    #[test]
+    fn an_unchanged_update_issues_no_style_commands() {
+        let mut commands = UiPresentationCommands::new();
+        let mut elements = CollectionElements::default();
+        elements
+            .resolved
+            .insert("row".into(), UiElementId::new(7, 1));
+        assert_eq!(update(&mut elements, &mut commands, width(40.0)), 1);
+        assert_eq!(
+            update(&mut elements, &mut commands, width(40.0)),
+            0,
+            "an element already holding the value is not sent it again"
+        );
+        assert_eq!(update(&mut elements, &mut commands, width(60.0)), 1);
+    }
+
+    #[test]
+    fn an_element_found_again_is_sent_its_style_again() {
+        let mut commands = UiPresentationCommands::new();
+        let mut elements = CollectionElements::default();
+        elements
+            .resolved
+            .insert("row".into(), UiElementId::new(7, 1));
+        update(&mut elements, &mut commands, width(40.0));
+        elements.clear(&mut commands);
+        elements
+            .resolved
+            .insert("row".into(), UiElementId::new(7, 1));
+        assert_eq!(update(&mut elements, &mut commands, width(40.0)), 1);
+    }
+
+    #[test]
+    fn a_style_naming_the_arena_is_always_sent() {
+        let mut commands = UiPresentationCommands::new();
+        let mut elements = CollectionElements::default();
+        elements
+            .resolved
+            .insert("row".into(), UiElementId::new(7, 1));
+        let transform = acacia_ui::longhand_id("transform").unwrap();
+        for _ in 0..2 {
+            let value = commands.style_value(|arena| {
+                let operations = arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Scale(
+                    UiTransformScale { x: 2.0, y: 2.0 },
+                ))]);
+                UiStyleValue::new(UiStyleValueData::TransformList(UiTransformList {
+                    operations,
+                }))
+            });
+            elements.retain(&mut commands, |_, element, commands| {
+                commands.set_style(element, transform, value);
+                true
+            });
+            assert_eq!(commands.take().0.len(), 1);
+        }
     }
 }
