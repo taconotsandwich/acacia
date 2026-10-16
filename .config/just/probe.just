@@ -60,3 +60,7 @@ macos-gui:
 # Ready when ACACIA_CHROME_FOR_TESTING_PATH names the pinned Chrome for Testing.
 chrome-for-testing:
     @cargo run -p acacia-dev -- probe chrome-for-testing
+
+# Ready when qemu-system-aarch64 is on PATH.
+qemu:
+    @cargo run -p acacia-dev -- probe qemu

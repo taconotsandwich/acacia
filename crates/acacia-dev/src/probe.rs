@@ -19,6 +19,7 @@ const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";
 const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
 const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
+const QEMU: &str = "qemu-system-aarch64";
 
 // The step runner reads these statuses; 77 is the automake convention for a
 // test that could not run here.
@@ -54,10 +55,11 @@ enum ProbeKind {
     LinuxKdeGui,
     MacOsGui,
     ChromeForTesting,
+    Qemu,
 }
 
 impl ProbeKind {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::GpuAdapter,
         Self::Av1VideoDecodeQueue,
         Self::AppleHardwareAv1Decoder,
@@ -70,6 +72,7 @@ impl ProbeKind {
         Self::LinuxKdeGui,
         Self::MacOsGui,
         Self::ChromeForTesting,
+        Self::Qemu,
     ];
 
     const fn name(self) -> &'static str {
@@ -86,6 +89,7 @@ impl ProbeKind {
             Self::LinuxKdeGui => "linux-kde-gui",
             Self::MacOsGui => "macos-gui",
             Self::ChromeForTesting => "chrome-for-testing",
+            Self::Qemu => "qemu",
         }
     }
 
@@ -134,6 +138,7 @@ impl ProbeKind {
             Self::ChromeForTesting => {
                 classify_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing())
             }
+            Self::Qemu => classify_qemu(Command::new(QEMU).arg("--version").output()),
         }
     }
 }
@@ -464,6 +469,24 @@ fn classify_chrome_for_testing(
                 "chrome-for-testing capability preflight failed: {missing}"
             ))
         }
+    }
+}
+
+fn classify_qemu(version: std::io::Result<std::process::Output>) -> CapabilityPreflight {
+    match version {
+        Ok(output) if output.status.success() => CapabilityPreflight::Ready,
+        Ok(output) => CapabilityPreflight::Failed(format!(
+            "qemu capability preflight failed: {QEMU} --version exited with {}",
+            output.status
+        )),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            CapabilityPreflight::Unavailable(format!(
+                "required qemu capability is unavailable: {QEMU} is not on PATH"
+            ))
+        }
+        Err(error) => CapabilityPreflight::Failed(format!(
+            "qemu capability preflight failed: could not run {QEMU}: {error}"
+        )),
     }
 }
 
