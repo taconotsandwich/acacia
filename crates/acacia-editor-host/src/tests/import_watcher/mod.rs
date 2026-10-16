@@ -207,7 +207,7 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
     )
     .expect("write initial project manifest");
     let service = fixture_project_import_service(project_dir.path());
-    let mut observed = std::fs::read(&manifest).expect("read initial manifest");
+    let mut observed = PackageManifest::read(project_dir.path()).expect("read initial manifest");
     assert!(
         importable_extensions_if_packages_changed(&service, project_dir.path(), &mut observed)
             .expect("unchanged package manifest")

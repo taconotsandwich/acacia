@@ -1,6 +1,78 @@
 use super::*;
 
+use std::path::Path;
+use std::time::{Duration, Instant, SystemTime};
+
 use super::test_support::fixture_project_import_service;
+
+fn manifest_reads() -> u64 {
+    MANIFEST_READS.with(std::cell::Cell::get)
+}
+
+/// Give `path` the modification time of a file last written `ago`.
+fn written_ago(path: &Path, ago: Duration) {
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .expect("open manifest")
+        .set_modified(SystemTime::now() - ago)
+        .expect("backdate manifest");
+}
+
+/// Tick until no import or dependency index refresh is running, which skip
+/// the manifest check.
+fn settle(watcher: &mut ImportWatcher, session: &mut EditorSession) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while watcher.in_flight.is_some() || watcher.dependency_index_retry_in_flight {
+        assert!(Instant::now() < deadline, "the watcher never went idle");
+        watcher.tick(session);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// How many times thirty idle ticks read the manifest.
+fn reads_over_idle_ticks(watcher: &mut ImportWatcher, session: &mut EditorSession) -> u64 {
+    settle(watcher, session);
+    let reads = manifest_reads();
+    for _ in 0..30 {
+        watcher.tick(session);
+        assert!(
+            watcher.in_flight.is_none(),
+            "an import started while the ticks were counted"
+        );
+    }
+    manifest_reads() - reads
+}
+
+#[test]
+fn idle_ticks_read_the_package_manifest_only_once_it_changed() {
+    let project = tempfile::tempdir().expect("create project temp dir");
+    let root = project.path().join("idle");
+    EditorSession::create_project(&root, None).expect("create project");
+    let (mut session, _) = EditorSession::open_project(&root).expect("open project");
+    // A manifest written within the file clock's resolution is read on every
+    // tick until it settles. This one was written a minute ago.
+    let manifest_path = root.join("acacia.toml");
+    written_ago(&manifest_path, Duration::from_secs(60));
+    let mut watcher = build_import_watcher(&session).expect("watch the project");
+
+    assert_eq!(
+        reads_over_idle_ticks(&mut watcher, &mut session),
+        0,
+        "idle ticks read a manifest that did not change"
+    );
+
+    let mut manifest = std::fs::read_to_string(&manifest_path).expect("read manifest");
+    manifest.push_str("\n# edited by hand\n");
+    std::fs::write(&manifest_path, manifest).expect("edit manifest");
+    written_ago(&manifest_path, Duration::from_secs(30));
+    assert_eq!(
+        reads_over_idle_ticks(&mut watcher, &mut session),
+        1,
+        "idle ticks read a changed manifest other than once"
+    );
+    watcher.shutdown();
+}
 
 #[test]
 fn failed_package_manifest_reload_is_observed_once_and_recovers() {
@@ -11,13 +83,13 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
     let initial = b"[project]\nname = \"watcher-reload\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n";
     std::fs::write(&manifest_path, initial).expect("write initial manifest");
     let service = fixture_project_import_service(project_dir);
-    let mut observed = initial.to_vec();
+    let mut observed = PackageManifest::read(project_dir).expect("read initial manifest");
 
     let invalid = b"[project\nname = \"broken\"\n".to_vec();
     std::fs::write(&manifest_path, &invalid).expect("write invalid manifest");
     importable_extensions_if_packages_changed(&service, project_dir, &mut observed)
         .expect_err("invalid changed manifest must fail reload");
-    assert_eq!(observed, invalid);
+    assert_eq!(observed.bytes, invalid);
 
     assert!(
         importable_extensions_if_packages_changed(&service, project_dir, &mut observed)
@@ -32,5 +104,5 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
             .expect("corrected manifest must recover importer catalog")
             .expect("corrected bytes must be observed as a change");
     assert!(extensions.contains("txt"));
-    assert_eq!(observed, corrected);
+    assert_eq!(observed.bytes, corrected);
 }

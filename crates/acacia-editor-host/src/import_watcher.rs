@@ -59,7 +59,7 @@ pub struct ImportWatcher {
     project_dir: PathBuf,
     /// The canonical `<project>/assets` directory, used to strip event prefixes.
     watch_root: PathBuf,
-    package_manifest_bytes: Vec<u8>,
+    package_manifest: PackageManifest,
     importable_exts: HashSet<String>,
     dependency_index: ImportDependencyIndex,
     deferred_dependency_events: DeferredDependencyEvents,
@@ -78,7 +78,7 @@ pub struct ImportWatcher {
 impl ImportWatcher {
     fn new(
         project_dir: PathBuf,
-        package_manifest_bytes: Vec<u8>,
+        package_manifest: PackageManifest,
         importable_exts: Vec<String>,
         dependency_index: ImportDependencyIndex,
         import_service: ProjectImportService,
@@ -94,7 +94,7 @@ impl ImportWatcher {
             watcher,
             project_dir,
             watch_root,
-            package_manifest_bytes,
+            package_manifest,
             importable_exts: importable_exts.into_iter().collect(),
             dependency_index,
             deferred_dependency_events: DeferredDependencyEvents::default(),
@@ -142,7 +142,7 @@ impl ImportWatcher {
         let changed = match importable_extensions_if_packages_changed(
             &self.import_service,
             &self.project_dir,
-            &mut self.package_manifest_bytes,
+            &mut self.package_manifest,
         ) {
             Ok(changed) => changed,
             Err(error) => {

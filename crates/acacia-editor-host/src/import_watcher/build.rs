@@ -3,15 +3,15 @@ use std::path::Path;
 use acacia_editor::project;
 use acacia_editor::session::EditorSession;
 
-use super::ImportWatcher;
+use super::{events::PackageManifest, ImportWatcher};
 
 pub fn build_import_watcher(session: &EditorSession) -> Option<ImportWatcher> {
     if session.project_path().is_empty() {
         return None;
     }
     let project_dir = Path::new(session.project_path());
-    let package_manifest_bytes = match std::fs::read(project_dir.join("acacia.toml")) {
-        Ok(bytes) => bytes,
+    let package_manifest = match PackageManifest::read(project_dir) {
+        Ok(manifest) => manifest,
         Err(error) => {
             eprintln!("acacia-editor-host: auto-import watcher disabled: {error}");
             return None;
@@ -41,7 +41,7 @@ pub fn build_import_watcher(session: &EditorSession) -> Option<ImportWatcher> {
     };
     match ImportWatcher::new(
         project_dir.to_path_buf(),
-        package_manifest_bytes,
+        package_manifest,
         importable_exts,
         dependency_index,
         import_service,

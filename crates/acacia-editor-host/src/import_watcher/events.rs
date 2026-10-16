@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use acacia_core::AssetId;
+use acacia_editor::file_stamp::FileStamp;
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::AssetEntry;
 use acacia_import::{
@@ -13,17 +14,40 @@ use acacia_import::{
 use super::pending::dependency_owners;
 use super::pending::ImportDependencyIndex;
 
+/// `acacia.toml` as the watcher last read it, with the stamp it was read
+/// under, so a tick tells an unchanged manifest from its metadata alone.
+pub(super) struct PackageManifest {
+    stamp: FileStamp,
+    pub(super) bytes: Vec<u8>,
+}
+
+impl PackageManifest {
+    pub(super) fn read(project_dir: &Path) -> std::io::Result<Self> {
+        let path = project_dir.join("acacia.toml");
+        let stamp = FileStamp::of(&path);
+        Ok(Self {
+            stamp,
+            bytes: read_manifest(&path)?,
+        })
+    }
+}
+
 pub(super) fn importable_extensions_if_packages_changed(
     service: &ProjectImportService,
     project_dir: &Path,
-    observed_manifest_bytes: &mut Vec<u8>,
+    observed: &mut PackageManifest,
 ) -> Result<Option<HashSet<String>>, String> {
-    let manifest_bytes =
-        std::fs::read(project_dir.join("acacia.toml")).map_err(|error| error.to_string())?;
-    if manifest_bytes == *observed_manifest_bytes {
+    let path = project_dir.join("acacia.toml");
+    let stamp = FileStamp::of(&path);
+    if observed.stamp.vouches_for(&stamp) {
         return Ok(None);
     }
-    *observed_manifest_bytes = manifest_bytes;
+    let manifest_bytes = read_manifest(&path).map_err(|error| error.to_string())?;
+    observed.stamp = stamp;
+    if manifest_bytes == observed.bytes {
+        return Ok(None);
+    }
+    observed.bytes = manifest_bytes;
     service
         .reload_importers()
         .map_err(|error| error.to_string())?;
@@ -32,6 +56,19 @@ pub(super) fn importable_extensions_if_packages_changed(
         .into_iter()
         .collect();
     Ok(Some(extensions))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread read a package manifest, for tests that
+    /// count the reads idle ticks make.
+    pub(super) static MANIFEST_READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+fn read_manifest(path: &Path) -> std::io::Result<Vec<u8>> {
+    #[cfg(test)]
+    MANIFEST_READS.with(|reads| reads.set(reads.get() + 1));
+    std::fs::read(path)
 }
 
 /// A terminal outcome of the background worker, sent back to the UI thread and
