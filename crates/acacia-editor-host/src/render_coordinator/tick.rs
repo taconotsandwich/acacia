@@ -63,10 +63,13 @@ impl RenderCoordinator {
         let game_view_visible = dock.is_game_view_visible();
         let profiler_visible = dock.is_profiler_visible();
         // The engine's profiler config is the one record of whether frames are
-        // captured; a profiler that records nothing has none to follow.
+        // captured; a profiler that records nothing has none to follow, and a
+        // hidden scene view draws no frames worth following.
         let profiling = self.profiling_enabled();
-        let profiler_drives_render =
-            profiler_visible && profiling && session.presentation().profiler.follow_live;
+        let profiler_drives_render = viewport_visible
+            && profiler_visible
+            && profiling
+            && session.presentation().profiler.follow_live;
         let stepping = play_should_step_state(session.play_session_state());
         let fly_dir = input.fly_dir();
         let shared_game_view_surface = game_view_surface_metrics(

@@ -127,10 +127,32 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
     let mut dock = DockState::new();
     render.set_profiling_enabled(true);
     measure_viewport(&render, &mut session, &dock);
-    dock.select_panel(ASSET_PREVIEW);
-    dock.open_or_select_panel(PROFILER);
+    assert!(dock.float_panel(PROFILER));
+    for _ in 0..16 {
+        tick(&render, &mut session, &dock);
+    }
     let update = tick(&render, &mut session, &dock);
     assert!(update.surfaces.renderer_advanced);
+    let profiler = update.profiler.unwrap();
+    assert!(profiler.enabled && profiler.follow_live);
+    render.shutdown();
+}
+
+#[test]
+fn a_live_profiler_does_not_render_a_hidden_viewport() {
+    let render = render();
+    let mut session = session(Backend::default());
+    let mut dock = DockState::new();
+    render.set_profiling_enabled(true);
+    measure_viewport(&render, &mut session, &dock);
+    dock.select_panel(ASSET_PREVIEW);
+    dock.open_or_select_panel(PROFILER);
+    assert!(!dock.is_viewport_visible() && dock.is_profiler_visible());
+    let update = tick(&render, &mut session, &dock);
+    assert!(
+        !update.surfaces.renderer_advanced,
+        "a scene view nobody sees has no frames worth profiling"
+    );
     let profiler = update.profiler.unwrap();
     assert!(profiler.enabled && profiler.follow_live);
     render.shutdown();
