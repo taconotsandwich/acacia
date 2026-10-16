@@ -6,7 +6,7 @@
 //! the solver consumes, once per simulation tick, so a collider attached to a
 //! moving body arrives at the contact stage where the body is now.
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, World};
 use glam::{Affine3A, Vec3};
 
@@ -107,29 +107,17 @@ fn resolve_cloth(world: &World, cloth: &ClothData) -> ResolvedColliders {
 /// entirely, so a cloth that never names a collider pays nothing for the pass
 /// existing.
 fn collect(world: &World) -> Vec<(Entity, ResolvedColliders)> {
-    let cloth_tid = ComponentTypeId::of::<ClothData>();
     let mut work = Vec::new();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(cloth_tid) {
-            continue;
+    world.query_each::<(Entity, &ClothData), Active, ()>(|(entity, cloth)| {
+        if cloth.capsule_colliders.is_empty()
+            && cloth.sphere_colliders.is_empty()
+            && cloth.resolved_capsules.is_empty()
+            && cloth.resolved_spheres.is_empty()
+        {
+            return;
         }
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<ClothData>(entity) {
-                continue;
-            }
-            let Some(cloth) = world.get_component::<ClothData>(entity) else {
-                continue;
-            };
-            if cloth.capsule_colliders.is_empty()
-                && cloth.sphere_colliders.is_empty()
-                && cloth.resolved_capsules.is_empty()
-                && cloth.resolved_spheres.is_empty()
-            {
-                continue;
-            }
-            work.push((entity, resolve_cloth(world, &cloth)));
-        }
-    }
+        work.push((entity, resolve_cloth(world, cloth)));
+    });
     work
 }
 
