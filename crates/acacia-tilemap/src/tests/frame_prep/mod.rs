@@ -7,6 +7,8 @@ mod support;
 
 use support::*;
 
+mod collect;
+
 #[test]
 fn frame_prep_cache_reuses_tileset_lookup_tables() {
     use crate::tileset::TileDef;

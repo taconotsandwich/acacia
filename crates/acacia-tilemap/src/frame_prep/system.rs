@@ -2,7 +2,7 @@ use acacia_app::Time;
 
 use super::animation::TileAnimations;
 use super::*;
-use acacia_ecs::Active;
+use acacia_ecs::{Active, With};
 
 /// Per-frame collected output: every visible tilemap layer ready to draw,
 /// sorted ascending by `sort_key` so the consuming render feature can walk
@@ -213,7 +213,6 @@ impl TilemapFramePrepScratch {
 /// (see [`TileDef::animation`](crate::tileset::TileDef::animation)); a frame
 /// change swaps only the per-tile UV and geometry tables.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
-    let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
     let tilemap_tid = TypedComponentTypeId::<Tilemap2D>::of();
 
     let viewport = match active_viewport(world) {
@@ -245,20 +244,9 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     scratch.prepared.clear();
     scratch.live_prepared_keys.clear();
 
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(tilemap_tid.raw()) || !table.has_component(transform_tid.raw()) {
-            continue;
-        }
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<Tilemap2D>(entity) {
-                continue;
-            }
-            let Some(transform) = world.get_component_with_id(entity, transform_tid) else {
-                continue;
-            };
-            scratch.candidates.push((entity, transform.position));
-        }
-    }
+    world.query_each::<(acacia_core::Entity, &GlobalTransform2D), Active, With<Tilemap2D>>(
+        |(entity, transform)| scratch.candidates.push((entity, transform.position)),
+    );
     // Tileset asset references the atlas through `Handle<TextureAtlas>` fields
     // populated by `TilesetLoader` using `Handle::<TextureAtlas>::new(id)` —
     // these are *independent* HandleInner objects, not the server's tracked

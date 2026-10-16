@@ -1,0 +1,77 @@
+use super::*;
+use acacia_core::Entity;
+use acacia_render2d::{Camera2D, ScreenSize};
+use glam::UVec2;
+
+use crate::tileset::TileDef;
+
+fn loaded_tileset() -> Handle<Tileset> {
+    let atlas = Handle::<TextureAtlas>::new(AssetId::new());
+    atlas.set_loading();
+    atlas.set_loaded(make_atlas(64, 64));
+    let tileset = Handle::<Tileset>::new(AssetId::new());
+    tileset.set_loading();
+    tileset.set_loaded(Tileset {
+        atlas,
+        tile_size: UVec2::new(16, 16),
+        tiles: vec![TileDef::from_rect(Rect2::new(
+            Vec2::ZERO,
+            Vec2::splat(16.0),
+        ))],
+    });
+    tileset
+}
+
+fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset>, x: f32) -> Entity {
+    let entity = world.spawn();
+    let tilemap = Tilemap2D::with_tiles(
+        tileset.clone(),
+        Handle::new(AssetId::new()),
+        UVec2::ONE,
+        0,
+        0,
+        vec![cell(0)],
+    )
+    .unwrap();
+    world.add_component(entity, tilemap);
+    world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::new(x, 0.0),
+            ..GlobalTransform2D::default()
+        },
+    );
+    entity
+}
+
+#[test]
+fn frame_prep_skips_a_disabled_tilemap_or_inactive_entity() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(ScreenSize {
+        width: 200,
+        height: 100,
+    });
+    world.insert_resource(PixelsPerUnit(16.0));
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, GlobalTransform2D::default());
+    let tileset = loaded_tileset();
+    spawn_tilemap(&mut world, &tileset, 0.0);
+    let disabled = spawn_tilemap(&mut world, &tileset, 1.0);
+    world.set_component_enabled::<Tilemap2D>(disabled, false);
+    let inactive = spawn_tilemap(&mut world, &tileset, -1.0);
+    world.set_active(inactive, false);
+
+    prepare_tilemap_frame_system(&mut world);
+
+    let frame = world.resource::<TilemapPreparedFrame>();
+    let origins: Vec<[f32; 2]> = frame
+        .tilemaps
+        .iter()
+        .map(|tilemap| tilemap.info.origin)
+        .collect();
+    assert_eq!(origins, vec![[0.0, 0.0]]);
+}

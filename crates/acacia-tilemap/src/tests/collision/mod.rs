@@ -7,6 +7,7 @@ use glam::Vec2;
 use proptest::prelude::*;
 
 use crate::{tileset::Tileset, TileCell};
+use acacia_physics2d::Rigidbody2D;
 
 // ---- 10x10 all-solid → exactly one box ---------------------------------
 
@@ -496,4 +497,26 @@ fn out_of_bounds_tile_id_is_skipped_silently() {
     // 2x1 box (bottom row) and a 1x1 box (top-right), total 2.
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 2, "OOB id treated as non-solid, no panic");
+}
+
+#[test]
+fn skips_a_disabled_tilemap_or_body() {
+    let mut world = setup_world();
+    let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
+    let spawn = |world: &mut World| {
+        let entity = spawn_tilemap(world, vec![TileCell::new(0)], UVec2::ONE, tileset.clone());
+        world.add_component(entity, make_static_body());
+        entity
+    };
+    let disabled_map = spawn(&mut world);
+    world.set_component_enabled::<Tilemap2D>(disabled_map, false);
+    let disabled_body = spawn(&mut world);
+    world.set_component_enabled::<Rigidbody2D>(disabled_body, false);
+    let enabled = spawn(&mut world);
+
+    generate_tilemap_colliders_system(&mut world);
+
+    assert!(collider_children(&world, disabled_map).is_empty());
+    assert!(collider_children(&world, disabled_body).is_empty());
+    assert_eq!(collider_children(&world, enabled).len(), 1);
 }
