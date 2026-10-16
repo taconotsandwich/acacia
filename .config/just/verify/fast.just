@@ -141,7 +141,7 @@ fast-editor-runtime-tests: editor-play-child-fixture
 fast-play-child-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child
 
-# editor host ordinary tests
+# editor host managed editor tests
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.editor-host-tests", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
@@ -151,7 +151,7 @@ fast-play-child-tests:
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
 fast-editor-host-tests: import-fixture-worker editor-managed-declarations
-    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --test-threads=1
+    env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- managed_editor:: --test-threads=1
 
 # managed source ownership regression tests
 [group("fast"), group("general")]
