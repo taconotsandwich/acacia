@@ -16,6 +16,9 @@ mod acceptance_artifacts;
 #[path = "tests/acceptance_catalog/mod.rs"]
 mod acceptance_catalog;
 mod actions;
+#[cfg(test)]
+#[path = "tests/backend_features/mod.rs"]
+mod backend_features;
 mod bench;
 mod cargo_hack;
 mod cargo_inventory;
