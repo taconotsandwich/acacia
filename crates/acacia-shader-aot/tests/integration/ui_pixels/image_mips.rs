@@ -1,4 +1,4 @@
-//! Mip selection at image edges and tile seams.
+//! Mip selection at image edges and tile seams, and where those edges fall.
 //!
 //! A 64 px image drawn at 16 px reads mip level 2 on every pixel it covers.
 //! Each level of the fixture has a colour of its own, so a pixel that read any
@@ -55,17 +55,20 @@ fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
     })
 }
 
-fn authored(rendering: &str) -> World {
-    let markup = format!(
+fn mips(rendering: &str) -> String {
+    format!(
         r#"<html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 #image {{ position: absolute; left: 9px; top: 9px; width: 16px; height: 16px; object-fit: fill; {rendering} }}
 #tiles {{ position: absolute; left: 9px; top: 33px; width: 48px; height: 16px; background-image: url(levels.png); background-size: 16px 16px; background-repeat: repeat; {rendering} }}
 </style></head><body><img id="image" src="levels.png"><div id="tiles"></div></body></html>"#
-    );
+    )
+}
+
+fn authored(markup: &str) -> World {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled =
-        acacia_ui_compiler::compile_ui_document("image-mips.html", &markup, &manifest).unwrap();
+        acacia_ui_compiler::compile_ui_document("image-mips.html", markup, &manifest).unwrap();
     let state = build_canvas_state_from_doc(
         &compiled,
         None,
@@ -112,8 +115,8 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     world
 }
 
-fn draw(gpu: &acacia_gpu::GpuDevice, rendering: &str) -> Vec<u8> {
-    let mut world = authored(rendering);
+fn draw(gpu: &acacia_gpu::GpuDevice, markup: &str) -> Vec<u8> {
+    let mut world = authored(markup);
     let list = world.remove_resource::<UiDrawList>().unwrap();
     let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
     render_configured(
@@ -142,7 +145,7 @@ fn images_read_one_mip_level_up_to_their_edges_and_tile_seams() {
     let tiles = (33..49).flat_map(|y| (9..57).map(move |x| [x, y]));
     let covered: Vec<[u32; 2]> = image.chain(tiles).collect();
     for rendering in ["", "image-rendering: pixelated;"] {
-        let pixels = draw(&gpu, rendering);
+        let pixels = draw(&gpu, &mips(rendering));
         let wrong: Vec<_> = covered
             .iter()
             .map(|&point| (point, pixel(&pixels, point)))
@@ -160,4 +163,34 @@ fn images_read_one_mip_level_up_to_their_edges_and_tile_seams() {
             );
         }
     }
+}
+
+/// The shader keeps a pixel of a fitted image by where the pixel's centre
+/// falls against the image's box, and the two triangles of the quad each work
+/// that centre out for themselves. Contain centres the 40 px image in a 61 px
+/// box, ten and a half pixels in from each side, so both its edges are on
+/// pixel centres. The quad's diagonal crosses each edge part way down: the
+/// rows above the crossing are one triangle's and the rows below the other's,
+/// and where the two disagreed the edge stepped a column.
+#[test]
+fn a_centred_image_starts_and_ends_on_one_column_on_every_row() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let markup = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#image { position: absolute; left: 2px; top: 9px; width: 61px; height: 40px; object-fit: contain; }
+</style></head><body><img id="image" src="levels.png"></body></html>"#;
+    let pixels = draw(&gpu, markup);
+    let covered = |y: u32| {
+        let columns: Vec<u32> = (0..SIZE)
+            .filter(|&x| pixel(&pixels, [x, y]) != [0, 0, 0, 255])
+            .collect();
+        (columns.first().copied(), columns.last().copied())
+    };
+    let rows: Vec<_> = (9..49).map(|y| (y, covered(y))).collect();
+    let first = rows[0].1;
+    assert!(first.0.is_some(), "the image drew nothing: {rows:?}");
+    let ragged: Vec<_> = rows.iter().filter(|(_, row)| *row != first).collect();
+    assert!(ragged.is_empty(), "rows not spanning {first:?}: {ragged:?}");
 }

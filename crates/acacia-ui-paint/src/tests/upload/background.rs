@@ -149,3 +149,31 @@ fn background_round_resizes_tiles_to_an_integral_axis_count() {
     assert_eq!(instance.tile_origin[0], 0.0);
     assert_eq!(instance.repeat_mode, [1, 1]);
 }
+
+/// A background that does not repeat is one image with edges of its own, and
+/// lands on whole pixels like a replaced image does. A repeating axis is a
+/// pattern with no edge to land, and keeps the offset its position gives it.
+#[test]
+fn background_lands_on_whole_pixels_only_on_an_axis_that_does_not_repeat() {
+    let instance = resolve_background_for_test(
+        UiBackgroundImageLayout {
+            size: UiBackgroundSize::Explicit {
+                width: UiBackgroundSizeValue::Length(UiImageLength::Px(30.0)),
+                height: UiBackgroundSizeValue::Length(UiImageLength::Px(40.0)),
+            },
+            position: [
+                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+            ],
+            repeat: [
+                UiBackgroundRepeatStyle::Repeat,
+                UiBackgroundRepeatStyle::NoRepeat,
+            ],
+        },
+        [101.0, 101.0],
+        [30.0, 40.0],
+    );
+
+    assert_eq!(instance.tile_origin, [35.5, 31.0]);
+    assert_eq!(instance.tile_size, [30.0, 40.0]);
+}

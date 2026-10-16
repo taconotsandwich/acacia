@@ -136,3 +136,34 @@ pub(super) fn resolve_object_image_layout(
     instance.tile_spacing = [0.0, 0.0];
     instance.repeat_mode = [0, 0];
 }
+
+/// Round a fitted image's box onto whole pixels of the canvas it is drawn on,
+/// on each axis it does not repeat along.
+///
+/// The shader keeps a pixel by where its centre falls against the box, and
+/// the two triangles of a quad each interpolate that centre for themselves.
+/// An edge exactly on a centre -- a 100 px image centred in 101 px -- is kept
+/// by one triangle and dropped by the other, so the edge comes out ragged. On
+/// whole pixels, the ones layout already rounds every box onto, no edge is on
+/// a centre. The rounding happens where the batch is drawn, through its
+/// transform; a turn or a skew crosses the pixels at an angle, leaving no
+/// whole pixel to land on, so a box under one stays where the fit put it.
+pub(super) fn snap_to_pixels(instance: &mut UiImageGpuInstance, transform: Option<[f32; 6]>) {
+    let [a, b, c, d, tx, ty] = transform.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    if b != 0.0 || c != 0.0 {
+        return;
+    }
+    for (axis, scale, offset) in [(0, a, tx), (1, d, ty)] {
+        if instance.repeat_mode[axis] != 0 || scale == 0.0 || !scale.is_finite() {
+            continue;
+        }
+        // Halves round up on both edges, so a box keeps its width wherever
+        // it starts.
+        let whole = |local: f32| ((local * scale + offset + 0.5).floor() - offset) / scale;
+        let start = instance.position[axis] + instance.tile_origin[axis];
+        let near = whole(start);
+        let far = whole(start + instance.tile_size[axis]);
+        instance.tile_origin[axis] = near - instance.position[axis];
+        instance.tile_size[axis] = far - near;
+    }
+}

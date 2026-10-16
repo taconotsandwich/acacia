@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::background::resolve_background_image_layout;
-use super::fit::resolve_object_image_layout;
+use super::fit::{resolve_object_image_layout, snap_to_pixels};
 use super::resolvers::ResolvedUiImage;
 use crate::batch::{BatchKind, NineSliceSource, UiDrawList};
 use crate::instance::{UiImageGpuInstance, UiImagePlacement, UiImageSource};
@@ -73,9 +73,11 @@ fn resolve_ui_image_instances_in_place(
             match draw_instance.placement {
                 UiImagePlacement::Background(layout) => {
                     resolve_background_image_layout(instance, layout, natural_size);
+                    snap_to_pixels(instance, batch.transform);
                 }
                 UiImagePlacement::Object(layout) => {
                     resolve_object_image_layout(instance, layout, natural_size);
+                    snap_to_pixels(instance, batch.transform);
                 }
                 // The quad and the UVs are the ones the caller built.
                 UiImagePlacement::Authored => {}

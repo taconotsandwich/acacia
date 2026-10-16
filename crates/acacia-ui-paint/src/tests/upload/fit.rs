@@ -32,9 +32,23 @@ fn quad_of(area: [f32; 2], placement: UiImagePlacement) -> UiImageDrawInstance {
 
 /// Resolve one quad of `area` against a source whose own pixels are `natural`.
 fn resolve(placement: UiImagePlacement, area: [f32; 2], natural: [f32; 2]) -> UiImageGpuInstance {
+    resolve_through(placement, area, natural, None)
+}
+
+/// [`resolve`], with the quad's batch drawn through `transform`.
+fn resolve_through(
+    placement: UiImagePlacement,
+    area: [f32; 2],
+    natural: [f32; 2],
+    transform: Option<[f32; 6]>,
+) -> UiImageGpuInstance {
     let mut draw_list = UiDrawList::new();
     draw_list.image_instances = vec![quad_of(area, placement)];
-    draw_list.batches = vec![image_batch("image", 0, 1)];
+    draw_list.batches = vec![UiBatch {
+        transform,
+        view_slot: u32::from(transform.is_some()),
+        ..image_batch("image", 0, 1)
+    }];
     let mut resolved = HashMap::new();
     resolved.insert(
         UiImageSource::Asset("image".to_string()),
@@ -205,8 +219,54 @@ fn an_attached_surface_is_fitted_like_any_other_image() {
     );
     let mut output = Vec::new();
     resolved_ui_image_instances_into(&draw_list, &resolved, &mut output);
-    assert_eq!(output[0].tile_size, [100.0, 56.25]);
-    assert_eq!(output[0].tile_origin, [0.0, 21.875]);
+    // Contain makes it 100 x 56.25 at 21.875 down, which whole pixels round
+    // to 56 rows from the 22nd.
+    assert_eq!(output[0].tile_size, [100.0, 56.0]);
+    assert_eq!(output[0].tile_origin, [0.0, 22.0]);
+}
+
+/// The shader keeps a pixel by where its centre falls against the image's
+/// box, and the two triangles of a quad each work that centre out for
+/// themselves. A 100 px image centred in 101 px has its left edge on the
+/// centre of the quad's first column, where one triangle kept the column and
+/// the other dropped it. On whole pixels no edge is on a centre.
+#[test]
+fn a_centred_image_lands_on_whole_pixels() {
+    let instance = fitted(UiObjectFit::Contain, [101.0, 100.0], [100.0, 100.0]);
+    assert_eq!(instance.tile_origin, [1.0, 0.0]);
+    assert_eq!(instance.tile_size, [100.0, 100.0]);
+}
+
+/// The pixels are the canvas's, which a scaled batch does not share with the
+/// space its instances are built in, so the box is rounded where it is drawn.
+#[test]
+fn a_scaled_image_lands_on_whole_pixels_where_it_is_drawn() {
+    let instance = resolve_through(
+        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        [101.0, 100.0],
+        [100.0, 100.0],
+        Some([2.0, 0.0, 0.0, 2.0, 0.25, 0.0]),
+    );
+    let drawn = |local: f32| (instance.position[0] + local) * 2.0 + 0.25;
+    assert_eq!(drawn(instance.tile_origin[0]), 21.0);
+    assert_eq!(
+        drawn(instance.tile_origin[0] + instance.tile_size[0]),
+        221.0
+    );
+}
+
+/// A turned image's edges cross the pixels at an angle, so there are no whole
+/// pixels for its box to land on, and it stays where the fit put it.
+#[test]
+fn a_turned_image_stays_where_the_fit_put_it() {
+    let instance = resolve_through(
+        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        [101.0, 100.0],
+        [100.0, 100.0],
+        Some([0.0, 1.0, -1.0, 0.0, 0.0, 0.0]),
+    );
+    assert_eq!(instance.tile_origin, [0.5, 0.0]);
+    assert_eq!(instance.tile_size, [100.0, 100.0]);
 }
 
 /// A nine-slice quad is authored geometry: the builder already decided where
