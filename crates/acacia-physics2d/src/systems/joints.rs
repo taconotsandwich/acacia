@@ -8,7 +8,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, FixedTimestep};
+use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
 
 use crate::components::{Joint2D, Rigidbody2D};
 use crate::events::JointBreakEvent2D;
@@ -16,13 +16,21 @@ use crate::resources::{PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D};
 
 /// Insert a backend joint for every `Joint2D` entity that doesn't yet have one.
 /// Skips when either body has not been synced yet (the next tick retries) and
-/// when the joint is already broken.
+/// when the joint is already broken. A joint that was disabled or whose entity
+/// went inactive leaves the simulation; it is inserted again once it is active.
 pub fn joint_sync_2d(
     joints: Query<(Entity, &Joint2D), Active>,
+    deactivated: Query<Entity, IncludeInactive, Deactivated<Joint2D>>,
     bodies: Query<(Entity, &Rigidbody2D), Active>,
     mut routing: ResMut<PhysicsRoutingCache2D>,
     mut worlds: ResMut<PhysicsWorlds2D>,
 ) {
+    for (_, entity) in deactivated.iter() {
+        for (_, world) in worlds.iter_mut() {
+            world.remove_joint(entity);
+        }
+    }
+
     routing.body_world.clear();
     routing
         .body_world

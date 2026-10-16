@@ -28,11 +28,19 @@ macro_rules! physics_backend_core {
                 );
                 body.enable_ccd(rb.ccd_enabled);
             }
-            // Update existing collider's collision_groups in place.
-            if let Some(ch) = self.lookup_collider(entity) {
-                if let Some(col) = self.collider_set.get_mut(ch) {
-                    col.set_collision_groups(compute_interaction_groups(props));
+            // The body's own collider follows the authored one: a disabled or
+            // removed Collider2D leaves the simulation, and one that comes
+            // back is rebuilt. A tracked collider updates its collision_groups
+            // in place.
+            match (collider, self.lookup_collider(entity)) {
+                (Some(_), Some(ch)) => {
+                    if let Some(col) = self.collider_set.get_mut(ch) {
+                        col.set_collision_groups(compute_interaction_groups(props));
+                    }
                 }
+                (None, Some(_)) => self.remove_collider(entity),
+                (Some(shape), None) => self.insert_own_collider(entity, body_handle, shape, props),
+                (None, None) => {}
             }
             apply_mass_override(rb.mass_override, body_handle, self);
         } else {
@@ -45,15 +53,7 @@ macro_rules! physics_backend_core {
             self.body_to_entity.insert(body_handle, entity);
 
             if let Some(shape) = collider {
-                if let Some(rapier_col) = build_rapier_collider(shape, props) {
-                    let ch = self.collider_set.insert_with_parent(
-                        rapier_col,
-                        body_handle,
-                        &mut self.rigid_body_set,
-                    );
-                    self.entity_to_collider.insert(entity, ch);
-                    self.collider_to_entity.insert(ch, entity);
-                }
+                self.insert_own_collider(entity, body_handle, shape, props);
             }
             apply_mass_override(rb.mass_override, body_handle, self);
         }
@@ -70,15 +70,7 @@ macro_rules! physics_backend_core {
             None => return,
         };
         self.remove_collider(entity);
-        if let Some(rapier_col) = build_rapier_collider(collider, props) {
-            let ch = self.collider_set.insert_with_parent(
-                rapier_col,
-                body_handle,
-                &mut self.rigid_body_set,
-            );
-            self.entity_to_collider.insert(entity, ch);
-            self.collider_to_entity.insert(ch, entity);
-        }
+        self.insert_own_collider(entity, body_handle, collider, props);
     }
 
     fn sync_child_collider(
