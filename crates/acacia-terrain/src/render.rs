@@ -34,8 +34,8 @@
 //! The wiring (pass registration, resource discovery, closure
 //! construction) is covered by the `#[test]` module below.
 
-use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{Active, World};
+use acacia_core::Entity;
+use acacia_ecs::{Active, With, World};
 use acacia_gpu::api::TextureFormat;
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -204,19 +204,7 @@ fn draw_terrain_passes(
 ) {
     // Collect terrain entities up-front so we never iterate
     // archetypes while holding refs into them.
-    let terrain_tid = ComponentTypeId::of::<Terrain3D>();
-    let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
-    let mut terrains: Vec<Entity> = Vec::new();
-    for table in world.archetypes().tables(Active) {
-        if table.has_component(terrain_tid) && table.has_component(storage_tid) {
-            terrains.extend(
-                table
-                    .rows(Active)
-                    .map(|(_, entity)| entity)
-                    .filter(|entity| world.is_component_enabled::<Terrain3D>(*entity)),
-            );
-        }
-    }
+    let terrains = terrain_draw_entities(world);
     if terrains.is_empty() {
         return;
     }
@@ -581,6 +569,16 @@ fn draw_terrain_passes(
                 .draw_indexed(0..grid_mesh.index_count, 0, 0..1);
         }
     }
+}
+
+/// Terrains the passes draw: an enabled `Terrain3D` with GPU storage on an
+/// entity active in the hierarchy.
+fn terrain_draw_entities(world: &World) -> Vec<Entity> {
+    let mut terrains = Vec::new();
+    world.query_each::<Entity, Active, (With<Terrain3D>, With<TerrainGpuStorage>)>(|entity| {
+        terrains.push(entity);
+    });
+    terrains
 }
 
 mod features;

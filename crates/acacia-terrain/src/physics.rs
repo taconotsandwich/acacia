@@ -280,20 +280,13 @@ enum ColliderActionKind {
 
 fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
     let mut work = Vec::new();
-    let tile_tid = acacia_core::ComponentTypeId::of::<TerrainTile>();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(tile_tid) {
-            continue;
-        }
-        for (_, entity) in table.rows(Active) {
-            let Some(tile) = world.get_component::<TerrainTile>(entity) else {
-                continue;
-            };
-            let has_marker = world.get_component::<TerrainCollider>(entity).is_some();
+    world.query_each::<(Entity, &TerrainTile, Option<&TerrainCollider>), Active, ()>(
+        |(entity, tile, marker)| {
+            let has_marker = marker.is_some();
             let should_have_collider = tile.state == TileState::Active;
             if should_have_collider && !has_marker {
                 if let Some((collider, origin, props)) =
-                    build_collider_for_tile(world, entity, &tile)
+                    build_collider_for_tile(world, entity, tile)
                 {
                     work.push(ColliderAction {
                         entity,
@@ -307,7 +300,7 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                 // the heightfield collider so the physics surface
                 // matches the visible mesh. Spec §7 line ~717.
                 if let Some((collider, _origin, _props)) =
-                    build_collider_for_tile(world, entity, &tile)
+                    build_collider_for_tile(world, entity, tile)
                 {
                     work.push(ColliderAction {
                         entity,
@@ -344,8 +337,8 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                     kind: ColliderActionKind::Remove,
                 });
             }
-        }
-    }
+        },
+    );
     work
 }
 

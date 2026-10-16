@@ -160,6 +160,28 @@ fn terrain_render_settings_propagate_to_frame_uniform() {
     assert_eq!(frame.debug_lod_overlay, 1);
 }
 
+#[test]
+fn draws_only_an_enabled_terrain_on_an_active_entity() {
+    let mut world = World::new();
+    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+    let spawn = |world: &mut World| {
+        let entity = world.spawn();
+        world.add_component(entity, synthetic_terrain());
+        world.add_component(entity, TerrainGpuStorage::new());
+        entity
+    };
+    let drawn = spawn(&mut world);
+    let disabled = spawn(&mut world);
+    world.set_component_enabled::<Terrain3D>(disabled, false);
+    let inactive = spawn(&mut world);
+    world.set_active(inactive, false);
+    let bare = world.spawn();
+    world.add_component(bare, synthetic_terrain());
+
+    assert_eq!(terrain_draw_entities(&world), vec![drawn]);
+}
+
 fn synthetic_terrain() -> Terrain3D {
     let data = TerrainData {
         grid_size: UVec2::new(1, 1),
