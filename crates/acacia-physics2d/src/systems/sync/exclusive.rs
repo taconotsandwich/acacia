@@ -149,45 +149,32 @@ pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigi
     });
 }
 
-/// Walk archetypes; for each Rigidbody2D entity whose `interpolation` was
-/// toggled this frame OR which has no `PrevGlobalTransform2D` yet, mark for a
-/// refresh from the current `GlobalTransform2D`.
+/// For each active Rigidbody2D entity whose `interpolation` was toggled this
+/// frame OR which has no `PrevGlobalTransform2D` yet, mark for a refresh from
+/// the current `GlobalTransform2D`.
 pub(crate) fn collect_interpolation_toggles_into(
     world: &World,
     out: &mut Vec<(Entity, PrevGlobalTransform2D)>,
 ) {
     out.clear();
-    let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
-    let prev_tid = ComponentTypeId::of::<PrevGlobalTransform2D>();
-    for table in world.archetypes().tables(Active) {
-        if !table.has_component(rb_tid) {
-            continue;
+    world.query_each::<(
+        Entity,
+        &Rigidbody2D,
+        Option<&GlobalTransform2D>,
+        Option<&PrevGlobalTransform2D>,
+    ), Active, ()>(|(entity, rb, gt, prev)| {
+        let gt = gt.copied().unwrap_or_else(GlobalTransform2D::identity);
+        if prev.is_none() || rb.interpolation == Interpolation2D::Interpolate {
+            out.push((
+                entity,
+                PrevGlobalTransform2D {
+                    position: gt.position,
+                    rotation: gt.rotation,
+                    scale: gt.scale,
+                },
+            ));
         }
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<Rigidbody2D>(entity) {
-                continue;
-            }
-            let needs_init = !table.has_component(prev_tid);
-            let rb = match world.get_component::<Rigidbody2D>(entity) {
-                Some(r) => *r,
-                None => continue,
-            };
-            let gt = world
-                .get_component::<GlobalTransform2D>(entity)
-                .map(|transform| *transform)
-                .unwrap_or_else(GlobalTransform2D::identity);
-            if needs_init || rb.interpolation == Interpolation2D::Interpolate {
-                out.push((
-                    entity,
-                    PrevGlobalTransform2D {
-                        position: gt.position,
-                        rotation: gt.rotation,
-                        scale: gt.scale,
-                    },
-                ));
-            }
-        }
-    }
+    });
 }
 
 fn insert_prev_global_transforms(
