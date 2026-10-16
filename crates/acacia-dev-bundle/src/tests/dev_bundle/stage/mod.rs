@@ -1,3 +1,5 @@
+use acacia_paths::install::{InstallLayout, INSTALL_IDENTITY_FILE};
+
 use super::*;
 
 fn assert_plist_string(plist: &str, key: &str, value: &str) {
@@ -277,4 +279,67 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
         !root.join("target/dev-app/acacia.app").exists(),
         "the headless bundle must not produce a macOS .app"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn staged_bundles_are_found_again_from_every_tool() {
+    assert_eq!(INSTALL_IDENTITY_FILE, ENGINE_IDENTITY_FILE);
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let tool = root.join("tool");
+    std::fs::write(&tool, b"TOOL").unwrap();
+    std::fs::create_dir(root.join("samples")).unwrap();
+    let manifest = root.join("editor-package-build.json");
+    std::fs::write(&manifest, b"{}").unwrap();
+    let payload = crate::dev_bundle::project::fixture_payload(root);
+    let identity = acacia_engine_identity::compiled();
+    let stage = AcaciaBundleStage {
+        identity: &identity,
+        root,
+        launcher_bin: &tool,
+        editor_bin: &tool,
+        editor_payload: &payload,
+        launcher_payload: &payload,
+        play_child_bin: &tool,
+        cli_bin: &tool,
+        import_worker_bin: &tool,
+        dotnet_config: "Debug",
+        manifest_path: &manifest,
+        artifacts: &[],
+    };
+    let app_dir = root.join("acacia.app");
+    stage_macos_acacia_bundle(&app_dir, stage).unwrap();
+    let tree = root.join("tree");
+    stage_linux_acacia_bundle(&tree, stage).unwrap();
+    let cli_tree = root.join("cli");
+    stage_cli_bundle(
+        root,
+        &cli_tree,
+        &tool,
+        &tool,
+        "Debug",
+        &[BundleArtifact::Cli],
+        &identity,
+    )
+    .unwrap();
+
+    for (bundle, tools) in [
+        (Bundle::macos(app_dir.join("Contents")), &Tool::ALL[..]),
+        (Bundle::prefix(tree), &Tool::ALL[..]),
+        (
+            Bundle::prefix(cli_tree),
+            &[Tool::Cli, Tool::ImportWorker][..],
+        ),
+    ] {
+        for &tool in tools {
+            let executable = bundle.tool(tool);
+            assert_eq!(std::fs::read(&executable).unwrap(), b"TOOL", "{tool:?}");
+            assert_eq!(
+                InstallLayout::of_executable(&executable),
+                Some(InstallLayout::Bundle(bundle.clone())),
+                "{tool:?}"
+            );
+        }
+    }
 }

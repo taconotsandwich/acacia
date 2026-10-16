@@ -31,12 +31,13 @@ mod sign;
 mod stage;
 
 use acacia_engine_packages::BundleArtifact;
+use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::target_platform::TargetPlatform;
 
 #[cfg(test)]
 use cargo::bundle_cargo_args;
-use cargo::{binary_name, build_bundle_bins, cargo_target_dir};
+use cargo::{build_bundle_bins, cargo_target_dir};
 use dotnet::{build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
 use options::{print_build_bundle_help, BuildBundleOptions};
@@ -225,9 +226,9 @@ fn build_bundle_with_options(
     )?;
     acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
 
-    let profile_dir = cargo_target_dir(&root).join(profile);
-    let cli_bin = profile_dir.join(binary_name("acacia"));
-    let import_worker_bin = profile_dir.join(binary_name("acacia-import-worker"));
+    let cargo_output = InstallLayout::Flat(cargo_target_dir(&root).join(profile));
+    let cli_bin = cargo_output.tool(Tool::Cli);
+    let import_worker_bin = cargo_output.tool(Tool::ImportWorker);
     remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
     let staged = if headed {
         let editor_options = acacia_build::build::BuildOptions {
@@ -256,7 +257,7 @@ fn build_bundle_with_options(
             Default::default(),
         )?;
         acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
-        let play_child_bin = profile_dir.join(binary_name("acacia-play-child"));
+        let play_child_bin = cargo_output.tool(Tool::PlayChild);
         let stage = AcaciaBundleStage {
             identity: &engine_identity,
             root: &root,

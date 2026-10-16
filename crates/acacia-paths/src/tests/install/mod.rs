@@ -1,0 +1,161 @@
+use std::fs;
+
+use super::*;
+
+fn canonical_tempdir() -> (tempfile::TempDir, PathBuf) {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    (temp, root)
+}
+
+fn write_file(path: &Path) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, b"").unwrap();
+}
+
+fn install(bundle: &Bundle) {
+    write_file(&bundle.resources_dir().join(INSTALL_IDENTITY_FILE));
+}
+
+#[test]
+fn every_tool_of_a_bundle_resolves_back_to_it() {
+    let (_temp, root) = canonical_tempdir();
+    for bundle in [
+        Bundle::macos(root.join("acacia.app/Contents")),
+        Bundle::macos(root.join("payload/Contents")),
+        Bundle::prefix(root.join("tree")),
+    ] {
+        install(&bundle);
+        for tool in Tool::ALL {
+            assert_eq!(
+                InstallLayout::of_executable(&bundle.tool(tool)),
+                Some(InstallLayout::Bundle(bundle.clone())),
+                "{tool:?} in {bundle:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn macos_tools_sit_where_the_bundle_is_staged() {
+    let bundle = Bundle::macos(PathBuf::from("/A/acacia.app/Contents"));
+    let helper = "/A/acacia.app/Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS";
+
+    assert_eq!(
+        bundle.tool(Tool::Launcher),
+        Path::new("/A/acacia.app/Contents/MacOS/acacia")
+    );
+    assert_eq!(
+        bundle.tool(Tool::Cli),
+        Path::new("/A/acacia.app/Contents/MacOS/acacia-cli")
+    );
+    assert_eq!(
+        bundle.tool(Tool::Editor),
+        Path::new(helper).join("acacia-editor-app")
+    );
+    assert_eq!(
+        bundle.tool(Tool::PlayChild),
+        Path::new(helper).join("acacia-play-child")
+    );
+    assert_eq!(
+        bundle.dotnet_dir(),
+        Path::new("/A/acacia.app/Contents/lib/dotnet")
+    );
+    assert_eq!(
+        bundle.resources_dir(),
+        Path::new("/A/acacia.app/Contents/Resources")
+    );
+}
+
+#[test]
+fn flat_output_resolves_back_to_its_directory() {
+    let (_temp, root) = canonical_tempdir();
+    let layout = InstallLayout::Flat(root.join("target/release"));
+    for tool in Tool::ALL {
+        let executable = layout.tool(tool);
+        write_file(&executable);
+        assert_eq!(
+            InstallLayout::of_executable(&executable),
+            Some(layout.clone())
+        );
+    }
+    assert_eq!(layout.bundle(), None);
+}
+
+#[test]
+fn bundle_shapes_without_the_install_identity_are_flat() {
+    let (_temp, root) = canonical_tempdir();
+    let outer = Bundle::macos(root.join("acacia.app/Contents"));
+    for executable in [
+        root.join(".cargo/bin/acacia"),
+        root.join("builds/release/bundle/acacia-editor.app/Contents/MacOS/acacia-editor"),
+        outer.tool(Tool::Editor),
+    ] {
+        write_file(&executable);
+        assert_eq!(
+            InstallLayout::of_executable(&executable),
+            Some(InstallLayout::Flat(
+                executable.parent().unwrap().to_path_buf()
+            )),
+            "{}",
+            executable.display()
+        );
+    }
+}
+
+#[cfg(unix)]
+mod links {
+    use std::os::unix::fs::symlink;
+
+    use super::*;
+
+    fn link(target: &Path, link: &Path) {
+        fs::create_dir_all(link.parent().unwrap()).unwrap();
+        symlink(target, link).unwrap();
+    }
+
+    #[test]
+    fn a_command_link_resolves_to_the_bundle_it_points_into() {
+        let (_temp, root) = canonical_tempdir();
+        let payload = Bundle::prefix(root.join("dev-bundles/a/payload"));
+        install(&payload);
+        let cli = payload.tool(Tool::Cli);
+        write_file(&cli);
+        let command = root.join("prefix/bin").join(Tool::Cli.file_name());
+        link(&cli, &command);
+
+        assert_eq!(
+            InstallLayout::of_executable(&command),
+            Some(InstallLayout::Bundle(payload))
+        );
+    }
+
+    #[test]
+    fn a_bundle_tool_linked_to_cargo_output_stays_in_the_bundle() {
+        let (_temp, root) = canonical_tempdir();
+        let bundle = Bundle::macos(root.join("acacia.app/Contents"));
+        install(&bundle);
+        let built = root.join("target/release/acacia");
+        write_file(&built);
+        link(&built, &bundle.tool(Tool::Cli));
+
+        assert_eq!(
+            InstallLayout::of_executable(&bundle.tool(Tool::Cli)),
+            Some(InstallLayout::Bundle(bundle))
+        );
+    }
+
+    #[test]
+    fn a_linked_loose_tool_resolves_to_the_directory_it_points_into() {
+        let (_temp, root) = canonical_tempdir();
+        let built = root.join("target/release").join(Tool::Cli.file_name());
+        write_file(&built);
+        let command = root.join("elsewhere").join(Tool::Cli.file_name());
+        link(&built, &command);
+
+        assert_eq!(
+            InstallLayout::of_executable(&command),
+            Some(InstallLayout::Flat(root.join("target/release")))
+        );
+    }
+}

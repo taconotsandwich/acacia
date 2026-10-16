@@ -136,14 +136,6 @@ pub(super) fn cargo_target_dir(root: &Path) -> PathBuf {
     }
 }
 
-pub(super) fn binary_name(base: &str) -> String {
-    if cfg!(windows) {
-        format!("{base}.exe")
-    } else {
-        base.to_string()
-    }
-}
-
 #[cfg(test)]
 #[path = "../tests/dev_bundle/cargo/mod.rs"]
 mod tests;

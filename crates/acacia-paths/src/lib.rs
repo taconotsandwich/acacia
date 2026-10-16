@@ -1,4 +1,5 @@
 pub mod bundle;
+pub mod install;
 
 use std::path::{Path, PathBuf};
 

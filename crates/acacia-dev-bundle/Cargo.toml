@@ -11,6 +11,7 @@ acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capt
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
+acacia-paths = { path = "../acacia-paths" }
 clap = { workspace = true }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 serde_json.workspace = true

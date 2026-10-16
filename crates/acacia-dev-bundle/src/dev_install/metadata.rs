@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_paths::install::{Bundle, Tool};
 use serde_json::{json, Map, Value};
 
 use super::{
@@ -15,6 +16,15 @@ use super::{
 
 pub(super) const BUNDLE_OWNER_FILE: &str = ".acacia-dev-bundle-owner";
 pub(super) const COMMANDS: [&str; 3] = ["acacia", "acacia-launcher-app", "acacia-editor-app"];
+
+fn command_tool(name: &str) -> Option<Tool> {
+    match name {
+        "acacia" => Some(Tool::Cli),
+        "acacia-launcher-app" => Some(Tool::Launcher),
+        "acacia-editor-app" => Some(Tool::Editor),
+        _ => None,
+    }
+}
 const ACTIVE_SCHEMA_V1: u64 = 1;
 const RECEIPT_SCHEMA_V1: u64 = 1;
 
@@ -57,12 +67,16 @@ impl BundleReceipt {
         slot: &SlotLocations,
         name: &str,
     ) -> Result<PathBuf, String> {
-        match self.shape {
-            BundleShape::Tree => Ok(slot.payload_dir.join("bin").join(name)),
-            BundleShape::App if name == "acacia" => {
-                Ok(slot.payload_dir.join("Contents/MacOS/acacia-cli"))
+        let tool = command_tool(name);
+        match (self.shape, tool) {
+            (BundleShape::Tree, Some(tool)) => {
+                Ok(Bundle::prefix(slot.payload_dir.clone()).tool(tool))
             }
-            BundleShape::App => Err(format!(
+            (BundleShape::App, Some(Tool::Cli)) => {
+                Ok(Bundle::macos(slot.payload_dir.join("Contents")).tool(Tool::Cli))
+            }
+            (BundleShape::Tree, _) => Err(format!("bundle receipt has invalid command '{name}'")),
+            (BundleShape::App, _) => Err(format!(
                 "application bundle receipt has invalid command '{name}'"
             )),
         }

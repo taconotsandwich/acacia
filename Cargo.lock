@@ -614,6 +614,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-file-lock",
  "acacia-fs",
+ "acacia-paths",
  "acacia-project",
  "acacia-scripting-build",
  "acacia-scripting-core",
