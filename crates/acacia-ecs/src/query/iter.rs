@@ -7,7 +7,7 @@ use crate::archetype::{ArchetypeTable, Archetypes};
 use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
 use crate::query::access::Access;
 
-use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
+use super::fetch::{ReadOnlyWorldQuery, RequiredComponents, WorldQuery};
 use super::filter::QueryFilter;
 use super::policy::{policy_matches_table, ActivityPolicy, ActivityPolicyKind, RowGate};
 
@@ -66,15 +66,19 @@ pub(crate) fn row_visible<P: ActivityPolicy, F: QueryFilter<P>>(
 }
 
 /// Validate the query's access and collect the components it requires.
-fn required_components<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>() -> Vec<ComponentTypeId>
-{
+fn validated_required_components<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
+) -> RequiredComponents {
     let mut access = Access::new();
     Q::update_access(&mut access);
     F::validate_query_access(&access);
     let mut filter_access = Access::new();
     F::update_access(&mut filter_access);
     access.merge(&filter_access);
-    let mut required = Vec::new();
+    required_components::<Q>()
+}
+
+fn required_components<Q: WorldQuery>() -> RequiredComponents {
+    let mut required = RequiredComponents::new();
     Q::required_components(&mut required);
     required
 }
@@ -84,7 +88,7 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilt
     cached: Option<&[ArchetypeId]>,
     write_cursor: ChangeCursor,
 ) -> Vec<TableGuard<'w, Q, P, F>> {
-    let required = required_components::<Q, P, F>();
+    let required = validated_required_components::<Q, P, F>();
 
     let mut tables = Vec::new();
     if let Some(cached) = cached.filter(|ids| !archetypes.should_scan_active(ids.len())) {
@@ -252,7 +256,9 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> QueryOne<'w, Q, P,
         if !matches_table::<Q, P, F>(table) {
             return None;
         }
-        let table = TableGuard::acquire(table, write_cursor, &required_components::<Q, P, F>());
+        // A lookup runs once per entity, so it skips the access validation a
+        // walk runs once: the column locks still reject conflicting access.
+        let table = TableGuard::acquire(table, write_cursor, &required_components::<Q>());
         let chunk = row / CHANGE_CHUNK_ROWS;
         let active_mask = table.gate.active_mask(chunk);
         if !chunk_visible::<P, F>(active_mask, &table.filter, chunk, read) {
