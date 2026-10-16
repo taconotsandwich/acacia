@@ -14,7 +14,7 @@ use crate::events::OffMeshLinkTraversal;
 use crate::off_mesh_link::OffMeshLink;
 use crate::path::NavPath3D;
 use crate::resources::NavigationWorld;
-use crate::rvo::{RvoAgentParams, RvoSimulation};
+use crate::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
 
 /// Distance below which the agent is considered to have reached a waypoint
 /// when the agent's own `stopping_distance` is smaller (final waypoint uses
@@ -39,11 +39,13 @@ pub type AgentQuery3D<'w> = Query<
 /// off-mesh-link events when relevant, and publishes a preferred velocity
 /// into the RVO simulation. The actual avoidance step and transform
 /// integration happen in [`crate::systems::rvo::rvo_system`].
+#[allow(clippy::too_many_arguments)]
 pub fn nav_mesh_agent_system(
     agents: AgentQuery3D<'_>,
     links: Query<&OffMeshLink, Active>,
     nav_world: Res<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,
+    mut registry: ResMut<RvoAgentRegistry<NavMeshAgent3D>>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
     mut events: EventWriter<OffMeshLinkTraversal>,
@@ -58,15 +60,25 @@ pub fn nav_mesh_agent_system(
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
 
-    update_nav_mesh_agents_3d(agents, links, &nav_world, &mut rvo, dt, &mut events);
+    update_nav_mesh_agents_3d(
+        agents,
+        links,
+        &nav_world,
+        &mut rvo,
+        &mut registry,
+        dt,
+        &mut events,
+    );
 }
 
 /// Update 3D agents without owning the schedule-level resource parameters.
+/// Agents that are no longer active or no longer avoid leave `rvo`.
 pub fn update_nav_mesh_agents_3d(
     mut agents: AgentQuery3D<'_>,
     links: Query<&OffMeshLink, Active>,
     nav_world: &NavigationWorld,
     rvo: &mut RvoSimulation,
+    registry: &mut RvoAgentRegistry<NavMeshAgent3D>,
     dt: f32,
     events: &mut EventWriter<OffMeshLinkTraversal>,
 ) {
@@ -79,17 +91,20 @@ pub fn update_nav_mesh_agents_3d(
         // ---------------------------------------------------------------
         // Step 0: ensure RVO knows about this agent.
         // ---------------------------------------------------------------
-        if rvo.get_velocity(entity).is_none() && agent.avoidance_enabled {
-            rvo.add_agent(
-                entity,
-                RvoAgentParams {
-                    radius: agent.radius.max(0.0),
-                    max_speed: agent.speed.max(0.0),
-                    max_neighbors: 8,
-                    neighbor_distance: 5.0,
-                    priority: agent.avoidance_priority,
-                },
-            );
+        if agent.avoidance_enabled {
+            registry.drive(entity);
+            if rvo.get_velocity(entity).is_none() {
+                rvo.add_agent(
+                    entity,
+                    RvoAgentParams {
+                        radius: agent.radius.max(0.0),
+                        max_speed: agent.speed.max(0.0),
+                        max_neighbors: 8,
+                        neighbor_distance: 5.0,
+                        priority: agent.avoidance_priority,
+                    },
+                );
+            }
         }
 
         // Keep RVO position in sync regardless of whether we will set a
@@ -309,6 +324,10 @@ pub fn update_nav_mesh_agents_3d(
             rvo.set_preferred_velocity(entity, Vec2::new(smoothed.x, smoothed.z));
         }
     }
+
+    // Agents this system stopped driving leave the shared simulation before
+    // the RVO step, so the remaining agents no longer avoid them.
+    registry.release_undriven(rvo);
 
     // Transforms are read-only here; mutable transform integration is
     // intentionally deferred to `rvo_system` so it sees the avoidance-

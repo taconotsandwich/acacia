@@ -54,7 +54,7 @@ pub use runtime::{
     install_navigation_runtime, NavigationPluginError, NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET,
     NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
 };
-pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};
+pub use rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation, STUCK_THRESHOLD};
 pub use serialize::{
     read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,
 };

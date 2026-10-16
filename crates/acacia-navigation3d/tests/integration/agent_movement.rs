@@ -315,3 +315,84 @@ fn agent_velocity_never_exceeds_configured_speed() {
         );
     }
 }
+
+#[test]
+fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
+    let mut app = make_test_app();
+    install_flat_navmesh(&mut app, 10, 10);
+
+    let disabled = spawn_agent_entity(
+        &mut app,
+        Vec3::new(2.0, 0.0, 2.0),
+        NavMeshAgent3D::default(),
+    );
+    let despawned = spawn_agent_entity(
+        &mut app,
+        Vec3::new(7.0, 0.0, 7.0),
+        NavMeshAgent3D::default(),
+    );
+    tick(&mut app, 1);
+    assert_eq!(app.world.resource::<RvoSimulation>().agent_count(), 2);
+
+    assert!(app
+        .world
+        .set_component_enabled::<NavMeshAgent3D>(disabled, false));
+    assert!(app.world.despawn(despawned));
+    tick(&mut app, 1);
+
+    {
+        let rvo = app.world.resource::<RvoSimulation>();
+        assert!(
+            rvo.get_velocity(disabled).is_none(),
+            "a disabled agent should leave the avoidance simulation"
+        );
+        assert_eq!(
+            rvo.agent_count(),
+            0,
+            "a despawned agent should leave the avoidance simulation"
+        );
+    }
+
+    assert!(app
+        .world
+        .set_component_enabled::<NavMeshAgent3D>(disabled, true));
+    tick(&mut app, 1);
+    assert!(
+        app.world
+            .resource::<RvoSimulation>()
+            .get_velocity(disabled)
+            .is_some(),
+        "a re-enabled agent should rejoin the avoidance simulation"
+    );
+}
+
+#[test]
+fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
+    let mut app = make_test_app();
+    install_flat_navmesh(&mut app, 10, 10);
+
+    let entity = spawn_agent_entity(
+        &mut app,
+        Vec3::new(2.0, 0.0, 2.0),
+        NavMeshAgent3D::default(),
+    );
+    tick(&mut app, 1);
+    assert!(app
+        .world
+        .resource::<RvoSimulation>()
+        .get_velocity(entity)
+        .is_some());
+
+    app.world
+        .get_component_mut::<NavMeshAgent3D>(entity)
+        .unwrap()
+        .avoidance_enabled = false;
+    tick(&mut app, 1);
+    assert!(
+        app.world
+            .resource::<RvoSimulation>()
+            .get_velocity(entity)
+            .is_none(),
+        "an agent with avoidance disabled should leave the simulation"
+    );
+}
