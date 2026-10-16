@@ -58,7 +58,7 @@ impl EditorState {
     }
 
     pub fn set_nodes(&mut self, nodes: Vec<Node>) {
-        self.nodes = nodes;
+        *self.nodes = nodes;
         self.saved_nodes = self.nodes.clone();
         self.history.clear();
         self.rebuild_expanded();
@@ -215,8 +215,8 @@ impl EditorState {
     fn install_script_behaviors(&mut self) {
         match canonicalized_authored_nodes(&self.nodes, &self.project_path) {
             Ok(nodes) => {
-                if nodes != self.nodes {
-                    self.nodes = nodes;
+                if nodes != *self.nodes {
+                    *self.nodes = nodes;
                     self.history.clear();
                 }
             }
@@ -277,7 +277,7 @@ impl EditorState {
         let mut cursor = 0;
         while cursor < ids.len() {
             let parent = ids[cursor].clone();
-            for node in &self.nodes {
+            for node in self.nodes.iter() {
                 if node.parent_id.as_deref() == Some(parent.as_str())
                     && !ids.iter().any(|id| id == &node.id)
                 {
@@ -288,7 +288,7 @@ impl EditorState {
         }
 
         let mut nodes = Vec::with_capacity(ids.len());
-        for node in &self.nodes {
+        for node in self.nodes.iter() {
             if !ids.iter().any(|id| id == &node.id) {
                 continue;
             }
@@ -338,7 +338,7 @@ impl EditorState {
     }
 
     pub fn set_assets(&mut self, assets: Vec<AssetEntry>) {
-        self.assets = assets;
+        *self.assets = assets;
         self.prune_asset_import_diagnostics();
         self.saved_assets = self.assets.clone();
         self.node_asset_sources.clear();
@@ -372,7 +372,7 @@ impl EditorState {
     /// and the next registry reload re-syncs. No unsafe (crashing or
     /// disk-corrupting) case exists, so no special handling is needed here.
     pub fn set_assets_preserving_history(&mut self, assets: Vec<AssetEntry>) {
-        self.assets = assets;
+        *self.assets = assets;
         self.prune_asset_import_diagnostics();
         self.saved_assets = self.assets.clone();
         self.node_asset_sources.clear();
@@ -391,7 +391,7 @@ impl EditorState {
         label: impl Into<String>,
         assets: Vec<AssetEntry>,
     ) -> Option<crate::EditorTransactionId> {
-        if self.assets == assets {
+        if *self.assets == assets {
             return None;
         }
 
@@ -431,7 +431,7 @@ impl EditorState {
         assets: Vec<AssetEntry>,
     ) {
         let mut after = self.current_asset_state();
-        after.assets = assets;
+        *after.assets = assets;
         if !after.selection.asset_id.is_empty()
             && !after
                 .assets

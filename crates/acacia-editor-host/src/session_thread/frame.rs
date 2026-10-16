@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_editor::dock::{controller::WindowMenuEntry, solve::Layout};
+use acacia_editor::presentation::play::play_should_step_state;
 use acacia_editor::state::EditorPanelSnapshot;
 use image::RgbaImage;
 
@@ -151,7 +152,8 @@ impl SessionState {
     /// Advance the visible surfaces and background work once, at the surface
     /// sizes the frontend last reported. `published` is the snapshot the
     /// session last published, which is current: whatever changes the
-    /// session publishes before its message is answered.
+    /// session publishes before its message is answered, and a tick
+    /// publishes only when one of its steps reports a change.
     pub(super) fn tick(&mut self, published: &EditorPanelSnapshot) -> Option<Tick> {
         let Self::Live {
             services,
@@ -163,6 +165,9 @@ impl SessionState {
         };
         let metrics = metrics.get();
         let now = Instant::now();
+        // Play advances the session on every tick it steps; nothing else the
+        // render tick does writes to the session.
+        let mut changed = play_should_step_state(services.session().borrow().play_session_state());
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
             published,
@@ -190,6 +195,14 @@ impl SessionState {
             .play_presentation()
             .advance_build_check(services.background(), surface)
             .map_err(|error| error.to_string());
+        // Background work names what it changed in refresh hints, and a play
+        // build check that moved on has entered play or started a build.
+        changed |= !background.refresh_hints.is_empty()
+            || !background.builds.refresh_hints.is_empty()
+            || !matches!(
+                play_build,
+                Ok(PlayBuildProgress::Waiting | PlayBuildProgress::Idle)
+            );
         for (error, source) in [
             (render.surfaces.play_error.as_deref(), "play"),
             (render.surfaces.viewport_error.as_deref(), "viewport"),
@@ -200,13 +213,24 @@ impl SessionState {
             (play_build.as_ref().err().map(String::as_str), "play"),
         ] {
             if let Some(error) = error {
+                changed = true;
                 services
                     .session()
                     .borrow_mut()
                     .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, source));
             }
         }
-        services.session().borrow_mut().publish_snapshot();
+        if changed {
+            services.session().borrow_mut().publish_snapshot();
+        } else {
+            // A step that changed the session without saying so would leave
+            // the panels stale until something else publishes.
+            #[cfg(any(test, feature = "test-support"))]
+            assert!(
+                services.session().borrow().snapshot() == *published,
+                "a tick that reported no change changed the snapshot"
+            );
+        }
         let surfaces = render.surfaces;
         let asset_preview = match (surfaces.asset_preview_frame, surfaces.asset_preview_image) {
             (Some(frame), _) => Some(AssetPreviewPicture::Rendered(frame)),

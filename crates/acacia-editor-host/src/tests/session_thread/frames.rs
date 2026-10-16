@@ -28,6 +28,10 @@ const TICK: Duration = Duration::from_millis(2);
 /// How long without news counts as settled: many ticks' worth.
 const QUIET: Duration = Duration::from_millis(200);
 
+/// Longer than the background work's own rescans of the session, which run
+/// every few hundred milliseconds whether or not anything changed.
+const RESCANS: Duration = Duration::from_secs(1);
+
 /// Counts the times the session woke the frontend.
 #[derive(Default)]
 struct Wakes(AtomicUsize);
@@ -205,6 +209,25 @@ fn an_idle_live_session_hands_over_its_state_once_then_wakes_nobody() {
     assert_eq!(handle.revision(), revision);
     assert_eq!(wakes.count(), woken, "an idle session wakes nobody");
     assert!(handle.take_frame().is_none());
+    thread.stop().unwrap();
+}
+
+#[test]
+fn an_idle_live_session_publishes_nothing() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+    let version = handle.version();
+
+    std::thread::sleep(RESCANS);
+
+    assert_eq!(
+        handle.version(),
+        version,
+        "a tick that changed nothing has nothing to publish"
+    );
     thread.stop().unwrap();
 }
 

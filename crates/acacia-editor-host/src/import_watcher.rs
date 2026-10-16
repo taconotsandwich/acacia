@@ -153,6 +153,8 @@ impl ImportWatcher {
         let Some(importable_exts) = changed else {
             return;
         };
+        // The session lists the importers of this same service.
+        record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Assets]);
         self.importable_exts = importable_exts;
         retain_importable_queued_paths(
             &mut self.pending_imports,

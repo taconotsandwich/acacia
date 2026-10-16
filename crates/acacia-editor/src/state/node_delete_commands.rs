@@ -50,7 +50,7 @@ impl EditorState {
         let fallback = fallback_selection_after_delete(&self.nodes, &deleted_ids, &node);
 
         let mut after = self.current_world_state();
-        after.nodes = after_nodes;
+        *after.nodes = after_nodes;
         after.selection = fallback
             .map(SelectionState::node)
             .unwrap_or_else(SelectionState::empty);
@@ -141,7 +141,7 @@ impl EditorState {
             .and_then(|anchor| fallback_selection_after_delete(&self.nodes, &deleted_ids, anchor));
 
         let mut after = self.current_world_state();
-        after.nodes = after_nodes;
+        *after.nodes = after_nodes;
         after.selection = fallback
             .map(SelectionState::node)
             .unwrap_or_else(SelectionState::empty);

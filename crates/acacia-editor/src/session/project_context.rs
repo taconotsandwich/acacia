@@ -465,12 +465,12 @@ impl EditorSession {
 
     /// The current panel snapshot, as an owned value.
     ///
-    /// Building one also publishes it through [`Self::snapshot_handle`], so a
-    /// reader on another thread always sees the newest snapshot the session
-    /// produced. Callers that do not need to own the value should take the
-    /// shared `Arc` from [`Self::publish_snapshot`] instead of cloning.
+    /// Building one publishes nothing: readers of [`Self::snapshot_handle`]
+    /// see what the session publishes once a change is complete, through
+    /// [`Self::publish_snapshot`], not every value someone built to read a
+    /// field.
     pub fn snapshot(&self) -> EditorPanelSnapshot {
-        (*self.publish_snapshot()).clone()
+        self.build_snapshot()
     }
 
     /// A cheap, `Send + Sync` handle onto the latest published snapshot. Clone

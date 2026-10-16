@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::EditorTransactionId;
 
+use super::revised::Revised;
 use super::tool::EditorTool;
 use super::{AssetEntry, EditorState, Node};
 
@@ -17,14 +18,14 @@ pub(super) struct WorldDocumentMetadata {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct WorldState {
-    pub(super) nodes: Vec<Node>,
+    pub(super) nodes: Revised<Vec<Node>>,
     pub(super) selection: SelectionState,
     pub(super) viewport_status: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct AssetState {
-    pub(super) assets: Vec<AssetEntry>,
+    pub(super) assets: Revised<Vec<AssetEntry>>,
     pub(super) selection: SelectionState,
     pub(super) viewport_status: String,
 }

@@ -94,6 +94,8 @@ mod node_transforms;
 mod node_validation;
 #[path = "state/reference_field_commands.rs"]
 mod reference_field_commands;
+#[path = "state/revised.rs"]
+mod revised;
 #[path = "state/script_commands.rs"]
 mod script_commands;
 #[path = "state/script_field_commands.rs"]
@@ -162,6 +164,7 @@ pub use reference_field_commands::{
     SerializedReferenceEditorMetadata, SerializedReferenceFieldValue,
     SerializedReferenceTypeDefaults,
 };
+use revised::Revised;
 pub use script_model::{
     script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension,
 };
@@ -181,7 +184,7 @@ pub struct EditorState {
     /// Authored world nodes. NodeAsset instances are stored as a single node
     /// carrying `instance` + `overrides`; their descendants live in the node_asset.
     /// This is the list that is saved and snapshotted for undo.
-    nodes: Vec<Node>,
+    nodes: Revised<Vec<Node>>,
     /// Derived view with node instances expanded (root + descendants merged
     /// with overrides). Rebuilt from `nodes` on every mutation. The
     /// inspector and hierarchy read this; identical to `nodes` when no
@@ -191,9 +194,9 @@ pub struct EditorState {
     expansion: HashMap<String, ExpansionMeta>,
     /// Cache of resolved node_asset `NodeFile`s, keyed by their `instance` path.
     node_asset_sources: HashMap<String, NodeFile>,
-    saved_nodes: Vec<Node>,
-    assets: Vec<AssetEntry>,
-    saved_assets: Vec<AssetEntry>,
+    saved_nodes: Revised<Vec<Node>>,
+    assets: Revised<Vec<AssetEntry>>,
+    saved_assets: Revised<Vec<AssetEntry>>,
     /// The attach list every consumer reads: the two halves below merged and
     /// sorted, recomputed whenever either half is replaced.
     script_behaviors: Vec<ScriptBehaviorEntry>,
@@ -249,13 +252,13 @@ impl Default for EditorState {
             project_name: "No Project".to_string(),
             project_path: String::new(),
             world_document: None,
-            nodes: Vec::new(),
+            nodes: Revised::default(),
             expanded_nodes: Vec::new(),
             expansion: HashMap::new(),
             node_asset_sources: HashMap::new(),
-            saved_nodes: Vec::new(),
-            assets: Vec::new(),
-            saved_assets: Vec::new(),
+            saved_nodes: Revised::default(),
+            assets: Revised::default(),
+            saved_assets: Revised::default(),
             script_behaviors: Vec::new(),
             managed_script_behaviors: Vec::new(),
             native_script_behaviors: Vec::new(),

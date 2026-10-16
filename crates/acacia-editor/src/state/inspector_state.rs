@@ -63,7 +63,7 @@ impl EditorState {
             project_path: self.project_path.clone(),
             nodes: self.expanded_nodes.clone(),
             inspector_fields: self.inspector_fields_for_target(&inspector_target),
-            assets: self.assets.clone(),
+            assets: self.assets.to_vec(),
             component_descriptors,
             script_behaviors: self.script_behaviors.clone(),
             script_behavior_discovery_error: self.script_behavior_discovery_error.clone(),

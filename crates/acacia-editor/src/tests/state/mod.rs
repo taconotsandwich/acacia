@@ -61,6 +61,8 @@ mod reference_graph_core;
 mod reference_graph_fixtures;
 #[path = "reference_instances.rs"]
 mod reference_instances;
+#[path = "revised.rs"]
+mod revised;
 #[path = "script_contracts.rs"]
 mod script_contracts;
 #[path = "script_fields.rs"]

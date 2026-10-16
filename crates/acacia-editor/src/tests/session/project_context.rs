@@ -322,24 +322,23 @@ fn inactive_failed_play_state_does_not_block_project_replacement() {
 }
 
 #[test]
-fn session_snapshot_publishes_through_the_shared_handle() {
+fn session_snapshot_publishes_only_through_publish_snapshot() {
     let session = EditorSession::default();
     let handle = session.snapshot_handle();
     let seeded = handle.read();
 
     let snapshot = session.snapshot();
 
-    let published = handle.read();
-    assert!(
-        published.version > seeded.version,
-        "building a snapshot must publish it through the handle"
-    );
     assert_eq!(
-        *published.snapshot, snapshot,
+        handle.version(),
+        seeded.version,
+        "building a snapshot to read it publishes nothing"
+    );
+    let published = session.publish_snapshot();
+    assert!(handle.version() > seeded.version);
+    assert_eq!(
+        *published, snapshot,
         "the published snapshot must equal the value snapshot() returns"
     );
-    assert!(std::sync::Arc::ptr_eq(
-        &session.publish_snapshot(),
-        &handle.read().snapshot
-    ));
+    assert!(std::sync::Arc::ptr_eq(&published, &handle.read().snapshot));
 }

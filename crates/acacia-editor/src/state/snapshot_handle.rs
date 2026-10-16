@@ -14,7 +14,7 @@ pub struct PublishedSnapshot {
 
 /// A shared, versioned slot holding the editor's latest panel snapshot.
 ///
-/// The session publishes through the handle every time it builds a snapshot.
+/// The session publishes through the handle once a change is complete.
 /// Readers clone the handle (an `Arc` bump), take the current
 /// `Arc<EditorPanelSnapshot>` with its version, and never deep-clone the
 /// snapshot itself. The handle is `Send + Sync`, so a reader on another thread

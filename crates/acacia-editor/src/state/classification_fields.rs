@@ -175,7 +175,7 @@ impl super::EditorState {
         if let Some(old) = old.filter(|old| *old != new) {
             let before = self.current_world_state();
             let mut after = before.clone();
-            for node in &mut after.nodes {
+            for node in after.nodes.iter_mut() {
                 rewrite_tags(&mut node.components, old, new)?;
                 if let Some(overrides) = &mut node.overrides {
                     rewrite_tags(overrides, old, new)?;
@@ -227,7 +227,7 @@ impl super::EditorState {
     ) -> Result<acacia_binary::Table, super::EditorStateError> {
         self.expanded_nodes
             .iter()
-            .chain(&self.nodes)
+            .chain(self.nodes.iter())
             .find(|node| node.id == node_id)
             .and_then(|node| node.components.get(component))
             .and_then(Value::as_table)
