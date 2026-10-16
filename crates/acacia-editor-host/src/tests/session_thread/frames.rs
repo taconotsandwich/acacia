@@ -6,17 +6,12 @@ use std::sync::Arc;
 use std::task::{Wake, Waker};
 use std::time::Instant;
 
-use acacia_editor::viewport::{
-    ViewportOverlayPlane, ViewportPresentationSurface, ViewportReadiness, ViewportSurfaceKind,
-    ViewportTextureId,
-};
 use acacia_profiler::{FrameSummary, ProfilerSnapshot};
 
 use super::*;
 use crate::play_builds::PlayBuildPrompt;
-use crate::render_coordinator::readback::ViewportReadbackFrame;
 use crate::render_coordinator::tick::ProfilerPanelUpdate;
-use crate::session_thread::frame::Tick;
+use crate::session_thread::frame::{AssetPreviewPicture, Tick};
 use crate::viewport_contract::ViewportViewMode;
 use crate::{
     editor_services::EditorServiceInputs, render_coordinator::VisibleRenderers,
@@ -128,24 +123,9 @@ fn frame() -> SessionFrame {
     }
 }
 
-/// A Game View image, as a tick in Play makes one.
-fn game_view_image() -> ViewportReadbackFrame {
-    ViewportReadbackFrame {
-        surface: ViewportPresentationSurface::cpu_readback(
-            ViewportSurfaceKind::RuntimeGameView,
-            ViewportTextureId::new(1),
-            1,
-            1,
-            1.0,
-            ViewportReadiness {
-                readback_pending: false,
-                completed_readbacks: 1,
-            },
-            ViewportOverlayPlane::None,
-        ),
-        pixels: vec![0; 4],
-        overlay: None,
-    }
+/// An Asset Preview still, as a tick that decodes an image asset makes one.
+fn asset_preview_still() -> AssetPreviewPicture {
+    AssetPreviewPicture::Image(Arc::new(image::RgbaImage::new(1, 1)))
 }
 
 /// A live profiler update listing frames up to `newest`.
@@ -376,7 +356,7 @@ fn a_tick_that_only_made_an_image_wakes_the_frontend_without_raising_the_revisio
 
     pump.ticked(
         tick(SessionFrame {
-            game_view_frame: Some(game_view_image()),
+            asset_preview: Some(asset_preview_still()),
             ..frame()
         }),
         None,
@@ -390,7 +370,7 @@ fn a_tick_that_only_made_an_image_wakes_the_frontend_without_raising_the_revisio
     );
     assert!(feed
         .take()
-        .is_some_and(|frame| frame.game_view_frame.is_some()));
+        .is_some_and(|frame| frame.asset_preview.is_some()));
 }
 
 #[test]
@@ -412,7 +392,7 @@ fn an_image_tick_does_not_resend_an_unchanged_profiler_update() {
 
     pump.ticked(
         tick(SessionFrame {
-            game_view_frame: Some(game_view_image()),
+            asset_preview: Some(asset_preview_still()),
             profiler: Some(profiler_update(7)),
             ..frame()
         }),
@@ -420,7 +400,7 @@ fn an_image_tick_does_not_resend_an_unchanged_profiler_update() {
     );
 
     let taken = feed.take().expect("the image waits for the frontend");
-    assert!(taken.game_view_frame.is_some());
+    assert!(taken.asset_preview.is_some());
     assert!(
         taken.profiler.is_none(),
         "the profiler panel already shows these frames"

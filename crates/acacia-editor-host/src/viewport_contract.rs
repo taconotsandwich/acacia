@@ -85,10 +85,11 @@ pub type PublishedFrames = acacia_gpu::TextureConsumer;
 #[derive(Clone)]
 pub enum PublishedFrames {}
 
-/// A surface whose new frame is the latest of `frames`: `width` by `height`,
-/// with `overlay` drawn over it.
+/// A surface whose new frame is the latest of `frames`: `kind`, `width` by
+/// `height`, with `overlay` drawn over it.
 #[derive(Clone)]
 pub struct PublishedSurface {
+    pub kind: acacia_editor::viewport::ViewportSurfaceKind,
     pub width: u32,
     pub height: u32,
     pub frames: PublishedFrames,

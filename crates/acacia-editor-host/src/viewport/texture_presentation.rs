@@ -91,6 +91,7 @@ impl ViewportRenderer {
             ViewportSurfaceKind::RuntimeGameView => None,
         };
         Presentation::Published(PublishedSurface {
+            kind: surface,
             width,
             height,
             frames,

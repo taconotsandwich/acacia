@@ -10,8 +10,8 @@ use crate::{
     managed_editor::presentation::EditorDeclarationSnapshot,
     play_builds::PlayBuildPrompt,
     play_presentation::PlayBuildProgress,
-    render_coordinator::{readback::ViewportReadbackFrame, tick::ProfilerPanelUpdate},
-    viewport_contract::ViewportViewMode,
+    render_coordinator::tick::ProfilerPanelUpdate,
+    viewport_contract::{PublishedSurface, ViewportViewMode},
 };
 
 use super::state::SessionState;
@@ -25,9 +25,9 @@ pub struct SessionFrame {
     /// The world viewport's view mode and whether its navigation overlay shows.
     pub viewport_view: (ViewportViewMode, bool),
     pub declarations: EditorDeclarationSnapshot,
-    pub world_frame: Option<ViewportReadbackFrame>,
+    pub world_frame: Option<PublishedSurface>,
     pub asset_preview: Option<AssetPreviewPicture>,
-    pub game_view_frame: Option<ViewportReadbackFrame>,
+    pub game_view_frame: Option<PublishedSurface>,
     /// What the Game View camera reported when the Game View last rendered.
     pub game_view_camera_status: Option<String>,
     pub profiler: Option<ProfilerPanelUpdate>,
@@ -74,7 +74,7 @@ impl SessionFrame {
 /// What the Asset Preview shows: a frame its renderer drew, or an image asset
 /// decoded from its file, which no renderer draws.
 pub enum AssetPreviewPicture {
-    Rendered(ViewportReadbackFrame),
+    Rendered(PublishedSurface),
     Image(Arc<RgbaImage>),
 }
 

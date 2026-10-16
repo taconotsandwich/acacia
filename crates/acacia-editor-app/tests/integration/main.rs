@@ -583,3 +583,4 @@ fn reload_world_preserves_editor_camera() {
 
 mod photometric_exposure;
 mod play_overlay;
+mod texture_sources;

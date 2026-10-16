@@ -1,12 +1,8 @@
 use acacia_editor::session::EditorSession;
-use acacia_editor::viewport::{
-    ViewportOverlayPlane, ViewportPayloadRoute, ViewportPixelFormat, ViewportRowStride,
-    ViewportSurfaceKind,
-};
+use acacia_editor::viewport::ViewportSurfaceKind;
 use glam::Vec3;
 
-use super::readback::{capture_presentation, ViewportReadbackFrame};
-use crate::viewport_contract::ViewportRenderer;
+use crate::viewport_contract::{Presentation, PublishedSurface, ViewportRenderer};
 
 use super::{
     consume_frame_request, editor_surface_should_render, request_frames,
@@ -25,14 +21,14 @@ use crate::viewport_preview_key::ViewportPreviewKey;
 use acacia_editor::session::PlayFrame;
 
 struct AssetPreviewSurfaceTick {
-    frame: Option<ViewportReadbackFrame>,
+    frame: Option<PublishedSurface>,
     image: Option<acacia_editor::state::AssetEntry>,
     error: Option<String>,
     advanced: bool,
 }
 
 struct WorldViewportSurfaceTick {
-    frame: Option<ViewportReadbackFrame>,
+    frame: Option<PublishedSurface>,
     view_mode: Option<crate::viewport_contract::ViewportViewMode>,
     play_error: Option<String>,
     preview_error: Option<String>,
@@ -40,7 +36,7 @@ struct WorldViewportSurfaceTick {
 }
 
 struct GameViewSurfaceTick {
-    frame: Option<ViewportReadbackFrame>,
+    frame: Option<PublishedSurface>,
     camera_status: Option<String>,
     play_error: Option<String>,
     advanced: bool,
@@ -89,11 +85,11 @@ pub struct GameViewSurfaceDrive<'a> {
 }
 
 pub struct VisibleSurfaceTick {
-    pub world_frame: Option<ViewportReadbackFrame>,
+    pub world_frame: Option<PublishedSurface>,
     pub viewport_view_mode: Option<crate::viewport_contract::ViewportViewMode>,
-    pub asset_preview_frame: Option<ViewportReadbackFrame>,
+    pub asset_preview_frame: Option<PublishedSurface>,
     pub asset_preview_image: Option<acacia_editor::state::AssetEntry>,
-    pub game_view_frame: Option<ViewportReadbackFrame>,
+    pub game_view_frame: Option<PublishedSurface>,
     pub play_error: Option<String>,
     pub viewport_error: Option<String>,
     pub asset_preview_error: Option<String>,
@@ -145,15 +141,6 @@ impl RenderCoordinator {
             game_view_measured,
             timeline_scrub.is_active(),
         );
-        assert_live_surface_projection(
-            world.frame.as_ref(),
-            Some(ViewportSurfaceKind::EditorWorld),
-        );
-        assert_live_surface_projection(asset.frame.as_ref(), None);
-        assert_live_surface_projection(
-            game.frame.as_ref(),
-            Some(ViewportSurfaceKind::RuntimeGameView),
-        );
         VisibleSurfaceTick {
             world_frame: world.frame,
             viewport_view_mode: world.view_mode,
@@ -169,34 +156,31 @@ impl RenderCoordinator {
     }
 }
 
-fn assert_live_surface_projection(
-    frame: Option<&ViewportReadbackFrame>,
-    expected_kind: Option<ViewportSurfaceKind>,
-) {
-    let Some(frame) = frame else {
-        return;
-    };
-    if let Some(expected_kind) = expected_kind {
-        debug_assert_eq!(frame.surface.kind, expected_kind);
+/// Render a frame of `kind` into a texture the UI samples. A frame skipped
+/// because the UI still holds every texture is asked for again, so the
+/// surface does not settle on an older frame.
+fn present(
+    renderer: &mut ViewportRenderer,
+    kind: ViewportSurfaceKind,
+    frame_requests: &mut u8,
+) -> Option<PublishedSurface> {
+    match renderer.present(kind) {
+        Presentation::Published(surface) => Some(surface),
+        Presentation::Busy => {
+            request_frames(frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+            None
+        }
+        Presentation::Unavailable => None,
     }
-    debug_assert_eq!(frame.surface.pixel_format, ViewportPixelFormat::Rgba8);
-    debug_assert_eq!(
-        frame.surface.row_stride,
-        ViewportRowStride::PaddedReadbackDepaddedToTight
-    );
-    debug_assert_eq!(
-        frame.surface.payload_route,
-        ViewportPayloadRoute::CpuReadbackFrame
-    );
-    let expected_overlay = match frame.surface.kind {
-        ViewportSurfaceKind::EditorWorld => ViewportOverlayPlane::Separate,
-        ViewportSurfaceKind::RuntimeGameView => ViewportOverlayPlane::None,
-    };
-    debug_assert_eq!(frame.surface.overlay_plane, expected_overlay);
-    debug_assert_eq!(
-        frame.pixels.len(),
-        frame.surface.width as usize * frame.surface.height as usize * 4
-    );
+}
+
+/// A surface that renders nothing new keeps showing the frame it published
+/// last. A hidden one frees its other textures.
+fn keep_presentation(renderer: &mut ViewportRenderer, visible: bool) -> Option<PublishedSurface> {
+    if !visible {
+        renderer.trim_presentation();
+    }
+    None
 }
 
 /// The size the frontend measured for a visible surface, noting in `measured`
@@ -272,7 +256,7 @@ fn drive_world_viewport_surface(
             live_frame_available,
         );
     if !should_render {
-        let frame = capture_presentation(renderer, None).filter(|_| visible);
+        let frame = keep_presentation(renderer, visible);
         return WorldViewportSurfaceTick {
             frame,
             view_mode: None,
@@ -307,7 +291,7 @@ fn drive_world_viewport_surface(
 
     consume_frame_request(frame_requests, drive_continuously);
 
-    let frame = capture_presentation(renderer, Some(ViewportSurfaceKind::EditorWorld));
+    let frame = present(renderer, ViewportSurfaceKind::EditorWorld, frame_requests);
     WorldViewportSurfaceTick {
         frame: frame.filter(|_| visible),
         view_mode: Some(renderer.view_mode()),
@@ -389,7 +373,7 @@ fn drive_asset_preview_surface(
     let requested_frames = *frame_requests;
     let should_render = drive_continuously || (visible && (requested_frames > 0 || size_changed));
     if !should_render {
-        let frame = capture_presentation(renderer, None).filter(|_| visible);
+        let frame = keep_presentation(renderer, visible);
         return AssetPreviewSurfaceTick {
             frame,
             image: None,
@@ -428,7 +412,7 @@ fn drive_asset_preview_surface(
     // A UIDocument preview renders at its own size. Any other preview draws
     // a world, so it waits, keeping its frame requests, for the panel's size.
     if !uses_runtime_surface && !*measured {
-        let frame = capture_presentation(renderer, None).filter(|_| visible);
+        let frame = keep_presentation(renderer, visible);
         return AssetPreviewSurfaceTick {
             frame,
             image: None,
@@ -440,9 +424,13 @@ fn drive_asset_preview_surface(
     consume_frame_request(frame_requests, drive_continuously);
 
     let frame = if uses_runtime_surface {
-        capture_presentation(renderer, Some(ViewportSurfaceKind::RuntimeGameView))
+        present(
+            renderer,
+            ViewportSurfaceKind::RuntimeGameView,
+            frame_requests,
+        )
     } else {
-        capture_presentation(renderer, Some(ViewportSurfaceKind::EditorWorld))
+        present(renderer, ViewportSurfaceKind::EditorWorld, frame_requests)
     };
     AssetPreviewSurfaceTick {
         frame: frame.filter(|_| visible),
@@ -493,7 +481,7 @@ fn drive_game_view_surface(
             live_frame_available,
         );
     if !should_render {
-        let frame = capture_presentation(renderer, None).filter(|_| visible);
+        let frame = keep_presentation(renderer, visible);
         return GameViewSurfaceTick {
             frame,
             camera_status: None,
@@ -522,7 +510,11 @@ fn drive_game_view_surface(
 
     consume_frame_request(frame_requests, drive_continuously);
 
-    let frame = capture_presentation(renderer, Some(ViewportSurfaceKind::RuntimeGameView));
+    let frame = present(
+        renderer,
+        ViewportSurfaceKind::RuntimeGameView,
+        frame_requests,
+    );
     GameViewSurfaceTick {
         frame: frame.filter(|_| visible),
         camera_status: Some(renderer.runtime_camera_status()),

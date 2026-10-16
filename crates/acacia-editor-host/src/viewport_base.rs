@@ -12,7 +12,7 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportViewMode,
+    ImportedAssetRefresh, Presentation, TransformValues, ViewportDebugStats, ViewportViewMode,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,6 +197,15 @@ impl ViewportRenderer {
     ) -> Result<Vec<u8>, String> {
         Err("viewport capture requires the rendering3d editor package".into())
     }
+
+    pub fn present(
+        &mut self,
+        _surface: acacia_editor::viewport::ViewportSurfaceKind,
+    ) -> Presentation {
+        Presentation::Unavailable
+    }
+
+    pub fn trim_presentation(&mut self) {}
 
     pub fn render_runtime(&mut self) -> Vec<u8> {
         self.frame.clone()

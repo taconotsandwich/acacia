@@ -228,16 +228,17 @@ fn the_asset_preview_frames_a_2d_prefab_only_once_its_size_is_known() {
     );
     assert_eq!(render.asset_preview_size(), (1, 1));
 
-    // Frames reach the tick through an asynchronous readback, so tick until
-    // one with the sprite in it arrives.
+    // A frame may be drawn before the sprite has loaded, so tick until one
+    // with the sprite in it arrives.
+    let gpu = crate::viewport_world::shared_test_gpu().expect("the renderers run on a GPU");
     let measured = Some(RenderBufferMetrics::new(64, 64, 1.0));
     let deadline = Instant::now() + Duration::from_secs(5);
     let mut pixels = Vec::new();
     while Instant::now() < deadline {
         let update = tick(&render, &mut session, &dock, None, measured);
         if let Some(frame) = update.surfaces.asset_preview_frame {
-            assert_eq!((frame.surface.width, frame.surface.height), (64, 64));
-            pixels = frame.pixels;
+            assert_eq!((frame.width, frame.height), (64, 64));
+            pixels = super::texture_presentation::read_back(&gpu, &frame.frames).1;
             if green_pixels(&pixels, 64).0 > 0 {
                 break;
             }
@@ -286,8 +287,8 @@ fn a_ui_document_asset_preview_draws_at_its_own_size_before_it_is_measured() {
         .surfaces
         .asset_preview_frame
         .expect("a UIDocument preview renders at its own size");
-    let size = (frame.surface.width, frame.surface.height);
-    assert_eq!(frame.surface.kind, ViewportSurfaceKind::RuntimeGameView);
+    let size = (frame.width, frame.height);
+    assert_eq!(frame.kind, ViewportSurfaceKind::RuntimeGameView);
     assert_ne!(size, (1, 1));
     assert_eq!(render.asset_preview_size(), size);
     render.shutdown();

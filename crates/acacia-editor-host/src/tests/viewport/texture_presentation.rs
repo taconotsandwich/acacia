@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_editor::viewport::ViewportSurfaceKind;
-use acacia_gpu::{ExchangeFrame, GpuDevice};
+use acacia_gpu::{ExchangeFrame, GpuDevice, TextureConsumer};
 use acacia_render::CameraClearMode;
 use acacia_render3d::Camera3D;
 
@@ -17,9 +17,11 @@ fn presented(renderer: &mut ViewportRenderer, surface: ViewportSurfaceKind) -> P
     }
 }
 
-/// The pixels of a presented frame, read back the way a capture reads its
-/// own target.
-fn read_back(gpu: &GpuDevice, frame: &ExchangeFrame) -> Vec<u8> {
+/// The pixels of the frame `frames` shows, read back the way a capture
+/// reads its own target. The frame is handed back as sampled by that read,
+/// as the UI hands back a frame it drew.
+pub(super) fn read_back(gpu: &GpuDevice, frames: &TextureConsumer) -> (ExchangeFrame, Vec<u8>) {
+    let frame = frames.latest().expect("a presented frame is shown");
     let mut pending = Some(
         start_texture_readback(gpu, &frame.texture, frame.width, frame.height)
             .expect("read the presented texture back"),
@@ -37,7 +39,13 @@ fn read_back(gpu: &GpuDevice, frame: &ExchangeFrame) -> Vec<u8> {
         );
         std::thread::sleep(Duration::from_millis(1));
     }
-    pixels
+    let read = gpu
+        .poll()
+        .expect("poll the device")
+        .latest_completed
+        .expect("the read completed");
+    frames.mark_sampled(frame.generation, read);
+    (frame, pixels)
 }
 
 #[test]
@@ -70,13 +78,9 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
             .expect("a first capture warms the renderer up");
 
         let published = presented(&mut renderer, surface);
-        let frame = published
-            .frames
-            .latest()
-            .expect("the presented frame is the latest");
+        let (frame, shown) = read_back(&gpu, &published.frames);
         assert_eq!((frame.width, frame.height), (64, 48));
         assert_eq!(frame.device, gpu.id());
-        let shown = read_back(&gpu, &frame);
         let captured = renderer
             .capture_frame(surface, Duration::from_secs(2))
             .expect("capture the same frame");

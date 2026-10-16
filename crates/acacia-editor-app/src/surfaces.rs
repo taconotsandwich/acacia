@@ -2,9 +2,9 @@ use acacia_app::App;
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor_host::{
     game_view_metrics::RenderBufferMetrics,
-    render_coordinator::{readback::ViewportReadbackFrame, tick::EditorSurfaceMetrics},
+    render_coordinator::tick::EditorSurfaceMetrics,
     session_thread::{AssetPreviewPicture, SessionHandle},
-    viewport_contract::AuthoringOverlay,
+    viewport_contract::{AuthoringOverlay, PublishedFrames, PublishedSurface},
 };
 use acacia_editor_ui::surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use acacia_ui::{UICanvas, UiDocumentStore};
@@ -28,6 +28,9 @@ struct ImageFrame {
 struct SurfaceFrames {
     revision: u64,
     images: Vec<ImageFrame>,
+    /// The surfaces shown as the frames a renderer publishes, which the UI
+    /// samples where it draws them.
+    textures: Vec<(SurfaceKind, PublishedFrames)>,
     active: Vec<(SurfaceKind, UiDynamicSourceId)>,
 }
 impl Resource for SurfaceFrames {}
@@ -128,12 +131,8 @@ fn tick(world: &mut World) {
             .resource::<SessionHandle>()
             .set_surface_metrics(metrics);
     }
-    let kinds: Vec<_> = world
-        .resource::<SurfaceFrames>()
-        .images
-        .iter()
-        .map(|image| image.kind)
-        .collect();
+    let shown = world.resource::<SurfaceFrames>().shown();
+    let kinds: Vec<_> = shown.iter().map(|(kind, _)| *kind).collect();
     let active = attach(world.resource_mut::<UiDocumentStore>(), &bindings, &kinds);
     let old = std::mem::replace(
         &mut world.resource_mut::<SurfaceFrames>().active,
@@ -145,8 +144,10 @@ fn tick(world: &mut World) {
             sources.unregister(id);
         }
     }
-    for (_, id) in active {
-        sources.register(id, UiDynamicSourceFormat::Rgba8);
+    for (kind, id) in active {
+        if let Some((_, format)) = shown.iter().find(|(shown, _)| *shown == kind) {
+            sources.register(id, *format);
+        }
     }
 }
 
@@ -177,16 +178,29 @@ impl SurfaceFrames {
         &mut self,
         kind: SurfaceKind,
         overlay: Option<SurfaceKind>,
-        frame: Option<ViewportReadbackFrame>,
+        surface: Option<PublishedSurface>,
     ) {
-        let Some(frame) = frame else { return };
+        let Some(surface) = surface else { return };
         self.revision += 1;
-        let width = frame.surface.width;
-        let height = frame.surface.height;
-        self.replace(kind, width, height, Some(frame.pixels));
+        let (width, height) = (surface.width, surface.height);
+        self.replace(kind, width, height, None);
+        self.textures.push((kind, surface.frames));
         if let Some(kind) = overlay {
-            self.overlay(kind, width, height, frame.overlay);
+            self.overlay(kind, width, height, surface.overlay);
         }
+    }
+
+    /// The surfaces there is something to show on, and what each shows.
+    fn shown(&self) -> Vec<(SurfaceKind, UiDynamicSourceFormat)> {
+        let images = self
+            .images
+            .iter()
+            .map(|image| (image.kind, UiDynamicSourceFormat::Rgba8));
+        let textures = self
+            .textures
+            .iter()
+            .map(|(kind, _)| (*kind, UiDynamicSourceFormat::Texture));
+        images.chain(textures).collect()
     }
 
     /// Show the overlay drawn over a frame, taking it in only when the
@@ -228,6 +242,7 @@ impl SurfaceFrames {
 
     fn replace(&mut self, kind: SurfaceKind, width: u32, height: u32, pixels: Option<Vec<u8>>) {
         self.images.retain(|image| image.kind != kind);
+        self.textures.retain(|(shown, _)| *shown != kind);
         if let Some(pixels) = pixels {
             self.images.push(ImageFrame {
                 kind,
@@ -260,13 +275,15 @@ fn straight_alpha(mut pixels: Vec<u8>) -> Vec<u8> {
 fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
     let frames = world.resource::<SurfaceFrames>();
     for (kind, source) in &frames.active {
+        if let Some((_, published)) = frames.textures.iter().find(|(shown, _)| shown == kind) {
+            offer_latest(sink, *source, published);
+            continue;
+        }
         let Some(image) = frames.images.iter().find(|image| image.kind == *kind) else {
             continue;
         };
-        if sink.uploaded_revision(*source) == Some(image.revision) {
-            continue;
-        }
-        if let Err(error) = sink.submit(
+        submit(
+            sink,
             *source,
             UiDynamicFrame {
                 width: image.width,
@@ -274,9 +291,44 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 revision: image.revision,
                 payload: UiDynamicFramePayload::Rgba8(&image.pixels),
             },
-        ) {
-            tracing::error!(%error, "editor surface upload failed");
-        }
+        );
+    }
+}
+
+/// Hand the UI the frame a renderer published last, every UI frame: paint
+/// binds it again only when it is a newer one.
+#[cfg(feature = "editor-package-acacia-rendering")]
+fn offer_latest(
+    sink: &mut UiDynamicFrameSink<'_>,
+    source: UiDynamicSourceId,
+    frames: &PublishedFrames,
+) {
+    let Some(frame) = frames.latest() else {
+        return;
+    };
+    submit(
+        sink,
+        source,
+        UiDynamicFrame {
+            width: frame.width,
+            height: frame.height,
+            revision: frame.generation,
+            payload: UiDynamicFramePayload::Texture(acacia_ui_paint::UiDynamicTextureFrame {
+                frame: &frame,
+                consumer: frames,
+            }),
+        },
+    );
+}
+
+#[cfg(not(feature = "editor-package-acacia-rendering"))]
+fn offer_latest(_: &mut UiDynamicFrameSink<'_>, _: UiDynamicSourceId, frames: &PublishedFrames) {
+    match *frames {}
+}
+
+fn submit(sink: &mut UiDynamicFrameSink<'_>, source: UiDynamicSourceId, frame: UiDynamicFrame<'_>) {
+    if let Err(error) = sink.submit(source, frame) {
+        tracing::error!(%error, "editor surface upload failed");
     }
 }
 

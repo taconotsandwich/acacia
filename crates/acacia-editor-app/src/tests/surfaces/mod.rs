@@ -1,12 +1,6 @@
 use std::sync::Arc;
 
-use acacia_editor::viewport::{
-    ViewportOverlayPlane, ViewportPresentationSurface, ViewportReadiness, ViewportSurfaceKind,
-    ViewportTextureId,
-};
-use acacia_editor_host::{
-    render_coordinator::readback::ViewportReadbackFrame, viewport_contract::AuthoringOverlay,
-};
+use acacia_editor_host::viewport_contract::AuthoringOverlay;
 use acacia_editor_ui::surfaces::SurfaceKind;
 
 use super::{straight_alpha, SurfaceFrames};
@@ -25,25 +19,6 @@ fn overlays_reach_the_image_source_with_straight_alpha() {
     );
 }
 
-fn world_frame(overlay: Option<AuthoringOverlay>) -> ViewportReadbackFrame {
-    ViewportReadbackFrame {
-        surface: ViewportPresentationSurface::cpu_readback(
-            ViewportSurfaceKind::EditorWorld,
-            ViewportTextureId::new(1),
-            1,
-            1,
-            1.0,
-            ViewportReadiness {
-                readback_pending: false,
-                completed_readbacks: 1,
-            },
-            ViewportOverlayPlane::Separate,
-        ),
-        pixels: vec![0, 0, 0, 255],
-        overlay,
-    }
-}
-
 fn overlay(revision: u64, pixel: [u8; 4]) -> AuthoringOverlay {
     AuthoringOverlay {
         revision,
@@ -51,12 +26,11 @@ fn overlay(revision: u64, pixel: [u8; 4]) -> AuthoringOverlay {
     }
 }
 
+/// Take in the overlay over a new World frame, as a frame the renderer
+/// published is taken in.
 fn receive(frames: &mut SurfaceFrames, overlay: Option<AuthoringOverlay>) {
-    frames.receive(
-        SurfaceKind::World,
-        Some(SurfaceKind::WorldOverlay),
-        Some(world_frame(overlay)),
-    );
+    frames.revision += 1;
+    frames.overlay(SurfaceKind::WorldOverlay, 1, 1, overlay);
 }
 
 fn shown(frames: &SurfaceFrames, kind: SurfaceKind) -> Option<(u64, &[u8])> {
@@ -80,11 +54,6 @@ fn a_repeated_overlay_keeps_the_image_already_uploaded() {
         shown(&frames, SurfaceKind::WorldOverlay).map(|(revision, _)| revision),
         first,
         "an overlay the renderer did not paint again should not be uploaded again"
-    );
-    assert_ne!(
-        shown(&frames, SurfaceKind::World).map(|(revision, _)| revision),
-        first,
-        "the frame beneath it is still new"
     );
 }
 
