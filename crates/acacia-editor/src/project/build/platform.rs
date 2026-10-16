@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
+
+use acacia_paths::install::{InstallLayout, Tool};
 
 use super::process::{isolate_process_group, BuildCancelHandle};
 
@@ -89,100 +91,40 @@ pub fn prepare_platform_build_params(
     })
 }
 
-#[derive(Clone, Copy)]
-enum CliPlatform {
-    MacOs,
-    Windows,
-    Other,
-}
-
-fn current_cli_platform() -> CliPlatform {
-    if cfg!(target_os = "macos") {
-        CliPlatform::MacOs
-    } else if cfg!(windows) {
-        CliPlatform::Windows
-    } else {
-        CliPlatform::Other
-    }
-}
-
-/// The full-CLI binary name to look for as a sibling of the running editor.
-/// `acacia-cli` is special to a macOS app bundle, where the sibling `acacia` is
-/// the launcher. A developer build under `target/debug` still uses `acacia`.
-fn sibling_cli_name(exe_dir: &Path, platform: CliPlatform) -> &'static str {
-    match platform {
-        CliPlatform::MacOs if is_macos_app_executable_dir(exe_dir) => "acacia-cli",
-        CliPlatform::Windows => "acacia.exe",
-        CliPlatform::MacOs | CliPlatform::Other => "acacia",
-    }
-}
-
-fn is_macos_app_executable_dir(exe_dir: &Path) -> bool {
-    let Some(contents_dir) = exe_dir.parent() else {
-        return false;
-    };
-    let Some(app_dir) = contents_dir.parent() else {
-        return false;
-    };
-    exe_dir.file_name() == Some(std::ffi::OsStr::new("MacOS"))
-        && contents_dir.file_name() == Some(std::ffi::OsStr::new("Contents"))
-        && app_dir.extension() == Some(std::ffi::OsStr::new("app"))
-}
-
-/// The `acacia` CLI name to look for on `PATH` for developer runs not launched
-/// from a bundle: a `cargo build -p acacia-cli` / `cargo install`ed CLI is
-/// always named `acacia` (`acacia.exe` on Windows), never `acacia-cli`.
-fn path_cli_name() -> &'static str {
-    if cfg!(windows) {
-        "acacia.exe"
-    } else {
-        "acacia"
-    }
-}
-
-/// Resolve the bundled CLI as a sibling of `exe_dir`, looking only for `name`.
-/// Split from [`resolve_acacia_binary`] so both staged layouts are unit-testable
-/// with temp dirs regardless of the host platform.
-fn resolve_sibling_cli_named(exe_dir: &Path, name: &str) -> Option<PathBuf> {
-    let candidate = exe_dir.join(name);
-    candidate.is_file().then_some(candidate)
-}
-
-/// Resolve the CLI as a sibling of `exe_dir`. Only a true
-/// `*.app/Contents/MacOS` directory uses the macOS bundle's `acacia-cli` name;
-/// unbundled developer builds use `acacia` like Linux does.
-fn resolve_sibling_cli_for_platform(exe_dir: &Path, platform: CliPlatform) -> Option<PathBuf> {
-    resolve_sibling_cli_named(exe_dir, sibling_cli_name(exe_dir, platform))
-}
-
-fn resolve_sibling_cli(exe_dir: &Path) -> Option<PathBuf> {
-    resolve_sibling_cli_for_platform(exe_dir, current_cli_platform())
-}
-
-/// Locate the `acacia` CLI: prefer the bundled CLI sitting next to the running
-/// editor (bundle-layout-aware — see [`sibling_cli_name`]), then fall
-/// back to an `acacia` on `PATH` for developer runs.
+/// Locate the `acacia` CLI that ships with the running editor. A bundled
+/// editor uses only its own bundle's CLI; an editor run from cargo output
+/// takes the CLI beside it, then an `acacia` on `PATH`.
 pub(super) fn resolve_acacia_binary() -> Result<PathBuf, PlatformBuildError> {
-    // Do NOT canonicalize current_exe(): on macOS it reports the unresolved
-    // in-.app symlink path, so walking siblings from there stays inside the
-    // bundle's Contents/MacOS. Canonicalizing would escape to the real binary's
-    // build location and miss the staged `acacia-cli`.
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            if let Some(cli) = resolve_sibling_cli(dir) {
-                return Ok(cli);
-            }
-        }
+    resolve_acacia_binary_in(InstallLayout::current().as_ref(), || {
+        acacia_fs::find_executable(&Tool::Cli.file_name())
+    })
+}
+
+fn resolve_acacia_binary_in(
+    layout: Option<&InstallLayout>,
+    on_path: impl FnOnce() -> Option<PathBuf>,
+) -> Result<PathBuf, PlatformBuildError> {
+    let installed = layout.map(|layout| layout.tool(Tool::Cli));
+    if let Some(cli) = installed.as_ref().filter(|cli| cli.is_file()) {
+        return Ok(cli.clone());
     }
-    if let Some(path) = acacia_fs::find_executable(path_cli_name()) {
-        return Ok(path);
+    if let (Some(InstallLayout::Bundle(_)), Some(cli)) = (layout, &installed) {
+        return Err(PlatformBuildError::CliNotFound(format!(
+            "this install has no `acacia` CLI at {}; rebuild the bundle",
+            cli.display()
+        )));
     }
-    Err(PlatformBuildError::CliNotFound(
-        "could not find the `acacia` CLI (looked next to the editor and on PATH); \
-         build it with `cargo build -p acacia-cli` or install it with \
+    if let Some(cli) = on_path() {
+        return Ok(cli);
+    }
+    let looked = installed
+        .map(|cli| format!("at {} and on PATH", cli.display()))
+        .unwrap_or_else(|| "on PATH".to_string());
+    Err(PlatformBuildError::CliNotFound(format!(
+        "could not find the `acacia` CLI (looked {looked}); build it with \
+         `cargo build -p acacia-cli` or install it with \
          `cargo install --path crates/acacia-cli`"
-            .to_string(),
-    ))
+    )))
 }
 
 /// Run `acacia build` (or `acacia run`) for the requested target/profile, streaming

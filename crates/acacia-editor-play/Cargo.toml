@@ -14,6 +14,7 @@ acacia-project = { path = "../acacia-project" }
 # `authoring` carries the hand-written `NodeFile` serde impls, which is what
 # lets a world travel over the IPC wire as JSON.
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-paths = { path = "../acacia-paths" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

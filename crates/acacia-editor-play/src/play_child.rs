@@ -6,15 +6,13 @@
 use std::path::{Path, PathBuf};
 
 use acacia_node::{NodeData, NodeFile};
+use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
     NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
     PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
-
-/// The play child's file name, without the platform's executable suffix.
-const CHILD_FILE_NAME: &str = "acacia-play-child";
 
 /// A lazily selected child belonging to the project being played.
 #[derive(Debug, Default)]
@@ -185,42 +183,47 @@ impl PlayModeBackend for PlayChild {
 /// A named child wins: a developer running out of a cargo target directory, and
 /// every harness that builds one, names it through `ACACIA_PLAY_CHILD_PATH`, and
 /// the play crate owns what a named path has to be. With nothing named, the
-/// child is the one beside the editor's own executable -- where a cargo dev
-/// build puts both binaries, and where an installed editor ships its child.
+/// child is the one the editor's install ships, or the one beside a cargo dev
+/// build of the editor.
 fn spawn_child() -> Result<IpcPlayBackend, PlayError> {
     if std::env::var_os(CHILD_PATH_VAR).is_some() {
         return IpcPlayBackend::from_env();
     }
-    IpcPlayBackend::spawn(&child_beside_editor()?)
+    IpcPlayBackend::spawn(&installed_child()?)
 }
 
-/// The play child next to the running editor.
+/// The play child that ships with the running editor.
 ///
 /// The absence is reported here rather than left to the spawn, because "no such
 /// file" from the operating system names neither the file that was wanted nor a
 /// way to get one.
-fn child_beside_editor() -> Result<PathBuf, PlayError> {
+fn installed_child() -> Result<PathBuf, PlayError> {
     let editor = std::env::current_exe().map_err(|error| {
         PlayError::backend(format!(
-            "the editor cannot name its own executable, so it cannot find a play child beside it: \
-             {error}"
+            "the editor cannot name its own executable, so it cannot find its play child: {error}"
         ))
     })?;
-    let directory = editor.parent().ok_or_else(|| {
+    let layout = InstallLayout::of_executable(&editor).ok_or_else(|| {
         PlayError::backend(format!(
             "the editor executable {} is in no directory to look for a play child in",
             editor.display()
         ))
     })?;
-    let child = directory.join(format!("{CHILD_FILE_NAME}{}", std::env::consts::EXE_SUFFIX));
-    if !child.is_file() {
-        return Err(PlayError::backend(format!(
+    let child = layout.tool(Tool::PlayChild);
+    if child.is_file() {
+        return Ok(child);
+    }
+    Err(PlayError::backend(match layout {
+        InstallLayout::Bundle(_) => format!(
+            "this install has no play child at {}; rebuild the bundle",
+            child.display()
+        ),
+        InstallLayout::Flat(_) => format!(
             "there is no play child at {}; build one with `cargo build -p acacia-play-child`, or \
              name one with {CHILD_PATH_VAR}",
             child.display()
-        )));
-    }
-    Ok(child)
+        ),
+    }))
 }
 
 fn project_has_rust_scripts(project_root: &Path) -> Result<bool, PlayError> {
@@ -248,5 +251,5 @@ fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
     if let Some(path) = std::env::var_os(CHILD_PATH_VAR) {
         return Ok(PathBuf::from(path));
     }
-    child_beside_editor()
+    installed_child()
 }

@@ -16,9 +16,7 @@ use acacia_project::scaffold::{PackageScaffoldOptions, ScaffoldOptions};
 use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "macos")]
-use objc2_app_kit::NSRunningApplication;
-#[cfg(target_os = "macos")]
-use objc2_foundation::{NSBundle, NSFileManager, NSURL};
+use objc2_foundation::{NSFileManager, NSURL};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LauncherError {

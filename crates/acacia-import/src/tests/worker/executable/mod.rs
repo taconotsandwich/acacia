@@ -61,6 +61,13 @@ fn outer_bundle_with_worker(root: &Path) -> (PathBuf, PathBuf) {
 // `dev-bundles/<id>/payload`, so the outer directory carries no `.app`
 // extension. Both roots hold the same `Contents/Library/Helpers` shape.
 fn outer_bundle_named(root: &Path, outer_dir: &str) -> (PathBuf, PathBuf) {
+    let outer_resources = root.join(outer_dir).join("Contents").join("Resources");
+    std::fs::create_dir_all(&outer_resources).unwrap();
+    std::fs::write(
+        outer_resources.join(acacia_paths::install::INSTALL_IDENTITY_FILE),
+        b"{}",
+    )
+    .unwrap();
     let outer_macos = root.join(outer_dir).join("Contents").join("MacOS");
     std::fs::create_dir_all(&outer_macos).unwrap();
     let worker = outer_macos.join(format!(

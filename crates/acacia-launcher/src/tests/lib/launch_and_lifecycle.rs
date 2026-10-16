@@ -1,94 +1,71 @@
 use std::time::Duration;
 
 use super::*;
+use acacia_paths::install::{Bundle, Tool, INSTALL_IDENTITY_FILE};
+
 use crate::launch::{
     bundled_editor_dotnet_dir, launch_plan_with_editor,
-    load_editor_package_manifest_for_executable, resolve_editor_executable_from_launch_paths,
-    resolve_editor_executable_from_launcher_path, wait_for_editor_startup,
-    MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH,
+    load_editor_package_manifest_for_executable, resolve_editor_executable_for,
+    wait_for_editor_startup,
 };
 
-#[test]
-fn resolve_editor_executable_prefers_same_bundle_editor_binary() {
-    // In the unified `.app` the launcher binary itself is the bundle entry
-    // (`Contents/MacOS/acacia`, the CFBundleExecutable), so the editor shell
-    // resolves as its immediate sibling.
-    let temp = tempfile::tempdir().unwrap();
-    let macos_dir = temp.path().join("target/dev-app/acacia.app/Contents/MacOS");
-    let launcher = macos_dir.join("acacia");
-    let editor = macos_dir.join("acacia-editor-app");
-    fs::create_dir_all(&macos_dir).unwrap();
-    fs::write(&launcher, b"").unwrap();
-    fs::write(&editor, b"").unwrap();
+fn installed(bundle: Bundle) -> Bundle {
+    let resources = bundle.resources_dir();
+    fs::create_dir_all(&resources).unwrap();
+    fs::write(resources.join(INSTALL_IDENTITY_FILE), b"{}").unwrap();
+    bundle
+}
 
-    let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
-
-    assert_eq!(resolved, editor);
+fn write_empty(path: &Path) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, b"").unwrap();
 }
 
 #[test]
-fn resolve_editor_executable_uses_app_bundle_when_current_exe_follows_symlink() {
+fn bundled_launchers_resolve_the_editor_their_bundle_ships() {
     let temp = tempfile::tempdir().unwrap();
-    let app_dir = temp.path().join("acacia.app");
-    let editor = app_dir.join("Contents/MacOS/acacia-editor-app");
-    fs::create_dir_all(editor.parent().unwrap()).unwrap();
-    fs::write(&editor, b"").unwrap();
+    for bundle in [
+        installed(Bundle::macos(temp.path().join("acacia.app/Contents"))),
+        installed(Bundle::macos(temp.path().join("payload/Contents"))),
+        installed(Bundle::prefix(temp.path().join("acacia-ubuntu"))),
+    ] {
+        write_empty(&bundle.tool(Tool::Launcher));
+        write_empty(&bundle.tool(Tool::Editor));
 
-    let canonical_dir = temp.path().join("target/debug");
-    let canonical_launcher = canonical_dir.join("acacia-launcher-app");
-    let canonical_editor = canonical_dir.join("acacia-editor-app");
-    fs::create_dir_all(&canonical_dir).unwrap();
-    fs::write(&canonical_launcher, b"").unwrap();
-    fs::write(&canonical_editor, b"").unwrap();
-
-    assert_eq!(
-        resolve_editor_executable_from_launch_paths(
-            Some(&canonical_launcher),
-            Some(&app_dir),
-            &canonical_launcher,
-        )
-        .unwrap(),
-        editor
-    );
-}
-
-#[test]
-fn resolve_editor_executable_prefers_nested_helper_app() {
-    let temp = tempfile::tempdir().unwrap();
-    let app_dir = temp.path().join("acacia.app");
-    let macos_dir = app_dir.join("Contents/MacOS");
-    let launcher = macos_dir.join("acacia");
-    let sibling_editor = macos_dir.join("acacia-editor-app");
-    let helper_editor = app_dir.join(MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH);
-    fs::create_dir_all(helper_editor.parent().unwrap()).unwrap();
-    fs::create_dir_all(&macos_dir).unwrap();
-    fs::write(&launcher, b"").unwrap();
-    fs::write(&sibling_editor, b"").unwrap();
-    fs::write(&helper_editor, b"").unwrap();
-
-    assert_eq!(
-        resolve_editor_executable_from_launch_paths(None, Some(&app_dir), &launcher).unwrap(),
-        helper_editor
-    );
-    assert_eq!(
-        resolve_editor_executable_from_launcher_path(&launcher).unwrap(),
-        helper_editor
-    );
+        assert_eq!(
+            resolve_editor_executable_for(&bundle.tool(Tool::Launcher)).unwrap(),
+            bundle.tool(Tool::Editor)
+        );
+    }
 }
 
 #[test]
 fn resolve_editor_executable_falls_back_to_sibling_binary() {
     let temp = tempfile::tempdir().unwrap();
     let bin_dir = temp.path().join("target/release");
-    let launcher = bin_dir.join("acacia-launcher-app");
-    let editor = bin_dir.join("acacia-editor-app");
-    fs::create_dir_all(&bin_dir).unwrap();
-    fs::write(&launcher, b"").unwrap();
-    fs::write(&editor, b"").unwrap();
+    let launcher = bin_dir.join(Tool::Launcher.file_name());
+    let editor = bin_dir.join(Tool::Editor.file_name());
+    write_empty(&launcher);
+    write_empty(&editor);
 
-    let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
+    assert_eq!(resolve_editor_executable_for(&launcher).unwrap(), editor);
+}
 
-    assert_eq!(resolved, editor);
+#[test]
+fn a_bundle_without_its_editor_names_where_it_looked() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = installed(Bundle::macos(temp.path().join("acacia.app/Contents")));
+    write_empty(&bundle.tool(Tool::Launcher));
+
+    let error = resolve_editor_executable_for(&bundle.tool(Tool::Launcher)).unwrap_err();
+
+    assert!(matches!(error, LauncherError::EditorNotFound(_)));
+    assert!(
+        error
+            .to_string()
+            .contains(&bundle.tool(Tool::Editor).display().to_string()),
+        "{error}"
+    );
 }
 
 #[test]

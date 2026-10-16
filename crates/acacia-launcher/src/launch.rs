@@ -2,18 +2,13 @@ use std::io::{Read, Seek, SeekFrom};
 use std::time::{Duration, Instant};
 
 use acacia_paths::bundle::{
-    bundled_macos_contents_dir_from_executable, macos_contents_dir_from_executable,
-    outer_macos_contents_dir_from_helper_executable,
+    bundled_macos_contents_dir_from_executable, outer_macos_contents_dir_from_helper_executable,
 };
+use acacia_paths::install::{InstallLayout, Tool};
 
 use super::lifecycle::sanitize_filename;
 use super::project::mark_recent;
 use super::*;
-
-// Keep in sync with `macos_editor_helper_app_path` and
-// `macos_editor_helper_executable_path` in acacia-dev-bundle's staging code.
-pub(crate) const MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH: &str =
-    "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app";
 
 use acacia_editor_protocol::startup::StartupStatus;
 
@@ -307,103 +302,21 @@ fn missing_editor_packages_for_enabled(
 }
 
 pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
-    let invoked_executable = std::env::args_os().next().and_then(|value| {
-        let path = PathBuf::from(value);
-        if path.is_absolute() {
-            Some(path)
-        } else {
-            std::env::current_dir().ok().map(|dir| dir.join(path))
-        }
-    });
-
-    #[cfg(target_os = "macos")]
-    let bundle_path = {
-        NSRunningApplication::currentApplication()
-            .bundleURL()
-            .and_then(|url| url.to_file_path())
-            .or_else(|| {
-                Some(PathBuf::from(
-                    NSBundle::mainBundle().bundlePath().to_string(),
-                ))
-            })
-    };
-    #[cfg(not(target_os = "macos"))]
-    let bundle_path: Option<PathBuf> = None;
-
-    let launcher_exe = std::env::current_exe()
+    let launcher = std::env::current_exe()
         .map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))?;
-    resolve_editor_executable_from_launch_paths(
-        invoked_executable.as_deref(),
-        bundle_path.as_deref(),
-        &launcher_exe,
-    )
+    resolve_editor_executable_for(&launcher)
 }
 
-pub(crate) fn resolve_editor_executable_from_launch_paths(
-    invoked_executable: Option<&Path>,
-    bundle_path: Option<&Path>,
-    current_executable: &Path,
-) -> Result<PathBuf, LauncherError> {
-    if let Some(editor) = bundle_path.and_then(resolve_editor_executable_from_bundle_path) {
-        return Ok(editor);
+/// The editor that ships with the launcher at `launcher`.
+pub(crate) fn resolve_editor_executable_for(launcher: &Path) -> Result<PathBuf, LauncherError> {
+    let editor = InstallLayout::of_executable(launcher)
+        .map(|layout| layout.tool(Tool::Editor))
+        .ok_or_else(|| LauncherError::EditorNotFound(launcher.display().to_string()))?;
+    if editor.is_file() {
+        Ok(editor)
+    } else {
+        Err(LauncherError::EditorNotFound(editor.display().to_string()))
     }
-    if let Some(editor) =
-        invoked_executable.and_then(|path| resolve_editor_executable_from_launcher_path(path).ok())
-    {
-        return Ok(editor);
-    }
-    resolve_editor_executable_from_launcher_path(current_executable)
-}
-
-fn resolve_editor_executable_from_bundle_path(bundle_path: &Path) -> Option<PathBuf> {
-    if bundle_path.extension() != Some(std::ffi::OsStr::new("app")) {
-        return None;
-    }
-
-    let helper_editor = bundle_path.join(MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH);
-    if helper_editor.is_file() {
-        return Some(helper_editor);
-    }
-
-    let editor = bundle_path
-        .join("Contents/MacOS")
-        .join(editor_binary_name());
-    editor.is_file().then_some(editor)
-}
-
-pub(crate) fn resolve_editor_executable_from_launcher_path(
-    launcher_exe: &Path,
-) -> Result<PathBuf, LauncherError> {
-    let mut checked = Vec::new();
-
-    if let Some(contents_dir) = macos_contents_dir_from_executable(launcher_exe) {
-        if let Some(app_dir) = contents_dir.parent() {
-            let editor = app_dir.join(MACOS_EDITOR_HELPER_EXECUTABLE_RELATIVE_PATH);
-            checked.push(editor.clone());
-            if editor.is_file() {
-                return Ok(editor);
-            }
-        }
-    }
-
-    if let Some(parent) = launcher_exe.parent() {
-        let editor = parent.join(editor_binary_name());
-        checked.push(editor.clone());
-        if editor.exists() {
-            return Ok(editor);
-        }
-    }
-
-    let searched = checked
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
-    Err(LauncherError::EditorNotFound(searched))
-}
-
-fn editor_binary_name() -> &'static str {
-    "acacia-editor-app"
 }
 
 pub(crate) fn bundled_editor_dotnet_dir(editor_executable: &Path) -> Option<PathBuf> {
