@@ -10,6 +10,8 @@ use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3, Vec4};
 
+use crate::camera_selection3d::ExclusiveCamera3D;
+
 use acacia_render::camera::{
     CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
 };
@@ -137,8 +139,11 @@ pub struct Camera3D {
 }
 
 pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
+    let exclusive = ExclusiveCamera3D::of(world);
     world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
-        viewports.insert(entity, camera.viewport.sanitized());
+        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
+            viewports.insert(entity, camera.viewport.sanitized());
+        }
     });
 }
 

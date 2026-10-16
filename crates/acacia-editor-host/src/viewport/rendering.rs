@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::FrameTarget;
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::MeshRenderer3D;
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D, Projection};
 
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
@@ -196,11 +196,14 @@ impl ViewportRenderer {
             RenderSurface::Editor => {
                 let editor_2d_active = self.prepare_editor_2d_view_for_render();
                 // Push the editor camera's current pose and aspect onto the
-                // camera entity. Its high priority makes the Viewport independent
-                // from authored runtime cameras.
+                // camera entity, and render from it alone: the authored runtime
+                // cameras keep their enable state for the Game View.
                 let transform = self.editor_camera.global_transform();
                 let aspect = self.width as f32 / self.height.max(1) as f32;
                 let clear_color = self.editor_clear_color();
+                self.app
+                    .world
+                    .insert_resource(ExclusiveCamera3D(self.camera));
                 self.app
                     .world
                     .set_component_enabled::<Camera3D>(self.camera, !editor_2d_active);
@@ -229,6 +232,7 @@ impl ViewportRenderer {
             RenderSurface::Runtime => {
                 self.clear_screen_camera_authoring_preview();
                 self.disable_editor_camera_2d();
+                self.app.world.remove_resource::<ExclusiveCamera3D>();
                 self.app
                     .world
                     .set_component_enabled::<Camera3D>(self.camera, false);

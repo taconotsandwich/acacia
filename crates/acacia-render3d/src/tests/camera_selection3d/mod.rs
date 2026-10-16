@@ -124,3 +124,28 @@ fn render_camera_falls_back_when_drawn_components_are_disabled() {
     ));
     assert_eq!(render_entity(&world), Some(drawn));
 }
+
+#[test]
+fn an_exclusive_camera_is_the_main_and_render_camera_over_higher_priorities() {
+    let mut world = world();
+    let named = spawn_camera(&mut world, 0);
+    let authored = spawn_camera(&mut world, 9);
+    world.insert_resource(ExclusiveCamera3D(named));
+    draw(&mut world, authored);
+
+    assert_eq!(main_entity(&world), Some(named));
+    assert_eq!(render_entity(&world), Some(named));
+}
+
+#[test]
+fn a_disabled_exclusive_camera_leaves_no_camera_to_render() {
+    let mut world = world();
+    let named = spawn_camera(&mut world, 0);
+    let authored = spawn_camera(&mut world, 9);
+    world.insert_resource(ExclusiveCamera3D(named));
+    world.set_component_enabled::<Camera3D>(named, false);
+
+    assert_eq!(main_entity(&world), None);
+    world.remove_resource::<ExclusiveCamera3D>();
+    assert_eq!(main_entity(&world), Some(authored));
+}

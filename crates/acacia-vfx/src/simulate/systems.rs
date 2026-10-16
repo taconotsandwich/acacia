@@ -210,6 +210,15 @@ fn culling_radius<C: ParticleSystemComponent>(
     }
 }
 
+/// The 3D cameras the simulate system derives LOD distance and frustum
+/// visibility from, and the one camera that excludes the rest when present.
+/// Grouped into one system parameter to keep the signature readable.
+#[cfg(feature = "particles3d")]
+type Camera3dInputs<'w> = (
+    Query<'w, (Entity, &'static Camera3D, &'static GlobalTransform3D), Active>,
+    Option<Res<'w, acacia_render3d::ExclusiveCamera3D>>,
+);
+
 /// The 2D camera state the simulate system derives LOD distance and viewport
 /// visibility from. Grouped into one system parameter to keep the signature
 /// readable.
@@ -256,7 +265,7 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
         (Entity, &'static mut C, Option<&'static GlobalTransform3D>),
         IncludeInactive,
     >,
-    cameras: Query<'_, (&'static Camera3D, &'static GlobalTransform3D), Active>,
+    (cameras, exclusive): Camera3dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
@@ -286,7 +295,14 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3>>(
     #[cfg(not(feature = "physics-3d"))]
     let collision_provider: Option<&dyn CollisionProvider> = None;
     effect_cache.prune();
-    let camera = CameraView3D::resolve(cameras.iter());
+    let camera = CameraView3D::resolve(
+        cameras
+            .iter()
+            .filter(|(entity, _, _)| {
+                acacia_render3d::ExclusiveCamera3D::admits(exclusive.as_deref(), *entity)
+            })
+            .map(|(_, camera, transform)| (camera, transform)),
+    );
     for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
         let id = emitter.effect_ref().id();
         let Some(effect) = resolve_effect(&server, id) else {

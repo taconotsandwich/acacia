@@ -205,3 +205,41 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
     assert_eq!(renderer.completed_readbacks, 0);
     assert!(!renderer.has_pending_readback());
 }
+
+/// The editor frame renders from the editor camera alone. A world camera
+/// that outranks it, including one that appears after the world loaded,
+/// stays out of the editor frame.
+#[test]
+fn editor_frame_renders_only_the_editor_camera() {
+    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu);
+    let camera = renderer.app.world.spawn();
+    renderer.app.world.add_component(
+        camera,
+        Camera3D {
+            priority: 2000,
+            clear_mode: CameraClearMode::SolidColor,
+            clear_color: [1.0, 0.0, 0.0, 1.0],
+            ..Default::default()
+        },
+    );
+    renderer
+        .app
+        .world
+        .add_component(camera, GlobalTransform3D::default());
+
+    let pixels = renderer
+        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
+        .unwrap();
+
+    assert!(
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| !(pixel[0] > 200 && pixel[1] < 50 && pixel[2] < 50)),
+        "the world camera must not draw into the editor frame"
+    );
+}

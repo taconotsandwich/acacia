@@ -516,8 +516,9 @@ pub fn trail_renderer_clear_deactivated(
 pub fn trail_renderer_rebuild_meshes(
     mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), Active>,
     cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<Res<'_, acacia_render3d::ExclusiveCamera3D>>,
 ) {
-    let camera_position = active_camera_position(cameras);
+    let camera_position = active_camera_position(cameras, exclusive.as_deref());
     for (trail, transform) in trails.iter_mut() {
         let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
         trail.rebuild_mesh(camera_position, transform_z_axis);

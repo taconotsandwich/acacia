@@ -2,12 +2,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
-use acacia_ecs::{GlobalTransform3D, IncludeInactive};
+use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_loader::AssetServer;
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
 use acacia_render3d::components::MeshFilter3D;
-use acacia_render3d::Camera3D;
 use glam::Vec3;
 
 use crate::viewport_world::{canonicalize_node_file, canonicalize_project_node_file};
@@ -124,9 +123,6 @@ impl ViewportRenderer {
             } else {
                 ViewportViewMode::D3
             };
-        }
-        if camera_mode == WorldCameraMode::Editor {
-            self.disable_world_cameras();
         }
         // Freshly spawned entities only carry `LocalTransform3D`/`LocalTransform2D`
         // (the node loader never writes `GlobalTransform3D` directly); without this,
@@ -330,24 +326,6 @@ impl ViewportRenderer {
             }
         }
         found.then(|| (min.to_array(), max.to_array()))
-    }
-
-    /// Disable every `Camera3D` except the editor camera, so the editor view is
-    /// the only one rendered (the world's own cameras are for play, not editing).
-    fn disable_world_cameras(&mut self) {
-        let mut others = Vec::new();
-        self.app
-            .world
-            .for_each_instance::<Camera3D>(IncludeInactive, |entity, _| {
-                if entity != self.camera {
-                    others.push(entity);
-                }
-            });
-        for entity in others {
-            self.app
-                .world
-                .set_component_enabled::<Camera3D>(entity, false);
-        }
     }
 }
 

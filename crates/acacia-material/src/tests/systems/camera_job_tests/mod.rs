@@ -121,3 +121,46 @@ fn excludes_disabled_overlay_in_stack() {
         vec![base]
     );
 }
+
+/// Only an exclusive camera renders; the cameras it excludes keep their own
+/// enable state, and none of them takes over when it is disabled.
+#[test]
+fn renders_only_the_exclusive_camera() {
+    let mut world = setup();
+
+    let named = world.spawn();
+    world.add_component(
+        named,
+        Camera3D {
+            priority: 1,
+            ..make_camera()
+        },
+    );
+    world.add_component(named, GlobalTransform3D::identity());
+
+    let authored = world.spawn();
+    world.add_component(
+        authored,
+        Camera3D {
+            priority: 5,
+            clear_mode: CameraClearMode::DontClear,
+            ..make_camera()
+        },
+    );
+    world.add_component(authored, GlobalTransform3D::identity());
+    world.insert_resource(ExclusiveCamera3D(named));
+
+    let jobs = camera_render_jobs(&world);
+    assert_eq!(
+        jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
+        vec![named]
+    );
+    assert!(jobs[0].is_main);
+
+    world.set_component_enabled::<Camera3D>(named, false);
+    assert!(camera_render_jobs(&world).is_empty());
+    assert!(matches!(
+        active_camera_settings(&world).clear_mode,
+        CameraClearMode::SolidColor
+    ));
+}

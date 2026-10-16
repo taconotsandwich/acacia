@@ -1,9 +1,11 @@
 use super::*;
 
-/// Runs in PreRender. Selects the highest-priority enabled camera and uploads
-/// its view/projection matrices to the GPU uniform buffer.
+/// Runs in PreRender. Selects the highest-priority enabled camera an
+/// [`ExclusiveCamera3D`] admits and uploads its view/projection matrices to
+/// the GPU uniform buffer.
 pub fn prepare_camera_uniforms(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<Res<'_, ExclusiveCamera3D>>,
     buffers: Option<Res<BufferStore>>,
     uploads: Option<ResMut<FrameUploadBatch>>,
     camera_buf: Option<ResMut<CameraUniformBuffer>>,
@@ -13,7 +15,11 @@ pub fn prepare_camera_uniforms(
         return;
     };
 
-    let Some((camera, transform)) = cameras.iter().max_by_key(|(c, _)| c.priority) else {
+    let Some((_, camera, transform)) = cameras
+        .iter()
+        .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
+        .max_by_key(|(_, c, _)| c.priority)
+    else {
         return;
     };
 

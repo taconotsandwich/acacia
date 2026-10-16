@@ -3,6 +3,7 @@ use acacia_ecs::{Active, World};
 use acacia_render::camera_source::{CameraRenderSource, CameraSourceKind};
 
 use crate::camera3d::Camera3D;
+use crate::camera_selection3d::ExclusiveCamera3D;
 
 /// Describe an authored 3D camera as the neutral compositor source contract.
 ///
@@ -22,8 +23,11 @@ pub fn camera3d_render_source(entity: Entity, camera: &Camera3D) -> CameraRender
 }
 
 pub fn camera3d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
+    let exclusive = ExclusiveCamera3D::of(world);
     world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
-        sources.push(camera3d_render_source(entity, camera));
+        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
+            sources.push(camera3d_render_source(entity, camera));
+        }
     });
 }
 

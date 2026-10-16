@@ -1,8 +1,30 @@
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, World};
+use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCamera};
 
 use crate::camera3d::Camera3D;
+
+/// Names the one `Camera3D` a world renders from, such as a tool's own view
+/// camera. While it is present no other `Camera3D` renders or is selected
+/// as the main camera, whatever its enable state, so that state stays the
+/// authored one. When the named camera is not an enabled `Camera3D` active
+/// in the hierarchy, no `Camera3D` renders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExclusiveCamera3D(pub Entity);
+
+impl Resource for ExclusiveCamera3D {}
+
+impl ExclusiveCamera3D {
+    /// The exclusive camera `world` renders from, if it names one.
+    pub fn of(world: &World) -> Option<Self> {
+        world.get_resource::<Self>().map(|exclusive| *exclusive)
+    }
+
+    /// Whether `camera` may render while `exclusive`, if any, is in force.
+    pub fn admits(exclusive: Option<&Self>, camera: Entity) -> bool {
+        exclusive.is_none_or(|exclusive| exclusive.0 == camera)
+    }
+}
 
 struct MainCameraSelector3D<T> {
     selected: Option<(Entity, Camera3D, T)>,
@@ -41,22 +63,31 @@ pub fn select_main_camera3d<T>(
 }
 
 /// Select the main `Camera3D` with a `GlobalTransform3D` that is active in
-/// the hierarchy, by the [`select_main_camera3d`] rule.
+/// the hierarchy, by the [`select_main_camera3d`] rule, among the cameras an
+/// [`ExclusiveCamera3D`] admits.
 pub fn main_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform3D)> {
+    let exclusive = ExclusiveCamera3D::of(world);
     let mut selector = MainCameraSelector3D { selected: None };
     world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
-        |(entity, camera, transform)| selector.consider(entity, camera, *transform),
+        |(entity, camera, transform)| {
+            if ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
+                selector.consider(entity, camera, *transform);
+            }
+        },
     );
     selector.selected
 }
 
 /// Select the camera the render pipeline is drawing. Falls back to
 /// [`main_camera3d`] when no camera is being drawn or the recorded one is no
-/// longer an enabled `Camera3D` active in the hierarchy.
+/// longer an enabled `Camera3D` active in the hierarchy that an
+/// [`ExclusiveCamera3D`] admits.
 pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransform3D)> {
+    let exclusive = ExclusiveCamera3D::of(world);
     let current = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
+        .filter(|&entity| ExclusiveCamera3D::admits(exclusive.as_ref(), entity))
         .filter(|&entity| {
             world.is_active_in_hierarchy(entity) && world.is_component_enabled::<Camera3D>(entity)
         })

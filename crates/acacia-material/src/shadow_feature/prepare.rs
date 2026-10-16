@@ -33,7 +33,8 @@ pub(super) fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
 /// Computes cascade data from the active camera and primary directional light.
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_shadows(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<Res<'_, ExclusiveCamera3D>>,
     directional_lights: Query<'_, (&DirectionalLight3D, &GlobalTransform3D), Active>,
     point_lights: Query<'_, (&PointLight3D, &GlobalTransform3D), Active>,
     spot_lights: Query<'_, (&SpotLight3D, &GlobalTransform3D), Active>,
@@ -60,7 +61,11 @@ pub fn prepare_shadows(
     state.cascades.clear();
     state.local_shadows.clear();
 
-    let active_camera = cameras.iter().max_by_key(|(c, _)| c.priority);
+    let active_camera = cameras
+        .iter()
+        .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
+        .max_by_key(|(_, c, _)| c.priority)
+        .map(|(_, camera, transform)| (camera, transform));
     let csm_light = directional_lights.iter().next();
     let atlas_size = config.atlas_size.max(1);
 

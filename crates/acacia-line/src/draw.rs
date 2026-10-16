@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{
-    system::param::{Query, ResMut},
+    system::param::{Query, Res, ResMut},
     Active, GlobalTransform3D, Resource,
 };
 use acacia_material::SortKey;
@@ -75,9 +75,10 @@ pub fn line_renderer_collect_draws(
     lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>), Active>,
     trails: Query<'_, (Entity, &TrailRendererData), Active>,
     cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<Res<'_, acacia_render3d::ExclusiveCamera3D>>,
     mut draw_lists: ResMut<'_, LineDrawLists>,
 ) {
-    let camera_position = active_camera_position(cameras);
+    let camera_position = active_camera_position(cameras, exclusive.as_deref());
     draw_lists.clear();
 
     for (entity, line, transform) in lines.iter() {

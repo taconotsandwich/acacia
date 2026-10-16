@@ -93,16 +93,20 @@ pub(super) fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings
 }
 
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
+    let exclusive = ExclusiveCamera3D::of(world);
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
-    world.query_each::<(&Camera3D, &GlobalTransform3D), Active, ()>(|(camera, _)| {
-        if camera.render_type == CameraRenderType::Base
-            && best
-                .as_ref()
-                .is_none_or(|(priority, _)| camera.priority > *priority)
-        {
-            best = Some((camera.priority, camera_settings(camera)));
-        }
-    });
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
+        |(entity, camera, _)| {
+            if camera.render_type == CameraRenderType::Base
+                && ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+                && best
+                    .as_ref()
+                    .is_none_or(|(priority, _)| camera.priority > *priority)
+            {
+                best = Some((camera.priority, camera_settings(camera)));
+            }
+        },
+    );
 
     best.map(|(_, output)| output)
         .unwrap_or(ActiveCameraSettings {
@@ -117,10 +121,14 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
 }
 
 pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJob> {
+    let exclusive = ExclusiveCamera3D::of(world);
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
     world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
         |(entity, camera, transform)| {
+            if !ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
+                return;
+            }
             let job = CameraRenderJob {
                 entity,
                 camera: camera.clone(),

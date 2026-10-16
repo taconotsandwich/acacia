@@ -5,6 +5,7 @@ use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 
 use crate::camera3d::{Camera3D, Projection};
+use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::components::MeshFilter3D;
 use crate::visibility::{bounding_sphere, VisibilityBitset3D};
 use acacia_core::{AssetId, Entity};
@@ -211,7 +212,8 @@ pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter3D, Active>)
 /// entirely for the frame -- no [`LodIndex`] or [`LodCrossfade`] writes are
 /// produced.
 pub fn lod_select_system(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+    exclusive: Option<Res<'_, ExclusiveCamera3D>>,
     entities: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter3D, Option<&LodIndex>), Active>,
     visibility: Res<VisibilityBitset3D>,
     config: Res<LodConfig>,
@@ -222,7 +224,11 @@ pub fn lod_select_system(
         return;
     };
 
-    let Some((camera, cam_transform)) = cameras.iter().max_by_key(|(c, _)| c.priority) else {
+    let Some((_, camera, cam_transform)) = cameras
+        .iter()
+        .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
+        .max_by_key(|(_, c, _)| c.priority)
+    else {
         return;
     };
 

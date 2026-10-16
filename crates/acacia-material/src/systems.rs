@@ -16,8 +16,9 @@ use acacia_render3d::components::{
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset3D};
 use acacia_render3d::{
-    Camera3D, CameraOverlayStack, IndirectDrawBuffer, InstanceBuffer, LodCrossfade, LodIndex,
-    MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceBuffer,
+    LodCrossfade, LodIndex, MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore,
+    SkinnedMeshRenderer3D,
 };
 use glam::{Mat4, Vec2, Vec3};
 
