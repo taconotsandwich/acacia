@@ -246,6 +246,34 @@ impl MultiInstanceMap {
         Some(extras.values)
     }
 
+    /// Copy `source`'s extras of `base_id` onto `cloned`, which has none yet,
+    /// each with its enable state. Returns how many extras were copied.
+    pub(crate) fn clone_extras(
+        &mut self,
+        source: Entity,
+        cloned: Entity,
+        base_id: ComponentTypeId,
+    ) -> usize {
+        let Some(extras) = self.storage.get(&(source, base_id)) else {
+            return 0;
+        };
+        let registration = self
+            .registered
+            .get(&base_id)
+            .expect("stored multi-instance column has no registration");
+        let copy = Extras {
+            values: registration.clone_column(&extras.values),
+            disabled: extras.disabled.clone(),
+        };
+        let count = copy.values.len();
+        assert!(
+            self.storage.insert((cloned, base_id), copy).is_none(),
+            "clone target already has extra instances"
+        );
+        self.entity_index.entry(cloned).or_default().push(base_id);
+        count
+    }
+
     /// Remove all extra instances for an entity (called on despawn). Column
     /// drop handles each stored value.
     pub fn remove_entity(&mut self, entity: Entity) {

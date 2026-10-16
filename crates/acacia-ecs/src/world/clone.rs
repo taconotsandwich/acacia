@@ -94,6 +94,12 @@ impl World {
             let enabled = self.is_instance_enabled_by_id(source, type_id, 0);
             let _ = self.add_owned_component_by_id(cloned, type_id, staged);
             self.set_instance_enabled_by_id(cloned, type_id, 0, enabled);
+            let extras = self
+                .multi_instance_map
+                .clone_extras(source, cloned, type_id);
+            for _ in 0..extras {
+                self.fire_on_add_hooks(cloned, &[type_id]);
+            }
         }
 
         self.record_recursive_clone(source, cloned);
