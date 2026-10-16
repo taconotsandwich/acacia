@@ -7,7 +7,7 @@ use std::{
 use acacia_core::Resource;
 use acacia_launcher::{
     presentation::{LauncherController, ProjectOpen, ProjectRemoval},
-    EditorStartup, SystemTrash,
+    EditorStartup, GraphicsBackend, SystemTrash,
 };
 
 #[derive(Clone, Copy)]
@@ -84,6 +84,24 @@ impl LauncherState {
             self.present_projects();
             self.revision += 1;
         }
+    }
+
+    /// Pick the backend the editor starts on next; `key` is its settings name.
+    pub fn choose_graphics_backend(&mut self, key: &str) {
+        let Some(backend) = GraphicsBackend::ALL
+            .into_iter()
+            .find(|backend| backend.name() == key)
+        else {
+            return;
+        };
+        if backend == self.controller.graphics_backend() {
+            return;
+        }
+        self.status = match self.controller.change_graphics_backend(backend) {
+            Ok(()) => format!("Editor graphics set to {}", backend.label()),
+            Err(error) => format!("Graphics backend failed: {error}"),
+        };
+        self.revision += 1;
     }
 
     /// Slint redraws the project list after a selection, a removal prompt and

@@ -8,7 +8,8 @@ mod parity;
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_launcher::{
-    presentation::LauncherController, template_presets, LauncherConfig, LauncherStore,
+    presentation::LauncherController, template_presets, GraphicsBackend, LauncherConfig,
+    LauncherStore,
 };
 use acacia_launcher_ui::state::{FolderTarget, LauncherState};
 use acacia_loader::{
@@ -239,6 +240,12 @@ impl Fixture {
         self.settle();
     }
 
+    fn selected_key(&self, id: &str) -> Option<acacia_ui::UiSelectionKey> {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        acacia_ui::presentation_selected_key(store.get(self.canvas).unwrap(), self.element(id))
+            .unwrap()
+    }
+
     fn state(&self) -> impl std::ops::Deref<Target = LauncherState> + '_ {
         self.app.world.resource::<LauncherState>()
     }
@@ -425,4 +432,59 @@ fn icon_buttons_say_what_they_do() {
     assert_eq!(fixture.hint(toggle).as_deref(), Some("Add package"));
     fixture.click(toggle);
     assert_eq!(fixture.hint(toggle).as_deref(), Some("Remove package"));
+}
+
+#[test]
+fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
+    let mut fixture = Fixture::new();
+    let native = if cfg!(target_os = "macos") {
+        "Metal"
+    } else {
+        "Vulkan"
+    };
+    {
+        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let document = store.get(fixture.canvas).unwrap();
+        for (id, label) in [("graphics-native", native), ("graphics-wgpu", "wgpu")] {
+            assert_eq!(
+                acacia_ui::presentation_text(document, fixture.element(id)).unwrap(),
+                label
+            );
+        }
+    }
+    assert_eq!(
+        fixture.selected_key("graphics-backend"),
+        Some(acacia_ui::UiSelectionKey::Text("native".into()))
+    );
+
+    fixture.click(fixture.element("graphics-backend"));
+    fixture.click(fixture.element("graphics-wgpu"));
+
+    assert_eq!(
+        fixture.state().controller.graphics_backend(),
+        GraphicsBackend::Wgpu
+    );
+    assert_eq!(
+        fixture.selected_key("graphics-backend"),
+        Some(acacia_ui::UiSelectionKey::Text("wgpu".into()))
+    );
+    let saved = LauncherStore::at(fixture.directory.path().join("user-data"))
+        .load_config()
+        .unwrap();
+    assert_eq!(saved.graphics_backend, GraphicsBackend::Wgpu);
+
+    // The select shows the controller's choice, not only the last click.
+    {
+        let state = fixture.app.world.resource_mut::<LauncherState>();
+        state
+            .controller
+            .change_graphics_backend(GraphicsBackend::Native)
+            .unwrap();
+        state.revision += 1;
+    }
+    fixture.settle();
+    assert_eq!(
+        fixture.selected_key("graphics-backend"),
+        Some(acacia_ui::UiSelectionKey::Text("native".into()))
+    );
 }

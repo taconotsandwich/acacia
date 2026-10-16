@@ -78,9 +78,8 @@ pub fn launch_project(
     // this session's output starts before the editor writes a byte of it.
     let log_offset = stdout.metadata()?.len();
     let stderr = stdout.try_clone()?;
-    let mut command = Command::new(&plan.executable);
+    let mut command = editor_command(&plan, config.graphics_backend);
     command
-        .env("ACACIA_EDITOR_PROJECT", &plan.project_path)
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
     let child = command.spawn()?;
@@ -96,6 +95,16 @@ pub fn launch_project(
         log_path: plan.log_path,
         log_offset,
     })
+}
+
+/// The editor is always told which backend to start on, so a value the
+/// launcher itself inherited never decides it.
+pub(crate) fn editor_command(plan: &EditorLaunchPlan, graphics: GraphicsBackend) -> Command {
+    let mut command = Command::new(&plan.executable);
+    command
+        .env("ACACIA_EDITOR_PROJECT", &plan.project_path)
+        .env("ACACIA_GRAPHICS_BACKEND", graphics.name());
+    command
 }
 
 fn open_launch_log(path: &Path) -> Result<File, LauncherError> {

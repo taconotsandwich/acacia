@@ -1,6 +1,7 @@
 use acacia_script_rs::{script, ScriptCtx, Update};
 use acacia_ui::script::{
-    arena_str, UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+    arena_slice, arena_str, UiActionEvent, UiCollectionRows, UiPresentationCommands,
+    UiPresentationSnapshot,
 };
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
 
@@ -98,6 +99,16 @@ impl Update for LauncherShell {
                             _ => continue,
                         }
                         state.revision += 1;
+                    }
+                }
+                Some(UiActionPayloadData::Selection(selection))
+                    if event.authored_id() == "graphics-backend" =>
+                {
+                    let key = arena_slice(event.arena(), selection.selected_keys)
+                        .and_then(|keys| keys.into_iter().next())
+                        .and_then(|key| arena_str(event.arena(), key.text));
+                    if let Some(key) = key {
+                        state.choose_graphics_backend(key);
                     }
                 }
                 _ => {}

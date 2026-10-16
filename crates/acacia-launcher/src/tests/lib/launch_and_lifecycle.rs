@@ -4,7 +4,7 @@ use super::*;
 use acacia_paths::install::{Bundle, Tool, INSTALL_IDENTITY_FILE};
 
 use crate::launch::{
-    launch_plan_with_editor, load_editor_package_manifest_for_executable,
+    editor_command, launch_plan_with_editor, load_editor_package_manifest_for_executable,
     resolve_editor_executable_for, wait_for_editor_startup,
 };
 
@@ -112,6 +112,35 @@ fn launch_plan_uses_resolved_editor_and_log_dir() {
     assert_eq!(plan.executable, editor);
     assert_eq!(plan.project_path, project);
     assert!(plan.log_path.starts_with(store.logs_dir()));
+}
+
+#[test]
+fn the_editor_starts_on_the_chosen_graphics_backend() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let project = temp.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    let plan =
+        launch_plan_with_editor(&store, project.clone(), temp.path().join("editor")).unwrap();
+
+    for (backend, value) in [
+        (GraphicsBackend::Native, "native"),
+        (GraphicsBackend::Wgpu, "wgpu"),
+    ] {
+        let command = editor_command(&plan, backend);
+        let envs = command
+            .get_envs()
+            .map(|(key, value)| (key.to_owned(), value.map(ToOwned::to_owned)))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        assert_eq!(
+            envs.get(std::ffi::OsStr::new("ACACIA_GRAPHICS_BACKEND")),
+            Some(&Some(value.into()))
+        );
+        assert_eq!(
+            envs.get(std::ffi::OsStr::new("ACACIA_EDITOR_PROJECT")),
+            Some(&Some(project.clone().into_os_string()))
+        );
+    }
 }
 
 #[test]

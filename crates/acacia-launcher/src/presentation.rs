@@ -42,6 +42,9 @@ impl LauncherController {
     pub fn project_root(&self) -> &Path {
         &self.config.project_root
     }
+    pub fn graphics_backend(&self) -> GraphicsBackend {
+        self.config.graphics_backend
+    }
     pub fn projects(&self) -> &[ProjectInfo] {
         &self.projects
     }
@@ -88,6 +91,13 @@ impl LauncherController {
         set_project_root(&self.store, &mut self.config, path)?;
         self.refresh();
         Ok(())
+    }
+    pub fn change_graphics_backend(
+        &mut self,
+        backend: GraphicsBackend,
+    ) -> Result<(), LauncherError> {
+        self.config.graphics_backend = backend;
+        self.store.save_config(&self.config)
     }
     pub fn register(&mut self, path: PathBuf) -> Result<ProjectInfo, LauncherError> {
         let project = register_project(&self.store, &mut self.config, path)?;

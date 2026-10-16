@@ -103,9 +103,42 @@ pub struct EditorSession {
     pub pid: u32,
 }
 
+/// The graphics backend the launcher starts the editor on.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphicsBackend {
+    /// Metal on macOS, Vulkan elsewhere.
+    #[default]
+    Native,
+    Wgpu,
+}
+
+impl GraphicsBackend {
+    pub const ALL: [Self; 2] = [Self::Native, Self::Wgpu];
+
+    /// How the settings file and the editor's `ACACIA_GRAPHICS_BACKEND` spell
+    /// this backend.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Native => "native",
+            Self::Wgpu => "wgpu",
+        }
+    }
+
+    /// What the launcher calls this backend on the platform it runs on.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Native if cfg!(target_os = "macos") => "Metal",
+            Self::Native => "Vulkan",
+            Self::Wgpu => "wgpu",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LauncherConfig {
     pub project_root: PathBuf,
+    pub graphics_backend: GraphicsBackend,
     pub known_projects: Vec<ProjectRecord>,
     pub recent_projects: Vec<ProjectRecord>,
     pub active_sessions: Vec<EditorSession>,
@@ -115,6 +148,7 @@ impl Default for LauncherConfig {
     fn default() -> Self {
         Self {
             project_root: default_project_root(),
+            graphics_backend: GraphicsBackend::default(),
             known_projects: Vec::new(),
             recent_projects: Vec::new(),
             active_sessions: Vec::new(),
@@ -259,6 +293,7 @@ impl LauncherStore {
         };
         let mut config = LauncherConfig {
             project_root: settings.project_root,
+            graphics_backend: settings.graphics_backend,
             known_projects: state.known_projects,
             recent_projects: state.recent_projects,
             active_sessions: state.active_sessions,
@@ -279,6 +314,7 @@ impl LauncherStore {
         self.ensure_dirs()?;
         let settings = LauncherSettingsFile {
             project_root: config.project_root.clone(),
+            graphics_backend: config.graphics_backend,
         };
         let state = LauncherStateFile {
             known_projects: config.known_projects.clone(),
@@ -295,12 +331,15 @@ impl LauncherStore {
 #[serde(deny_unknown_fields)]
 struct LauncherSettingsFile {
     project_root: PathBuf,
+    #[serde(default)]
+    graphics_backend: GraphicsBackend,
 }
 
 impl Default for LauncherSettingsFile {
     fn default() -> Self {
         Self {
             project_root: default_project_root(),
+            graphics_backend: GraphicsBackend::default(),
         }
     }
 }

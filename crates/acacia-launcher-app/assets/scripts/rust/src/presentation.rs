@@ -2,13 +2,14 @@ use crate::state::LauncherState;
 use acacia_launcher::presentation::{
     empty_projects_message, movable_to_trash, project_details, removable_from_list,
 };
-use acacia_launcher::ProjectInfo;
+use acacia_launcher::{GraphicsBackend, ProjectInfo};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
-use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue};
+use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue, UiValueData};
 
 pub struct View {
     text: Vec<(&'static str, String)>,
     flags: Vec<(&'static str, bool)>,
+    keys: Vec<(&'static str, &'static str)>,
     projects: Vec<UiCollectionRow>,
     packages: Vec<UiCollectionRow>,
     templates: Vec<UiCollectionRow>,
@@ -38,6 +39,7 @@ impl View {
             ("create-caption", if !state.create_error.is_empty() { state.create_error.clone() } else if state.project_name.is_empty() { "Enter a project name to continue".into() } else { controller.preview_project_path(&state.project_name) }),
             ("caption-tone", if !state.create_error.is_empty() || state.project_name.is_empty() { "warn".into() } else { "".into() }),
             ("name-box", if state.project_name.is_empty() { "invalid".into() } else { "".into() }),
+            ("graphics-native", GraphicsBackend::Native.label().into()),
         ];
         let flags = vec![
             ("create-mode", create),
@@ -60,6 +62,7 @@ impl View {
             ),
             ("can-browse", !state.folder_open),
         ];
+        let keys = vec![("graphics-backend", controller.graphics_backend().name())];
         let projects = controller
             .projects()
             .iter()
@@ -144,6 +147,7 @@ impl View {
         Self {
             text,
             flags,
+            keys,
             projects,
             packages,
             templates,
@@ -166,6 +170,10 @@ impl View {
                 UiBindingId::from_name(name),
                 UiValue::boolean(flag),
             );
+        }
+        for (name, key) in self.keys {
+            let value = UiValue::new(UiValueData::CollectionKey(commands.text_key(key)));
+            commands.set_binding(document, UiBindingId::from_name(name), value);
         }
         collections.publish(commands, document, "projects", self.projects);
         collections.publish(commands, document, "packages", self.packages);
