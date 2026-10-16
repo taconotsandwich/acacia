@@ -11,7 +11,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{lock, VulkanDevice};
-use crate::vulkan::{live_device::live_adapter, submission_lifetime::StagingBuffer};
+use crate::vulkan::{live_device::live_adapter, staging::StagingBuffer};
 use driver::{state, Fault};
 
 fn descriptor(size: u64) -> BufferDescriptor {
@@ -91,7 +91,7 @@ fn live_failed_staging_allocation_bind_and_map_release_resources() {
             s.fault = fault;
             s.error = vk::Result::ERROR_OUT_OF_DEVICE_MEMORY;
         });
-        assert!(StagingBuffer::new(Arc::clone(&device.owner), &[3; 512]).is_err());
+        assert!(StagingBuffer::new(Arc::clone(&device.owner), 512).is_err());
         assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
         state(|s| {
             assert!(s.fault_hits > 0);
@@ -99,7 +99,8 @@ fn live_failed_staging_allocation_bind_and_map_release_resources() {
             s.fault = Fault::None;
         });
         let waits = state(|s| s.waits);
-        let staging = StagingBuffer::new(Arc::clone(&device.owner), &[5; 512]).unwrap();
+        let staging = StagingBuffer::new(Arc::clone(&device.owner), 512).unwrap();
+        staging.write(0, &[5; 512]).unwrap();
         assert_eq!(
             state(|s| s.waits),
             waits,

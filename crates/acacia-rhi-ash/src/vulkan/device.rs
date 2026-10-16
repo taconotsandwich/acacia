@@ -22,6 +22,7 @@ use super::{
     queries::NativeQuerySet,
     resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
     shaders::{NativeShader, ShaderEnvironment},
+    staging::StagingPool,
     submission::SubmissionState,
     surface_types::{NativeSurface, SurfaceFrameTable},
 };
@@ -44,6 +45,7 @@ pub(crate) struct VulkanDevice {
     pub(super) buffers: Mutex<Table<Arc<NativeBuffer>>>,
     pub(super) samplers: Mutex<Table<Arc<NativeSampler>>>,
     pub(super) query_sets: Mutex<Table<Arc<NativeQuerySet>>>,
+    pub(super) staging: StagingPool,
     adapter: AdapterInfo,
     enabled_features: GraphicsFeatures,
     timestamp_valid_bits: u32,
@@ -281,6 +283,7 @@ impl VulkanDevice {
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
             samplers: Mutex::new(Table::new(ObjectKind::Sampler, 4)),
             query_sets: Mutex::new(Table::new(ObjectKind::QuerySet, 10)),
+            staging: StagingPool::default(),
             adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
             timestamp_valid_bits: queue_properties[queue_family_index as usize]

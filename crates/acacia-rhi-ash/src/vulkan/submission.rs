@@ -12,6 +12,7 @@ use super::{
     device::{lock, VulkanDevice},
     error::backend_error,
     recording::record_submission,
+    staging::StagingBuffer,
     submission_lifetime::{OwnedFence, RecordedSubmission},
     surface_submission::SurfaceSubmission,
 };
@@ -27,14 +28,14 @@ impl InflightSubmission {
         self.fence.value()
     }
 
-    fn retire(self) {
+    fn retire(self) -> Vec<StagingBuffer> {
         let Self {
             id: _,
             fence,
             recording,
         } = self;
         drop(fence);
-        recording.retire();
+        recording.retire()
     }
 }
 
@@ -78,7 +79,7 @@ impl VulkanDevice {
         validate_submission(&submission, || (&self.adapter().capabilities, self))?;
         // Retiring here as well as on poll keeps a caller that never polls from holding
         // every completed submission's staging and resources.
-        reap_completed(&self.owner, &mut lock(&self.submissions))?;
+        reap_completed(self, &mut lock(&self.submissions))?;
         let plan = collect_access_plan(&submission, self)?;
         validate_render_pass_hazards(&submission, &plan)?;
 
@@ -138,7 +139,7 @@ impl VulkanDevice {
                 )?;
             }
         }
-        reap_completed(&self.owner, &mut submissions)?;
+        reap_completed(self, &mut submissions)?;
         Ok(SubmissionProgress {
             latest_submitted: submissions.latest_submitted,
             latest_completed: submissions.latest_completed,
@@ -151,7 +152,7 @@ impl VulkanDevice {
             submissions.inflight.drain(..).collect()
         };
         for submission in pending {
-            submission.retire();
+            self.staging.recycle(submission.retire());
         }
     }
 }
@@ -214,13 +215,10 @@ pub(super) fn validate_supported(submission: &OrderedSubmission) -> RhiResult<()
     Ok(())
 }
 
-fn reap_completed(
-    owner: &super::device::DeviceOwner,
-    submissions: &mut SubmissionState,
-) -> RhiResult<()> {
+fn reap_completed(device: &VulkanDevice, submissions: &mut SubmissionState) -> RhiResult<()> {
     while let Some(front) = submissions.inflight.front() {
         // SAFETY: the submission mutex keeps front and its live fence stable for this query.
-        let signaled = unsafe { owner.raw().get_fence_status(front.fence()) }
+        let signaled = unsafe { device.owner.raw().get_fence_status(front.fence()) }
             .map_err(|error| backend_error("failed to query Vulkan submission fence", error))?;
         if !signaled {
             break;
@@ -230,7 +228,7 @@ fn reap_completed(
             .pop_front()
             .expect("the queried front submission remains present");
         submissions.latest_completed = Some(completed.id);
-        completed.retire();
+        device.staging.recycle(completed.retire());
     }
     Ok(())
 }

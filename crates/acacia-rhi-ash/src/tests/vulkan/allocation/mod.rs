@@ -6,7 +6,7 @@ use std::{
 use acacia_rhi::{
     BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, Extent3d,
     FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, PollMode,
-    RhiDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    RhiDevice, SubmissionId, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
     TextureViewDescriptor, TransferCommand, TransferPacket,
 };
 use ash::vk;
@@ -103,6 +103,7 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
         assert_eq!(info.memory_type_bits, unmapped_bits);
         assert!(info.required_flags.is_empty());
         assert!(info.preferred_flags.is_empty());
+        assert!(!info.flags.contains(vk_mem::AllocationCreateFlags::MAPPED));
         let mapped = allocation_info(
             &properties,
             requirements,
@@ -113,6 +114,7 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
         .unwrap();
         assert_eq!(mapped.memory_type_bits, 2);
         assert_eq!(mapped.required_flags, vk::MemoryPropertyFlags::HOST_VISIBLE);
+        assert!(mapped.flags.contains(vk_mem::AllocationCreateFlags::MAPPED));
     }
 }
 
@@ -308,13 +310,78 @@ fn live_submissions_retain_allocations_until_fence_retirement() {
     };
     let buffers = [buffer(&device, 512), buffer(&device, 512)];
     let after = device.submit(writes(&buffers)).unwrap();
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 4);
+    // Both buffers, and the one staging buffer their writes are packed into.
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 3);
     for handle in buffers {
         device.destroy(ObjectHandle::Buffer(handle)).unwrap();
     }
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 4);
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 3);
     device.poll(PollMode::WaitFor(after)).unwrap();
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+    // Only the staging buffer, now pooled for the next submission.
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 1);
+}
+
+fn write_submission(writes: &[(BufferHandle, Vec<u8>)]) -> OrderedSubmission {
+    OrderedSubmission {
+        label: None,
+        packets: vec![CommandPacket {
+            label: None,
+            operations: vec![FrameOperation::Transfer(TransferPacket {
+                label: None,
+                commands: writes
+                    .iter()
+                    .map(|(buffer, data)| TransferCommand::WriteBuffer {
+                        buffer: *buffer,
+                        offset: 0,
+                        data: data.clone(),
+                    })
+                    .collect(),
+            })],
+        }],
+    }
+}
+
+fn read_back(device: &VulkanDevice, buffer: BufferHandle, after: SubmissionId) -> Vec<u8> {
+    let mut future = device.read_buffer(BufferReadback {
+        buffer,
+        range: 0..512,
+        after,
+    });
+    let mut context = Context::from_waker(Waker::noop());
+    let Poll::Ready(result) = future.as_mut().poll(&mut context) else {
+        panic!("synchronous readback");
+    };
+    result.unwrap()
+}
+
+#[test]
+fn live_completed_submissions_hand_their_staging_to_the_next_one() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffers = [buffer(&device, 512), buffer(&device, 512)];
+    let before = device.owner.transfers.snapshot();
+    let first = device
+        .submit(write_submission(&[
+            (buffers[0], vec![1; 512]),
+            (buffers[1], vec![2; 508]),
+        ]))
+        .unwrap();
+    let packed = device.owner.transfers.snapshot().since(before);
+    assert_eq!(packed.staged_buffer_writes, 2);
+    assert_eq!(packed.staging_allocations, 1);
+    device.poll(PollMode::WaitFor(first)).unwrap();
+    let second = device
+        .submit(write_submission(&[
+            (buffers[1], vec![4; 512]),
+            (buffers[0], vec![3; 512]),
+        ]))
+        .unwrap();
+    let reused = device.owner.transfers.snapshot().since(before);
+    assert_eq!(reused.staged_buffer_writes, 4);
+    assert_eq!(reused.staging_allocations, 1);
+    assert_eq!(read_back(&device, buffers[0], second), vec![3; 512]);
+    assert_eq!(read_back(&device, buffers[1], second), vec![4; 512]);
 }
 
 #[test]
@@ -328,7 +395,7 @@ fn live_submit_retires_completed_submissions_without_a_poll() {
         // SAFETY: no other thread uses this device. Waiting completes the submission but
         // leaves its retirement to the device.
         unsafe { device.owner.raw().device_wait_idle() }.unwrap();
-        // The buffer, and the staging of the one submission not yet retired.
+        // The buffer, and the one staging buffer each submission takes over from the last.
         assert_eq!(device.owner.memory_statistics().unwrap().allocations, 2);
     }
 }
@@ -363,7 +430,8 @@ fn live_pending_readback_keeps_its_suballocation_after_handle_destruction() {
     };
     assert_eq!(result.unwrap(), vec![8; 506]);
     drop(future);
-    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
+    // Only the pooled staging buffer outlives the submission.
+    assert_eq!(device.owner.memory_statistics().unwrap().allocations, 1);
 }
 
 #[test]

@@ -1,12 +1,11 @@
-use std::sync::Arc;
-
 use acacia_rhi::{BufferHandle, QuerySetHandle, RhiResult, TransferCommand};
 use ash::vk;
 
 use super::{
     device::VulkanDevice,
     queries::query_result_flags,
-    submission_lifetime::{RecordingResources, StagingBuffer},
+    staging::PackedWrites,
+    submission_lifetime::RecordingResources,
     transfer_layout::{buffer_image_copy, image_copy},
 };
 
@@ -14,6 +13,7 @@ pub(super) struct TransferRecorder<'a> {
     device: &'a VulkanDevice,
     command_buffer: vk::CommandBuffer,
     resources: &'a mut RecordingResources,
+    writes: &'a mut PackedWrites,
 }
 
 impl<'a> TransferRecorder<'a> {
@@ -21,11 +21,13 @@ impl<'a> TransferRecorder<'a> {
         device: &'a VulkanDevice,
         command_buffer: vk::CommandBuffer,
         resources: &'a mut RecordingResources,
+        writes: &'a mut PackedWrites,
     ) -> Self {
         Self {
             device,
             command_buffer,
             resources,
+            writes,
         }
     }
 
@@ -46,7 +48,11 @@ impl<'a> TransferRecorder<'a> {
                     .resources
                     .retain_texture(self.device, destination.texture)?;
                 let region = buffer_image_copy(&texture.descriptor, *destination, *layout, *size)?;
-                let staging = StagingBuffer::new(Arc::clone(&self.device.owner), data)?;
+                let staging = self
+                    .device
+                    .staging
+                    .acquire(&self.device.owner, data.len() as u64)?;
+                staging.write(0, data)?;
                 self.device
                     .owner
                     .transfers
@@ -209,26 +215,25 @@ impl<'a> TransferRecorder<'a> {
             return Ok(());
         }
         let destination = self.resources.retain_buffer(self.device, destination)?;
-        let staging = StagingBuffer::new(Arc::clone(&self.device.owner), data)?;
+        let (staging, staging_offset) = self.writes.push(data)?;
         self.device
             .owner
             .transfers
             .staged_buffer_write(data.len() as u64);
         let region = vk::BufferCopy::default()
-            .src_offset(0)
+            .src_offset(staging_offset)
             .dst_offset(destination_offset)
             .size(data.len() as u64);
-        // SAFETY: validation proved the destination span and COPY_DST usage; staging is a fresh
-        // TRANSFER_SRC buffer and both allocations are retained until the fence signals.
+        // SAFETY: validation proved the destination span and COPY_DST usage; the packed staging
+        // is a TRANSFER_SRC buffer no pending submission uses, and the recording retains both.
         unsafe {
             self.device.owner.raw().cmd_copy_buffer(
                 self.command_buffer,
-                staging.value,
+                staging,
                 destination.value,
                 &[region],
             );
         }
-        self.resources.stage(staging);
         Ok(())
     }
 

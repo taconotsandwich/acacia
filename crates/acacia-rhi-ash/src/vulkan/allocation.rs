@@ -268,7 +268,15 @@ fn allocation_info(
             requirements.memory_type_bits
         ),
     })?;
+    // Host-mapped buffers stay mapped for their whole life, so each host access is a plain
+    // memory access rather than a map and an unmap.
+    let flags = if resource == Resource::MappedBuffer {
+        vk_mem::AllocationCreateFlags::MAPPED
+    } else {
+        vk_mem::AllocationCreateFlags::empty()
+    };
     Ok(vk_mem::AllocationCreateInfo {
+        flags,
         usage: vk_mem::MemoryUsage::Unknown,
         required_flags: required_memory_properties(resource),
         memory_type_bits: 1_u32 << index,

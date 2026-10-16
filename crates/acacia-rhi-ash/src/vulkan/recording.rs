@@ -13,6 +13,7 @@ use super::{
     error::backend_error,
     queries::reset_written_queries,
     render::RenderRecorder,
+    staging::PackedWrites,
     submission_lifetime::{OwnedCommandPool, RecordedSubmission, RecordingResources},
     transfer::TransferRecorder,
 };
@@ -130,6 +131,16 @@ pub(super) fn record_submission(
         }),
         &mut resources,
     )?;
+    let mut writes = PackedWrites::reserve(
+        &device.staging,
+        &device.owner,
+        commands.iter().filter_map(|command| match command.command {
+            SubmissionCommand::Transfer(TransferCommand::WriteBuffer { data, .. }) => {
+                Some(data.len())
+            }
+            _ => None,
+        }),
+    )?;
     let mut compute = ComputeRecorder::new(device, command_buffer);
     for event in PositionStream::new(&barrier_positions, &command_positions) {
         match event {
@@ -138,7 +149,7 @@ pub(super) fn record_submission(
             }
             StreamEvent::Command(index) => match commands[index].command {
                 SubmissionCommand::Transfer(command) => {
-                    TransferRecorder::new(device, command_buffer, &mut resources)
+                    TransferRecorder::new(device, command_buffer, &mut resources, &mut writes)
                         .record(command)?;
                 }
                 SubmissionCommand::Compute { operation, command } => {
@@ -149,6 +160,9 @@ pub(super) fn record_submission(
                 }
             },
         }
+    }
+    if let Some(staging) = writes.into_staging() {
+        resources.stage(staging);
     }
     for presentation in &schedule.presentations {
         resources.retain_texture(device, presentation.texture)?;

@@ -1,19 +1,19 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BindGroupHandle, BufferHandle, ComputePipelineHandle, MemoryIntent, QuerySetHandle,
-    RenderPipelineHandle, RhiError, RhiResult, TextureHandle, TextureViewHandle,
+    BindGroupHandle, BufferHandle, ComputePipelineHandle, QuerySetHandle, RenderPipelineHandle,
+    RhiError, RhiResult, TextureHandle, TextureViewHandle,
 };
 use ash::vk;
 
 use super::{
-    allocation::Allocation,
     bindings::NativeBindGroup,
     device::{lock, DeviceOwner, VulkanDevice},
     error::resource_error,
     pipelines::{NativeComputePipeline, NativeRenderPipeline},
     queries::NativeQuerySet,
     resources::{NativeBuffer, NativeTexture, NativeTextureView},
+    staging::StagingBuffer,
 };
 
 pub(super) struct OwnedCommandPool {
@@ -82,65 +82,6 @@ impl Drop for OwnedFence {
         // SAFETY: this wrapper uniquely owns the fence, which is retired only after it signals or
         // after device idle during VulkanDevice destruction.
         unsafe { self.owner.raw().destroy_fence(self.value, None) };
-    }
-}
-
-pub(super) struct StagingBuffer {
-    pub value: vk::Buffer,
-    allocation: Option<Allocation>,
-    owner: Arc<DeviceOwner>,
-}
-
-impl StagingBuffer {
-    pub fn new(owner: Arc<DeviceOwner>, data: &[u8]) -> RhiResult<Self> {
-        if data.is_empty() {
-            return Err(RhiError::InvalidDescriptor {
-                object: "Vulkan staging buffer",
-                reason: "staging data must not be empty".to_string(),
-            });
-        }
-        let size = u64::try_from(data.len()).map_err(|_| RhiError::ResourceExhausted {
-            reason: "Vulkan staging data exceeds the device-size range".to_string(),
-        })?;
-        let create_info = vk::BufferCreateInfo::default()
-            .size(size)
-            .usage(vk::BufferUsageFlags::TRANSFER_SRC)
-            .sharing_mode(vk::SharingMode::EXCLUSIVE);
-        // SAFETY: create_info is fully owned for this call and owner retains the logical device.
-        let value = unsafe { owner.raw().create_buffer(&create_info, None) }
-            .map_err(|error| resource_error("failed to create Vulkan staging buffer", error))?;
-        let mut staging = Self {
-            value,
-            allocation: None,
-            owner,
-        };
-        staging.allocation = Some(Allocation::for_buffer(
-            &staging.owner,
-            value,
-            MemoryIntent::CpuWriteOnce,
-            true,
-        )?);
-        // SAFETY: this fresh staging buffer has never been submitted to a queue.
-        unsafe {
-            staging
-                .allocation
-                .as_ref()
-                .expect("staging allocation is bound")
-                .map()?
-        }
-        .write(0, data)?;
-        staging.owner.transfers.staging_allocation(size);
-        Ok(staging)
-    }
-}
-
-impl Drop for StagingBuffer {
-    fn drop(&mut self) {
-        // SAFETY: this wrapper uniquely owns both handles; submission retirement ensures the
-        // buffer is not pending, and Vulkan requires buffer destruction before memory release.
-        unsafe {
-            self.owner.raw().destroy_buffer(self.value, None);
-        }
     }
 }
 
@@ -231,7 +172,8 @@ impl RecordingResources {
         self.staging.push(buffer);
     }
 
-    fn retire(self) {
+    /// Releases everything but the staging buffers, which go back to the pool.
+    fn retire(self) -> Vec<StagingBuffer> {
         let Self {
             staging,
             buffers,
@@ -242,7 +184,6 @@ impl RecordingResources {
             textures,
             texture_views,
         } = self;
-        drop(staging);
         drop(buffers);
         drop(query_sets);
         drop(compute_pipelines);
@@ -250,6 +191,7 @@ impl RecordingResources {
         drop(render_pipelines);
         drop(textures);
         drop(texture_views);
+        staging
     }
 }
 
@@ -276,13 +218,13 @@ impl RecordedSubmission {
         self.command_buffer
     }
 
-    pub fn retire(self) {
+    pub fn retire(self) -> Vec<StagingBuffer> {
         let Self {
             command_pool,
             command_buffer: _,
             resources,
         } = self;
         drop(command_pool);
-        resources.retire();
+        resources.retire()
     }
 }
