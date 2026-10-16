@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 use acacia_core::Entity;
 use acacia_derive::Component;
 
-use crate::{ActivityPolicy, Resource, World};
+use crate::{ActivityPolicy, ActivityPolicyKind, Resource, World};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TagId(u32);
@@ -267,7 +267,11 @@ impl World {
         _policy: P,
         query: &'a TagQuery,
     ) -> impl Iterator<Item = Entity> + 'a {
-        self.entities(P::KIND).filter(move |&entity| {
+        let active_only = P::KIND == ActivityPolicyKind::Active;
+        self.entities().filter(move |&entity| {
+            if active_only && !self.is_active_in_hierarchy(entity) {
+                return false;
+            }
             let Some(registry) = self.get_resource::<TagRegistry>() else {
                 return false;
             };

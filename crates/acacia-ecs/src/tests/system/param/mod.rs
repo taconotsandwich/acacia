@@ -182,7 +182,7 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
     let read = ChangeRead::new(after, world.change_cursor());
     let table = world
         .archetypes()
-        .tables(crate::IncludeInactive)
+        .tables()
         .find(|table| {
             <Changed<Health> as QueryFilter<Active>>::matches_archetype(table) && !table.is_empty()
         })

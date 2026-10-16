@@ -9,7 +9,7 @@ use acacia_core::__private::collections::HashSet;
 
 use acacia_api_desc as desc;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{IncludeInactive, Res, World};
+use acacia_ecs::{Res, World};
 #[cfg(feature = "std")]
 use acacia_loader::{AssetServer, GroupHandle};
 use uuid::Uuid;
@@ -48,7 +48,7 @@ pub(super) fn loaded_node_system(world: &mut World) {
     for node_id in manager.pending_unloads.drain(..) {
         // Collect entities that belong to this loaded node.
         let to_despawn: Vec<Entity> = world
-            .entities(IncludeInactive)
+            .entities()
             .filter(|&entity| {
                 world
                     .get_component::<LoadedNodeOwner>(entity)

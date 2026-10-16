@@ -8,7 +8,6 @@ use crate::components::{
     StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TileState,
 };
 use crate::data::TerrainData;
-use acacia_ecs::IncludeInactive;
 
 fn make_app() -> App {
     let mut app = App::new();
@@ -244,11 +243,11 @@ fn plugin_skips_loader_registration_without_asset_server() {
 
 fn find_terrain_entity(app: &App) -> acacia_core::Entity {
     let tid = acacia_core::ComponentTypeId::of::<Terrain3D>();
-    for table in app.world.archetypes().tables(IncludeInactive) {
+    for table in app.world.archetypes().tables() {
         if !table.has_component(tid) {
             continue;
         }
-        if let Some(e) = table.rows(IncludeInactive).next().map(|(_, entity)| entity) {
+        if let Some(e) = table.rows().next().map(|(_, entity)| entity) {
             return e;
         }
     }

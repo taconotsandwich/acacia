@@ -272,7 +272,7 @@ fn test_remove_component_by_id_dead_entity() {
 }
 
 #[test]
-fn iter_component_by_id_finds_all_entities() {
+fn iter_component_by_id_finds_entities() {
     let mut world = world_with_components();
     let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let e1 = world.spawn();
@@ -440,7 +440,7 @@ fn iter_component_by_id_dynamic_registration() {
 
     let table = world
         .archetypes()
-        .tables(crate::IncludeInactive)
+        .tables()
         .find(|table| table.has_component(comp_id))
         .expect("dynamic component table must exist");
     assert!(table
@@ -477,7 +477,7 @@ fn iter_component_by_id_dynamic_registration() {
 }
 
 #[test]
-fn all_entities_excludes_despawned() {
+fn entities_exclude_despawned() {
     let mut world = World::new();
     let e0 = world.spawn();
     let e1 = world.spawn();
@@ -485,7 +485,7 @@ fn all_entities_excludes_despawned() {
 
     world.despawn(e1);
 
-    let alive: Vec<Entity> = world.all_entities().collect();
+    let alive: Vec<Entity> = world.entities().collect();
     assert_eq!(alive.len(), 2);
     assert!(alive.contains(&e0));
     assert!(!alive.contains(&e1));
@@ -493,20 +493,20 @@ fn all_entities_excludes_despawned() {
 }
 
 #[test]
-fn all_entities_includes_recycled() {
+fn entities_include_recycled() {
     let mut world = World::new();
     let e0 = world.spawn();
     let e1 = world.spawn();
 
     world.despawn(e0);
-    assert_eq!(world.all_entities().count(), 1);
+    assert_eq!(world.entities().count(), 1);
 
     // Recycling the despawned slot should make the new entity appear alive.
     let e2 = world.spawn();
     assert_eq!(e2.index(), e0.index());
     assert_ne!(e2.generation(), e0.generation());
 
-    let alive: Vec<Entity> = world.all_entities().collect();
+    let alive: Vec<Entity> = world.entities().collect();
     assert_eq!(alive.len(), 2);
     assert!(alive.contains(&e1));
     assert!(alive.contains(&e2));

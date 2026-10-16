@@ -16,7 +16,7 @@ use core::cell::Cell;
 use std::sync::Mutex;
 use std::thread_local;
 
-use acacia_ecs::{Entity, IncludeInactive, World};
+use acacia_ecs::{Entity, World};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::install_native_script_teardown_observer;
@@ -303,7 +303,7 @@ fn node_destroy_reports_teardown_instantiate_preflight_failure() {
         attach_pending_native_scripts(&mut world, &registry).attached,
         1
     );
-    let before_entities = world.entities(IncludeInactive).collect::<Vec<_>>();
+    let before_entities = world.entities().collect::<Vec<_>>();
 
     let world_guard =
         acacia_scripting_core::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
@@ -323,7 +323,7 @@ fn node_destroy_reports_teardown_instantiate_preflight_failure() {
     assert!(world.is_alive(blocker_child));
     assert!(!world.is_alive(doomed));
     assert_eq!(
-        world.entities(IncludeInactive).collect::<Vec<_>>(),
+        world.entities().collect::<Vec<_>>(),
         before_entities
             .into_iter()
             .filter(|entity| *entity != doomed)

@@ -26,7 +26,6 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::world::World;
-use acacia_ecs::IncludeInactive;
 use acacia_gpu::GpuDevice;
 use glam::UVec2;
 
@@ -105,11 +104,11 @@ fn build_upload_plan(world: &mut World) -> UploadPlan {
 
     // Collect (tile_entity, parent_entity, tile_clone) pairs.
     let mut tile_entries: Vec<(Entity, Entity, TerrainTile)> = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if !table.has_component(tile_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows() {
             let Some(tile) = world
                 .get_component::<TerrainTile>(entity)
                 .map(|tile| tile.clone())
@@ -511,9 +510,9 @@ fn collect_terrains_with_storage(world: &World) -> Vec<acacia_core::Entity> {
     let terrain_tid = ComponentTypeId::of::<Terrain3D>();
     let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
     let mut out = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if table.has_component(terrain_tid) && table.has_component(storage_tid) {
-            out.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
+            out.extend(table.rows().map(|(_, entity)| entity));
         }
     }
     out

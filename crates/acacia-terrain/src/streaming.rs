@@ -73,7 +73,7 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
-use acacia_ecs::{Active, IncludeInactive, Resource, With};
+use acacia_ecs::{Active, Resource, With};
 use acacia_loader::{AssetServer, Handle, HandleState};
 use glam::{UVec2, Vec3};
 
@@ -401,11 +401,11 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
     // release slots + despawn.
     let mut orphans: Vec<(Entity, UVec2, Option<Entity>)> = Vec::new();
     let tile_tid = acacia_core::ComponentTypeId::of::<TerrainTile>();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if !table.has_component(tile_tid) {
             continue;
         }
-        for (_, tile_entity) in table.rows(IncludeInactive) {
+        for (_, tile_entity) in table.rows() {
             let Some(tile) = world.get_component::<TerrainTile>(tile_entity) else {
                 continue;
             };

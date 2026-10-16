@@ -191,7 +191,7 @@ fn shared_release_leaves_a_sibling_reservation_alone() {
     assert!(!world.is_alive(first));
     assert!(world.is_alive(second));
     assert_eq!(world.alive_count(), 1);
-    assert_eq!(world.all_entities().collect::<Vec<_>>(), vec![second]);
+    assert_eq!(world.entities().collect::<Vec<_>>(), vec![second]);
 }
 
 #[test]

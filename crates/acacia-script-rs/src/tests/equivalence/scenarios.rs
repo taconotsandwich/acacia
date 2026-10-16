@@ -10,7 +10,7 @@
 use crate::test_prelude::*;
 use std::sync::Mutex;
 
-use acacia_ecs::{Entity, IncludeInactive, Name, Parent, World};
+use acacia_ecs::{Entity, Name, Parent, World};
 use acacia_scripting_core::time::TimeResource;
 
 use super::eq_record;
@@ -269,8 +269,8 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
     // The children (indices root+1, root+2) are gone too - collected when the
     // command applies at the flush, in both arms.
     assert_eq!(
-        dw.entities(IncludeInactive).count(),
-        ew.entities(IncludeInactive).count(),
+        dw.entities().count(),
+        ew.entities().count(),
         "same number of survivors",
     );
 }
@@ -278,7 +278,7 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
 // ---- 6. find_node (gated read(Name)) ----------------------------------------
 
 /// Finds a beacon by name each frame and bumps its `Position` - exercising the
-/// declared `find_node` table scan against the exclusive `all_entities` scan.
+/// declared `find_node` table scan against the exclusive `entities` scan.
 #[derive(Default, Clone)]
 struct Seeker;
 impl Update for Seeker {
@@ -324,7 +324,7 @@ fn find_node_by_name_is_equivalent() {
 /// The `Position.x` (as whole numbers) of every entity carrying one.
 fn snapshot_positions(world: &World) -> Vec<u32> {
     let mut xs: Vec<u32> = world
-        .entities(IncludeInactive)
+        .entities()
         .filter_map(|e| world.get_component::<Position>(e).map(|p| p.x as u32))
         .collect();
     xs.sort_unstable();

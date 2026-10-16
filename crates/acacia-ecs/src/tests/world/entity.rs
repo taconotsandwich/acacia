@@ -394,7 +394,7 @@ fn pending_shared_reservation_is_visible_to_entity_readers() {
     assert!(world.entities.is_empty());
     assert!(world.is_alive(entity));
     assert_eq!(world.alive_count(), 1);
-    assert_eq!(world.all_entities().collect::<Vec<_>>(), vec![entity]);
+    assert_eq!(world.entities().collect::<Vec<_>>(), vec![entity]);
 }
 
 #[test]

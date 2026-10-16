@@ -43,7 +43,6 @@ use acacia_loader::Handle;
 
 use crate::components::Terrain3D;
 use crate::gpu_storage::TerrainGpuStorage;
-use acacia_ecs::IncludeInactive;
 
 /// `PreRender` system: walk every terrain entity and upload any
 /// not-yet-resident layer textures into their array slots.
@@ -92,9 +91,9 @@ fn build_plan(world: &mut World) -> LayerUploadPlan {
     let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
 
     let mut terrain_entities: Vec<acacia_core::Entity> = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if table.has_component(terrain_tid) && table.has_component(storage_tid) {
-            terrain_entities.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
+            terrain_entities.extend(table.rows().map(|(_, entity)| entity));
         }
     }
     if terrain_entities.is_empty() {

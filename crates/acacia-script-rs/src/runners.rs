@@ -418,18 +418,15 @@ pub(crate) fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entit
 }
 
 fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) -> Vec<Entity> {
+    let active_only = policy == ActivityPolicyKind::Active;
     let mut entities = Vec::new();
-    for table in world.archetypes().tables(policy) {
+    for table in world.archetypes().tables() {
         if table.has_component(cid) {
-            entities.extend(
-                table
-                    .rows(policy)
-                    .map(|(_, entity)| entity)
-                    .filter(|&entity| {
-                        policy == ActivityPolicyKind::IncludeInactive
-                            || world.is_instance_enabled_by_id(entity, cid, 0)
-                    }),
-            );
+            entities.extend(table.rows().map(|(_, entity)| entity).filter(|&entity| {
+                !active_only
+                    || (world.is_active_in_hierarchy(entity)
+                        && world.is_instance_enabled_by_id(entity, cid, 0))
+            }));
         }
     }
     entities.sort_by_key(|e| e.index());

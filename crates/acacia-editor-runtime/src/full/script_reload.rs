@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{IncludeInactive, World};
+use acacia_ecs::World;
 use acacia_editor_play::{PlayError, ScriptReloadMode, ScriptReloadResult};
 use acacia_node::{
     component_fields_without_metadata, component_table_enabled, save_world_node, NodeFile,
@@ -71,7 +71,7 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
 
 fn reload_snapshot_entities(world: &World, session_entities: &[Entity]) -> Vec<Entity> {
     let mut entities = session_entities.to_vec();
-    for entity in world.entities(IncludeInactive) {
+    for entity in world.entities() {
         if world.get_entity_id(entity).is_some() && !entities.contains(&entity) {
             entities.push(entity);
         }

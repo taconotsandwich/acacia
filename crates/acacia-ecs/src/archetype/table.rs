@@ -115,14 +115,20 @@ impl ArchetypeTable {
         &self.entities
     }
 
-    /// Iterate over the rows visited under `policy`, with their entities.
-    /// [`Active`](crate::Active) yields nothing from a table of entities that
-    /// are disabled themselves and skips rows inactive through an ancestor.
-    pub fn rows(
+    /// Iterate over every row with its entity, active or not. Read
+    /// components under an activity policy through a query instead.
+    pub fn rows(&self) -> impl Iterator<Item = (usize, Entity)> + '_ {
+        self.entities.iter().copied().enumerate()
+    }
+
+    /// The rows visited under `policy`: [`Active`](crate::Active) yields
+    /// nothing from a table of entities that are disabled themselves and
+    /// skips rows inactive through an ancestor.
+    fn visited_rows(
         &self,
-        policy: impl Into<ActivityPolicyKind>,
+        policy: ActivityPolicyKind,
     ) -> impl Iterator<Item = (usize, Entity)> + '_ {
-        let active_only = policy.into() == ActivityPolicyKind::Active;
+        let active_only = policy == ActivityPolicyKind::Active;
         let len = if active_only && self.is_self_disabled() {
             0
         } else {
@@ -139,7 +145,7 @@ impl ArchetypeTable {
     }
 
     /// Iterate over the rows whose `component` is visited under `policy`:
-    /// [`rows`](Self::rows), minus the rows where `component` is disabled
+    /// the rows `policy` visits, minus the rows where `component` is disabled
     /// under [`Active`](crate::Active). Yields nothing without the column.
     pub(crate) fn component_rows(
         &self,
@@ -153,7 +159,7 @@ impl ArchetypeTable {
             .get(&component)
             .map(|trackers| trackers.activity());
         track.into_iter().flat_map(move |track| {
-            self.rows(policy)
+            self.visited_rows(policy)
                 .filter(move |&(row, _)| !active_only || !track.inactive(row))
         })
     }

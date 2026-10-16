@@ -20,7 +20,7 @@ fn register_components(world: &mut World) {
 fn assert_active_matches_nonempty(world: &World) {
     let expected: Vec<_> = world
         .archetypes()
-        .tables(crate::IncludeInactive)
+        .tables()
         .filter(|table| !table.is_empty())
         .map(|table| table.id())
         .collect();

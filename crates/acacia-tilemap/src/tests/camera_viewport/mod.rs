@@ -1,5 +1,5 @@
 use acacia_core::ComponentTypeId;
-use acacia_ecs::{GlobalTransform2D, IncludeInactive, World};
+use acacia_ecs::{GlobalTransform2D, World};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use glam::Vec2;
 
@@ -40,9 +40,9 @@ fn camera_iteration_order(world: &World) -> Vec<acacia_core::Entity> {
     let transform = ComponentTypeId::of::<GlobalTransform2D>();
     world
         .archetypes()
-        .tables(IncludeInactive)
+        .tables()
         .filter(|table| table.has_component(camera) && table.has_component(transform))
-        .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
+        .flat_map(|table| table.rows().map(|(_, entity)| entity))
         .collect()
 }
 

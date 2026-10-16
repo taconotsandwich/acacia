@@ -1,7 +1,6 @@
 use acacia_core::ComponentTypeId;
 
 use super::*;
-use crate::archetype::ArchetypeTable;
 use crate::change_detection::CHANGE_CHUNK_ROWS;
 use crate::component::Position;
 use crate::query::policy::IncludeInactive;
@@ -22,7 +21,7 @@ fn sorted(mut entities: Vec<Entity>) -> Vec<Entity> {
 }
 
 #[test]
-fn entities_under_active_skip_self_and_inherited_inactive() {
+fn entities_visit_every_live_entity() {
     let mut world = setup_world();
     let root = world.spawn();
     let child = world.spawn();
@@ -32,35 +31,32 @@ fn entities_under_active_skip_self_and_inherited_inactive() {
     world.set_active(disabled, false);
     world.set_active(root, false);
 
-    assert_eq!(world.entities(Active).collect::<Vec<_>>(), vec![lone]);
     assert_eq!(
-        world.entities(IncludeInactive).collect::<Vec<_>>(),
+        world.entities().collect::<Vec<_>>(),
         vec![root, child, lone, disabled]
     );
 }
 
 #[test]
-fn tables_under_active_skip_tables_of_disabled_entities() {
+fn tables_include_the_tables_of_disabled_entities() {
     let mut world = setup_world();
     world.spawn();
     let disabled = world.spawn();
     world.set_active(disabled, false);
-    let is_disabled_table =
-        |table: &ArchetypeTable| table.has_component(ComponentTypeId::of::<Disabled>());
 
-    assert!(!world.archetypes().tables(Active).any(is_disabled_table));
     assert!(world
         .archetypes()
-        .tables(IncludeInactive)
-        .any(is_disabled_table));
+        .tables()
+        .any(|table| table.has_component(ComponentTypeId::of::<Disabled>())));
 }
 
 #[test]
-fn rows_under_active_skip_inactive_rows_across_chunks() {
+fn rows_visit_inactive_rows_that_an_active_walk_skips_across_chunks() {
     let mut world = setup_positions();
     let inactive_root = world.spawn();
     let active_root = world.spawn();
     let inactive_count = CHANGE_CHUNK_ROWS + CHANGE_CHUNK_ROWS / 2;
+    let mut children = Vec::new();
     let mut active = Vec::new();
     for index in 0..inactive_count + CHANGE_CHUNK_ROWS {
         let child = world.spawn();
@@ -71,25 +67,24 @@ fn rows_under_active_skip_inactive_rows_across_chunks() {
             world.set_parent(child, active_root);
             active.push(child);
         }
+        children.push(child);
     }
     world.set_active(inactive_root, false);
 
     let table = world
         .archetypes()
-        .tables(IncludeInactive)
+        .tables()
         .find(|table| !table.is_empty() && table.has_component(ComponentTypeId::of::<Position>()))
         .expect("children share one table");
-    let rows: Vec<(usize, Entity)> = table.rows(Active).collect();
+    let rows: Vec<(usize, Entity)> = table.rows().collect();
+    assert_eq!(
+        rows,
+        children.iter().copied().enumerate().collect::<Vec<_>>()
+    );
 
-    assert_eq!(
-        rows.iter().map(|&(_, entity)| entity).collect::<Vec<_>>(),
-        active
-    );
-    assert!(rows.iter().all(|&(row, _)| row >= inactive_count));
-    assert_eq!(
-        table.rows(IncludeInactive).count(),
-        inactive_count + CHANGE_CHUNK_ROWS
-    );
+    let mut visited = Vec::new();
+    world.for_each_component::<Position>(Active, |entity, _| visited.push(entity));
+    assert_eq!(visited, active);
 }
 
 #[test]

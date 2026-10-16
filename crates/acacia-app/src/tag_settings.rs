@@ -4,7 +4,7 @@ use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::Table;
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::Value;
-use acacia_ecs::{IncludeInactive, Resource, TagRegistry, Tags, World};
+use acacia_ecs::{Resource, TagRegistry, Tags, World};
 use alloc::{
     boxed::Box,
     string::{String, ToString},
@@ -52,7 +52,7 @@ impl SettingsProvider for TagSettings {
                 field: "tags".to_string(),
                 message,
             })?;
-        for entity in world.entities(IncludeInactive) {
+        for entity in world.entities() {
             if let Some(tags) = world.get_component::<Tags>(entity) {
                 if tags.iter().any(|tag| registry.name(tag).is_none()) {
                     return Err(SettingsError::InvalidValue {

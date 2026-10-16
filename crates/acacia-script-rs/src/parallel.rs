@@ -456,10 +456,16 @@ impl DeclaredScriptNode {
     }
 
     fn instances(&self, cell: WorldAccess<'_>, policy: ActivityPolicyKind) -> Vec<Entity> {
+        let active_only = policy == ActivityPolicyKind::Active;
         let mut entities = Vec::new();
-        for table in cell.archetypes().tables(policy) {
+        for table in cell.archetypes().tables() {
             if table.has_component(self.cid) {
-                entities.extend(table.rows(policy).map(|(_, entity)| entity));
+                entities.extend(
+                    table
+                        .rows()
+                        .map(|(_, entity)| entity)
+                        .filter(|&entity| !active_only || cell.is_active_in_hierarchy(entity)),
+                );
             }
         }
         entities.sort_by_key(|e| e.index());

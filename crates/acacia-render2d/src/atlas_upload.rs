@@ -21,7 +21,7 @@
 
 use acacia_app::{App, Plugin};
 use acacia_core::{AssetId, Resource, TypedComponentTypeId};
-use acacia_ecs::{IncludeInactive, Phase};
+use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::Handle;
@@ -286,7 +286,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     snapshot_into(world, &mut scratch.sprite_overrides);
     let atlas_cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
     let normal_cache_present = world.get_resource::<SpriteNormalMapBindings>().is_some();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if !table.has_component(renderer_tid.raw()) {
             continue;
         }
@@ -295,7 +295,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
             table,
             &mut scratch.active_overrides,
         );
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows() {
             let Some(renderer) = world.get_component_with_id(entity, renderer_tid) else {
                 continue;
             };

@@ -79,7 +79,7 @@ fn world_with_columns() -> World {
 fn assert_active_matches_nonempty(world: &World) {
     let expected: Vec<_> = world
         .archetypes()
-        .tables(IncludeInactive)
+        .tables()
         .filter(|table| !table.is_empty())
         .map(|table| table.id())
         .collect();

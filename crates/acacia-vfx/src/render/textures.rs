@@ -68,11 +68,11 @@ fn collect_authored_texture_ids(world: &World, out: &mut Vec<AssetId>) {
 #[cfg(any(feature = "particles2d", feature = "particles3d"))]
 fn collect_system_texture_ids<C: ParticleSystemComponent>(world: &World, out: &mut Vec<AssetId>) {
     let emitter_tid = ComponentTypeId::of::<C>();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if !table.has_component(emitter_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows() {
             if let Some(emitter) = world.get_component::<C>(entity) {
                 push_texture_id(out, resolve_effect_texture(world, emitter.effect_ref()));
                 // Released sub-emitter particles draw with their child

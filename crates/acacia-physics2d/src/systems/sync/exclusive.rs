@@ -1,7 +1,7 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::Without;
-use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
+use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D, World};
 use hashbrown::HashMap;
 
 use crate::components::{
@@ -211,11 +211,11 @@ fn insert_prev_global_transforms(
 pub(crate) fn collect_world_ids(world: &World) -> HashMap<Entity, WorldId2D> {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let mut out = HashMap::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if !table.has_component(rb_tid) {
             continue;
         }
-        for (_, entity) in table.rows(IncludeInactive) {
+        for (_, entity) in table.rows() {
             if let Some(rb) = world.get_component::<Rigidbody2D>(entity) {
                 out.insert(entity, rb.world);
             }

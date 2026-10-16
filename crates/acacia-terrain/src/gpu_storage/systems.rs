@@ -1,5 +1,4 @@
 use super::*;
-use acacia_ecs::IncludeInactive;
 
 /// ECS system that walks every [`Terrain3D`] entity and ensures it
 /// has a [`TerrainGpuStorage`] with allocated textures matching
@@ -122,11 +121,11 @@ pub fn drain_terrain_gpu_release_queue_system(world: &mut World) {
 fn collect_terrains(world: &World) -> Vec<acacia_core::Entity> {
     let tid = ComponentTypeId::of::<Terrain3D>();
     let mut out = Vec::new();
-    for table in world.archetypes().tables(IncludeInactive) {
+    for table in world.archetypes().tables() {
         if !table.has_component(tid) {
             continue;
         }
-        out.extend(table.rows(IncludeInactive).map(|(_, entity)| entity));
+        out.extend(table.rows().map(|(_, entity)| entity));
     }
     out
 }

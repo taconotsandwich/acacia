@@ -72,7 +72,7 @@ fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
 
     fn node_count(world: &World) -> usize {
         world
-            .entities(acacia_ecs::IncludeInactive)
+            .entities()
             .filter(|&entity| acacia_node::is_node_entity(world, entity))
             .count()
     }
