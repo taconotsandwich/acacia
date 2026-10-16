@@ -1,5 +1,5 @@
 use super::*;
-use crate::render_coordinator::VisibleRenderers;
+use crate::render_coordinator::{VisibleRenderers, VIEWPORT_SETTLE_FRAME_REQUESTS};
 use crate::test_play_backend::{session, Backend};
 use crate::viewport_contract::ViewportRenderer;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER};
@@ -57,6 +57,90 @@ fn measure_viewport(render: &RenderCoordinator, session: &mut EditorSession, doc
         },
         Instant::now(),
     );
+}
+
+/// One tick with the Game View at the size the frontend last reported for
+/// it, or before it reported any.
+fn tick_game_view(
+    render: &RenderCoordinator,
+    session: &mut EditorSession,
+    dock: &DockState,
+    game_view: Option<RenderBufferMetrics>,
+) -> EditorFrameUpdate {
+    assert!(dock.is_game_view_visible());
+    let published = session.publish_snapshot();
+    render.tick_visible(
+        session,
+        &published,
+        dock,
+        &ViewportInput::default(),
+        EditorSurfaceMetrics {
+            game_view,
+            ..metrics()
+        },
+        Instant::now(),
+    )
+}
+
+/// The size of the Game View frame a tick handed the frontend, if any.
+fn game_view_frame_size(update: &EditorFrameUpdate) -> Option<(u32, u32)> {
+    update
+        .surfaces
+        .game_view_frame
+        .as_ref()
+        .map(|frame| (frame.surface.width, frame.surface.height))
+}
+
+#[test]
+fn a_game_view_shown_before_it_is_measured_draws_nothing_until_it_is() {
+    let render = render();
+    let mut session = session(Backend::default());
+    render.request_game_view(VIEWPORT_SETTLE_FRAME_REQUESTS);
+    let mut dock = DockState::new();
+    dock.select_panel(GAME_VIEW);
+    let shown = tick_game_view(&render, &mut session, &dock, None);
+    assert!(
+        !shown.surfaces.renderer_advanced,
+        "the Game View drew at {:?} before the frontend measured it",
+        render.game_view_size()
+    );
+    assert_eq!(game_view_frame_size(&shown), None);
+    let size = Some(RenderBufferMetrics::new(320, 180, 1.0));
+    let measured = tick_game_view(&render, &mut session, &dock, size);
+    assert!(measured.surfaces.renderer_advanced);
+    assert_eq!(render.game_view_size(), (320, 180));
+    assert_eq!(game_view_frame_size(&measured), Some((320, 180)));
+    render.shutdown();
+}
+
+#[test]
+fn a_game_view_shown_again_draws_the_world_replaced_while_it_was_hidden() {
+    let render = render();
+    let mut session = session(Backend::default());
+    render.request_game_view(VIEWPORT_SETTLE_FRAME_REQUESTS);
+    let mut dock = DockState::new();
+    dock.select_panel(GAME_VIEW);
+    let size = Some(RenderBufferMetrics::new(320, 180, 1.0));
+    for _ in 0..=VIEWPORT_SETTLE_FRAME_REQUESTS {
+        tick_game_view(&render, &mut session, &dock, size);
+    }
+    assert!(
+        !tick_game_view(&render, &mut session, &dock, size)
+            .surfaces
+            .renderer_advanced,
+        "a settled Game View stops drawing"
+    );
+    dock.select_panel(acacia_editor::panels::VIEWPORT);
+    let replaced = session.new_world_with_root(None, acacia_editor::state::NodeDimension::D2);
+    render.refresh_editor(&mut session, &replaced.refresh_hints);
+    tick(&render, &mut session, &dock);
+    dock.select_panel(GAME_VIEW);
+    // The frontend reports the panel's size a layout after it is shown.
+    let shown = tick_game_view(&render, &mut session, &dock, None);
+    let measured = tick_game_view(&render, &mut session, &dock, size);
+    assert!(shown.surfaces.renderer_advanced || measured.surfaces.renderer_advanced);
+    assert_eq!(render.game_view_size(), (320, 180));
+    render.shutdown();
 }
 
 #[test]

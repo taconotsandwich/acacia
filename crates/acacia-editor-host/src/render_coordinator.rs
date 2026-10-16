@@ -76,6 +76,10 @@ struct RenderState {
     /// of its first render, so neither draws one before then.
     viewport_measured: bool,
     asset_preview_measured: bool,
+    /// Whether the Game View knows the size it draws at, measured or fixed
+    /// by its profile. Before then a frame would be drawn and shown at
+    /// whatever size the renderer last had, spending its frame requests.
+    game_view_measured: bool,
     active_viewport_preview: Option<ViewportPreviewKey>,
     active_asset_preview: Option<ViewportPreviewKey>,
     timeline_scrub: TimelineScrubState,
@@ -99,6 +103,7 @@ impl RenderCoordinator {
                 game_view_requests: initial_requests,
                 viewport_measured: false,
                 asset_preview_measured: false,
+                game_view_measured: false,
                 active_viewport_preview: None,
                 active_asset_preview: None,
                 timeline_scrub: TimelineScrubState::default(),

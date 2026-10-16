@@ -118,6 +118,7 @@ impl RenderCoordinator {
             game_view_requests,
             viewport_measured,
             asset_preview_measured,
+            game_view_measured,
             active_viewport_preview,
             active_asset_preview,
             timeline_scrub,
@@ -141,6 +142,7 @@ impl RenderCoordinator {
             game_input,
             game_view,
             game_view_requests,
+            game_view_measured,
             timeline_scrub.is_active(),
         );
         assert_live_surface_projection(
@@ -454,6 +456,7 @@ fn drive_game_view_surface(
     input: GameViewSurfaceDrive<'_>,
     renderer: &mut ViewportRenderer,
     frame_requests: &mut u8,
+    measured: &mut bool,
     scrubbing: bool,
 ) -> GameViewSurfaceTick {
     let GameViewSurfaceDrive {
@@ -470,6 +473,7 @@ fn drive_game_view_surface(
     let mut size_changed = false;
 
     if let Some(metrics) = render_surface.filter(|_| visible) {
+        *measured = true;
         let (width, height) = metrics.size();
         let old_size = (renderer.width(), renderer.height());
         renderer.resize_display(width, height, metrics.scale_factor);
@@ -480,13 +484,14 @@ fn drive_game_view_surface(
     }
 
     let requested_frames = *frame_requests;
-    let should_render = editor_surface_should_render(
-        drive_continuously,
-        visible,
-        requested_frames,
-        size_changed,
-        live_frame_available,
-    );
+    let should_render = *measured
+        && editor_surface_should_render(
+            drive_continuously,
+            visible,
+            requested_frames,
+            size_changed,
+            live_frame_available,
+        );
     if !should_render {
         let frame = capture_presentation(renderer, None).filter(|_| visible);
         return GameViewSurfaceTick {
