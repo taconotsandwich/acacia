@@ -142,15 +142,18 @@ impl EditorServices {
     }
 
     pub(super) fn shutdown_extensions(&self) {
-        if !self.extensions_active.replace(false)
-            || !self.extension_invocations.borrow().uses_coreclr()
+        if self.extensions_active.replace(false)
+            && self.extension_invocations.borrow().uses_coreclr()
         {
-            return;
+            self.shutdown_managed_session();
         }
-        #[cfg(all(
-            feature = "editor-package-acacia-rendering",
-            feature = "editor-package-acacia-ui"
-        ))]
+    }
+
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn shutdown_managed_session(&self) {
         if let Err(error) = crate::managed_editor::shutdown_startup_session() {
             self.session
                 .borrow_mut()
@@ -160,6 +163,13 @@ impl EditorServices {
                 ));
         }
     }
+
+    /// Without the managed editor packages there is no session to stop.
+    #[cfg(not(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    )))]
+    fn shutdown_managed_session(&self) {}
 }
 
 #[cfg(test)]

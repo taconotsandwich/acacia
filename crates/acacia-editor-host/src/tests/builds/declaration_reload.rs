@@ -3,6 +3,10 @@ use acacia_editor::session::EditorJobStatus;
 #[derive(Debug, Clone, Copy)]
 enum BuildFixture {
     NativePlugins,
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    ))]
     Scripts,
 }
 
@@ -75,6 +79,10 @@ fn run_build(
         BuildFixture::NativePlugins => {
             work.start_native_plugins(&mut session.borrow_mut(), BuildFollowUp::None)
         }
+        #[cfg(all(
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        ))]
         BuildFixture::Scripts => work.start_scripts(&mut session.borrow_mut(), false),
     };
     assert!(start.worker_started, "{:?}", start.result);

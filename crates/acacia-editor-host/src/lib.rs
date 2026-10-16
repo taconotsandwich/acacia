@@ -3,7 +3,11 @@
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod activity_actions;
 
-#[cfg(all(test, feature = "editor-package-acacia-editor"))]
+#[cfg(all(
+    test,
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-rendering3d"
+))]
 #[path = "tests/import_registry.rs"]
 mod test_import_registry;
 
