@@ -584,3 +584,43 @@ fn edit_rename_opens_the_inline_field_with_the_caret_at_the_start() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Slint's inline rename is a `FlatField` (`world_hierarchy.slint` 343-366):
+/// Escape keeps the old name, takes the field down and lets go of the
+/// keyboard (`flat_field.slint` 115-125), so Edit > Rename opens it again.
+#[test]
+fn escape_in_an_inline_rename_keeps_the_name_and_drops_focus() {
+    let (mut app, thread, entity) = fixture();
+    let ids = nodes(&thread, 1);
+    let a = ids[0].clone();
+    let selection = a.clone();
+    thread
+        .handle()
+        .command(move |session| session.select_node(&selection))
+        .unwrap();
+    settle(&mut app);
+    let old = name(&thread, &a);
+    let open = |app: &mut App| {
+        menus::open(app, entity, "menu-edit");
+        let rename = menus::point(app, entity, "menu-edit", Some("rename"));
+        click_at(app, rename);
+        let input = item(app, entity, &a, "hierarchy-rename-input");
+        assert_eq!(focused(app), Some(input));
+        text_input(app, true);
+        input
+    };
+    let input = open(&mut app);
+    type_text(&mut app, "abc");
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    let field = focused(&app).is_some();
+    text_input(&mut app, field);
+    assert_eq!(name(&thread, &a), old);
+    assert!(!visible(&app, entity, input));
+    assert_eq!(focused(&app), None);
+    assert_eq!(selected(&thread), vec![a.clone()]);
+
+    let input = open(&mut app);
+    assert_eq!(text(&app, entity, input), old);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

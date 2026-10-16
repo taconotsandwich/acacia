@@ -12,6 +12,7 @@ use crate::{actions, elements::Elements};
 pub struct Rename {
     active: Option<RenameSession>,
     draft: Option<String>,
+    clear_focus: Option<u64>,
 }
 
 impl Rename {
@@ -45,8 +46,11 @@ impl Rename {
                     },
                 )?));
             }
+            // Escape keeps the old name and lets go of the keyboard, as
+            // Slint's FlatField does once the field closes.
             UiActionKind::Cancel => {
                 self.draft = None;
+                self.clear_focus = Some(event.window());
                 session
                     .with_session(move |session| session.cancel_rename(edit.kind, &edit.target))?;
             }
@@ -61,6 +65,9 @@ impl Rename {
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
     ) {
+        if let Some(window) = self.clear_focus.take() {
+            commands.clear_focus(window);
+        }
         let edit = current(snapshot);
         if self.active.as_ref() == edit {
             return;
