@@ -170,7 +170,8 @@ fn panel_text_follows_the_editor_type_scale() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         for (selector, size) in [
-            ("#menu-file-open", 18.667),
+            ("#menu-file-open", 12.0),
+            ("#menu-file .menu-label", 12.0),
             ("#hierarchy-filter", 12.0),
             ("#game-profile", 11.0),
             ("#game-camera-status", 11.0),
