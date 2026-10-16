@@ -14,6 +14,7 @@ use acacia_physics3d::{
     Rigidbody3D,
 };
 
+mod enablement;
 mod publish_events;
 
 fn make_app() -> App {

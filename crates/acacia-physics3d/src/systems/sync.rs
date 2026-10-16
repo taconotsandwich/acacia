@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::query::filter::{Changed, Without};
+use acacia_ecs::query::filter::{Added, Changed, With, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
 
@@ -37,6 +37,20 @@ type ChildColliderQuery<'w> = Query<
 
 const MAX_PARENT_CHAIN_DEPTH: usize = 32;
 
+/// Query for body colliders that were added or re-enabled since last sync.
+/// A body only builds its own collider when the body is created, so a
+/// collider disabled and enabled again on a live body is put back here.
+type AddedBodyColliderQuery<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static EcsCollider,
+        Option<&'static ColliderProps3D>,
+    ),
+    Active,
+    (Added<EcsCollider>, With<Rigidbody3D>),
+>;
+
 /// Query for entities whose `Collider3D` component has been mutated since last
 /// sync. This lets us detect runtime shape changes and rebuild the Rapier
 /// collider accordingly.
@@ -70,6 +84,7 @@ pub fn physics_sync(
     child_collider_query: ChildColliderQuery<'_>,
     changed_collider_query: ChangedColliderQuery<'_>,
     changed_props_query: ChangedPropsQuery<'_>,
+    added_body_collider_query: AddedBodyColliderQuery<'_>,
     mut physics_world: ResMut<PhysicsWorld3D>,
     config: Res<PhysicsConfig3D>,
 ) {
@@ -90,6 +105,13 @@ pub fn physics_sync(
     // Track entities whose colliders were just rebuilt so we don't re-process
     // them in the main sync loop below.
     let mut rebuilt_collider_entities = std::collections::HashSet::new();
+
+    for (entity, collider_shape, collider_props) in added_body_collider_query.iter() {
+        if physics_world.has_body(entity) && !physics_world.has_collider(entity) {
+            physics_world.sync_child_collider(entity, entity, collider_shape, collider_props, None);
+            rebuilt_collider_entities.insert(entity);
+        }
+    }
 
     for (entity, collider_shape, collider_props) in changed_collider_query.iter() {
         if physics_world.rebuild_collider(entity, collider_shape, collider_props, true) {
