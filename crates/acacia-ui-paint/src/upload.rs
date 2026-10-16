@@ -196,6 +196,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     }
 
     let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+        gpu_buffers.begin_frame(gpu)?;
         gpu_buffers.rebind_for_pipeline(gpu, pipeline_res)?;
         // Packages offer their own frames here, after the pipeline exists and
         // after retired sources lost their textures, so a frame never lands in

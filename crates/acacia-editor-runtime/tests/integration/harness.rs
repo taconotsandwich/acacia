@@ -243,6 +243,7 @@ impl Presenter {
             pass.set_bind_group(
                 0,
                 self.buffers
+                    .frame()
                     .image_bg
                     .as_ref()
                     .expect("the image view bind group"),

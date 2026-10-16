@@ -43,7 +43,7 @@ impl UiStencilCut {
             pass.set_stencil_reference(0);
             return;
         }
-        let Some(group) = &buffers.clip_mask_bg else {
+        let Some(group) = &buffers.frame().clip_mask_bg else {
             return;
         };
         pass.set_stencil_reference(1);
@@ -69,7 +69,7 @@ impl UiStencilCut {
             return;
         }
         self.marked = false;
-        let Some(group) = &buffers.clip_mask_bg else {
+        let Some(group) = &buffers.frame().clip_mask_bg else {
             return;
         };
         pass.set_stencil_reference(0);

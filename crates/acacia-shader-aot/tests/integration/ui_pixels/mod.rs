@@ -24,6 +24,7 @@ mod modes;
 mod resize;
 mod shadows;
 mod small_images;
+mod streaming;
 mod texture_sources;
 mod world_entries;
 mod world_text;
@@ -159,7 +160,11 @@ fn configured_world(
         .get_resource::<acacia_ui_paint::UiPipelineRes>()
         .is_some());
     if !world.resource::<UiDrawList>().batches.is_empty() {
-        assert!(world.resource::<UiGpuBuffers>().view_buffer.is_some());
+        assert!(world
+            .resource::<UiGpuBuffers>()
+            .frame()
+            .view_buffer
+            .is_some());
     }
     (world, feature)
 }

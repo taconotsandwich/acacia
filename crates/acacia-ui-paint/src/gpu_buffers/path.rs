@@ -12,6 +12,10 @@ pub struct UiPathGpuBuffer {
 }
 
 impl UiPathGpuBuffer {
+    pub(super) fn buffer(&self) -> Option<&api::Buffer> {
+        self.buffer.as_ref()
+    }
+
     pub(super) fn upload(
         &mut self,
         gpu: &GpuDevice,
@@ -25,11 +29,12 @@ impl UiPathGpuBuffer {
         let grow = vertices.len() > self.capacity;
         if grow {
             self.capacity = vertices.len().next_power_of_two();
-            self.buffer = Some(gpu.create_buffer(&api::BufferDescriptor {
-                label: Some("ui_path_buffer"),
-                size: (self.capacity * std::mem::size_of::<UiPathVertex>()) as u64,
-                usage: api::BufferUsages::STORAGE | api::BufferUsages::COPY_DST,
-            })?);
+            self.buffer = Some(super::frame::frame_buffer(
+                gpu,
+                "ui_path_buffer",
+                (self.capacity * std::mem::size_of::<UiPathVertex>()) as u64,
+                api::BufferUsages::STORAGE | api::BufferUsages::COPY_DST,
+            )?);
             self.bytes.clear();
         }
         let buffer = self.buffer.as_ref().expect("path vertices allocated");
@@ -74,9 +79,10 @@ impl super::UiGpuBuffers {
         pipeline: &UiPipelineRes,
         vertices: &[UiPathVertex],
     ) -> Result<(), GpuError> {
-        let Some(view) = &self.view_buffer else {
+        let frame = self.frames.current_mut();
+        let Some(view) = &frame.view_buffer else {
             return Ok(());
         };
-        self.path.upload(gpu, pipeline, view, vertices)
+        frame.path.upload(gpu, pipeline, view, vertices)
     }
 }

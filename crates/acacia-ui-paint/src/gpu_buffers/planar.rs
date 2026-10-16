@@ -94,11 +94,16 @@ fn create_entry(
     let view = texture.create_view(&api::TextureViewDescriptor::default());
     let cb = chroma[0].create_view(&api::TextureViewDescriptor::default());
     let cr = chroma[1].create_view(&api::TextureViewDescriptor::default());
-    let color = gpu.create_buffer(&api::BufferDescriptor {
-        label: Some("ui_planar_color"),
-        size: 160,
-        usage: api::BufferUsages::UNIFORM | api::BufferUsages::COPY_DST,
-    })?;
+    // Rewritten whenever a frame arrives with another conversion, so it lives
+    // where the CPU writes it in place.
+    let color = gpu.create_buffer_with_memory(
+        &api::BufferDescriptor {
+            label: Some("ui_planar_color"),
+            size: 160,
+            usage: api::BufferUsages::UNIFORM | api::BufferUsages::COPY_DST,
+        },
+        Some(acacia_gpu::MemoryIntent::CpuWriteOften),
+    )?;
     let group = |sampler| {
         gpu.create_bind_group(&api::BindGroupDescriptor {
             label: Some("ui_planar_image"),

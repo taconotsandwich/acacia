@@ -54,9 +54,10 @@ fn a_view_slot_a_pass_wrote_is_uploaded_again() {
         return;
     };
     let mut buffers = UiGpuBuffers::new();
-    buffers.view_stride = 256;
-    buffers.view_capacity = 2;
-    buffers.view_buffer = Some(
+    let frame = buffers.frames.current_mut();
+    frame.view_stride = 256;
+    frame.view_capacity = 2;
+    frame.view_buffer = Some(
         gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("ui view slots"),
             size: 512,
@@ -65,7 +66,7 @@ fn a_view_slot_a_pass_wrote_is_uploaded_again() {
         .unwrap(),
     );
     let cached = |buffers: &UiGpuBuffers| {
-        let cache = buffers.upload_cache.lock().unwrap();
+        let cache = buffers.frame().upload_cache.lock().unwrap();
         cache.view_matrices.get(&1).copied()
     };
     let window = orthographic_2d(520.0, 620.0);
