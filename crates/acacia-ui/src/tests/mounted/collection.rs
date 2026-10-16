@@ -285,3 +285,38 @@ fn two_mounts_and_two_views_keep_separate_projection_identities() {
     assert_eq!(presentation_collection(&second, collection()), Ok(vec![]));
     assert_eq!(second.resolve(a), Err(UiHandleRefusal::ForeignInstance));
 }
+
+#[test]
+fn growing_a_collection_row_by_row_keeps_its_slot_ranges_few() {
+    const ROWS: i64 = 64;
+    let mut state = mount();
+    let mut records = vec![record(0, "first")];
+    replace_presentation_collection(&mut state, collection(), records.clone()).unwrap();
+    let first = item(&state, 0, "label");
+    let node = state.resolve(first).unwrap();
+    for value in 1..ROWS {
+        records.push(record(value, "row"));
+        replace_presentation_collection(&mut state, collection(), records.clone()).unwrap();
+    }
+    // Other mounts take slots meanwhile, so a row may still need a range of
+    // its own, but each such range is at least as large as all before it.
+    let ranges = state.slot_ranges().count();
+    assert!(
+        ranges <= 2 + ROWS.ilog2() as usize,
+        "{ranges} slot ranges for {ROWS} rows"
+    );
+    assert_eq!(state.resolve(first), Ok(node));
+    assert_eq!(
+        state.read_text(item(&state, ROWS - 1, "label")),
+        Ok(Some("row".into()))
+    );
+    records.remove(0);
+    replace_presentation_collection(&mut state, collection(), records.clone()).unwrap();
+    assert_eq!(state.resolve(first), Err(UiHandleRefusal::Stale));
+    records.push(record(ROWS, "again"));
+    replace_presentation_collection(&mut state, collection(), records).unwrap();
+    assert_eq!(state.resolve(first), Err(UiHandleRefusal::Stale));
+    let again = item(&state, ROWS, "label");
+    assert_eq!(state.resolve(again), Ok(node));
+    assert_eq!(state.read_text(again), Ok(Some("again".into())));
+}

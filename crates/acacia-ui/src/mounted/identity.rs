@@ -102,10 +102,12 @@ impl MountedUiInstance {
         if u64::from(node) < self.slot_capacity {
             return Some(self.slot_base + u64::from(node));
         }
-        let segment = self.slot_extra.iter().rev().find(|segment| {
-            node >= segment.first_node && u64::from(node - segment.first_node) < segment.capacity
-        })?;
-        Some(segment.base + u64::from(node - segment.first_node))
+        let at = self
+            .slot_extra
+            .partition_point(|segment| segment.first_node <= node);
+        let segment = self.slot_extra.get(at.checked_sub(1)?)?;
+        (u64::from(node - segment.first_node) < segment.capacity)
+            .then(|| segment.base + u64::from(node - segment.first_node))
     }
 
     /// The node `id` names here, or why it names none.
@@ -127,10 +129,12 @@ impl MountedUiInstance {
                 return Some(offset as u32);
             }
         }
-        self.slot_extra.iter().find_map(|segment| {
-            let offset = id.slot.checked_sub(segment.base)?;
-            (offset < segment.capacity).then(|| segment.first_node + offset as u32)
-        })
+        let at = self
+            .slot_extra
+            .partition_point(|segment| segment.base <= id.slot);
+        let segment = self.slot_extra.get(at.checked_sub(1)?)?;
+        let offset = id.slot - segment.base;
+        (offset < segment.capacity).then(|| segment.first_node + offset as u32)
     }
 
     /// Every slot range a handle on this mount can fall in: its own, then the
@@ -151,6 +155,11 @@ impl MountedUiInstance {
     /// so the mount takes a further range for them. Ranges are never handed
     /// back. Recycled copies reuse slots with a new generation, so old handles
     /// cannot address the next record occupying them.
+    ///
+    /// Rows are added one copy at a time, so the last range grows in place
+    /// while no other mount has taken the slots after it. Once one has, the
+    /// next range is taken at least as large as every range before it, so a
+    /// mount holds few ranges however its growth interleaves with others'.
     pub(crate) fn reserve_slots(&mut self, node_count: usize) {
         let covered = self
             .slot_extra
@@ -162,7 +171,18 @@ impl MountedUiInstance {
         if node_count <= covered {
             return;
         }
-        let capacity = node_count - covered;
+        let needed = node_count - covered;
+        if let Some(last) = self.slot_extra.last_mut() {
+            let end = last.base + last.capacity;
+            if NEXT_SLOT
+                .compare_exchange(end, end + needed, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+            {
+                last.capacity += needed;
+                return;
+            }
+        }
+        let capacity = needed.max(covered - self.slot_capacity);
         let base = NEXT_SLOT.fetch_add(capacity, Ordering::Relaxed);
         self.slot_extra.push(SlotSegment {
             first_node: covered as u32,
