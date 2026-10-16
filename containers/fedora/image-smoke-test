@@ -154,6 +154,7 @@ check cmp "" cmp --version
 check flock "" flock --version
 check ip /usr/sbin/ip command -v ip
 check tc /usr/sbin/tc command -v tc
+check qemu "" qemu-system-aarch64 --version
 # The build sandbox's default seccomp profile blocks unshare. The Containerfile
 # marks only that invocation; normal invocations run the live kernel probes.
 if [[ "${ACACIA_IMAGE_BUILD:-0}" != 1 ]]; then
