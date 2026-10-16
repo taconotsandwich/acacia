@@ -19,25 +19,16 @@ use super::{gizmo, grid, ViewportGpuState, ViewportRenderer};
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
-    /// Build the headless render app at the given size with an editor camera but
-    /// no world yet (call [`set_world`](Self::set_world) to load one).
+    /// Build the headless render app at the given size on the shared test GPU,
+    /// with an editor camera but no world yet (call
+    /// [`set_world`](Self::set_world) to load one). The editor renders on its
+    /// app's device through [`new_with_gpu`](Self::new_with_gpu).
     ///
     /// Returns a renderer even if no GPU adapter is available; in that case
     /// `render()` yields an opaque-black buffer and `gpu_ready()` is false.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn new(width: u32, height: u32) -> Self {
-        #[cfg(any(test, feature = "test-support"))]
-        let gpu = crate::viewport_world::shared_test_gpu();
-        #[cfg(all(
-            not(any(test, feature = "test-support")),
-            feature = "editor-package-acacia-rendering"
-        ))]
-        let gpu = crate::viewport_world::app::create_editor_gpu().ok();
-        #[cfg(all(
-            not(any(test, feature = "test-support")),
-            not(feature = "editor-package-acacia-rendering")
-        ))]
-        let gpu = None;
-        Self::new_with_optional_gpu(width, height, gpu)
+        Self::new_with_optional_gpu(width, height, crate::viewport_world::shared_test_gpu())
     }
 
     pub fn new_with_gpu(width: u32, height: u32, gpu: GpuDevice) -> Self {

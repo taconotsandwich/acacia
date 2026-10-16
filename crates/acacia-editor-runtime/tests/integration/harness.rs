@@ -1,8 +1,6 @@
 //! The device, the pipeline, and the one call that renders a frame and reads
 //! it back. Everything here is the apparatus rather than a claim.
 
-use std::sync::Arc;
-
 use acacia_gpu::api::{
     Color, CommandEncoderDescriptor, Extent3d, LoadOp, Operations, RenderPassColorAttachment,
     RenderPassDescriptor, StoreOp, TextureDescriptor, TextureDimension, TextureFormat,
@@ -42,22 +40,16 @@ fn surface() -> UiDynamicSourceId {
 /// disagreement about the colour rather than target quantization.
 pub(crate) const TOLERANCE: u8 = 1;
 
-/// The GPU the baked library was compiled for.
-///
-/// Mirrors the editor runtime's own offscreen device rather than
-/// `acacia_gpu::test_helpers`: the native default on macOS is Metal, and the
-/// library baked into this crate holds wgpu artifacts.
-pub(crate) fn wgpu_gpu() -> Option<GpuDevice> {
+/// The GPU the baked library was compiled for: the target's native backend,
+/// opened the way the editor runtime opens its own offscreen device.
+pub(crate) fn native_gpu() -> Option<GpuDevice> {
     let config = acacia_gpu::adapter::graphics_config_from_adapter_env()
         .unwrap_or_else(|error| panic!("invalid GPU adapter policy: {error}"));
-    let result = GpuDevice::new_with_backend_factory(
-        None,
-        &config,
-        "wgpu",
-        Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-    )
-    .and_then(|device| acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software))
-    .map_err(|error| GpuProbeFailure::from_gpu_error(&error));
+    let result = GpuDevice::new_with_config(&config)
+        .and_then(|device| {
+            acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software)
+        })
+        .map_err(|error| GpuProbeFailure::from_gpu_error(&error));
 
     match classify_probe(gpu_requirement(), &result) {
         GpuProbeDisposition::Run => {

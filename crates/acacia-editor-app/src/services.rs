@@ -8,11 +8,13 @@ use acacia_editor_host::{
     startup::{create_dock, prepare_editor, renderers::initialize_renderers},
     viewport_contract::ViewportRenderer,
 };
+use acacia_gpu::GpuDevice;
 
 pub fn create(
     project: &Path,
     logs: LogCollectorReceiver,
     startup: &crate::startup::EditorStartup,
+    gpu: GpuDevice,
 ) -> Result<EditorServices, String> {
     let prepared = prepare_editor(project, false).map_err(|error| error.to_string())?;
     if let Some(failure) = &prepared.failure {
@@ -20,16 +22,13 @@ pub fn create(
         tracing::error!(project = %project.display(), %failure, "startup project failed to load");
     }
     let mut session = prepared.session;
-    // The viewport's baked shaders target wgpu. Its offscreen device stays
-    // separate from the application's native presentation device.
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    let gpu = acacia_editor_host::viewport_world::app::create_editor_gpu()
-        .map_err(|error| error.to_string())?;
-    let renderer = |width, height| {
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
-        return ViewportRenderer::new_with_gpu(width, height, gpu.clone());
-        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-        ViewportRenderer::new(width, height)
+    let renderer = |width, height| ViewportRenderer::new_with_gpu(width, height, gpu.clone());
+    // Without 3D rendering the viewports are stand-ins that draw nothing.
+    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+    let renderer = {
+        drop(gpu);
+        ViewportRenderer::new
     };
     let mut renderers = VisibleRenderers {
         viewport: renderer(1, 1),

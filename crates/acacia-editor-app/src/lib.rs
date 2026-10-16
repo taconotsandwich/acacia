@@ -55,10 +55,17 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
             )
         },
     );
+    // The viewports render on the device the window presents with, so the UI
+    // can sample what they render without the frame leaving the GPU.
+    let gpu = app
+        .world
+        .get_resource::<acacia_gpu::GpuDevice>()
+        .map(|gpu| gpu.clone())
+        .ok_or("the editor needs the application's GPU device")?;
     let (logs, receiver) = acacia_console::LogCollector::channel();
     app.add_resource(acacia_runtime::application::subscribe_logs(logs));
     let thread =
-        SessionThread::spawn_services(move || services::create(&project, receiver, &startup))
+        SessionThread::spawn_services(move || services::create(&project, receiver, &startup, gpu))
             .map_err(|error| error.to_string())?;
     thread
         .handle()

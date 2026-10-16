@@ -158,7 +158,7 @@ FaceCamera = false
 "#;
 
 // Every `render_frame` call in this binary builds its own app stack: a fresh
-// `wgpu::Instance`, an adapter enumeration, and pipelines, all torn down again
+// graphics instance, an adapter enumeration, and pipelines, all torn down again
 // before the call returns. Several of those at once in one process crash the
 // Vulkan loader: on Linux/Mesa the binary takes SIGSEGV in
 // `loader_get_icd_and_device` under `vkSetDebugUtilsObjectNameEXT` while other

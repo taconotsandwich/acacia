@@ -1,13 +1,9 @@
 use acacia_gpu::{GpuDevice, GpuError, GraphicsConfig};
 
-// The offscreen shader library is baked for wgpu, including on native Metal hosts.
+// The offscreen device runs the target's native backend, the one its shader
+// library is baked for.
 fn open(config: &GraphicsConfig) -> Result<GpuDevice, GpuError> {
-    let device = GpuDevice::new_with_backend_factory(
-        None,
-        config,
-        "wgpu",
-        std::sync::Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-    )?;
+    let device = GpuDevice::new_with_config(config)?;
     acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software)
 }
 

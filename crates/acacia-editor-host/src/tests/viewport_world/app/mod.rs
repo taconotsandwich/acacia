@@ -13,6 +13,35 @@ fn an_unavailable_gpu_preserves_the_headless_authoring_world() {
     assert!(app.world.get_resource::<GpuDevice>().is_none());
 }
 
+/// The viewports render on the device the editor presents with, which runs
+/// the backend the target links, so every shader the editor bakes must carry
+/// that backend's artifact.
+#[cfg(feature = "editor-package-acacia-rendering")]
+#[test]
+fn the_baked_editor_library_targets_the_backend_the_app_links() {
+    let linked = acacia_gpu::linked_backend(acacia_gpu::GraphicsBackendPreference::Native)
+        .expect("the target links a backend");
+    let library = acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
+        "ACACIA_EDITOR_SHADER_LIBRARY_PATH"
+    )))
+    .expect("the editor library is a valid baked artifact");
+    let missing: Vec<_> = library
+        .iter()
+        .filter(|(_, package)| package.artifact(linked.id).is_none())
+        .map(|(key, _)| key.shader.as_str())
+        .collect();
+
+    assert!(!library.is_empty(), "the editor bakes its shaders");
+    assert!(
+        missing.is_empty(),
+        "{} of {} baked editor shaders have no {} artifact, starting with {:?}",
+        missing.len(),
+        library.len(),
+        linked.name,
+        &missing[..missing.len().min(3)]
+    );
+}
+
 #[test]
 fn editor_viewport_pipeline_routing_is_split_from_app_bootstrap() {
     let app_src = include_str!("../../../viewport_world/app.rs");

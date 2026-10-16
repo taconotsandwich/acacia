@@ -111,7 +111,6 @@ editor-package-acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-image",
     "dep:acacia-render",
-    "dep:acacia-rhi-wgpu",
     "dep:acacia-shader",
     "dep:acacia-shader-aot",
     "acacia-editor-manifest?/editor-package-acacia-rendering",
@@ -206,7 +205,6 @@ acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-manifest = { path = "../acacia-script-manifest" }

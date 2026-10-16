@@ -20,29 +20,29 @@ fn main() {
     }
 }
 
-// Bake the wgpu shader library the render-capable play backend embeds in its
+// Bake the shader library the render-capable play backend embeds in its
 // offscreen render app (`build_render_app`). The material and UI GPU pipelines
 // require a `ShaderVariantCache`, so the headless `render_frame` route needs a
-// baked library exactly like the editor shell's viewport does.
+// baked library exactly like the editor shell's viewport does. Its device runs
+// the target's native backend, so the library holds that backend's artifacts.
 #[cfg(feature = "editor-package-acacia-rendering")]
 fn bake_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
         acacia_engine_packages::CargoFeatureContext::EditorRuntime,
     );
     let registries = acacia_shader_aot::player_shader_registries(&enabled_packages);
-    let library = acacia_shader_aot::build_shader_library(
-        &registries,
-        &[acacia_shader_aot::ShaderBackend::Wgpu],
-    )
-    .expect("failed to bake the editor runtime wgpu shader library");
+    let backend = acacia_shader_aot::ShaderBackend::native_for_target_os(
+        &std::env::var("CARGO_CFG_TARGET_OS").expect("CARGO_CFG_TARGET_OS is set"),
+    );
+    let library = acacia_shader_aot::build_shader_library(&registries, &[backend])
+        .expect("failed to bake the editor runtime shader library");
     let bytes = library
         .encode()
-        .expect("failed to encode the editor runtime wgpu shader library");
+        .expect("failed to encode the editor runtime shader library");
     let path = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR is set"))
         .join("editor-runtime-shaders.acsl");
     if std::fs::read(&path).ok().as_deref() != Some(bytes.as_slice()) {
-        std::fs::write(&path, bytes)
-            .expect("failed to write the editor runtime wgpu shader library");
+        std::fs::write(&path, bytes).expect("failed to write the editor runtime shader library");
     }
     println!(
         "cargo:rustc-env=ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH={}",

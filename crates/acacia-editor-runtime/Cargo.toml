@@ -240,7 +240,6 @@ editor-package-acacia-post = [
 editor-package-acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-render",
-    "dep:acacia-rhi-wgpu",
     "dep:acacia-shader",
     "dep:acacia-shader-aot",
     "acacia-gpu/editor-backend",
@@ -365,7 +364,6 @@ acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
 # `scripting` is the C# managed host the backend calls unconditionally
 # (`managed_play_is_loaded`, `setup_managed_play`, ...). It is named explicitly -
 # rather than relying on another workspace member unifying the default-on
@@ -420,7 +418,7 @@ uuid = { workspace = true }
 
 [build-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-# Bakes the wgpu shader library embedded by the render-capable play backend's
+# Bakes the shader library embedded by the render-capable play backend's
 # offscreen render app (`build_render_app`). Mirrors the editor shell's bake so
 # the headless `render_frame` path has the `ShaderVariantCache` the material and
 # UI GPU pipelines require.
@@ -438,7 +436,7 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 # The video presentation readback test drives the UI paint pipeline directly:
 # it builds the pipelines, uploads a frame's planes, and renders one surface.
-# `acacia-ui` re-exports none of that, and the test needs the baked wgpu shader
+# `acacia-ui` re-exports none of that, and the test needs the baked shader
 # library this crate's build script produces, which is why it lives here.
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 tempfile = { workspace = true }

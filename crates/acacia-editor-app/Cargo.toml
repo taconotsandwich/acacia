@@ -27,6 +27,7 @@ acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
 acacia-core = { path = "../acacia-core" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-project = { path = "../acacia-project" }

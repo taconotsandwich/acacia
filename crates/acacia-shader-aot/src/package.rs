@@ -38,6 +38,17 @@ impl ShaderBackend {
             Self::Ash => "ash",
         }
     }
+
+    /// The backend `acacia-gpu` links for `target_os` when its `wgpu` feature
+    /// is off, matching the player's rule in acacia-build. A build script
+    /// passes `CARGO_CFG_TARGET_OS`, since it runs on the host.
+    pub fn native_for_target_os(target_os: &str) -> Self {
+        match target_os {
+            "macos" => Self::Metal,
+            "linux" | "windows" => Self::Ash,
+            _ => Self::Wgpu,
+        }
+    }
 }
 
 impl fmt::Display for ShaderBackend {

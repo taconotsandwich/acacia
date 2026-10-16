@@ -61,12 +61,9 @@ pub(super) fn build_render_app(gpu: Option<acacia_gpu::GpuDevice>) -> App {
     app.add_plugin(RenderPlugin3D);
     #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
     app.add_plugin(RenderCorePlugin);
-    // The offscreen render app embeds a wgpu-baked shader library, so its GPU
-    // device must run on the Acacia RHI wgpu backend for the baked artifacts to
-    // match the linked backend -- the native `GpuPlugin` default is Metal on
-    // macOS, which the wgpu library has no artifact for. Mirrors the editor
-    // shell's viewport GPU. Absent a device the caller reports "no GPU adapter"
-    // and skips gracefully.
+    // The offscreen render app embeds a shader library baked for the target's
+    // native backend, the one its device runs. Absent a device the caller
+    // reports "no GPU adapter" and skips gracefully.
     if let Some(gpu) = gpu {
         GpuPlugin::insert_device(&mut app, gpu);
     }
