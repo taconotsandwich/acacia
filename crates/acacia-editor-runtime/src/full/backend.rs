@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use acacia_editor_play::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
@@ -459,11 +459,11 @@ impl PlayModeBackend for RuntimePlayBackend {
         input::debug_state(session)
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         let had_managed_runtime = session.scripting.is_some();
-        let result = world_node::apply_to_live_world(&mut session.app.world, node);
+        let result = world_node::apply_to_live_world(&mut session.app.world, node, edit);
         let managed_runtime_was_terminated = result.is_err()
             && had_managed_runtime
             && !acacia_runtime::managed_play_is_loaded(&session.app.world);

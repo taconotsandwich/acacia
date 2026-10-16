@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     play::{
-        NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayLogLevel,
-        PlayModeBackend, PlaySessionState, RenderedFrame, ScriptReloadResult,
+        LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
+        PlayLogLevel, PlayModeBackend, PlaySessionState, RenderedFrame, ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel},
@@ -215,14 +215,18 @@ impl EditorSession {
         self.play.bake_navmesh(vertices, indices, params)
     }
 
-    pub fn apply_live_node_edit(&mut self, node_id: &str) -> Result<bool, String> {
+    pub fn apply_live_node_edit(
+        &mut self,
+        node_id: &str,
+        edit: &LiveNodeEdit,
+    ) -> Result<bool, String> {
         if !self.play_backend_active() {
             return Ok(false);
         }
         let node = self
             .node_data_for_live_edit(node_id)
             .map_err(|error| format!("Live edit skipped: {error}"))?;
-        self.play.apply_node(&node)?;
+        self.play.apply_node(&node, edit)?;
         Ok(true)
     }
 

@@ -11,8 +11,9 @@ use std::path::Path;
 
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode,
+    ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 
@@ -148,8 +149,8 @@ impl PlayModeBackend for RecordingBackend {
         })
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        self.record(format!("apply_node({})", node.name));
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.record(format!("apply_node({}, {edit:?})", node.name));
         Ok(())
     }
 

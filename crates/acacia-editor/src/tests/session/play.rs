@@ -1,19 +1,30 @@
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
-use acacia_node::NodeFile;
+use acacia_api_desc::{
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
+};
+use acacia_api_manifest::DescriptorManifest;
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
+use uuid::Uuid;
 
 use crate::{
-    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult},
-    state::ConsoleEntry,
+    play::{LiveNodeEdit, PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult},
+    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
+    state::{ConsoleEntry, EditorState, Node, NodeDimension},
 };
 
-use super::EditorSession;
+use super::{EditorSession, InspectorFieldEdit, InspectorNodeAction};
+
+/// The live edits a backend received, as (node name, edited part).
+type LiveEdits = Arc<Mutex<Vec<(String, LiveNodeEdit)>>>;
 
 #[derive(Debug)]
 struct LifecycleBackend {
     active: bool,
     world: Option<NodeFile>,
     enter_logs: Vec<PlayLog>,
+    live_edits: LiveEdits,
 }
 
 impl LifecycleBackend {
@@ -22,6 +33,16 @@ impl LifecycleBackend {
             active: false,
             world: None,
             enter_logs: vec![PlayLog::error("runtime error")],
+            live_edits: LiveEdits::default(),
+        }
+    }
+
+    fn recording(live_edits: &LiveEdits) -> Self {
+        Self {
+            active: false,
+            world: None,
+            enter_logs: Vec::new(),
+            live_edits: Arc::clone(live_edits),
         }
     }
 }
@@ -69,6 +90,14 @@ impl PlayModeBackend for LifecycleBackend {
 
     fn scripts_loaded(&self) -> bool {
         false
+    }
+
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.live_edits
+            .lock()
+            .unwrap()
+            .push((node.name.to_string(), edit.clone()));
+        Ok(())
     }
 }
 
@@ -165,4 +194,96 @@ fn settings_edits_report_next_play_only_when_changed_during_active_play() {
         .set_project_setting("player/default_width", "2560")
         .is_success());
     assert_eq!(notices(&session), 2);
+}
+
+/// A world with one 3D node, Lamp, that carries an enableable Light.
+fn lamp_session() -> EditorSession {
+    let mut light = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Light").unwrap(),
+        "Light",
+        "Light",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    light.fields.push(acacia_api_desc::field_descriptor!(
+        "weight",
+        "Weight",
+        FieldType::F32
+    ));
+    light.enableable = true;
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(light);
+
+    let mut state = EditorState::default();
+    state.set_project("Play", "/tmp/play-live-edits", "Loaded");
+    state.set_world_document(
+        "assets/worlds/main.acacia",
+        &NodeHeader {
+            id: Uuid::new_v4(),
+            name: "main".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+    );
+    state.set_component_manifest(manifest);
+    let id = Uuid::new_v4().to_string();
+    let mut lamp = Node::new_with_dimension(&id, "Lamp", NodeDimension::D3);
+    lamp.components.insert(
+        "Light".into(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    state.set_nodes(vec![lamp]);
+    state.select_node(&id);
+    EditorSession::from_state(state)
+}
+
+fn inspector(session: &EditorSession) -> InspectorPanel {
+    let snapshot = session.snapshot();
+    InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
+}
+
+fn field_stamp(session: &EditorSession, component: &str, field: &str) -> String {
+    inspector(session)
+        .rows
+        .into_iter()
+        .find(|row| row.component == component && row.field_key == field)
+        .unwrap_or_else(|| panic!("no {component}.{field} row"))
+        .stamp
+}
+
+/// Edit-during-play hands the game only the part of the node an Inspector
+/// edit changed, so every other part keeps the state play gave it.
+#[test]
+fn inspector_edits_during_play_name_the_part_of_the_node_they_change() {
+    let live_edits = LiveEdits::default();
+    let mut session = lamp_session();
+    session
+        .install_play_backend(LifecycleBackend::recording(&live_edits))
+        .unwrap();
+    session.enter_play_mode().unwrap();
+
+    let weight = field_stamp(&session, "Light", "weight");
+    assert!(session
+        .edit_inspector_field(&weight, InspectorFieldEdit::Value("0.5"))
+        .is_success());
+    let position = field_stamp(&session, "", "position");
+    assert!(session
+        .edit_inspector_field(&position, InspectorFieldEdit::Value("1, 2, 3"))
+        .is_success());
+    let target = inspector(&session).target.stamp;
+    assert!(session
+        .act_on_inspector_node(&target, InspectorNodeAction::SetActive(false))
+        .is_success());
+
+    let lamp = |edit| ("Lamp".to_string(), edit);
+    assert_eq!(
+        *live_edits.lock().unwrap(),
+        [
+            lamp(LiveNodeEdit::ComponentFields("Light".to_string())),
+            lamp(LiveNodeEdit::Transform),
+            lamp(LiveNodeEdit::Active),
+        ]
+    );
+    session.exit_play_mode().unwrap();
 }

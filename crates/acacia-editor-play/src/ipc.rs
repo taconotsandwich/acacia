@@ -22,8 +22,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayStepResult, PlayUiCanvasSnapshot,
-    RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayStepResult,
+    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
 
 /// A request paired with the id its answer must echo.
@@ -115,6 +115,7 @@ pub enum Request {
     },
     ApplyNode {
         node: NodeData,
+        edit: LiveNodeEdit,
     },
     ReloadScripts {
         project_root: PathBuf,

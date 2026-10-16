@@ -6,6 +6,7 @@ use acacia_asset::ImportTarget;
 use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
+use acacia_editor_play::LiveNodeEdit;
 use acacia_node::file::{SerializedReferenceEntry, SerializedReferenceTable};
 use acacia_node::{
     DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeError, NodeFile,
@@ -90,13 +91,6 @@ fn late_failure_descriptor() -> NodeComponentDescriptor {
         let component = AtomicLateFailureComponent { value };
         world.add_component(entity, component);
         if component.value == 99 {
-            assert_eq!(
-                world
-                    .get_component::<AtomicFirstComponent>(entity)
-                    .map(|first| first.value),
-                Some(2),
-                "the earlier component update must have happened before the late failure"
-            );
             return Err(atomic_component_error(
                 "AtomicLateFailureComponent",
                 "injected late failure",

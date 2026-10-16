@@ -33,8 +33,8 @@ use acacia_process_supervisor::LineChannel;
 
 use crate::ipc::{Request, Response};
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
+    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
 
 use channel::Channel;
@@ -314,8 +314,11 @@ impl PlayModeBackend for IpcPlayBackend {
         }
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        self.ack(Request::ApplyNode { node: node.clone() })
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.ack(Request::ApplyNode {
+            node: node.clone(),
+            edit: edit.clone(),
+        })
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {

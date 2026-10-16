@@ -6,7 +6,9 @@ use std::io::Cursor;
 
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
-use acacia_editor_play::{NavBakeParams, PlayError, PlayModeBackend, ScriptReloadMode};
+use acacia_editor_play::{
+    LiveNodeEdit, NavBakeParams, PlayError, PlayModeBackend, ScriptReloadMode,
+};
 
 use crate::serve;
 
@@ -119,6 +121,7 @@ fn every_method() -> Vec<Request> {
         },
         Request::ApplyNode {
             node: minimal_node(),
+            edit: LiveNodeEdit::ComponentFields("Light".to_string()),
         },
         Request::ReloadScripts {
             project_root: PROJECT_ROOT.into(),
@@ -151,7 +154,7 @@ fn every_method_reaches_the_backend_with_its_arguments() {
             "send_pointer(12.5, -3.25, LeftButton)",
             "render_frame(BackendContractWorld, /projects/demo, 640x360, /tmp/frame.png)",
             "bake_navmesh(9 floats, 3 indices, radius Some(0.5))",
-            "apply_node(ContractRoot)",
+            "apply_node(ContractRoot, ComponentFields(\"Light\"))",
             "reload_scripts(/projects/demo)",
         ],
         "every mutating call must arrive once, in order, with its arguments"
@@ -300,6 +303,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
             },
             Request::ApplyNode {
                 node: minimal_node(),
+                edit: LiveNodeEdit::Active,
             },
             Request::ReloadScripts {
                 project_root: PROJECT_ROOT.into(),

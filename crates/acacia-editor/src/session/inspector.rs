@@ -1,4 +1,5 @@
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
+use crate::play::LiveNodeEdit;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::{InspectorPanel, InspectorRow};
 use crate::state::{ComponentArrayOp, ConsoleEntry};
@@ -42,7 +43,10 @@ impl EditorSession {
             return rejected("Inspector node changed or is not individually editable.");
         }
         let node = &panel.target.id;
-        let update_live = matches!(action, InspectorNodeAction::SetActive(_));
+        let live_edit = match action {
+            InspectorNodeAction::SetActive(_) => Some(LiveNodeEdit::Active),
+            _ => None,
+        };
         let mut result = match action {
             InspectorNodeAction::AttachComponent(component) => {
                 self.presentation.inspector.component_filter.clear();
@@ -70,8 +74,8 @@ impl EditorSession {
             InspectorNodeAction::ApplyNodeAsset => self.apply_node_asset_overrides(node),
             InspectorNodeAction::UnpackNodeAsset => self.unpack_node_instance(node),
         };
-        if update_live && result.is_success() {
-            if let Err(error) = self.apply_live_node_edit(node) {
+        if let Some(edit) = live_edit.filter(|_| result.is_success()) {
+            if let Err(error) = self.apply_live_node_edit(node, &edit) {
                 self.push_console_entry(ConsoleEntry::warn(error, "play"));
                 result.extend_refresh([EditorRefreshHint::Console]);
             }
@@ -130,6 +134,9 @@ impl EditorSession {
         {
             return rejected("This inspector field is read-only.");
         }
+        let live_edit = (panel.target.target_type == "node")
+            .then(|| live_edit_for_row(row))
+            .flatten();
         let mut result = match edit {
             InspectorFieldEdit::Value(value) => {
                 self.commit_inspector_value(&panel, row, &row.field_key, value)
@@ -196,8 +203,8 @@ impl EditorSession {
                 self.commit_inspector_value(&panel, row, &row.field_key, &mask.to_string())
             }
         };
-        if result.is_success() && panel.target.target_type == "node" {
-            if let Err(error) = self.apply_live_node_edit(&panel.target.id) {
+        if let Some(edit) = live_edit.filter(|_| result.is_success()) {
+            if let Err(error) = self.apply_live_node_edit(&panel.target.id, &edit) {
                 self.push_console_entry(ConsoleEntry::warn(error, "play"));
                 result.extend_refresh([EditorRefreshHint::Console]);
             }
@@ -297,6 +304,23 @@ impl EditorSession {
             _ => rejected("This inspector field has no authoring target."),
         }
     }
+}
+
+/// The part of the world node a field row writes, or `None` for a row that
+/// authors an asset the node only displays.
+fn live_edit_for_row(row: &InspectorRow) -> Option<LiveNodeEdit> {
+    let kind = row.editor_kind.as_str();
+    if kind.starts_with("node-asset-") || kind.starts_with("ui-") || kind == "css-stylesheet-field"
+    {
+        return None;
+    }
+    Some(if row.script {
+        LiveNodeEdit::Scripts
+    } else if row.component.is_empty() {
+        LiveNodeEdit::Transform
+    } else {
+        LiveNodeEdit::ComponentFields(row.component.clone())
+    })
 }
 
 fn rejected(message: &str) -> EditorCommandResult {

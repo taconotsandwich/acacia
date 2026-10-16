@@ -20,8 +20,8 @@ use std::rc::Rc;
 use acacia_node::{NodeData, NodeFile};
 
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
+    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -240,8 +240,8 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        let result = self.backend.apply_node(node);
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        let result = self.backend.apply_node(node, edit);
         self.note(format!("apply_node({})", node.name), ack(&result));
         result
     }

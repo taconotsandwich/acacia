@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use crate::play::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayModeBackend,
-    PlaySessionState, PlayStepResult, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
+    PlayModeBackend, PlaySessionState, PlayStepResult, RenderedFrame, ScriptReloadResult,
 };
 
 use super::{overlay_live_transforms, PlayDomain, PlayFrame, PlayStatus};
@@ -285,11 +285,15 @@ impl PlayDomain {
             .map_err(|error| format!("Navmesh bake failed: {error}"))
     }
 
-    pub(super) fn apply_node(&mut self, node: &acacia_node::NodeData) -> Result<(), String> {
+    pub(super) fn apply_node(
+        &mut self,
+        node: &acacia_node::NodeData,
+        edit: &LiveNodeEdit,
+    ) -> Result<(), String> {
         self.backend
             .as_mut()
             .expect("active backend checked above")
-            .apply_node(node)
+            .apply_node(node, edit)
             .map_err(|error| format!("Live edit skipped: {error}"))
     }
 

@@ -225,6 +225,23 @@ pub struct NavBakeReport {
     pub bounds_max: [f32; 3],
 }
 
+/// The part of a node one authoring edit changed. Edit-during-play applies
+/// only that part to the running node, so every other part keeps the state the
+/// game gave it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub enum LiveNodeEdit {
+    /// The node's active flag.
+    Active,
+    /// The node's local transform.
+    Transform,
+    /// The fields of the component stored under this key.
+    ComponentFields(String),
+    /// The enable bit of the component stored under this key.
+    ComponentEnabled(String),
+    /// The node's scripts and references, which managed play reconciles as one.
+    Scripts,
+}
+
 /// Failure modes a [`PlayModeBackend`] can report to the host.
 #[derive(Debug, thiserror::Error, Deserialize, Serialize)]
 pub enum PlayError {
@@ -416,11 +433,12 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
-    /// Apply one authoring node's latest serialized values into the active play
-    /// world. The editor uses this for edit-during-play after the authoring
-    /// state accepts an inspector write.
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        let _ = node;
+    /// Apply the part of one authoring node that `edit` names into the active
+    /// play world, leaving the rest of the live node as play has it. The editor
+    /// uses this for edit-during-play after the authoring state accepts an
+    /// inspector write.
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        let _ = (node, edit);
         Err(PlayError::backend(
             "this play backend does not support live node edits",
         ))

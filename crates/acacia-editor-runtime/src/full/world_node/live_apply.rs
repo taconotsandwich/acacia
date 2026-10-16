@@ -1,9 +1,7 @@
-use std::collections::HashSet;
-
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
-use acacia_editor_play::PlayError;
+use acacia_editor_play::{LiveNodeEdit, PlayError};
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{
     DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, SerializeFn,
@@ -15,12 +13,13 @@ use super::script_application::{apply_script_application, prepare_script_applica
 struct PreparedLiveComponentUpdate {
     name: String,
     type_id: ComponentTypeId,
-    serialize: SerializeFn,
+    serialize: Option<SerializeFn>,
     deserialize: DeserializeFn,
     value: acacia_binary::Value,
     enabled: bool,
 }
 
+/// The live component an edit replaces, kept so a failed edit can put it back.
 struct LiveComponentSnapshot {
     name: String,
     type_id: ComponentTypeId,
@@ -29,126 +28,75 @@ struct LiveComponentSnapshot {
     enabled: bool,
 }
 
-struct LiveNodeRollback {
-    active: bool,
-    transform_3d: Option<LocalTransform3D>,
-    transform_2d: Option<LocalTransform2D>,
-    restore_transform_3d: bool,
-    restore_transform_2d: bool,
-    components: Vec<LiveComponentSnapshot>,
-}
-
-impl LiveNodeRollback {
+impl LiveComponentSnapshot {
     fn capture(
         world: &World,
         entity: Entity,
-        node: &NodeData,
-        updates: &[PreparedLiveComponentUpdate],
+        update: &PreparedLiveComponentUpdate,
     ) -> Result<Self, PlayError> {
-        let mut captured_types = HashSet::new();
-        let mut components = Vec::new();
-        for update in updates {
-            if !captured_types.insert(update.type_id) {
-                continue;
-            }
-            let value = if world.has_component_by_id(entity, update.type_id) {
-                Some(
-                    (update.serialize)(world, entity)
-                        .map_err(|error| {
-                            PlayError::backend(format!(
-                                "failed to serialize live component '{}' before applying changes: \
-                                 {error}",
-                                update.name
-                            ))
-                        })?
-                        .ok_or_else(|| {
-                            PlayError::backend(format!(
-                                "failed to snapshot live component '{}' before applying changes",
-                                update.name
-                            ))
-                        })?,
-                )
-            } else {
-                None
-            };
-            components.push(LiveComponentSnapshot {
-                name: update.name.clone(),
-                type_id: update.type_id,
-                deserialize: update.deserialize.clone(),
-                enabled: world.is_instance_enabled_by_id(entity, update.type_id, 0),
-                value,
-            });
-        }
+        let value = if world.has_component_by_id(entity, update.type_id) {
+            let serialize = update.serialize.as_ref().ok_or_else(|| {
+                PlayError::backend(format!(
+                    "component '{}' has no authoring serializer",
+                    update.name
+                ))
+            })?;
+            Some(
+                serialize(world, entity)
+                    .map_err(|error| {
+                        PlayError::backend(format!(
+                            "failed to serialize live component '{}' before applying changes: \
+                             {error}",
+                            update.name
+                        ))
+                    })?
+                    .ok_or_else(|| {
+                        PlayError::backend(format!(
+                            "failed to snapshot live component '{}' before applying changes",
+                            update.name
+                        ))
+                    })?,
+            )
+        } else {
+            None
+        };
         Ok(Self {
-            active: world
-                .get_component::<acacia_ecs::Disabled>(entity)
-                .is_none(),
-            transform_3d: world
-                .get_component::<LocalTransform3D>(entity)
-                .map(|transform| *transform),
-            transform_2d: world
-                .get_component::<LocalTransform2D>(entity)
-                .map(|transform| *transform),
-            restore_transform_3d: node.transform_3d.is_some(),
-            restore_transform_2d: node.transform_2d.is_some(),
-            components,
+            name: update.name.clone(),
+            type_id: update.type_id,
+            deserialize: update.deserialize.clone(),
+            enabled: world.is_instance_enabled_by_id(entity, update.type_id, 0),
+            value,
         })
     }
 
-    fn restore(self, world: &mut World, entity: Entity) -> Vec<String> {
-        let mut errors = Vec::new();
-        for snapshot in self.components.into_iter().rev() {
-            match snapshot.value {
-                Some(value) => {
-                    world.set_instance_enabled_by_id(entity, snapshot.type_id, 0, snapshot.enabled);
-                    if let Err(error) = (snapshot.deserialize)(world, entity, &value) {
-                        errors.push(format!(
-                            "failed to restore component '{}': {error}",
-                            snapshot.name
-                        ));
-                    }
-                }
-                None => {
-                    if let Err(error) = world.remove_component_by_id(entity, snapshot.type_id) {
-                        errors.push(format!(
-                            "failed to remove newly added component '{}': {error}",
-                            snapshot.name
-                        ));
-                    }
-                }
+    fn restore(self, world: &mut World, entity: Entity) -> Result<(), String> {
+        match self.value {
+            Some(value) => {
+                world.set_instance_enabled_by_id(entity, self.type_id, 0, self.enabled);
+                (self.deserialize)(world, entity, &value).map_err(|error| {
+                    format!("failed to restore component '{}': {error}", self.name)
+                })
             }
+            None => world
+                .remove_component_by_id(entity, self.type_id)
+                .map(|_| ())
+                .map_err(|error| {
+                    format!(
+                        "failed to remove newly added component '{}': {error}",
+                        self.name
+                    )
+                }),
         }
-        if self.restore_transform_3d {
-            match self.transform_3d {
-                Some(transform) => {
-                    world.add_component(entity, transform);
-                }
-                None => {
-                    world.remove_component::<LocalTransform3D>(entity);
-                }
-            }
-        }
-        if self.restore_transform_2d {
-            match self.transform_2d {
-                Some(transform) => {
-                    world.add_component(entity, transform);
-                }
-                None => {
-                    world.remove_component::<LocalTransform2D>(entity);
-                }
-            }
-        }
-        world.set_active(entity, self.active);
-        world.propagate_active_hierarchy();
-        world.propagate_transforms_3d();
-        world.propagate_transforms_2d();
-        errors
     }
 }
 
+/// Apply the one part of `node` that `edit` names to its live entity. Every
+/// other part keeps the state the running game gave it, so a body play moved
+/// stays where play put it when an unrelated field is edited.
 pub(in crate::full) fn apply_to_live_world(
     world: &mut World,
     node: &NodeData,
+    edit: &LiveNodeEdit,
 ) -> Result<(), PlayError> {
     let entity = world
         .lookup_by_id(node.id)
@@ -160,42 +108,28 @@ pub(in crate::full) fn apply_to_live_world(
         ));
     }
 
-    let (updates, script_application) = {
-        let registry = world
-            .get_resource::<NodeComponentRegistry>()
-            .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-        let mut updates = Vec::new();
-        for (name, value) in &node.components {
-            if name == "acacia.core.Disabled" {
-                continue;
-            }
-            if let Some((descriptor, value)) = live_component_update(&registry, name, value)? {
-                updates.push(PreparedLiveComponentUpdate {
-                    name: descriptor.name.to_string(),
-                    type_id: descriptor.type_id,
-                    serialize: descriptor.serialize_fn.clone().ok_or_else(|| {
-                        PlayError::backend(format!(
-                            "component '{}' has no authoring serializer",
-                            descriptor.name
-                        ))
-                    })?,
-                    deserialize: descriptor.deserialize_fn.clone(),
-                    enabled: node.components[name]
-                        .as_table()
-                        .map(acacia_node::component_table_enabled)
-                        .unwrap_or(true),
-                    value,
-                });
-            }
+    match edit {
+        LiveNodeEdit::Active => {
+            world.set_active(
+                entity,
+                !node.components.contains_key("acacia.core.Disabled"),
+            );
         }
-        let script_application = prepare_script_application(world, entity, node, &registry)?;
-        (updates, script_application)
-    };
-    let rollback = LiveNodeRollback::capture(world, entity, node, &updates)?;
+        LiveNodeEdit::Transform => apply_transform(world, entity, node),
+        LiveNodeEdit::ComponentFields(key) => apply_component_fields(world, entity, node, key)?,
+        LiveNodeEdit::ComponentEnabled(key) => {
+            apply_component_enabled(world, entity, node, key)?;
+        }
+        LiveNodeEdit::Scripts => apply_scripts(world, entity, node)?,
+    }
 
-    let active = !node.components.contains_key("acacia.core.Disabled");
-    world.set_active(entity, active);
+    world.propagate_active_hierarchy();
+    world.propagate_transforms_3d();
+    world.propagate_transforms_2d();
+    Ok(())
+}
 
+fn apply_transform(world: &mut World, entity: Entity, node: &NodeData) {
     if let Some(transform) = &node.transform_3d {
         world.add_component(
             entity,
@@ -216,56 +150,108 @@ pub(in crate::full) fn apply_to_live_world(
             },
         );
     }
+}
 
-    for update in updates {
-        if let Err(error) = (update.deserialize)(world, entity, &update.value) {
-            let error = PlayError::backend(format!("failed to apply {}: {error}", update.name));
-            return Err(rollback_live_node_error(
-                world, entity, rollback, error, false,
-            ));
+fn apply_component_fields(
+    world: &mut World,
+    entity: Entity,
+    node: &NodeData,
+    key: &str,
+) -> Result<(), PlayError> {
+    let Some(update) = prepare_component_update(world, node, key)? else {
+        return Ok(());
+    };
+    let snapshot = LiveComponentSnapshot::capture(world, entity, &update)?;
+    let added = snapshot.value.is_none();
+    if let Err(error) = (update.deserialize)(world, entity, &update.value) {
+        let mut message = format!("failed to apply {}: {error}", update.name);
+        if let Err(rollback_error) = snapshot.restore(world, entity) {
+            message.push_str("; rollback was incomplete: ");
+            message.push_str(&rollback_error);
         }
+        return Err(PlayError::backend(message));
+    }
+    // A component the edit adds starts with its authored enable bit; one the
+    // game already runs keeps the bit the game gave it.
+    if added {
         world.set_instance_enabled_by_id(entity, update.type_id, 0, update.enabled);
     }
-
-    if let Err(error) = apply_script_application(world, entity, script_application) {
-        return Err(rollback_live_node_error(
-            world, entity, rollback, error, true,
-        ));
-    }
-
-    world.propagate_active_hierarchy();
-    world.propagate_transforms_3d();
-    world.propagate_transforms_2d();
     Ok(())
 }
 
-fn rollback_live_node_error(
+fn apply_component_enabled(
     world: &mut World,
     entity: Entity,
-    rollback: LiveNodeRollback,
-    error: PlayError,
-    script_application_failed: bool,
-) -> PlayError {
+    node: &NodeData,
+    key: &str,
+) -> Result<(), PlayError> {
+    let Some(update) = prepare_component_update(world, node, key)? else {
+        return Ok(());
+    };
+    if !world.has_component_by_id(entity, update.type_id) {
+        return Err(PlayError::backend(format!(
+            "component '{}' is not on the live node",
+            update.name
+        )));
+    }
+    world.set_instance_enabled_by_id(entity, update.type_id, 0, update.enabled);
+    Ok(())
+}
+
+/// Scripts, their fields, enable bits and references are reconciled as one,
+/// because managed play attaches and binds them together.
+fn apply_scripts(world: &mut World, entity: Entity, node: &NodeData) -> Result<(), PlayError> {
+    let application = {
+        let registry = world
+            .get_resource::<NodeComponentRegistry>()
+            .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
+        prepare_script_application(world, entity, node, &registry)?
+    };
+    apply_script_application(world, entity, application)
+        .map_err(|error| terminate_managed_play(world, error))
+}
+
+fn terminate_managed_play(world: &mut World, error: PlayError) -> PlayError {
     let mut message = error.to_string();
-    let rollback_errors = rollback.restore(world, entity);
-    if script_application_failed {
-        match acacia_runtime::abort_managed_play(world) {
-            Ok(true) => message.push_str(
-                "; reversible node state was restored and managed play was terminated because script effects could not be safely replayed",
-            ),
-            Ok(false) => message.push_str(
-                "; reversible node state was restored, but managed script effects could not be replayed because no hosted managed play session was loaded",
-            ),
-            Err(error) => message.push_str(&format!(
-                "; reversible node state was restored, but terminating managed play also failed: {error}"
-            )),
+    match acacia_runtime::abort_managed_play(world) {
+        Ok(true) => message.push_str(
+            "; managed play was terminated because script effects could not be safely replayed",
+        ),
+        Ok(false) => message.push_str(
+            "; managed script effects could not be replayed because no hosted managed play session was loaded",
+        ),
+        Err(error) => {
+            message.push_str(&format!("; terminating managed play also failed: {error}"));
         }
     }
-    if !rollback_errors.is_empty() {
-        message.push_str("; rollback was incomplete: ");
-        message.push_str(&rollback_errors.join("; "));
-    }
     PlayError::backend(message)
+}
+
+fn prepare_component_update(
+    world: &World,
+    node: &NodeData,
+    key: &str,
+) -> Result<Option<PreparedLiveComponentUpdate>, PlayError> {
+    let value = node.components.get(key).ok_or_else(|| {
+        PlayError::backend(format!("node '{}' has no component '{key}'", node.id))
+    })?;
+    let registry = world
+        .get_resource::<NodeComponentRegistry>()
+        .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
+    let Some((descriptor, fields)) = live_component_update(&registry, key, value)? else {
+        return Ok(None);
+    };
+    Ok(Some(PreparedLiveComponentUpdate {
+        name: descriptor.name.to_string(),
+        type_id: descriptor.type_id,
+        serialize: descriptor.serialize_fn.clone(),
+        deserialize: descriptor.deserialize_fn.clone(),
+        value: fields,
+        enabled: value
+            .as_table()
+            .map(acacia_node::component_table_enabled)
+            .unwrap_or(true),
+    }))
 }
 
 fn live_component_update<'a>(

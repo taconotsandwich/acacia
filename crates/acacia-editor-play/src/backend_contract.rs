@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, NODE_FILE_FORMAT};
 
-use crate::{NavBakeParams, PlayError, PlayModeBackend, PlayStepResult};
+use crate::{LiveNodeEdit, NavBakeParams, PlayError, PlayModeBackend, PlayStepResult};
 
 pub use transcript::{difference, Recording, Step, Steps, Transcript};
 
@@ -362,7 +362,7 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
         "this play backend does not support navmesh baking",
     );
     assert_backend_error(
-        backend.apply_node(&node),
+        backend.apply_node(&node, &LiveNodeEdit::Active),
         "this play backend does not support live node edits",
     );
     assert_backend_error(

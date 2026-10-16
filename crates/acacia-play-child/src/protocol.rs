@@ -56,7 +56,7 @@ pub fn handle(request: Request, backend: &mut dyn PlayModeBackend) -> Response {
             indices,
             params,
         } => Response::BakeNavmesh(backend.bake_navmesh(&vertices, &indices, &params)),
-        Request::ApplyNode { node } => Response::Ack(backend.apply_node(&node)),
+        Request::ApplyNode { node, edit } => Response::Ack(backend.apply_node(&node, &edit)),
         Request::ReloadScripts { project_root } => {
             Response::ReloadScripts(backend.reload_scripts(&project_root))
         }

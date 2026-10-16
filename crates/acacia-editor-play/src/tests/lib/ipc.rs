@@ -10,8 +10,8 @@ use acacia_node::NodeFile;
 use crate::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME, WORLD_NAME};
 use crate::ipc::{decode, encode, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayLogLevel, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayLogLevel,
+    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
@@ -221,9 +221,11 @@ fn world_bearing_requests_round_trip() {
 
     match round_trip_request(Request::ApplyNode {
         node: minimal_node(),
+        edit: LiveNodeEdit::ComponentFields("Light".to_string()),
     }) {
-        Request::ApplyNode { node } => {
+        Request::ApplyNode { node, edit } => {
             assert_eq!(node, minimal_node(), "the node must survive framing");
+            assert_eq!(edit, LiveNodeEdit::ComponentFields("Light".to_string()));
             assert_eq!(&*node.name, ROOT_NODE_NAME);
         }
         other => panic!("expected an apply-node request, got {other:?}"),

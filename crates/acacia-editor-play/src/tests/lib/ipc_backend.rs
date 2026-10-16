@@ -21,8 +21,8 @@ use crate::backend_contract::{minimal_node, minimal_world, WORLD_NAME};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{configured_child, IpcPlayBackend, CHILD_PATH_VAR, REQUEST_TIMEOUT};
 use crate::{
-    NavBakeParams, NavBakeReport, PlayInputState, PlayLog, PlayModeBackend, PlayStepResult,
-    RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayInputState, PlayLog, PlayModeBackend,
+    PlayStepResult, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 
 /// Decides the answer to one request, or `None` to stop answering and close the
@@ -136,7 +136,7 @@ fn label(request: &Request) -> String {
             indices.len(),
             params.agent_radius
         ),
-        Request::ApplyNode { node } => format!("ApplyNode {}", &*node.name),
+        Request::ApplyNode { node, .. } => format!("ApplyNode {}", &*node.name),
         Request::ReloadScripts { project_root } => {
             format!("ReloadScripts {}", project_root.display())
         }
@@ -284,7 +284,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .expect("a forwarded bake must answer");
     assert_eq!(report.polygon_count, 3);
     backend
-        .apply_node(&minimal_node())
+        .apply_node(&minimal_node(), &LiveNodeEdit::Active)
         .expect("a forwarded node edit must be accepted");
     assert_eq!(
         backend

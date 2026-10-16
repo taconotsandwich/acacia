@@ -10,8 +10,8 @@ use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
-    NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
+    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -147,8 +147,8 @@ impl PlayModeBackend for PlayChild {
         self.proxy_mut()?.bake_navmesh(vertices, indices, params)
     }
 
-    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
-        self.proxy_mut()?.apply_node(node)
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        self.proxy_mut()?.apply_node(node, edit)
     }
 
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {

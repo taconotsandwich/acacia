@@ -282,7 +282,7 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         "this play backend does not support navmesh baking",
     );
     assert_backend_error(
-        backend.apply_node(&node),
+        backend.apply_node(&node, &LiveNodeEdit::Active),
         "this play backend does not support live node edits",
     );
     assert_backend_error(
