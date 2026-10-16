@@ -1,7 +1,7 @@
 use super::*;
 use crate::query::policy::IncludeInactive;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
 pub(super) struct Collider {
     pub(super) radius: f32,
 }

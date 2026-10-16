@@ -8,12 +8,12 @@ mod component_groups {
     use acacia_api_desc::{ComponentDescriptor, ComponentDimension, DescriptorKey};
     use serde::{Deserialize, Serialize};
 
-    #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
     struct Walker {
         speed: f32,
     }
 
-    #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
     struct Flyer {
         speed: f32,
     }

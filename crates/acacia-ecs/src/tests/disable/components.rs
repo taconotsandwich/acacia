@@ -15,8 +15,8 @@ fn position(x: f32) -> Position {
 
 fn setup() -> World {
     let mut world = setup_world();
-    world.register_enableable_component::<Position>("Position");
-    world.register_enableable_component::<Health>("Health");
+    world.register_component::<Position>("Position");
+    world.register_component::<Health>("Health");
     world
 }
 

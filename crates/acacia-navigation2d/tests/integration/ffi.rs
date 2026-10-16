@@ -19,7 +19,7 @@ impl Drop for WorldPointerGuard {
 #[test]
 fn scripting_access_mutates_navigation_agent_2d() {
     let mut world = World::new();
-    world.register_enableable_component::<NavMeshAgent2D>("NavMeshAgent2D");
+    world.register_component::<NavMeshAgent2D>("NavMeshAgent2D");
     let entity = world.spawn();
     world.add_component(entity, NavMeshAgent2D::default());
     assert!(set_world_ptr(&mut world as *mut World));

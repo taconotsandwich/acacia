@@ -22,6 +22,7 @@ use super::material::PhysicsMaterial2D;
 /// * `Edge { a, b }` — infinitely thin line segment between two points.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
 #[serde(tag = "shape", rename_all = "snake_case")]
+#[component(enableable)]
 pub enum Collider2D {
     Circle { radius: f32 },
     Box { half_extents: Vec2 },
@@ -89,5 +90,3 @@ impl Default for ColliderProps2D {
 #[cfg(test)]
 #[path = "../tests/components/collider/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Collider2D {}

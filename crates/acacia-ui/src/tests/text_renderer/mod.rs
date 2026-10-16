@@ -217,7 +217,7 @@ fn authored_text_descriptor_hydrates_and_saves_a_typed_font_reference() {
     };
     let value = acacia_binary::to_value(&authored).unwrap();
     let mut world = acacia_ecs::World::new();
-    world.register_enableable_component::<TextRenderer>("TextRenderer");
+    world.register_component::<TextRenderer>("TextRenderer");
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &value).unwrap();
     assert_eq!(

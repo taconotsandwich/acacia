@@ -17,7 +17,7 @@ fn rebuild_line(
 #[test]
 fn collect_draws_skips_empty_meshes() {
     let mut world = World::new();
-    world.register_enableable_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<LineRendererData>("LineRenderer3D");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
     world.add_component(entity, LineRendererData::default());
@@ -32,7 +32,7 @@ fn collect_draws_skips_empty_meshes() {
 #[test]
 fn collect_draws_copies_cached_mesh() {
     let mut world = World::new();
-    world.register_enableable_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<LineRendererData>("LineRenderer3D");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
     let line = rebuild_line(&[Vec3::ZERO, Vec3::X], None, Vec3::Z);
@@ -59,7 +59,7 @@ fn collect_draws_copies_cached_mesh() {
 #[test]
 fn collect_draws_skips_disabled_lines() {
     let mut world = World::new();
-    world.register_enableable_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<LineRendererData>("LineRenderer3D");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
     let line = rebuild_line(&[Vec3::ZERO, Vec3::X], None, Vec3::ZERO);
@@ -76,9 +76,9 @@ fn collect_draws_skips_disabled_lines() {
 #[test]
 fn collect_draws_sorts_back_to_front() {
     let mut world = World::new();
-    world.register_enableable_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<LineRendererData>("LineRenderer3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_enableable_component::<acacia_render3d::Camera3D>("Camera3D");
+    world.register_component::<acacia_render3d::Camera3D>("Camera3D");
     world.insert_resource(LineDrawLists::new());
 
     let camera = world.spawn();
@@ -117,8 +117,8 @@ fn collect_draws_sorts_back_to_front() {
 #[test]
 fn collect_draws_includes_trail_meshes() {
     let mut world = World::new();
-    world.register_enableable_component::<LineRendererData>("LineRenderer3D");
-    world.register_enableable_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<LineRendererData>("LineRenderer3D");
+    world.register_component::<TrailRendererData>("TrailRenderer3D");
     world.insert_resource(LineDrawLists::new());
     let entity = world.spawn();
     let mut trail = TrailRendererData::default();

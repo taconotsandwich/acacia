@@ -57,7 +57,7 @@ fn domain_table_registers_every_no_mangle_export() {
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_enableable_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world
 }
 

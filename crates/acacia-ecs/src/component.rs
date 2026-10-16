@@ -6,11 +6,22 @@ use crate::world::World;
 /// Marker trait for types that can be stored as components in the ECS.
 ///
 /// Implement via `#[derive(Component)]` which generates a `name()` method
-/// returning the type's identifier as a string.
+/// returning the type's identifier as a string. `#[component(enableable)]`
+/// declares the type enableable: it sets [`Component::ENABLEABLE`] and
+/// implements [`EnableableComponent`].
 pub trait Component: Send + Sync + 'static {
+    /// Whether one instance can be disabled without removing its value. Typed
+    /// registration gives an enableable type its enable track.
+    const ENABLEABLE: bool = false;
+
     /// The human-readable name of this component type.
     fn name() -> &'static str;
 }
+
+/// The typed API's capability for components declared enableable. The typed
+/// enable API also asserts [`Component::ENABLEABLE`], so a hand-written impl
+/// cannot disagree with the declaration.
+pub trait EnableableComponent: Component {}
 
 /// Implement Component for one or more types.
 /// Usage: impl_component!(Position, Velocity, Health);
@@ -78,6 +89,7 @@ impl World {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
+#[component(enableable)]
 pub struct Position {
     pub x: f32,
     pub y: f32,
@@ -85,6 +97,7 @@ pub struct Position {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
+#[component(enableable)]
 pub struct Velocity {
     pub x: f32,
     pub y: f32,
@@ -92,6 +105,7 @@ pub struct Velocity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
+#[component(enableable)]
 pub struct Health {
     pub hp: u32,
 }
@@ -99,10 +113,6 @@ pub struct Health {
 /// A zero-sized marker component for testing ZST handling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct Tag;
-
-impl crate::EnableableComponent for Position {}
-impl crate::EnableableComponent for Velocity {}
-impl crate::EnableableComponent for Health {}
 
 // ---------------------------------------------------------------------------
 // Tests

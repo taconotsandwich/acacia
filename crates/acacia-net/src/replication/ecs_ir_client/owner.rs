@@ -12,7 +12,7 @@ use crate::replication::{
 use super::plan::{EntityTarget, SpawnLeasePlan};
 use super::EcsIrClientApplyError;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, acacia_ecs::Component)]
 struct OwnerLease {
     peer: ConnectionId,
     previous: Option<ConnectionId>,

@@ -15,9 +15,9 @@ fn make_global(pos: Vec2) -> GlobalTransform2D {
 #[test]
 fn parallax_writes_offset_from_camera_and_scroll_factor() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
 
     let camera = world.spawn();
@@ -50,9 +50,9 @@ fn parallax_writes_offset_from_camera_and_scroll_factor() {
 #[test]
 fn parallax_no_op_without_camera() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
 
     let bg = world.spawn();
@@ -67,9 +67,9 @@ fn parallax_no_op_without_camera() {
 #[test]
 fn parallax_picks_highest_priority_camera() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
 
     let low = world.spawn();
@@ -113,9 +113,9 @@ fn parallax_picks_highest_priority_camera() {
 #[test]
 fn parallax_reuses_registered_target_scratch() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.insert_resource(ParallaxOffsetScratch {
         targets: Vec::with_capacity(16),

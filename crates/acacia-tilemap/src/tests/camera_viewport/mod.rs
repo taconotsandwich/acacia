@@ -24,7 +24,7 @@ fn transform(position: Vec2) -> GlobalTransform2D {
 
 fn world() -> World {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
     world.insert_resource(ScreenSize {

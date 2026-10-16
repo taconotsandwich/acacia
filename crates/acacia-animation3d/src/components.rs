@@ -117,6 +117,7 @@ pub struct TransformAnimationTarget3D {
     category = Animation,
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct Animator3D {
     #[node_component(
         rename = "Graph",
@@ -434,5 +435,3 @@ pub struct RagdollMapping {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Animator3D {}

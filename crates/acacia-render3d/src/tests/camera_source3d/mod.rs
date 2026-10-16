@@ -4,7 +4,7 @@ use acacia_render::camera_source::{collect_camera_sources, CameraSourceProviders
 #[test]
 fn collect_camera_sources_sorts_by_target_priority_and_entity() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.insert_resource(CameraSourceProviders::new());
     world
         .resource_mut::<CameraSourceProviders>()
@@ -43,7 +43,7 @@ fn collect_camera_sources_sorts_by_target_priority_and_entity() {
 #[test]
 fn collect_camera_sources_skips_disabled_camera3d() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.insert_resource(CameraSourceProviders::new());
     world
         .resource_mut::<CameraSourceProviders>()
@@ -63,7 +63,7 @@ fn collect_camera_sources_skips_disabled_camera3d() {
 #[test]
 fn collect_camera_sources_skips_inactive_camera3d() {
     let mut world = World::new();
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
     world.register_component::<acacia_ecs::hierarchy::Children>("Children");
     world.insert_resource(CameraSourceProviders::new());

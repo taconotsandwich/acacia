@@ -49,6 +49,7 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct Camera2D {
     #[node_component(rename = "Zoom", default = DEFAULT_ZOOM)]
     pub zoom: f32,
@@ -320,5 +321,3 @@ pub fn active_camera2d_clear_color(
 #[cfg(test)]
 #[path = "tests/camera2d/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Camera2D {}

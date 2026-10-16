@@ -43,12 +43,12 @@ fn camera(position_color: [f32; 4], priority: i32) -> Camera2D {
 
 fn equal_priority_camera_fixture() -> CameraFixture {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
-    world.register_enableable_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
-    world.register_enableable_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.insert_resource(ScreenSize {

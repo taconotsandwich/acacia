@@ -10,7 +10,7 @@ use serde::Serialize;
 
 /// Generic storage for component data that doesn't have a typed Rust representation.
 /// Each component's data is stored as a format-neutral table keyed by component name.
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, crate::Component)]
 #[cfg_attr(feature = "authoring", derive(Serialize))]
 pub struct DynamicComponents {
     data: HashMap<String, Table>,

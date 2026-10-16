@@ -92,7 +92,7 @@ fn listener2d_authored_default_is_unchanged() {
 #[test]
 fn listener3d_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener3D>("AudioListener3D");
     let mut registry = NodeComponentRegistry::new();
     register_audio_listener3d_descriptor(&mut registry);
 
@@ -113,7 +113,7 @@ fn listener3d_descriptor_round_trips() {
 #[test]
 fn listener2d_descriptor_round_trips() {
     let mut world = World::new();
-    world.register_enableable_component::<AudioListener2D>("AudioListener2D");
+    world.register_component::<AudioListener2D>("AudioListener2D");
     let mut registry = NodeComponentRegistry::new();
     register_audio_listener2d_descriptor(&mut registry);
 
@@ -136,7 +136,7 @@ fn listener2d_descriptor_round_trips() {
 #[test]
 fn absent_volume_key_decodes_to_full_volume() {
     let mut world = World::new();
-    world.register_enableable_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener3D>("AudioListener3D");
     let mut registry = NodeComponentRegistry::new();
     register_audio_listener3d_descriptor(&mut registry);
 
@@ -153,7 +153,7 @@ fn absent_volume_key_decodes_to_full_volume() {
 #[test]
 fn volume_rejects_integer() {
     let mut world = World::new();
-    world.register_enableable_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener3D>("AudioListener3D");
     let mut registry = NodeComponentRegistry::new();
     register_audio_listener3d_descriptor(&mut registry);
 
@@ -172,7 +172,7 @@ fn volume_rejects_integer() {
 #[test]
 fn non_table_value_is_rejected() {
     let mut world = World::new();
-    world.register_enableable_component::<AudioListener2D>("AudioListener2D");
+    world.register_component::<AudioListener2D>("AudioListener2D");
     let mut registry = NodeComponentRegistry::new();
     register_audio_listener2d_descriptor(&mut registry);
 

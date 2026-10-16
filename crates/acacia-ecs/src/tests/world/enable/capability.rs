@@ -73,3 +73,53 @@ fn dynamic_scripts_opt_in_and_keep_the_capability_in_snapshots() {
     assert!(snapshot.component_is_enableable(id));
     assert!(!snapshot.is_instance_enabled_by_id(entity, id, 0));
 }
+
+#[derive(Clone, Debug, PartialEq, crate::Component)]
+#[component(enableable)]
+struct Switch(u32);
+
+#[test]
+fn a_declared_type_gets_its_enable_track_through_each_typed_registration() {
+    let mut world = World::new();
+    let id = world.register_component::<Switch>("Switch");
+    assert!(world.component_is_enableable(id));
+    let entity = world.spawn();
+    world.add_component(entity, Switch(1));
+    assert!(world.set_instance_enabled_by_id(entity, id, 0, false));
+    assert!(!world.is_component_enabled::<Switch>(entity));
+
+    let mut world = World::new();
+    let id = world.register_clonable_component::<Switch>("Switch");
+    assert!(world.component_is_enableable(id));
+
+    let mut world = World::new();
+    let id = world.component_registry_mut().register::<Switch>("Switch");
+    assert!(world.component_is_enableable(id));
+}
+
+#[test]
+fn inserting_a_declared_type_registers_its_enable_track() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert(entity, Switch(1));
+    assert!(world.component_is_enableable(ComponentTypeId::of::<Switch>()));
+    assert!(world.set_component_enabled::<Switch>(entity, false));
+    assert!(!world.is_component_enabled::<Switch>(entity));
+}
+
+#[test]
+fn a_plain_type_refuses_instance_enable_writes_however_it_is_registered() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert(entity, Data(3));
+    let id = ComponentTypeId::of::<Data>();
+    assert!(!world.component_is_enableable(id));
+    assert!(!world.set_instance_enabled_by_id(entity, id, 0, false));
+    assert_eq!(world.get::<Data>(entity).as_deref(), Some(&Data(3)));
+
+    let mut world = World::new();
+    let id = world.register_component::<Data>("Data");
+    let entity = world.spawn();
+    world.add_component(entity, Data(3));
+    assert!(!world.set_instance_enabled_by_id(entity, id, 0, false));
+}

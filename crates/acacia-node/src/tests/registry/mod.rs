@@ -4,7 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 struct TestHealth {
     hp: u32,
     max_hp: u32,
@@ -94,7 +94,7 @@ fn custom_descriptor() {
     assert!(registry.get_by_name("Custom").is_some());
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default, acacia_ecs::Component)]
 struct TestDefaultComponent {
     value: u32,
 }
@@ -127,7 +127,7 @@ fn register_without_default_has_none() {
     assert!(descriptor.default_fn.is_none());
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, acacia_ecs::Component)]
 struct FailingSerialize;
 
 impl Serialize for FailingSerialize {

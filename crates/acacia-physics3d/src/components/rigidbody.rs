@@ -11,6 +11,7 @@ pub enum BodyType3D {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
+#[component(enableable)]
 pub struct Rigidbody3D {
     pub body_type: BodyType3D,
     pub gravity_scale: f32,
@@ -40,5 +41,3 @@ impl Default for Rigidbody3D {
 #[cfg(test)]
 #[path = "../tests/components/rigidbody/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Rigidbody3D {}

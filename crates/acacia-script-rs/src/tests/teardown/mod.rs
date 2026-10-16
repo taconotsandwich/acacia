@@ -248,6 +248,7 @@ fn destroy_via_script_ctx_flushes_teardown_exactly_once() {
     assert_eq!(tracked(&world), 0);
 }
 
+#[derive(acacia_ecs::Component)]
 struct UnclonablePrototypeComponent;
 
 #[derive(Default, Clone)]

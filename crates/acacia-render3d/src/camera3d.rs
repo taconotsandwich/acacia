@@ -113,6 +113,7 @@ impl DescriptorFieldGroup for ExposureSettings {
     category = Rendering,
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct Camera3D {
     #[node_component(rename = "Projection", group = Projection)]
     pub projection: Projection,
@@ -329,5 +330,3 @@ mod exposure_tests;
 #[cfg(test)]
 #[path = "tests/camera3d/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Camera3D {}

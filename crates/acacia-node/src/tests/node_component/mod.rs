@@ -16,7 +16,7 @@ const KEY: &str = "acacia.test.DerivedProbe";
 /// Exercises the whole attribute vocabulary in one component: a renamed field,
 /// an explicit display name, a spelled default, an inspector attribute marker,
 /// and a runtime-only field that never reaches the authored table.
-#[derive(Debug, Clone, PartialEq, crate::NodeComponent)]
+#[derive(Debug, Clone, PartialEq, crate::NodeComponent, acacia_ecs::Component)]
 #[node_component(
     key = "acacia.test.DerivedProbe",
     name = "DerivedProbe",

@@ -47,6 +47,7 @@ pub struct IsometricSort;
     category = Rendering,
     dimension = Requires2D
 )]
+#[component(enableable)]
 pub struct ParallaxLayer {
     /// Multiplier on camera movement. `1.0` moves with the camera (no
     /// parallax); `0.0` is fixed (background card); `< 1.0` appears farther
@@ -223,5 +224,3 @@ pub fn apply_sort_settings(world: &mut World, config: &PipelineConfig) {
 #[cfg(test)]
 #[path = "tests/sort/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for ParallaxLayer {}

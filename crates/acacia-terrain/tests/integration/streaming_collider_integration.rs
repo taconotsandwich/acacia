@@ -75,10 +75,10 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
 }
 
 fn register_components(world: &mut World) {
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
-    world.register_enableable_component::<Collider3D>("Collider3D");
+    world.register_component::<Collider3D>("Collider3D");
     world.register_component::<ColliderProps3D>("ColliderProps3D");
     world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");

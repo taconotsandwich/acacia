@@ -22,11 +22,11 @@ pub struct NavigationPlugin2D;
 
 pub fn register_navigation2d_components(app: &mut App) {
     app.world
-        .register_enableable_component::<NavMeshSurface2D>("NavMeshSurface2D");
+        .register_component::<NavMeshSurface2D>("NavMeshSurface2D");
     app.world
-        .register_enableable_component::<NavMeshAgent2D>("NavMeshAgent2D");
+        .register_component::<NavMeshAgent2D>("NavMeshAgent2D");
     app.world
-        .register_enableable_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
+        .register_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
 }
 
 pub fn register_navigation2d_node_descriptors(registry: &mut NodeComponentRegistry) {

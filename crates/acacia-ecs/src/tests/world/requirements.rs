@@ -2,14 +2,14 @@ use super::*;
 use acacia_core::RequiredDefaultFn;
 use alloc::boxed::Box;
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct Transform3D {
     x: f32,
     y: f32,
     z: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
 struct Camera {
     fov: f32,
 }
@@ -27,26 +27,26 @@ struct Light {
 }
 
 /// Component A that requires B (for transitive / cycle tests).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct CompA;
 
 /// Component B that requires C (for transitive tests) or A (for cycle tests).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct CompB;
 
 /// Component C (leaf requirement).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct CompC;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, crate::Component)]
 struct SharedRequired {
     value: i32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct RequiresSharedA;
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, crate::Component)]
 struct RequiresSharedB;
 
 fn shared_required_default(value: i32) -> RequiredDefaultFn {

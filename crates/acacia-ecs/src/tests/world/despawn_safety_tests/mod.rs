@@ -9,12 +9,14 @@ use acacia_core::ComponentTypeId;
 use super::World;
 use crate::query::policy::IncludeInactive;
 
+#[derive(crate::Component)]
 struct ColumnA {
     value: u32,
     drops: Arc<AtomicUsize>,
     panic_on_drop: bool,
 }
 
+#[derive(crate::Component)]
 struct ColumnB {
     value: u32,
     drops: Arc<AtomicUsize>,

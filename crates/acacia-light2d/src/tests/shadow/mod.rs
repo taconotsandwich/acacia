@@ -105,8 +105,8 @@ fn run_prepare(world: &mut World) {
 fn world_with_components() -> World {
     let mut world = World::new();
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<ShadowCaster2D>("ShadowCaster2D");
-    world.register_enableable_component::<PointLight2D>("PointLight2D");
+    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<PointLight2D>("PointLight2D");
     world.insert_resource(ShadowPreparedFrame::default());
     world
 }
@@ -115,8 +115,8 @@ fn world_with_components() -> World {
 fn prepare_no_op_without_resource() {
     let mut world = World::new();
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<ShadowCaster2D>("ShadowCaster2D");
-    world.register_enableable_component::<PointLight2D>("PointLight2D");
+    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<PointLight2D>("PointLight2D");
     // ShadowPreparedFrame deliberately absent.
     run_prepare(&mut world);
     assert!(world.get_resource::<ShadowPreparedFrame>().is_none());

@@ -27,7 +27,7 @@ impl BehaviorInstanceId {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, acacia_ecs::Component)]
 pub struct BehaviorRuntimeSet {
     slots: Vec<Slot>,
     free: Vec<usize>,

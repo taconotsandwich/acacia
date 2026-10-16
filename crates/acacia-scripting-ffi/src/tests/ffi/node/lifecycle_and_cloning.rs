@@ -14,6 +14,7 @@ fn setup_node_world() -> World {
     world
 }
 
+#[derive(acacia_ecs::Component)]
 struct UnclonableNodeComponent;
 
 /// Create a 3D node through the FFI export under test, asserting it succeeds.

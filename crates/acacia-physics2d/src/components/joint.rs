@@ -82,6 +82,7 @@ pub enum JointType2D {
 /// serialization should be done at a higher level by converting `body_a` /
 /// `body_b` to stable IDs.
 #[derive(Debug, Clone, PartialEq, Component)]
+#[component(enableable)]
 pub struct Joint2D {
     pub body_a: Entity,
     pub body_b: Entity,
@@ -100,5 +101,3 @@ pub struct Joint2D {
 #[cfg(test)]
 #[path = "../tests/components/joint/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Joint2D {}

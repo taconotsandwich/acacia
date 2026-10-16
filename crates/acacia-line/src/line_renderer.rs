@@ -47,7 +47,8 @@ struct LineMeshInputKey {
 
 /// Line renderer component. Renders a camera-facing ribbon mesh from a list of
 /// user-supplied points. Supports width/color gradients and UV texture mapping.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Component)]
+#[component(name = "LineRenderer3D", enableable)]
 pub struct LineRendererData {
     /// Ordered list of polyline points.
     pub points: Vec<Vec3>,
@@ -75,12 +76,6 @@ pub struct LineRendererData {
     pub dirty: bool,
     /// Cached CPU ribbon mesh generated during `PreRender`.
     pub mesh: LineMeshCache,
-}
-
-impl Component for LineRendererData {
-    fn name() -> &'static str {
-        "LineRenderer3D"
-    }
 }
 
 impl Default for LineRendererData {
@@ -260,5 +255,3 @@ pub(crate) fn active_camera_position(
 #[cfg(test)]
 #[path = "tests/line_renderer/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for LineRendererData {}

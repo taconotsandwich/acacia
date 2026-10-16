@@ -3,17 +3,12 @@ use glam::Vec3;
 
 /// Directional light component. Represents an infinitely distant light source
 /// with parallel rays (e.g., sunlight).
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[component(enableable)]
 pub struct DirectionalLight3D {
     pub color: Vec3,
     /// Illuminance in lux.
     pub intensity: f32,
-}
-
-impl Component for DirectionalLight3D {
-    fn name() -> &'static str {
-        "DirectionalLight3D"
-    }
 }
 
 impl Default for DirectionalLight3D {
@@ -30,19 +25,14 @@ impl Default for DirectionalLight3D {
 pub struct ShadowCaster3D;
 
 /// Point light component. Emits light in all directions from a single point.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[component(enableable)]
 pub struct PointLight3D {
     pub color: Vec3,
     /// Luminous power in lumens.
     pub intensity: f32,
     /// Attenuation cutoff distance.
     pub range: f32,
-}
-
-impl Component for PointLight3D {
-    fn name() -> &'static str {
-        "PointLight3D"
-    }
 }
 
 impl Default for PointLight3D {
@@ -56,7 +46,8 @@ impl Default for PointLight3D {
 }
 
 /// Spot light component. Emits light in a cone from a single point.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
+#[component(enableable)]
 pub struct SpotLight3D {
     pub color: Vec3,
     /// Luminous power in lumens.
@@ -67,12 +58,6 @@ pub struct SpotLight3D {
     pub inner_angle: f32,
     /// Outer cone angle in radians (light fades to zero at this cone).
     pub outer_angle: f32,
-}
-
-impl Component for SpotLight3D {
-    fn name() -> &'static str {
-        "SpotLight3D"
-    }
 }
 
 impl Default for SpotLight3D {
@@ -90,9 +75,3 @@ impl Default for SpotLight3D {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for DirectionalLight3D {}
-
-impl acacia_ecs::EnableableComponent for PointLight3D {}
-
-impl acacia_ecs::EnableableComponent for SpotLight3D {}

@@ -54,6 +54,7 @@ use crate::data::{TerrainData, TileData};
     category = Custom("terrain".to_string()),
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct TerrainStreamingSource {}
 
 /// Root component placed on the terrain's parent entity. Tile children
@@ -72,6 +73,7 @@ pub struct TerrainStreamingSource {}
     category = Rendering,
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct Terrain3D {
     /// Asset handle resolved against the loader catalog. Until the
     /// asset is loaded, cached fields default to placeholders supplied
@@ -512,7 +514,3 @@ impl TexelRect {
 #[cfg(test)]
 #[path = "tests/components/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Terrain3D {}
-
-impl acacia_ecs::EnableableComponent for TerrainStreamingSource {}

@@ -41,7 +41,7 @@ fn writes_viewport_for_active_camera() {
     use glam::Vec2;
 
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
@@ -89,7 +89,7 @@ fn cam_uniform_matches_cam_position() {
     use glam::Vec2;
 
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
@@ -121,7 +121,7 @@ fn cam_uniform_matches_cam_position() {
 fn lighting_reconstructs_world_positions_from_offset_target_uvs() {
     use glam::Vec2;
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);

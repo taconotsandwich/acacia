@@ -2,7 +2,7 @@
 fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
     let mut world = World::new();
     world.register_component::<PoseOutput>("PoseOutput");
-    world.register_enableable_component::<Animator3D>("Animator3D");
+    world.register_component::<Animator3D>("Animator3D");
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
@@ -111,7 +111,7 @@ fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
 fn unchanged_controller_outputs_reuse_snapshot_allocations() {
     let mut world = World::new();
     world.register_component::<PoseOutput>("PoseOutput");
-    world.register_enableable_component::<Animator3D>("Animator3D");
+    world.register_component::<Animator3D>("Animator3D");
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<SkinningData>("SkinningData");

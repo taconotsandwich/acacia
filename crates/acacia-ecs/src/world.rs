@@ -19,6 +19,7 @@ use crate::change_detection::{
     ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange,
 };
 use crate::column::{ColumnRegistration, OwnedColumn};
+use crate::component::Component;
 use crate::event::{Event, Events};
 use crate::multi_instance::MultiInstanceMap;
 use crate::owned_value::OwnedValue;
@@ -85,34 +86,31 @@ impl ComponentRegistryMut<'_> {
         self.registry.rebuild_required_by();
     }
 
-    pub fn register<T: Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
+    pub fn register<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = self.registry.register::<T>(name);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed::<T>());
+        declare_enablement::<T>(self.registry, self.archetypes, type_id);
         type_id
     }
 
-    pub fn get_or_register<T: Send + Sync + 'static>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    pub fn get_or_register<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = self.registry.get_or_register::<T>(name);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed::<T>());
+        declare_enablement::<T>(self.registry, self.archetypes, type_id);
         type_id
     }
 
-    pub fn register_clone<T: Clone + Send + Sync + 'static>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    pub fn register_clone<T: Component + Clone>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = self.registry.register_clone::<T>(name);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed_clonable::<T>());
+        declare_enablement::<T>(self.registry, self.archetypes, type_id);
         type_id
     }
 
-    pub fn get_or_register_clone<T: Clone + Send + Sync + 'static>(
+    pub fn get_or_register_clone<T: Component + Clone>(
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {
@@ -128,6 +126,7 @@ impl ComponentRegistryMut<'_> {
             ColumnRegistration::typed::<T>()
         };
         self.archetypes.register_column(type_id, registration);
+        declare_enablement::<T>(self.registry, self.archetypes, type_id);
         type_id
     }
 
@@ -198,6 +197,18 @@ impl ComponentRegistryMut<'_> {
             ),
         );
         registered
+    }
+}
+
+/// Give a typed registration the enable track its type declares.
+fn declare_enablement<T: Component>(
+    registry: &mut ComponentRegistry,
+    archetypes: &mut Archetypes,
+    type_id: ComponentTypeId,
+) {
+    if T::ENABLEABLE {
+        registry.register_typed_enablement(type_id);
+        archetypes.register_enablement(type_id);
     }
 }
 

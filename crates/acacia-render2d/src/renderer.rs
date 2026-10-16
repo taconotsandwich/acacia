@@ -84,6 +84,7 @@ pub enum PivotMode {
 /// does not move when flipped, so child entities and physics colliders stay
 /// put.
 #[derive(Debug, Clone, Component)]
+#[component(enableable)]
 pub struct SpriteRenderer {
     pub sprite: Handle<Sprite>,
     /// Normalized pivot override in `[0, 1]` over the rect, used only when
@@ -181,5 +182,3 @@ impl SpriteRenderer {
 #[cfg(test)]
 #[path = "tests/renderer/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for SpriteRenderer {}

@@ -58,7 +58,7 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
     let document = acacia_ui_compiler::compile_ui_document("tests/tiles.html", TILES, &manifest)
         .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"));
     let mut world = World::new();
-    world.register_enableable_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvas>("UICanvas");
     let canvas = world.spawn();
     world.add_component(
         canvas,

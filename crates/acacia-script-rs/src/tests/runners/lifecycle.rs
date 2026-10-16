@@ -366,6 +366,8 @@ struct LandingTarget;
 nofields!(LandingTarget);
 
 impl acacia_ecs::Component for LandingTarget {
+    const ENABLEABLE: bool = true;
+
     fn name() -> &'static str {
         "test_game::LandingTarget"
     }

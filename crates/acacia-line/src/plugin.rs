@@ -17,9 +17,9 @@ pub struct LinePlugin;
 impl Plugin for LinePlugin {
     fn build(&self, app: &mut acacia_app::App) {
         app.world
-            .register_enableable_component::<LineRendererData>("LineRenderer3D");
+            .register_component::<LineRendererData>("LineRenderer3D");
         app.world
-            .register_enableable_component::<TrailRendererData>("TrailRenderer3D");
+            .register_component::<TrailRendererData>("TrailRenderer3D");
         app.add_resource(LineDrawLists::new());
         if app.world.get_resource::<LineRenderTarget>().is_none() {
             app.add_resource(LineRenderTarget::default());

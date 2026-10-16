@@ -76,9 +76,9 @@ fn time_with_delta(delta_secs: f32) -> Time {
 #[cfg(feature = "particles3d")]
 fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+    world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_enableable_component::<Camera3D>("Camera3D");
+    world.register_component::<Camera3D>("Camera3D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
     world.register_event::<crate::events::ParticleSystemFinishedEvent>();
@@ -340,9 +340,9 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
 #[cfg(feature = "particles2d")]
 fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSize>) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
+    world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_event::<ParticleDeathEvent>();
     world.register_event::<ParticleCollisionEvent>();
     world.register_event::<crate::events::ParticleSystemFinishedEvent>();

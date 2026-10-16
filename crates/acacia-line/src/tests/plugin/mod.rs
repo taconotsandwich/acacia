@@ -27,7 +27,7 @@ fn plugin_rebuild_uses_main_active_camera_position() {
     let mut app = App::new();
     app.add_plugin(LinePlugin);
     app.world
-        .register_enableable_component::<acacia_render3d::Camera3D>("Camera3D");
+        .register_component::<acacia_render3d::Camera3D>("Camera3D");
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
 

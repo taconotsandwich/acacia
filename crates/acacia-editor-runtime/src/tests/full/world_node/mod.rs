@@ -38,12 +38,12 @@ thread_local! {
     };
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, acacia_ecs::Component)]
 struct AtomicFirstComponent {
     value: i64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, acacia_ecs::Component)]
 struct AtomicLateFailureComponent {
     value: i64,
 }

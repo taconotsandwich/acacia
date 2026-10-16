@@ -59,9 +59,9 @@ fn make_global(pos: Vec2) -> GlobalTransform2D {
 
 fn world_with_camera(view: (u32, u32)) -> World {
     let mut world = World::new();
-    world.register_enableable_component::<Camera2D>("Camera2D");
+    world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_enableable_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
@@ -80,7 +80,7 @@ fn world_with_camera(view: (u32, u32)) -> World {
 #[test]
 fn collect_is_empty_without_camera() {
     let mut world = World::new();
-    world.register_enableable_component::<SpriteRenderer>("SpriteRenderer");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     let frame = collect_sprites(&world);
     assert!(frame.sprites.is_empty());

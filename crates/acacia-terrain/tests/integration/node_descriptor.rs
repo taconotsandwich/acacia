@@ -61,7 +61,7 @@ fn parse_terrain_component_table(toml_text: &str) -> acacia_binary::Value {
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
-    world.register_enableable_component::<Terrain3D>("Terrain3D");
+    world.register_component::<Terrain3D>("Terrain3D");
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);
     (world, registry)

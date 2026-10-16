@@ -6,6 +6,7 @@ use crate::test_prelude::*;
 use super::*;
 use acacia_ecs::IncludeInactive;
 
+#[derive(acacia_ecs::Component)]
 struct UnclonablePrototypeComponent;
 
 #[test]

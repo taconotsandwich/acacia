@@ -26,6 +26,7 @@ pub enum CanvasScreenMatchMode {
 }
 
 #[derive(Component)]
+#[component(enableable)]
 pub struct UICanvas {
     pub document: Handle<CompiledUiDocument>,
     pub mode: RenderMode,
@@ -46,5 +47,3 @@ pub struct UICanvas {
     pub depth_test: bool,
     pub face_camera: bool,
 }
-
-impl acacia_ecs::EnableableComponent for UICanvas {}

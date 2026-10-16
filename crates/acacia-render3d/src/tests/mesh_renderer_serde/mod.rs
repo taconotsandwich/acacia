@@ -83,7 +83,7 @@ fn mesh_renderer_authored_default_is_unchanged() {
 #[test]
 fn mesh_renderer_descriptor_round_trips_runtime_component() {
     let mut world = World::new();
-    world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_renderer_descriptor(&mut registry);
 
@@ -117,7 +117,7 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
 #[test]
 fn mesh_renderer_shadow_flag_rejects_integer() {
     let mut world = World::new();
-    world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_renderer_descriptor(&mut registry);
 

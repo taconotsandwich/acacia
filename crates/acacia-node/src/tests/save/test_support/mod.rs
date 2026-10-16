@@ -23,12 +23,11 @@ pub(super) use glam::Vec2;
 pub(super) use glam::{Quat, Vec3};
 pub(super) use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
+#[component(enableable)]
 pub(super) struct Speed {
     pub(super) value: f32,
 }
-
-impl acacia_ecs::EnableableComponent for Speed {}
 
 pub(super) fn setup_world() -> World {
     let mut world = World::new();
@@ -37,7 +36,7 @@ pub(super) fn setup_world() -> World {
     world.register_component::<NodeDimension>("NodeDimension");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_enableable_component::<Speed>("Speed");
+    world.register_component::<Speed>("Speed");
     world
 }
 

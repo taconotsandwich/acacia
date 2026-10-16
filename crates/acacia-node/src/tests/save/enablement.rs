@@ -1,7 +1,7 @@
 use super::test_support::*;
 use super::*;
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, acacia_ecs::Component)]
 struct Data {
     value: f32,
 }

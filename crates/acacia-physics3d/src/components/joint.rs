@@ -76,7 +76,8 @@ pub enum JointType3D {
 /// Note: `Entity` does not implement `Serialize`/`Deserialize`, so `Joint3D`
 /// does not support serde. Serialization of joints should be done at a higher
 /// level by converting Entity handles to stable IDs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Component)]
+#[component(enableable)]
 pub struct Joint3D {
     pub body_a: Entity,
     pub body_b: Entity,
@@ -91,14 +92,6 @@ pub struct Joint3D {
     pub broken: bool,
 }
 
-impl Component for Joint3D {
-    fn name() -> &'static str {
-        "Joint3D"
-    }
-}
-
 #[cfg(test)]
 #[path = "../tests/components/joint/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Joint3D {}

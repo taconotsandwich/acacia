@@ -267,7 +267,7 @@ fn texture_collection_skips_emitters_with_unresolved_effects() {
     // The upload walk must tolerate an emitter whose effect has not loaded
     // yet (or has no asset server at all) and simply ask for nothing.
     let mut world = World::new();
-    world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+    world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
     let entity = world.spawn();
     world.add_component(
         entity,

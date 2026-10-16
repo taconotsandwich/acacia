@@ -70,7 +70,7 @@ fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_enableable_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
 
     let renderer = MeshRenderer3D::default();
     let material_id = renderer.material;

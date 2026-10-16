@@ -34,12 +34,13 @@ impl Default for SkinInfluence {
 ///
 /// Every field is a per-frame skinning input the animation systems recompute,
 /// so the component authors as a bare marker: its authored table is empty.
-#[derive(Debug, Clone, Default, acacia_node::NodeComponent)]
+#[derive(Debug, Clone, Default, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.render3d.SkinnedMeshRenderer3D",
     category = Rendering,
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct SkinnedMeshRenderer3D {
     #[node_component(skip)]
     skin_matrices: Vec<Mat4>,
@@ -59,12 +60,6 @@ pub struct SkinnedMeshRenderer3D {
     influences_revision: u64,
     #[node_component(skip)]
     morph_revision: u64,
-}
-
-impl Component for SkinnedMeshRenderer3D {
-    fn name() -> &'static str {
-        "SkinnedMeshRenderer3D"
-    }
 }
 
 impl SkinnedMeshRenderer3D {
@@ -214,5 +209,3 @@ fn collect_used_joints(influences: &[SkinInfluence]) -> Vec<u16> {
 #[cfg(test)]
 #[path = "tests/skinned_mesh/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for SkinnedMeshRenderer3D {}

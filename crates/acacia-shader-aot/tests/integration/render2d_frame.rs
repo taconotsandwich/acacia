@@ -125,8 +125,7 @@ fn fixture(gpu: &GpuDevice) -> App {
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin);
-    app.world
-        .register_enableable_component::<Tilemap2D>("Tilemap2D");
+    app.world.register_component::<Tilemap2D>("Tilemap2D");
     let camera = app.world.spawn();
     app.world.add_component(
         camera,

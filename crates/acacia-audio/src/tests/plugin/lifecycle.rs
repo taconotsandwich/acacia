@@ -211,7 +211,7 @@ fn no_output_drain_resets_generation_and_reclaims_stale_commands() {
 fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     let mut app = App::new();
     app.world
-        .register_enableable_component::<AudioSource3D>("AudioSource3D");
+        .register_component::<AudioSource3D>("AudioSource3D");
     let config = AudioConfig::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
     app.add_resource(AudioState::new(command_tx, &config));
@@ -265,7 +265,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
 fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     let mut app = App::new();
     app.world
-        .register_enableable_component::<AudioSource3D>("AudioSource3D");
+        .register_component::<AudioSource3D>("AudioSource3D");
     let config = AudioConfig::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
     app.add_resource(AudioState::new(command_tx, &config));

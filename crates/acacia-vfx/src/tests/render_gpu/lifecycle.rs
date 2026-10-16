@@ -21,7 +21,7 @@ fn identity(world: &World, entity: Entity) -> GpuEmitterId {
 #[test]
 fn replacement_rejects_an_old_readback_and_has_a_different_pool_key() {
     let mut world = World::new();
-    world.register_enableable_component::<Emitter>("GpuParticles");
+    world.register_component::<Emitter>("GpuParticles");
     let entity = world.spawn();
     world.add_component(entity, Emitter::default());
     let old = identity(&world, entity);

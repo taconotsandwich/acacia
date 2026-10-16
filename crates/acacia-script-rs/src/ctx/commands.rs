@@ -270,6 +270,12 @@ impl ScriptCtx<'_> {
         node: Entity,
         enabled: bool,
     ) -> bool {
+        const {
+            assert!(
+                T::ENABLEABLE,
+                "EnableableComponent requires #[component(enableable)]"
+            )
+        };
         let Some(cid) = self.resolve::<T>() else {
             return false;
         };

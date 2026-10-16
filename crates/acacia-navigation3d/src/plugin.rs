@@ -29,11 +29,11 @@ pub struct NavigationPlugin3D;
 /// Register every 3D navigation component with the ECS world.
 pub fn register_navigation3d_components(app: &mut App) {
     app.world
-        .register_enableable_component::<NavMeshSurface3D>("NavMeshSurface3D");
+        .register_component::<NavMeshSurface3D>("NavMeshSurface3D");
     app.world
-        .register_enableable_component::<NavMeshAgent3D>("NavMeshAgent3D");
+        .register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     app.world
-        .register_enableable_component::<NavMeshObstacle3D>("NavMeshObstacle3D");
+        .register_component::<NavMeshObstacle3D>("NavMeshObstacle3D");
     app.world
         .register_component::<NavMeshAreaModifier>("NavMeshAreaModifier");
     app.world.register_component::<OffMeshLink>("OffMeshLink");

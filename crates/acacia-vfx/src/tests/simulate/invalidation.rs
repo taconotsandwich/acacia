@@ -12,7 +12,7 @@ macro_rules! unresolved_transition {
                 .parameters
                 .push(ParameterDecl::new("scale", ParameterValue::Float(2.0)));
             let mut world = ($world)(id, &effect);
-            world.register_enableable_component::<$gpu>("GpuParticles");
+            world.register_component::<$gpu>("GpuParticles");
             let cpu = world.spawn();
             let gpu = world.spawn();
             world.add_component(cpu, <$cpu>::from_ref(AssetRef::new(id)));

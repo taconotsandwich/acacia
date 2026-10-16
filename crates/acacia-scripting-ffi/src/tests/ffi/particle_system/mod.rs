@@ -32,13 +32,13 @@ fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "acacia-particles3d")]
     {
-        world.register_enableable_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
-        world.register_enableable_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
+        world.register_component::<CpuParticleSystem3D>("CpuParticleSystem3D");
+        world.register_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
     }
     #[cfg(feature = "acacia-particles2d")]
     {
-        world.register_enableable_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
-        world.register_enableable_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
+        world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
+        world.register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
     }
     world
 }

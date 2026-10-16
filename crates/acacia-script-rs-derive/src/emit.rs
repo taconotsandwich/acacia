@@ -73,7 +73,11 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         // is what lets `ScriptCtx::get::<ThisScript>()` resolve the script's
         // host-issued component id by name - the same path engine components take.
         // The name is identical to the one the host registers the column under.
+        // Every script can be disabled; the host gives its column the enable
+        // track through dynamic enablement.
         impl ::acacia_script_rs::__private::Component for #ident {
+            const ENABLEABLE: bool = true;
+
             fn name() -> &'static ::core::primitive::str {
                 #name
             }

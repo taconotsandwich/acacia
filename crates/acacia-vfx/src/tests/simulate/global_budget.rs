@@ -9,11 +9,11 @@ fn begin_budget(world: &mut World) {
 }
 
 fn register_budget_components(world: &mut World) {
-    world.register_enableable_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
+    world.register_component::<GpuParticleSystem3D>("GpuParticleSystem3D");
     #[cfg(feature = "particles2d")]
     {
-        world.register_enableable_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
-        world.register_enableable_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
+        world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
+        world.register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
     }
 }
 

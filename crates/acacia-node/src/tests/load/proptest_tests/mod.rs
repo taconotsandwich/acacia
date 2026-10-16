@@ -9,7 +9,7 @@ use glam::{Quat, Vec3};
 use proptest::prelude::*;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
 struct TestSpeed {
     value: f32,
 }

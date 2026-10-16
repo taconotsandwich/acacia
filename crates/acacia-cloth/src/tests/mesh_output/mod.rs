@@ -7,7 +7,7 @@ use glam::Vec3;
 #[test]
 fn sync_system_adds_mesh_output_component() {
     let mut world = World::new();
-    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
@@ -31,7 +31,7 @@ fn sync_system_adds_mesh_output_component() {
 #[test]
 fn sync_system_updates_existing_mesh_output() {
     let mut world = World::new();
-    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
@@ -58,7 +58,7 @@ fn sync_system_updates_existing_mesh_output() {
 #[test]
 fn sync_system_removes_output_when_cloth_is_removed() {
     let mut world = World::new();
-    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
@@ -126,7 +126,7 @@ fn gpu_store_cleanup_destroys_stale_buffer() {
 #[test]
 fn sync_system_skips_inactive_cloth_until_it_is_enabled() {
     let mut world = World::new();
-    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     let entity = world.spawn();
     world.add_component(
@@ -152,7 +152,7 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
         return;
     };
     let mut world = World::new();
-    world.register_enableable_component::<ClothData>("Cloth");
+    world.register_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
     world.insert_resource(gpu);
     world.insert_resource(BufferStore::new());

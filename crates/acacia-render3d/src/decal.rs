@@ -68,12 +68,13 @@ impl std::ops::BitOr for DecalChannels {
 /// The entity's transform defines the decal's oriented bounding box.
 /// The decal projects onto surfaces within this box, modifying
 /// the GBuffer's albedo and/or normal channels.
-#[derive(Debug, Clone, acacia_node::NodeComponent)]
+#[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.render3d.Decal",
     category = Rendering,
     dimension = Requires3D
 )]
+#[component(enableable)]
 pub struct Decal {
     /// Material asset for the decal texture(s).
     pub material: AssetId,
@@ -84,12 +85,6 @@ pub struct Decal {
     pub layer_mask: u32,
     /// Which GBuffer channels this decal modifies.
     pub channels: DecalChannels,
-}
-
-impl Component for Decal {
-    fn name() -> &'static str {
-        "Decal"
-    }
 }
 
 impl Default for Decal {
@@ -106,5 +101,3 @@ impl Default for Decal {
 #[cfg(test)]
 #[path = "tests/decal/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Decal {}

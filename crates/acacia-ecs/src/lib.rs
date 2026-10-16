@@ -60,14 +60,13 @@ pub use acacia_core::ComponentTypeId;
 // declared-access parallel runner projects it out of a `WorldAccess` to
 // resolve component names to ids without forming `&World`.
 pub use acacia_core::ComponentRegistry;
-pub use acacia_core::EnableableComponent;
 pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
 pub use borrow::{Borrow, BorrowMut};
 pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChange};
 pub use column::{ComponentSlot, ComponentSlotMut, SplitBorrow};
 pub use command::{Bundle, Command, CommandQueue, Commands};
-pub use component::Component;
+pub use component::{Component, EnableableComponent};
 pub use disable::{ActivityChange, Disabled};
 pub use dynamic::DynamicComponents;
 pub use event::{Event, EventQueue, Events};

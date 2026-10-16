@@ -78,19 +78,16 @@ impl Plugin for PhysicsPlugin2D {
             return;
         }
 
-        app.world
-            .register_enableable_component::<Rigidbody2D>("Rigidbody2D");
-        app.world
-            .register_enableable_component::<Collider2D>("Collider2D");
+        app.world.register_component::<Rigidbody2D>("Rigidbody2D");
+        app.world.register_component::<Collider2D>("Collider2D");
         app.world
             .register_component::<ColliderProps2D>("ColliderProps2D");
         app.world
             .register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
 
+        app.world.register_component::<Joint2D>("Joint2D");
         app.world
-            .register_enableable_component::<Joint2D>("Joint2D");
-        app.world
-            .register_enableable_component::<CharacterController2D>("CharacterController2D");
+            .register_component::<CharacterController2D>("CharacterController2D");
 
         if let Err(err) = Self::try_register_node_components(app) {
             tracing::warn!("{err}");

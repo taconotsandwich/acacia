@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::material::PhysicsMaterial3D;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
 #[serde(tag = "type")]
+#[component(enableable)]
 pub enum Collider3D {
     Sphere {
         radius: f32,
@@ -36,12 +37,6 @@ pub enum Collider3D {
         heights: Vec<Vec<f32>>,
         scale: Vec3,
     },
-}
-
-impl Component for Collider3D {
-    fn name() -> &'static str {
-        "Collider3D"
-    }
 }
 
 impl Collider3D {
@@ -121,5 +116,3 @@ impl Default for ColliderProps3D {
 #[cfg(test)]
 #[path = "../tests/components/collider/mod.rs"]
 mod tests;
-
-impl acacia_ecs::EnableableComponent for Collider3D {}

@@ -7,13 +7,13 @@ use uuid::Uuid;
 use crate::file::NodeFile;
 
 /// Component attached to node instance roots, tracking the authored source node path.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, acacia_ecs::Component)]
 pub struct NodeInstance {
     pub source_path: String,
 }
 
 /// Source-node metadata for each runtime entity materialized from a node asset.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, acacia_ecs::Component)]
 pub struct NodeInstanceSource {
     pub asset_id: Option<AssetId>,
     pub source_path: String,

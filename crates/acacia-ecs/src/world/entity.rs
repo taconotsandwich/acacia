@@ -332,10 +332,8 @@ impl World {
     // ------------------------------------------------------------------
 
     /// Register a component type. Returns the ComponentTypeId (idempotent).
-    pub fn register_component<T: Send + Sync + 'static>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    /// A type declared enableable gets its enable track here.
+    pub fn register_component<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = ComponentTypeId::of::<T>();
         if let Some(info) = self.component_registry.get(type_id) {
             assert!(
@@ -348,13 +346,15 @@ impl World {
         let type_id = self.component_registry.register::<T>(name);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed::<T>());
+        declare_enablement::<T>(&mut self.component_registry, &mut self.archetypes, type_id);
         type_id
     }
 
-    /// Register a `Clone + Send + Sync + 'static` component type, storing clone
-    /// glue so that snapshots and recursive entity clones can deep-clone its
-    /// columns. Returns the `ComponentTypeId` (idempotent).
-    pub fn register_clonable_component<T: Clone + Send + Sync + 'static>(
+    /// Register a `Clone` component type, storing clone glue so that snapshots
+    /// and recursive entity clones can deep-clone its columns. Returns the
+    /// `ComponentTypeId` (idempotent). A type declared enableable gets its
+    /// enable track here.
+    pub fn register_clonable_component<T: Component + Clone>(
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {
@@ -370,6 +370,7 @@ impl World {
             ColumnRegistration::typed::<T>()
         };
         self.archetypes.register_column(type_id, registration);
+        declare_enablement::<T>(&mut self.component_registry, &mut self.archetypes, type_id);
         type_id
     }
 

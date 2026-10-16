@@ -1,7 +1,7 @@
 fn frame_demand_system() -> (World, impl System) {
     let mut world = World::new();
     world.register_component::<SkeletonRef>("SkeletonRef");
-    world.register_enableable_component::<Animator3D>("Animator3D");
+    world.register_component::<Animator3D>("Animator3D");
     world.insert_resource(FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,
         acacia_app::FrameRenderMode::OnDemand,

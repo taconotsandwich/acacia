@@ -13,7 +13,7 @@ use acacia_ecs::world::World;
 /// The layout is pinned by `CameraLayout2D` and the workspace layout
 /// assertions; a mismatch here would scramble fields exactly as in prod.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, acacia_ecs::Component)]
 struct TestCamera2D {
     zoom: f32,
     background_color: [f32; 4],

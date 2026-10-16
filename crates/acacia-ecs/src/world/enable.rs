@@ -7,29 +7,8 @@ impl World {
             .is_some_and(|info| info.is_enableable())
     }
 
-    pub fn register_enableable_component<T: crate::EnableableComponent>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
-        let id = self.register_component::<T>(name);
-        self.component_registry.register_enableable::<T>(name);
-        self.archetypes.register_enablement(id);
-        id
-    }
-
-    pub fn register_clonable_enableable_component<T: crate::EnableableComponent + Clone>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
-        let id = self.register_clonable_component::<T>(name);
-        self.component_registry
-            .register_clonable_enableable::<T>(name);
-        self.archetypes.register_enablement(id);
-        id
-    }
-
     /// Enable or disable an eligible component without removing its value.
-    /// Returns false when the component is absent or not registered as enableable.
+    /// Returns false when the component is absent.
     ///
     /// ```compile_fail
     /// use acacia_ecs::{World, tags::Name};
@@ -37,16 +16,44 @@ impl World {
     /// let entity = world.spawn();
     /// world.set_component_enabled::<Name>(entity, false);
     /// ```
+    ///
+    /// A hand-written capability must match the type's declaration:
+    ///
+    /// ```compile_fail
+    /// use acacia_ecs::{Component, EnableableComponent, World};
+    /// struct Undeclared;
+    /// impl Component for Undeclared {
+    ///     fn name() -> &'static str {
+    ///         "Undeclared"
+    ///     }
+    /// }
+    /// impl EnableableComponent for Undeclared {}
+    /// let mut world = World::new();
+    /// let entity = world.spawn();
+    /// world.set_component_enabled::<Undeclared>(entity, false);
+    /// ```
     pub fn set_component_enabled<T: crate::EnableableComponent>(
         &mut self,
         entity: Entity,
         enabled: bool,
     ) -> bool {
+        const {
+            assert!(
+                T::ENABLEABLE,
+                "EnableableComponent requires #[component(enableable)]"
+            )
+        };
         self.set_instance_enabled_by_id(entity, ComponentTypeId::of::<T>(), 0, enabled)
     }
 
     /// Whether `entity` has component `T` and it is enabled.
     pub fn is_component_enabled<T: crate::EnableableComponent>(&self, entity: Entity) -> bool {
+        const {
+            assert!(
+                T::ENABLEABLE,
+                "EnableableComponent requires #[component(enableable)]"
+            )
+        };
         self.is_instance_enabled_by_id(entity, ComponentTypeId::of::<T>(), 0)
     }
 

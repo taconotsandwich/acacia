@@ -50,28 +50,17 @@ mod violation_diagnostics;
 /// carries the `Component` name seam, exactly like a `#[script]` type. Its
 /// `Component::name()` is the two-segment `<crate>::<Ident>` the host registers
 /// the column under - the same shape `#[script]` emits.
-#[derive(Default, Clone, PartialEq, Debug)]
+#[derive(Default, Clone, PartialEq, Debug, Component)]
+#[component(name = "test_game::Health", enableable)]
 struct Health {
     hp: i32,
 }
-impl Component for Health {
-    fn name() -> &'static str {
-        "test_game::Health"
-    }
-}
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Component)]
+#[component(enableable)]
 struct EnginePosition {
     x: f32,
 }
-impl Component for EnginePosition {
-    fn name() -> &'static str {
-        "EnginePosition"
-    }
-}
-
-impl acacia_ecs::EnableableComponent for Health {}
-impl acacia_ecs::EnableableComponent for EnginePosition {}
 
 // ---- Helpers ---------------------------------------------------------------
 

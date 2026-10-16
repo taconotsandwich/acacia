@@ -17,7 +17,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -54,7 +54,7 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
     world.insert_resource(SkinnedMorphSyncCache::default());
 
@@ -99,7 +99,7 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
     world.insert_resource(SkinnedMorphSyncCache::default());
 
@@ -259,7 +259,7 @@ fn morph_sync_world() -> World {
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_enableable_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
     world.insert_resource(SkinnedMorphSyncCache::default());
     world
