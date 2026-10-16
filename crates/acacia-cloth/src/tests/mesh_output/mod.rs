@@ -216,6 +216,64 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
 }
 
 #[test]
+fn gpu_upload_drops_the_mesh_override_of_a_disabled_cloth() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut world = World::new();
+    world.register_component::<ClothData>("Cloth");
+    world.register_component::<ClothMeshOutput>("ClothMeshOutput");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.insert_resource(gpu);
+    world.insert_resource(BufferStore::new());
+    world.insert_resource(ClothMeshGpuStore::new());
+    world.insert_resource(MeshVertexOverrideStore::new());
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        ClothData {
+            particles: vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)],
+            ..Default::default()
+        },
+    );
+    let mesh = acacia_loader::Handle::new(acacia_core::AssetId::new());
+    mesh.set_loading();
+    mesh.set_loaded(test_mesh());
+    world.add_component(
+        entity,
+        MeshFilter3D {
+            mesh,
+            lod_meshes: Vec::new(),
+        },
+    );
+    run_sync_system(&mut world);
+    run_upload_system(&mut world);
+    assert!(world
+        .resource::<MeshVertexOverrideStore>()
+        .get(entity)
+        .is_some());
+
+    assert!(world.set_component_enabled::<ClothData>(entity, false));
+    run_sync_system(&mut world);
+    run_upload_system(&mut world);
+    assert!(
+        world
+            .resource::<MeshVertexOverrideStore>()
+            .get(entity)
+            .is_none(),
+        "a disabled cloth must leave its mesh undeformed"
+    );
+
+    assert!(world.set_component_enabled::<ClothData>(entity, true));
+    run_sync_system(&mut world);
+    run_upload_system(&mut world);
+    assert!(world
+        .resource::<MeshVertexOverrideStore>()
+        .get(entity)
+        .is_some());
+}
+
+#[test]
 fn cloth_vertex_bytes_always_match_pipeline_layout() {
     let mesh = Mesh {
         positions: vec![[0.0, 0.0, 0.0]],

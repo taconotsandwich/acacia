@@ -190,7 +190,12 @@ type ClothMeshOutputSyncQuery<'a> = (
     Option<&'a mut ClothMeshOutput>,
 );
 
-type ClothMeshOutputUploadQuery<'a> = ClothMeshOutputSyncQuery<'a>;
+type ClothMeshOutputUploadQuery<'a> = (
+    Entity,
+    &'a ClothData,
+    Option<&'a MeshFilter3D>,
+    Option<&'a mut ClothMeshOutput>,
+);
 
 /// Synchronize simulated particle positions into a render-facing component.
 pub fn cloth_mesh_output_sync_system(
@@ -233,14 +238,12 @@ pub fn cloth_mesh_output_upload_system(
     let mut live_cloths = HashSet::new();
 
     items.each_mut(|(activity, (entity, cloth, mesh, output))| {
-        let Some(cloth) = cloth else {
-            store.remove(entity, &mut buffers);
-            overrides.remove(entity);
-            return;
-        };
-        // Inactive cloths keep their buffers resident but upload nothing.
+        // A disabled cloth, or one on an inactive entity, keeps its buffers
+        // resident but uploads nothing and stops deforming the mesh. A
+        // removed cloth is not visited and is released as stale below.
         live_cloths.insert(entity);
         if !activity.is_active() {
+            overrides.remove(entity);
             return;
         }
 
