@@ -95,6 +95,13 @@ pub(super) struct FrameFacts {
     profiler: Option<ProfilerView>,
 }
 
+impl FrameFacts {
+    /// Whether the profiler panel would show the same of both.
+    pub(super) fn same_profiler(&self, other: &Self) -> bool {
+        self.profiler == other.profiler
+    }
+}
+
 /// What the profiler panel shows of an update: which frames it lists and which
 /// one it details.
 #[derive(PartialEq)]

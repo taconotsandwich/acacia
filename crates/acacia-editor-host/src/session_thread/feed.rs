@@ -154,8 +154,21 @@ impl Pump {
         }
         let mut news = self.shown_changed(dock);
         let mut images = false;
-        if let Some(Tick { frame, refreshed }) = tick {
+        if let Some(Tick {
+            mut frame,
+            refreshed,
+        }) = tick
+        {
             let facts = frame.facts();
+            // An update the profiler panel already shows would only have the
+            // frontend republish it.
+            if self
+                .facts
+                .as_ref()
+                .is_some_and(|seen| seen.same_profiler(&facts))
+            {
+                frame.profiler = None;
+            }
             news |=
                 refreshed || frame.rebuild_prompt.is_some() || self.facts.as_ref() != Some(&facts);
             images = frame.carries_images();

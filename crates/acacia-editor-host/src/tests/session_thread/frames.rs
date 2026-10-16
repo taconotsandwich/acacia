@@ -10,10 +10,12 @@ use acacia_editor::viewport::{
     ViewportOverlayPlane, ViewportPresentationSurface, ViewportReadiness, ViewportSurfaceKind,
     ViewportTextureId,
 };
+use acacia_profiler::{FrameSummary, ProfilerSnapshot};
 
 use super::*;
 use crate::play_builds::PlayBuildPrompt;
 use crate::render_coordinator::readback::ViewportReadbackFrame;
+use crate::render_coordinator::tick::ProfilerPanelUpdate;
 use crate::session_thread::frame::Tick;
 use crate::viewport_contract::ViewportViewMode;
 use crate::{
@@ -143,6 +145,23 @@ fn game_view_image() -> ViewportReadbackFrame {
         ),
         pixels: vec![0; 4],
         overlay: None,
+    }
+}
+
+/// A live profiler update listing frames up to `newest`.
+fn profiler_update(newest: u64) -> ProfilerPanelUpdate {
+    ProfilerPanelUpdate {
+        snapshot: ProfilerSnapshot {
+            summaries: (0..=newest)
+                .map(|frame_number| FrameSummary {
+                    frame_number,
+                    total_us: 1_000.0,
+                })
+                .collect(),
+            selected_detail: None,
+        },
+        follow_live: true,
+        enabled: true,
     }
 }
 
@@ -370,4 +389,38 @@ fn a_tick_that_only_made_an_image_wakes_the_frontend_without_raising_the_revisio
     assert!(feed
         .take()
         .is_some_and(|frame| frame.game_view_frame.is_some()));
+}
+
+#[test]
+fn an_image_tick_does_not_resend_an_unchanged_profiler_update() {
+    let temp = tempfile::tempdir().unwrap();
+    let session = isolated_session(temp.path().join("recent-projects.toml"));
+    let feed = Arc::new(SessionFeed::default());
+    let mut pump = Pump::new(feed.clone(), session.snapshot_handle());
+    let wakes = Arc::new(Wakes::default());
+    pump.run_frames(TICK, Waker::from(wakes.clone()));
+    pump.ticked(
+        tick(SessionFrame {
+            profiler: Some(profiler_update(7)),
+            ..frame()
+        }),
+        None,
+    );
+    assert!(feed.take().is_some_and(|frame| frame.profiler.is_some()));
+
+    pump.ticked(
+        tick(SessionFrame {
+            game_view_frame: Some(game_view_image()),
+            profiler: Some(profiler_update(7)),
+            ..frame()
+        }),
+        None,
+    );
+
+    let taken = feed.take().expect("the image waits for the frontend");
+    assert!(taken.game_view_frame.is_some());
+    assert!(
+        taken.profiler.is_none(),
+        "the profiler panel already shows these frames"
+    );
 }
