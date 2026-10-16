@@ -7,11 +7,14 @@
 //! and how far it has scrolled. That is the whole closed schema, and it is the
 //! same schema every language surface reads.
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBindingReadback, UiBool, UiCollectionKey, UiCustomStateEntry, UiElementId, UiElementSnapshot,
-    UiExtent, UiOptionElementId, UiOptionElementRect, UiOptionI64, UiValue,
+    UiBindingReadback, UiBool, UiCollectionKey, UiCustomStateEntry, UiDocumentInstanceId,
+    UiElementId, UiElementSnapshot, UiExtent, UiOptionElementId, UiOptionElementRect, UiOptionI64,
+    UiValue,
 };
+use acacia_window::WindowId;
 
 use super::arena::UiMessageArena;
 use super::snapshot::UiDocumentSnapshot;
@@ -22,13 +25,49 @@ use crate::presentation::{
     presentation_number, presentation_selected_index, presentation_selected_keys,
     presentation_text, presentation_visible,
 };
-use crate::systems::scroll;
+use crate::systems::{canvas_window_frame, scroll};
+
+/// What one mount's published document was projected from, besides the
+/// declarations: which mount it is, how far its state had moved, what held
+/// focus, and where on which window its boxes land.
+///
+/// A frame whose mounts all carry the marks the last projection saw, under the
+/// same declarations and with no command retired, would project exactly the
+/// documents already published.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct UiMountMark {
+    canvas: Entity,
+    instance: UiDocumentInstanceId,
+    generation: u32,
+    revision: u64,
+    focused: Option<u32>,
+    window: WindowId,
+    frame: Option<([f32; 4], (f32, f32))>,
+}
+
+/// The mark every mounted instance carries now, in store order.
+pub(super) fn mount_marks(world: &World, store: &UiDocumentStore) -> Vec<UiMountMark> {
+    store
+        .iter()
+        .map(|(&canvas, state)| UiMountMark {
+            canvas,
+            instance: state.document_instance(),
+            generation: state.generation(),
+            revision: state.presentation_revision,
+            focused: state.focused_node,
+            window: state.target_window,
+            frame: canvas_window_frame(world, state),
+        })
+        .collect()
+}
 
 /// One entry per mounted instance, each carrying the declared elements it owns.
 ///
 /// Declarations are global and instances are disjoint, so every declared
 /// element appears under exactly one instance -- or under none, once the mount
-/// that issued it is gone.
+/// that issued it is gone. The declarations are held in slot order and an
+/// instance answers for a few slot ranges, so each instance reads only the
+/// declarations that fall inside its own ranges.
 pub(super) fn project(
     world: &World,
     store: &UiDocumentStore,
@@ -38,8 +77,13 @@ pub(super) fn project(
     store
         .iter()
         .map(|(&canvas, state)| {
-            let elements = declared
-                .iter()
+            let elements = state
+                .slot_ranges()
+                .flat_map(|slots| {
+                    let start = declared.partition_point(|element| element.slot < slots.start);
+                    let end = declared.partition_point(|element| element.slot < slots.end);
+                    &declared[start..end]
+                })
                 .filter_map(|&element| {
                     let node = state.resolve(element).ok()?;
                     Some(project_element(world, state, element, node, out))

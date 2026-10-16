@@ -313,6 +313,10 @@ pub struct MountedUiInstance {
     /// What this mount currently means, derived from the nodes above. Refreshed
     /// by the semantics pass while any node carries `SEMANTICS_DIRTY`.
     semantics: UiSemanticTree,
+    /// Moves on whenever something a script's snapshot reads may have: every
+    /// recorded damage stales the semantic tree, so each derivation counts,
+    /// and so does a binding slot taking a value that damaged nothing.
+    pub(crate) presentation_revision: u64,
 }
 
 impl MountedUiInstance {
@@ -406,6 +410,7 @@ impl MountedUiInstance {
             caret_blink: Default::default(),
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
+            presentation_revision: 0,
         };
         crate::systems::controls::radio::initialize(&mut instance);
         crate::systems::controls::select::initialize(&mut instance);
@@ -548,6 +553,7 @@ impl MountedUiInstance {
             return false;
         }
         self.semantics = self.derive_semantics();
+        self.presentation_revision += 1;
         for node in &mut self.nodes {
             node.dirty.remove(DirtyFlags::SEMANTICS_DIRTY);
         }

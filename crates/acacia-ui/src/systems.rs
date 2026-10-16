@@ -238,14 +238,7 @@ pub(crate) fn node_window_rect(
     node: u32,
 ) -> Option<[f32; 4]> {
     let layout = state.layout_rect(node)?;
-    let frame_context = ui_frame_context(world);
-    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
-        state,
-        &frame_context.window_sizes,
-        frame_context.authoring_preview.as_ref(),
-        &frame_context.camera_viewports,
-    )?;
-    let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);
+    let (placement, (layout_width, layout_height)) = canvas_window_frame(world, state)?;
     if layout_width <= 0.0 || layout_height <= 0.0 {
         return None;
     }
@@ -257,6 +250,25 @@ pub(crate) fn node_window_rect(
         layout.width * horizontal,
         layout.height * vertical,
     ])
+}
+
+/// Where a canvas sits on its window, and the size its layout was measured
+/// against: the two things that carry a laid-out box onto the window.
+pub(crate) fn canvas_window_frame(
+    world: &World,
+    state: &crate::mounted::MountedUiInstance,
+) -> Option<([f32; 4], (f32, f32))> {
+    let frame_context = ui_frame_context(world);
+    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
+        state,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        &frame_context.camera_viewports,
+    )?;
+    Some((
+        placement,
+        canvas_layout_size(state, viewport_width, viewport_height),
+    ))
 }
 
 // ---------------------------------------------------------------------------

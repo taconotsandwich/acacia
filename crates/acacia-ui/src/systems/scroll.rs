@@ -151,11 +151,11 @@ pub(crate) fn scroll_to(
     }
     // Cached geometry is stored in canvas coordinates. Scrolling moves the
     // descendants without changing layout, so repaint exactly this subtree.
+    // The boxes a reader is told about move with it, so the semantics pass
+    // hears of this the way it hears of any other damage.
     let mut stack = vec![node];
     while let Some(idx) = stack.pop() {
-        state.nodes[idx as usize]
-            .dirty
-            .insert(DirtyFlags::PAINT_DIRTY);
+        state.nodes[idx as usize].mark(DirtyFlags::PAINT_DIRTY);
         stack.extend_from_slice(state.view().children(idx));
     }
     Some(moved)

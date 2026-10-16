@@ -155,6 +155,7 @@ fn frame(world: &mut World) {
     ui_layout_system(world);
     ui_text_shaping_system(world);
     crate::systems::ui_popup_placement_system(world);
+    crate::systems::ui_semantics_system(world);
     ui_script_snapshot_system(world);
 }
 

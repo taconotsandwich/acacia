@@ -259,6 +259,11 @@ fn commit(state: &mut MountedUiInstance, slot: u32, value: UiBindingValue) -> bo
     for (element, target) in bound {
         changed |= drive(state, element, target, &value, previous.as_ref());
     }
+    // What a slot holds is read back on its own, so a new value is news to a
+    // snapshot even when every element it drives already showed it.
+    if previous.as_ref() != Some(&value) {
+        state.presentation_revision += 1;
+    }
     state.bindings[slot as usize] = Some(value);
     changed
 }

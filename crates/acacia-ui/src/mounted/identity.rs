@@ -8,6 +8,7 @@
 //! rather than addressing whatever node now sits at that index. A handle from
 //! another canvas falls outside the range and is refused as foreign.
 
+use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
@@ -130,6 +131,18 @@ impl MountedUiInstance {
             let offset = id.slot.checked_sub(segment.base)?;
             (offset < segment.capacity).then(|| segment.first_node + offset as u32)
         })
+    }
+
+    /// Every slot range a handle on this mount can fall in: its own, then the
+    /// ones projections took. Slots are handed out in ascending order and a
+    /// projection's range is taken after the mount's, so these ascend too.
+    pub(crate) fn slot_ranges(&self) -> impl Iterator<Item = Range<u64>> + '_ {
+        let own = self.slot_base..self.slot_base + self.slot_capacity;
+        core::iter::once(own).chain(
+            self.slot_extra
+                .iter()
+                .map(|segment| segment.base..segment.base + segment.capacity),
+        )
     }
 
     /// Reserve slots for every node index up to `node_count`.

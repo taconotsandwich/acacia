@@ -14,7 +14,7 @@ use super::action::{UiActionEvent, UiScriptActionCursor};
 use super::apply::apply_commands;
 use super::arena::UiMessageArena;
 use super::commands::UiPresentationCommands;
-use super::project::project;
+use super::project::{mount_marks, project};
 use super::snapshot::{UiPresentationSnapshot, UiScriptCommandResults};
 use crate::action_stream::UiActionStream;
 use crate::mounted::UiDocumentStore;
@@ -137,6 +137,11 @@ fn take_commands(
 /// publishes is the one the element was laid out at and not the one it had
 /// before the frame's own commands were applied. Publication replaces the whole
 /// snapshot, so a reader sees one frame or the next and never half of each.
+///
+/// It runs after the semantics pass too: that pass is what counts the damage a
+/// mount recorded, and a frame that retired no command, declared nothing new
+/// and moved no mount keeps the documents it already published rather than
+/// projecting them again.
 pub fn ui_script_snapshot_system(world: &mut World) {
     crate::systems::selection_actions::flush_world(world);
     let (results, mut arena) = world
@@ -144,28 +149,31 @@ pub fn ui_script_snapshot_system(world: &mut World) {
         .borrow_mut::<UiScriptCommandResults>()
         .map(|mut pending| pending.take())
         .unwrap_or_default();
-    let Some(declared) = world
-        .resources()
-        .borrow::<UiPresentationCommands>()
-        .map(|commands| commands.declared_access().to_vec())
-    else {
-        return;
-    };
     let frame = world
         .resources()
         .borrow::<UiActionStream>()
         .map_or(0, |stream| stream.frame());
-    let documents = {
+    let news = {
         let resources = world.resources();
-        let Some(store) = resources.borrow::<UiDocumentStore>() else {
+        let (Some(commands), Some(store)) = (
+            resources.borrow::<UiPresentationCommands>(),
+            resources.borrow::<UiDocumentStore>(),
+        ) else {
             return;
         };
-        project(world, &store, &declared, &mut arena)
+        let declared = commands.declared_access();
+        let marks = mount_marks(world, &store);
+        resources
+            .borrow_mut::<UiPresentationSnapshot>()
+            .is_some_and(|mut snapshot| {
+                if results.is_empty() && snapshot.projected_from(declared, &marks) {
+                    snapshot.keep(frame);
+                    return false;
+                }
+                let documents = project(world, &store, declared, &mut arena);
+                snapshot.publish(frame, documents, results, arena, declared, marks)
+            })
     };
-    let news = world
-        .resources()
-        .borrow_mut::<UiPresentationSnapshot>()
-        .is_some_and(|mut snapshot| snapshot.publish(frame, documents, results, arena));
     // A script reads this snapshot, and the actions raised since this frame's
     // publication, on the next frame. When either holds news, that frame is
     // asked for rather than waiting for input that may never come.
