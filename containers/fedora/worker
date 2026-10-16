@@ -16,6 +16,37 @@ fail() {
 }
 shopt -s nullglob
 
+# wait_for <service> <pid> <command...>: waits until the command succeeds,
+# while the service's process lives, for up to 30 s.
+wait_for() {
+    local service="$1" pid="$2" deadline=$((SECONDS + 30))
+    shift 2
+    until "$@"; do
+        kill -0 "$pid" 2>/dev/null || fail "$service" "$service exited while starting"
+        ((SECONDS < deadline)) || fail "$service" "$service did not come up within 30 s"
+        sleep 0.1
+    done
+}
+
+default_sink_is_null() {
+    [[ "$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null)" == *'node.name = "acacia-null-sink"'* ]]
+}
+
+# The audio device: PipeWire and WirePlumber on a D-Bus session bus, with the
+# image's null sink as the default device, so audio plays at real time with no
+# sound card. acacia-session starts them before it runs this; a headless run,
+# such as a CI worker, has none, so they start here.
+if [[ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ]]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+    dbus-daemon --session --fork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" \
+        >"$logs/dbus.log" 2>&1 \
+        || fail dbus "the D-Bus session bus did not start"
+    pipewire >"$logs/pipewire.log" 2>&1 &
+    wait_for pipewire $! test -S "$XDG_RUNTIME_DIR/pipewire-0"
+    wireplumber >"$logs/wireplumber.log" 2>&1 &
+    wait_for wireplumber $! default_sink_is_null
+fi
+
 if [[ "${RUSTC_WRAPPER:-}" == sccache ]]; then
     export SCCACHE_SERVER_UDS="$XDG_RUNTIME_DIR/sccache.sock"
     sccache --start-server >"$logs/sccache.log" 2>&1 || fail sccache "the sccache server did not start"
