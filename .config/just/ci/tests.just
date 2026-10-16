@@ -123,8 +123,8 @@ test:
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "failed" and .metrics[0].exit_code == 124' "${result[0]}"
     record 'ordinary exit 124 is not confused with the worker deadline'
-    check jq -e '.tiers == ["general"]' <<<"$spec"
-    record 'a submission without a tier selects general'
+    check jq -e '.tiers == ["general","unix-desktop"]' <<<"$spec"
+    record 'a submission without a tier selects general and unix-desktop'
     cat >"$root/justfile" <<'JUST'
     set positional-arguments
     plan *args:
