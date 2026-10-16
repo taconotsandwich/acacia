@@ -48,7 +48,8 @@ impl VulkanDevice {
                 })?;
             // SAFETY: every submission that used the buffer has completed, no earlier command of
             // this submission touches the written range, and api_gate keeps any other submission
-            // from using the buffer before this one is submitted.
+            // from using the buffer before this one is submitted. A readback copies the buffer
+            // only under api_gate too, so it sees all of this write or none of it.
             unsafe { allocation.map()? }.write(offset, write.data)?;
             self.owner
                 .transfers

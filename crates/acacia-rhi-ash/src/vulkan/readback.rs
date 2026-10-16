@@ -1,4 +1,7 @@
-use std::{ops::Range, sync::Arc};
+use std::{
+    ops::Range,
+    sync::{atomic::Ordering, Arc},
+};
 
 use acacia_rhi::{
     BufferReadback, BufferUsages, PollMode, RhiError, RhiFuture, RhiResult, SubmissionId,
@@ -7,6 +10,7 @@ use acacia_rhi::{
 use super::{
     device::{lock, VulkanDevice},
     resources::NativeBuffer,
+    submission::submission_completed,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,11 +25,11 @@ impl VulkanDevice {
         request: BufferReadback,
     ) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
         let prepared = self.serialized(|| self.prepare_readback(&request));
-        // The blocking fence wait and map stay in one poll so neither api_gate nor a table lock can
-        // survive an await suspension and admit conflicting Vulkan access.
+        // The blocking fence waits and the copy stay in one poll, so neither api_gate nor a table
+        // lock can survive an await suspension and admit conflicting Vulkan access.
         Box::pin(async move {
             let (buffer, span, after) = prepared?;
-            self.serialized(|| self.finish_readback(&buffer, span, after))
+            self.finish_readback(&buffer, span, after)
         })
     }
 
@@ -46,21 +50,31 @@ impl VulkanDevice {
         Ok((buffer, span, request.after))
     }
 
+    /// Copies `span` out of `buffer` once submission `after`, and every submission that used the
+    /// buffer, has completed. It waits for the GPU holding no lock, then checks and copies under
+    /// api_gate, so no submission or direct write can use the buffer between the check and the
+    /// copy. A submission that used the buffer during the wait is waited for in turn.
     fn finish_readback(
         &self,
         buffer: &NativeBuffer,
         span: ReadbackSpan,
         after: SubmissionId,
     ) -> RhiResult<Vec<u8>> {
-        self.poll_impl(PollMode::WaitFor(after))?;
-        let progress = self.poll_impl(PollMode::Poll)?;
-        // MAP_READ already requires host-visible Vulkan memory. The requested fence establishes
-        // the contract, while waiting any later queued fence prevents its write from overlapping
-        // the direct host mapping.
-        if let Some(wait_for) = progress.latest_submitted.filter(|latest| *latest > after) {
-            self.poll_impl(PollMode::WaitFor(wait_for))?;
+        let mut pending = after;
+        loop {
+            self.wait_for_submission(pending)?;
+            let copied = self.serialized(|| {
+                let completed = self.poll_impl(PollMode::Poll)?.latest_completed;
+                match SubmissionId::new(buffer.last_submission.load(Ordering::Relaxed)) {
+                    Some(last) if !submission_completed(Some(last), completed) => Ok(Err(last)),
+                    _ => map_buffer_bytes(buffer, span).map(Ok),
+                }
+            })?;
+            match copied {
+                Ok(bytes) => return Ok(bytes),
+                Err(last) => pending = last,
+            }
         }
-        map_buffer_bytes(buffer, span)
     }
 }
 
@@ -99,7 +113,8 @@ fn map_buffer_bytes(buffer: &NativeBuffer, span: ReadbackSpan) -> RhiResult<Vec<
         .allocation
         .as_ref()
         .expect("buffer allocation is bound");
-    // SAFETY: MAP_READ required host-visible memory and the caller waited all queue accesses.
+    // SAFETY: MAP_READ required host-visible memory. The caller holds api_gate and saw every
+    // submission that used the buffer complete, so no queue access or direct write overlaps.
     // VMA maps this allocation and aligns invalidation without touching neighboring allocations.
     let mapped = unsafe { allocation.map()? };
     mapped.read(span.offset, span.length)

@@ -50,6 +50,9 @@ pub(crate) struct VulkanDevice {
     enabled_features: GraphicsFeatures,
     timestamp_valid_bits: u32,
     pub(super) shader_environment: ShaderEnvironment,
+    /// Fence waits begun, so a test can tell when a thread has blocked on the GPU.
+    #[cfg(test)]
+    pub(super) fence_waits: std::sync::atomic::AtomicUsize,
     // This field is last, and every native child also retains it. The logical
     // device therefore cannot be destroyed before any child or allocation.
     pub(super) owner: Arc<DeviceOwner>,
@@ -289,6 +292,8 @@ impl VulkanDevice {
             timestamp_valid_bits: queue_properties[queue_family_index as usize]
                 .timestamp_valid_bits,
             shader_environment,
+            #[cfg(test)]
+            fence_waits: Default::default(),
             owner,
         })
     }
