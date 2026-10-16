@@ -80,6 +80,10 @@ fn column(world: &World, cid: ComponentTypeId) -> Option<ColumnTransitions<'stat
         .copied()
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the script lifecycle owns script enable state"
+)]
 fn is_effective(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
     world.is_instance_enabled_by_id(entity, cid, 0) && world.is_active_in_hierarchy(entity)
 }

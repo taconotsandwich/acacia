@@ -128,6 +128,10 @@ struct SignalTypePlan<'a> {
 /// Build the plan for `cb`: every registered type implementing it that has a
 /// column, sorted by `(execution_order, script type id)` like the stage runners,
 /// each with its effective and started instances in ascending entity order.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the script lifecycle owns script enable state"
+)]
 fn collect_signal_plan<'a>(
     world: &World,
     registry: &'a NativeScriptRegistry,

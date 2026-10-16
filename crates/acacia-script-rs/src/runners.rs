@@ -108,6 +108,10 @@ pub struct NativeStageReport {
 ///
 /// A pure function of `(world, registry)`; [`crate::schedule`] fixes where it
 /// runs; runtime boot wiring installs it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the script lifecycle owns script enable state"
+)]
 pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> NativeStageReport {
     let mut report = NativeStageReport::default();
     let timing = FrameTiming::read(world);
@@ -317,6 +321,10 @@ struct TickTypePlan<'a> {
 /// The per-type scan covers the **whole** column, not just the active rows: an
 /// instance that just went hierarchy-inactive is exactly the one owed an
 /// `OnDisable`, and retaining on activity first would hide it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the script lifecycle owns script enable state"
+)]
 fn collect_update_plan<'a>(
     world: &World,
     registry: &'a NativeScriptRegistry,
@@ -373,6 +381,10 @@ fn collect_update_plan<'a>(
 /// Build a tick-runner plan for `cb`: every script type implementing `cb` with a
 /// registered column, sorted by `(execution_order, script type id)`, each with
 /// its effective *and started* instances.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the script lifecycle owns script enable state"
+)]
 fn collect_tick_plan<'a>(
     world: &World,
     registry: &'a NativeScriptRegistry,
@@ -417,6 +429,10 @@ pub(crate) fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entit
     instances(world, cid, Active.into())
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the script lifecycle owns script enable state"
+)]
 fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) -> Vec<Entity> {
     let active_only = policy == ActivityPolicyKind::Active;
     let mut entities = Vec::new();
@@ -437,6 +453,10 @@ fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) ->
 /// Read fresh per dispatch: a callback earlier in the pass may have toggled it.
 /// A world with no lifecycle table at all reads as enabled (the absent-entry
 /// default - see [`crate::lifecycle`]).
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the script lifecycle owns script enable state"
+)]
 fn is_enabled_now(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
     world.is_instance_enabled_by_id(entity, cid, 0)
 }

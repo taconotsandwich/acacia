@@ -83,14 +83,14 @@ fn gizmo_hidden_until_selection_then_follows_the_node() {
     let mut r = ViewportRenderer::new(256, 256);
     r.update_gizmo();
     for &e in &r.gizmo_axes {
-        assert!(!r.app.world.is_component_enabled::<MeshRenderer3D>(e));
+        assert!(!draws_mesh(&r, e));
     }
 
     node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
     r.set_selection(Some("n".to_string()));
     r.update_gizmo();
     for &e in &r.gizmo_axes {
-        assert!(r.app.world.is_component_enabled::<MeshRenderer3D>(e));
+        assert!(draws_mesh(&r, e));
     }
     // The X handle extends out along +X from the node it follows.
     let x_pos = r
@@ -120,7 +120,7 @@ fn general_node_draws_no_gizmo_and_frames_false() {
     r.update_gizmo();
     for &e in &r.gizmo_axes {
         assert!(
-            !r.app.world.is_component_enabled::<MeshRenderer3D>(e),
+            !draws_mesh(&r, e),
             "the gizmo must not draw for a transform-less general node"
         );
     }
@@ -149,7 +149,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
     r.update_gizmo();
     assert!(r.gizmo_visible);
     for &e in &r.gizmo_axes {
-        assert!(r.app.world.is_component_enabled::<MeshRenderer3D>(e));
+        assert!(draws_mesh(&r, e));
     }
 
     // Select tool: gizmo hides even with a live selection, and a grab where
@@ -158,7 +158,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
     r.update_gizmo();
     assert!(!r.gizmo_visible);
     for &e in &r.gizmo_axes {
-        assert!(!r.app.world.is_component_enabled::<MeshRenderer3D>(e));
+        assert!(!draws_mesh(&r, e));
     }
     assert!(
         !r.try_begin_gizmo_drag(128.0, 128.0, identity_transform()),
@@ -248,12 +248,7 @@ fn ground_grid_is_built_and_always_visible() {
         .and_then(|filter| filter.mesh.get())
         .is_some_and(|mesh| mesh.positions.len() == grid.positions.len());
     assert!(carries_grid, "grid entity should carry the grid mesh");
-    assert!(
-        r.app
-            .world
-            .is_component_enabled::<MeshRenderer3D>(r.grid_entity),
-        "grid is always visible"
-    );
+    assert!(draws_mesh(&r, r.grid_entity), "grid is always visible");
 }
 
 #[test]

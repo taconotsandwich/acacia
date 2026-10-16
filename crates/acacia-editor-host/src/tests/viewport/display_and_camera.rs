@@ -148,10 +148,7 @@ fn editor_camera2d_preserves_world_height_across_resize() {
 
     assert_eq!(first_transform.position, Vec2::new(2.0, 3.0));
     assert_eq!(resized_transform.position, first_transform.position);
-    assert!(r
-        .app
-        .world
-        .is_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d));
+    assert!(r.editor_2d_view_active());
     assert!((first.zoom - 2.0).abs() < 1.0e-4);
     assert!((resized.zoom - 4.0).abs() < 1.0e-4);
 
@@ -183,9 +180,7 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
     r.configure_editor_camera_2d();
 
     assert!(
-        r.app
-            .world
-            .is_component_enabled::<acacia_render2d::Camera2D>(r.editor_camera_2d),
+        r.editor_2d_view_active(),
         "Viewport should use its editor 2D camera even when the authored Camera2D is disabled"
     );
     assert!(

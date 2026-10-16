@@ -276,6 +276,10 @@ impl DeclaredScriptNode {
     /// `cell` wraps the live world; `self.access` is the access the executor is
     /// enforcing (making this node the unique writer of `self.cid` and every
     /// declared write column); `seams` is live.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the script lifecycle owns script enable state"
+    )]
     fn run_update(
         &self,
         cell: WorldAccess<'_>,
@@ -404,6 +408,10 @@ impl DeclaredScriptNode {
     /// # Safety
     ///
     /// Same contract as [`Self::run_update`].
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the script lifecycle owns script enable state"
+    )]
     fn run_tick(&self, cell: WorldAccess<'_>, seams: &ScriptSeams, timing: FrameTiming) {
         let Some(tick) = self.tick_thunk else {
             return;

@@ -132,6 +132,10 @@ pub(super) fn run_tasks(
     report
 }
 #[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the script lifecycle owns script enable state"
+)]
 fn run_task(
     world: &mut WorldService<'_>,
     registry: &NativeScriptRegistry,

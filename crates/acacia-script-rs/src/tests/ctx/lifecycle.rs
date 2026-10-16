@@ -215,6 +215,10 @@ fn land(world: &mut World) {
 }
 
 /// Apply the callback barrier and read the ECS bit.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
 fn script_enabled(world: &mut World, entity: Entity, cid: ComponentTypeId) -> bool {
     land(world);
     world.is_instance_enabled_by_id(entity, cid, 0)
@@ -281,6 +285,10 @@ fn set_script_enabled_outside_a_dispatch_panics() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
 fn component_toggle_waits_for_the_barrier_and_only_changes_its_target() {
     let mut world = World::new();
     world.register_component::<EnginePosition>("EnginePosition");

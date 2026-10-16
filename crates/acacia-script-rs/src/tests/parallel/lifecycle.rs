@@ -237,6 +237,7 @@ impl LateUpdate for DeclToggle {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks script enable state the lifecycle owns")]
 fn a_declared_scripts_own_toggle_fires_on_disable_at_the_flush_barrier() {
     let records = [record_decl!(DeclToggle, "pt::DeclToggle", RP, E, E, E)];
     let (registry, mut world) = setup(&records);

@@ -47,6 +47,10 @@ impl World {
     }
 
     /// Whether `entity` has component `T` and it is enabled.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the ECS owns component enable state"
+    )]
     pub fn is_component_enabled<T: crate::EnableableComponent>(&self, entity: Entity) -> bool {
         const {
             assert!(

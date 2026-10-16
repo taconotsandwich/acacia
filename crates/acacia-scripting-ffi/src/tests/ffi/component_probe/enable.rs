@@ -56,6 +56,10 @@ fn transform_enablement_is_rejected_immediately_and_when_deferred() {
 
 #[cfg(feature = "acacia-rendering3d")]
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit the FFI sets"
+)]
 fn deferred_camera_enablement_preserves_data_and_node_activity() {
     use acacia_render3d::Camera3D;
     let mut world = World::new();
@@ -89,6 +93,10 @@ fn deferred_camera_enablement_preserves_data_and_node_activity() {
 
 #[cfg(feature = "acacia-rendering3d")]
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit the FFI sets"
+)]
 fn line_and_trail_enable_use_the_common_component_api() {
     let mut world = World::new();
     world.register_component::<acacia_line::LineRendererData>("LineRendererData");

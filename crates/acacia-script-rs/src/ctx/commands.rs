@@ -246,6 +246,10 @@ impl ScriptCtx<'_> {
 
     /// Whether this script's ECS enable bit is set, counting a toggle this
     /// dispatch issued that has not landed yet.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the script lifecycle owns script enable state"
+    )]
     pub fn is_script_enabled(&self) -> bool {
         let entity = self.entity;
         let Some(cid) = self.self_cid.or(self.behavior_owner) else {

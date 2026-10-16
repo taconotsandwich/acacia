@@ -3,4 +3,6 @@ disallowed-methods = [
     { path = "std::fs::File::try_lock", reason = "use acacia_file_lock::FileLock: a flock lock outlives a dropped File while a forked child inherits its descriptor" },
     { path = "std::fs::File::lock_shared", reason = "use acacia_file_lock::FileLock: a flock lock outlives a dropped File while a forked child inherits its descriptor" },
     { path = "std::fs::File::try_lock_shared", reason = "use acacia_file_lock::FileLock: a flock lock outlives a dropped File while a forked child inherits its descriptor" },
+    { path = "acacia_ecs::world::World::is_component_enabled", reason = "read components through an Active query (Query, query_each, query_one); only the enable owners read the bit by type" },
+    { path = "acacia_ecs::world::World::is_instance_enabled_by_id", reason = "read components through an Active query (Query, query_each, query_one); only the enable owners read the bit by id" },
 ]

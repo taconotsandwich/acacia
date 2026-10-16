@@ -513,6 +513,10 @@ impl Update for ReadBack {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
 fn set_script_enabled_reads_back_the_new_value_inside_the_same_callback() {
     let records = [record!(ReadBack, "test_game::ReadBack")];
     let mut registry = registry_of(&records);

@@ -294,6 +294,10 @@ fn save_scripts_from_active_managed_script_store() {
 
 #[cfg(feature = "dimension-3d")]
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit a load restores"
+)]
 fn disabled_component_round_trips_through_binary_nodes() {
     let mut world = setup_world();
     let mut registry = NodeComponentRegistry::new();

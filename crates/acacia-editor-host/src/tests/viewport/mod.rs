@@ -91,6 +91,15 @@ fn node_3d(id: Uuid, position: [f32; 3]) -> NodeData {
     }
 }
 
+/// Whether `entity`'s mesh renderer is drawn: present, enabled and on an
+/// active entity.
+fn draws_mesh(r: &ViewportRenderer, entity: Entity) -> bool {
+    r.app
+        .world
+        .query_one::<&MeshRenderer3D, acacia_ecs::Active, ()>(entity)
+        .is_some()
+}
+
 mod asset_hydration;
 mod authoring_overlay;
 mod canvas_picking;

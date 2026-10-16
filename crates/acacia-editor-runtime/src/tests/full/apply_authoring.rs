@@ -78,6 +78,10 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
 /// A section toggle during play reaches the game as that component's enable
 /// bit alone: its fields and the body's pose keep the state play gave them.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit live apply writes"
+)]
 fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
     let world = falling_body_world(4.0);
     let node_id = world.nodes[0].id;

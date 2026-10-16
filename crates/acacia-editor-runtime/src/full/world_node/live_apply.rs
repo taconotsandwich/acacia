@@ -29,6 +29,10 @@ struct LiveComponentSnapshot {
 }
 
 impl LiveComponentSnapshot {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "live apply snapshots each component's enable bit to restore it"
+    )]
     fn capture(
         world: &World,
         entity: Entity,

@@ -278,6 +278,10 @@ fn read_event_stream_refuses_an_overlapping_writer() {
 /// the overlap is gone the same call takes the guard, writes under it, and the
 /// write is visible on the world's table.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks script enable state the lifecycle owns"
+)]
 fn native_script_states_mut_refuses_a_second_borrow_while_its_write_guard_is_held() {
     let mut world = World::new();
     world.insert_resource(NativeScriptStates::new());

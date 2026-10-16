@@ -59,6 +59,10 @@ impl World {
     /// `add_component_by_id` calls below materialize it into its archetype, so a
     /// caller that reserved an id up front (deferred instantiate) can have a
     /// prototype cloned onto that exact id.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a clone carries each component's enable bit"
+    )]
     pub(crate) fn clone_components_onto(
         &mut self,
         source: Entity,

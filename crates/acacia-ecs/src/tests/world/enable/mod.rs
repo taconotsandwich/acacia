@@ -1,3 +1,8 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "these tests pin the ECS enable state itself"
+)]
+
 use super::*;
 mod capability;
 use crate::component::{Health, Position, Velocity};

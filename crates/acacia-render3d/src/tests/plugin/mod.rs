@@ -2,6 +2,7 @@ use super::*;
 use acacia_app::SettingsProvider;
 use acacia_core::AssetId;
 use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::Active;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
@@ -193,12 +194,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .get_component::<MeshRenderer3D>(loaded)
         .expect("mesh renderer should load");
     assert_eq!(loaded_renderer.material.0, material);
-    assert!(!loaded_app
+    assert!(loaded_app
         .world
-        .is_component_enabled::<MeshRenderer3D>(loaded));
-    assert!(!loaded_app
+        .query_one::<&MeshRenderer3D, Active, ()>(loaded)
+        .is_none());
+    assert!(loaded_app
         .world
-        .is_component_enabled::<PointLight3D>(loaded));
+        .query_one::<&PointLight3D, Active, ()>(loaded)
+        .is_none());
     assert_eq!(loaded_renderer.sort_layer, 2);
     assert_eq!(loaded_renderer.sort_order, 7);
     assert!(!loaded_renderer.casts_shadows);
