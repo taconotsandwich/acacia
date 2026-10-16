@@ -215,9 +215,9 @@ fn decode_height_grid(
     rows
 }
 
-/// ECS sync system: for each `TerrainTile` whose state is `Active`,
-/// ensure a `Collider3D::Heightfield` + `TerrainCollider` marker are
-/// present. For tiles whose state is anything else, remove both.
+/// ECS sync system: for each `TerrainTile` whose state is `Active` under an
+/// enabled [`Terrain3D`], ensure a `Collider3D::Heightfield` +
+/// `TerrainCollider` marker are present. For any other tile, remove both.
 ///
 /// The system needs the parent [`Terrain3D`] component to pick up the
 /// `tile_world_size`. The tile's [`TileData`] is read from the
@@ -283,7 +283,8 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
     world.query_each::<(Entity, &TerrainTile, Option<&TerrainCollider>), Active, ()>(
         |(entity, tile, marker)| {
             let has_marker = marker.is_some();
-            let should_have_collider = tile.state == TileState::Active;
+            let terrain_active = parent_terrain_is_active(world, entity);
+            let should_have_collider = tile.state == TileState::Active && terrain_active;
             if should_have_collider && !has_marker {
                 if let Some((collider, origin, props)) =
                     build_collider_for_tile(world, entity, tile)
@@ -336,10 +337,32 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                     entity,
                     kind: ColliderActionKind::Remove,
                 });
+            } else if !terrain_active && tile.pending_collider_rebuild {
+                // A disabled terrain's tiles hold no collider, so there is
+                // nothing to rebuild; the insert on re-enable reads the
+                // freshest tile data. Consume the latch so the persistence
+                // side does not re-encode the tile every tick meanwhile.
+                work.push(ColliderAction {
+                    entity,
+                    kind: ColliderActionKind::ClearStaleRebuildLatch,
+                });
             }
         },
     );
     work
+}
+
+/// Whether the tile's parent [`Terrain3D`] is enabled on an active entity.
+/// A disabled terrain keeps its tiles but takes their colliders out of the
+/// physics world.
+fn parent_terrain_is_active(world: &World, tile_entity: Entity) -> bool {
+    world
+        .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
+        .is_some_and(|parent| {
+            world
+                .query_one::<&Terrain3D, Active, ()>(parent.0)
+                .is_some()
+        })
 }
 
 fn build_collider_for_tile(

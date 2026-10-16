@@ -587,3 +587,5 @@ fn cleared_stale_latch_stays_cleared_across_subsequent_ticks() {
     let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
     assert!(!tile.pending_collider_rebuild);
 }
+
+mod enablement;
