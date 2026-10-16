@@ -26,7 +26,7 @@ fn field_content_padding_positions_placeholder_value_caret_and_pointer_together(
         );
         assert_close(
             painted[0].position[1] - glyph.y - glyph.raster_offset[1],
-            6.0,
+            18.0,
             "placeholder content y",
         );
     }
@@ -43,7 +43,7 @@ fn field_content_padding_positions_placeholder_value_caret_and_pointer_together(
     let platform_caret =
         crate::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
     assert_close(platform_caret.x, x, "platform caret x");
-    assert_close(platform_caret.y, 6.0, "platform caret y");
+    assert_close(platform_caret.y, 18.0, "platform caret y");
     tap_keys(&mut world, &[], &["End"]);
     pointer_frame(&mut world, [x, 14.0], &["LeftButton"]);
     assert_eq!(canvas(&world, entity).selection().caret(), 3);
@@ -95,12 +95,12 @@ fn field_content_transform_keeps_pointer_and_platform_caret_on_the_painted_text(
     let state = canvas(&world, entity);
     let caret = crate::systems::controls::text_input_caret_rect(&state, input).unwrap();
     assert_close(caret.x, 52.0, "transformed padded caret x");
-    assert_close(caret.y, 32.0, "transformed padded caret y");
+    assert_close(caret.y, 68.0, "transformed padded caret y");
     let shape = state.shaped_text.get(&input).unwrap();
     let next = shape
         .caret_rect("abcdef", 1, acacia_ui_text::TextAffinity::Downstream)
         .unwrap();
-    let hit = crate::systems::controls::text_input_hit(&state, input, [52.0 + 2.0 * next.x, 33.0])
+    let hit = crate::systems::controls::text_input_hit(&state, input, [52.0 + 2.0 * next.x, 69.0])
         .unwrap();
     assert_eq!(
         hit.offset, 1,
@@ -141,4 +141,102 @@ fn field_content_keeps_the_caret_of_a_focused_overflowing_field_in_view() {
     tap_keys(&mut world, &[], &["Home"]);
     placeholder_frame(&mut world);
     assert_close(caret_x(&world, entity, input), 10.0, "caret at the start");
+}
+
+/// How far below the canvas top `node` painted the top of its first line: where
+/// its first visible glyph landed, less where that glyph sits inside the shape.
+fn painted_line_top(world: &World, entity: acacia_core::Entity, node: u32) -> f32 {
+    let state = canvas(world, entity);
+    let glyph = state
+        .shaped_text
+        .get(&node)
+        .unwrap()
+        .lines
+        .iter()
+        .flat_map(|line| &line.glyphs)
+        .find(|glyph| glyph.width > 0.0)
+        .copied()
+        .unwrap();
+    let painted = node_glyphs(world, entity, node);
+    painted[0].position[1] - glyph.y - glyph.raster_offset[1]
+}
+
+/// A 60 px border box less 2 px of border and 4 px of padding each side leaves
+/// a 48 px content box from y 6; a 24 px line centred in it stands at 18.
+const CENTRED_FIELD: &str = r#"<style>
+    html, body { width:100%; height:100%; margin:0; }
+    #f { width:200px; height:60px; box-sizing:border-box;
+        padding:4px 14px; border-width:2px; font-size:20px; line-height:24px; }
+    </style><input id="f">"#;
+
+fn holding(world: &mut World, entity: acacia_core::Entity, text: &str) {
+    let store = world.resource_mut::<UiDocumentStore>();
+    let state = store.get_mut(entity).unwrap();
+    let element = state.element_handle("f").unwrap();
+    crate::set_presentation_text(state, element, text).unwrap();
+}
+
+#[test]
+fn field_content_centres_single_line_text_in_the_content_box() {
+    let (mut world, entity) = input_canvas(CENTRED_FIELD, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    holding(&mut world, entity, "abcdef");
+    placeholder_frame(&mut world);
+    assert_close(
+        painted_line_top(&world, entity, input),
+        18.0,
+        "painted line top",
+    );
+    let state = canvas(&world, entity);
+    let caret = crate::systems::controls::text_input_caret_rect(&state, input).unwrap();
+    assert_close(caret.y, 18.0, "platform caret y");
+    assert_close(caret.height, 24.0, "platform caret height");
+    let shape = state.shaped_text.get(&input).unwrap();
+    let third = shape
+        .caret_rect("abcdef", 3, acacia_ui_text::TextAffinity::Downstream)
+        .unwrap();
+    let hit =
+        crate::systems::controls::text_input_hit(&state, input, [16.0 + third.x + 1.0, 30.0])
+            .unwrap();
+    assert_eq!(hit.offset, 3, "a press on the painted line hits its text");
+}
+
+#[test]
+fn field_content_empty_and_filled_carets_share_one_centre_line() {
+    let (mut world, entity) = input_canvas(CENTRED_FIELD, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    placeholder_frame(&mut world);
+    let centre = |world: &World| {
+        let caret =
+            crate::systems::controls::text_input_caret_rect(&canvas(world, entity), input)
+                .unwrap();
+        caret.y + caret.height * 0.5
+    };
+    let empty = centre(&world);
+    holding(&mut world, entity, "abc");
+    placeholder_frame(&mut world);
+    let filled = centre(&world);
+    assert_close(empty, 30.0, "empty caret centre");
+    assert_close(filled, empty, "filled caret centre");
+}
+
+#[test]
+fn field_content_keeps_textarea_text_at_the_content_top() {
+    let html = r#"<style>
+        html, body { width:100%; height:100%; margin:0; }
+        #f { width:200px; height:120px; box-sizing:border-box;
+            padding:4px 14px; border-width:2px; font-size:20px; line-height:24px; }
+        </style><textarea id="f"></textarea>"#;
+    let (mut world, entity) = input_canvas(html, 300, 200);
+    let input = node_index(&world, entity, "#f");
+    holding(&mut world, entity, "abc");
+    placeholder_frame(&mut world);
+    assert_close(
+        painted_line_top(&world, entity, input),
+        6.0,
+        "textarea line top",
+    );
+    let caret =
+        crate::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
+    assert_close(caret.y, 6.0, "textarea caret y");
 }

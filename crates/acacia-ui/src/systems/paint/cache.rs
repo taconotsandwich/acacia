@@ -1,7 +1,7 @@
 use super::*;
 
 use crate::systems::controls::field_scroll;
-use crate::systems::coordinates::NodeCoordinates;
+use crate::systems::coordinates::{field_text_rect, NodeCoordinates};
 
 /// What the node at `idx` presents as its own content.
 ///
@@ -184,8 +184,7 @@ fn emit_cached_node_geometry(
         if let (true, Some(shaped), Some(node)) =
             (own_text, shaped, view.nodes[idx as usize].taffy_node)
         {
-            let content =
-                crate::systems::coordinates::content_rect(layout_tree, node, *absolute_layout);
+            let content = field_text_rect(view, layout_tree, idx, node, *absolute_layout);
             let content = field_scroll::scrolled(&content, scroll);
             super::geometry::append_shaped_text(
                 &mut geometry,
@@ -348,7 +347,7 @@ pub(super) fn paint_node_cached(
             let text_layout = view.nodes[idx as usize]
                 .taffy_node
                 .map_or(absolute_layout, |node| {
-                    crate::systems::coordinates::content_rect(layout_tree, node, absolute_layout)
+                    field_text_rect(view, layout_tree, idx, node, absolute_layout)
                 });
             // A focused field scrolls its text, caret and selection together.
             let scroll = field_scroll::paint_scroll(view, idx, &text_layout, &text_input_paint);

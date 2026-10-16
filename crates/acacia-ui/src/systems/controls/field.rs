@@ -312,7 +312,12 @@ fn text_input_layout(
         control,
     )?;
     let node = state.nodes[control as usize].taffy_node?;
-    let content =
-        crate::systems::coordinates::content_rect(&state.layout_tree, node, coordinates.border_box);
-    Some((content, coordinates.transform))
+    let text = crate::systems::coordinates::field_text_rect(
+        state.view(),
+        &state.layout_tree,
+        control,
+        node,
+        coordinates.border_box,
+    );
+    Some((text, coordinates.transform))
 }

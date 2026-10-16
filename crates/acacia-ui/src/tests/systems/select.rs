@@ -305,3 +305,20 @@ option:active { background-color: red; }
         );
     }
 }
+
+#[test]
+fn select_label_centres_in_the_content_box() {
+    let html = r#"<style>
+        html, body { width:100%; height:100%; margin:0; }
+        #s { width:200px; height:60px; box-sizing:border-box;
+            padding:4px 14px; border-width:2px; font-size:20px; line-height:24px; }
+        </style><select id="s"><option value="a">Alpha</option></select>"#;
+    let (mut world, entity) = input_canvas(html, 300, 100);
+    let select = node_index(&world, entity, "#s");
+    placeholder_frame(&mut world);
+    assert_close(
+        painted_line_top(&world, entity, select),
+        18.0,
+        "select label line top",
+    );
+}

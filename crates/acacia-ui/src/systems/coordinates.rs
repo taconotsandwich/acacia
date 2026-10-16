@@ -201,3 +201,35 @@ pub(super) fn content_rect(
         height,
     }
 }
+
+/// Where a node lays its own text: the content box of `border`, laid out as
+/// taffy `node`.
+///
+/// A field of one line stands that line in the middle of the box, as a
+/// browser's does, rather than at its top: how tall a field is drawn is the
+/// author's choice, and its text should not hang from the padding to look
+/// placed. The line lands on a whole pixel so its glyphs stay crisp whatever
+/// the box's height. A textarea's lines run from the top, and anything that is
+/// not a field keeps its content box.
+pub(crate) fn field_text_rect(
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    idx: u32,
+    node: taffy::NodeId,
+    border: LayoutResult,
+) -> LayoutResult {
+    use crate::systems::controls::{field_variant, is_text_input, select};
+    let content = content_rect(layout_tree, node, border);
+    let single_line = (is_text_input(view, idx) && !field_variant::is_multiline(view, idx))
+        || select::is_select(view, idx);
+    if !single_line {
+        return content;
+    }
+    let style = view.style(idx);
+    let line = style.line_height.resolve(style.font_size);
+    LayoutResult {
+        y: (content.y + (content.height - line) * 0.5).round(),
+        height: line,
+        ..content
+    }
+}
