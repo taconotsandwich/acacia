@@ -127,8 +127,10 @@ fast-editor-play-tests: editor-play-child-fixture
 
 # editor runtime ordinary tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.editor-runtime-tests", "timeout=1200", "host=unix-desktop", "resource=gpu", "kind=libtest")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[metadata("id=fast.editor-runtime-tests", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime
@@ -141,8 +143,11 @@ fast-play-child-tests:
 
 # editor host ordinary tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.editor-host-tests", "timeout=1800", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=fast.editor-host-tests", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
 fast-editor-host-tests: import-fixture-worker editor-managed-declarations
@@ -180,9 +185,11 @@ fast-runtime-plugin-dylib-scripts:
 
 # editor shell unit tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.editor-shell-tests", "timeout=1800", "host=unix-desktop", "resource=dotnet-output,gpu", "kind=libtest")]
+[metadata("id=fast.editor-shell-tests", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]

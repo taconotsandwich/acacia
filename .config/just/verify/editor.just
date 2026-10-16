@@ -33,9 +33,11 @@ editor-cli-session: import-fixture-worker editor-play-child-fixture
 
 # Native and managed declaration rebuild completion
 [group("editor"), group("unix-desktop")]
-[metadata("id=editor.declaration-reload", "timeout=3600", "host=unix-desktop", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[metadata("id=editor.declaration-reload", "timeout=3600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
