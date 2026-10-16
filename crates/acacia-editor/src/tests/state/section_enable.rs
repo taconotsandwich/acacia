@@ -1,10 +1,34 @@
 use super::*;
 use acacia_node::{component_table_enabled, COMPONENT_METADATA_TABLE};
+/// One component per entry, each with a single field so it gets a section;
+/// the flag is whether its type declares enablement.
+fn enablement_manifest(components: &[(&str, bool)]) -> DescriptorManifest {
+    let mut manifest = DescriptorManifest::new();
+    for &(name, enableable) in components {
+        let mut descriptor = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new(format!("acacia.test.{name}")).unwrap(),
+            name,
+            name,
+            ComponentCategory::Custom("test".to_string()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        descriptor.fields.push(acacia_api_desc::field_descriptor!(
+            "weight",
+            "Weight",
+            FieldType::F32
+        ));
+        descriptor.enableable = enableable;
+        manifest.components.push(descriptor);
+    }
+    manifest
+}
 
 #[test]
 fn component_section_enable_is_undoable_and_hidden_from_fields() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
+    state.set_component_manifest(enablement_manifest(&[("Marker", true)]));
     let id = Uuid::new_v4().to_string();
     let mut node = Node::new(&id, "Actor");
     node.components.insert(
@@ -86,4 +110,52 @@ fn transforms_reject_enablement_and_still_round_trip_edits() {
         assert_eq!(restored.nodes[0].transform_2d, file.nodes[0].transform_2d);
         assert_eq!(restored.nodes[0].transform_3d, file.nodes[0].transform_3d);
     }
+}
+
+#[test]
+fn only_components_that_declare_enablement_offer_and_take_it() {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(enablement_manifest(&[("Light", true), ("Filter", false)]));
+    let id = Uuid::new_v4().to_string();
+    let mut node = Node::new_with_dimension(&id, "Actor", NodeDimension::D3);
+    for component in ["Light", "Filter"] {
+        node.components.insert(
+            component.into(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        );
+    }
+    state.set_nodes(vec![node]);
+    state.select_node(&id);
+    let enableable = |state: &EditorState, title: &str| {
+        state
+            .snapshot()
+            .inspector_sections
+            .iter()
+            .find(|section| section.title == title)
+            .unwrap_or_else(|| panic!("no {title} section"))
+            .enableable
+    };
+    assert!(enableable(&state, "Light"));
+    assert!(!enableable(&state, "Filter"));
+    assert!(!enableable(
+        &state,
+        transform_section_title(NodeDimension::D3)
+    ));
+
+    let before = state.nodes.clone();
+    for enabled in [false, true] {
+        assert!(state
+            .set_section_enabled_on_node(&id, "Filter", enabled)
+            .is_err());
+        assert_eq!(state.nodes, before);
+    }
+    state
+        .set_section_enabled_on_node(&id, "Light", false)
+        .unwrap();
+    assert!(!component_table_enabled(
+        state.to_node_file().unwrap().nodes[0].components["Light"]
+            .as_table()
+            .unwrap()
+    ));
 }

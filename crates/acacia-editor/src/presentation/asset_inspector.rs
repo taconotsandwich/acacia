@@ -336,6 +336,7 @@ fn read_only_section_rows(
         is_modified: false,
         is_removable: false,
         enabled: true,
+        enableable: false,
         collapsed: false,
     };
     let mut rows = vec![section_header_row(&section)];

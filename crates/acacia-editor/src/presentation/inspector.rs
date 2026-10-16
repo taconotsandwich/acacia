@@ -66,6 +66,7 @@ pub struct InspectorRow {
     pub collapsed: bool,
     pub is_removable: bool,
     pub enabled: bool,
+    pub enableable: bool,
     pub array_index: i32,
     pub fixed_size: bool,
     pub asset_type: String,
@@ -285,6 +286,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         collapsed: false,
         is_removable: false,
         enabled: true,
+        enableable: false,
         // Forwarded so the "array-header" row and each expanded element row render
         // their add / move / remove structure-op buttons keyed off this index.
         array_index: field.array_index,
@@ -340,6 +342,7 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
         collapsed: section.collapsed,
         is_removable: section.is_removable,
         enabled: section.enabled,
+        enableable: section.enableable,
         // Section headers are not array elements.
         array_index: -1,
         fixed_size: false,
@@ -379,6 +382,7 @@ pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
         collapsed: false,
         is_removable: false,
         enabled: true,
+        enableable: false,
         array_index: -1,
         fixed_size: false,
         asset_type: String::new(),

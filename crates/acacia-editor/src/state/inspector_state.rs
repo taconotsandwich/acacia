@@ -249,9 +249,13 @@ impl EditorState {
                         section.title = transform_section_title(node.dimension).to_string();
                     }
                     SectionKind::Script => {
+                        section.enableable = true;
                         section.enabled = node.script_enabled(&section.component);
                     }
                     SectionKind::Component => {
+                        section.enableable = self
+                            .find_component_descriptor(&section.component)
+                            .is_some_and(|descriptor| descriptor.enableable);
                         section.enabled = node
                             .components
                             .get(&section.component)

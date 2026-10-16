@@ -148,6 +148,9 @@ pub struct InspectorSection {
     pub is_removable: bool,
     /// Whether this component participates in active queries.
     pub enabled: bool,
+    /// Whether the section can be enabled and disabled: a script, or a
+    /// component whose type declares enablement.
+    pub enableable: bool,
     /// Whether the section is currently collapsed in the UI.
     pub collapsed: bool,
 }
@@ -227,6 +230,7 @@ pub(super) fn group_fields_into_sections(
                 is_modified: overridden,
                 is_removable,
                 enabled: true,
+                enableable: false,
             }),
         }
     }

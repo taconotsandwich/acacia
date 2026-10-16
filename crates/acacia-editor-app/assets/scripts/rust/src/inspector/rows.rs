@@ -52,7 +52,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let fixed = kind == "none";
     let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
     let removable = section && cx.node && row.is_removable && !cx.multi;
-    let check = section && cx.node && !row.component.is_empty();
+    let check = section && cx.node && row.enableable;
     let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
     UiCollectionRow::new(&row.stamp)
         .text(

@@ -20,12 +20,18 @@ impl EditorState {
             .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?
             .clone();
         let script = section.strip_prefix("script:");
-        if super::inspector::is_transform_group(section) {
+        // The loader rejects enable metadata on a component whose type does
+        // not declare enablement, so the edit must never write it.
+        if script.is_none()
+            && !self
+                .find_component_descriptor(section)
+                .is_some_and(|descriptor| descriptor.enableable)
+        {
             return Err(EditorStateError::InvalidComponentInput {
                 component: section.to_string(),
                 field: "enabled".to_string(),
                 value: enabled.to_string(),
-                message: "transforms do not support enablement".to_string(),
+                message: format!("{section} does not support enablement"),
             });
         }
         let mut changed = node.clone();

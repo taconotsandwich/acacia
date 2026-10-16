@@ -60,6 +60,7 @@ fn render3d_component_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
     );
+    mesh_renderer.enableable = true;
     mesh_renderer
         .fields
         .push(acacia_api_desc::field_descriptor!(

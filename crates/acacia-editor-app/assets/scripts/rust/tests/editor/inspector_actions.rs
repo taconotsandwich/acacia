@@ -30,8 +30,23 @@ fn counter_manifest() -> acacia_api_manifest::DescriptorManifest {
         "Value",
         FieldType::F32
     ));
+    descriptor.enableable = true;
+    let mut tag = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Tag").unwrap(),
+        "Tag",
+        "Tag",
+        ComponentCategory::Custom("test".into()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    tag.fields.push(acacia_api_desc::field_descriptor!(
+        "weight",
+        "Weight",
+        FieldType::F32
+    ));
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(descriptor);
+    manifest.components.push(tag);
     manifest
 }
 
@@ -243,6 +258,39 @@ fn inspector_component_enable_is_undoable() {
     thread.handle().command(|session| session.undo()).unwrap();
     settle(&mut app);
     assert!(section(&thread).enabled);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A section header offers its enable check only when the component's type
+/// declares enablement; a component without it shows no check to press.
+#[test]
+fn inspector_offers_the_enable_check_only_on_enableable_components() {
+    let (mut app, thread, entity) = component_fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            let id = session.snapshot().selected_node_id;
+            assert!(session.attach_component_to_node(&id, "Tag").is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    for (component, offered) in [("Counter", true), ("Tag", false)] {
+        let (index, row) = fields::panel(&thread)
+            .rows
+            .into_iter()
+            .enumerate()
+            .find(|(_, row)| row.component == component && row.editor_kind == "section-header")
+            .unwrap();
+        fields::scroll(&mut app, entity, index as f32 * 26.0);
+        let check = fields::element(&app, entity, &row, "field-section-enabled");
+        let store = app.world.resource::<UiDocumentStore>();
+        assert_eq!(
+            acacia_ui::presentation_visible(store.get(entity).unwrap(), check).unwrap(),
+            offered,
+            "{component}"
+        );
+    }
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

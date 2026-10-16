@@ -11,6 +11,7 @@ fn section_header_row_marks_kind_rollup_and_fold() {
         is_modified: true,
         is_removable: true,
         enabled: true,
+        enableable: true,
         collapsed: true,
     };
     let row = section_header_row(&section);
@@ -21,6 +22,7 @@ fn section_header_row_marks_kind_rollup_and_fold() {
     assert!(row.is_modified);
     assert!(row.collapsed);
     assert!(row.is_removable);
+    assert!(row.enableable);
     assert!(!row.script);
 
     let script_section = InspectorSection {
@@ -32,6 +34,7 @@ fn section_header_row_marks_kind_rollup_and_fold() {
         is_modified: false,
         is_removable: true,
         enabled: false,
+        enableable: true,
         collapsed: false,
     };
     let row = section_header_row(&script_section);
@@ -55,6 +58,7 @@ fn inspector_section_rows_omits_internal_node_fields() {
         is_modified: false,
         is_removable: false,
         enabled: true,
+        enableable: false,
         collapsed: false,
     };
 
@@ -90,6 +94,7 @@ fn material_section_rows_reach_the_bridge_editable_and_unprefixed() {
         is_modified: false,
         is_removable: false,
         enabled: true,
+        enableable: false,
         collapsed: false,
     };
 

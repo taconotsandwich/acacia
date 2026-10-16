@@ -62,6 +62,7 @@ pub fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow
         collapsed: false,
         is_removable: false,
         enabled: true,
+        enableable: false,
         // A merged packed-RGBA row is never an array element.
         array_index: -1,
         fixed_size: false,
