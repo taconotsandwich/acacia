@@ -182,8 +182,8 @@ impl ViewportRenderer {
                 SurfaceUpdate::FrozenAfterDeviceLoss => {}
                 SurfaceUpdate::Unavailable => return None,
             }
-        } else {
-            self.poll_pending_frame()?;
+        } else if !self.poll_pending_readback() {
+            return None;
         }
 
         let surface = self.presentation_surface();

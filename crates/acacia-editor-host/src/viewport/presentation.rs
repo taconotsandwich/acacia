@@ -23,8 +23,15 @@ impl ViewportRenderer {
     }
 
     pub fn poll_pending_frame(&mut self) -> Option<Vec<u8>> {
+        self.poll_pending_readback()
+            .then(|| self.presentable_frame())
+    }
+
+    /// Take in the pending readback if it completed, reporting whether it
+    /// did, without building a frame from it.
+    pub(super) fn poll_pending_readback(&mut self) -> bool {
         if !self.gpu_ready() || self.pending_readback.is_none() {
-            return None;
+            return false;
         }
         let (completed, device_lost) = {
             let gpu = self
@@ -38,10 +45,8 @@ impl ViewportRenderer {
         self.apply_device_loss(device_lost);
         if completed {
             self.completed_readbacks += 1;
-            Some(self.presentable_frame())
-        } else {
-            None
         }
+        completed
     }
 
     pub fn authoring_overlay_frame(&self) -> Vec<u8> {
@@ -72,7 +77,7 @@ impl ViewportRenderer {
     }
 
     pub(super) fn presentable_frame(&self) -> Vec<u8> {
-        let base_frame = self.last_frame.clone();
+        let base_frame = &self.last_frame;
         let mut frame = base_frame.clone();
         if self.current_surface == RenderSurface::Editor {
             #[cfg(feature = "editor-package-acacia-ui")]
@@ -87,7 +92,7 @@ impl ViewportRenderer {
                     draw_editor_2d_grid(&mut frame, self.width, self.height, rect);
                 }
                 if let Some(rect) = protected_rect {
-                    restore_rgba_rect(&base_frame, &mut frame, self.width, self.height, rect);
+                    restore_rgba_rect(base_frame, &mut frame, self.width, self.height, rect);
                 }
                 if let Some(rect) = self.editor_2d_view_rect() {
                     self.draw_2d_gizmo(&mut frame, rect);
@@ -95,7 +100,7 @@ impl ViewportRenderer {
             }
             #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
             if let Some(rect) = protected_rect {
-                restore_rgba_rect(&base_frame, &mut frame, self.width, self.height, rect);
+                restore_rgba_rect(base_frame, &mut frame, self.width, self.height, rect);
             }
             self.draw_authoring_guides(&mut frame);
             self.draw_selection_overlay(&mut frame);
