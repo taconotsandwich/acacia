@@ -41,6 +41,17 @@ impl EditorServices {
         }
     }
 
+    /// Whether every mounted extension panel's window was opened, or failed to
+    /// open, and every other one closed, so that
+    /// [`Self::sync_extension_windows`] would do nothing.
+    pub(crate) fn extension_windows_settled(&self) -> bool {
+        let windows = self.extension_windows.borrow();
+        let mounted = self.dock.borrow().mounted_extension_panels();
+        windows.managed_open.is_some()
+            && windows.attempted.len() == mounted.len()
+            && mounted.iter().all(|id| windows.attempted.contains_key(id))
+    }
+
     /// Reconcile mounts, not tab visibility: moving a panel keeps its instance alive.
     pub fn sync_extension_windows(self: &Rc<Self>) -> bool {
         let before = self.dock.borrow().mounted_extension_panels();

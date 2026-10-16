@@ -181,6 +181,22 @@ impl SessionState {
         // Play advances the session on every tick it steps; nothing else the
         // render tick does writes to the session.
         let mut changed = play_should_step_state(services.session().borrow().play_session_state());
+        // A panel mounted or unmounted in the dock has its extension window
+        // opened or closed here. That runs the window's managed OnEnable or
+        // OnDisable, which may change the session.
+        if !services.extension_windows_settled() {
+            changed = true;
+            if services.sync_extension_windows() {
+                if let Err(error) = services.dock().borrow().save() {
+                    services.session().borrow_mut().push_console_entry(
+                        acacia_editor::state::ConsoleEntry::error(
+                            format!("Failed to save dock layout: {error}"),
+                            "dock",
+                        ),
+                    );
+                }
+            }
+        }
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
             published,

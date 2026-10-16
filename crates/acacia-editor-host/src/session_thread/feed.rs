@@ -28,6 +28,8 @@ use super::frame::{DockView, FrameFacts, SessionFrame, Tick};
 #[derive(Default)]
 pub(super) struct SessionFeed {
     revision: AtomicU64,
+    /// Raised with the revision whenever the dock the frontend draws changed.
+    dock_revision: AtomicU64,
     parked: Mutex<Option<SessionFrame>>,
     /// Results of submitted commands the frontend has not taken yet.
     submitted: Mutex<Vec<EditorCommandResult>>,
@@ -64,6 +66,10 @@ impl SessionFeed {
 
     pub(super) fn revision(&self) -> u64 {
         self.revision.load(Ordering::Acquire)
+    }
+
+    pub(super) fn dock_revision(&self) -> u64 {
+        self.dock_revision.load(Ordering::Acquire)
     }
 
     pub(super) fn take(&self) -> Option<SessionFrame> {
@@ -209,6 +215,9 @@ impl Pump {
     fn shown_changed(&mut self, dock: Option<DockView>) -> bool {
         let snapshot = self.snapshot_changed();
         let docked = self.dock != dock;
+        if docked {
+            self.feed.dock_revision.fetch_add(1, Ordering::AcqRel);
+        }
         self.dock = dock;
         snapshot || docked
     }

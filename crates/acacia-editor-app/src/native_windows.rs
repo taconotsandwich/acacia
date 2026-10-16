@@ -26,8 +26,20 @@ struct FloatingWindow {
 struct DockWindows {
     floating: BTreeMap<WindowId, FloatingWindow>,
     previous: Option<DockSnapshot>,
+    /// What the last sync read, once it left nothing to retry.
+    synced: Option<DockInputs>,
 }
 impl Resource for DockWindows {}
+
+/// What a dock sync reads besides its requests and closed windows. A frame
+/// that brings none of those and reads the same has nothing new to sync.
+#[derive(PartialEq)]
+struct DockInputs {
+    dock_revision: u64,
+    bounds: BTreeMap<u64, [f32; 4]>,
+    /// Each window's size and scale.
+    sizes: Vec<(WindowId, u32, u32, f64)>,
+}
 
 pub fn install(app: &mut App) {
     app.add_resource(EditorDock::default());
@@ -67,6 +79,20 @@ fn sync(world: &mut World) {
     }
     for floating in state.floating.values_mut() {
         floating.confirmed = true;
+    }
+    // Read before the round trip: a dock change made after this raises the
+    // revision again and is synced on the frame that follows.
+    let inputs = DockInputs {
+        dock_revision: handle.dock_revision(),
+        bounds: bounds.clone(),
+        sizes: windows
+            .iter()
+            .map(|(id, window)| (*id, window.width, window.height, window.scale_factor))
+            .collect(),
+    };
+    if requests.is_empty() && closed.is_empty() && state.synced.as_ref() == Some(&inputs) {
+        *world.resource_mut::<DockWindows>() = state;
+        return;
     }
     let owners: BTreeMap<_, _> = state
         .floating
@@ -108,7 +134,6 @@ fn sync(world: &mut World) {
             actions::translate(&mut request.action, request.window, &windows);
             save |= actions::apply(services, owner, request.action);
         }
-        save |= services.sync_extension_windows();
         let effects = before.effects(&services.dock().borrow());
         for owner in effects.reset_input {
             services.clear_window_input(&owner);
@@ -151,6 +176,7 @@ fn sync(world: &mut World) {
         (DockSnapshot::capture(&dock), main, floating)
     });
     let Some((snapshot, main, floating)) = result else {
+        state.synced = None;
         *world.resource_mut::<DockWindows>() = state;
         return;
     };
@@ -182,6 +208,11 @@ fn sync(world: &mut World) {
             );
         }
     }
+    // A panel whose window could not open yet is tried again next frame.
+    let opened = floating
+        .iter()
+        .all(|(panel, _)| state.floating.values().any(|window| &window.panel == panel));
+    state.synced = opened.then_some(inputs);
     let mut frames = BTreeMap::from([(0, main.clone())]);
     for (id, window) in &state.floating {
         let Some(native) = world.resource::<Windows>().get(*id).cloned() else {

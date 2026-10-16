@@ -294,6 +294,7 @@ fn a_dock_change_on_the_session_thread_wakes_the_frontend_before_the_reply() {
     let wakes = watched(&handle);
     assert!(settles(&handle), "an idle session keeps finding news");
     let revision = handle.revision();
+    let dock_revision = handle.dock_revision();
     let woken = wakes.count();
 
     handle.with_services(|services| {
@@ -304,6 +305,7 @@ fn a_dock_change_on_the_session_thread_wakes_the_frontend_before_the_reply() {
     });
 
     assert!(handle.revision() > revision);
+    assert!(handle.dock_revision() > dock_revision);
     assert!(wakes.count() > woken);
     thread.stop().unwrap();
 }
@@ -462,4 +464,55 @@ fn a_tick_that_only_moved_the_profiler_wakes_without_raising_the_revision() {
         taken.profiler.map(|update| update.snapshot.summaries.len()),
         Some(9)
     );
+}
+
+/// Mounting an extension panel opens its window on the session's next tick,
+/// whether or not the frontend syncs the dock.
+#[test]
+fn a_tick_opens_the_windows_of_mounted_extension_panels() {
+    use crate::managed_editor::{
+        EditorWindowDeclaration, ExtensionProvider, LoadedEditorDeclarations,
+        ManagedEditorDeclarations,
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    handle.with_services(|services| {
+        services
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                ManagedEditorDeclarations {
+                    windows: vec![EditorWindowDeclaration {
+                        id: "rust.window".into(),
+                        title: "Rust window".into(),
+                        category: "Test".into(),
+                        default_dock_area: "Right".into(),
+                    }],
+                    ..Default::default()
+                },
+                ExtensionProvider::Rust,
+            ))
+            .unwrap();
+        services
+            .dock()
+            .borrow_mut()
+            .open_or_select_panel("rust.window");
+    });
+    let _wakes = watched(&handle);
+
+    // A Rust window has no handler to open it with, which the attempt reports.
+    let started = Instant::now();
+    let attempted = loop {
+        let reported = handle
+            .read()
+            .snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("no executable Rust window handler"));
+        if reported || started.elapsed() > HANDOFF_TIMEOUT {
+            break reported;
+        }
+        std::thread::sleep(TICK);
+    };
+    assert!(attempted, "no tick tried to open the mounted window");
+    thread.stop().unwrap();
 }

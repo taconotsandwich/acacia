@@ -1,11 +1,18 @@
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
+use acacia_app::FrameDemand;
 use acacia_ecs::World;
+use acacia_editor::dock::controller::DockState;
 use acacia_editor::recent::LauncherService;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
+use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
+use acacia_editor_host::render_coordinator::VisibleRenderers;
 use acacia_editor_host::session_thread::SessionThread;
+use acacia_editor_host::viewport_contract::ViewportRenderer;
 use acacia_editor_ui::dock::EditorDock;
 use acacia_window::{WindowCommand, WindowCommands, WindowDescriptor, WindowState, Windows};
 
@@ -60,6 +67,64 @@ fn without_the_main_window_origin_the_platform_places_a_floating_panel() {
 
     let windows = world.resource::<Windows>();
     assert_eq!(windows.get(id).unwrap().desktop_origin, None);
+}
+
+/// A frame with no dock request, no closed window and the dock area it had
+/// leaves the session thread alone; a new dock area still reaches it.
+#[test]
+fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
+    let temp = tempfile::tempdir().unwrap();
+    let recents = temp.path().join("recent-projects.toml");
+    let thread = SessionThread::spawn_services(move || {
+        let (_, logs) = acacia_console::LogCollector::channel();
+        EditorServices::new(EditorServiceInputs {
+            session: Rc::new(RefCell::new(
+                EditorSession::default().with_launcher(LauncherService::with_recents_path(recents)),
+            )),
+            managed_editor: Default::default(),
+            dock: DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: ViewportRenderer::new(1, 1),
+                asset_preview: ViewportRenderer::new(1, 1),
+                game_view: ViewportRenderer::new(1, 1),
+            },
+            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            logs,
+        })
+    })
+    .unwrap();
+    let handle = thread.handle();
+    let mut world = world_with_main_window(None);
+    world.insert_resource(handle.clone());
+    world.insert_resource(FrameDemand::default());
+    world.insert_resource(EditorDock::default());
+    world.insert_resource(DockWindows::default());
+    world
+        .resource_mut::<EditorDock>()
+        .bounds
+        .insert(0, [0.0, 40.0, 1280.0, 680.0]);
+    sync(&mut world);
+    assert!(!world.resource::<EditorDock>().frames.is_empty());
+    // The first sync solved the dock for its area, a change the next one
+    // reads back.
+    sync(&mut world);
+    // Every round trip publishes the session snapshot.
+    let asked = handle.version();
+
+    sync(&mut world);
+    assert_eq!(
+        handle.version(),
+        asked,
+        "the frame asked the session for a dock nothing changed"
+    );
+
+    world
+        .resource_mut::<EditorDock>()
+        .bounds
+        .insert(0, [0.0, 40.0, 1000.0, 680.0]);
+    sync(&mut world);
+    assert!(handle.version() > asked, "a new dock area reaches the dock");
+    thread.stop().unwrap();
 }
 
 /// A long submitted command, such as an import, holds the session thread. The

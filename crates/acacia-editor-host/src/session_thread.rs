@@ -262,6 +262,13 @@ impl SessionHandle {
         self.feed.revision()
     }
 
+    /// Raised whenever the dock the frontend draws changed: its layout, its
+    /// Window menu or its floating panels. A frontend that synced the dock at
+    /// one value has nothing new of the session's to sync until it moves.
+    pub fn dock_revision(&self) -> u64 {
+        self.feed.dock_revision()
+    }
+
     /// The handle queries are answered from, for a caller that hydrates a
     /// viewport out of the snapshot or watches its version.
     pub fn snapshots(&self) -> &SnapshotHandle {
