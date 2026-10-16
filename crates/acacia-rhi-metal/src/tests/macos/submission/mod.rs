@@ -98,7 +98,7 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
     // gigabyte of blit traffic before B's write means that when A completes, B has
     // provably not written the target yet; the unfixed path reads 0xAA every time and
     // fails for the intended reason.
-    let mut commands = Vec::with_capacity(BALLAST_COPY_COUNT + 1);
+    let mut commands = Vec::with_capacity(BALLAST_COPY_COUNT + 2);
     for index in 0..BALLAST_COPY_COUNT {
         let (source, destination) = if index % 2 == 0 {
             (first_scratch, second_scratch)
@@ -113,6 +113,13 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
             size: SCRATCH_SIZE,
         });
     }
+    // The clear touches the written bytes first, so the write is staged and runs on the GPU
+    // behind the ballast rather than being applied by the host at submit.
+    commands.push(TransferCommand::ClearBuffer {
+        buffer: target,
+        offset: 0,
+        size: None,
+    });
     commands.push(TransferCommand::WriteBuffer {
         buffer: target,
         offset: 0,
@@ -244,6 +251,15 @@ fn write(buffer: BufferHandle) -> TransferCommand {
     }
 }
 
+/// GPU work on `buffer`; a write to an idle buffer would be applied by the host instead.
+fn clear(buffer: BufferHandle) -> TransferCommand {
+    TransferCommand::ClearBuffer {
+        buffer,
+        offset: 0,
+        size: None,
+    }
+}
+
 #[test]
 fn submissions_mark_every_buffer_they_use() {
     let device = open_device();
@@ -266,7 +282,7 @@ fn submissions_mark_every_buffer_they_use() {
     assert_eq!(last_submission(&device, copied), Some(first));
     assert_eq!(last_submission(&device, untouched), None);
 
-    let second = device.submit(transfer(vec![write(written)])).unwrap();
+    let second = device.submit(transfer(vec![clear(written)])).unwrap();
     assert_eq!(last_submission(&device, written), Some(second));
     assert_eq!(last_submission(&device, copied), Some(first));
 
@@ -282,13 +298,13 @@ fn submissions_mark_every_buffer_they_use() {
 fn buffer_idle_retires_completed_submissions_without_a_poll() {
     let device = open_device();
     let buffer = tracked_buffer(&device, BufferUsages::COPY_DST);
-    let id = device.submit(transfer(vec![write(buffer)])).unwrap();
+    let id = device.submit(transfer(vec![clear(buffer)])).unwrap();
     let command_buffer = device
         .submissions
         .lock()
         .inflight
         .back()
-        .expect("the write is in flight")
+        .expect("the clear is in flight")
         .command_buffer
         .clone();
     // Waiting on the command buffer itself completes the submission but leaves its

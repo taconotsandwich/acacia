@@ -1,8 +1,9 @@
 use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
-    BufferUsages, Extent3d, MemoryIntent, RhiError, RhiResult, TextureAspect, TextureCopyView,
-    TextureDimension, TextureFormat, TransferCommand, TransferPacket,
+    BufferUsages, CommandPosition, CommandSite, DirectWrite, Extent3d, MemoryIntent, RhiError,
+    RhiResult, TextureAspect, TextureCopyView, TextureDimension, TextureFormat, TransferCommand,
+    TransferPacket,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::{NSRange, NSString};
@@ -18,13 +19,30 @@ const MAX_REUSABLE_STAGING_BUFFERS: usize = 16;
 const MAX_REUSABLE_STAGING_BUFFER_SIZE: u64 = 16 * 1024 * 1024;
 
 impl MetalDevice {
+    /// Encodes the transfer packet at `operation`, leaving out the writes in `direct`.
     pub(crate) fn encode_transfer(
         &self,
         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
         packet: &TransferPacket,
+        operation: usize,
+        direct: &[DirectWrite<'_>],
         staging: &mut Vec<NativeBuffer>,
     ) -> RhiResult<()> {
-        let packed_buffer_size = packed_buffer_upload_size(&packet.commands)?;
+        // The host applies these writes itself, so they encode nothing and take no staging.
+        let commands: Vec<_> = packet
+            .commands
+            .iter()
+            .enumerate()
+            .filter(|(command, _)| {
+                let position = CommandPosition {
+                    operation,
+                    site: CommandSite::Command(*command),
+                };
+                !direct.iter().any(|write| write.position == position)
+            })
+            .map(|(_, command)| command)
+            .collect();
+        let packed_buffer_size = packed_buffer_upload_size(commands.iter().copied())?;
         let packed_buffer = (packed_buffer_size != 0)
             .then(|| {
                 self.acquire_staging_buffer(packed_buffer_size, "RHI packed write-buffer staging")
@@ -39,7 +57,7 @@ impl MetalDevice {
         if let Some(label) = packet.label.as_deref() {
             encoder.setLabel(Some(&NSString::from_str(label)));
         }
-        for command in &packet.commands {
+        for command in commands {
             self.encode_transfer_command(
                 &encoder,
                 command,
@@ -301,7 +319,9 @@ impl MetalDevice {
     }
 }
 
-fn packed_buffer_upload_size(commands: &[TransferCommand]) -> RhiResult<usize> {
+fn packed_buffer_upload_size<'a>(
+    commands: impl IntoIterator<Item = &'a TransferCommand>,
+) -> RhiResult<usize> {
     let mut size = 0_usize;
     for command in commands {
         let TransferCommand::WriteBuffer { data, .. } = command else {

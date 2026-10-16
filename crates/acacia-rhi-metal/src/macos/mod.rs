@@ -3,6 +3,7 @@ mod capabilities;
 mod commands;
 mod compute;
 mod device;
+mod direct_writes;
 mod factory;
 mod formats;
 mod pipeline_mapping;

@@ -33,7 +33,8 @@ impl MetalDevice {
         self.check_lost()?;
         self.reap_completed()?;
         validate_submission(&submission, || (&self.info.capabilities, self))?;
-        let plan = collect_access_plan(&submission, self)?;
+        let mut plan = collect_access_plan(&submission, self)?;
+        let direct = self.take_direct_writes(&submission, &mut plan);
         let command_buffer = self
             .queue
             .commandBuffer()
@@ -44,18 +45,20 @@ impl MetalDevice {
             command_buffer.setLabel(Some(&NSString::from_str(label)));
         }
         let mut staging = Vec::<NativeBuffer>::new();
-        for command_packet in &submission.packets {
-            for operation in &command_packet.operations {
-                match operation {
-                    FrameOperation::Transfer(packet) => {
-                        self.encode_transfer(&command_buffer, packet, &mut staging)?;
-                    }
-                    FrameOperation::Compute(packet) => {
-                        self.encode_compute(&command_buffer, packet)?;
-                    }
-                    FrameOperation::Render(packet) => {
-                        self.encode_render(&command_buffer, packet)?;
-                    }
+        let operations = submission
+            .packets
+            .iter()
+            .flat_map(|packet| &packet.operations);
+        for (index, operation) in operations.enumerate() {
+            match operation {
+                FrameOperation::Transfer(packet) => {
+                    self.encode_transfer(&command_buffer, packet, index, &direct, &mut staging)?;
+                }
+                FrameOperation::Compute(packet) => {
+                    self.encode_compute(&command_buffer, packet)?;
+                }
+                FrameOperation::Render(packet) => {
+                    self.encode_render(&command_buffer, packet)?;
                 }
             }
         }
@@ -91,6 +94,7 @@ impl MetalDevice {
                 frame.presentation_scheduled = true;
             }
         }
+        self.write_directly(&direct)?;
         {
             let mut submissions = self.submissions.lock();
             debug_assert_eq!(SubmissionId::new(submissions.next_id), Some(id));
