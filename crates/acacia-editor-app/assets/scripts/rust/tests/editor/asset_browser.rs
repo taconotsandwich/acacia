@@ -273,6 +273,48 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
     thread.stop().unwrap();
 }
 
+#[test]
+fn selecting_another_asset_keeps_every_thumbnail_target() {
+    use acacia_editor_ui::thumbnails::EditorThumbnails;
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let targets = |app: &App| {
+        app.world
+            .resource::<EditorThumbnails>()
+            .targets
+            .iter()
+            .map(|target| (target.asset.clone(), target.image))
+            .collect::<Vec<_>>()
+    };
+    let before = targets(&app);
+    let selected = thread.handle().read().snapshot.selected_asset_id.clone();
+    let other = before
+        .iter()
+        .map(|(asset, _)| asset.clone())
+        .find(|asset| *asset != selected)
+        .expect("a second asset shows a thumbnail");
+    let chosen = other.clone();
+    thread
+        .handle()
+        .command(move |session| session.select_asset(&chosen))
+        .unwrap();
+    // Each frame on its own: a single frame without targets detaches every
+    // image, which the settled state would no longer show.
+    for frame in 0..4 {
+        app.update();
+        assert_eq!(
+            targets(&app),
+            before,
+            "targets {frame} frames after selecting"
+        );
+    }
+    assert_eq!(
+        menu_items::row_text(&app, entity, "assets", &format!("asset:{other}"), "class"),
+        "selected"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 fn zoom(thread: &SessionThread) -> f32 {
     thread.handle().read().snapshot.presentation.assets.zoom()
 }

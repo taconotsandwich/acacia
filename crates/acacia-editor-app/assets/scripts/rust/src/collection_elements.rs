@@ -9,6 +9,9 @@ use std::collections::BTreeMap;
 pub struct CollectionElements {
     pending: Vec<(String, UiCommandId)>,
     resolved: BTreeMap<String, UiElementId>,
+    /// Elements a fresh look-up no longer answers with, released once the
+    /// collection next writes the frame's commands.
+    replaced: Vec<UiElementId>,
     /// The styles each resolved element was last sent, by its identity, so an
     /// update that sends the same value again sends nothing.
     sent: Sent,
@@ -88,9 +91,20 @@ impl CollectionElements {
             let Some(result) = snapshot.result(*command) else {
                 return true;
             };
-            if let Ok(UiCommandResultValueData::Element(element)) = result.value.data() {
-                self.resolved.insert(key.clone(), element);
-                found.push(element);
+            let element = match result.value.data() {
+                Ok(UiCommandResultValueData::Element(element)) => Some(element),
+                _ => None,
+            };
+            let held = match element {
+                Some(element) => self.resolved.insert(key.clone(), element),
+                None => self.resolved.remove(key),
+            };
+            if held != element {
+                if let Some(held) = held {
+                    self.sent.remove(&identity(held));
+                    self.replaced.push(held);
+                }
+                found.extend(element);
             }
             false
         });
@@ -98,6 +112,7 @@ impl CollectionElements {
     }
 
     pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
+        self.release_replaced(commands);
         for element in self.resolved.values() {
             commands.release_access(*element);
         }
@@ -106,6 +121,10 @@ impl CollectionElements {
         self.sent.clear();
     }
 
+    /// Look `slot`'s element up, again when `changed`. An element already
+    /// found stays held until the look-up answers: a row update mostly leaves
+    /// the same element behind it, and releasing it first would drop it from
+    /// the snapshot until then.
     pub fn request(
         &mut self,
         commands: &mut UiPresentationCommands,
@@ -115,15 +134,12 @@ impl CollectionElements {
         local_id: &str,
         changed: bool,
     ) {
+        self.release_replaced(commands);
         if self.pending.iter().any(|(pending, _)| pending == &slot) {
             return;
         }
         if !changed && self.resolved.contains_key(&slot) {
             return;
-        }
-        if let Some(old) = self.resolved.remove(&slot) {
-            commands.release_access(old);
-            self.sent.remove(&identity(old));
         }
         let key = commands.text_key(key);
         self.pending
@@ -138,6 +154,7 @@ impl CollectionElements {
         commands: &mut UiPresentationCommands,
         mut keep: impl FnMut(&str, UiElementId, &mut CollectionCommands<'_>) -> bool,
     ) {
+        self.release_replaced(commands);
         let mut writes = CollectionCommands {
             commands,
             sent: &mut self.sent,
@@ -151,6 +168,12 @@ impl CollectionElements {
                 false
             }
         });
+    }
+
+    fn release_replaced(&mut self, commands: &mut UiPresentationCommands) {
+        for element in self.replaced.drain(..) {
+            commands.release_access(element);
+        }
     }
 }
 
