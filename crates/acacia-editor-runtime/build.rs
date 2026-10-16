@@ -24,17 +24,18 @@ fn main() {
 // offscreen render app (`build_render_app`). The material and UI GPU pipelines
 // require a `ShaderVariantCache`, so the headless `render_frame` route needs a
 // baked library exactly like the editor shell's viewport does. Its device runs
-// the target's native backend, so the library holds that backend's artifacts.
+// the target's native backend or wgpu, whichever the editor was launched on,
+// so the library holds both backends' artifacts.
 #[cfg(feature = "editor-package-acacia-rendering")]
 fn bake_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
         acacia_engine_packages::CargoFeatureContext::EditorRuntime,
     );
     let registries = acacia_shader_aot::player_shader_registries(&enabled_packages);
-    let backend = acacia_shader_aot::ShaderBackend::native_for_target_os(
+    let backends = acacia_shader_aot::ShaderBackend::tool_backends_for_target_os(
         &std::env::var("CARGO_CFG_TARGET_OS").expect("CARGO_CFG_TARGET_OS is set"),
     );
-    let library = acacia_shader_aot::build_shader_library(&registries, &[backend])
+    let library = acacia_shader_aot::build_shader_library(&registries, &backends)
         .expect("failed to bake the editor runtime shader library");
     let bytes = library
         .encode()

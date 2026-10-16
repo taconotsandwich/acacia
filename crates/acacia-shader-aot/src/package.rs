@@ -49,6 +49,16 @@ impl ShaderBackend {
             _ => Self::Wgpu,
         }
     }
+
+    /// The backends a tool built for `target_os` links: wgpu next to the
+    /// native backend, matching the tool rule in acacia-build, so its user can
+    /// pick either at launch.
+    pub fn tool_backends_for_target_os(target_os: &str) -> Vec<Self> {
+        match Self::native_for_target_os(target_os) {
+            Self::Wgpu => vec![Self::Wgpu],
+            native => vec![native, Self::Wgpu],
+        }
+    }
 }
 
 impl fmt::Display for ShaderBackend {

@@ -17,32 +17,37 @@ fn native_play_app_advances_the_script_clock_without_a_managed_host() {
     app.shutdown().unwrap();
 }
 
-/// The offscreen device runs the backend the target links, so every shader
-/// the render app bakes must carry that backend's artifact.
+/// The offscreen device runs the target's native backend or wgpu, whichever
+/// the editor was launched on, so every shader the render app bakes must
+/// carry both.
 #[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
-fn the_baked_render_library_targets_the_backend_the_target_links() {
-    let linked = acacia_gpu::linked_backend(acacia_gpu::GraphicsBackendPreference::Native)
-        .expect("the target links a backend");
+fn the_baked_render_library_holds_every_backend_the_editor_can_open() {
+    let native = acacia_gpu::linked_backend(acacia_gpu::GraphicsBackendPreference::Native)
+        .expect("the target links its native backend");
     let library = acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
         "ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH"
     )))
     .expect("the editor runtime library is a valid baked artifact");
-    let missing: Vec<_> = library
-        .iter()
-        .filter(|(_, package)| package.artifact(linked.id).is_none())
-        .map(|(key, _)| key.shader.as_str())
-        .collect();
 
     assert!(!library.is_empty(), "the render app bakes its shaders");
-    assert!(
-        missing.is_empty(),
-        "{} of {} baked render shaders have no {} artifact, starting with {:?}",
-        missing.len(),
-        library.len(),
-        linked.name,
-        &missing[..missing.len().min(3)]
-    );
+    for (name, id) in [
+        (native.name.as_str(), native.id),
+        ("wgpu", acacia_gpu::BackendId::WGPU),
+    ] {
+        let missing: Vec<_> = library
+            .iter()
+            .filter(|(_, package)| package.artifact(id).is_none())
+            .map(|(key, _)| key.shader.as_str())
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "{} of {} baked render shaders have no {name} artifact, starting with {:?}",
+            missing.len(),
+            library.len(),
+            &missing[..missing.len().min(3)]
+        );
+    }
 }
 
 #[test]

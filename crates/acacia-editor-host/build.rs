@@ -4,17 +4,18 @@ fn main() {
 }
 
 // The viewports render on the device the editor presents with, which runs the
-// target's native backend, so the library holds that backend's artifacts.
+// target's native backend or wgpu, whichever the editor was launched on, so
+// the library holds both backends' artifacts.
 #[cfg(feature = "editor-package-acacia-rendering")]
 fn bake_editor_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
         acacia_engine_packages::CargoFeatureContext::EditorApp,
     );
     let registries = acacia_shader_aot::player_shader_registries(&enabled_packages);
-    let backend = acacia_shader_aot::ShaderBackend::native_for_target_os(
+    let backends = acacia_shader_aot::ShaderBackend::tool_backends_for_target_os(
         &std::env::var("CARGO_CFG_TARGET_OS").expect("CARGO_CFG_TARGET_OS is set"),
     );
-    let library = acacia_shader_aot::build_shader_library(&registries, &[backend])
+    let library = acacia_shader_aot::build_shader_library(&registries, &backends)
         .expect("failed to bake the editor shader library");
     let bytes = library
         .encode()
