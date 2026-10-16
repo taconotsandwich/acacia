@@ -2198,6 +2198,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-rhi",
  "acacia-script-cs",
  "acacia-script-rs",
  "acacia-scripting-build",

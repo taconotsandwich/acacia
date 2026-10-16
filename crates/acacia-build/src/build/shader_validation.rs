@@ -98,16 +98,26 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
         });
     }
 
-    let backend = match ctx.target.graphics_backend() {
-        GraphicsBackend::Wgpu => acacia_shader_aot::ShaderBackend::Wgpu,
-        GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
-        GraphicsBackend::Ash => acacia_shader_aot::ShaderBackend::Ash,
-    };
-    let backends = [backend];
+    // A tool links wgpu next to the native backend and picks one when it
+    // starts, so its library carries an artifact for each.
+    let backends = ctx
+        .target
+        .linked_graphics_backends(ctx.manifest.project.kind)
+        .into_iter()
+        .map(|backend| match backend {
+            GraphicsBackend::Wgpu => acacia_shader_aot::ShaderBackend::Wgpu,
+            GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
+            GraphicsBackend::Ash => acacia_shader_aot::ShaderBackend::Ash,
+        })
+        .collect::<Vec<_>>();
     let engine_registries =
         acacia_shader_aot::player_shader_registries(ctx.engine_packages.enabled());
 
-    eprintln!("  backend: {}", backend.name());
+    let names = backends
+        .iter()
+        .map(|backend| backend.name())
+        .collect::<Vec<_>>();
+    eprintln!("  backend: {}", names.join(", "));
     let (library, built_project) = acacia_shader_aot::build_player_shader_library(
         &engine_registries,
         &inputs.sources,

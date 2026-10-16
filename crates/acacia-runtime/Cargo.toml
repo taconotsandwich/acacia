@@ -608,5 +608,6 @@ crossbeam-channel.workspace = true
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 tempfile.workspace = true

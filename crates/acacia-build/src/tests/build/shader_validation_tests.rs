@@ -118,6 +118,70 @@ enabled = ["acacia-rendering2d"]
     assert_eq!(names, std::collections::BTreeSet::from(["sprite"]));
 }
 
+/// The backend ids of each package a Linux build of a 2D project of `kind`
+/// bakes, in library order.
+fn baked_linux_backend_ids(kind: &str) -> Vec<Vec<u64>> {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        format!(
+            r#"
+[project]
+name = "shader-backend-test"
+kind = "{kind}"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-rendering2d"]
+"#
+        ),
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    ensure_import_target(project_dir, &test_target());
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let output = step_build_shader_library(&ctx).unwrap();
+    let library = acacia_shader::ShaderLibrary::decode(
+        &std::fs::read(output.library_path.expect("2D player shader library")).unwrap(),
+    )
+    .unwrap();
+    library
+        .iter()
+        .map(|(_, package)| {
+            package
+                .artifacts()
+                .iter()
+                .map(|artifact| artifact.artifact.backend.get())
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn desktop_tools_bake_one_more_backend_than_players() {
+    let player = baked_linux_backend_ids("runtime");
+    let tool = baked_linux_backend_ids("tool");
+
+    let native = player[0][0];
+    assert!(player.iter().all(|backends| backends == &[native]));
+    assert_eq!(tool.len(), player.len());
+    let wgpu = tool[0]
+        .iter()
+        .copied()
+        .find(|&backend| backend != native)
+        .expect("a tool bakes the wgpu alternative");
+    for backends in &tool {
+        let mut backends = backends.clone();
+        backends.sort_unstable();
+        let mut expected = vec![native, wgpu];
+        expected.sort_unstable();
+        assert_eq!(backends, expected);
+    }
+}
+
 /// A project shader is replaced by immutable metadata that points into the
 /// combined library; the content group never receives the imported WGSL.
 #[test]

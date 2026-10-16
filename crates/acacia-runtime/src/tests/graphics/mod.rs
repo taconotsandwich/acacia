@@ -53,3 +53,60 @@ fn other_graphics_backend_env_values_are_rejected() {
         );
     }
 }
+
+fn library(backends: &[acacia_gpu::BackendId]) -> acacia_shader::ShaderLibrary {
+    let artifacts = backends
+        .iter()
+        .map(|&backend| acacia_rhi::ShaderDescriptor {
+            label: None,
+            package_digest: [1; 32],
+            artifact_digest: [2; 32],
+            interface_digest: [3; 32],
+            artifact: acacia_rhi::ShaderArtifact {
+                backend,
+                format: acacia_rhi::ArtifactFormatId::WGPU_WGSL,
+                payload: Arc::from(*b"shader"),
+                backend_abi: Arc::from([]),
+            },
+        })
+        .collect();
+    let package = acacia_gpu::ShaderArtifactPackage::new(
+        artifacts,
+        vec![acacia_gpu::ShaderEntryPoint {
+            stage: acacia_gpu::ShaderStage::Vertex,
+            name: "vs_main".to_string(),
+            id: acacia_rhi::ShaderEntryPointId::new(1, 1).unwrap(),
+        }],
+        Vec::new(),
+    )
+    .unwrap();
+    acacia_shader::ShaderLibrary::from_packages([(
+        acacia_shader::VariantKey::new("sprite", Default::default()),
+        package,
+    )])
+    .unwrap()
+}
+
+#[test]
+fn baked_shaders_must_hold_the_active_backend_among_any_others() {
+    use acacia_gpu::BackendId;
+    let metal = acacia_gpu::LinkedBackend {
+        id: BackendId::METAL,
+        name: "metal".to_string(),
+    };
+    let wgpu = acacia_gpu::LinkedBackend {
+        id: BackendId::WGPU,
+        name: "wgpu".to_string(),
+    };
+
+    let both = library(&[BackendId::METAL, BackendId::WGPU]);
+    assert_eq!(validate_library_backend(&both, &metal), Ok(()));
+    assert_eq!(validate_library_backend(&both, &wgpu), Ok(()));
+    assert_eq!(
+        validate_library_backend(&library(&[BackendId::METAL]), &wgpu),
+        Err(format!(
+            "baked shader 'sprite' variant {{}} has no wgpu artifact, found backend ids [{}]",
+            BackendId::METAL.get()
+        ))
+    );
+}

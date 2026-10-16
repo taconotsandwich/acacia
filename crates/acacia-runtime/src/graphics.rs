@@ -51,14 +51,14 @@ fn validate_library_backend(
     backend: &acacia_gpu::LinkedBackend,
 ) -> Result<(), String> {
     for (key, package) in library.iter() {
-        let artifacts = package.artifacts();
-        if artifacts.len() != 1 || artifacts[0].artifact.backend != backend.id {
-            let packaged = artifacts
+        if package.artifact(backend.id).is_none() {
+            let packaged = package
+                .artifacts()
                 .iter()
                 .map(|artifact| artifact.artifact.backend.get())
                 .collect::<Vec<_>>();
             return Err(format!(
-                "baked shader '{}' variant {:?} must contain exactly the linked {} artifact, found backend ids {packaged:?}",
+                "baked shader '{}' variant {:?} has no {} artifact, found backend ids {packaged:?}",
                 key.shader, key.defines, backend.name,
             ));
         }
