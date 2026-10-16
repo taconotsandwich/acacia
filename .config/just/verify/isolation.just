@@ -17,13 +17,13 @@ isolation-import-default-check:
     cargo check --all-targets -p acacia-import
 
 # editor default-feature all-target check
-[group("feature-isolation"), group("general")]
+[group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-default-check", "timeout=600", "host=unix-desktop")]
 isolation-editor-default-check:
     cargo check --all-targets -p acacia-editor
 
 # editor shell default-feature all-target check
-[group("feature-isolation"), group("general")]
+[group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=unix-desktop")]
 isolation-editor-shell-default-check:
     cargo check --all-targets -p acacia-editor-shell
@@ -107,44 +107,44 @@ isolation-scripting-ffi-3d-build:
     cargo build -p acacia-scripting-ffi --no-default-features --features acacia-physics3d
 
 # editor-runtime 2D-only physics check
-[group("feature-isolation"), group("general")]
+[group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-runtime-2d-check", "timeout=300", "host=unix-desktop")]
 isolation-editor-runtime-2d-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-physics2d
 
 # editor-runtime 3D-only physics check
-[group("feature-isolation"), group("general")]
+[group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-runtime-3d-check", "timeout=300", "host=unix-desktop")]
 isolation-editor-runtime-3d-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-physics3d
 
 # editor-runtime render-only check
-[group("feature-isolation"), group("general")]
+[group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-runtime-render-check", "timeout=300", "host=unix-desktop")]
 isolation-editor-runtime-render-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 
 # editor-runtime editor-only lint
-[group("feature-isolation"), group("general")]
+[group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-runtime-editor-only-lint", "timeout=600", "host=unix-desktop")]
 isolation-editor-runtime-editor-only-lint:
     cargo clippy --no-deps -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor -- -D warnings
 
 # editor-shell render-only check
-[group("feature-isolation"), group("general")]
+[group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-shell-render-check", "timeout=900", "host=unix-desktop")]
 isolation-editor-shell-render-check:
     cargo check -p acacia-editor-shell --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 
 # optional Tracy scope and timestamp clock tests
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.profiler-tracy-tests", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=isolation.profiler-tracy-tests", "timeout=600", "kind=libtest")]
 isolation-profiler-tracy-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-profiler --all-features --lib -j2
 
 # nonblocking GPU profiling ownership tests
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.render-timestamp-tests", "timeout=900", "host=unix-desktop", "kind=libtest")]
+[metadata("id=isolation.render-timestamp-tests", "timeout=900", "kind=libtest")]
 isolation-render-timestamp-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-render --lib --features profiler-tracy-gpu,parallel -j2 gpu_profiler::tests::
 
@@ -186,7 +186,7 @@ isolation-engine-no-std-qemu-boot:
 
 # engine no_std desktop probe
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.engine-no-std-desktop-probe", "timeout=900", "host=unix-desktop", "kind=libtest")]
+[metadata("id=isolation.engine-no-std-desktop-probe", "timeout=900", "kind=libtest")]
 isolation-engine-no-std-desktop-probe:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features desktop --test integration -j4 -- desktop_probe::
 
@@ -232,39 +232,39 @@ isolation-runtime-wasm-scaffold-tripwire: isolation-runtime-wasm-scaffold-build
 
 # no_std desktop host probe reset
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-desktop-reset", "timeout=30", "host=unix-desktop", "resource=nostd-host")]
+[metadata("id=isolation.nostd-host-desktop-reset", "timeout=30", "resource=nostd-host")]
 isolation-nostd-host-desktop-reset:
     rm -rf target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host end-to-end build
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "host=unix-desktop", "resource=nostd-host")]
+[metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "resource=nostd-host")]
 isolation-nostd-host-desktop-build:
     rm -f target/acacia-dev/nostd-host/desktop/receipt.txt
     cargo run -p acacia-dev -- nostd-host-probe desktop --out target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host receipt tripwire
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-desktop-tripwire", "timeout=30", "host=unix-desktop", "resource=nostd-host")]
+[metadata("id=isolation.nostd-host-desktop-tripwire", "timeout=30", "resource=nostd-host")]
 isolation-nostd-host-desktop-tripwire: isolation-nostd-host-desktop-build
     grep -q '^status=ok$' target/acacia-dev/nostd-host/desktop/receipt.txt
 
 # no_std bare host probe reset
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-bare-reset", "timeout=30", "host=unix-desktop", "resource=nostd-host")]
+[metadata("id=isolation.nostd-host-bare-reset", "timeout=30", "resource=nostd-host")]
 isolation-nostd-host-bare-reset:
     rm -rf target/acacia-dev/nostd-host/bare
 
 # no_std bare host end-to-end build
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "host=unix-desktop", "resource=nostd-host")]
+[metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "resource=nostd-host")]
 isolation-nostd-host-bare-build:
     rm -f target/acacia-dev/nostd-host/bare/receipt.txt target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
     cargo run -p acacia-dev -- nostd-host-probe bare --out target/acacia-dev/nostd-host/bare
 
 # no_std bare host staticlib symbol tripwire
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-bare-tripwire", "timeout=30", "host=unix-desktop", "resource=nostd-host")]
+[metadata("id=isolation.nostd-host-bare-tripwire", "timeout=30", "resource=nostd-host")]
 isolation-nostd-host-bare-tripwire: isolation-nostd-host-bare-build
     grep -q -a acacia_host_init target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
 
@@ -329,7 +329,7 @@ isolation-audio-wasm-lint:
     cargo clippy --no-deps -p acacia-audio --target wasm32-unknown-unknown -- -D warnings
 
 # editor host lint with the editor CLI's features
-[group("feature-isolation"), group("general")]
+[group("feature-isolation"), group("unix-desktop")]
 [metadata("id=isolation.editor-host-cli-lint", "timeout=600", "host=unix-desktop")]
 isolation-editor-host-cli-lint:
     cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor -- -D warnings

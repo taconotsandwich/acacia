@@ -1,5 +1,5 @@
 # import fixture worker
-[group("fast"), group("editor"), group("replay"), group("ui-doc"), group("input"), group("test-framework"), group("acceptance"), group("coreclr"), group("gpu"), group("gpu-software"), group("gpu-shell"), group("dogfood-runtime"), group("general")]
+[group("fast"), group("editor"), group("replay"), group("ui-doc"), group("input"), group("test-framework"), group("acceptance"), group("coreclr"), group("gpu"), group("gpu-software"), group("gpu-shell"), group("dogfood-runtime"), group("unix-desktop")]
 [metadata("id=import.fixture-worker", "timeout=1800", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 import-fixture-worker:
     rm -f target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
