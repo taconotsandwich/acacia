@@ -7,6 +7,9 @@ use ash::vk;
 pub(crate) struct MemoryFixture {
     pub device_type: vk::PhysicalDeviceType,
     pub properties: vk::PhysicalDeviceMemoryProperties,
+    /// The memory types `vulkaninfo` lists as usable for optimal-tiling colour
+    /// images; the remaining types serve buffers only.
+    pub optimal_image_types: u32,
 }
 
 const DL: vk::MemoryPropertyFlags = vk::MemoryPropertyFlags::DEVICE_LOCAL;
@@ -60,6 +63,7 @@ pub(crate) fn whole_vram_mapped() -> MemoryFixture {
                 (HV | HC | CACHED, 0),
             ],
         ),
+        optimal_image_types: 0b010_1101,
     }
 }
 
@@ -83,6 +87,7 @@ pub(crate) fn unified_memory() -> MemoryFixture {
                 (HV | HC | CACHED | AMD_COHERENT, 0),
             ],
         ),
+        optimal_image_types: 0b111_1010_1101,
     }
 }
 
@@ -91,6 +96,7 @@ pub(crate) fn llvmpipe() -> MemoryFixture {
     MemoryFixture {
         device_type: vk::PhysicalDeviceType::CPU,
         properties: layout(&[(8 << 30, LOCAL_HEAP)], &[(DL | HV | HC | CACHED, 0)]),
+        optimal_image_types: 0b1,
     }
 }
 
@@ -112,5 +118,6 @@ pub(crate) fn discrete_with_256_mib_bar() -> MemoryFixture {
                 (DL | HV | HC, 2),
             ],
         ),
+        optimal_image_types: 0b1111,
     }
 }

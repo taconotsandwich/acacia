@@ -11,7 +11,7 @@ use acacia_rhi::{
 };
 use ash::vk;
 
-use super::{allocation_info, allocation_result};
+use super::{allocation_info, allocation_result, Resource};
 use crate::vulkan::{
     device::{lock, VulkanDevice},
     live_device::live_adapter,
@@ -89,17 +89,27 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
         alignment: 16,
         memory_type_bits: 3,
     };
-    for intent in [
-        MemoryIntent::CpuWriteOnce,
-        MemoryIntent::CpuWriteOften,
-        MemoryIntent::CpuReadback,
+    // Data written once stays in device memory; data rewritten or read back
+    // goes to memory the host reaches, without requiring it.
+    for (intent, unmapped_bits) in [
+        (MemoryIntent::CpuWriteOnce, 1),
+        (MemoryIntent::CpuWriteOften, 2),
+        (MemoryIntent::CpuReadback, 2),
     ] {
-        let info = allocation_info(&properties, requirements, intent, false, false).unwrap();
+        let info =
+            allocation_info(&properties, requirements, intent, Resource::Buffer, false).unwrap();
         assert!(matches!(info.usage, vk_mem::MemoryUsage::Unknown));
-        assert_eq!(info.memory_type_bits, 1);
+        assert_eq!(info.memory_type_bits, unmapped_bits);
         assert!(info.required_flags.is_empty());
         assert!(info.preferred_flags.is_empty());
-        let mapped = allocation_info(&properties, requirements, intent, true, false).unwrap();
+        let mapped = allocation_info(
+            &properties,
+            requirements,
+            intent,
+            Resource::MappedBuffer,
+            false,
+        )
+        .unwrap();
         assert_eq!(mapped.memory_type_bits, 2);
         assert_eq!(mapped.required_flags, vk::MemoryPropertyFlags::HOST_VISIBLE);
     }
@@ -114,6 +124,42 @@ fn buffer(device: &VulkanDevice, size: u64) -> BufferHandle {
             memory: MemoryIntent::CpuReadback,
         })
         .unwrap()
+}
+
+#[test]
+fn live_allocations_map_only_when_their_memory_type_is_host_visible() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    for memory in [
+        MemoryIntent::GpuOnly,
+        MemoryIntent::CpuWriteOnce,
+        MemoryIntent::CpuWriteOften,
+    ] {
+        let handle = device
+            .create_buffer(&BufferDescriptor {
+                label: None,
+                size: 256,
+                usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+                memory,
+            })
+            .unwrap();
+        let native = Arc::clone(lock(&device.buffers).get(handle).unwrap());
+        let allocation = native.allocation.as_ref().unwrap();
+        let placed = device.owner.memory_properties().memory_types_as_slice()
+            [allocation.info().memory_type as usize]
+            .property_flags;
+        assert_eq!(allocation.memory_flags(), placed, "{memory:?}");
+        // SAFETY: the buffer has never been submitted.
+        let mapped = unsafe { allocation.map() }.is_ok();
+        assert_eq!(
+            mapped,
+            placed.contains(vk::MemoryPropertyFlags::HOST_VISIBLE),
+            "{memory:?}"
+        );
+        drop(native);
+        device.destroy(ObjectHandle::Buffer(handle)).unwrap();
+    }
 }
 
 #[test]

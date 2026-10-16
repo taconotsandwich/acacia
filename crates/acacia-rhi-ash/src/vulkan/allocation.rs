@@ -9,12 +9,14 @@ use super::{
     error::resource_error,
     memory::{
         required_memory_properties, select_lazy_memory_type, select_memory_type,
-        select_non_lazy_memory_type,
+        select_non_lazy_memory_type, Resource,
     },
 };
 
 pub(super) struct Allocation {
     value: Mutex<vk_mem::Allocation>,
+    /// The properties of the memory type the allocation was placed in.
+    memory_flags: vk::MemoryPropertyFlags,
     owner: Arc<DeviceOwner>,
 }
 
@@ -23,15 +25,20 @@ impl Allocation {
         owner: &Arc<DeviceOwner>,
         buffer: vk::Buffer,
         intent: MemoryIntent,
-        host_visible: bool,
+        mapped: bool,
     ) -> RhiResult<Self> {
         // SAFETY: the caller retains the live, unbound buffer throughout allocation and binding.
         let requirements = unsafe { owner.raw().get_buffer_memory_requirements(buffer) };
+        let resource = if mapped {
+            Resource::MappedBuffer
+        } else {
+            Resource::Buffer
+        };
         let info = allocation_info(
             owner.memory_properties(),
             requirements,
             intent,
-            host_visible,
+            resource,
             false,
         )?;
         // SAFETY: VMA queries dedicated requirements for this buffer and honors our selected type.
@@ -40,10 +47,7 @@ impl Allocation {
             // SAFETY: resource creation holds the API gate, including queue synchronization.
             unsafe { owner.raw().device_wait_idle() }
         })?;
-        let allocation = Self {
-            value: Mutex::new(value),
-            owner: Arc::clone(owner),
-        };
+        let allocation = Self::new(owner, value);
         // SAFETY: VMA binds the compatible allocation at its own aligned offset, synchronizing
         // access to the underlying block against other allocations' map/bind operations.
         unsafe {
@@ -66,7 +70,7 @@ impl Allocation {
             owner.memory_properties(),
             requirements,
             intent,
-            false,
+            Resource::Image,
             require_lazy,
         )?;
         // SAFETY: the caller retains the live, unbound image throughout allocation and binding.
@@ -76,10 +80,7 @@ impl Allocation {
             // SAFETY: resource creation holds the API gate, including queue synchronization.
             unsafe { owner.raw().device_wait_idle() }
         })?;
-        let allocation = Self {
-            value: Mutex::new(value),
-            owner: Arc::clone(owner),
-        };
+        let allocation = Self::new(owner, value);
         // SAFETY: this allocation satisfies the image requirements; VMA supplies the bind offset.
         unsafe {
             owner
@@ -90,8 +91,38 @@ impl Allocation {
         Ok(allocation)
     }
 
+    fn new(owner: &Arc<DeviceOwner>, value: vk_mem::Allocation) -> Self {
+        let memory_type = owner.allocator().get_allocation_info(&value).memory_type;
+        let memory_flags = owner
+            .memory_properties()
+            .memory_types_as_slice()
+            .get(memory_type as usize)
+            .map_or_else(vk::MemoryPropertyFlags::empty, |memory_type| {
+                memory_type.property_flags
+            });
+        Self {
+            value: Mutex::new(value),
+            memory_flags,
+            owner: Arc::clone(owner),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn memory_flags(&self) -> vk::MemoryPropertyFlags {
+        self.memory_flags
+    }
+
     /// The caller must synchronize host accesses against pending GPU accesses to this allocation.
     pub unsafe fn map(&self) -> RhiResult<MappedAllocation<'_>> {
+        if !self
+            .memory_flags
+            .contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
+        {
+            return Err(RhiError::InvalidDescriptor {
+                object: "Vulkan allocation",
+                reason: "the host cannot map memory that is not host-visible".to_string(),
+            });
+        }
         let mut allocation = lock(&self.value);
         // SAFETY: the allocation remains live and exclusively borrowed until the guard unmaps it.
         // VMA reference-counts maps on shared blocks and returns an allocation-relative pointer.
@@ -184,7 +215,7 @@ fn allocation_info(
     properties: &vk::PhysicalDeviceMemoryProperties,
     requirements: vk::MemoryRequirements,
     intent: MemoryIntent,
-    host_visible: bool,
+    resource: Resource,
     require_lazy: bool,
 ) -> RhiResult<vk_mem::AllocationCreateInfo> {
     let selector = if require_lazy {
@@ -199,7 +230,7 @@ fn allocation_info(
         requirements.size,
         properties,
         intent,
-        host_visible,
+        resource,
     )
     .ok_or_else(|| RhiError::ResourceExhausted {
         reason: format!(
@@ -209,7 +240,7 @@ fn allocation_info(
     })?;
     Ok(vk_mem::AllocationCreateInfo {
         usage: vk_mem::MemoryUsage::Unknown,
-        required_flags: required_memory_properties(host_visible),
+        required_flags: required_memory_properties(resource),
         memory_type_bits: 1_u32 << index,
         ..Default::default()
     })
