@@ -85,7 +85,6 @@
     <Compile Include="IEnableableComponent.cs" />
     <Compile Include="IHandle.cs" />
     <Compile Include="IGeneratedScriptMethods.cs" />
-    <Compile Include="ScriptRuntime.Rpc.cs" />
     <Compile Include="ILifecycle.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
@@ -439,6 +438,7 @@
     <Compile Include="Networking/QuicTls.cs" />
     <Compile Include="Networking/WebSocketServerSecurity.cs" />
     <Compile Include="NetworkingAttributes.cs" />
+    <Compile Include="ScriptRuntime.Rpc.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">
     <Compile Include="Particles2D/CpuParticleSystem2D.cs" />

@@ -102,7 +102,6 @@ files = [
   "IEnableableComponent.cs",
   "IHandle.cs",
   "IGeneratedScriptMethods.cs",
-  "ScriptRuntime.Rpc.cs",
   "ILifecycle.cs",
   "InspectorNameAttribute.cs",
   "InspectorOrderAttribute.cs",
@@ -507,6 +506,7 @@ files = [
   "Networking/QuicTls.cs",
   "Networking/WebSocketServerSecurity.cs",
   "NetworkingAttributes.cs",
+  "ScriptRuntime.Rpc.cs",
 ]
 
 [[projects.groups]]

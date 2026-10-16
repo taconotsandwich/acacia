@@ -90,7 +90,9 @@ public static partial class ScriptRuntime
                 }
             }
         }
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         RegisterNativeNetworkMetadata(typeId);
+#endif
     }
 
     public static void RegisterScriptFactory(
