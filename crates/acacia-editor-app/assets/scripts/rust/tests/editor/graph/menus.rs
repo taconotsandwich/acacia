@@ -366,6 +366,20 @@ fn a_held_down_steps_the_create_highlight_once_per_press() {
     thread.stop().unwrap();
 }
 
+fn toasts(app: &App, entity: acacia_core::Entity) -> usize {
+    let store = app.world.resource::<UiDocumentStore>();
+    acacia_ui::presentation_collection(
+        store.get(entity).unwrap(),
+        acacia_ui_api::UiCollectionId::from_name("notifications"),
+    )
+    .map_or(0, |rows| rows.len())
+}
+
+fn nodes(thread: &SessionThread) -> usize {
+    let snapshot = thread.handle().read().snapshot;
+    snapshot.graph_editor.as_ref().unwrap().document.nodes.len()
+}
+
 /// `graph.slint`'s canvas deletes on every `KeyPressed` (426-429), but its
 /// repeats find nothing left and Slint drops the command's result, so a
 /// held Delete deletes once and says nothing: the canvas keeps to edges.
@@ -373,31 +387,43 @@ fn a_held_down_steps_the_create_highlight_once_per_press() {
 fn a_held_delete_deletes_once_and_posts_nothing() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
-    let toasts = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_collection(
-            store.get(entity).unwrap(),
-            acacia_ui_api::UiCollectionId::from_name("notifications"),
-        )
-        .map_or(0, |rows| rows.len())
-    };
-    let nodes = |thread: &SessionThread| {
-        let snapshot = thread.handle().read().snapshot;
-        snapshot.graph_editor.as_ref().unwrap().document.nodes.len()
-    };
     let point = node_point(&app, entity);
     click_at(&mut app, point);
     let count = nodes(&thread);
     viewport::keys(&mut app, &[("Delete", true)]);
     assert_eq!(nodes(&thread), count - 1);
-    let posted = toasts(&app);
+    let posted = toasts(&app, entity);
     viewport::keys(&mut app, &[("Delete", true)]);
     viewport::keys(&mut app, &[("Delete", true), ("Delete", false)]);
     assert_eq!(nodes(&thread), count - 1);
-    assert_eq!(toasts(&app), posted, "a repeat posts nothing");
+    assert_eq!(toasts(&app, entity), posted, "a repeat posts nothing");
     thread.handle().command(|session| session.undo()).unwrap();
     settle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// The canvas hands every Delete to `graph-delete-selection` (`graph.slint`
+/// 426-429), which drops the command's result (`graph_actions.rs` 107-118):
+/// a Delete with nothing selected does nothing and says nothing.
+#[test]
+fn a_delete_with_nothing_selected_posts_nothing() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    let point = node_point(&app, entity);
+    click_at(&mut app, point);
+    let all = nodes(&thread);
+    viewport::keys(&mut app, &[("Delete", true), ("Delete", false)]);
+    let count = nodes(&thread);
+    assert_eq!(count, all - 1, "the first Delete takes the selected node");
+    let posted = toasts(&app, entity);
+    viewport::keys(&mut app, &[("Delete", true), ("Delete", false)]);
+    assert_eq!(nodes(&thread), count);
+    assert_eq!(
+        toasts(&app, entity),
+        posted,
+        "an empty selection posts nothing"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

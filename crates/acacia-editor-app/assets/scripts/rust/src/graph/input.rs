@@ -1,4 +1,4 @@
-use acacia_editor::dock::controller::DockWindow;
+use acacia_editor::{dock::controller::DockWindow, session::EditorCommandStatus};
 use acacia_editor_host::{
     graph_projection::{minimap_fit_region, GraphRect, MinimapTransform},
     graph_surface::gesture::{zoom_graph_at, GraphGesture, GraphGesturePreview, GraphPress},
@@ -499,9 +499,14 @@ impl Graph {
         let command = key.modifiers.control || key.modifiers.meta;
         match key.control_path.as_str() {
             "Keyboard/Delete" | "Keyboard/Backspace" if !command => {
-                Some(crate::actions::result(session.command(|session| {
-                    session.delete_selected_graph_elements().0
-                })?))
+                let result =
+                    session.command(|session| session.delete_selected_graph_elements().0)?;
+                // Slint drops this result (`graph_actions.rs` 107-118), so a
+                // Delete with nothing selected says nothing.
+                if result.status == EditorCommandStatus::NoOp {
+                    return Some(Ok(()));
+                }
+                Some(crate::actions::result(result))
             }
             "Keyboard/Space" if !command => {
                 self.menus
