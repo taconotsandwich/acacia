@@ -122,6 +122,7 @@ impl ViewportRenderer {
             pending_readback: None,
             completed_readbacks: 0,
             painted_overlay: Default::default(),
+            presentation: None,
             scale_factor: 1.0,
             current_surface: RenderSurface::Editor,
             #[cfg(feature = "editor-package-acacia-ui")]

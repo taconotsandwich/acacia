@@ -4,6 +4,7 @@ use acacia_editor::viewport::{
     ViewportTextureId,
 };
 use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_render::frame_target::FrameTarget;
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::MeshRenderer3D;
 use acacia_render3d::{Camera3D, Projection};
@@ -26,47 +27,26 @@ pub type PreparedViewportFrame<'frame> = (
     Option<AuthoringOverlay>,
 );
 
-pub struct ViewportGpuFrame {
-    pub target: acacia_render::frame_target::FrameTarget,
-    pub view: acacia_gpu::api::TextureView,
-    pub surface: ViewportSurfaceKind,
-    pub scale_factor: f64,
-}
-
 impl ViewportRenderer {
-    /// Render into the engine target without submitting or polling a CPU capture.
-    /// The view retains the texture across resizes and uses this renderer's device.
-    /// CPU authoring overlays are available through the separate capture path.
+    /// Render one frame of `surface` into `target`, a texture of this
+    /// renderer's store, without reading it back. The renderer's own target
+    /// is the world's frame target again afterwards.
     pub fn render_to_target(
         &mut self,
         surface: ViewportSurfaceKind,
-    ) -> Result<ViewportGpuFrame, String> {
+        target: FrameTarget,
+    ) -> Result<(), String> {
         let render_surface = match surface {
             ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
             ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
         };
-        match self.update_surface(render_surface) {
-            SurfaceUpdate::Rendered => {}
-            SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
-            SurfaceUpdate::FrozenAfterDeviceLoss => {
-                return Err("viewport GPU device was lost".into())
-            }
+        let update = self.update_surface(render_surface, target);
+        self.app.world.insert_resource(self.target.clone());
+        match update {
+            SurfaceUpdate::Rendered => Ok(()),
+            SurfaceUpdate::Unavailable => Err("viewport frame could not render".into()),
+            SurfaceUpdate::FrozenAfterDeviceLoss => Err("viewport GPU device was lost".into()),
         }
-        let textures = self
-            .app
-            .world
-            .get_resource::<TextureStore>()
-            .ok_or("viewport texture store is unavailable")?;
-        let view = textures
-            .view(self.target.texture)
-            .map_err(|error| error.to_string())?
-            .clone();
-        Ok(ViewportGpuFrame {
-            target: self.target.clone(),
-            view,
-            surface,
-            scale_factor: self.scale_factor,
-        })
     }
 
     /// Render one frame from the current editor camera and return the last
@@ -116,7 +96,7 @@ impl ViewportRenderer {
         loop {
             remaining()?;
             let ready_before_render = self.capture_assets_ready()?;
-            match self.update_surface(surface) {
+            match self.update_surface(surface, self.target.clone()) {
                 SurfaceUpdate::Rendered => {}
                 SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
                 SurfaceUpdate::FrozenAfterDeviceLoss => {
@@ -177,7 +157,7 @@ impl ViewportRenderer {
                 ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
                 ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
             };
-            match self.update_surface(surface) {
+            match self.update_surface(surface, self.target.clone()) {
                 SurfaceUpdate::Rendered => {
                     if self.advance_surface_readback() {
                         self.completed_readbacks += 1;
@@ -224,7 +204,7 @@ impl ViewportRenderer {
     }
 
     fn render_capture_with_surface(&mut self, surface: RenderSurface) -> Vec<u8> {
-        if self.update_surface(surface) == SurfaceUpdate::Rendered
+        if self.update_surface(surface, self.target.clone()) == SurfaceUpdate::Rendered
             && self.advance_surface_readback()
         {
             self.completed_readbacks += 1;
@@ -268,7 +248,7 @@ impl ViewportRenderer {
         completed
     }
 
-    fn update_surface(&mut self, surface: RenderSurface) -> SurfaceUpdate {
+    fn update_surface(&mut self, surface: RenderSurface, target: FrameTarget) -> SurfaceUpdate {
         self.current_surface = surface;
         if self.poisoned {
             return SurfaceUpdate::Unavailable;
@@ -330,7 +310,7 @@ impl ViewportRenderer {
         self.sync_navigation_overlay_state(surface);
 
         // FrameTarget is consumed by render_pipeline_system as a world resource.
-        self.app.world.insert_resource(self.target.clone());
+        self.app.world.insert_resource(target);
         {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
             if let Err(panic) = self.app.update_guarded() {

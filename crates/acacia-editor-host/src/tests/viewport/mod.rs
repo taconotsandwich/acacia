@@ -113,6 +113,7 @@ mod navigation_and_guides;
 mod runtime_transforms;
 mod runtime_ui;
 mod sprite_picking;
+mod texture_presentation;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 mod tile_picking;
 mod ui_selection;

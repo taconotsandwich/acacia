@@ -77,6 +77,33 @@ pub struct AuthoringOverlay {
     pub pixels: std::sync::Arc<Vec<u8>>,
 }
 
+/// The frames a surface publishes for the UI to sample. A build without
+/// rendering publishes none.
+#[cfg(feature = "editor-package-acacia-rendering")]
+pub type PublishedFrames = acacia_gpu::TextureConsumer;
+#[cfg(not(feature = "editor-package-acacia-rendering"))]
+#[derive(Clone)]
+pub enum PublishedFrames {}
+
+/// A surface whose new frame is the latest of `frames`: `width` by `height`,
+/// with `overlay` drawn over it.
+#[derive(Clone)]
+pub struct PublishedSurface {
+    pub width: u32,
+    pub height: u32,
+    pub frames: PublishedFrames,
+    pub overlay: Option<AuthoringOverlay>,
+}
+
+/// What presenting a surface did.
+pub enum Presentation {
+    Published(PublishedSurface),
+    /// Every texture was still shown or sampled, so no frame was rendered.
+    Busy,
+    /// The surface cannot render.
+    Unavailable,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ImportedAssetRefresh {
     pub meshes: usize,

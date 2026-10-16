@@ -3,10 +3,11 @@
 //! Builds a windowless `acacia` `App` with the shell's world-view plugin set,
 //! loads the editor's current node file into it, and
 //! renders it from an interactive editor camera to an offscreen `FrameTarget`.
-//! Live frames currently cross into the editor UI through one asynchronous GPU-to-CPU
-//! readback and a CPU-backed pixel buffer. At most one readback is in flight,
-//! and device loss freezes the last completed frame instead of fabricating a
-//! replacement. Direct GPU-texture import is not implemented.
+//! The renderer shares the editor UI's device, so it can publish frames as
+//! textures the UI samples. Explicit captures cross to the CPU through one
+//! asynchronous GPU-to-CPU readback. At most one readback is in flight, and
+//! device loss freezes the last completed frame instead of fabricating a
+//! replacement.
 //!
 //! Geometry is loaded only from real node data and the project's import store.
 //! Missing meshes stay missing; the viewport reports that state instead of
@@ -73,6 +74,8 @@ mod sizing;
 mod startup;
 #[path = "viewport/surfaces.rs"]
 mod surfaces;
+#[path = "viewport/texture_presentation.rs"]
+mod texture_presentation;
 #[path = "viewport/transforms.rs"]
 mod transforms;
 #[cfg(all(
@@ -130,7 +133,6 @@ pub use readback::opaque_black;
 use readback::PendingViewportReadback;
 #[cfg(test)]
 use readback::{is_debug_magenta_contaminated, is_debug_magenta_frame, is_transparent_frame};
-pub use rendering::ViewportGpuFrame;
 use screen_camera_preview::ScreenCameraPreviewTarget;
 
 #[cfg(test)]
@@ -227,6 +229,8 @@ pub struct ViewportRenderer {
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
     painted_overlay: presentation::PaintedOverlay,
+    /// Made on the first frame presented as a texture.
+    presentation: Option<texture_presentation::TexturePresentation>,
     scale_factor: f64,
     current_surface: RenderSurface,
     /// The `data-acacia-id` of the element highlighted in the UI-document Asset

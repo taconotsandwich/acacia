@@ -12,19 +12,21 @@ fn gpu_target_rendering_does_not_start_cpu_readback() {
         return;
     };
     let mut renderer = ViewportRenderer::new_with_gpu(32, 16, gpu);
-    let first = renderer
-        .render_to_target(ViewportSurfaceKind::RuntimeGameView)
+    let first = renderer.target.clone();
+    renderer
+        .render_to_target(ViewportSurfaceKind::RuntimeGameView, first.clone())
         .unwrap();
-    assert_eq!((first.target.width, first.target.height), (32, 16));
+    assert_eq!((first.width, first.height), (32, 16));
     assert!(!renderer.has_pending_readback());
     assert_eq!(renderer.completed_readbacks, 0);
 
     renderer.resize(64, 32);
-    let resized = renderer
-        .render_to_target(ViewportSurfaceKind::RuntimeGameView)
+    let resized = renderer.target.clone();
+    renderer
+        .render_to_target(ViewportSurfaceKind::RuntimeGameView, resized.clone())
         .unwrap();
-    assert_eq!((resized.target.width, resized.target.height), (64, 32));
-    assert_ne!(resized.target.texture, first.target.texture);
+    assert_eq!((resized.width, resized.height), (64, 32));
+    assert_ne!(resized.texture, first.texture);
     assert!(!renderer.has_pending_readback());
     assert_eq!(renderer.completed_readbacks, 0);
 
