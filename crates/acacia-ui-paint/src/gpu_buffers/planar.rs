@@ -18,6 +18,13 @@ impl UiGpuBuffers {
             .is_some_and(|entry| entry.planar.is_some())
     }
 
+    /// The transform from quad coordinate to plane coordinate that `source`'s
+    /// last admitted planar frame is drawn through.
+    pub(crate) fn planar_sample_transform(&self, source: &UiImageSource) -> Option<[f32; 6]> {
+        let uniform = self.sources.get(source)?.planar.as_ref()?.uniform?;
+        uniform[32..38].try_into().ok()
+    }
+
     pub(super) fn submit_planar_frame(
         &mut self,
         gpu: &GpuDevice,

@@ -59,7 +59,7 @@ fn resolve_through(
         },
     );
     let mut output = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &resolved, &mut output);
+    resolved_ui_image_instances_into(&draw_list, &resolved, &HashMap::new(), &mut output);
     output[0]
 }
 
@@ -218,7 +218,7 @@ fn an_attached_surface_is_fitted_like_any_other_image() {
         },
     );
     let mut output = Vec::new();
-    resolved_ui_image_instances_into(&draw_list, &resolved, &mut output);
+    resolved_ui_image_instances_into(&draw_list, &resolved, &HashMap::new(), &mut output);
     // Contain makes it 100 x 56.25 at 21.875 down, which whole pixels round
     // to 56 rows from the 22nd.
     assert_eq!(output[0].tile_size, [100.0, 56.0]);
@@ -277,4 +277,87 @@ fn authored_geometry_is_left_exactly_as_it_was_painted() {
     assert_eq!(instance.tile_origin, [0.0, 0.0]);
     assert_eq!(instance.tile_size, [100.0, 60.0]);
     assert_eq!(instance.repeat_mode, [0, 0]);
+}
+
+/// [`resolve`] for a planar source whose owner drew its last frame through
+/// `transform`, over the authored quad a video hands paint.
+fn resolve_planar(area: [f32; 2], transform: [f32; 6]) -> UiImageGpuInstance {
+    let source = UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
+        acacia_window::WindowId(1),
+        acacia_ui_api::UiElementId::new(4, 1),
+    ));
+    let mut draw_list = UiDrawList::new();
+    draw_list.image_instances = vec![quad_of(area, UiImagePlacement::Authored)];
+    draw_list.batches = vec![UiBatch {
+        image_source: Some(source.clone()),
+        ..image_batch("frame", 0, 1)
+    }];
+    let frame = ResolvedUiImage {
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        size_px: [40.0, 40.0],
+    };
+    let resolved = HashMap::from([(source.clone(), frame)]);
+    let transforms = HashMap::from([(source, transform)]);
+    let mut output = Vec::new();
+    resolved_ui_image_instances_into(&draw_list, &resolved, &transforms, &mut output);
+    output[0]
+}
+
+/// The plane coordinates the near and far corners of `instance`'s box are
+/// sampled at.
+fn plane_corners(instance: UiImageGpuInstance, transform: [f32; 6]) -> [[f32; 2]; 2] {
+    let [m0, m1, m2, m3, m4, m5] = transform;
+    [instance.uv_min, instance.uv_max].map(|[x, y]| [m0 * x + m2 * y + m4, m1 * x + m3 * y + m5])
+}
+
+fn assert_corners(instance: UiImageGpuInstance, transform: [f32; 6], expected: [[f32; 2]; 2]) {
+    let corners = plane_corners(instance, transform);
+    let close = corners
+        .iter()
+        .flatten()
+        .zip(expected.iter().flatten())
+        .all(|(corner, expected)| (corner - expected).abs() < 1e-5);
+    assert!(close, "corners {corners:?}, expected {expected:?}");
+}
+
+/// A planar frame is fitted by its owner, which folds the fit into the
+/// transform from quad to plane and hands paint a quad to leave alone, so the
+/// picture's box is wherever that transform reaches the plane. Centred in
+/// 101 px, a 100 px picture starts half a pixel in, where the shader's two
+/// triangles disagreed about the first column. The box lands on whole pixels
+/// like any fitted image's, and the plane spans it edge to edge.
+#[test]
+fn a_planar_picture_lands_on_whole_pixels() {
+    let area = [101.0, 100.0];
+    let transform = object(UiObjectFit::Contain).sample_transform([100.0, 100.0], area);
+    let instance = resolve_planar(area, transform);
+    assert_eq!(instance.tile_origin, [1.0, 0.0]);
+    assert_eq!(instance.tile_size, [100.0, 100.0]);
+    assert_corners(instance, transform, [[0.0, 0.0], [1.0, 1.0]]);
+}
+
+/// A quarter turn has the quad's width drive the plane's height. The box is
+/// the picture's all the same, on whole pixels.
+#[test]
+fn a_quarter_turned_planar_picture_lands_on_whole_pixels() {
+    let fitted = object(UiObjectFit::Contain).sample_transform([100.0, 100.0], [101.0, 100.0]);
+    // The plane's x runs up the quad from its bottom edge, and its y across
+    // it from the left.
+    let transform = [0.0, fitted[0], -1.0, 0.0, 1.0, fitted[4]];
+    let instance = resolve_planar([101.0, 100.0], transform);
+    assert_eq!(instance.tile_origin, [1.0, 0.0]);
+    assert_eq!(instance.tile_size, [100.0, 100.0]);
+    assert_corners(instance, transform, [[1.0, 0.0], [0.0, 1.0]]);
+}
+
+/// A plane turned other than by quarter turns crosses the quad at an angle,
+/// leaving no box for whole pixels to round, so the quad stays as painted.
+#[test]
+fn a_planar_picture_turned_at_an_angle_keeps_its_quad() {
+    let transform = [0.6, 0.8, -0.8, 0.6, 0.5, 0.0];
+    let instance = resolve_planar([101.0, 100.0], transform);
+    assert_eq!(instance.tile_origin, [0.0, 0.0]);
+    assert_eq!(instance.tile_size, [101.0, 100.0]);
+    assert_eq!((instance.uv_min, instance.uv_max), ([0.0, 0.0], [1.0, 1.0]));
 }

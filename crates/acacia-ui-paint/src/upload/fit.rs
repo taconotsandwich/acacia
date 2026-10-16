@@ -137,6 +137,48 @@ pub(super) fn resolve_object_image_layout(
     instance.repeat_mode = [0, 0];
 }
 
+/// Narrow an authored quad onto the picture a planar source's transform puts
+/// in it.
+///
+/// A planar frame's owner fits it itself, folding the fit into the transform
+/// from quad coordinate to plane coordinate, and the shader drops whatever
+/// lands outside the plane. The picture's box is therefore where that
+/// transform reaches the plane's edges. Stating it on the tile fields, with
+/// the UVs spanning the same quad coordinates, draws the same picture and
+/// gives [`snap_to_pixels`] a box to round, so a letterboxed video lands on
+/// whole pixels like a letterboxed image. A plane turned other than by
+/// quarter turns has no box along the quad's axes and leaves the quad as it
+/// was.
+pub(super) fn resolve_sampled_picture(instance: &mut UiImageGpuInstance, transform: [f32; 6]) {
+    let [m0, m1, m2, m3, m4, m5] = transform;
+    // The scale and offset of the plane axis each quad axis drives.
+    let axes = if m1 == 0.0 && m2 == 0.0 {
+        [(m0, m4), (m3, m5)]
+    } else if m0 == 0.0 && m3 == 0.0 {
+        [(m1, m5), (m2, m4)]
+    } else {
+        return;
+    };
+    for (axis, (scale, offset)) in axes.into_iter().enumerate() {
+        let span = instance.uv_max[axis] - instance.uv_min[axis];
+        if scale == 0.0 || span <= 0.0 {
+            continue;
+        }
+        let near = -offset / scale;
+        let far = (1.0 - offset) / scale;
+        let (low, high) = (near.min(far), near.max(far));
+        let local = |uv: f32| {
+            instance.tile_origin[axis]
+                + instance.tile_size[axis] * (uv - instance.uv_min[axis]) / span
+        };
+        let (start, end) = (local(low), local(high));
+        instance.tile_origin[axis] = start;
+        instance.tile_size[axis] = end - start;
+        instance.uv_min[axis] = low;
+        instance.uv_max[axis] = high;
+    }
+}
+
 /// Round a fitted image's box onto whole pixels of the canvas it is drawn on,
 /// on each axis it does not repeat along.
 ///

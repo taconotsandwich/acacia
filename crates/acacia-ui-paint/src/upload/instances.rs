@@ -1,16 +1,20 @@
 use std::collections::HashMap;
 
 use super::background::resolve_background_image_layout;
-use super::fit::{resolve_object_image_layout, snap_to_pixels};
+use super::fit::{resolve_object_image_layout, resolve_sampled_picture, snap_to_pixels};
 use super::resolvers::ResolvedUiImage;
 use crate::batch::{BatchKind, NineSliceSource, UiDrawList};
 use crate::instance::{UiImageGpuInstance, UiImagePlacement, UiImageSource};
 
 /// Turn the frame's painted image instances into the GPU instances the shader
 /// reads, with every source's UV rect and natural size folded in.
+///
+/// `sample_transforms` holds the transform from quad to plane of every planar
+/// source the frame draws, which is where its owner put the picture.
 pub(super) fn resolved_ui_image_instances_into(
     draw_list: &UiDrawList,
     resolved_images: &HashMap<UiImageSource, ResolvedUiImage>,
+    sample_transforms: &HashMap<UiImageSource, [f32; 6]>,
     output: &mut Vec<UiImageGpuInstance>,
 ) {
     output.clear();
@@ -20,12 +24,13 @@ pub(super) fn resolved_ui_image_instances_into(
             .iter()
             .map(|image| UiImageGpuInstance::direct(image.instance)),
     );
-    resolve_ui_image_instances_in_place(draw_list, resolved_images, output);
+    resolve_ui_image_instances_in_place(draw_list, resolved_images, sample_transforms, output);
 }
 
 fn resolve_ui_image_instances_in_place(
     draw_list: &UiDrawList,
     resolved_images: &HashMap<UiImageSource, ResolvedUiImage>,
+    sample_transforms: &HashMap<UiImageSource, [f32; 6]>,
     instances: &mut [UiImageGpuInstance],
 ) {
     for (idx, batch) in draw_list.batches.iter().enumerate() {
@@ -79,8 +84,14 @@ fn resolve_ui_image_instances_in_place(
                     resolve_object_image_layout(instance, layout, natural_size);
                     snap_to_pixels(instance, batch.transform);
                 }
-                // The quad and the UVs are the ones the caller built.
-                UiImagePlacement::Authored => {}
+                // The quad and the UVs are the ones the caller built, unless
+                // they frame a planar picture its owner fitted.
+                UiImagePlacement::Authored => {
+                    if let Some(&transform) = sample_transforms.get(source) {
+                        resolve_sampled_picture(instance, transform);
+                        snap_to_pixels(instance, batch.transform);
+                    }
+                }
             }
         }
     }

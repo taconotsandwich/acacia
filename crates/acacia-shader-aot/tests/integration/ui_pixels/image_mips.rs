@@ -5,7 +5,7 @@
 //! other level shows by its colour: a derivative taken across an edge or a
 //! seam lands on the 1x1 level.
 
-use super::{pixel, render_configured, CanvasMode, SIZE};
+use super::{gallery, pixel, render_configured, CanvasMode, SIZE};
 use acacia_ecs::World;
 use acacia_ui::systems::*;
 use acacia_ui::{
@@ -182,15 +182,95 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #image { position: absolute; left: 2px; top: 9px; width: 61px; height: 40px; object-fit: contain; }
 </style></head><body><img id="image" src="levels.png"></body></html>"#;
     let pixels = draw(&gpu, markup);
+    assert_one_span_per_row(&pixels, 9..49);
+}
+
+/// Asserts every row in `rows` covers the same first and last column.
+fn assert_one_span_per_row(pixels: &[u8], rows: std::ops::Range<u32>) {
     let covered = |y: u32| {
         let columns: Vec<u32> = (0..SIZE)
-            .filter(|&x| pixel(&pixels, [x, y]) != [0, 0, 0, 255])
+            .filter(|&x| pixel(pixels, [x, y]) != [0, 0, 0, 255])
             .collect();
         (columns.first().copied(), columns.last().copied())
     };
-    let rows: Vec<_> = (9..49).map(|y| (y, covered(y))).collect();
+    let rows: Vec<_> = rows.map(|y| (y, covered(y))).collect();
     let first = rows[0].1;
     assert!(first.0.is_some(), "the image drew nothing: {rows:?}");
     let ragged: Vec<_> = rows.iter().filter(|(_, row)| *row != first).collect();
     assert!(ragged.is_empty(), "rows not spanning {first:?}: {ragged:?}");
+}
+
+/// Offers a 40x40 planar frame of full-scale luma, which these colour
+/// parameters show as white, letterboxed the way a video's owner fits it: the
+/// fit is folded into the transform from quad to plane.
+fn planar_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+    let centre = UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0));
+    let fit = UiObjectImageLayout {
+        fit: UiObjectFit::Contain,
+        position: [centre, centre],
+    }
+    .sample_transform([40.0, 40.0], [61.0, 40.0]);
+    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+        let frame = UiDynamicPlanarFrame {
+            y: &[255; 1600],
+            u: &[128; 400],
+            v: &[128; 400],
+            y_stride: 40,
+            uv_stride: 20,
+            // Luma straight to all three channels, with a linear curve.
+            yuv_conversion_matrix: [
+                1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+            ],
+            gamut_conversion_matrix: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+            src_transfer_function: [1.0, 0.0, 1.0, 1.0],
+            sample_transform: fit,
+        };
+        let offered = UiDynamicFrame {
+            width: 40,
+            height: 40,
+            revision: 1,
+            payload: UiDynamicFramePayload::Yuv420Planar(frame),
+        };
+        sink.submit(source, offered).unwrap();
+    }
+}
+
+/// A planar frame is fitted by its owner rather than by paint: a video folds
+/// contain into the transform from quad to plane, over a quad paint is told
+/// not to fit, and the shader drops what lands outside the plane. Centred in
+/// a 61 px box, the 40 px picture's edges are on pixel centres just as the
+/// image's above were, so the quad's diagonal stepped them a column.
+#[test]
+fn a_centred_planar_picture_starts_and_ends_on_one_column_on_every_row() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { left: 2px; top: 9px; width: 61px; height: 40px; }";
+    let mut world = gallery::authored(css, "", true, SIZE);
+    let mut list = world.remove_resource::<UiDrawList>().unwrap();
+    let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
+    for image in &mut list.image_instances {
+        image.placement = UiImagePlacement::Authored;
+    }
+    let mut sources = UiDynamicImageSources::new();
+    for batch in &list.batches {
+        if let Some(UiImageSource::Dynamic(source)) = batch.image_source {
+            sources.register(source, UiDynamicSourceFormat::Yuv420Planar);
+        }
+    }
+    let pixels = render_configured(
+        &gpu,
+        list,
+        acacia_gpu::TextureFormat::Rgba8Unorm,
+        CanvasMode::Overlay,
+        |world| {
+            world.insert_resource(entries);
+            world.insert_resource(acacia_loader::AssetServer::new());
+            world.insert_resource(sources);
+            let mut pumps = UiDynamicFramePumps::new();
+            pumps.register(planar_pump);
+            world.insert_resource(pumps);
+        },
+    );
+    assert_one_span_per_row(&pixels, 9..49);
 }

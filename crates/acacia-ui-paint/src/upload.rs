@@ -45,6 +45,7 @@ struct UiGpuUploadScratch {
     image_sources: Vec<UiImageSource>,
     image_source_seen: HashSet<UiImageSource>,
     resolved_images: HashMap<UiImageSource, ResolvedUiImage>,
+    sample_transforms: HashMap<UiImageSource, [f32; 6]>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiImageGpuInstance>,
     gradient_instances: Vec<UiGradientGpuInstance>,
@@ -245,10 +246,12 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             gpu_buffers,
             &upload_scratch.image_sources,
             &mut upload_scratch.resolved_images,
+            &mut upload_scratch.sample_transforms,
         );
         resolved_ui_image_instances_into(
             draw_list,
             &upload_scratch.resolved_images,
+            &upload_scratch.sample_transforms,
             &mut upload_scratch.resolved_image_instances,
         );
         let image_instances = &upload_scratch.resolved_image_instances;
