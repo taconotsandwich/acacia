@@ -24,6 +24,19 @@ pub fn root_motion_apply(mut query: Query<RootMotionApplyItem<'_>, Active>) {
     }
 }
 
+/// Reset the root motion of animators that became inactive, so scripts and
+/// physics reading [`RootMotionDelta`] see no motion instead of the last
+/// evaluated frame.
+///
+/// Scheduled in `Phase::PreRender` in `"AnimEvaluate"`.
+pub fn root_motion_clear_deactivated(
+    mut deltas: Query<&mut RootMotionDelta, IncludeInactive, Deactivated<Animator3D>>,
+) {
+    for (_, delta) in deltas.iter_mut() {
+        *delta = RootMotionDelta::default();
+    }
+}
+
 pub fn apply_root_motion_to_transform(
     mode: RootMotionMode,
     delta: &RootMotionDelta,
