@@ -122,7 +122,7 @@ editor-package-acacia-particles3d = [
     "acacia-vfx/particles3d",
 ]
 editor-package-acacia-collections = []
-editor-package-acacia-editor = []
+editor-package-acacia-editor = ["editor-package-acacia-ui"]
 editor-package-acacia-window = ["editor-package-acacia-rendering"]
 editor-package-acacia-http = []
 editor-package-acacia-graph = ["editor-package-acacia-ui"]

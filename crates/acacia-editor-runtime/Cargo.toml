@@ -183,6 +183,7 @@ editor-package-acacia-collections = [
     "acacia-editor-host?/editor-package-acacia-collections",
 ]
 editor-package-acacia-editor = [
+    "editor-package-acacia-ui",
     "dep:acacia-editor-manifest",
     "acacia-runtime/editor-host",
     "acacia-editor?/editor-package-acacia-editor",

@@ -99,7 +99,7 @@ editor-package-acacia-particles3d = [
     "acacia-import/acacia-particles3d",
 ]
 editor-package-acacia-collections = ["acacia-import/acacia-collections"]
-editor-package-acacia-editor = []
+editor-package-acacia-editor = ["editor-package-acacia-ui"]
 editor-package-acacia-window = [
     "editor-package-acacia-rendering",
     "acacia-import/acacia-window",

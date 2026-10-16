@@ -156,10 +156,26 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     assert!(plan
         .cargo_features
         .contains(&"editor-package-acacia-editor".to_string()));
+    // The editor shell draws through Acacia UI, never a content renderer.
+    assert!(plan
+        .cargo_features
+        .contains(&"editor-package-acacia-ui".to_string()));
     assert!(!plan
         .cargo_features
-        .contains(&"editor-package-acacia-rendering".to_string()));
-    assert_eq!(plan.import_features, vec!["acacia-core"]);
+        .contains(&"editor-package-acacia-rendering2d".to_string()));
+    assert!(!plan
+        .cargo_features
+        .contains(&"editor-package-acacia-rendering3d".to_string()));
+    assert_eq!(
+        plan.import_features,
+        vec![
+            "acacia-core",
+            "acacia-input",
+            "acacia-rendering",
+            "acacia-ui",
+            "acacia-window"
+        ]
+    );
 
     let manifest_text = std::fs::read_to_string(&plan.manifest_path).unwrap();
     let manifest =
@@ -168,7 +184,8 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     assert_eq!(manifest.mode, "custom");
     assert!(manifest.requested.contains(&"acacia-editor".to_string()));
     assert!(manifest.enabled.contains(&"acacia-editor".to_string()));
-    assert!(!manifest.enabled.contains(&"acacia-rendering".to_string()));
+    assert!(manifest.enabled.contains(&"acacia-ui".to_string()));
+    assert!(!manifest.enabled.contains(&"acacia-rendering3d".to_string()));
 }
 
 #[test]

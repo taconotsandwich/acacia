@@ -163,8 +163,14 @@ fn editor_profile_tomls_resolve_through_catalog() {
     );
     assert!(editor_core.packages.contains(REQUIRED_ENGINE_PACKAGE));
     assert!(editor_core.packages.contains(EDITOR_CORE_PACKAGE));
-    assert!(!editor_core.packages.contains("acacia-rendering"));
-    assert!(!editor_core.packages.contains("acacia-ui"));
+    // The editor shell is an Acacia UI document, so the editor package brings
+    // UI and the window and rendering it draws through, but no content
+    // renderer.
+    assert!(editor_core.packages.contains("acacia-ui"));
+    assert!(editor_core.packages.contains("acacia-window"));
+    assert!(editor_core.packages.contains("acacia-rendering"));
+    assert!(!editor_core.packages.contains("acacia-rendering2d"));
+    assert!(!editor_core.packages.contains("acacia-rendering3d"));
     assert!(package_spec(EDITOR_CORE_PACKAGE).unwrap().crates.contains(&"acacia-ui-compiler"));
 
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
