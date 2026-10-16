@@ -8,7 +8,7 @@ static NEXT_ATTACHMENT_ID: AtomicU64 = AtomicU64::new(1);
 
 fn next_attachment_identity() -> u64 {
     NEXT_ATTACHMENT_ID
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
         .expect("native script attachment identity exhausted")
 }
 
