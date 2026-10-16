@@ -318,6 +318,22 @@ fn live_submissions_retain_allocations_until_fence_retirement() {
 }
 
 #[test]
+fn live_submit_retires_completed_submissions_without_a_poll() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffers = [buffer(&device, 512)];
+    for _ in 0..32 {
+        device.submit(writes(&buffers)).unwrap();
+        // SAFETY: no other thread uses this device. Waiting completes the submission but
+        // leaves its retirement to the device.
+        unsafe { device.owner.raw().device_wait_idle() }.unwrap();
+        // The buffer, and the staging of the one submission not yet retired.
+        assert_eq!(device.owner.memory_statistics().unwrap().allocations, 2);
+    }
+}
+
+#[test]
 fn live_pending_readback_keeps_its_suballocation_after_handle_destruction() {
     let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;

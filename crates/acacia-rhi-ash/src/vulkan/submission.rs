@@ -76,6 +76,9 @@ impl VulkanDevice {
     ) -> RhiResult<SubmissionId> {
         validate_supported(&submission)?;
         validate_submission(&submission, || (&self.adapter().capabilities, self))?;
+        // Retiring here as well as on poll keeps a caller that never polls from holding
+        // every completed submission's staging and resources.
+        reap_completed(&self.owner, &mut lock(&self.submissions))?;
         let plan = collect_access_plan(&submission, self)?;
         validate_render_pass_hazards(&submission, &plan)?;
 
