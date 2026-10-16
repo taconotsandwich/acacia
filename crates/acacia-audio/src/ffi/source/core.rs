@@ -6,6 +6,7 @@ use crate::{
     AudioClip, AudioSourceComponent, AudioSourceDomain, AudioSourceKey, AudioState, Fade,
     Placement, VoiceId,
 };
+use acacia_ecs::Active;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -155,6 +156,15 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
                 return StatusCode::ComponentNotFound;
             }
         };
+        // A disabled source, or one on an inactive entity, stays silent: the
+        // call is refused rather than starting a voice nothing owns.
+        if world.query_one::<&D::Component, Active, ()>(e).is_none() {
+            set_last_error(&format!(
+                "{} is disabled and cannot play",
+                D::COMPONENT_NAME
+            ));
+            return StatusCode::InvalidArgument;
+        }
         if let Some(data) = script_commands::overlay_get_value(e, D::OVERLAY_KEY) {
             super::data::apply_source_data(&mut component_defaults, data);
         }
