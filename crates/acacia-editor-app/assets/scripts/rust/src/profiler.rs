@@ -103,7 +103,8 @@ impl Profiler {
             self.items.clear(commands);
             self.document = Some((document, generation));
         }
-        flag(commands, document, "profiler-enabled", view.enabled);
+        let enabled = data.frame.as_ref().is_some_and(|frame| frame.enabled);
+        flag(commands, document, "profiler-enabled", enabled);
         flag(commands, document, "profiler-live", view.follow_live);
         let snapshot = data.frame.as_ref().map(|frame| &frame.snapshot);
         let detail = snapshot.and_then(|snapshot| snapshot.selected_detail.as_ref());

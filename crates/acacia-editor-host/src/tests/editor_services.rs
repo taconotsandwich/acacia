@@ -88,7 +88,7 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
     services.follow_live_profiler(true);
     services.set_profiling_enabled(false);
     let profiler = services.session().borrow().presentation().profiler.clone();
-    assert!(profiler.follow_live && !profiler.enabled);
+    assert!(profiler.follow_live && !services.render().profiling_enabled());
     let directory = tempfile::tempdir().unwrap();
     services.export_trace(
         services.prepare_trace_export(),

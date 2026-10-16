@@ -320,6 +320,10 @@ impl RenderCoordinator {
         self.state_mut().viewport.set_profiling_enabled(enabled);
     }
 
+    pub fn profiling_enabled(&self) -> bool {
+        self.state().viewport.profiling_enabled()
+    }
+
     pub fn trace_snapshot(&self) -> String {
         self.state().viewport.export_trace()
     }

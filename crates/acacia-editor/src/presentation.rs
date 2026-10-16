@@ -82,7 +82,6 @@ impl ReferencePicker {
 pub struct ProfilerView {
     pub selected: Option<u64>,
     pub follow_live: bool,
-    pub enabled: bool,
 }
 
 impl Default for ProfilerView {
@@ -90,7 +89,6 @@ impl Default for ProfilerView {
         Self {
             selected: None,
             follow_live: true,
-            enabled: true,
         }
     }
 }

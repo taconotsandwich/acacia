@@ -44,11 +44,6 @@ impl EditorServices {
     }
 
     pub fn set_profiling_enabled(&self, enabled: bool) {
-        self.session()
-            .borrow_mut()
-            .presentation_mut()
-            .profiler
-            .enabled = enabled;
         self.render().set_profiling_enabled(enabled);
     }
 

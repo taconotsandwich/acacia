@@ -209,6 +209,13 @@ impl ViewportRenderer {
         }
     }
 
+    pub fn profiling_enabled(&self) -> bool {
+        self.app
+            .world
+            .get_resource::<ProfilerConfigRes>()
+            .is_some_and(|config| config.0.enabled)
+    }
+
     /// Export the captured frames as a Chrome/Perfetto trace JSON string.
     pub fn export_trace(&self) -> String {
         match self.app.world.get_resource::<ProfilerStateRes>() {

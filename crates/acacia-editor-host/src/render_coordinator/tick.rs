@@ -62,8 +62,11 @@ impl RenderCoordinator {
         let viewport_visible = dock.is_viewport_visible();
         let game_view_visible = dock.is_game_view_visible();
         let profiler_visible = dock.is_profiler_visible();
-        let profiler = &session.presentation().profiler;
-        let profiler_drives_render = profiler_visible && profiler.enabled && profiler.follow_live;
+        // The engine's profiler config is the one record of whether frames are
+        // captured; a profiler that records nothing has none to follow.
+        let profiling = self.profiling_enabled();
+        let profiler_drives_render =
+            profiler_visible && profiling && session.presentation().profiler.follow_live;
         let stepping = play_should_step_state(session.play_session_state());
         let fly_dir = input.fly_dir();
         let shared_game_view_surface = game_view_surface_metrics(
@@ -139,7 +142,7 @@ impl RenderCoordinator {
                     view.selected
                 }),
                 follow_live: view.follow_live,
-                enabled: view.enabled,
+                enabled: profiling,
             }
         });
         EditorFrameUpdate {

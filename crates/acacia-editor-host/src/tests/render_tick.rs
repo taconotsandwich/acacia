@@ -125,6 +125,7 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
     let render = render();
     let mut session = session(Backend::default());
     let mut dock = DockState::new();
+    render.set_profiling_enabled(true);
     measure_viewport(&render, &mut session, &dock);
     dock.select_panel(ASSET_PREVIEW);
     dock.open_or_select_panel(PROFILER);
@@ -132,6 +133,40 @@ fn visible_live_profiler_drives_frames_after_request_budget_is_empty() {
     assert!(update.surfaces.renderer_advanced);
     let profiler = update.profiler.unwrap();
     assert!(profiler.enabled && profiler.follow_live);
+    render.shutdown();
+}
+
+#[test]
+fn a_default_profiler_tab_does_not_drive_the_viewport() {
+    let render = render();
+    let mut session = session(Backend::default());
+    let mut dock = DockState::new();
+    measure_viewport(&render, &mut session, &dock);
+    assert!(dock.float_panel(PROFILER));
+    assert!(dock.is_viewport_visible() && dock.is_profiler_visible());
+    for _ in 0..16 {
+        tick(&render, &mut session, &dock);
+    }
+    let update = tick(&render, &mut session, &dock);
+    assert!(
+        !update.surfaces.renderer_advanced,
+        "a profiler that records nothing has no frames to follow"
+    );
+    assert!(!update.profiler.unwrap().enabled);
+    render.shutdown();
+}
+
+#[test]
+fn profiler_view_and_engine_config_agree_by_default() {
+    let render = render();
+    let mut session = session(Backend::default());
+    let mut dock = DockState::new();
+    dock.open_or_select_panel(PROFILER);
+    let update = tick(&render, &mut session, &dock);
+    assert_eq!(
+        update.profiler.unwrap().enabled,
+        acacia_profiler::ProfilerConfig::default().enabled
+    );
     render.shutdown();
 }
 
@@ -158,7 +193,7 @@ fn paused_profiler_refreshes_selection_without_advancing_the_renderer() {
     let mut dock = DockState::new();
     dock.select_panel(ASSET_PREVIEW);
     dock.open_or_select_panel(PROFILER);
-    session.presentation_mut().profiler.enabled = false;
+    render.set_profiling_enabled(false);
     session
         .presentation_mut()
         .profiler

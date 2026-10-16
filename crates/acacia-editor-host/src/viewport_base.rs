@@ -227,6 +227,10 @@ impl ViewportRenderer {
 
     pub fn set_profiling_enabled(&mut self, _on: bool) {}
 
+    pub fn profiling_enabled(&self) -> bool {
+        false
+    }
+
     pub fn export_trace(&self) -> String {
         "{\"traceEvents\":[]}".to_string()
     }
