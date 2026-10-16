@@ -11,8 +11,8 @@ use acacia_physics3d::{
     register_character_controller_descriptor, register_collider_descriptor,
     register_collider_props_descriptor, register_rigidbody_descriptor, CharacterController3D,
     CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D,
-    ForceBuffer3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D,
-    Rigidbody3D, TriggerEvent3D,
+    ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig3D,
+    PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
 };
 
 pub struct PhysicsPlugin3D;
@@ -71,6 +71,7 @@ impl Plugin for PhysicsPlugin3D {
         app.world.register_component::<Rigidbody3D>("Rigidbody3D");
         app.world
             .register_component::<CharacterController3D>("CharacterController3D");
+        app.world.register_component::<Joint3D>("Joint3D");
 
         if let Err(err) = Self::try_register_node_components(app) {
             tracing::warn!("{err}");
