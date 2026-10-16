@@ -246,6 +246,10 @@ impl ViewportRenderer {
         ViewportDebugStats::default()
     }
 
+    pub fn startup_stats(&self) -> ViewportDebugStats {
+        ViewportDebugStats::default()
+    }
+
     pub fn resize(&mut self, width: u32, height: u32) {
         self.resize_with_scale(width, height, 1.0);
     }

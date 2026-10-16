@@ -235,7 +235,7 @@ fn drive_world_viewport_surface(
         live_frame_available,
         playing,
     } = input;
-    let content_pending = visible && viewport_needs_startup_render(&renderer.debug_stats());
+    let content_pending = visible && viewport_needs_startup_render(&renderer.startup_stats());
     let drive_continuously = profiler_drives_render || camera_flying || content_pending;
     let mut size_changed = false;
 
@@ -354,7 +354,7 @@ fn drive_asset_preview_surface(
         }
     }
 
-    let drive_continuously = visible && viewport_needs_startup_render(&renderer.debug_stats());
+    let drive_continuously = visible && viewport_needs_startup_render(&renderer.startup_stats());
     let mut size_changed = false;
     let measured_size = measured_render_metrics(measured, visible, surface, scale);
     let desired_render_size =
@@ -464,7 +464,7 @@ fn drive_game_view_surface(
         live_frame,
         playing,
     } = input;
-    let content_pending = visible && viewport_needs_startup_render(&renderer.debug_stats());
+    let content_pending = visible && viewport_needs_startup_render(&renderer.startup_stats());
     let drive_continuously = (stepping && visible) || content_pending;
     let live_frame_available = live_frame.is_some();
     let mut size_changed = false;

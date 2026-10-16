@@ -130,6 +130,35 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
 
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
+fn startup_stats_decide_as_the_full_walk_does() {
+    use crate::render_coordinator::viewport_needs_startup_render;
+
+    let mut renderer = ViewportRenderer::new(32, 32);
+    let decides_alike = |renderer: &ViewportRenderer| {
+        viewport_needs_startup_render(&renderer.startup_stats())
+            == viewport_needs_startup_render(&renderer.debug_stats())
+    };
+    assert!(decides_alike(&renderer));
+    let mut node = node_2d(Uuid::new_v4(), [0.0, 0.0]);
+    let mut fields = acacia_binary::Table::new();
+    fields.insert(
+        "Sprite".into(),
+        acacia_binary::Value::String(AssetId::new().to_string()),
+    );
+    node.components
+        .insert("SpriteRenderer".into(), acacia_binary::Value::Table(fields));
+    renderer.reload_world(&test_world(vec![node])).unwrap();
+    let stats = renderer.startup_stats();
+    assert_eq!((stats.asset_preload_sprites, stats.asset_failed), (1, 1));
+    assert_eq!(
+        stats.sprite_renderers, 0,
+        "a failed sprite settles the answer before any sprite is walked"
+    );
+    assert!(decides_alike(&renderer));
+}
+
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[test]
 fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
     let mut renderer = ViewportRenderer::new(32, 32);
     assert!(renderer.gpu_ready(), "capture requires a GPU adapter");

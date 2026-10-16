@@ -232,6 +232,31 @@ fn paused_profiler_refreshes_selection_without_advancing_the_renderer() {
     render.shutdown();
 }
 
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+#[test]
+fn an_idle_viewport_collects_no_debug_stats() {
+    let render = render();
+    let mut session = session(Backend::default());
+    let mut dock = DockState::new();
+    measure_viewport(&render, &mut session, &dock);
+    assert!(dock.float_panel(GAME_VIEW) && dock.float_panel(ASSET_PREVIEW));
+    assert!(
+        dock.is_viewport_visible()
+            && dock.is_game_view_visible()
+            && dock.is_asset_preview_visible()
+    );
+    let walks = ViewportRenderer::debug_stats_walks();
+    for _ in 0..4 {
+        tick(&render, &mut session, &dock);
+    }
+    assert_eq!(
+        ViewportRenderer::debug_stats_walks(),
+        walks,
+        "whether a surface still waits on its content needs no full walk of its world"
+    );
+    render.shutdown();
+}
+
 #[test]
 fn game_view_profile_is_shared_session_state_and_drives_render_size() {
     let render = render();
