@@ -1,10 +1,20 @@
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
 use acacia_console::{LogCollector, LogEntry, LogLevel, LogSource};
+use acacia_editor::recent::LauncherService;
+
+/// A session whose recents live in `temp`, so a recents file on the machine
+/// running the tests cannot reach it.
+fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
+    EditorSession::new().with_launcher(LauncherService::with_recents_path(
+        temp.path().join("recent-projects.toml"),
+    ))
+}
 
 #[test]
 fn idle_background_work_builds_no_snapshot() {
-    let mut session = EditorSession::new();
+    let temp = tempfile::tempdir().unwrap();
+    let mut session = isolated_session(&temp);
     let builds = EditorSession::snapshot_builds();
     let (_sender, receiver) = LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
@@ -45,7 +55,8 @@ fn idle_background_work_builds_no_snapshot() {
 
 #[test]
 fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
-    let mut session = EditorSession::new();
+    let temp = tempfile::tempdir().unwrap();
+    let mut session = isolated_session(&temp);
     let (sender, receiver) = LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
         receiver,
