@@ -66,6 +66,7 @@ pub(super) fn project_import_service_for_build(
         acacia_import::ImportPreparationControl {
             deadline: ctx.process_deadline,
             canceled: ctx.process_cancellation.clone().unwrap_or_default(),
+            worker: ctx.import_worker.clone(),
         },
     )?)
 }

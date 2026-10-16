@@ -13,8 +13,12 @@ pub(super) fn build_application(
     root: &Path,
     name: &str,
     release: bool,
-    options: BuildOptions,
+    import_worker: &Path,
+    mut options: BuildOptions,
 ) -> Result<BuiltApplication, String> {
+    // The bundler runs from its own cargo profile, where the worker beside it
+    // can be stale or missing; import with the worker this bundle ships.
+    options.import_worker = Some(import_worker.to_path_buf());
     let target =
         TargetPlatform::detect_native_host().ok_or("tool applications require a desktop host")?;
     let output = build_project(

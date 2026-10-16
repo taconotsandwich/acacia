@@ -13,9 +13,7 @@ use acacia_project::{
 use crate::pipeline::failure::project_failure;
 use crate::project_service::ImportPreparationControl;
 use crate::registry::ImporterRegistry;
-#[cfg(feature = "import-worker-fixtures")]
-use crate::worker::validate_worker_executable;
-use crate::worker::{resolve_worker_executable, WorkerStartupError};
+use crate::worker::{resolve_worker_executable, validate_worker_executable, WorkerStartupError};
 
 pub use acacia_project::native_plugins::HostPluginRole;
 
@@ -116,8 +114,11 @@ fn build_project_importer_registry(
     control: &ImportPreparationControl,
 ) -> Result<ImporterRegistry, ProjectImporterCatalogError> {
     let initialization = project_worker_initialization(project_dir, role, target, control)?;
-    let executable = resolve_worker_executable()
-        .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
+    let executable = match &control.worker {
+        Some(worker) => validate_worker_executable(worker.clone()),
+        None => resolve_worker_executable(),
+    }
+    .map_err(|error| ProjectImporterCatalogError::ResolveWorker(error.to_string()))?;
     ImporterRegistry::start_worker(&executable, &initialization, control.clone())
         .map_err(Into::into)
 }

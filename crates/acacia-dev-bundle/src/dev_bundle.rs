@@ -241,12 +241,18 @@ fn build_bundle_with_options(
             .into(),
             ..Default::default()
         };
-        let editor =
-            project::build_application(&root, "acacia-editor", options.release, editor_options)?;
+        let editor = project::build_application(
+            &root,
+            "acacia-editor",
+            options.release,
+            &import_worker_bin,
+            editor_options,
+        )?;
         let launcher = project::build_application(
             &root,
             "acacia-launcher",
             options.release,
+            &import_worker_bin,
             Default::default(),
         )?;
         acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;

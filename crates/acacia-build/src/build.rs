@@ -189,6 +189,9 @@ pub struct BuildOptions {
     pub managed_mode: Option<ManagedRuntimeRequest>,
     /// Named `[build.host.<name>]` profile selected by `--host`.
     pub host: Option<String>,
+    /// Import worker for the project's assets. A product bundler that builds
+    /// its own worker names it; `None` uses the one beside the running host.
+    pub import_worker: Option<PathBuf>,
 }
 
 pub fn cmd_build(
@@ -246,6 +249,7 @@ pub fn build_project(
 }
 
 fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
+    ctx.import_worker = options.import_worker.clone();
     for (key, features) in &options.native_plugin_features {
         let plugin = ctx.manifest.native_plugins.get_mut(key).ok_or_else(|| {
             CliError::Other(format!(

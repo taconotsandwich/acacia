@@ -4,6 +4,9 @@ use super::*;
 pub struct ImportPreparationControl {
     pub deadline: Option<std::time::Instant>,
     pub canceled: Arc<std::sync::atomic::AtomicBool>,
+    /// The import worker to start; `None` finds the one beside the running
+    /// host.
+    pub worker: Option<PathBuf>,
 }
 
 impl ImportPreparationControl {

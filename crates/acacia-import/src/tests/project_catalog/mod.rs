@@ -43,6 +43,38 @@ enabled = []
 }
 
 #[test]
+fn project_registry_starts_the_named_worker() {
+    let project = tempfile::tempdir().expect("project tempdir");
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        "[project]\nname = \"named-worker\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
+    )
+    .expect("write project manifest");
+    let worker = project.path().join("missing-import-worker");
+    let control = ImportPreparationControl {
+        worker: Some(worker.clone()),
+        ..ImportPreparationControl::default()
+    };
+
+    let failure = match project_importer_registry(
+        project.path(),
+        HostPluginRole::Client,
+        &ImportTarget::default(),
+        &control,
+    ) {
+        Ok(_) => panic!("a missing named worker must reject registry preparation"),
+        Err(failure) => failure,
+    };
+
+    assert_eq!(failure.kind(), ImportFailureKind::ImporterUnavailable);
+    assert!(
+        failure.message().contains(&worker.display().to_string()),
+        "{}",
+        failure.message()
+    );
+}
+
+#[test]
 fn project_registry_rejects_native_host_role_target_mismatch() {
     let project = tempfile::tempdir().expect("project tempdir");
     let target = ImportTarget::standard("linux", ImportRole::Server).unwrap();
@@ -86,6 +118,7 @@ fn project_preparation_retains_cancellation_before_loading_the_manifest() {
         let control = ImportPreparationControl {
             deadline,
             canceled: Arc::new(AtomicBool::new(canceled)),
+            worker: None,
         };
         let failure = crate::ProjectImportService::open_with_registry_validation_mode(
             project.path(),
