@@ -192,8 +192,8 @@ acceptance-automated-platform-ios-scenarios: acceptance-fixture-target-device-ru
     cargo run -p acacia-acceptance -- partition automated/platform/ios target/acacia-dev/evidence/acceptance-platform-ios.ndjson
 
 # automated Android runtime acceptance scenarios
-[group("acceptance"), group("general")]
-[metadata("id=acceptance.automated-platform-android-scenarios", "timeout=3600", "host=unix-desktop", "probe=android-device", "resource=target-device,acacia-acceptance-bin", "optional=true")]
+[group("android")]
+[metadata("id=acceptance.automated-platform-android-scenarios", "timeout=3600", "host=unix-desktop", "probe=android-device", "resource=target-device,acacia-acceptance-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "android")]
