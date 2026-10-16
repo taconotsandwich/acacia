@@ -1,0 +1,105 @@
+use super::*;
+
+fn lit_renderer() -> (ViewportRenderer, Entity) {
+    let mut r = ViewportRenderer::new(64, 64);
+    let light = r.app.world.spawn();
+    r.app.world.add_component(light, at(Vec3::ZERO));
+    r.app.world.add_component(light, PointLight3D::default());
+    r.entity_to_node.insert(light, "light".to_string());
+    (r, light)
+}
+
+fn painted(r: &mut ViewportRenderer) -> crate::viewport_contract::AuthoringOverlay {
+    r.authoring_overlay()
+        .expect("a light guide should draw an authoring overlay")
+}
+
+#[test]
+fn an_overlay_drawing_the_same_marks_is_not_painted_again() {
+    let (mut r, _) = lit_renderer();
+
+    let first = painted(&mut r);
+    let second = painted(&mut r);
+
+    assert_eq!(second.revision, first.revision);
+    assert!(
+        std::sync::Arc::ptr_eq(&second.pixels, &first.pixels),
+        "an unchanged overlay should share the pixels painted for it"
+    );
+}
+
+#[test]
+fn moving_the_editor_camera_paints_the_overlay_again() {
+    let (mut r, _) = lit_renderer();
+    let first = painted(&mut r);
+
+    r.orbit_view(40.0, 10.0);
+    let moved = painted(&mut r);
+
+    assert_ne!(moved.revision, first.revision);
+    assert_ne!(moved.pixels, first.pixels);
+}
+
+#[test]
+fn selecting_a_guided_node_paints_the_overlay_again() {
+    let (mut r, _) = lit_renderer();
+    let first = painted(&mut r);
+
+    r.set_selection(Some("light".to_string()));
+    let selected = painted(&mut r);
+
+    assert_ne!(selected.revision, first.revision);
+    assert_ne!(selected.pixels, first.pixels);
+}
+
+#[test]
+fn moving_a_guided_light_paints_the_overlay_again() {
+    let (mut r, light) = lit_renderer();
+    let first = painted(&mut r);
+
+    r.app
+        .world
+        .add_component(light, at(Vec3::new(0.25, 0.0, 0.0)));
+    let moved = painted(&mut r);
+
+    assert_ne!(moved.revision, first.revision);
+    assert_ne!(moved.pixels, first.pixels);
+}
+
+#[test]
+fn resizing_paints_the_overlay_again_at_the_new_size() {
+    let (mut r, _) = lit_renderer();
+    let first = painted(&mut r);
+
+    r.resize(80, 48);
+    let resized = painted(&mut r);
+
+    assert_ne!(resized.revision, first.revision);
+    assert_eq!(resized.pixels.len(), 80 * 48 * 4);
+}
+
+#[test]
+fn an_overlay_that_draws_nothing_is_not_painted() {
+    let mut r = ViewportRenderer::new(64, 64);
+
+    assert!(
+        r.authoring_overlay().is_none(),
+        "a viewport with nothing to guide should paint no overlay"
+    );
+}
+
+#[test]
+fn an_overlay_drawn_again_after_drawing_nothing_has_a_new_revision() {
+    let (mut r, light) = lit_renderer();
+    let first = painted(&mut r);
+
+    assert!(r.app.world.remove_component::<PointLight3D>(light));
+    assert!(r.authoring_overlay().is_none());
+    r.app.world.add_component(light, PointLight3D::default());
+    let again = painted(&mut r);
+
+    assert_ne!(
+        again.revision, first.revision,
+        "a frontend still showing the first overlay must not take the new one for it"
+    );
+}

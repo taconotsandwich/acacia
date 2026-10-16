@@ -179,7 +179,7 @@ fn viewport_defaults_to_2d_for_2d_only_loaded_world_until_user_selects_mode() {
 
 #[cfg(feature = "editor-package-acacia-ui")]
 #[test]
-fn draw_screen_rect_marks_the_requested_edges() {
+fn a_screen_rect_marks_the_requested_edges() {
     let width = 8;
     let height = 8;
     let mut frame = vec![0_u8; width * height * 4];
@@ -187,13 +187,9 @@ fn draw_screen_rect_marks_the_requested_edges() {
         pixel[3] = 255;
     }
 
-    draw_screen_rect(
-        &mut frame,
-        width as u32,
-        height as u32,
-        [1, 2, 4, 3],
-        [255, 0, 0, 255],
-    );
+    let mut marks = OverlayMarks::new(width as u32, height as u32);
+    marks.screen_rect([1, 2, 4, 3], [255, 0, 0, 255]);
+    marks.paint(&mut frame, None);
 
     let top_left = (2 * width + 1) * 4;
     let bottom_right = (5 * width + 5) * 4;

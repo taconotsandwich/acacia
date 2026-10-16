@@ -11,6 +11,7 @@ use acacia_render3d::{Camera3D, Projection};
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
+use crate::viewport_contract::AuthoringOverlay;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SurfaceUpdate {
@@ -19,8 +20,11 @@ enum SurfaceUpdate {
     FrozenAfterDeviceLoss,
 }
 
-pub type PreparedViewportFrame<'frame> =
-    (ViewportPresentationSurface, &'frame [u8], Option<Vec<u8>>);
+pub type PreparedViewportFrame<'frame> = (
+    ViewportPresentationSurface,
+    &'frame [u8],
+    Option<AuthoringOverlay>,
+);
 
 pub struct ViewportGpuFrame {
     pub target: acacia_render::frame_target::FrameTarget,
@@ -187,8 +191,10 @@ impl ViewportRenderer {
         }
 
         let surface = self.presentation_surface();
-        let overlay =
-            (self.current_surface == RenderSurface::Editor).then(|| self.authoring_overlay_frame());
+        let overlay = match self.current_surface {
+            RenderSurface::Editor => self.authoring_overlay(),
+            RenderSurface::Runtime => None,
+        };
         Some((surface, &self.last_frame, overlay))
     }
 

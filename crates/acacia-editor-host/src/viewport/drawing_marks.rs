@@ -1,0 +1,130 @@
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+use super::grid2d::draw_editor_2d_grid;
+use super::pixels::{clear_rgba_rect, draw_line, restore_rgba_rect};
+
+/// What the authoring overlay draws over a frame, in screen pixels and in
+/// drawing order. Equal marks paint equal pixels, so marks equal to those
+/// painted last need no painting.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(in super::super) struct OverlayMarks {
+    width: u32,
+    height: u32,
+    marks: Vec<Mark>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mark {
+    Line {
+        from: (i32, i32),
+        to: (i32, i32),
+        color: [u8; 4],
+    },
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    Grid2d(acacia_render2d::Rect2),
+    /// Show the frame beneath through this rect, removing what was drawn
+    /// there before.
+    Uncover([u32; 4]),
+}
+
+impl OverlayMarks {
+    pub(in super::super) fn new(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            marks: Vec::new(),
+        }
+    }
+
+    pub(in super::super) fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub(in super::super) fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// Whether painting these marks would leave the frame as it was.
+    pub(in super::super) fn is_empty(&self) -> bool {
+        self.marks
+            .iter()
+            .all(|mark| matches!(mark, Mark::Uncover(_)))
+    }
+
+    /// Paint the marks over `frame`. An uncovered rect shows `beneath`, or
+    /// nothing when the overlay is painted on its own.
+    pub(in super::super) fn paint(&self, frame: &mut [u8], beneath: Option<&[u8]>) {
+        for mark in &self.marks {
+            match *mark {
+                Mark::Line { from, to, color } => {
+                    draw_line(frame, self.width, self.height, from, to, color)
+                }
+                #[cfg(feature = "editor-package-acacia-rendering2d")]
+                Mark::Grid2d(rect) => draw_editor_2d_grid(frame, self.width, self.height, rect),
+                Mark::Uncover(rect) => match beneath {
+                    Some(beneath) => {
+                        restore_rgba_rect(beneath, frame, self.width, self.height, rect)
+                    }
+                    None => clear_rgba_rect(frame, self.width, self.height, rect),
+                },
+            }
+        }
+    }
+
+    pub(in super::super) fn line(&mut self, from: (i32, i32), to: (i32, i32), color: [u8; 4]) {
+        self.marks.push(Mark::Line { from, to, color });
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub(in super::super) fn grid_2d(&mut self, rect: acacia_render2d::Rect2) {
+        self.marks.push(Mark::Grid2d(rect));
+    }
+
+    pub(in super::super) fn uncover(&mut self, rect: [u32; 4]) {
+        self.marks.push(Mark::Uncover(rect));
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub(in super::super) fn cross(&mut self, x: i32, y: i32, radius: i32, color: [u8; 4]) {
+        self.line((x - radius, y), (x + radius, y), color);
+        self.line((x, y - radius), (x, y + radius), color);
+    }
+
+    #[cfg(feature = "editor-package-acacia-ui")]
+    pub(in super::super) fn screen_rect(&mut self, rect: [u32; 4], color: [u8; 4]) {
+        let [x, y, w, h] = rect;
+        if self.width == 0 || self.height == 0 || w == 0 || h == 0 {
+            return;
+        }
+        let x0 = x.min(self.width - 1) as i32;
+        let y0 = y.min(self.height - 1) as i32;
+        let x1 = x.saturating_add(w).min(self.width - 1) as i32;
+        let y1 = y.saturating_add(h).min(self.height - 1) as i32;
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        self.polyline(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], color);
+    }
+
+    #[cfg(any(
+        feature = "editor-package-acacia-rendering2d",
+        feature = "editor-package-acacia-ui"
+    ))]
+    pub(in super::super) fn polyline(&mut self, points: &[(i32, i32); 4], color: [u8; 4]) {
+        for index in 0..points.len() {
+            self.line(points[index], points[(index + 1) % points.len()], color);
+        }
+    }
+
+    #[cfg(feature = "editor-package-acacia-ui")]
+    pub(in super::super) fn projected_polyline(
+        &mut self,
+        points: &[Option<(i32, i32)>; 4],
+        color: [u8; 4],
+    ) {
+        for index in 0..points.len() {
+            if let (Some(a), Some(b)) = (points[index], points[(index + 1) % points.len()]) {
+                self.line(a, b, color);
+            }
+        }
+    }
+}

@@ -1,14 +1,45 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use acacia_gpu::GpuDevice;
 
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-use super::drawing::clear_rgba_rect;
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-use super::drawing::draw_editor_2d_grid;
-use super::drawing::restore_rgba_rect;
+use super::drawing::OverlayMarks;
 use super::readback::poll_readback;
 use super::{RenderSurface, ViewportGpuState, ViewportRenderer};
+use crate::viewport_contract::AuthoringOverlay;
+
+/// The authoring overlay a renderer painted last, with the marks it was
+/// painted from.
+#[derive(Default)]
+pub(super) struct PaintedOverlay {
+    revision: u64,
+    painted: Option<(OverlayMarks, AuthoringOverlay)>,
+}
+
+impl PaintedOverlay {
+    /// The overlay `marks` paint, painted again only when they differ from
+    /// the marks painted last. `None` when they draw nothing.
+    fn paint(&mut self, marks: OverlayMarks) -> Option<AuthoringOverlay> {
+        if marks.is_empty() {
+            self.painted = None;
+            return None;
+        }
+        match &self.painted {
+            Some((painted, overlay)) if *painted == marks => Some(overlay.clone()),
+            _ => {
+                let mut pixels = vec![0; marks.width() as usize * marks.height() as usize * 4];
+                marks.paint(&mut pixels, None);
+                self.revision += 1;
+                let overlay = AuthoringOverlay {
+                    revision: self.revision,
+                    pixels: Arc::new(pixels),
+                };
+                self.painted = Some((marks, overlay.clone()));
+                Some(overlay)
+            }
+        }
+    }
+}
 
 impl ViewportRenderer {
     /// Whether the viewport still has a usable GPU device. An initially
@@ -49,61 +80,37 @@ impl ViewportRenderer {
         completed
     }
 
-    pub fn authoring_overlay_frame(&self) -> Vec<u8> {
-        let mut frame = vec![0; self.width as usize * self.height as usize * 4];
-        #[cfg(feature = "editor-package-acacia-ui")]
-        let protected_rect = self
-            .screen_camera_authoring_preview_rect()
-            .map(|(_, rect)| rect);
-        #[cfg(not(feature = "editor-package-acacia-ui"))]
-        let protected_rect: Option<[u32; 4]> = None;
+    /// The authoring overlay over the current frame, painted again only when
+    /// what it draws changed. `None` when it draws nothing.
+    pub fn authoring_overlay(&mut self) -> Option<AuthoringOverlay> {
+        let marks = self.authoring_overlay_marks();
+        self.painted_overlay.paint(marks)
+    }
+
+    fn authoring_overlay_marks(&self) -> OverlayMarks {
+        let mut marks = OverlayMarks::new(self.width, self.height);
         #[cfg(feature = "editor-package-acacia-rendering2d")]
-        {
-            if let Some(rect) = self.editor_2d_view_rect() {
-                draw_editor_2d_grid(&mut frame, self.width, self.height, rect);
-            }
-            if let Some(rect) = protected_rect {
-                clear_rgba_rect(&mut frame, self.width, self.height, rect);
-            }
-            if let Some(rect) = self.editor_2d_view_rect() {
-                self.draw_2d_gizmo(&mut frame, rect);
-            }
+        if let Some(rect) = self.editor_2d_view_rect() {
+            marks.grid_2d(rect);
         }
-        #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
-        let _ = protected_rect;
-        self.draw_authoring_guides(&mut frame);
-        self.draw_selection_overlay(&mut frame);
-        frame
+        #[cfg(feature = "editor-package-acacia-ui")]
+        if let Some((_, rect)) = self.screen_camera_authoring_preview_rect() {
+            marks.uncover(rect);
+        }
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        if let Some(rect) = self.editor_2d_view_rect() {
+            self.draw_2d_gizmo(&mut marks, rect);
+        }
+        self.draw_authoring_guides(&mut marks);
+        self.draw_selection_overlay(&mut marks);
+        marks
     }
 
     pub(super) fn presentable_frame(&self) -> Vec<u8> {
-        let base_frame = &self.last_frame;
-        let mut frame = base_frame.clone();
+        let mut frame = self.last_frame.clone();
         if self.current_surface == RenderSurface::Editor {
-            #[cfg(feature = "editor-package-acacia-ui")]
-            let protected_rect = self
-                .screen_camera_authoring_preview_rect()
-                .map(|(_, rect)| rect);
-            #[cfg(not(feature = "editor-package-acacia-ui"))]
-            let protected_rect: Option<[u32; 4]> = None;
-            #[cfg(feature = "editor-package-acacia-rendering2d")]
-            {
-                if let Some(rect) = self.editor_2d_view_rect() {
-                    draw_editor_2d_grid(&mut frame, self.width, self.height, rect);
-                }
-                if let Some(rect) = protected_rect {
-                    restore_rgba_rect(base_frame, &mut frame, self.width, self.height, rect);
-                }
-                if let Some(rect) = self.editor_2d_view_rect() {
-                    self.draw_2d_gizmo(&mut frame, rect);
-                }
-            }
-            #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
-            if let Some(rect) = protected_rect {
-                restore_rgba_rect(base_frame, &mut frame, self.width, self.height, rect);
-            }
-            self.draw_authoring_guides(&mut frame);
-            self.draw_selection_overlay(&mut frame);
+            self.authoring_overlay_marks()
+                .paint(&mut frame, Some(&self.last_frame));
         }
         frame
     }

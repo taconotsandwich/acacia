@@ -5,12 +5,12 @@ use glam::camera::rh::proj::directx::perspective;
 use glam::camera::rh::view::look_at_mat4;
 use glam::Vec3;
 
-use super::drawing::{draw_line, project_world_point};
+use super::drawing::{project_world_point, OverlayMarks};
 use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
 use super::ViewportRenderer;
 
 impl ViewportRenderer {
-    pub(super) fn draw_selection_overlay(&self, frame: &mut [u8]) {
+    pub(super) fn draw_selection_overlay(&self, marks: &mut OverlayMarks) {
         let Some(entity) = self.selected_entity() else {
             return;
         };
@@ -80,14 +80,7 @@ impl ViewportRenderer {
         ];
         for (a, b) in EDGES {
             if let (Some(a), Some(b)) = (projected[a], projected[b]) {
-                draw_line(
-                    frame,
-                    self.width,
-                    self.height,
-                    a,
-                    b,
-                    VIEWPORT_SELECTION_ACCENT_RGBA,
-                );
+                marks.line(a, b, VIEWPORT_SELECTION_ACCENT_RGBA);
             }
         }
     }

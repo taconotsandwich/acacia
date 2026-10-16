@@ -113,10 +113,10 @@ pub use camera::EditorCamera;
 use camera::RenderSurface;
 #[cfg(all(test, feature = "editor-package-acacia-rendering2d"))]
 use drawing::draw_editor_2d_grid;
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
-use drawing::draw_screen_rect;
 #[cfg(test)]
 use drawing::restore_rgba_rect;
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+use drawing::OverlayMarks;
 use gizmo_drag::GizmoDrag;
 use glam::Vec2;
 #[cfg(test)]
@@ -226,6 +226,7 @@ pub struct ViewportRenderer {
     pub(crate) last_frame: Vec<u8>,
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
+    painted_overlay: presentation::PaintedOverlay,
     scale_factor: f64,
     current_surface: RenderSurface,
     /// The `data-acacia-id` of the element highlighted in the UI-document Asset

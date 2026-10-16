@@ -1,10 +1,10 @@
-use crate::viewport_contract::ViewportRenderer;
+use crate::viewport_contract::{AuthoringOverlay, ViewportRenderer};
 use acacia_editor::viewport::{ViewportPresentationSurface, ViewportSurfaceKind};
 
 pub struct ViewportReadbackFrame {
     pub surface: ViewportPresentationSurface,
     pub pixels: Vec<u8>,
-    pub overlay: Option<Vec<u8>>,
+    pub overlay: Option<AuthoringOverlay>,
 }
 
 pub fn capture_presentation(

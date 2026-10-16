@@ -148,7 +148,10 @@ fn authoring_guides_are_emitted_as_a_transparent_overlay() {
         .world
         .add_component(light, PointLight3D::default());
 
-    let overlay = renderer.authoring_overlay_frame();
+    let overlay = renderer
+        .authoring_overlay()
+        .expect("a light guide should draw an authoring overlay")
+        .pixels;
 
     assert!(overlay.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0));
     assert!(overlay.as_chunks::<4>().0.iter().any(|pixel| pixel[3] == 0));

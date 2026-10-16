@@ -130,6 +130,7 @@ impl ViewportRenderer {
             last_frame: opaque_black(width, height),
             pending_readback: None,
             completed_readbacks: 0,
+            painted_overlay: Default::default(),
             scale_factor: 1.0,
             current_surface: RenderSurface::Editor,
             #[cfg(feature = "editor-package-acacia-ui")]

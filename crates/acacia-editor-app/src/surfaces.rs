@@ -4,6 +4,7 @@ use acacia_editor_host::{
     game_view_metrics::RenderBufferMetrics,
     render_coordinator::{readback::ViewportReadbackFrame, tick::EditorSurfaceMetrics},
     session_thread::{AssetPreviewPicture, SessionHandle},
+    viewport_contract::AuthoringOverlay,
 };
 use acacia_editor_ui::surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use acacia_ui::{UICanvas, UiDocumentStore};
@@ -18,6 +19,8 @@ struct ImageFrame {
     width: u32,
     height: u32,
     revision: u64,
+    /// The renderer's revision of the overlay these pixels show.
+    overlay: Option<u64>,
     pixels: Vec<u8>,
 }
 
@@ -182,8 +185,37 @@ impl SurfaceFrames {
         let height = frame.surface.height;
         self.replace(kind, width, height, Some(frame.pixels));
         if let Some(kind) = overlay {
-            self.replace(kind, width, height, frame.overlay.map(straight_alpha));
+            self.overlay(kind, width, height, frame.overlay);
         }
+    }
+
+    /// Show the overlay drawn over a frame, taking it in only when the
+    /// renderer painted it anew.
+    fn overlay(
+        &mut self,
+        kind: SurfaceKind,
+        width: u32,
+        height: u32,
+        overlay: Option<AuthoringOverlay>,
+    ) {
+        let Some(overlay) = overlay else {
+            self.replace(kind, width, height, None);
+            return;
+        };
+        let shown =
+            |image: &ImageFrame| image.kind == kind && image.overlay == Some(overlay.revision);
+        if self.images.iter().any(shown) {
+            return;
+        }
+        self.images.retain(|image| image.kind != kind);
+        self.images.push(ImageFrame {
+            kind,
+            width,
+            height,
+            revision: self.revision,
+            overlay: Some(overlay.revision),
+            pixels: straight_alpha(overlay.pixels.to_vec()),
+        });
     }
 
     /// Show an image as it is, with nothing drawn over it.
@@ -202,6 +234,7 @@ impl SurfaceFrames {
                 width,
                 height,
                 revision: self.revision,
+                overlay: None,
                 pixels,
             });
         }

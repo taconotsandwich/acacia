@@ -68,6 +68,15 @@ pub struct ViewportDebugStats {
     pub completed_readbacks: u64,
 }
 
+/// The authoring overlay drawn over an editor frame: premultiplied RGBA8 at
+/// the frame's size. A renderer paints it again only when what it draws
+/// changes, under a new `revision`; frames that repeat it share the pixels.
+#[derive(Clone, Debug)]
+pub struct AuthoringOverlay {
+    pub revision: u64,
+    pub pixels: std::sync::Arc<Vec<u8>>,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ImportedAssetRefresh {
     pub meshes: usize,

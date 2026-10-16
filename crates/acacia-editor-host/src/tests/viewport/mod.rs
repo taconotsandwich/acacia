@@ -92,6 +92,7 @@ fn node_3d(id: Uuid, position: [f32; 3]) -> NodeData {
 }
 
 mod asset_hydration;
+mod authoring_overlay;
 mod canvas_picking;
 mod capture;
 #[cfg(feature = "editor-package-acacia-tilemap")]

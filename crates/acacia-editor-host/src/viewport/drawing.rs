@@ -1,18 +1,18 @@
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "drawing_grid2d.rs"]
 mod grid2d;
+#[path = "drawing_marks.rs"]
+mod marks;
 #[path = "drawing_pixels.rs"]
 mod pixels;
 #[path = "drawing_projection.rs"]
 mod projection;
 
-#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[cfg(all(test, feature = "editor-package-acacia-rendering2d"))]
 pub(super) use grid2d::draw_editor_2d_grid;
-pub(super) use pixels::{clear_rgba_rect, draw_line, restore_rgba_rect};
-#[cfg(feature = "editor-package-acacia-rendering2d")]
-pub(super) use pixels::{draw_cross, draw_polyline};
-#[cfg(feature = "editor-package-acacia-ui")]
-pub(super) use pixels::{draw_projected_polyline, draw_screen_rect};
+pub(super) use marks::OverlayMarks;
+#[cfg(test)]
+pub(super) use pixels::restore_rgba_rect;
 pub(super) use projection::project_world_point;
 #[cfg(feature = "editor-package-acacia-ui")]
 pub(super) use projection::scale_screen_rect;
