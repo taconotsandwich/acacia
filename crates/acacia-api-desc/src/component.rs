@@ -141,6 +141,14 @@ pub struct ComponentDescriptor {
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub fields: Vec<FieldDescriptor>,
+    /// Whether the component's type declares enablement, so a node can carry
+    /// an enabled flag for it. The world's registration of the type is the
+    /// source; a descriptor built on its own leaves it false.
+    #[cfg_attr(
+        feature = "authoring",
+        serde(default, skip_serializing_if = "core::ops::Not::not")
+    )]
+    pub enableable: bool,
 }
 
 impl ComponentDescriptor {
@@ -160,6 +168,7 @@ impl ComponentDescriptor {
             groups: Vec::new(),
             layout_hash: None,
             fields: Vec::new(),
+            enableable: false,
         }
     }
 

@@ -146,6 +146,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
         .descriptors()
         .map(|descriptor| {
             let mut component = descriptor.component_descriptor.clone();
+            component.enableable = app.world.component_is_enableable(descriptor.type_id);
             // The registry's `default_fn` is the authoritative source of a
             // native component's real defaults (e.g. MeshRenderer3D's
             // `CastsShadows = true`). The cloned `ComponentDescriptor` only carries
