@@ -2,15 +2,19 @@ use std::collections::HashMap;
 
 use uuid::Uuid;
 
-use super::command_state::{EditorCommand, SelectionState};
-use super::component_tables::normalize_active_components;
+use super::command_state::{EditorCommand, SelectionState, WorldState};
+use super::component_tables::{node_components_active, normalize_active_components};
 use super::console::ConsoleEntry;
 use super::node_graph_state::{next_duplicate_node_name_in, next_sibling_order_in};
+use super::node_instance_overrides::{
+    prune_overrides, remove_override_owner, set_override_owner_removed, set_override_owner_table,
+    v1_override_delta,
+};
 use super::node_placement::{DimensionEdgeFraming, NewNodeParent};
 use super::node_validation::{
     transform_2d_from_transform_3d, validate_node_name, validate_node_transform,
 };
-use super::{EditorState, EditorStateError, Node, NodeDimension};
+use super::{EditorState, EditorStateError, Node, NodeDimension, DISABLED_COMPONENT_KEY};
 
 impl EditorState {
     pub fn create_node(&mut self) {
@@ -366,6 +370,9 @@ impl EditorState {
     }
 
     pub fn set_node_active(&mut self, node_id: &str, active: bool) -> Result<(), EditorStateError> {
+        if self.expansion.contains_key(node_id) {
+            return self.set_instance_node_active(node_id, active);
+        }
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
@@ -381,15 +388,70 @@ impl EditorState {
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
         after.nodes[index] = next_node;
-        after.viewport_status = format!("Set {label_name} active state to {active}.");
+        self.commit_node_active(&label_name, active, after);
+        Ok(())
+    }
 
+    /// An instance root or member is expanded from its source, so its active
+    /// state is an override on that source node: the `Disabled` marker added,
+    /// or structurally removed, against the source's own state.
+    fn set_instance_node_active(
+        &mut self,
+        node_id: &str,
+        active: bool,
+    ) -> Result<(), EditorStateError> {
+        let node = self
+            .expanded_nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
+        if node.active == active {
+            return Ok(());
+        }
+        let label_name = node.label_for_status();
+        let meta = &self.expansion[node_id];
+        let (root, key) = (meta.instance_root_id.clone(), meta.source_node_key.clone());
+        let source_active = node_components_active(&meta.source_baseline_components);
+        let index = self
+            .nodes
+            .iter()
+            .position(|node| node.id == root)
+            .ok_or_else(|| EditorStateError::InvalidNodeId(root.clone()))?;
+        let mut overrides = v1_override_delta(self.nodes[index].overrides.as_ref(), &root)?;
+        remove_override_owner(&mut overrides, &key, "components", DISABLED_COMPONENT_KEY);
+        set_override_owner_removed(
+            &mut overrides,
+            &key,
+            "removed_components",
+            DISABLED_COMPONENT_KEY,
+            active && !source_active,
+        );
+        if source_active && !active {
+            set_override_owner_table(
+                &mut overrides,
+                &key,
+                "components",
+                DISABLED_COMPONENT_KEY,
+                acacia_binary::Table::new(),
+            );
+        }
+        prune_overrides(&mut overrides);
+
+        let mut after = self.current_world_state();
+        after.nodes[index].overrides = (!overrides.is_empty()).then_some(overrides);
+        after.nodes[index].refresh_inspector_fields();
+        self.commit_node_active(&label_name, active, after);
+        Ok(())
+    }
+
+    fn commit_node_active(&mut self, label_name: &str, active: bool, mut after: WorldState) {
+        after.viewport_status = format!("Set {label_name} active state to {active}.");
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
             label: format!("Set {label_name} active state"),
             before: self.current_world_state(),
             after,
         });
-        Ok(())
     }
 }
 

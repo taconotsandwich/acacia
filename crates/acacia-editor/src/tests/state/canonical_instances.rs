@@ -546,3 +546,6 @@ fn instantiate_under_explicit_parent_lands_the_subtree_and_undo_removes_it() {
 
 #[path = "canonical_section_enable.rs"]
 mod section_enable;
+
+#[path = "canonical_member_active.rs"]
+mod member_active;
