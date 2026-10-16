@@ -20,13 +20,14 @@ use acacia_loader::Handle;
 use crate::sprite_asset::Sprite;
 
 /// Resolves the sprite `entity` draws this frame. `None` falls back to the
-/// authored `SpriteRenderer::sprite`.
+/// authored `SpriteRenderer::sprite`. A resolver reads its component through
+/// an `Active` query, so a disabled component declines.
 pub type ResolveEffectiveSprite = fn(&World, Entity) -> Option<Handle<Sprite>>;
 
 /// One package's effective-sprite override.
 ///
-/// `component` is the marker the collect walk tests per archetype table, so a
-/// world without the component pays a single table-level check.
+/// `component` is the marker the resolver reads: an entity without it skips
+/// the resolver.
 #[derive(Clone, Copy, Debug)]
 pub struct EffectiveSpriteContributor {
     id: &'static str,
@@ -56,10 +57,7 @@ impl EffectiveSpriteContributor {
     }
 
     pub fn resolve(&self, world: &World, entity: Entity) -> Option<Handle<Sprite>> {
-        if !world.has_component_by_id(entity, self.component)
-            || (world.component_is_enableable(self.component)
-                && !world.is_instance_enabled_by_id(entity, self.component, 0))
-        {
+        if !world.has_component_by_id(entity, self.component) {
             return None;
         }
         (self.resolve)(world, entity)

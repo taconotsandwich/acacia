@@ -21,7 +21,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{AssetId, ComponentTypeId, Entity, TypedComponentTypeId};
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureHandle;
@@ -38,7 +38,7 @@ use crate::camera2d::{
 };
 use crate::camera_selection::active_camera2d_with_transform;
 use crate::effective_sprite::{
-    resolve_effective_sprite, select_for_table, snapshot_into, EffectiveSpriteContributor,
+    resolve_effective_sprite, snapshot_into, EffectiveSpriteContributor,
 };
 use crate::instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
@@ -111,7 +111,6 @@ pub(crate) struct SpriteCollectScratch {
     atlas_index_by_id: HashMap<AssetId, u32>,
     sprites_with_entity: Vec<(Entity, CollectedSprite)>,
     sprite_overrides: Vec<EffectiveSpriteContributor>,
-    active_overrides: Vec<EffectiveSpriteContributor>,
 }
 
 /// Collect all visible sprites from the world into a sorted draw list.
@@ -147,9 +146,6 @@ pub(crate) fn collect_sprites_into(
     scratch.atlas_index_by_id.clear();
     scratch.sprites_with_entity.clear();
     snapshot_into(world, &mut scratch.sprite_overrides);
-
-    let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
-    let renderer_tid = TypedComponentTypeId::<SpriteRenderer>::of();
 
     let screen = world
         .get_resource::<ScreenSize>()
@@ -219,64 +215,32 @@ pub(crate) fn collect_sprites_into(
 
     // 2. Collect candidate entities first; we need the full set to build the
     // per-frame atlas index map deterministically.
-    let ysort_tid = ComponentTypeId::of::<YSort>();
-    let iso_tid = ComponentTypeId::of::<IsometricSort>();
-    let parallax_tid = TypedComponentTypeId::<ParallaxOffset>::of();
-
-    for table in world.archetypes().tables(Active) {
-        if !(table.has_component(renderer_tid.raw()) && table.has_component(transform_tid.raw())) {
-            continue;
-        }
-        let has_parallax = table.has_component(parallax_tid.raw());
-        let has_ysort = table.has_component(ysort_tid);
-        let has_iso = table.has_component(iso_tid);
-        select_for_table(
-            &scratch.sprite_overrides,
-            table,
-            &mut scratch.active_overrides,
-        );
-
-        for (_, entity) in table.rows(Active) {
-            if !world.is_component_enabled::<SpriteRenderer>(entity) {
-                continue;
-            }
-            let Some(renderer) = world
-                .get_component_with_id(entity, renderer_tid)
-                .map(|renderer| renderer.clone())
-            else {
-                continue;
-            };
+    world.query_each::<(
+        Entity,
+        &SpriteRenderer,
+        &GlobalTransform2D,
+        Option<&ParallaxOffset>,
+        Option<&YSort>,
+        Option<&IsometricSort>,
+    ), Active, ()>(
+        |(entity, renderer, transform, parallax, ysort, isometric)| {
             if !renderer.is_visible() {
-                continue;
+                return;
             }
-            let Some(transform) = world
-                .get_component_with_id(entity, transform_tid)
-                .map(|transform| *transform)
-            else {
-                continue;
-            };
 
             // Resolve the effective sprite handle (registered override or
             // authored), and check it's loaded.
-            let sprite_handle = resolve_effective_sprite(&scratch.active_overrides, world, entity)
+            let sprite_handle = resolve_effective_sprite(&scratch.sprite_overrides, world, entity)
                 .unwrap_or_else(|| renderer.sprite.clone());
             let Some(sprite) = resolve_sprite(&sprite_handle) else {
-                continue;
+                return;
             };
             let Some(atlas) = resolve_atlas(&sprite.atlas) else {
-                continue;
+                return;
             };
 
             // Effective world position (with parallax offset, if present).
-            let parallax = if has_parallax {
-                world
-                    .get_component_with_id(entity, parallax_tid)
-                    .map(|offset| *offset)
-                    .unwrap_or(ParallaxOffset(Vec2::ZERO))
-                    .0
-            } else {
-                Vec2::ZERO
-            };
+            let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
             let effective_position = transform.position + parallax;
 
             // Cull: sprite world-space bounds against the viewport. The bounds
@@ -289,12 +253,14 @@ pub(crate) fn collect_sprites_into(
             let half = sprite_size_world.abs() * transform.scale.abs() * 0.5;
             let sprite_bounds = Rect2::from_center_size(effective_position, half * 2.0);
             if !sprite_bounds.intersects(&viewport) {
-                continue;
+                return;
             }
 
             // Sort-derivation: YSort/IsometricSort markers interpreted here.
             // Pre-parallax world position used so parallax backgrounds don't
             // shuffle their order as the camera moves.
+            let has_ysort = ysort.is_some();
+            let has_iso = isometric.is_some();
             let order_override = if has_ysort && has_iso {
                 // Mutually exclusive: log once, prefer YSort.
                 tracing::error!(
@@ -319,7 +285,7 @@ pub(crate) fn collect_sprites_into(
                 output.atlases.push(sprite.atlas.id());
             }
             scratch.candidates.push(Candidate {
-                renderer,
+                renderer: renderer.clone(),
                 effective_sprite: sprite_handle,
                 entity,
                 position: effective_position,
@@ -331,8 +297,8 @@ pub(crate) fn collect_sprites_into(
             // re-enter the world for the next entity.
             let _ = sprite;
             let _ = atlas;
-        }
-    }
+        },
+    );
 
     // 3. Per-frame atlas index map. Sort by the underlying `Uuid` so the
     // same scene produces the same `(asset → index)` mapping across runs
