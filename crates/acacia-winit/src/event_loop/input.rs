@@ -9,7 +9,7 @@ use acacia_window::{
     WindowWheelUnit,
 };
 use winit::event::{MouseScrollDelta, TouchPhase};
-use winit::keyboard::KeyCode;
+use winit::keyboard::{KeyCode, ModifiersState};
 
 const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
     (KeyCode::Space, "Space", "Space"),
@@ -415,6 +415,18 @@ pub(super) fn allocate_touch_slot<T: PartialEq + Copy>(
         }
     }
     None
+}
+
+/// Whether the platform reports AltGr as Ctrl+Alt. Windows does, and so do
+/// browsers running on it; elsewhere AltGr is a separate level.
+pub(super) const ALTGR_REPORTS_CTRL_ALT: bool =
+    cfg!(any(target_os = "windows", target_arch = "wasm32"));
+
+/// Whether a key press held with `modifiers` is a command chord rather than
+/// typing. Ctrl+Alt still types where it stands for AltGr.
+pub(super) fn is_command_chord(modifiers: ModifiersState, altgr_reports_ctrl_alt: bool) -> bool {
+    let altgr = altgr_reports_ctrl_alt && modifiers.alt_key();
+    modifiers.super_key() || (modifiers.control_key() && !altgr)
 }
 
 pub(super) fn is_text_input(text: &str) -> bool {

@@ -309,20 +309,13 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     .get(&id)
                     .copied()
                     .unwrap_or_default();
-                // Winit can include printable text for accelerator keys on
-                // Wayland. Keep command chords out of text fields; Ctrl+Alt
-                // remains available to layouts that produce text with AltGr.
-                let command =
-                    modifiers.super_key() || (modifiers.control_key() && !modifiers.alt_key());
-                if event.state == ElementState::Pressed && !command {
-                    #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
-                    let text = {
-                        use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
-                        event.text_with_all_modifiers()
-                    };
-                    #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
-                    let text = event.text.as_deref();
-                    if let Some(text) = text {
+                // `event.text` follows the logical key, so named keys such as
+                // Home carry none, but Ctrl+A still reports "a": command
+                // chords must not reach text fields.
+                if event.state == ElementState::Pressed
+                    && !is_command_chord(modifiers, ALTGR_REPORTS_CTRL_ALT)
+                {
+                    if let Some(text) = event.text.as_deref() {
                         self.push_committed_text(id, text);
                     }
                 }
