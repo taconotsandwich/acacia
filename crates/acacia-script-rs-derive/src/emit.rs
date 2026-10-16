@@ -171,8 +171,6 @@ pub fn data(input: &DataInput) -> TokenStream {
             const TYPE_NAME: &'static ::core::primitive::str = #catalog_id;
         }
 
-        impl ::acacia_script_rs::__private::EnableableComponent for #ident {}
-
         #deserialize_impl
 
         const _: () = {

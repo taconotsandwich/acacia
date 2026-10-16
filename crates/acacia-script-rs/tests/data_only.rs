@@ -76,3 +76,27 @@ fn linked_cross_kind_collision_leaves_both_registries_untouched() {
     assert_eq!(scripts.len(), 1);
     assert!(data.is_empty());
 }
+
+#[test]
+fn data_types_carry_no_component_enablement() {
+    use core::marker::PhantomData;
+
+    // Method resolution picks one probe trait, so the other stays unused.
+    struct Probe<T>(PhantomData<T>);
+    #[allow(dead_code)]
+    trait Enableable {
+        fn enableable(&self) -> bool {
+            true
+        }
+    }
+    impl<T: acacia_script_rs::__private::EnableableComponent> Enableable for Probe<T> {}
+    #[allow(dead_code)]
+    trait Plain {
+        fn enableable(&self) -> bool {
+            false
+        }
+    }
+    impl<T> Plain for &Probe<T> {}
+
+    assert!(!(&Probe::<OnlyData>(PhantomData)).enableable());
+}
