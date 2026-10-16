@@ -24,6 +24,9 @@ pub use command_status::CommandStatusScope;
 mod overlays;
 #[cfg(feature = "managed")]
 pub use overlays::*;
+#[path = "script_commands/activity.rs"]
+mod activity;
+pub use activity::register_activity_observer;
 #[path = "script_commands/apply.rs"]
 mod apply;
 pub use apply::apply_core_commands;

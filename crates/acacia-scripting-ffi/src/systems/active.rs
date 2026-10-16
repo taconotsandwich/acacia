@@ -1,4 +1,6 @@
 use acacia_ecs::world::World;
+use acacia_ecs::Resource;
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 
 use crate::lifecycle_graph::{
@@ -6,6 +8,7 @@ use crate::lifecycle_graph::{
 };
 
 use super::index::{ensure_dispatch_index, ScriptDispatchIndex};
+use super::sequential::run_script_dispatch_scope;
 use super::slots::ScriptDispatchScratch;
 
 pub fn dispatch_active_transitions(world: &mut World) {
@@ -60,4 +63,30 @@ pub fn dispatch_active_transitions(world: &mut World) {
     }
     dispatch_lifecycle_event_waves(world, &[ManagedLifecycleEventWave::new(events)]);
     world.insert_resource(scratch);
+}
+
+/// Marker resource recording that the activity observer is installed, so
+/// [`install_script_activity_observer`] is idempotent per world.
+#[derive(Default)]
+struct ScriptActivityObserverInstalled;
+
+impl Resource for ScriptActivityObserverInstalled {}
+
+/// Register the managed activity observer on `world` (idempotent).
+///
+/// A deferred node toggle fires the managed `OnEnable` / `OnDisable` it causes
+/// at the flush that applies it, in the same frame. A flush that runs while a
+/// managed dispatch still holds the world leaves them to the next
+/// `script_active_transitions` pass.
+pub fn install_script_activity_observer(world: &mut World) {
+    if world
+        .get_resource::<ScriptActivityObserverInstalled>()
+        .is_some()
+    {
+        return;
+    }
+    script_commands::register_activity_observer(world, |world, _root| {
+        run_script_dispatch_scope(world, dispatch_active_transitions);
+    });
+    world.insert_resource(ScriptActivityObserverInstalled);
 }

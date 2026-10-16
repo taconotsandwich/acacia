@@ -6,13 +6,14 @@ use acacia_app::{App, AppExit, ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::{IncludeInactive, Resource, World};
 use acacia_script_rs::{
     attach_pending_native_scripts, install_declared_script_nodes,
-    install_native_script_teardown_observer, native_script_application_signal_key,
-    native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
-    register_linked_native, register_script_components, resolve_script_access,
-    run_native_application_signal, run_native_fixed_update, run_native_late_update,
-    run_native_update, Callback, EventAccessRegistry, NativeDataRegistry, NativeScriptRegistry,
-    ResourceAccessRegistry, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
-    NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
+    install_native_script_activity_observer, install_native_script_teardown_observer,
+    native_script_application_signal_key, native_script_fixed_update_key,
+    native_script_late_update_key, native_script_update_key, register_linked_native,
+    register_script_components, resolve_script_access, run_native_application_signal,
+    run_native_fixed_update, run_native_late_update, run_native_update, Callback,
+    EventAccessRegistry, NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry,
+    NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+    NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
 };
 use acacia_scripting_core::schedule_sets::{
     NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
@@ -87,6 +88,7 @@ pub fn wire_scripts(app: &mut App) -> Result<(), BootError> {
 
     let handle = Arc::new(registry);
     install_native_script_teardown_observer(&mut app.world, handle.clone());
+    install_native_script_activity_observer(&mut app.world, handle.clone());
     install_lifecycle_systems(app, &handle);
     acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
     app.world

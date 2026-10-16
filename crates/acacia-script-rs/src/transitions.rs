@@ -8,9 +8,15 @@
 //! ([`crate::runners`]) stays the catch-all for engine-side writes that bypass
 //! every barrier.
 //!
+//! A deferred node toggle lands the same way: the activity observer settles
+//! every script on the toggled subtree at the flush that applies it.
+//!
 //! [`ScriptTransitions`] maps each script column to its transition callbacks,
 //! so a barrier that only knows `(entity, column)` can still dispatch them. A
 //! column it does not list (a plain enableable component) just takes the bit.
+
+use alloc::sync::Arc;
+use alloc::vec::Vec;
 
 use acacia_core::__private::collections::HashMap;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
@@ -21,7 +27,7 @@ use crate::invoke::{invoke_callback, FrameTiming};
 use crate::lifecycle::states_mut;
 use crate::mask::Callback;
 use crate::registry::records::CallbackThunk;
-use crate::registry::ScriptTypeEntry;
+use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 
 /// One script column's transition callbacks, under the script's name.
 #[derive(Clone, Copy)]
@@ -172,4 +178,54 @@ pub(crate) fn settle(
     scope.commit();
     script_commands::flush_core_commands(world);
     Some(completed)
+}
+
+/// Marker resource recording that the native activity observer is installed,
+/// so [`install_native_script_activity_observer`] is idempotent per world.
+#[derive(Default, Clone, Copy, Debug)]
+struct NativeActivityObserverInstalled;
+
+impl Resource for NativeActivityObserverInstalled {}
+
+/// Register the native activity observer on `world` (idempotent).
+///
+/// When a deferred node toggle lands, every native script on the toggled
+/// subtree whose effective gate moved fires its `OnEnable` / `OnDisable` at
+/// that flush. The observer captures the shared `registry` for the script
+/// types and their seams. Boot wiring calls this beside the teardown observer.
+pub fn install_native_script_activity_observer(
+    world: &mut World,
+    registry: Arc<NativeScriptRegistry>,
+) {
+    if world
+        .get_resource::<NativeActivityObserverInstalled>()
+        .is_some()
+    {
+        return;
+    }
+    script_commands::register_activity_observer(world, move |world, root| {
+        settle_subtree(world, &registry, root);
+    });
+    world.insert_resource(NativeActivityObserverInstalled);
+}
+
+/// Settle every native script on `root` and its descendants in update-pass
+/// order: script types by `(execution_order, script type id)`, then nodes by
+/// ascending entity index.
+fn settle_subtree(world: &mut World, registry: &NativeScriptRegistry, root: Entity) {
+    let mut nodes = world.collect_descendants(root);
+    nodes.push(root);
+    nodes.sort_unstable_by_key(|node| node.index());
+    let mut types: Vec<(&ScriptTypeEntry, ComponentTypeId)> = registry
+        .iter()
+        .filter_map(|entry| Some((entry, entry.component_type_id()?)))
+        .collect();
+    types.sort_by_key(|(entry, _)| (entry.execution_order(), entry.type_id().0));
+    let (seams, timing) = (registry.seams(), FrameTiming::read(world));
+    for (entry, cid) in types {
+        let transitions = ColumnTransitions::of(entry);
+        for &node in &nodes {
+            settle(world, &seams, timing, node, cid, transitions);
+        }
+    }
 }

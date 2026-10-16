@@ -238,6 +238,7 @@ pub use storage::{register_script_components, ScriptStorageError};
 pub use teardown::{
     detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown,
 };
+pub use transitions::install_native_script_activity_observer;
 
 // Re-exported so downstream scripts refer to the one shared identity type,
 // never a second copy.

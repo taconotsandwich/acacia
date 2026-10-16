@@ -32,6 +32,7 @@ use crate::lifecycle::NativeScriptStates;
 use crate::registry::records::ScriptRecord;
 use crate::teardown::install_native_script_teardown_observer;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
+use crate::transitions::install_native_script_activity_observer;
 
 /// Give a fixture the trivial (no authored `#[field]`s) deserialize impl the
 /// record's deserialize thunk requires.
@@ -594,3 +595,6 @@ fn a_panicking_script_is_caught_and_does_not_poison_the_pass() {
 // The enabled-flag suite, split out for file size only: it shares this file's
 // fixtures and helpers, so it is included rather than made a submodule.
 include!("lifecycle.rs");
+
+// The node-activity suite, included for the same reason.
+include!("activity.rs");

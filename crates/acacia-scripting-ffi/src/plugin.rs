@@ -70,6 +70,9 @@ impl Plugin for ScriptingPlugin {
         // with neutralized handles, then stages fresh managed instances through
         // the normal pending-attach path.
         crate::systems::install_script_clone_observer(&mut app.world);
+        // Register the activity observer that fires managed OnEnable/OnDisable
+        // at the flush that applies a deferred node toggle, in the same frame.
+        crate::systems::install_script_activity_observer(&mut app.world);
         if app.world.get_resource::<RenderLayerNames>().is_none() {
             app.add_resource(RenderLayerNames::default());
         }

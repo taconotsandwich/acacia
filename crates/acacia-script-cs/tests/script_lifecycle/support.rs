@@ -388,6 +388,7 @@ fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
     world.insert_resource(ScriptStorageEpoch::default());
     world.insert_resource(ManagedScriptStore::new());
     acacia_script_cs::systems::install_script_teardown_observer(world);
+    acacia_script_cs::systems::install_script_activity_observer(world);
 }
 
 fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {

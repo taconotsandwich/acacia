@@ -35,11 +35,11 @@ mod wiring {
     use acacia_script_rs::ForeignClaim;
     use acacia_script_rs::{
         attach_pending_native_scripts, install_declared_script_nodes,
-        install_native_script_teardown_observer, native_script_fixed_update_key,
-        native_script_late_update_key, native_script_update_key, register_linked_native,
-        register_script_components, resolve_script_access, run_native_fixed_update,
-        run_native_late_update, run_native_update, EventAccessRegistry, ForeignClaimTable,
-        NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry,
+        install_native_script_activity_observer, install_native_script_teardown_observer,
+        native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
+        register_linked_native, register_script_components, resolve_script_access,
+        run_native_fixed_update, run_native_late_update, run_native_update, EventAccessRegistry,
+        ForeignClaimTable, NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry,
         NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
         NATIVE_SCRIPT_UPDATE_PHASE,
     };
@@ -56,7 +56,8 @@ mod wiring {
     /// Its presence in the world means the native systems are already installed,
     /// so [`wire_native_rust_scripts`] is idempotent. It also *owns* the
     /// `Arc<NativeScriptRegistry>` for the process, keeping it alive for the four
-    /// runner closures and the teardown observer that each hold a clone.
+    /// runner closures and the teardown and activity observers that each hold a
+    /// clone.
     struct NativeScriptRegistryHandle(Arc<NativeScriptRegistry>);
     impl Resource for NativeScriptRegistryHandle {}
 
@@ -241,13 +242,14 @@ mod wiring {
         }
 
         // Share the finished registry (Send + Sync via its fn-pointer thunks) into
-        // the teardown observer and the three lifecycle runners.
+        // the teardown and activity observers and the three lifecycle runners.
         let handle = Arc::new(registry);
         #[cfg(feature = "acacia-networking")]
         app.world.insert_resource(
             acacia_net::replication::script::NativeScriptReplication::new(handle.clone())?,
         );
         install_native_script_teardown_observer(&mut app.world, handle.clone());
+        install_native_script_activity_observer(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
         acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
 
