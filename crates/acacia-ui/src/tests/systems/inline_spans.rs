@@ -107,7 +107,10 @@ fn span_paragraphs_follow_display_changes_without_reparenting_the_document() {
             class.is_empty()
         );
         if class.is_empty() {
-            assert!(stamp.x >= body.x + body.width - 0.5);
+            assert!(
+                stamp.x >= body.x + body.width + 7.0,
+                "The authored space separates the spans"
+            );
             assert_close(stamp.y, body.y, "same paragraph line");
         } else {
             assert!(

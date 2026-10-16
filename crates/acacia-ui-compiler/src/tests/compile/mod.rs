@@ -367,3 +367,20 @@ fn indentation_between_elements_is_not_authored_text() {
         CompiledNodeKind::Element(_)
     ));
 }
+
+#[test]
+fn whitespace_between_sibling_elements_survives_for_runtime_inline_layout() {
+    for separator in [" ", "\n  "] {
+        let markup = format!(
+            "<html><body><div><span>First</span>{separator}<span>second</span></div></body></html>"
+        );
+        let document = compile(&markup).expect("the document compiles");
+        let div = document.element(document.root()).unwrap().children[0];
+        let children = &document.element(div).unwrap().children;
+        assert_eq!(children.len(), 3);
+        assert!(matches!(
+            document.node(children[1]).unwrap().kind,
+            CompiledNodeKind::Text(_)
+        ));
+    }
+}
