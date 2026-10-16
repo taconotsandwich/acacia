@@ -23,9 +23,10 @@ use acacia_physics2d::resources::{
 };
 use acacia_physics2d::systems::writeback::PhysicsWritebackScratch2D;
 use acacia_physics2d::systems::{
-    cache_parent_transforms_2d, character_move_2d, joint_break_check_2d, joint_sync_2d,
-    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
-    physics_writeback_2d, CharacterMotionBuffer2D, PhysicsSyncScratch2D,
+    cache_parent_transforms_2d, character_clear_deactivated_2d, character_move_2d,
+    joint_break_check_2d, joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d,
+    physics_step_2d, physics_sync_2d, physics_writeback_2d, CharacterMotionBuffer2D,
+    PhysicsSyncScratch2D,
 };
 use acacia_physics2d::PhysicsBackend2D;
 
@@ -158,6 +159,11 @@ impl Plugin for PhysicsPlugin2D {
         // FixedUpdate's `physics_sync_2d`.
         app.schedule
             .add_system_to_set(Phase::Update, "CharacterMove2D", character_move_2d);
+        app.schedule.add_system_to_set(
+            Phase::Update,
+            "CharacterMove2D",
+            character_clear_deactivated_2d,
+        );
 
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "PhysicsCleanup2D", "PhysicsSync2D");

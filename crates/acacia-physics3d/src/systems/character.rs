@@ -218,7 +218,7 @@ pub fn resolve_motion(
 }
 
 use acacia_ecs::system::param::Query;
-use acacia_ecs::{Active, LocalTransform3D};
+use acacia_ecs::{Active, Deactivated, IncludeInactive, LocalTransform3D};
 
 pub fn character_move(
     mut query: Query<
@@ -261,6 +261,25 @@ pub fn character_move(
         transform.position = new_position;
     }
     motion_buffer.motion_map.clear();
+}
+
+/// Reset the contact state of controllers that became inactive, so scripts
+/// reading a disabled controller see no motion and no ground instead of the
+/// last resolved frame.
+pub fn character_clear_deactivated(
+    mut controllers: Query<
+        '_,
+        &'static mut CharacterController3D,
+        IncludeInactive,
+        Deactivated<CharacterController3D>,
+    >,
+) {
+    for (_, controller) in controllers.iter_mut() {
+        controller.is_grounded = false;
+        controller.ground_normal = Vec3::ZERO;
+        controller.velocity = Vec3::ZERO;
+        controller.ground_entity = None;
+    }
 }
 
 #[cfg(test)]

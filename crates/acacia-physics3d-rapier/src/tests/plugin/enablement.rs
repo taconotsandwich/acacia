@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_physics3d::{Joint3D, JointType3D};
+use acacia_physics3d::{CharacterMotionBuffer3D, Joint3D, JointType3D};
 
 use super::*;
 
@@ -113,4 +113,56 @@ fn a_disabled_joint_leaves_the_simulation_and_returns_on_enable() {
     app.world.set_component_enabled::<Joint3D>(joint, true);
     app.update();
     assert!(has_joint(&app, joint));
+}
+
+#[test]
+fn a_disabled_character_controller_reports_no_motion_or_contact() {
+    let mut app = ticking_app();
+    let floor = app.world.spawn();
+    app.world.add_component(
+        floor,
+        Rigidbody3D {
+            body_type: BodyType3D::Static,
+            ..Rigidbody3D::default()
+        },
+    );
+    app.world
+        .add_component(floor, Collider3D::cuboid(Vec3::new(10.0, 1.0, 10.0)));
+    app.world
+        .add_component(floor, make_transform(Vec3::new(0.0, -1.0, 0.0)));
+    app.world
+        .add_component(floor, make_global_transform(Vec3::new(0.0, -1.0, 0.0)));
+    let character = app.world.spawn();
+    app.world
+        .add_component(character, CharacterController3D::default());
+    app.world
+        .add_component(character, make_transform(Vec3::new(0.0, 0.8, 0.0)));
+    app.world
+        .add_component(character, make_global_transform(Vec3::new(0.0, 0.8, 0.0)));
+    app.update();
+
+    app.world
+        .resource_mut::<CharacterMotionBuffer3D>()
+        .add_motion(character, Vec3::new(0.5, 0.0, 0.0));
+    app.update();
+    {
+        let controller = app
+            .world
+            .get_component::<CharacterController3D>(character)
+            .unwrap();
+        assert!(controller.is_grounded);
+        assert!(controller.velocity.x > 0.4, "{:?}", controller.velocity);
+    }
+
+    app.world
+        .set_component_enabled::<CharacterController3D>(character, false);
+    app.update();
+    let controller = app
+        .world
+        .get_component::<CharacterController3D>(character)
+        .unwrap();
+    assert_eq!(controller.velocity, Vec3::ZERO);
+    assert!(!controller.is_grounded);
+    assert_eq!(controller.ground_normal, Vec3::ZERO);
+    assert_eq!(controller.ground_entity, None);
 }

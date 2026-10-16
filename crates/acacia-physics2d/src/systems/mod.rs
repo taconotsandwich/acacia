@@ -9,7 +9,7 @@ pub mod step;
 pub mod sync;
 pub mod writeback;
 
-pub use character::{character_move_2d, CharacterMotionBuffer2D};
+pub use character::{character_clear_deactivated_2d, character_move_2d, CharacterMotionBuffer2D};
 pub use cleanup::physics_cleanup_2d;
 pub use joints::{joint_break_check_2d, joint_sync_2d};
 pub use publish::physics_publish_events_2d;
