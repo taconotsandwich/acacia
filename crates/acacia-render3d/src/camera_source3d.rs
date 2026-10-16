@@ -13,7 +13,6 @@ pub fn camera3d_render_source(entity: Entity, camera: &Camera3D) -> CameraRender
         entity,
         kind: CameraSourceKind::Camera3D,
         priority: camera.priority,
-        enabled: true,
         render_type: camera.render_type,
         clear_mode: camera.clear_mode,
         viewport: camera.viewport.sanitized(),

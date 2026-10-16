@@ -20,7 +20,6 @@ pub struct CameraRenderSource {
     pub entity: Entity,
     pub kind: CameraSourceKind,
     pub priority: i32,
-    pub enabled: bool,
     pub render_type: CameraRenderType,
     pub clear_mode: CameraClearMode,
     pub viewport: CameraViewport,

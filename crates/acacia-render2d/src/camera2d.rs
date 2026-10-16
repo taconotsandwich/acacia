@@ -170,7 +170,6 @@ pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource
             entity,
             kind: CameraSourceKind::Camera2D,
             priority: camera.priority,
-            enabled: true,
             render_type: CameraRenderType::Base,
             clear_mode: camera.clear_mode(),
             viewport: camera.viewport().sanitized(),
