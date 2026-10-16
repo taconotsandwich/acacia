@@ -1,5 +1,6 @@
 mod colors;
 mod gallery;
+mod inline_spans;
 mod keyed;
 mod pointer_order;
 mod retained_collections;

@@ -271,6 +271,18 @@ struct Discovery {
     box_owner: HashMap<u32, u32>,
 }
 
+pub(super) fn structure_changed(view: MountedDom<'_>, current: &InlineLayoutState) -> bool {
+    let mut discovery = Discovery::default();
+    discover_subtree(view, view.root(), &mut discovery);
+    discovery.roots.len() != current.contexts.len()
+        || discovery
+            .roots
+            .iter()
+            .any(|root| !current.contexts.contains_key(root))
+        || discovery.managed_by != current.managed_by
+        || discovery.box_owner != current.box_owner
+}
+
 fn discover_subtree(view: MountedDom<'_>, node: u32, discovery: &mut Discovery) {
     if view.node(node).is_text() {
         return;
@@ -313,9 +325,34 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32) -> bool {
     {
         return true;
     }
-    view.dom
+    if view
+        .dom
         .direct_text_nodes(node)
         .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
+    {
+        return true;
+    }
+
+    // A block's paragraph may consist entirely of styled or bound spans sized
+    // by their text. Explicitly sized elements remain boxes, as do flex/grid
+    // items; moving their contents into a paragraph would discard those sizes.
+    view.style(node).display == acacia_ui_style::Display::Block
+        && view.dom.element_children(node).next().is_some()
+        && view.dom.element_children(node).all(|child| {
+            use acacia_ui_style::LengthPercentageAuto::Auto;
+            let style = view.style(child);
+            is_inline_text_element(&view.node(child).tag)
+                && [
+                    style.width,
+                    style.height,
+                    style.min_width,
+                    style.min_height,
+                    style.max_width,
+                    style.max_height,
+                ]
+                .into_iter()
+                .all(|size| size == Auto)
+        })
 }
 
 pub(super) fn is_inline_text_element(tag: &str) -> bool {
