@@ -586,10 +586,11 @@ fn edit_rename_opens_the_inline_field_with_the_caret_at_the_start() {
 }
 
 /// Slint's inline rename is a `FlatField` (`world_hierarchy.slint` 343-366):
-/// Escape keeps the old name, takes the field down and lets go of the
-/// keyboard (`flat_field.slint` 115-125), so Edit > Rename opens it again.
+/// Escape keeps the old name (`flat_field.slint` 115-125) and Enter renames,
+/// and either takes the field down with the keyboard focus on it, so Edit >
+/// Rename opens it again.
 #[test]
-fn escape_in_an_inline_rename_keeps_the_name_and_drops_focus() {
+fn escape_or_enter_in_an_inline_rename_takes_it_down_and_drops_focus() {
     let (mut app, thread, entity) = fixture();
     let ids = nodes(&thread, 1);
     let a = ids[0].clone();
@@ -609,18 +610,20 @@ fn escape_in_an_inline_rename_keeps_the_name_and_drops_focus() {
         text_input(app, true);
         input
     };
+    for (key, renamed) in [("Escape", old.clone()), ("Enter", format!("abc{old}"))] {
+        let input = open(&mut app);
+        assert_eq!(text(&app, entity, input), old, "{key}");
+        type_text(&mut app, "abc");
+        viewport::keys(&mut app, &[(key, true), (key, false)]);
+        let field = focused(&app).is_some();
+        text_input(&mut app, field);
+        assert_eq!(name(&thread, &a), renamed, "{key}");
+        assert!(!visible(&app, entity, input), "{key}");
+        assert_eq!(focused(&app), None, "{key}");
+        assert_eq!(selected(&thread), vec![a.clone()], "{key}");
+    }
     let input = open(&mut app);
-    type_text(&mut app, "abc");
-    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    let field = focused(&app).is_some();
-    text_input(&mut app, field);
-    assert_eq!(name(&thread, &a), old);
-    assert!(!visible(&app, entity, input));
-    assert_eq!(focused(&app), None);
-    assert_eq!(selected(&thread), vec![a.clone()]);
-
-    let input = open(&mut app);
-    assert_eq!(text(&app, entity, input), old);
+    assert_eq!(text(&app, entity, input), format!("abc{old}"));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

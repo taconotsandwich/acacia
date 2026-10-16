@@ -36,6 +36,11 @@ impl Rename {
         match event.kind() {
             UiActionKind::TextChanged => self.draft = Some(event.text()?.to_owned()),
             UiActionKind::Submit | UiActionKind::Blur => {
+                // Enter takes the field down as Escape does, so it lets go of
+                // the keyboard too; a blur has already moved focus on.
+                if event.kind() == UiActionKind::Submit {
+                    self.clear_focus = Some(event.window());
+                }
                 let text = self.draft.take().unwrap_or_else(|| edit.text.clone());
                 return Some(actions::result(session.command(
                     move |session| match edit.kind {
