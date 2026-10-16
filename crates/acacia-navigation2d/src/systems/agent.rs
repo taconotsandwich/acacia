@@ -3,7 +3,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, GlobalTransform2D};
 use acacia_navigation_core::provider::NavigationQueryProvider;
-use acacia_navigation_core::rvo::{RvoAgentParams, RvoSimulation};
+use acacia_navigation_core::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
 use acacia_navigation_core::NavigationWorld;
 use glam::Vec2;
 
@@ -56,6 +56,7 @@ pub fn nav_mesh_agent_system(
     agents: AgentQuery2D<'_>,
     nav_world: Res<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,
+    mut registry: ResMut<RvoAgentRegistry<NavMeshAgent2D>>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
@@ -66,27 +67,32 @@ pub fn nav_mesh_agent_system(
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
 
-    update_nav_mesh_agents_2d(agents, &*nav_world, &mut rvo, dt);
+    update_nav_mesh_agents_2d(agents, &*nav_world, &mut rvo, &mut registry, dt);
 }
 
+/// Agents that are no longer active or no longer avoid leave `rvo`.
 pub fn update_nav_mesh_agents_2d(
     mut agents: AgentQuery2D<'_>,
     nav_world: &impl NavigationQuery2D,
     rvo: &mut RvoSimulation,
+    registry: &mut RvoAgentRegistry<NavMeshAgent2D>,
     dt: f32,
 ) {
     for (entity, agent, transform) in agents.iter_mut() {
-        if rvo.get_velocity(entity).is_none() && agent.avoidance_enabled {
-            rvo.add_agent(
-                entity,
-                RvoAgentParams {
-                    radius: agent.radius.max(0.0),
-                    max_speed: agent.speed.max(0.0),
-                    max_neighbors: 8,
-                    neighbor_distance: 5.0,
-                    priority: agent.avoidance_priority,
-                },
-            );
+        if agent.avoidance_enabled {
+            registry.drive(entity);
+            if rvo.get_velocity(entity).is_none() {
+                rvo.add_agent(
+                    entity,
+                    RvoAgentParams {
+                        radius: agent.radius.max(0.0),
+                        max_speed: agent.speed.max(0.0),
+                        max_neighbors: 8,
+                        neighbor_distance: 5.0,
+                        priority: agent.avoidance_priority,
+                    },
+                );
+            }
         }
 
         rvo.set_position(entity, transform.position);
@@ -182,4 +188,8 @@ pub fn update_nav_mesh_agents_2d(
             rvo.set_preferred_velocity(entity, smoothed);
         }
     }
+
+    // Agents this system stopped driving leave the shared simulation before
+    // the RVO step, so the remaining agents no longer avoid them.
+    registry.release_undriven(rvo);
 }
