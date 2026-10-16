@@ -184,6 +184,7 @@ pub(crate) struct WgpuDeviceData {
     pub(crate) surface_frames: Mutex<Table<NativeSurfaceFrame>>,
     pub(crate) submissions: Mutex<SubmissionState>,
     pub(crate) completed_submission: Arc<std::sync::atomic::AtomicU64>,
+    pub(crate) transfers: acacia_rhi::TransferCounters,
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) active_readbacks: Mutex<HashSet<u64>>,
     pub(crate) timestamp_readbacks:
@@ -235,6 +236,7 @@ impl WgpuDevice {
                 native_indices: VecDeque::new(),
             }),
             completed_submission: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            transfers: acacia_rhi::TransferCounters::default(),
             deferred: Mutex::new(Vec::new()),
             active_readbacks: Mutex::new(HashSet::new()),
             timestamp_readbacks: Mutex::new(HashMap::new()),
@@ -325,6 +327,9 @@ impl RhiDevice for WgpuDevice {
     }
     fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
         self.serialized(|| self.read_buffer_impl(request))
+    }
+    fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
+        self.transfers.snapshot()
     }
     fn read_timestamps(
         &self,

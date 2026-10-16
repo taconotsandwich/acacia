@@ -75,6 +75,7 @@ impl MetalDevice {
             } => {
                 let destination = self.buffers.lock().get(*buffer)?.clone();
                 if !data.is_empty() {
+                    self.transfers.staged_buffer_write(data.len() as u64);
                     let source = packed_buffer.expect("non-empty writes reserve packed staging");
                     let source_offset = align_staging_offset(*packed_buffer_offset)?;
                     let end = source_offset.checked_add(data.len()).ok_or_else(|| {
@@ -114,6 +115,7 @@ impl MetalDevice {
                 let copy = texture_copy_layout(&texture.descriptor, *destination, *layout, *size)?;
                 let (upload, copy) = repack_texture_upload(data, copy)?;
                 let source = self.make_staging_buffer(&upload, "RHI write-texture staging")?;
+                self.transfers.staged_texture_write(data.len() as u64);
                 encode_buffer_to_texture(encoder, &source.value, &texture, copy)?;
                 staging.push(source);
             }
@@ -264,6 +266,7 @@ impl MetalDevice {
                 .ok_or_else(|| RhiError::ResourceExhausted {
                     reason: format!("Metal could not allocate {size} staging bytes"),
                 })?;
+            self.transfers.staging_allocation(size);
             NativeBuffer {
                 value,
                 descriptor: Arc::new(acacia_rhi::BufferDescriptor {

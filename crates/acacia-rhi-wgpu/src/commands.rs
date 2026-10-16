@@ -5,7 +5,7 @@ use acacia_rhi::collect_access_plan;
 use acacia_rhi::{
     BufferDataLayout, BufferTextureCopyView, FrameOperation, GraphicsCapabilities,
     OrderedSubmission, RhiError, RhiResult, SubmissionCatalog, SubmissionId, TextureCopyView,
-    TransferCommand, TransferPacket,
+    TransferCommand, TransferCounters, TransferPacket,
 };
 
 use crate::{
@@ -83,6 +83,11 @@ impl WgpuDevice {
                     stream.before_queue_write();
                     self.queue.write_buffer(&native.value, offset, &data);
                     stream.mark_queue_write();
+                    count_queue_write(
+                        &self.transfers,
+                        data.len(),
+                        TransferCounters::staged_buffer_write,
+                    );
                 }
                 TransferCommand::WriteTexture {
                     destination,
@@ -99,6 +104,11 @@ impl WgpuDevice {
                         extent(size),
                     );
                     stream.mark_queue_write();
+                    count_queue_write(
+                        &self.transfers,
+                        data.len(),
+                        TransferCounters::staged_texture_write,
+                    );
                 }
                 TransferCommand::CopyBufferToBuffer {
                     source,
@@ -267,6 +277,15 @@ fn texture_copy(texture: &NativeTexture, view: TextureCopyView) -> wgpu::TexelCo
         },
         aspect: texture_aspect(view.aspect),
     }
+}
+
+/// wgpu copies each non-empty queue write into a staging buffer of its own.
+fn count_queue_write(counters: &TransferCounters, bytes: usize, write: fn(&TransferCounters, u64)) {
+    if bytes == 0 {
+        return;
+    }
+    write(counters, bytes as u64);
+    counters.staging_allocation(bytes as u64);
 }
 
 fn data_layout(value: BufferDataLayout) -> wgpu::TexelCopyBufferLayout {

@@ -20,6 +20,7 @@ pub mod surface;
 #[doc(hidden)]
 pub mod table;
 pub mod timestamps;
+pub mod transfers;
 #[doc(hidden)]
 pub mod validation;
 
@@ -83,3 +84,6 @@ pub use surface::{
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, WindowSurfaceTarget,
 };
 pub use timestamps::{TimestampReadback, TimestampResults};
+#[doc(hidden)]
+pub use transfers::TransferCounters;
+pub use transfers::TransferStatistics;

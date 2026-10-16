@@ -281,6 +281,10 @@ impl RhiDevice for TimestampDevice {
         panic!("timestamp collection attempted general buffer readback")
     }
 
+    fn transfer_statistics(&self) -> TransferStatistics {
+        TransferStatistics::default()
+    }
+
     fn create_buffer(&self, _: &BufferDescriptor) -> RhiResult<BufferHandle> {
         panic!("unexpected buffer allocation")
     }

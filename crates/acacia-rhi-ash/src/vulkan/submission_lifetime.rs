@@ -129,6 +129,7 @@ impl StagingBuffer {
                 .map()?
         }
         .write(0, data)?;
+        staging.owner.transfers.staging_allocation(size);
         Ok(staging)
     }
 }

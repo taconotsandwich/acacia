@@ -102,6 +102,10 @@ impl RhiDevice for VulkanDevice {
         self.read_buffer_impl(request)
     }
 
+    fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
+        self.owner.transfers.snapshot()
+    }
+
     fn read_timestamps(
         &self,
         request: &acacia_rhi::TimestampReadback,

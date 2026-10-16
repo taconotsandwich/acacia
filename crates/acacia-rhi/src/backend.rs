@@ -135,6 +135,9 @@ pub trait RhiDevice: Send + Sync {
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress>;
     fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>>;
 
+    /// How the CPU writes submitted so far reached their destinations.
+    fn transfer_statistics(&self) -> crate::TransferStatistics;
+
     /// Polls timestamp results without waiting for the GPU. `None` means not ready.
     /// Retain the query set and do not reuse its slots until the result is consumed.
     fn read_timestamps(

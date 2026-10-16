@@ -6,7 +6,9 @@ use std::{
     },
 };
 
-use acacia_rhi::{table::Table, AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult};
+use acacia_rhi::{
+    table::Table, AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult, TransferCounters,
+};
 use ash::vk;
 
 use super::{
@@ -60,6 +62,7 @@ pub(super) struct DeviceOwner {
     physical_limits: vk::PhysicalDeviceLimits,
     max_sampler_allocation_count: u32,
     live_sampler_allocations: AtomicU32,
+    pub(super) transfers: TransferCounters,
     independent_blend: bool,
     depth_bias_clamp: bool,
     sampler_anisotropy: bool,
@@ -248,6 +251,7 @@ impl VulkanDevice {
             physical_limits: properties.limits,
             max_sampler_allocation_count: properties.limits.max_sampler_allocation_count,
             live_sampler_allocations: AtomicU32::new(0),
+            transfers: TransferCounters::default(),
             independent_blend: physical_features.independent_blend != vk::FALSE,
             depth_bias_clamp: physical_features.depth_bias_clamp != vk::FALSE,
             sampler_anisotropy,

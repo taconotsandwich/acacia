@@ -33,7 +33,7 @@ pub use acacia_rhi::{
     AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
     FactQuality, GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId,
     PowerClass, QueueCapabilities, QueueInfo, SoftwareAdapterPolicy, SubmissionId, SurfaceIssue,
-    TimestampResults, VideoDecodeProfile,
+    TimestampResults, TransferStatistics, VideoDecodeProfile,
 };
 
 #[cfg(any(

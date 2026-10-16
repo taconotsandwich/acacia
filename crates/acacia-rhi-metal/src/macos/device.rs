@@ -8,7 +8,7 @@ use acacia_rhi::{
     RenderPipelineHandle, RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle,
     ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor,
-    TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
+    TextureHandle, TextureViewDescriptor, TextureViewHandle, TransferCounters, VideoDecodeProfile,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
@@ -52,6 +52,7 @@ pub(crate) struct MetalDevice {
     pub(crate) surface_frames: Mutex<Table<NativeSurfaceFrame>>,
     pub(crate) submissions: Mutex<SubmissionState>,
     pub(crate) staging_pool: Mutex<Vec<NativeBuffer>>,
+    pub(crate) transfers: TransferCounters,
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) lost: Mutex<Option<String>>,
 }
@@ -94,6 +95,7 @@ impl MetalDevice {
                 inflight: VecDeque::new(),
             }),
             staging_pool: Mutex::new(Vec::new()),
+            transfers: TransferCounters::default(),
             deferred: Mutex::new(Vec::new()),
             lost: Mutex::new(None),
         }
@@ -201,6 +203,10 @@ impl RhiDevice for MetalDevice {
 
     fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
         self.read_buffer_impl(request)
+    }
+
+    fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
+        self.transfers.snapshot()
     }
 
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {

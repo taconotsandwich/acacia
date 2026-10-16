@@ -47,6 +47,10 @@ impl<'a> TransferRecorder<'a> {
                     .retain_texture(self.device, destination.texture)?;
                 let region = buffer_image_copy(&texture.descriptor, *destination, *layout, *size)?;
                 let staging = StagingBuffer::new(Arc::clone(&self.device.owner), data)?;
+                self.device
+                    .owner
+                    .transfers
+                    .staged_texture_write(data.len() as u64);
                 // SAFETY: validation proved the destination range and usage, the barrier stream
                 // placed the image in TRANSFER_DST_OPTIMAL, and both resources remain retained.
                 unsafe {
@@ -206,6 +210,10 @@ impl<'a> TransferRecorder<'a> {
         }
         let destination = self.resources.retain_buffer(self.device, destination)?;
         let staging = StagingBuffer::new(Arc::clone(&self.device.owner), data)?;
+        self.device
+            .owner
+            .transfers
+            .staged_buffer_write(data.len() as u64);
         let region = vk::BufferCopy::default()
             .src_offset(0)
             .dst_offset(destination_offset)

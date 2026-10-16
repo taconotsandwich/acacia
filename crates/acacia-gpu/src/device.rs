@@ -70,6 +70,12 @@ impl GpuDevice {
         &self.adapter
     }
 
+    /// How the CPU writes submitted to this device reached their destinations.
+    #[must_use]
+    pub fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
+        self.raw.transfer_statistics()
+    }
+
     /// Returns the Vulkan device wgpu already owns when that is the selected
     /// native backend.
     ///
