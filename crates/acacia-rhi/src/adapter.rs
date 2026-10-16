@@ -423,6 +423,20 @@ pub enum SoftwareAdapterPolicy {
     #[default]
     Forbid,
     Require,
+    /// Either class: hardware ranks first, software is the fallback.
+    Allow,
+}
+
+impl SoftwareAdapterPolicy {
+    /// Whether this policy admits an adapter of `class`.
+    #[must_use]
+    pub fn admits(self, class: DeviceClass) -> bool {
+        match self {
+            Self::Forbid => class != DeviceClass::Software,
+            Self::Require => class == DeviceClass::Software,
+            Self::Allow => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

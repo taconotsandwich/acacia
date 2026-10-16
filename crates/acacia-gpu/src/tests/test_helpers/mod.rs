@@ -40,6 +40,10 @@ fn adapter_parser_defaults_to_hardware_and_accepts_only_named_policies() {
         parse_gpu_test_adapter(Some(OsStr::new("software"))).unwrap(),
         SoftwareAdapterPolicy::Require
     );
+    assert_eq!(
+        parse_gpu_test_adapter(Some(OsStr::new("any"))).unwrap(),
+        SoftwareAdapterPolicy::Allow
+    );
     assert!(parse_gpu_test_adapter(Some(OsStr::new("auto"))).is_err());
     assert!(parse_gpu_test_adapter(Some(OsStr::new(""))).is_err());
 }

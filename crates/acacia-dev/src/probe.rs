@@ -32,6 +32,7 @@ static HARDWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure
     OnceLock::new();
 static SOFTWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure>> =
     OnceLock::new();
+static ANY_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure>> = OnceLock::new();
 static LINUX_NETWORK_ISOLATION_PREFLIGHT: OnceLock<Result<(), String>> = OnceLock::new();
 
 #[derive(Debug, Eq, PartialEq)]
@@ -219,6 +220,9 @@ fn cached_gpu_device(adapter: Option<&str>) -> Result<GpuDevice, GpuProbeFailure
         Some("software") => SOFTWARE_GPU_DEVICE_PREFLIGHT
             .get_or_init(|| probe_gpu_adapter("software"))
             .clone(),
+        Some("any") => ANY_GPU_DEVICE_PREFLIGHT
+            .get_or_init(|| probe_gpu_adapter("any"))
+            .clone(),
         _ => Err(GpuProbeFailure::new(
             GpuProbeFailureClass::InitializationFailed,
             "required GPU step has no valid adapter policy",
@@ -325,17 +329,14 @@ fn probe_gpu_adapter(adapter: &'static str) -> Result<GpuDevice, GpuProbeFailure
     let expected = match adapter {
         "hardware" => SoftwareAdapterPolicy::Forbid,
         "software" => SoftwareAdapterPolicy::Require,
+        "any" => SoftwareAdapterPolicy::Allow,
         _ => unreachable!("validated GPU adapter policy"),
     };
     config.adapter.software = expected;
     GpuDevice::new_with_config(&config)
         .and_then(|device| {
             let selected = device.adapter_info().device_class;
-            let valid = match expected {
-                SoftwareAdapterPolicy::Forbid => selected != DeviceClass::Software,
-                SoftwareAdapterPolicy::Require => selected == DeviceClass::Software,
-            };
-            if valid {
+            if expected.admits(selected) {
                 Ok(device)
             } else {
                 Err(GpuError::Command(format!(
