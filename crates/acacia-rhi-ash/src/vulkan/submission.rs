@@ -297,4 +297,4 @@ mod tests;
 
 #[cfg(test)]
 #[path = "../tests/vulkan/queue_wait/mod.rs"]
-mod queue_wait_tests;
+pub(super) mod queue_wait_tests;

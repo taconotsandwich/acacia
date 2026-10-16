@@ -16,7 +16,12 @@ use acacia_rhi::{
     TextureViewDescriptor, TransferCommand, TransferPacket,
 };
 
-use super::{device::VulkanDevice, live_device::live_adapter};
+use super::{
+    device::VulkanDevice,
+    live_device::live_adapter,
+    submission::queue_wait_tests::{finishes_during_wait, submit_unsignaled},
+    surface_types::FrameSubmissionState,
+};
 use window::XWindow;
 
 fn acquire(device: &VulkanDevice, surface: SurfaceHandle) -> SurfaceFrame {
@@ -268,4 +273,46 @@ fn live_two_surfaces_share_a_final_submission_and_retire_independently() {
     }
     device.destroy(ObjectHandle::Surface(first)).unwrap();
     device.destroy(ObjectHandle::Surface(second)).unwrap();
+}
+
+#[test]
+fn live_other_threads_use_the_device_while_a_presented_frame_finishes() {
+    let Some(window) = XWindow::open() else {
+        return;
+    };
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let (surface, _) = configured_surface(&device, window);
+    let frame = acquire(&device, surface);
+    let render = clear(&device, &frame, Color::BLACK);
+    device
+        .submit_with_present(submission(vec![render]), &[frame.token])
+        .unwrap();
+    // As if the GPU were still running the frame's final submission.
+    let (held, fence) = submit_unsignaled(&device);
+    device
+        .surface_frames
+        .submitted(frame.token, FrameSubmissionState::Ready(held));
+
+    let (finished, presented) = finishes_during_wait(
+        &device,
+        fence,
+        || device.present_surface_frame(frame),
+        || {
+            let buffer = device
+                .create_buffer(&BufferDescriptor {
+                    label: None,
+                    size: 16,
+                    usage: BufferUsages::COPY_DST,
+                    memory: MemoryIntent::GpuOnly,
+                })
+                .unwrap();
+            device.destroy(ObjectHandle::Buffer(buffer)).unwrap();
+        },
+    );
+
+    assert!(finished, "a resource waited for another thread's present");
+    presented.unwrap();
+    device.destroy(ObjectHandle::Surface(surface)).unwrap();
 }

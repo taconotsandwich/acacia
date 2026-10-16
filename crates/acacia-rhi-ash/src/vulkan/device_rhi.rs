@@ -143,10 +143,10 @@ impl RhiDevice for VulkanDevice {
     }
 
     fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
-        self.serialized(|| self.finish_surface_frame_impl(frame, true))
+        self.finish_surface_frame(frame, true)
     }
 
     fn discard_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
-        self.serialized(|| self.finish_surface_frame_impl(frame, false))
+        self.finish_surface_frame(frame, false)
     }
 }

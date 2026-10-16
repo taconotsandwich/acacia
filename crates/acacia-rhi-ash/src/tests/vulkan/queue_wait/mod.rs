@@ -111,7 +111,7 @@ fn read(device: &VulkanDevice, buffer: BufferHandle, after: SubmissionId) -> Vec
 
 /// Registers a submission whose fence stays unsignaled until `signal`, as work the GPU has not
 /// finished yet.
-fn submit_unsignaled(device: &VulkanDevice) -> (SubmissionId, vk::Fence) {
+pub(in crate::vulkan) fn submit_unsignaled(device: &VulkanDevice) -> (SubmissionId, vk::Fence) {
     let owner = Arc::clone(&device.owner);
     let pool = OwnedCommandPool::new(Arc::clone(&owner), owner.queue_family_index()).unwrap();
     let command_buffer = pool.allocate_primary().unwrap();
@@ -146,7 +146,7 @@ fn signal(device: &VulkanDevice, fence: vk::Fence) {
 /// Runs `wait` on one thread until it waits for the submission behind `fence`, then `work` on
 /// another. Signals the fence once `work` finishes or `PATIENCE` runs out, and returns whether
 /// `work` finished while `wait` was still waiting, with what `wait` returned.
-fn finishes_during_wait<T: Send>(
+pub(in crate::vulkan) fn finishes_during_wait<T: Send>(
     device: &VulkanDevice,
     fence: vk::Fence,
     wait: impl FnOnce() -> T + Send,
