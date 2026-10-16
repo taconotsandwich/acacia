@@ -482,6 +482,13 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
+            if cx
+                .resource_mut::<UiPresentationCommands>()
+                .is_some_and(|mut commands| asset_structure::cancel(event, &mut commands))
+            {
+                changed = true;
+                continue;
+            }
             if let Some(result) = self
                 .rename
                 .handle(event, &session)

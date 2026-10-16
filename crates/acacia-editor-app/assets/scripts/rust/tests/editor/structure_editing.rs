@@ -241,3 +241,57 @@ fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Slint's structure filter is a `FlatField` bound to the filter its edits
+/// set (`asset_structure.slint` 198-206): Escape puts that bound text back,
+/// so the text and the rows it filters stay, and lets go of the keyboard
+/// (`flat_field.slint` 115-125).
+#[test]
+fn escape_in_the_structure_filter_keeps_the_filter_and_drops_focus() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
+    let focused = |app: &App| {
+        app.world
+            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .documents()[0]
+            .focused
+            .get()
+    };
+    let shown = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let field = document.element_handle("structure-filter").unwrap();
+        let rows = acacia_ui::presentation_collection(
+            document,
+            acacia_ui_api::UiCollectionId::from_name("structure-rows"),
+        )
+        .map_or(0, |rows| rows.len());
+        (acacia_ui::presentation_text(document, field).unwrap(), rows)
+    };
+    let all = shown(&app).1;
+    let filter = {
+        let store = app.world.resource::<UiDocumentStore>();
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle("structure-filter")
+            .unwrap()
+    };
+    let at = menus::point(&app, entity, "structure-filter", None);
+    click_at(&mut app, at);
+    assert_eq!(focused(&app), Some(filter), "a click focuses the filter");
+    text_input(&mut app, true);
+    hierarchy_rows::type_text(&mut app, "zz");
+    let filtered = shown(&app);
+    assert_eq!(filtered.0, "zz");
+    assert!(filtered.1 < all, "the filter hides rows");
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    let field = focused(&app).is_some();
+    text_input(&mut app, field);
+    assert_eq!(shown(&app), filtered);
+    let snapshot = thread.handle().read().snapshot;
+    assert_eq!(snapshot.presentation.asset_structure.filter, "zz");
+    assert_eq!(focused(&app), None);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

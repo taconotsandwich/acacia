@@ -195,6 +195,17 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
     Some(Ok(()))
 }
 
+/// Escape in the filter lets go of the keyboard and keeps the filter, as
+/// Slint's `FlatField` does: it puts back its bound text, which its own
+/// edits set.
+pub fn cancel(event: &UiActionEvent, commands: &mut UiPresentationCommands) -> bool {
+    let cancel = event.kind() == UiActionKind::Cancel && event.authored_id() == "structure-filter";
+    if cancel {
+        commands.clear_focus(event.window());
+    }
+    cancel
+}
+
 /// The element a row key names: none for an element without an id.
 pub(crate) fn element(key: &str) -> &str {
     if key.starts_with("unidentified:") {
