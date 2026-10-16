@@ -122,6 +122,31 @@ fn dock_tabs_name_the_drag_or_the_selection() {
     thread.stop().unwrap();
 }
 
+/// A tab's hint closes once the pointer leaves the window, as it does when the
+/// pointer moves off the tab inside it.
+#[test]
+fn a_tab_hint_closes_when_the_pointer_leaves_the_window() {
+    let (mut app, thread, entity) = fixture();
+    settle(&mut app);
+    let element = item(&app, entity, "dock-tabs", "log", "dock-tab");
+    let point = hierarchy::center(&app, entity, element);
+    rest(&mut app, point);
+    assert!(shown(&app, entity).is_some());
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.ingest(&acacia_window::WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: acacia_window::WindowEventKind::PointerLeft {
+            pointer: acacia_window::WindowPointerId::MOUSE,
+            ends_press: false,
+        },
+    });
+    app.update();
+    assert_eq!(shown(&app, entity), None);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// A dragged tab hides its hint, as Slint's tabs do while a panel is dragged,
 /// and the drag still ends where it is dropped.
 #[test]

@@ -77,6 +77,48 @@ fn a_pointer_holding_a_button_stays_the_windows_when_it_leaves() {
     assert!(pointer.transitions().is_empty());
 }
 
+/// X11 reports a press dragged out of the window and back as a leave, motion
+/// outside and back inside, and no leave after the release, so a press that
+/// left once still lets go inside.
+#[test]
+fn a_press_dragged_out_and_back_lets_go_inside() {
+    let mut frames = frames_with(&[
+        moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
+        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false),
+        moved(PRIMARY_WINDOW_ID, -30.0, 20.0),
+        moved(PRIMARY_WINDOW_ID, 12.0, 20.0),
+    ]);
+
+    frames.begin_frame();
+    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false));
+    let pointer = mouse(&frames, PRIMARY_WINDOW_ID);
+    assert!(!pointer.is_outside());
+    assert!(!pointer.transitions()[0].sample.outside);
+    assert_eq!(pointer.position(), [12.0, 20.0]);
+}
+
+/// A press let go outside the window ends there through the leave the
+/// platform reports once the press stops holding the pointer: X11 sends one
+/// as the release ends its grab, and Wayland sends none before it.
+#[test]
+fn a_press_let_go_outside_ends_outside_on_the_leave_that_follows() {
+    let mut frames = frames_with(&[
+        moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
+        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false),
+        moved(PRIMARY_WINDOW_ID, -30.0, 20.0),
+        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false),
+    ]);
+
+    frames.begin_frame();
+    frames.ingest(&left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false));
+    let pointer = mouse(&frames, PRIMARY_WINDOW_ID);
+    assert!(pointer.is_outside());
+    assert!(pointer.buttons().is_empty());
+    assert!(pointer.transitions().is_empty());
+}
+
 #[test]
 fn leaving_that_ends_the_press_releases_every_button_outside() {
     let mut frames = frames_with(&[
