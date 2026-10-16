@@ -76,6 +76,12 @@ impl GpuDevice {
         self.raw.transfer_statistics()
     }
 
+    /// Whether every submission that used `buffer` has completed. Never waits. A
+    /// backend that does not track buffer use answers `false`.
+    pub fn buffer_idle(&self, buffer: &Buffer) -> Result<bool, GpuError> {
+        self.checked(self.raw.buffer_idle(buffer.raw()))
+    }
+
     /// Returns the Vulkan device wgpu already owns when that is the selected
     /// native backend.
     ///

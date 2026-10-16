@@ -9,6 +9,7 @@ pub mod compute_buffer;
 pub mod compute_shader;
 pub mod device;
 pub mod error;
+pub mod frame_slots;
 pub mod frame_upload_batch;
 pub mod handle;
 pub mod pipeline_cache;
@@ -74,6 +75,7 @@ pub use compute_shader::{
 };
 pub use device::{GpuDevice, GpuDeviceId, BINDLESS_TEXTURE_ARRAY_SIZE};
 pub use error::GpuError;
+pub use frame_slots::FrameSlots;
 pub use frame_upload_batch::FrameUploadBatch;
 pub use handle::{
     BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle,
