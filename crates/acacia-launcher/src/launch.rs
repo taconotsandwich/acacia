@@ -1,9 +1,7 @@
 use std::io::{Read, Seek, SeekFrom};
 use std::time::{Duration, Instant};
 
-use acacia_paths::bundle::{
-    bundled_macos_contents_dir_from_executable, outer_macos_contents_dir_from_helper_executable,
-};
+use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::install::{InstallLayout, Tool};
 
 use super::lifecycle::sanitize_filename;
@@ -86,11 +84,6 @@ pub fn launch_project(
         .env("ACACIA_EDITOR_PROJECT", &plan.project_path)
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
-    if std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").is_none() {
-        if let Some(dotnet_dir) = bundled_editor_dotnet_dir(&plan.executable) {
-            command.env("ACACIA_EDITOR_DOTNET_DIR", dotnet_dir);
-        }
-    }
     let child = command.spawn()?;
 
     config.active_sessions.push(EditorSession {
@@ -317,18 +310,4 @@ pub(crate) fn resolve_editor_executable_for(launcher: &Path) -> Result<PathBuf, 
     } else {
         Err(LauncherError::EditorNotFound(editor.display().to_string()))
     }
-}
-
-pub(crate) fn bundled_editor_dotnet_dir(editor_executable: &Path) -> Option<PathBuf> {
-    let executable_dir = editor_executable.parent()?;
-    let candidate =
-        if let Some(contents_dir) = bundled_macos_contents_dir_from_executable(editor_executable) {
-            contents_dir.join("lib/dotnet")
-        } else if executable_dir.file_name() == Some(std::ffi::OsStr::new("bin")) {
-            executable_dir.parent()?.join("lib/dotnet")
-        } else {
-            return None;
-        };
-
-    Some(candidate)
 }

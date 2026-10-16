@@ -17,7 +17,7 @@ mod platform;
 #[path = "build/process.rs"]
 mod process;
 use managed::{
-    ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
+    bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
     reset_metadata_assembly_list, resolve_editor_dotnet_tools, run_script_metadata_extraction,
     EditorDotnetTools,
 };
@@ -27,8 +27,8 @@ pub(super) use managed::{
 };
 #[cfg(test)]
 pub(super) use managed::{
-    resolve_editor_dotnet_tools_from_candidates, resolve_existing_package_script_projects,
-    workspace_root, EditorDotnetToolSource,
+    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
+    resolve_existing_package_script_projects, workspace_root, EditorDotnetToolSource,
 };
 #[cfg(test)]
 pub(super) use platform::run_streaming_command;
@@ -222,6 +222,13 @@ pub fn run_build_scripts_blocking(
     // repo-hosted helper projects from an app process runs into macOS document
     // access boundaries and is not part of the packaged editor contract.
     let mut editor_dotnet_tools = resolve_editor_dotnet_tools();
+    if editor_dotnet_tools.is_none() {
+        if let Some(dir) = bundled_dotnet_dir() {
+            return Err(EditorProjectError::BundledEngineMissing(
+                dir.display().to_string(),
+            ));
+        }
+    }
     if editor_dotnet_tools
         .as_ref()
         .is_none_or(EditorDotnetTools::can_rebuild_workspace_projects)

@@ -167,6 +167,9 @@ pub enum EditorProjectError {
     )]
     EnginePathsUnavailable,
 
+    #[error("this install has no managed engine at {0}; rebuild the bundle")]
+    BundledEngineMissing(String),
+
     #[error("dotnet build failed: {0}")]
     DotnetBuildFailed(String),
 

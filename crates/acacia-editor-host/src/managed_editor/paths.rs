@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use acacia_paths::install::InstallLayout;
+
 #[cfg(test)]
 #[path = "../../../acacia-engine-packages/src/tests/managed/test_fixture.rs"]
 mod managed_engine_test_fixture;
@@ -40,15 +42,16 @@ pub(super) fn editor_plugin_paths(extra_assembly: Option<&Path>) -> Vec<String> 
     paths
 }
 
+/// An install loads only the editor assemblies it ships; only an editor run
+/// out of cargo output looks in the working directory's build output.
 fn candidate_dotnet_dirs() -> Vec<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Ok(current_exe) = std::env::current_exe() {
-        if let Some(macos_dir) = current_exe.parent() {
-            if let Some(contents_dir) = macos_dir.parent() {
-                candidates.push(contents_dir.join("lib/dotnet"));
-            }
-        }
+    if let Some(bundle) = InstallLayout::current()
+        .as_ref()
+        .and_then(InstallLayout::bundle)
+    {
+        return vec![bundle.dotnet_dir()];
     }
+    let mut candidates = Vec::new();
     if let Ok(current_dir) = std::env::current_dir() {
         candidates.push(current_dir.join("target/dev-app/acacia.app/Contents/lib/dotnet"));
         candidates.push(current_dir.join("target/dotnet/bin/Acacia.Editor/Debug/net10.0"));

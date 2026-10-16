@@ -473,6 +473,7 @@ dependencies = [
  "acacia-file-lock",
  "acacia-import-cli",
  "acacia-node",
+ "acacia-paths",
  "acacia-pkg",
  "acacia-process-supervisor",
  "acacia-project",

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_paths::install::{Bundle, InstallLayout};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::project::EditorProjectError;
@@ -175,11 +176,35 @@ fn msbuild_escape_property_value(value: &str) -> String {
 }
 
 pub(super) fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
-    let workspace_candidates = workspace_dotnet_tool_candidates();
+    let bundled = bundled_dotnet_dir();
+    let workspace = match bundled {
+        Some(_) => Vec::new(),
+        None => workspace_dotnet_tool_candidates(),
+    };
+    resolve_editor_dotnet_tools_in(
+        std::env::var_os("ACACIA_ENGINE_DIR").map(PathBuf::from),
+        bundled,
+        &workspace,
+    )
+}
 
-    if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
-        let mut candidates = vec![PathBuf::from(dir)];
-        candidates.extend(workspace_candidates.iter().cloned());
+/// The managed assemblies the running editor's install ships, or `None` when
+/// the editor runs out of cargo output.
+pub(super) fn bundled_dotnet_dir() -> Option<PathBuf> {
+    InstallLayout::current()?.bundle().map(Bundle::dotnet_dir)
+}
+
+/// An install consumes only the assemblies it ships. Only an editor run out
+/// of cargo output falls back to the repository's own `target/dotnet`, the
+/// output the build rebuilds before it compiles scripts.
+pub(in crate::project) fn resolve_editor_dotnet_tools_in(
+    engine_dir: Option<PathBuf>,
+    bundled: Option<PathBuf>,
+    workspace: &[PathBuf],
+) -> Option<EditorDotnetTools> {
+    if let Some(dir) = engine_dir {
+        let mut candidates = vec![dir];
+        candidates.extend(workspace.iter().cloned());
         if let Some(tools) = resolve_editor_dotnet_tools_from_candidates(
             EditorDotnetToolSource::ExplicitEngineDir,
             &candidates,
@@ -187,30 +212,15 @@ pub(super) fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
             return Some(tools);
         }
     }
-
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe
-            .parent()
-            .and_then(Path::parent)
-            .map(|path| path.join("lib/dotnet"))
-        {
-            if let Some(tools) = resolve_editor_dotnet_tools_from_candidates(
-                EditorDotnetToolSource::AppBundle,
-                &[dir],
-            ) {
-                return Some(tools);
-            }
+    match bundled {
+        Some(dir) => {
+            resolve_editor_dotnet_tools_from_candidates(EditorDotnetToolSource::AppBundle, &[dir])
         }
-    }
-
-    if !workspace_candidates.is_empty() {
-        return resolve_editor_dotnet_tools_from_candidates(
+        None => resolve_editor_dotnet_tools_from_candidates(
             EditorDotnetToolSource::Workspace,
-            &workspace_candidates,
-        );
+            workspace,
+        ),
     }
-
-    None
 }
 
 fn workspace_dotnet_tool_candidates() -> Vec<PathBuf> {

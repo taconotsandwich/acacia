@@ -4,9 +4,8 @@ use super::*;
 use acacia_paths::install::{Bundle, Tool, INSTALL_IDENTITY_FILE};
 
 use crate::launch::{
-    bundled_editor_dotnet_dir, launch_plan_with_editor,
-    load_editor_package_manifest_for_executable, resolve_editor_executable_for,
-    wait_for_editor_startup,
+    launch_plan_with_editor, load_editor_package_manifest_for_executable,
+    resolve_editor_executable_for, wait_for_editor_startup,
 };
 
 fn installed(bundle: Bundle) -> Bundle {
@@ -66,48 +65,6 @@ fn a_bundle_without_its_editor_names_where_it_looked() {
             .contains(&bundle.tool(Tool::Editor).display().to_string()),
         "{error}"
     );
-}
-
-#[test]
-fn bundled_editor_dotnet_dir_tracks_macos_and_linux_layouts() {
-    let temp = tempfile::tempdir().unwrap();
-    let macos_editor = temp
-        .path()
-        .join("Acacia.app/Contents/MacOS/acacia-editor-app");
-    let macos_dotnet = temp.path().join("Acacia.app/Contents/lib/dotnet");
-    fs::create_dir_all(macos_editor.parent().unwrap()).unwrap();
-    fs::create_dir_all(&macos_dotnet).unwrap();
-    fs::write(macos_dotnet.join("Acacia.Editor.dll"), b"").unwrap();
-    fs::write(macos_dotnet.join("Acacia.Editor.runtimeconfig.json"), b"{}").unwrap();
-
-    assert_eq!(bundled_editor_dotnet_dir(&macos_editor), Some(macos_dotnet));
-
-    let linux_editor = temp.path().join("acacia-ubuntu/bin/acacia-editor-app");
-    let linux_dotnet = temp.path().join("acacia-ubuntu/lib/dotnet");
-    fs::create_dir_all(linux_editor.parent().unwrap()).unwrap();
-    fs::create_dir_all(&linux_dotnet).unwrap();
-    fs::write(linux_dotnet.join("Acacia.Editor.dll"), b"").unwrap();
-    fs::write(linux_dotnet.join("Acacia.Editor.runtimeconfig.json"), b"{}").unwrap();
-
-    assert_eq!(bundled_editor_dotnet_dir(&linux_editor), Some(linux_dotnet));
-    assert_eq!(
-        bundled_editor_dotnet_dir(&temp.path().join("target/debug/acacia-editor-app")),
-        None
-    );
-}
-
-#[test]
-fn bundled_editor_dotnet_dir_uses_outer_contents_for_helper_app() {
-    let temp = tempfile::tempdir().unwrap();
-    let outer_app = temp.path().join("Acacia.app");
-    let editor = outer_app
-        .join("Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app");
-    let outer_dotnet = outer_app.join("Contents/lib/dotnet");
-    fs::create_dir_all(editor.parent().unwrap()).unwrap();
-    fs::write(&editor, b"").unwrap();
-
-    assert!(!outer_dotnet.exists());
-    assert_eq!(bundled_editor_dotnet_dir(&editor), Some(outer_dotnet));
 }
 
 #[test]

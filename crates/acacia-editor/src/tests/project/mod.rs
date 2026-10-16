@@ -20,6 +20,7 @@ include!("components.rs");
 include!("import_settings.rs");
 include!("aseprite_import.rs");
 include!("lifecycle.rs");
+include!("dotnet_tools.rs");
 mod import_refresh;
 #[cfg(feature = "editor-package-acacia-ui")]
 include!("ui_document_css.rs");

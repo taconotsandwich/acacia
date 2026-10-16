@@ -513,6 +513,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::EntryProject(_)
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
+        | EditorProjectError::BundledEngineMissing(_)
         | EditorProjectError::DotnetBuildFailed(_)
         | EditorProjectError::SourceGeneratorBuildFailed(_)
         | EditorProjectError::EngineBuildFailed(_)
