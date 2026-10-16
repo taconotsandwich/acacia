@@ -342,7 +342,6 @@ fn add_light_component(
                 &[
                     ("color", vec3_value(*color)),
                     ("intensity", acacia_binary::Value::Float(*intensity as f64)),
-                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);
@@ -363,7 +362,6 @@ fn add_light_component(
                         acacia_binary::Value::Float(luminous_power(*intensity, -1.0) as f64),
                     ),
                     ("range", acacia_binary::Value::Float(*range as f64)),
-                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);
@@ -394,7 +392,6 @@ fn add_light_component(
                         "outer_angle",
                         acacia_binary::Value::Float(*outer_angle as f64),
                     ),
-                    ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
             )?;
             components.insert(component, payload);
