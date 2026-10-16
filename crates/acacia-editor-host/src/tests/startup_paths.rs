@@ -1,5 +1,7 @@
 use super::*;
 
+use acacia_paths::install::{Bundle, Tool, INSTALL_IDENTITY_FILE};
+
 #[test]
 fn startup_project_path_uses_positional_arg_before_env() {
     let resolved = startup_project_path_from(
@@ -32,57 +34,42 @@ fn startup_project_path_ignores_dash_prefixed_launch_args() {
     assert_eq!(resolved, PathBuf::from("/from/env"));
 }
 
-#[test]
-fn packaged_default_resolves_from_macos_app_executable() {
-    let workspace_default = Path::new("/workspace/samples/sample-3d-minimal");
-    let executable = Path::new("/Applications/Acacia.app/Contents/MacOS/acacia-editor-app");
+fn installed(bundle: Bundle) -> Bundle {
+    std::fs::create_dir_all(bundle.resources_dir()).unwrap();
+    std::fs::write(bundle.resources_dir().join(INSTALL_IDENTITY_FILE), b"{}").unwrap();
+    bundle
+}
 
-    assert_eq!(
-        resolve_default_project_path(Some(executable), None, workspace_default, |_| true),
-        PathBuf::from("/Applications/Acacia.app/Contents/Resources/samples/sample-3d-minimal")
-    );
+const WORKSPACE_DEFAULT: &str = "/workspace/samples/sample-3d-minimal";
+
+#[test]
+fn an_installed_editor_opens_the_sample_its_bundle_ships() {
+    let temp = tempfile::tempdir().unwrap();
+    for bundle in [
+        installed(Bundle::macos(temp.path().join("acacia.app/Contents"))),
+        installed(Bundle::prefix(temp.path().join("acacia-ubuntu"))),
+    ] {
+        assert_eq!(
+            resolve_default_project_path_from_executable(
+                Some(&bundle.tool(Tool::Editor)),
+                Path::new(WORKSPACE_DEFAULT),
+            ),
+            bundle.resources_dir().join("samples/sample-3d-minimal")
+        );
+    }
 }
 
 #[test]
-fn packaged_default_resolves_from_outer_app_for_helper_executable() {
-    let workspace_default = Path::new("/workspace/samples/sample-3d-minimal");
-    let executable = Path::new(
-        "/Applications/Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
+fn a_renamed_editor_helper_opens_the_outer_bundle_sample() {
+    let temp = tempfile::tempdir().unwrap();
+    let bundle = installed(Bundle::macos(temp.path().join("Acacia.app/Contents")));
+    let helper = temp.path().join(
+        "Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
     );
 
     assert_eq!(
-        resolve_default_project_path(Some(executable), None, workspace_default, |_| true),
-        PathBuf::from("/Applications/Acacia.app/Contents/Resources/samples/sample-3d-minimal")
-    );
-}
-
-#[test]
-fn packaged_default_resolves_from_linux_bin_executable() {
-    let workspace_default = Path::new("/workspace/samples/sample-3d-minimal");
-    let executable = Path::new("/opt/acacia/bin/acacia-editor-app");
-
-    assert_eq!(
-        resolve_default_project_path(Some(executable), None, workspace_default, |_| true),
-        PathBuf::from("/opt/acacia/resources/samples/sample-3d-minimal")
-    );
-}
-
-#[test]
-fn packaged_default_uses_canonical_executable_for_install_symlink() {
-    let workspace_default = Path::new("/workspace/samples/sample-3d-minimal");
-    let install_symlink = Path::new("/usr/local/bin/acacia-editor-app");
-    let canonical_executable = Path::new("/usr/local/share/acacia/bin/acacia-editor-app");
-    let canonical_project =
-        PathBuf::from("/usr/local/share/acacia/resources/samples/sample-3d-minimal");
-
-    assert_eq!(
-        resolve_default_project_path(
-            Some(install_symlink),
-            Some(canonical_executable),
-            workspace_default,
-            |candidate| candidate == canonical_project,
-        ),
-        canonical_project
+        resolve_default_project_path_from_executable(Some(&helper), Path::new(WORKSPACE_DEFAULT)),
+        bundle.resources_dir().join("samples/sample-3d-minimal")
     );
 }
 
@@ -90,34 +77,38 @@ fn packaged_default_uses_canonical_executable_for_install_symlink() {
 #[test]
 fn packaged_default_follows_an_install_profile_symlink() {
     let temp = tempfile::tempdir().unwrap();
-    let installed_root = temp.path().join("share/acacia");
-    let installed_executable = installed_root.join("bin/acacia-editor-app");
-    let installed_project = installed_root.join("resources/samples/sample-3d-minimal");
+    let bundle = installed(Bundle::prefix(temp.path().join("share/acacia")));
+    let installed_executable = bundle.tool(Tool::Editor);
     std::fs::create_dir_all(installed_executable.parent().unwrap()).unwrap();
-    std::fs::create_dir_all(&installed_project).unwrap();
     std::fs::write(&installed_executable, b"editor").unwrap();
-    let installed_project = installed_project.canonicalize().unwrap();
 
-    let convenience_executable = temp.path().join("bin/acacia-editor-app");
+    let convenience_executable = temp.path().join("links/acacia-editor-app");
     std::fs::create_dir_all(convenience_executable.parent().unwrap()).unwrap();
     std::os::unix::fs::symlink(&installed_executable, &convenience_executable).unwrap();
 
+    let bundle = Bundle::prefix(temp.path().join("share/acacia").canonicalize().unwrap());
     assert_eq!(
         resolve_default_project_path_from_executable(
             Some(&convenience_executable),
-            Path::new("/workspace/samples/sample-3d-minimal"),
+            Path::new(WORKSPACE_DEFAULT),
         ),
-        installed_project
+        bundle.resources_dir().join("samples/sample-3d-minimal")
     );
 }
 
 #[test]
-fn development_default_falls_back_to_workspace_sample() {
-    let workspace_default = Path::new("/workspace/samples/sample-3d-minimal");
-    let executable = Path::new("/workspace/target/debug/acacia-editor-app");
-
-    assert_eq!(
-        resolve_default_project_path(Some(executable), None, workspace_default, |_| false),
-        workspace_default
-    );
+fn a_cargo_built_editor_opens_the_workspace_sample() {
+    let temp = tempfile::tempdir().unwrap();
+    for executable in [
+        temp.path().join("target/debug/acacia-editor-app"),
+        temp.path().join("bin/acacia-editor-app"),
+    ] {
+        assert_eq!(
+            resolve_default_project_path_from_executable(
+                Some(&executable),
+                Path::new(WORKSPACE_DEFAULT),
+            ),
+            PathBuf::from(WORKSPACE_DEFAULT)
+        );
+    }
 }

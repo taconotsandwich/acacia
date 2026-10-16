@@ -229,7 +229,6 @@ pub(super) fn stage_linux_acacia_bundle(
     stage_tool_link(&bundle, Tool::Cli, cli_bin)?;
     stage_tool_link(&bundle, Tool::ImportWorker, import_worker_bin)?;
     copy_dotnet_bundle(root, &bundle.dotnet_dir(), dotnet_config, artifacts)?;
-    stage_editor_package_manifest(&bundle_dir.join("bin"), manifest_path)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     capture::write(&resources_dir.join(ENGINE_IDENTITY_FILE), identity)?;
     stage_sample_templates(root, &resources_dir)

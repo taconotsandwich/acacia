@@ -70,18 +70,32 @@ fn a_bundle_without_its_editor_names_where_it_looked() {
 #[test]
 fn editor_package_manifest_uses_outer_contents_for_helper_app() {
     let temp = tempfile::tempdir().unwrap();
-    let outer_app = temp.path().join("Acacia.app");
-    let editor = outer_app
-        .join("Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app");
-    let expected = write_editor_manifest(&outer_app.join("Contents/Resources"), "test", &[]);
-    fs::create_dir_all(editor.parent().unwrap()).unwrap();
-    fs::write(&editor, b"").unwrap();
+    let bundle = installed(Bundle::macos(temp.path().join("Acacia.app/Contents")));
+    let editor = temp.path().join(
+        "Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
+    );
+    let expected = write_editor_manifest(&bundle.resources_dir(), "test", &[]);
+    write_empty(&editor);
 
     assert_eq!(
         load_editor_package_manifest_for_executable(&editor)
             .unwrap()
             .unwrap(),
         expected
+    );
+}
+
+#[test]
+fn a_cargo_built_editor_has_no_package_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let bin_dir = temp.path().join("target/release");
+    let editor = bin_dir.join(Tool::Editor.file_name());
+    write_empty(&editor);
+    write_editor_manifest(&bin_dir, "core", &[]);
+
+    assert_eq!(
+        load_editor_package_manifest_for_executable(&editor).unwrap(),
+        None
     );
 }
 
@@ -104,12 +118,11 @@ fn launch_plan_uses_resolved_editor_and_log_dir() {
 fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    let bin_dir = temp.path().join("target/release");
-    let editor = bin_dir.join("acacia-editor-app");
+    let bundle = installed(Bundle::prefix(temp.path().join("acacia-ubuntu")));
+    let editor = bundle.tool(Tool::Editor);
     let project = temp.path().join("project");
-    fs::create_dir_all(&bin_dir).unwrap();
-    fs::write(&editor, b"").unwrap();
-    write_editor_manifest(&bin_dir, "core", &[]);
+    write_empty(&editor);
+    write_editor_manifest(&bundle.resources_dir(), "core", &[]);
     acacia_project::scaffold::create_project_with_packages(
         &project,
         "project",

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 /// Returns the `Contents` directory containing a macOS app executable.
-pub fn macos_contents_dir_from_executable(executable: &Path) -> Option<&Path> {
+pub(crate) fn macos_contents_dir_from_executable(executable: &Path) -> Option<&Path> {
     let executable_dir = executable.parent()?;
     if executable_dir.file_name() != Some(std::ffi::OsStr::new("MacOS")) {
         return None;
@@ -32,11 +32,4 @@ pub fn outer_macos_contents_dir_from_helper_executable(executable: &Path) -> Opt
         && library_dir.file_name() == Some(std::ffi::OsStr::new("Library"))
         && outer_contents_dir.file_name() == Some(std::ffi::OsStr::new("Contents")))
     .then_some(outer_contents_dir)
-}
-
-/// Returns the outer bundle `Contents` directory for a helper executable, or
-/// the executable's own `Contents` directory for a flat app bundle.
-pub fn bundled_macos_contents_dir_from_executable(executable: &Path) -> Option<&Path> {
-    outer_macos_contents_dir_from_helper_executable(executable)
-        .or_else(|| macos_contents_dir_from_executable(executable))
 }

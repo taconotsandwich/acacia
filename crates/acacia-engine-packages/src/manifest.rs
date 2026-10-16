@@ -1,5 +1,3 @@
-use std::path::{Path, PathBuf};
-
 use crate::catalog_hash;
 use crate::managed::managed_engine_package_defines;
 use crate::resolution::ResolvedEnginePackages;
@@ -65,21 +63,4 @@ impl EditorPackageBuildManifest {
             .cloned()
             .collect()
     }
-}
-
-pub fn editor_package_manifest_candidates_from_executable(executable: &Path) -> Vec<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Some(macos_dir) = executable.parent() {
-        if macos_dir.file_name().and_then(|name| name.to_str()) == Some("MacOS") {
-            if let Some(contents_dir) = macos_dir.parent() {
-                candidates.push(
-                    contents_dir
-                        .join("Resources")
-                        .join(EDITOR_BUILD_MANIFEST_FILE),
-                );
-            }
-        }
-        candidates.push(macos_dir.join(EDITOR_BUILD_MANIFEST_FILE));
-    }
-    candidates
 }

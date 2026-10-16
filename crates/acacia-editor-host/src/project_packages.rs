@@ -1,10 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
-    editor_package_manifest_candidates_from_executable, parse_editor_package_build_manifest_v1,
-    EditorPackageBuildManifest, EDITOR_BUILD_MANIFEST_FILE,
+    parse_editor_package_build_manifest_v1, EditorPackageBuildManifest, EDITOR_BUILD_MANIFEST_FILE,
 };
-use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
+use acacia_paths::install::InstallLayout;
 use acacia_project::manifest::ProjectManifest;
 
 pub fn validate_startup_editor_package_support(project_root: &Path) -> Result<(), String> {
@@ -34,31 +33,26 @@ fn startup_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest
 
     let executable = std::env::current_exe()
         .map_err(|err| format!("resolve current editor executable: {err}"))?;
-    for path in startup_editor_package_manifest_candidates(&executable) {
-        if path.exists() {
-            let text = std::fs::read_to_string(&path)
-                .map_err(|err| format!("read {}: {err}", path.display()))?;
-            let manifest = parse_editor_package_build_manifest_v1(&text)
-                .map_err(|err| format!("parse {}: {err}", path.display()))?;
-            return Ok(Some(manifest));
-        }
-    }
-    Ok(None)
+    let Some(path) = startup_editor_package_manifest_path(&executable).filter(|path| path.exists())
+    else {
+        return Ok(None);
+    };
+    let text =
+        std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let manifest = parse_editor_package_build_manifest_v1(&text)
+        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+    Ok(Some(manifest))
 }
 
-fn startup_editor_package_manifest_candidates(executable: &Path) -> Vec<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Some(contents_dir) = outer_macos_contents_dir_from_helper_executable(executable) {
-        candidates.push(
-            contents_dir
-                .join("Resources")
-                .join(EDITOR_BUILD_MANIFEST_FILE),
-        );
-    }
-    candidates.extend(editor_package_manifest_candidates_from_executable(
-        executable,
-    ));
-    candidates
+/// The package manifest an installed editor ships; cargo output has none.
+fn startup_editor_package_manifest_path(executable: &Path) -> Option<PathBuf> {
+    let layout = InstallLayout::of_executable(executable)?;
+    Some(
+        layout
+            .bundle()?
+            .resources_dir()
+            .join(EDITOR_BUILD_MANIFEST_FILE),
+    )
 }
 
 pub fn missing_editor_packages_for_project(

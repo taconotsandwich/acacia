@@ -363,25 +363,6 @@ fn editor_package_build_manifest_parser_accepts_only_v1() {
 }
 
 #[test]
-fn editor_manifest_path_candidates_cover_app_and_plain_binary() {
-    let app_exe = Path::new("/tmp/acacia.app/Contents/MacOS/acacia");
-    let candidates = editor_package_manifest_candidates_from_executable(app_exe);
-    assert_eq!(
-        candidates,
-        vec![
-            PathBuf::from("/tmp/acacia.app/Contents/Resources/editor-package-build.json"),
-            PathBuf::from("/tmp/acacia.app/Contents/MacOS/editor-package-build.json")
-        ]
-    );
-
-    let binary = Path::new("/tmp/target/debug/acacia-editor-app");
-    assert_eq!(
-        editor_package_manifest_candidates_from_executable(binary),
-        vec![PathBuf::from("/tmp/target/debug/editor-package-build.json")]
-    );
-}
-
-#[test]
 fn engine_package_crate_root_is_a_facade_over_focused_modules() {
     let lib_prefix = include_str!("../lib.rs")
         .split("#[cfg(test)]")

@@ -1,7 +1,6 @@
 use std::io::{Read, Seek, SeekFrom};
 use std::time::{Duration, Instant};
 
-use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::install::{InstallLayout, Tool};
 
 use super::lifecycle::sanitize_filename;
@@ -203,36 +202,27 @@ pub(crate) fn launch_plan_with_editor(
 pub fn load_editor_package_manifest_for_executable(
     executable: &Path,
 ) -> Result<Option<EditorPackageBuildManifest>, LauncherError> {
-    let mut candidates = Vec::new();
-    if let Some(contents_dir) = outer_macos_contents_dir_from_helper_executable(executable) {
-        candidates.push(
-            contents_dir
-                .join("Resources")
-                .join(EDITOR_BUILD_MANIFEST_FILE),
-        );
-    }
-    candidates.extend(editor_package_manifest_candidates_from_executable(
-        executable,
-    ));
-
-    for path in candidates {
-        if path.exists() {
-            let text = fs::read_to_string(&path).map_err(|source| {
-                LauncherError::EditorPackageManifestRead {
-                    path: path.display().to_string(),
-                    source,
-                }
-            })?;
-            let manifest = parse_editor_package_build_manifest_v1(&text).map_err(|source| {
-                LauncherError::EditorPackageManifestParse {
-                    path: path.display().to_string(),
-                    source,
-                }
-            })?;
-            return Ok(Some(manifest));
+    // Only an install ships a package manifest; cargo output has none.
+    let Some(path) = InstallLayout::of_executable(executable)
+        .as_ref()
+        .and_then(InstallLayout::bundle)
+        .map(|bundle| bundle.resources_dir().join(EDITOR_BUILD_MANIFEST_FILE))
+        .filter(|path| path.exists())
+    else {
+        return Ok(None);
+    };
+    let text =
+        fs::read_to_string(&path).map_err(|source| LauncherError::EditorPackageManifestRead {
+            path: path.display().to_string(),
+            source,
+        })?;
+    let manifest = parse_editor_package_build_manifest_v1(&text).map_err(|source| {
+        LauncherError::EditorPackageManifestParse {
+            path: path.display().to_string(),
+            source,
         }
-    }
-    Ok(None)
+    })?;
+    Ok(Some(manifest))
 }
 
 pub fn current_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest>, LauncherError>

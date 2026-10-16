@@ -28,8 +28,8 @@ pub use managed::{
     managed_engine_package_defines,
 };
 pub use manifest::{
-    editor_package_manifest_candidates_from_executable, parse_editor_package_build_manifest_v1,
-    EditorPackageBuildManifest, EditorPackageBuildManifestV1ParseError, EDITOR_BUILD_MANIFEST_FILE,
+    parse_editor_package_build_manifest_v1, EditorPackageBuildManifest,
+    EditorPackageBuildManifestV1ParseError, EDITOR_BUILD_MANIFEST_FILE,
     EDITOR_BUILD_MANIFEST_SCHEMA_V1,
 };
 pub use platform::{
