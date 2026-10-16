@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{atomic::AtomicU64, Arc, Mutex};
 
 use acacia_rhi::{
     validation::{
@@ -24,6 +24,8 @@ pub(super) struct NativeBuffer {
     pub value: vk::Buffer,
     pub allocation: Option<Allocation>,
     pub descriptor: Arc<BufferDescriptor>,
+    /// The latest submission that used this buffer, or 0 if none has.
+    pub last_submission: AtomicU64,
     owner: Arc<DeviceOwner>,
 }
 
@@ -118,6 +120,7 @@ impl VulkanDevice {
             value,
             allocation: None,
             descriptor: Arc::new(descriptor.clone()),
+            last_submission: AtomicU64::new(0),
             owner: Arc::clone(&self.owner),
         };
         native.allocation = Some(Allocation::for_buffer(

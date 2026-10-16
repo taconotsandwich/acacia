@@ -1,8 +1,6 @@
-#[cfg(feature = "submit-validation")]
-use acacia_rhi::collect_access_plan;
 use acacia_rhi::{
-    FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError, RhiResult,
-    SubmissionCatalog, SubmissionId, SurfaceFrameHandle,
+    collect_access_plan, FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError,
+    RhiResult, SubmissionCatalog, SubmissionId, SurfaceFrameHandle,
 };
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
@@ -20,8 +18,6 @@ fn validate_submission<'a>(
     {
         let (capabilities, catalog) = validation_context();
         submission.validate(capabilities, catalog)?;
-        // The discarded plan keeps the access walk honest until a backend consumes it.
-        collect_access_plan(submission, catalog)?;
     }
     #[cfg(not(feature = "submit-validation"))]
     let _ = (submission, validation_context);
@@ -37,6 +33,7 @@ impl MetalDevice {
         self.check_lost()?;
         self.reap_completed()?;
         validate_submission(&submission, || (&self.info.capabilities, self))?;
+        let plan = collect_access_plan(&submission, self)?;
         let command_buffer = self
             .queue
             .commandBuffer()
@@ -100,6 +97,7 @@ impl MetalDevice {
             submissions.next_id = submissions.next_id.checked_add(1).unwrap_or(0);
             submissions.latest_submitted = Some(id);
             command_buffer.commit();
+            self.mark_buffers_used(&plan, id);
             submissions.inflight.push_back(InflightSubmission {
                 id,
                 command_buffer,

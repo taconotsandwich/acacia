@@ -331,6 +331,10 @@ impl RhiDevice for WgpuDevice {
     fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
         self.transfers.snapshot()
     }
+    fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        // wgpu does not report which submissions use a buffer.
+        self.serialized(|| self.buffers.lock().get(buffer).map(|_| false))
+    }
     fn read_timestamps(
         &self,
         request: &acacia_rhi::TimestampReadback,

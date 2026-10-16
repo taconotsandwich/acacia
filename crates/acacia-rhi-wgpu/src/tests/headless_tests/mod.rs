@@ -12,9 +12,9 @@ use acacia_rhi::{
     BufferBindingType, BufferDescriptor, BufferReadback, BufferUsages, CommandPacket,
     ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, DeviceClass, DeviceDescriptor,
     FrameOperation, GraphicsFeatures, GraphicsLimitRequirements, GraphicsRequirements,
-    MemoryIntent, OrderedSubmission, RhiBackendFactory, RhiDevice, ShaderAbiCore, ShaderAbiEntry,
-    ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage, ShaderStages,
-    TransferCommand, TransferPacket,
+    MemoryIntent, ObjectHandle, OrderedSubmission, RhiBackendFactory, RhiDevice, ShaderAbiCore,
+    ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
+    ShaderStages, TransferCommand, TransferPacket,
 };
 
 use crate::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuBackendFactory};
@@ -135,6 +135,30 @@ fn compute_copy_oracle_rejects_layout_and_dispatch_mutations() {
             actual: 21,
         })
     );
+}
+
+#[test]
+fn buffers_are_never_reported_idle() {
+    let _device_reservation = reserve_native_device();
+    let device = if gpu_is_required() {
+        required_test_device()
+    } else {
+        let Some(device) = optional_test_device() else {
+            return;
+        };
+        device
+    };
+    let buffer = device
+        .create_buffer(&BufferDescriptor {
+            label: Some("untracked buffer".to_string()),
+            size: 16,
+            usage: BufferUsages::COPY_DST,
+            memory: MemoryIntent::CpuWriteOften,
+        })
+        .unwrap();
+    assert!(!device.buffer_idle(buffer).unwrap());
+    device.destroy(ObjectHandle::Buffer(buffer)).unwrap();
+    assert!(device.buffer_idle(buffer).is_err());
 }
 
 fn required_test_device() -> Arc<dyn RhiDevice> {

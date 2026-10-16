@@ -1,9 +1,12 @@
-use std::{collections::VecDeque, sync::Arc};
+use std::{
+    collections::VecDeque,
+    sync::{atomic::Ordering, Arc},
+};
 
 use acacia_rhi::{
-    collect_access_plan, validation::ValidationResolver, FrameOperation, GraphicsCapabilities,
-    OrderedSubmission, PollMode, RenderCommand, RhiError, RhiResult, SubmissionId,
-    SubmissionProgress, SurfaceFrameHandle,
+    collect_access_plan, validation::ValidationResolver, AccessPlan, BufferHandle, FrameOperation,
+    GraphicsCapabilities, OrderedSubmission, PollMode, RenderCommand, RhiError, RhiResult,
+    SubmissionId, SubmissionProgress, SurfaceFrameHandle,
 };
 use ash::vk;
 
@@ -113,6 +116,7 @@ impl VulkanDevice {
         .map_err(|error| backend_error("failed to submit Vulkan command buffer", error))?;
         drop(self.barrier_state.commit(lowering));
         surfaces.commit(&self.surface_frames, id);
+        mark_buffers_used(self, &plan, id);
         submissions.ids.advance();
         submissions.latest_submitted = Some(id);
         submissions.inflight.push_back(InflightSubmission {
@@ -144,6 +148,20 @@ impl VulkanDevice {
             latest_submitted: submissions.latest_submitted,
             latest_completed: submissions.latest_completed,
         })
+    }
+
+    pub(super) fn buffer_idle_impl(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        let mut submissions = lock(&self.submissions);
+        let last = SubmissionId::new(
+            lock(&self.buffers)
+                .get(buffer)?
+                .last_submission
+                .load(Ordering::Relaxed),
+        );
+        if !submission_completed(last, submissions.latest_completed) {
+            reap_completed(self, &mut submissions)?;
+        }
+        Ok(submission_completed(last, submissions.latest_completed))
     }
 
     pub(super) fn retire_all_submissions(&self) {
@@ -213,6 +231,26 @@ pub(super) fn validate_supported(submission: &OrderedSubmission) -> RhiResult<()
         }
     }
     Ok(())
+}
+
+/// Records that submission `id` uses every buffer in `plan`. Runs with the submission state
+/// locked, so a buffer's mark and the completed submissions are read consistently.
+fn mark_buffers_used(device: &VulkanDevice, plan: &AccessPlan, id: SubmissionId) {
+    let buffers = lock(&device.buffers);
+    for access in &plan.buffers {
+        // The plan resolved every handle, and api_gate keeps them alive until submit returns.
+        if let Ok(buffer) = buffers.get(access.buffer) {
+            buffer.last_submission.store(id.get(), Ordering::Relaxed);
+        }
+    }
+}
+
+/// Whether `last`, the latest submission to use a resource, has completed.
+pub(super) fn submission_completed(
+    last: Option<SubmissionId>,
+    latest_completed: Option<SubmissionId>,
+) -> bool {
+    last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
 }
 
 fn reap_completed(device: &VulkanDevice, submissions: &mut SubmissionState) -> RhiResult<()> {

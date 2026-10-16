@@ -1,8 +1,8 @@
 use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
-    BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiDevice, RhiError, RhiFuture,
-    RhiResult, SubmissionId, SubmissionProgress,
+    AccessPlan, BufferHandle, BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiDevice,
+    RhiError, RhiFuture, RhiResult, SubmissionId, SubmissionProgress,
 };
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -151,6 +151,7 @@ impl MetalDevice {
                 usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
                 memory: MemoryIntent::CpuReadback,
             }),
+            last_submission: None,
         };
         let command_buffer = self.serialized(|| {
             let command_buffer =
@@ -231,6 +232,38 @@ impl MetalDevice {
         });
         Ok(())
     }
+}
+
+impl MetalDevice {
+    pub(crate) fn buffer_idle_impl(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        let last = self.buffers.lock().get(buffer)?.last_submission;
+        if !submission_completed(last, self.submissions.lock().latest_completed) {
+            self.reap_completed()?;
+        }
+        Ok(submission_completed(
+            last,
+            self.submissions.lock().latest_completed,
+        ))
+    }
+
+    /// Records that submission `id` uses every buffer in `plan`.
+    pub(crate) fn mark_buffers_used(&self, plan: &AccessPlan, id: SubmissionId) {
+        let mut buffers = self.buffers.lock();
+        for access in &plan.buffers {
+            // The plan resolved every handle, and api_gate keeps them alive until submit returns.
+            if let Ok(buffer) = buffers.get_mut(access.buffer) {
+                buffer.last_submission = Some(id);
+            }
+        }
+    }
+}
+
+/// Whether `last`, the latest submission to use a resource, has completed.
+pub(crate) fn submission_completed(
+    last: Option<SubmissionId>,
+    latest_completed: Option<SubmissionId>,
+) -> bool {
+    last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
 }
 
 fn copy_buffer_bytes(buffer: &NativeBuffer, offset: u64, size: u64) -> Vec<u8> {

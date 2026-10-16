@@ -209,6 +209,10 @@ impl RhiDevice for MetalDevice {
         self.transfers.snapshot()
     }
 
+    fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        self.serialized(|| self.buffer_idle_impl(buffer))
+    }
+
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
         self.serialized(|| self.create_surface_impl(descriptor))
     }

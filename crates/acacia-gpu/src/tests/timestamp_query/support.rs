@@ -285,6 +285,10 @@ impl RhiDevice for TimestampDevice {
         TransferStatistics::default()
     }
 
+    fn buffer_idle(&self, _: BufferHandle) -> RhiResult<bool> {
+        panic!("timestamp collection asked whether a buffer is idle")
+    }
+
     fn create_buffer(&self, _: &BufferDescriptor) -> RhiResult<BufferHandle> {
         panic!("unexpected buffer allocation")
     }

@@ -106,6 +106,10 @@ impl RhiDevice for VulkanDevice {
         self.owner.transfers.snapshot()
     }
 
+    fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool> {
+        self.buffer_idle_impl(buffer)
+    }
+
     fn read_timestamps(
         &self,
         request: &acacia_rhi::TimestampReadback,

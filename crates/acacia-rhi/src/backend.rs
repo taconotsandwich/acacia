@@ -138,6 +138,11 @@ pub trait RhiDevice: Send + Sync {
     /// How the CPU writes submitted so far reached their destinations.
     fn transfer_statistics(&self) -> crate::TransferStatistics;
 
+    /// Whether every submission that used `buffer` has completed. Never waits, but retires
+    /// submissions that have completed since the last poll. A backend that does not track
+    /// buffer use answers `false`.
+    fn buffer_idle(&self, buffer: BufferHandle) -> RhiResult<bool>;
+
     /// Polls timestamp results without waiting for the GPU. `None` means not ready.
     /// Retain the query set and do not reuse its slots until the result is consumed.
     fn read_timestamps(

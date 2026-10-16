@@ -1,18 +1,21 @@
+use std::sync::atomic::Ordering;
+
 use acacia_rhi::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor, BufferUsages,
-    CommandPacket, CommandPosition, CommandSite, ComputeCommand, ComputePassPacket,
+    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor, BufferHandle,
+    BufferUsages, CommandPacket, CommandPosition, CommandSite, ComputeCommand, ComputePassPacket,
     ComputePipelineDescriptor, FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle,
     OrderedSubmission, PollMode, QuerySetHandle, RenderCommand, RenderPassDescriptor,
-    RenderPassPacket, RhiDevice, RhiError, ShaderEntryPointId, ShaderStages, TimestampWrites,
-    TransferCommand, TransferPacket,
+    RenderPassPacket, RhiDevice, RhiError, ShaderEntryPointId, ShaderStages, SubmissionId,
+    TimestampWrites, TransferCommand, TransferPacket,
 };
 
 use super::{
+    device::{lock, VulkanDevice},
     live_device::live_adapter,
     recording::{barrier_recording_position, PositionStream, StreamEvent},
     shaders::test_storage_compute_shader_descriptor,
-    submission::{validate_supported, SubmissionIdCounter},
+    submission::{submission_completed, validate_supported, SubmissionIdCounter},
 };
 
 fn command_position(operation: usize, command: usize) -> CommandPosition {
@@ -238,19 +241,12 @@ fn live_buffer_copy_submits_and_waits() {
     device.destroy(ObjectHandle::Buffer(destination)).unwrap();
 }
 
-#[test]
-fn live_compute_dispatch_writes_a_storage_buffer_and_waits() {
-    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
-        return;
-    };
-    let buffer = device
-        .create_buffer(&BufferDescriptor {
-            label: Some("live compute storage".into()),
-            size: 4,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-            memory: MemoryIntent::GpuOnly,
-        })
-        .expect("the storage buffer is created");
+/// A one-workgroup dispatch of the storage-writing shader with `buffer` bound,
+/// and the objects to destroy once it has run.
+fn storage_dispatch(
+    device: &VulkanDevice,
+    buffer: BufferHandle,
+) -> (FrameOperation, Vec<ObjectHandle>) {
     let layout = device
         .create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: None,
@@ -293,7 +289,7 @@ fn live_compute_dispatch_writes_a_storage_buffer_and_waits() {
             constants: Vec::new(),
         })
         .expect("the storage compute pipeline is created");
-    let work = submission(FrameOperation::Compute(ComputePassPacket {
+    let operation = FrameOperation::Compute(ComputePassPacket {
         label: Some("live storage dispatch".into()),
         timestamp_writes: None,
         commands: vec![
@@ -305,22 +301,163 @@ fn live_compute_dispatch_writes_a_storage_buffer_and_waits() {
             },
             ComputeCommand::DispatchWorkgroups([1, 1, 1]),
         ],
-    }));
+    });
+    let objects = vec![
+        ObjectHandle::ComputePipeline(pipeline),
+        ObjectHandle::Shader(shader),
+        ObjectHandle::BindGroup(group),
+        ObjectHandle::BindGroupLayout(layout),
+    ];
+    (operation, objects)
+}
 
-    let id = device.submit(work).expect("compute submission succeeds");
+#[test]
+fn live_compute_dispatch_writes_a_storage_buffer_and_waits() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffer = device
+        .create_buffer(&BufferDescriptor {
+            label: Some("live compute storage".into()),
+            size: 4,
+            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
+            memory: MemoryIntent::GpuOnly,
+        })
+        .expect("the storage buffer is created");
+    let (dispatch, objects) = storage_dispatch(&device, buffer);
+
+    let id = device
+        .submit(submission(dispatch))
+        .expect("compute submission succeeds");
     let progress = device
         .poll(PollMode::WaitFor(id))
         .expect("waiting for the compute dispatch succeeds");
     assert_eq!(progress.latest_submitted, Some(id));
     assert_eq!(progress.latest_completed, Some(id));
 
-    device
-        .destroy(ObjectHandle::ComputePipeline(pipeline))
-        .unwrap();
-    device.destroy(ObjectHandle::Shader(shader)).unwrap();
-    device.destroy(ObjectHandle::BindGroup(group)).unwrap();
-    device
-        .destroy(ObjectHandle::BindGroupLayout(layout))
-        .unwrap();
+    for object in objects {
+        device.destroy(object).unwrap();
+    }
     device.destroy(ObjectHandle::Buffer(buffer)).unwrap();
+}
+
+#[test]
+fn a_buffer_is_idle_once_its_last_submission_has_completed() {
+    let id = SubmissionId::new;
+    assert!(submission_completed(None, None));
+    assert!(submission_completed(None, id(5)));
+    assert!(!submission_completed(id(3), None));
+    assert!(!submission_completed(id(3), id(2)));
+    assert!(submission_completed(id(3), id(3)));
+    assert!(submission_completed(id(3), id(4)));
+}
+
+fn tracked_buffer(device: &VulkanDevice, usage: BufferUsages) -> BufferHandle {
+    device
+        .create_buffer(&BufferDescriptor {
+            label: Some("tracked buffer".into()),
+            size: 16,
+            usage,
+            memory: MemoryIntent::CpuWriteOften,
+        })
+        .expect("the tracked buffer is created")
+}
+
+fn last_submission(device: &VulkanDevice, buffer: BufferHandle) -> u64 {
+    lock(&device.buffers)
+        .get(buffer)
+        .expect("the tracked buffer is alive")
+        .last_submission
+        .load(Ordering::Relaxed)
+}
+
+fn write(buffer: BufferHandle) -> TransferCommand {
+    TransferCommand::WriteBuffer {
+        buffer,
+        offset: 0,
+        data: vec![9; 16],
+    }
+}
+
+#[test]
+fn live_submissions_mark_every_buffer_they_use() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let written = tracked_buffer(&device, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
+    let copied = tracked_buffer(&device, BufferUsages::COPY_DST);
+    let bound = tracked_buffer(&device, BufferUsages::STORAGE);
+    let untouched = tracked_buffer(&device, BufferUsages::COPY_DST);
+    let (dispatch, objects) = storage_dispatch(&device, bound);
+    let first = device
+        .submit(OrderedSubmission {
+            label: None,
+            packets: vec![CommandPacket {
+                label: None,
+                operations: vec![
+                    FrameOperation::Transfer(TransferPacket {
+                        label: None,
+                        commands: vec![
+                            write(written),
+                            TransferCommand::CopyBufferToBuffer {
+                                source: written,
+                                source_offset: 0,
+                                destination: copied,
+                                destination_offset: 0,
+                                size: 16,
+                            },
+                        ],
+                    }),
+                    dispatch,
+                ],
+            }],
+        })
+        .unwrap();
+    for buffer in [written, copied, bound] {
+        assert_eq!(last_submission(&device, buffer), first.get());
+    }
+    assert_eq!(last_submission(&device, untouched), 0);
+
+    let second = device
+        .submit(submission(FrameOperation::Transfer(TransferPacket {
+            label: None,
+            commands: vec![write(written)],
+        })))
+        .unwrap();
+    assert_eq!(last_submission(&device, written), second.get());
+    assert_eq!(last_submission(&device, bound), first.get());
+
+    device.poll(PollMode::WaitFor(second)).unwrap();
+    for buffer in [written, copied, bound, untouched] {
+        assert!(device.buffer_idle(buffer).unwrap());
+    }
+    for object in objects {
+        device.destroy(object).unwrap();
+    }
+    device.destroy(ObjectHandle::Buffer(written)).unwrap();
+    assert!(device.buffer_idle(written).is_err());
+}
+
+#[test]
+fn live_buffer_idle_retires_completed_submissions_without_a_poll() {
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let buffer = tracked_buffer(&device, BufferUsages::COPY_DST);
+    let id = device
+        .submit(submission(FrameOperation::Transfer(TransferPacket {
+            label: None,
+            commands: vec![write(buffer)],
+        })))
+        .unwrap();
+    // SAFETY: no other thread uses this device. Waiting completes the submission but
+    // leaves its retirement to the device.
+    unsafe { device.owner.raw().device_wait_idle() }.unwrap();
+    // Only a retired submission counts as completed, so this holds only if the
+    // query retired it.
+    assert!(device.buffer_idle(buffer).unwrap());
+    assert_eq!(
+        device.poll(PollMode::Poll).unwrap().latest_completed,
+        Some(id)
+    );
 }

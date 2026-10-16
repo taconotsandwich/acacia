@@ -275,6 +275,7 @@ impl MetalDevice {
                     usage: BufferUsages::COPY_SRC,
                     memory: MemoryIntent::CpuWriteOften,
                 }),
+                last_submission: None,
             }
         };
         buffer.value.setLabel(Some(&NSString::from_str(label)));

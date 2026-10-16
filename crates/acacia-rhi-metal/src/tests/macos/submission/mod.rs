@@ -4,11 +4,13 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferDescriptor, BufferReadback, BufferUsages, CommandPacket, FrameOperation, MemoryIntent,
-    ObjectHandle, OrderedSubmission, PollMode, RhiDevice, TransferCommand, TransferPacket,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
+    MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, RhiDevice, SubmissionId,
+    TransferCommand, TransferPacket,
 };
-use objc2_metal::{MTLCopyAllDevices, MTLDevice, MTLResource, MTLStorageMode};
+use objc2_metal::{MTLCommandBuffer, MTLCopyAllDevices, MTLDevice, MTLResource, MTLStorageMode};
 
+use super::submission_completed;
 use crate::macos::{capabilities::adapter_info, device::MetalDevice};
 
 /// Byte written by the submission named in the readback request.
@@ -188,4 +190,111 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
     device
         .destroy(ObjectHandle::Buffer(second_scratch))
         .expect("Metal destroyed the second ballast buffer");
+}
+
+#[test]
+fn a_buffer_is_idle_once_its_last_submission_has_completed() {
+    let id = SubmissionId::new;
+    assert!(submission_completed(None, None));
+    assert!(submission_completed(None, id(5)));
+    assert!(!submission_completed(id(3), None));
+    assert!(!submission_completed(id(3), id(2)));
+    assert!(submission_completed(id(3), id(3)));
+    assert!(submission_completed(id(3), id(4)));
+}
+
+fn tracked_buffer(device: &MetalDevice, usage: BufferUsages) -> BufferHandle {
+    device
+        .create_buffer(&BufferDescriptor {
+            label: Some("tracked buffer".to_string()),
+            size: 16,
+            usage,
+            memory: MemoryIntent::CpuWriteOften,
+        })
+        .expect("Metal allocated the tracked buffer")
+}
+
+fn last_submission(device: &MetalDevice, buffer: BufferHandle) -> Option<SubmissionId> {
+    device
+        .buffers
+        .lock()
+        .get(buffer)
+        .expect("the tracked buffer remains registered")
+        .last_submission
+}
+
+fn transfer(commands: Vec<TransferCommand>) -> OrderedSubmission {
+    OrderedSubmission {
+        label: None,
+        packets: vec![CommandPacket {
+            label: None,
+            operations: vec![FrameOperation::Transfer(TransferPacket {
+                label: None,
+                commands,
+            })],
+        }],
+    }
+}
+
+fn write(buffer: BufferHandle) -> TransferCommand {
+    TransferCommand::WriteBuffer {
+        buffer,
+        offset: 0,
+        data: vec![9; 16],
+    }
+}
+
+#[test]
+fn submissions_mark_every_buffer_they_use() {
+    let device = open_device();
+    let written = tracked_buffer(&device, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
+    let copied = tracked_buffer(&device, BufferUsages::COPY_DST);
+    let untouched = tracked_buffer(&device, BufferUsages::COPY_DST);
+    let first = device
+        .submit(transfer(vec![
+            write(written),
+            TransferCommand::CopyBufferToBuffer {
+                source: written,
+                source_offset: 0,
+                destination: copied,
+                destination_offset: 0,
+                size: 16,
+            },
+        ]))
+        .unwrap();
+    assert_eq!(last_submission(&device, written), Some(first));
+    assert_eq!(last_submission(&device, copied), Some(first));
+    assert_eq!(last_submission(&device, untouched), None);
+
+    let second = device.submit(transfer(vec![write(written)])).unwrap();
+    assert_eq!(last_submission(&device, written), Some(second));
+    assert_eq!(last_submission(&device, copied), Some(first));
+
+    device.poll(PollMode::WaitFor(second)).unwrap();
+    for buffer in [written, copied, untouched] {
+        assert!(device.buffer_idle(buffer).unwrap());
+    }
+    device.destroy(ObjectHandle::Buffer(written)).unwrap();
+    assert!(device.buffer_idle(written).is_err());
+}
+
+#[test]
+fn buffer_idle_retires_completed_submissions_without_a_poll() {
+    let device = open_device();
+    let buffer = tracked_buffer(&device, BufferUsages::COPY_DST);
+    let id = device.submit(transfer(vec![write(buffer)])).unwrap();
+    let command_buffer = device
+        .submissions
+        .lock()
+        .inflight
+        .back()
+        .expect("the write is in flight")
+        .command_buffer
+        .clone();
+    // Waiting on the command buffer itself completes the submission but leaves its
+    // retirement to the device.
+    command_buffer.waitUntilCompleted();
+    assert_eq!(device.submissions.lock().latest_completed, None);
+    assert!(device.buffer_idle(buffer).unwrap());
+    assert_eq!(device.submissions.lock().latest_completed, Some(id));
 }

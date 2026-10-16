@@ -105,6 +105,7 @@ impl MetalDevice {
         Ok(self.buffers.lock().insert(NativeBuffer {
             value,
             descriptor: Arc::new(descriptor.clone()),
+            last_submission: None,
         }))
     }
 
@@ -490,6 +491,7 @@ impl MetalDevice {
                 usage: BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC,
                 memory: MemoryIntent::CpuReadback,
             }),
+            last_submission: None,
         };
         Ok(self.query_sets.lock().insert(NativeQuerySet {
             buffer,
