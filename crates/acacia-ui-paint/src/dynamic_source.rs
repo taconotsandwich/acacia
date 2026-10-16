@@ -71,10 +71,15 @@ pub enum UiDynamicSourceFormat {
     Rgba8,
     /// Three eight-bit planes with 4:2:0 chroma subsampling.
     Yuv420Planar,
+    /// A texture its producer rendered on paint's device, sampled where it
+    /// is. Its pixels are opaque or carry straight alpha, as an `Rgba8`
+    /// frame's do: paint blends every image the same way.
+    Texture,
 }
 
 impl UiDynamicSourceFormat {
-    /// How many bytes one frame of `width` by `height` occupies.
+    /// How many bytes one frame of `width` by `height` occupies. A texture
+    /// stays on the device and occupies none.
     pub fn frame_bytes(self, width: u32, height: u32) -> usize {
         match self {
             Self::Rgba8 => (width as usize)
@@ -87,6 +92,7 @@ impl UiDynamicSourceFormat {
                         .saturating_mul(height.div_ceil(2) as usize)
                         .saturating_mul(2),
                 ),
+            Self::Texture => 0,
         }
     }
 }
@@ -108,6 +114,16 @@ pub struct UiDynamicFrame<'a> {
 pub enum UiDynamicFramePayload<'a> {
     Rgba8(&'a [u8]),
     Yuv420Planar(UiDynamicPlanarFrame<'a>),
+    Texture(UiDynamicTextureFrame<'a>),
+}
+
+/// A frame its producer published through a texture exchange.
+#[derive(Clone, Copy)]
+pub struct UiDynamicTextureFrame<'a> {
+    pub frame: &'a acacia_gpu::ExchangeFrame,
+    /// Told which submission sampled the frame, so the producer can write
+    /// its slot again.
+    pub consumer: &'a acacia_gpu::TextureConsumer,
 }
 
 #[derive(Clone, Copy)]
@@ -141,6 +157,16 @@ pub enum UiDynamicSourceRefusal {
         plane: &'static str,
     },
     NonFiniteTransform,
+    /// A texture made on another device than the one paint draws with.
+    ForeignDevice,
+    /// A texture paint cannot sample as an image: only sRGB-encoded eight-bit
+    /// color decodes to what the image shader blends.
+    UnsupportedFormat(acacia_gpu::TextureFormat),
+    /// A texture whose size disagrees with the frame's dimensions.
+    SizeMismatch {
+        declared: [u32; 2],
+        found: [u32; 2],
+    },
     /// The device refused the texture or the upload.
     Gpu(acacia_gpu::GpuError),
 }
@@ -164,6 +190,17 @@ impl std::fmt::Display for UiDynamicSourceRefusal {
             Self::NonFiniteTransform => {
                 write!(f, "the frame has a non-finite color or sample transform")
             }
+            Self::ForeignDevice => {
+                write!(f, "the frame's texture belongs to another device")
+            }
+            Self::UnsupportedFormat(format) => {
+                write!(f, "a {format:?} texture cannot be sampled as an image")
+            }
+            Self::SizeMismatch { declared, found } => write!(
+                f,
+                "a frame declared as {}x{} has a {}x{} texture",
+                declared[0], declared[1], found[0], found[1]
+            ),
         }
     }
 }
@@ -234,8 +271,9 @@ impl UiDynamicImageSources {
     ///
     /// Everything a CPU can settle is settled here and nowhere else: the
     /// identity must be registered, the frame must have pixels, and its byte
-    /// count must agree with its dimensions and the source's format. The
-    /// device is only reached once a frame has passed all three, so an owner
+    /// count must agree with its dimensions and the source's format. A
+    /// texture must instead be one paint can sample, at the frame's size. The
+    /// device is only reached once a frame has passed all of them, so an owner
     /// gets the same refusal in a world assembled without one.
     pub fn admit(
         &self,
@@ -287,6 +325,24 @@ impl UiDynamicImageSources {
                     .all(|value| value.is_finite())
                 {
                     return Err(UiDynamicSourceRefusal::NonFiniteTransform);
+                }
+            }
+            (UiDynamicSourceFormat::Texture, UiDynamicFramePayload::Texture(texture)) => {
+                let texture = &texture.frame.texture;
+                let format = texture.format();
+                if !matches!(
+                    format,
+                    acacia_gpu::TextureFormat::Rgba8UnormSrgb
+                        | acacia_gpu::TextureFormat::Bgra8UnormSrgb
+                ) {
+                    return Err(UiDynamicSourceRefusal::UnsupportedFormat(format));
+                }
+                let found = [texture.width(), texture.height()];
+                if found != [frame.width, frame.height] {
+                    return Err(UiDynamicSourceRefusal::SizeMismatch {
+                        declared: [frame.width, frame.height],
+                        found,
+                    });
                 }
             }
             _ => return Err(UiDynamicSourceRefusal::FormatMismatch),

@@ -29,7 +29,7 @@ pub use color::srgb_to_linear;
 pub use dynamic_source::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePump, UiDynamicFramePumps,
     UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame, UiDynamicSourceFormat,
-    UiDynamicSourceId, UiDynamicSourceRefusal,
+    UiDynamicSourceId, UiDynamicSourceRefusal, UiDynamicTextureFrame,
 };
 pub use feature::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,

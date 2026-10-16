@@ -140,6 +140,15 @@ pub struct ImageTextureEntry {
     pub bind_groups: [acacia_gpu::api::BindGroup; 2],
     pub revision: Option<u64>,
     pub(crate) planar: Option<planar::PlanarImage>,
+    /// For a texture source: the frame its texture was lent as.
+    pub(crate) sampled: Option<SampledTexture>,
+}
+
+/// A frame a producer lent paint, handed back once a submission that comes
+/// after every draw of it is known.
+pub(crate) struct SampledTexture {
+    consumer: acacia_gpu::TextureConsumer,
+    generation: u64,
 }
 
 pub struct UiGpuBuffers {

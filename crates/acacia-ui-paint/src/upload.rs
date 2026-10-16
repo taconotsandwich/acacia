@@ -184,6 +184,11 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     let pipeline_res = &*pipeline_res;
     let atlas = &mut *atlas;
     let gpu_buffers = &mut *gpu_buffers;
+    // First, so a texture source whose element unmounted still hands its last
+    // frame back to the producer.
+    if let Err(error) = gpu_buffers.report_sampled_textures(gpu) {
+        tracing::warn!(%error, "failed to report sampled UI textures");
+    }
     // An element that unmounted took its source out of the registry; this is
     // where its texture and bind group go with it.
     if let Some(dynamic_sources) = dynamic_sources.as_deref() {

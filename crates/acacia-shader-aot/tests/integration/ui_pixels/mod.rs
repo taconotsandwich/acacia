@@ -24,6 +24,7 @@ mod modes;
 mod resize;
 mod shadows;
 mod small_images;
+mod texture_sources;
 mod world_entries;
 mod world_text;
 pub use modes::CanvasMode;

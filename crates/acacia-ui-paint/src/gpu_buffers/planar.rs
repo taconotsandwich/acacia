@@ -141,6 +141,7 @@ fn create_entry(
             color,
             uniform: None,
         }),
+        sampled: None,
     })
 }
 
