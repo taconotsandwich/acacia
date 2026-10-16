@@ -18,6 +18,9 @@ mod limits;
 mod live_device;
 mod mappings;
 mod memory;
+#[cfg(test)]
+#[path = "tests/vulkan/memory_fixtures/mod.rs"]
+mod memory_fixtures;
 mod pass_state;
 mod pipeline_mappings;
 mod pipeline_validation;

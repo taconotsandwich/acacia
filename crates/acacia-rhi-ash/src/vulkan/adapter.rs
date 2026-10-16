@@ -253,7 +253,10 @@ impl VulkanInstance {
             )),
             physical_device_id: Some(PhysicalDeviceId::Uuid(id_properties.device_uuid)),
             device_class: device_class(properties.device_type),
-            address_space: Fact::inferred(address_space(&memory_properties)),
+            address_space: Fact::inferred(address_space(
+                device_class(properties.device_type),
+                &memory_properties,
+            )),
             power_class: Fact::inferred(power_class(device_class(properties.device_type))),
             removable: Fact::unavailable(),
             headless: Fact::unavailable(),
@@ -354,7 +357,10 @@ fn power_class(device_class: DeviceClass) -> PowerClass {
     }
 }
 
-pub(crate) fn address_space(properties: &vk::PhysicalDeviceMemoryProperties) -> AddressSpace {
+pub(crate) fn address_space(
+    device_class: DeviceClass,
+    properties: &vk::PhysicalDeviceMemoryProperties,
+) -> AddressSpace {
     let mut device_local_heaps = 0usize;
     let mut host_visible_device_local_heaps = 0usize;
 
@@ -378,6 +384,9 @@ pub(crate) fn address_space(properties: &vk::PhysicalDeviceMemoryProperties) -> 
 
     match (device_local_heaps, host_visible_device_local_heaps) {
         (0, _) => AddressSpace::Unknown,
+        // A discrete card's memory is its own even when the host can map all of
+        // it through a resizable BAR: host access still crosses the bus.
+        _ if device_class == DeviceClass::Discrete => AddressSpace::Separate,
         (local, visible) if local == visible => AddressSpace::Unified,
         (_, 0) => AddressSpace::Separate,
         _ => AddressSpace::Mixed,

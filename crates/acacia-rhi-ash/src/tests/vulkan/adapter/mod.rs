@@ -1,5 +1,8 @@
 use super::*;
 
+use crate::vulkan::memory_fixtures::{
+    discrete_with_256_mib_bar, llvmpipe, unified_memory, whole_vram_mapped,
+};
 use acacia_rhi::{
     AstcBlock, AstcChannel, GraphicsLimits, TextureFormat, TextureFormatCapabilities,
     TextureFormatFeatures, TextureUsages,
@@ -85,7 +88,10 @@ fn a_device_local_heap_reachable_from_the_host_is_a_unified_address_space() {
         ],
     );
 
-    assert_eq!(address_space(&properties), AddressSpace::Unified);
+    assert_eq!(
+        address_space(DeviceClass::Integrated, &properties),
+        AddressSpace::Unified
+    );
 }
 
 #[test]
@@ -101,7 +107,10 @@ fn a_device_local_heap_with_no_host_visible_type_is_a_separate_address_space() {
         ],
     );
 
-    assert_eq!(address_space(&properties), AddressSpace::Separate);
+    assert_eq!(
+        address_space(DeviceClass::Integrated, &properties),
+        AddressSpace::Separate
+    );
 }
 
 #[test]
@@ -117,7 +126,10 @@ fn one_host_reachable_device_local_heap_among_several_is_a_mixed_address_space()
         ],
     );
 
-    assert_eq!(address_space(&properties), AddressSpace::Mixed);
+    assert_eq!(
+        address_space(DeviceClass::Integrated, &properties),
+        AddressSpace::Mixed
+    );
 }
 
 #[test]
@@ -127,7 +139,52 @@ fn an_adapter_with_no_device_local_heap_has_an_unknown_address_space() {
         &[(vk::MemoryPropertyFlags::HOST_VISIBLE, 0)],
     );
 
-    assert_eq!(address_space(&properties), AddressSpace::Unknown);
+    assert_eq!(
+        address_space(DeviceClass::Integrated, &properties),
+        AddressSpace::Unknown
+    );
+}
+
+#[test]
+fn discrete_vram_is_a_separate_address_space_even_when_the_host_can_map_all_of_it() {
+    for fixture in [whole_vram_mapped(), discrete_with_256_mib_bar()] {
+        assert_eq!(
+            address_space(device_class(fixture.device_type), &fixture.properties),
+            AddressSpace::Separate
+        );
+    }
+}
+
+#[test]
+fn integrated_and_cpu_adapters_whose_local_memory_the_host_maps_are_unified() {
+    for fixture in [unified_memory(), llvmpipe()] {
+        assert_eq!(
+            address_space(device_class(fixture.device_type), &fixture.properties),
+            AddressSpace::Unified
+        );
+    }
+}
+
+#[test]
+fn heaps_report_which_memory_the_host_can_map() {
+    let heaps = memory_heaps(&whole_vram_mapped().properties, None);
+    assert_eq!(
+        heaps[0].properties,
+        MemoryPropertyFlags::HOST_VISIBLE
+            | MemoryPropertyFlags::HOST_COHERENT
+            | MemoryPropertyFlags::HOST_CACHED
+    );
+    assert_eq!(
+        heaps[1].properties,
+        MemoryPropertyFlags::DEVICE_LOCAL
+            | MemoryPropertyFlags::HOST_VISIBLE
+            | MemoryPropertyFlags::HOST_COHERENT
+    );
+    let heaps = memory_heaps(&discrete_with_256_mib_bar().properties, None);
+    assert_eq!(heaps[0].properties, MemoryPropertyFlags::DEVICE_LOCAL);
+    assert!(heaps[2]
+        .properties
+        .contains(MemoryPropertyFlags::DEVICE_LOCAL | MemoryPropertyFlags::HOST_VISIBLE));
 }
 
 #[test]
