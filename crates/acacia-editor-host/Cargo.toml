@@ -165,7 +165,7 @@ editor-package-acacia-window = [
 ]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
 route-samples = ["editor-package-acacia-editor"]
-test-support = ["dep:acacia-gpu-test-support"]
+test-support = ["dep:acacia-gpu-test-support", "acacia-editor?/test-support"]
 
 [dependencies]
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }

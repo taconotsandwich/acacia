@@ -29,6 +29,8 @@ mod build;
 mod css_assets;
 #[path = "session/extensions.rs"]
 mod extensions;
+#[path = "session/file_facts.rs"]
+mod file_facts;
 #[cfg(feature = "editor-package-acacia-graph")]
 #[path = "session/graphs.rs"]
 mod graphs;
@@ -198,6 +200,9 @@ pub struct EditorSession {
     timeline_view: crate::presentation::timeline::TimelineView,
     workspace: WorkspaceDomain,
     snapshots: SnapshotHandle,
+    /// What the recents file stamped as when the background scan last read
+    /// it, so the scan reads it again only once it changed.
+    recents_stamp: Option<crate::file_stamp::FileStamp>,
     launcher: LauncherService,
     extensions: ExtensionDomain,
     #[cfg(feature = "editor-package-acacia-graph")]
@@ -226,6 +231,7 @@ impl Default for EditorSession {
             animation_view: crate::presentation::animation::AnimationView::default(),
             timeline_view: crate::presentation::timeline::TimelineView::default(),
             snapshots,
+            recents_stamp: None,
             launcher: LauncherService::new(),
             extensions: ExtensionDomain::default(),
             #[cfg(feature = "editor-package-acacia-graph")]
@@ -256,6 +262,7 @@ impl EditorSession {
 
     pub fn with_launcher(mut self, launcher: LauncherService) -> Self {
         self.launcher = launcher;
+        self.recents_stamp = None;
         self
     }
 

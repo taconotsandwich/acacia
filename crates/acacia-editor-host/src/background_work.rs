@@ -207,6 +207,12 @@ impl BackgroundWorkCoordinator {
             asset_changes.extend(state.imported_asset_actions.update(session.assets()));
             state.last_import_action_scan = now;
         }
+        // Another window rewriting the recents reports itself nowhere, so
+        // their file is checked as often as the assets: a metadata read, and
+        // a read of the file only once that moved.
+        if scan_due && session.reread_recent_projects() {
+            extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Project]);
+        }
         if !asset_changes.is_empty() {
             let visible =
                 render.refresh_imported_assets(&asset_changes.changed, &asset_changes.removed);

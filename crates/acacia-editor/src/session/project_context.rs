@@ -4,6 +4,7 @@ use std::sync::Arc;
 use acacia_api_manifest::DescriptorManifest;
 use acacia_import::ProjectImportService;
 
+use super::file_facts::FileFacts;
 use super::{project, EditorProjectError, EditorSession, ExtensionDomain, WorkspaceDomain};
 use crate::{
     project::LoadedProjectInfo,
@@ -475,7 +476,7 @@ impl EditorSession {
     /// [`Self::publish_snapshot`], not every value someone built to read a
     /// field.
     pub fn snapshot(&self) -> EditorPanelSnapshot {
-        self.build_snapshot()
+        self.build_snapshot(FileFacts::read(self))
     }
 
     /// A cheap, `Send + Sync` handle onto the latest published snapshot. Clone
@@ -493,7 +494,8 @@ impl EditorSession {
     /// Build the current panel snapshot, publish it through the shared handle,
     /// and return the published value. The version rises on every call.
     pub fn publish_snapshot(&self) -> Arc<EditorPanelSnapshot> {
-        self.snapshots.publish(self.build_snapshot())
+        let snapshot = self.build_snapshot(FileFacts::read(self));
+        self.snapshots.publish(snapshot)
     }
 
     /// How many panel snapshots sessions have built on this thread, for tests
@@ -503,7 +505,7 @@ impl EditorSession {
         SNAPSHOT_BUILDS.with(std::cell::Cell::get)
     }
 
-    fn build_snapshot(&self) -> EditorPanelSnapshot {
+    pub(super) fn build_snapshot(&self, files: FileFacts) -> EditorPanelSnapshot {
         #[cfg(any(test, feature = "test-support"))]
         SNAPSHOT_BUILDS.with(|builds| builds.set(builds.get() + 1));
         let mut snapshot = self.workspace.state.snapshot();
@@ -527,18 +529,9 @@ impl EditorSession {
             String::new()
         };
         self.fill_query_facts(&mut snapshot);
-        // The Timeline and Animation panels bind against different selected
-        // `.acaciadata` types. Parse them here (the session can reach project
-        // source files) so the panel sinks read strict context data straight off
-        // the snapshot.
-        #[cfg(feature = "editor-package-acacia-timeline")]
-        {
-            snapshot.timeline_panel = project::selected_timeline_view(&self.workspace.state);
-        }
-        #[cfg(feature = "editor-package-acacia-animation3d")]
-        {
-            snapshot.animation_panel = project::selected_animation_view(&self.workspace.state);
-        }
+        // What it shows from files the session does not own comes as read,
+        // so a build from facts it already has touches no disk.
+        files.fill(&mut snapshot);
         snapshot.log_panel = self.log_view.project(&snapshot);
         snapshot.animation_selection = self.animation_view.project(&snapshot);
         snapshot.timeline_selection = self.timeline_view.project(&snapshot);

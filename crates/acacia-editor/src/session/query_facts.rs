@@ -13,10 +13,10 @@ impl EditorSession {
     /// session -- has to travel with the snapshot
     /// instead. Failures travel too: the message a
     /// query would have reported is carried in place of the value, so the
-    /// snapshot answer and the session answer stay identical.
+    /// snapshot answer and the session answer stay identical. The launcher
+    /// recents are filled with the other facts read from files.
     pub(super) fn fill_query_facts(&self, snapshot: &mut EditorPanelSnapshot) {
         snapshot.play_state_snapshot = self.play_snapshot();
-        snapshot.recent_projects = self.recent_projects();
         let project_root = PathBuf::from(self.project_path());
         if project_root.as_os_str().is_empty() {
             snapshot.asset_importers = Err(String::new());

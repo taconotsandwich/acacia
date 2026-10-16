@@ -1,6 +1,7 @@
 pub mod asset_tree;
 pub mod authoring_source;
 pub mod data_fields;
+pub mod file_stamp;
 pub mod project_paths;
 pub mod dock {
     pub mod controller;

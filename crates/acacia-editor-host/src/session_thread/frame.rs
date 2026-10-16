@@ -253,12 +253,18 @@ impl SessionState {
             services.session().borrow_mut().publish_snapshot();
         } else {
             // A step that changed the session without saying so would leave
-            // the panels stale until something else publishes.
+            // the panels stale until something else publishes. What the
+            // snapshot shows from files is taken from the published one:
+            // another program writing one is no such step, and background
+            // work reports it once it reads the file again.
             #[cfg(any(test, feature = "test-support"))]
-            assert!(
-                services.session().borrow().snapshot() == *published,
-                "a tick that reported no change changed the snapshot"
-            );
+            {
+                let session = services.session().borrow();
+                assert!(
+                    session.snapshot_from_published_files() == *published,
+                    "a tick that reported no change changed the snapshot"
+                );
+            }
         }
         let surfaces = render.surfaces;
         let asset_preview = match (surfaces.asset_preview_frame, surfaces.asset_preview_image) {

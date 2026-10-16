@@ -1,0 +1,78 @@
+use super::EditorSession;
+#[cfg(feature = "editor-package-acacia-animation3d")]
+use crate::state::AnimationPanelView;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use crate::state::TimelinePanelView;
+use crate::{recent::RecentProjectEntry, state::EditorPanelSnapshot};
+
+/// What the snapshot shows from files the session does not own: another
+/// window can rewrite the recents, and any editor the selected timeline or
+/// animation clip. A clip is an asset, so the import watcher reports its
+/// edits; the recents are checked by [`EditorSession::reread_recent_projects`].
+pub(super) struct FileFacts {
+    recent_projects: Vec<RecentProjectEntry>,
+    #[cfg(feature = "editor-package-acacia-timeline")]
+    timeline_panel: Option<TimelinePanelView>,
+    #[cfg(feature = "editor-package-acacia-animation3d")]
+    animation_panel: Option<AnimationPanelView>,
+}
+
+impl FileFacts {
+    /// Read the files as they are now.
+    pub(super) fn read(session: &EditorSession) -> Self {
+        Self {
+            recent_projects: session.launcher.recent_projects(),
+            // The Timeline and Animation panels bind against different
+            // selected `.acaciadata` types. Parse them here (the session can
+            // reach project source files) so the panel sinks read strict
+            // context data straight off the snapshot.
+            #[cfg(feature = "editor-package-acacia-timeline")]
+            timeline_panel: crate::project::selected_timeline_view(&session.workspace.state),
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            animation_panel: crate::project::selected_animation_view(&session.workspace.state),
+        }
+    }
+
+    /// The facts `snapshot` shows.
+    #[cfg(any(test, feature = "test-support"))]
+    fn of(snapshot: &EditorPanelSnapshot) -> Self {
+        Self {
+            recent_projects: snapshot.recent_projects.clone(),
+            #[cfg(feature = "editor-package-acacia-timeline")]
+            timeline_panel: snapshot.timeline_panel.clone(),
+            #[cfg(feature = "editor-package-acacia-animation3d")]
+            animation_panel: snapshot.animation_panel.clone(),
+        }
+    }
+
+    pub(super) fn fill(self, snapshot: &mut EditorPanelSnapshot) {
+        snapshot.recent_projects = self.recent_projects;
+        #[cfg(feature = "editor-package-acacia-timeline")]
+        {
+            snapshot.timeline_panel = self.timeline_panel;
+        }
+        #[cfg(feature = "editor-package-acacia-animation3d")]
+        {
+            snapshot.animation_panel = self.animation_panel;
+        }
+    }
+}
+
+impl EditorSession {
+    /// Read the recents again if their file changed since this last read
+    /// them, and report whether they differ from the published ones, so a
+    /// caller polling the disk can publish.
+    pub fn reread_recent_projects(&mut self) -> bool {
+        self.launcher
+            .recent_projects_if_changed(&mut self.recents_stamp)
+            .is_some_and(|recents| recents != self.snapshots.read().snapshot.recent_projects)
+    }
+
+    /// The current snapshot showing what the published one shows from
+    /// files, built without touching the disk, so a test build can compare
+    /// it with the published one exactly.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn snapshot_from_published_files(&self) -> EditorPanelSnapshot {
+        self.build_snapshot(FileFacts::of(&self.snapshots.read().snapshot))
+    }
+}

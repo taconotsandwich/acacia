@@ -18,6 +18,8 @@ use crate::{
     viewport_contract::ViewportRenderer,
 };
 
+mod files;
+
 /// How often the session ticks in these tests: fast, so waiting out a few
 /// dozen ticks stays short.
 const TICK: Duration = Duration::from_millis(2);
@@ -60,10 +62,17 @@ fn watched(handle: &SessionHandle) -> Arc<Wakes> {
 
 fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::LogCollectorSender) {
     let recents = temp.path().join("recent-projects.toml");
+    live_session_of(move || isolated_session(recents))
+}
+
+/// Make the session `build` returns live, with the services a frontend uses.
+fn live_session_of(
+    build: impl FnOnce() -> EditorSession + Send + 'static,
+) -> (SessionThread, acacia_console::LogCollectorSender) {
     let (logs, receiver) = acacia_console::LogCollector::channel();
     let thread = SessionThread::spawn_services(move || {
         EditorServices::new(EditorServiceInputs {
-            session: std::rc::Rc::new(std::cell::RefCell::new(isolated_session(recents))),
+            session: std::rc::Rc::new(std::cell::RefCell::new(build())),
             managed_editor: std::rc::Rc::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             renderers: VisibleRenderers {
