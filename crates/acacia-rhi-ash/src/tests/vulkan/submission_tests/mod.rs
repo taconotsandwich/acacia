@@ -379,6 +379,18 @@ fn write(buffer: BufferHandle) -> TransferCommand {
     }
 }
 
+/// A use of both buffers that, unlike a write the host may apply itself,
+/// always runs on the GPU.
+fn copy(source: BufferHandle, destination: BufferHandle) -> TransferCommand {
+    TransferCommand::CopyBufferToBuffer {
+        source,
+        source_offset: 0,
+        destination,
+        destination_offset: 0,
+        size: 16,
+    }
+}
+
 #[test]
 fn live_submissions_mark_every_buffer_they_use() {
     let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
@@ -397,16 +409,7 @@ fn live_submissions_mark_every_buffer_they_use() {
                 operations: vec![
                     FrameOperation::Transfer(TransferPacket {
                         label: None,
-                        commands: vec![
-                            write(written),
-                            TransferCommand::CopyBufferToBuffer {
-                                source: written,
-                                source_offset: 0,
-                                destination: copied,
-                                destination_offset: 0,
-                                size: 16,
-                            },
-                        ],
+                        commands: vec![write(written), copy(written, copied)],
                     }),
                     dispatch,
                 ],
@@ -421,10 +424,11 @@ fn live_submissions_mark_every_buffer_they_use() {
     let second = device
         .submit(submission(FrameOperation::Transfer(TransferPacket {
             label: None,
-            commands: vec![write(written)],
+            commands: vec![copy(written, copied)],
         })))
         .unwrap();
     assert_eq!(last_submission(&device, written), second.get());
+    assert_eq!(last_submission(&device, copied), second.get());
     assert_eq!(last_submission(&device, bound), first.get());
 
     device.poll(PollMode::WaitFor(second)).unwrap();
@@ -443,11 +447,12 @@ fn live_buffer_idle_retires_completed_submissions_without_a_poll() {
     let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
+    let source = tracked_buffer(&device, BufferUsages::COPY_SRC);
     let buffer = tracked_buffer(&device, BufferUsages::COPY_DST);
     let id = device
         .submit(submission(FrameOperation::Transfer(TransferPacket {
             label: None,
-            commands: vec![write(buffer)],
+            commands: vec![copy(source, buffer)],
         })))
         .unwrap();
     // SAFETY: no other thread uses this device. Waiting completes the submission but

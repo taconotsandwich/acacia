@@ -18,7 +18,7 @@ fn counting_device() -> Option<GpuDevice> {
 }
 
 #[test]
-fn gpu_only_writes_are_counted_as_staged_transfers() {
+fn writes_behind_an_earlier_reader_are_counted_as_staged_transfers() {
     let Some(gpu) = counting_device() else {
         return;
     };
@@ -30,6 +30,13 @@ fn gpu_only_writes_are_counted_as_staged_transfers() {
             usage: BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
         })
         .expect("write target buffer");
+    let earlier = gpu
+        .create_buffer(&BufferDescriptor {
+            label: Some("earlier reader target"),
+            size: 256,
+            usage: BufferUsages::COPY_DST,
+        })
+        .expect("earlier reader target buffer");
     let texture = gpu
         .create_texture(&TextureDescriptor {
             label: Some("counted write texture"),
@@ -52,6 +59,9 @@ fn gpu_only_writes_are_counted_as_staged_transfers() {
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("two counted buffer writes"),
     });
+    // The copy reads the written bytes first, so the writes must wait for it
+    // on the GPU whatever memory the buffer is in.
+    encoder.copy_buffer_to_buffer(&buffer, 0, &earlier, 0, 256);
     encoder.write_buffer(&buffer, 0, &[1; 16]);
     encoder.write_buffer(&buffer, 64, &[2; 48]);
     gpu.submit(encoder.finish()).expect("submit buffer writes");

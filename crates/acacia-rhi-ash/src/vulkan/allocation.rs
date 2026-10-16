@@ -118,12 +118,15 @@ impl Allocation {
         self.memory_flags
     }
 
+    /// Whether the host can map this allocation's memory.
+    pub fn host_visible(&self) -> bool {
+        self.memory_flags
+            .contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
+    }
+
     /// The caller must synchronize host accesses against pending GPU accesses to this allocation.
     pub unsafe fn map(&self) -> RhiResult<MappedAllocation<'_>> {
-        if !self
-            .memory_flags
-            .contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
-        {
+        if !self.host_visible() {
             return Err(RhiError::InvalidDescriptor {
                 object: "Vulkan allocation",
                 reason: "the host cannot map memory that is not host-visible".to_string(),
@@ -268,9 +271,13 @@ fn allocation_info(
             requirements.memory_type_bits
         ),
     })?;
-    // Host-mapped buffers stay mapped for their whole life, so each host access is a plain
-    // memory access rather than a map and an unmap.
-    let flags = if resource == Resource::MappedBuffer {
+    // Buffers in memory the host reaches stay mapped for their whole life, so each host access,
+    // including a write applied in place at submit, is a plain memory access rather than a map
+    // and an unmap.
+    let host_visible = properties.memory_types_as_slice()[index as usize]
+        .property_flags
+        .contains(vk::MemoryPropertyFlags::HOST_VISIBLE);
+    let flags = if resource != Resource::Image && host_visible {
         vk_mem::AllocationCreateFlags::MAPPED
     } else {
         vk_mem::AllocationCreateFlags::empty()

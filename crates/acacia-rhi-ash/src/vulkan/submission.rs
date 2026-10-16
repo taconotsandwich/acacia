@@ -82,9 +82,14 @@ impl VulkanDevice {
         validate_submission(&submission, || (&self.adapter().capabilities, self))?;
         // Retiring here as well as on poll keeps a caller that never polls from holding
         // every completed submission's staging and resources.
-        reap_completed(self, &mut lock(&self.submissions))?;
-        let plan = collect_access_plan(&submission, self)?;
+        let latest_completed = {
+            let mut submissions = lock(&self.submissions);
+            reap_completed(self, &mut submissions)?;
+            submissions.latest_completed
+        };
+        let mut plan = collect_access_plan(&submission, self)?;
         validate_render_pass_hazards(&submission, &plan)?;
+        let direct = self.take_direct_writes(&submission, &mut plan, latest_completed);
 
         // RhiDevice::submit acquires api_gate before entering this method. Holding that lock across
         // both lowering and vkQueueSubmit serializes concurrent callers, so barrier state updates
@@ -94,7 +99,7 @@ impl VulkanDevice {
         for synchronization in &surfaces.presentations {
             lowering.finish_surface(*synchronization, self)?;
         }
-        let recording = record_submission(self, &submission, &lowering.schedule)?;
+        let recording = record_submission(self, &submission, &lowering.schedule, &direct)?;
         let fence = OwnedFence::new(Arc::clone(&self.owner))?;
         let command_buffers = [recording.command_buffer()];
         let wait_stages = vec![vk::PipelineStageFlags::ALL_COMMANDS; surfaces.waits.len()];
@@ -104,6 +109,7 @@ impl VulkanDevice {
             .wait_dst_stage_mask(&wait_stages)
             .signal_semaphores(&surfaces.signals);
         let submit_infos = [submit_info];
+        self.write_directly(&direct)?;
         let mut submissions = lock(&self.submissions);
         let id = submissions.ids.current()?;
         // SAFETY: api_gate provides the queue's required external synchronization; command_buffer

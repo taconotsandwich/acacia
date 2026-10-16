@@ -6,6 +6,7 @@ mod compute;
 mod device;
 mod device_rhi;
 mod device_setup;
+mod direct_writes;
 mod error;
 mod factory;
 mod features;

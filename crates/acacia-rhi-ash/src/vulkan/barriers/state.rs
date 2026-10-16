@@ -177,14 +177,19 @@ impl BarrierState {
     }
 }
 
-pub(super) fn range_bounds(range: BufferRange) -> (u64, u64) {
+pub(in crate::vulkan) fn range_bounds(range: BufferRange) -> (u64, u64) {
     let end = range
         .size
         .map_or(u64::MAX, |size| range.offset.saturating_add(size));
     (range.offset, end)
 }
 
-pub(super) fn overlaps(left_start: u64, left_end: u64, right_start: u64, right_end: u64) -> bool {
+pub(in crate::vulkan) fn overlaps(
+    left_start: u64,
+    left_end: u64,
+    right_start: u64,
+    right_end: u64,
+) -> bool {
     left_start < right_end && right_start < left_end
 }
 

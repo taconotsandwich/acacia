@@ -10,6 +10,7 @@ use super::{
     barriers::{render_operation_flags, BarrierBatch, BarrierSchedule},
     compute::ComputeRecorder,
     device::VulkanDevice,
+    direct_writes::DirectWrite,
     error::backend_error,
     queries::reset_written_queries,
     render::RenderRecorder,
@@ -95,8 +96,15 @@ pub(super) fn record_submission(
     device: &VulkanDevice,
     submission: &OrderedSubmission,
     schedule: &BarrierSchedule,
+    direct: &[DirectWrite<'_>],
 ) -> RhiResult<RecordedSubmission> {
-    let commands = positioned_commands(submission);
+    let mut commands = positioned_commands(submission);
+    // The host applies these writes itself, so they record nothing and take no staging.
+    commands.retain(|command| {
+        !direct
+            .iter()
+            .any(|write| write.position == command.position)
+    });
     let render_operations = render_operation_flags(submission);
     let barrier_positions: Vec<_> = schedule
         .batches
@@ -265,7 +273,7 @@ fn record_barrier(device: &VulkanDevice, command_buffer: vk::CommandBuffer, batc
     }
 }
 
-fn compare_positions(left: CommandPosition, right: CommandPosition) -> Ordering {
+pub(super) fn compare_positions(left: CommandPosition, right: CommandPosition) -> Ordering {
     left.operation
         .cmp(&right.operation)
         .then_with(|| site_key(left.site).cmp(&site_key(right.site)))

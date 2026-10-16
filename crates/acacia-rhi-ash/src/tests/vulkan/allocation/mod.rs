@@ -91,8 +91,9 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
         memory_type_bits: 3,
     };
     // Data written once stays in device memory; data rewritten or read back
-    // goes to memory the host reaches, without requiring it.
-    for (intent, unmapped_bits) in [
+    // goes to memory the host reaches, without requiring it. A buffer the host
+    // reaches stays mapped, so the host can write it in place.
+    for (intent, buffer_bits) in [
         (MemoryIntent::CpuWriteOnce, 1),
         (MemoryIntent::CpuWriteOften, 2),
         (MemoryIntent::CpuReadback, 2),
@@ -100,10 +101,14 @@ fn vma_receives_only_the_policy_selected_type_and_no_automatic_usage() {
         let info =
             allocation_info(&properties, requirements, intent, Resource::Buffer, false).unwrap();
         assert!(matches!(info.usage, vk_mem::MemoryUsage::Unknown));
-        assert_eq!(info.memory_type_bits, unmapped_bits);
+        assert_eq!(info.memory_type_bits, buffer_bits);
         assert!(info.required_flags.is_empty());
         assert!(info.preferred_flags.is_empty());
-        assert!(!info.flags.contains(vk_mem::AllocationCreateFlags::MAPPED));
+        assert_eq!(
+            info.flags.contains(vk_mem::AllocationCreateFlags::MAPPED),
+            buffer_bits == 2,
+            "{intent:?}"
+        );
         let mapped = allocation_info(
             &properties,
             requirements,
@@ -223,13 +228,16 @@ fn live_allocations_map_only_when_their_memory_type_is_host_visible() {
             [allocation.info().memory_type as usize]
             .property_flags;
         assert_eq!(allocation.memory_flags(), placed, "{memory:?}");
+        let host_visible = placed.contains(vk::MemoryPropertyFlags::HOST_VISIBLE);
+        assert_eq!(allocation.host_visible(), host_visible, "{memory:?}");
+        assert_eq!(
+            !allocation.info().mapped_data.is_null(),
+            host_visible,
+            "{memory:?}: host-visible buffers stay mapped"
+        );
         // SAFETY: the buffer has never been submitted.
         let mapped = unsafe { allocation.map() }.is_ok();
-        assert_eq!(
-            mapped,
-            placed.contains(vk::MemoryPropertyFlags::HOST_VISIBLE),
-            "{memory:?}"
-        );
+        assert_eq!(mapped, host_visible, "{memory:?}");
         drop(native);
         device.destroy(ObjectHandle::Buffer(handle)).unwrap();
     }
@@ -282,6 +290,13 @@ fn live_shared_blocks_map_simultaneously_at_nonzero_offsets() {
     assert_eq!(device.owner.memory_statistics().unwrap().allocations, 0);
 }
 
+/// Makes the next writes to `buffers` stage, as they do while a submission still uses them.
+fn hold_in_flight(device: &VulkanDevice, buffers: &[BufferHandle]) {
+    for buffer in buffers {
+        device.hold_in_flight(*buffer);
+    }
+}
+
 fn writes(buffers: &[BufferHandle]) -> OrderedSubmission {
     OrderedSubmission {
         label: None,
@@ -309,6 +324,7 @@ fn live_submissions_retain_allocations_until_fence_retirement() {
         return;
     };
     let buffers = [buffer(&device, 512), buffer(&device, 512)];
+    hold_in_flight(&device, &buffers);
     let after = device.submit(writes(&buffers)).unwrap();
     // Both buffers, and the one staging buffer their writes are packed into.
     assert_eq!(device.owner.memory_statistics().unwrap().allocations, 3);
@@ -361,6 +377,7 @@ fn live_completed_submissions_hand_their_staging_to_the_next_one() {
     };
     let buffers = [buffer(&device, 512), buffer(&device, 512)];
     let before = device.owner.transfers.snapshot();
+    hold_in_flight(&device, &buffers);
     let first = device
         .submit(write_submission(&[
             (buffers[0], vec![1; 512]),
@@ -371,6 +388,7 @@ fn live_completed_submissions_hand_their_staging_to_the_next_one() {
     assert_eq!(packed.staged_buffer_writes, 2);
     assert_eq!(packed.staging_allocations, 1);
     device.poll(PollMode::WaitFor(first)).unwrap();
+    hold_in_flight(&device, &buffers);
     let second = device
         .submit(write_submission(&[
             (buffers[1], vec![4; 512]),
@@ -391,6 +409,7 @@ fn live_submit_retires_completed_submissions_without_a_poll() {
     };
     let buffers = [buffer(&device, 512)];
     for _ in 0..32 {
+        hold_in_flight(&device, &buffers);
         device.submit(writes(&buffers)).unwrap();
         // SAFETY: no other thread uses this device. Waiting completes the submission but
         // leaves its retirement to the device.
@@ -415,6 +434,7 @@ fn live_pending_readback_keeps_its_suballocation_after_handle_destruction() {
         first.allocation.as_ref().unwrap().info().device_memory
     );
     drop((first, second));
+    hold_in_flight(&device, &buffers);
     let after = device.submit(writes(&buffers)).unwrap();
     let mut future = device.read_buffer(BufferReadback {
         buffer: buffers[1],
