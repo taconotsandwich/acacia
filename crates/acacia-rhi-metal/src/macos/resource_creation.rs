@@ -561,3 +561,7 @@ impl MetalDevice {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/macos/resource_creation/mod.rs"]
+mod tests;
