@@ -45,6 +45,13 @@ impl EditorSession {
         let node = &panel.target.id;
         let live_edit = match action {
             InspectorNodeAction::SetActive(_) => Some(LiveNodeEdit::Active),
+            InspectorNodeAction::SetSectionEnabled { section, .. } => {
+                Some(if section.starts_with("script:") {
+                    LiveNodeEdit::Scripts
+                } else {
+                    LiveNodeEdit::ComponentEnabled(section.to_string())
+                })
+            }
             _ => None,
         };
         let mut result = match action {

@@ -50,24 +50,11 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
     let fallen = body_y(&backend.snapshot().unwrap());
     assert!(fallen < 4.0, "the body falls during play, y = {fallen}");
 
-    let mut edit = world.nodes[0].clone();
-    {
-        let world = &backend.session.as_ref().unwrap().app.world;
-        let entity = world.lookup_by_id(node_id).unwrap();
-        let registry = world.get_resource::<NodeComponentRegistry>().unwrap();
-        let descriptor = registry.get_by_name("Collider3D").unwrap();
-        let mut collider = (descriptor.serialize_fn.clone().unwrap())(world, entity)
-            .unwrap()
-            .unwrap();
+    let edit = live_collider_edit(&backend, &world.nodes[0], |collider| {
         assert!(collider
-            .as_table_mut()
-            .unwrap()
             .insert("radius".to_string(), acacia_binary::Value::Float(0.75))
             .is_some());
-        let stored = acacia_node::file::component_storage_key(descriptor.component_descriptor.id);
-        assert!(edit.components.remove(&stored).is_some());
-        edit.components.insert("Collider3D".to_string(), collider);
-    }
+    });
     backend
         .apply_node(
             &edit,
@@ -86,6 +73,67 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
             .as_deref(),
         Some(&Collider3D::sphere(0.75))
     );
+}
+
+/// A section toggle during play reaches the game as that component's enable
+/// bit alone: its fields and the body's pose keep the state play gave them.
+#[test]
+fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
+    let world = falling_body_world(4.0);
+    let node_id = world.nodes[0].id;
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, Path::new(".")).unwrap();
+    backend.step(30).unwrap();
+    let fallen = body_y(&backend.snapshot().unwrap());
+    let live_collider = |backend: &RuntimePlayBackend| {
+        let world = &backend.session.as_ref().unwrap().app.world;
+        let entity = world.lookup_by_id(node_id).unwrap();
+        (
+            world
+                .get_component::<Collider3D>(entity)
+                .as_deref()
+                .cloned(),
+            world.is_component_enabled::<Collider3D>(entity),
+        )
+    };
+    let (collider, enabled) = live_collider(&backend);
+    assert!(enabled);
+
+    let edit = live_collider_edit(&backend, &world.nodes[0], |collider| {
+        collider.insert("radius".to_string(), acacia_binary::Value::Float(0.75));
+        acacia_node::set_component_table_enabled(collider, false);
+    });
+    backend
+        .apply_node(
+            &edit,
+            &LiveNodeEdit::ComponentEnabled("Collider3D".to_string()),
+        )
+        .unwrap();
+
+    assert_eq!(live_collider(&backend), (collider, false));
+    assert_eq!(body_y(&backend.snapshot().unwrap()), fallen);
+}
+
+/// `node` with its Collider3D replaced by the live collider after `change`,
+/// stored under the component name so a live edit can name it.
+fn live_collider_edit(
+    backend: &RuntimePlayBackend,
+    node: &acacia_node::NodeData,
+    change: impl FnOnce(&mut acacia_binary::Table),
+) -> acacia_node::NodeData {
+    let world = &backend.session.as_ref().unwrap().app.world;
+    let entity = world.lookup_by_id(node.id).unwrap();
+    let registry = world.get_resource::<NodeComponentRegistry>().unwrap();
+    let descriptor = registry.get_by_name("Collider3D").unwrap();
+    let mut collider = (descriptor.serialize_fn.clone().unwrap())(world, entity)
+        .unwrap()
+        .unwrap();
+    change(collider.as_table_mut().unwrap());
+    let mut edit = node.clone();
+    let stored = acacia_node::file::component_storage_key(descriptor.component_descriptor.id);
+    assert!(edit.components.remove(&stored).is_some());
+    edit.components.insert("Collider3D".to_string(), collider);
+    edit
 }
 
 #[test]

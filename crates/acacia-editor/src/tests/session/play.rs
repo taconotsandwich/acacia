@@ -287,3 +287,35 @@ fn inspector_edits_during_play_name_the_part_of_the_node_they_change() {
     );
     session.exit_play_mode().unwrap();
 }
+
+/// Turning an Inspector section on or off during play reaches the game as
+/// that component's enable bit alone.
+#[test]
+fn section_enable_edits_during_play_reach_the_running_game() {
+    let live_edits = LiveEdits::default();
+    let mut session = lamp_session();
+    session
+        .install_play_backend(LifecycleBackend::recording(&live_edits))
+        .unwrap();
+    session.enter_play_mode().unwrap();
+
+    let target = inspector(&session).target.stamp;
+    assert!(session
+        .act_on_inspector_node(
+            &target,
+            InspectorNodeAction::SetSectionEnabled {
+                section: "Light",
+                enabled: false,
+            },
+        )
+        .is_success());
+
+    assert_eq!(
+        *live_edits.lock().unwrap(),
+        [(
+            "Lamp".to_string(),
+            LiveNodeEdit::ComponentEnabled("Light".to_string())
+        )]
+    );
+    session.exit_play_mode().unwrap();
+}
