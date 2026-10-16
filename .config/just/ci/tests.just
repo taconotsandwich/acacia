@@ -125,6 +125,8 @@ test:
     record 'ordinary exit 124 is not confused with the worker deadline'
     check jq -e '.tiers == ["general","unix-desktop"]' <<<"$spec"
     record 'a submission without a tier selects general and unix-desktop'
+    check jq -e '.cpus == 4 and .memory_mib == 8192' <<<"$spec"
+    record 'a submission without a budget asks for 4 CPUs and 8 GiB'
     cat >"$root/justfile" <<'JUST'
     set positional-arguments
     plan *args:

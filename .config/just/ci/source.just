@@ -17,7 +17,7 @@ _capture *args:
     source "$ACACIA_CI_RECIPES/common.sh"
     config
     root=$PWD; mode=commit; revision=HEAD
-    spec='{"schema":1,"backend":"kubernetes","cpus":2,"memory_mib":4096,"disk_mib":16384,"output_mib":64,"jobs":1,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"only":[],"artifacts":[],"command":null}'
+    spec='{"schema":1,"backend":"kubernetes","cpus":4,"memory_mib":8192,"disk_mib":16384,"output_mib":64,"jobs":1,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"only":[],"artifacts":[],"command":null}'
     image=
     [[ ! -f $CI_STATE/worker-image.json ]] || image=$(jq -r .reference "$CI_STATE/worker-image.json")
     name=$(identity)
