@@ -1,22 +1,36 @@
 use super::*;
+use crate::session_thread::{AssetThumbnails, WantedThumbnails};
 use crate::{
     editor_services::EditorServiceInputs, render_coordinator::VisibleRenderers,
     viewport_contract::ViewportRenderer,
 };
+use acacia_editor::session::EditorCommandResult;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-#[test]
-fn thumbnail_queries_reuse_the_host_cache_and_reject_stale_projects() {
-    let temp = tempfile::tempdir().unwrap();
+/// A live session on a project with the image assets `first` (red, 200 by
+/// 100) and `second` (blue), its project path and their ids. It ticks, so it
+/// makes the thumbnails it is asked for.
+fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2]) {
     let root = temp.path().join("thumbnails");
+    let recents = temp.path().join("recent-projects.toml");
     EditorSession::create_project(&root, None).unwrap();
-    let source = root.join("assets/preview.png");
-    image::RgbaImage::from_pixel(200, 100, image::Rgba([240, 40, 20, 255]))
-        .save(&source)
-        .unwrap();
+    for (name, size, color) in [
+        ("first", (200, 100), [240, 40, 20, 255]),
+        ("second", (64, 64), [20, 40, 240, 255]),
+    ] {
+        image::RgbaImage::from_pixel(size.0, size.1, image::Rgba(color))
+            .save(root.join(format!("assets/{name}.png")))
+            .unwrap();
+    }
     let thread = SessionThread::spawn_services(move || {
-        let (mut session, _) = EditorSession::open_project(&root).unwrap();
-        assert!(session.register_asset("assets/preview.png").is_success());
+        let (session, _) = EditorSession::open_project(&root).unwrap();
+        let mut session = session.with_launcher(LauncherService::with_recents_path(recents));
+        for name in ["first", "second"] {
+            assert!(session
+                .register_asset(&format!("assets/{name}.png"))
+                .is_success());
+        }
         assert!(session.refresh_assets().is_success());
         let (_, logs) = acacia_console::LogCollector::channel();
         EditorServices::new(EditorServiceInputs {
@@ -34,35 +48,87 @@ fn thumbnail_queries_reuse_the_host_cache_and_reject_stale_projects() {
     })
     .unwrap();
     let handle = thread.handle();
-    let project = handle.read().snapshot.project_path.clone();
-    let asset = handle
+    handle.run_frames(Duration::from_millis(2), std::task::Waker::noop().clone());
+    let snapshot = handle.read().snapshot;
+    let id = |name: &str| {
+        let path = format!("assets/{name}.png");
+        snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.path == path)
+            .unwrap()
+            .id
+            .clone()
+    };
+    let ids = [id("first"), id("second")];
+    (thread, snapshot.project_path.clone(), ids)
+}
+
+fn wanted(wanted: &[(&str, &[&str])]) -> WantedThumbnails {
+    wanted
+        .iter()
+        .map(|(project, assets)| {
+            let assets = assets.iter().map(|asset| asset.to_string()).collect();
+            (project.to_string(), assets)
+        })
+        .collect()
+}
+
+/// Ask for `wanted` until what the session made of it passes `done`.
+fn made(
+    handle: &SessionHandle,
+    wanted: &WantedThumbnails,
+    done: impl Fn(&AssetThumbnails) -> bool,
+) -> Arc<AssetThumbnails> {
+    let started = std::time::Instant::now();
+    loop {
+        let made = handle.thumbnails(wanted);
+        if done(&made) {
+            return made;
+        }
+        assert!(
+            started.elapsed() < HANDOFF_TIMEOUT,
+            "the session never made the thumbnails"
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn thumbnails_reuse_the_host_cache_and_reject_stale_projects() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, project, [first, second]) = image_project(&temp);
+    let handle = thread.handle();
+    let key = |asset: &str| (project.clone(), asset.to_owned());
+
+    let made_first = made(
+        &handle,
+        &wanted(&[
+            (project.as_str(), &[first.as_str(), "missing-asset"]),
+            ("another-project", &[first.as_str()]),
+        ]),
+        |made| made.contains_key(&key(&first)),
+    );
+    assert_eq!(made_first.len(), 1, "{:?}", made_first.keys());
+    let image = made_first[&key(&first)].clone();
+    assert_eq!(image.dimensions(), (64, 32));
+    assert_eq!(image.get_pixel(0, 0).0, [240, 40, 20, 255]);
+
+    let both = wanted(&[(project.as_str(), &[first.as_str(), second.as_str()])]);
+    let both = made(&handle, &both, |made| made.contains_key(&key(&second)));
+    assert!(
+        Arc::ptr_eq(&both[&key(&first)], &image),
+        "the image was decoded again"
+    );
+
+    let rendered_asset = handle
         .read()
         .snapshot
         .assets
         .iter()
-        .find(|asset| asset.path == "assets/preview.png")
+        .find(|asset| asset.id == first)
         .unwrap()
         .clone();
-    let version = handle.version();
-    let first = handle.thumbnails(project.clone(), vec![asset.id.clone()]);
-    assert_eq!(first.len(), 1);
-    assert_eq!(first[0].image.dimensions(), (64, 32));
-    assert_eq!(first[0].image.get_pixel(0, 0).0, [240, 40, 20, 255]);
-    std::fs::remove_file(source).unwrap();
-    let cached = handle.thumbnails(project.clone(), vec![asset.id.clone()]);
-    assert!(Arc::ptr_eq(&first[0].image, &cached[0].image));
-    assert_eq!(
-        handle.version(),
-        version,
-        "reading thumbnails must not publish session edits"
-    );
-    assert!(handle
-        .thumbnails("another-project".into(), vec![asset.id.clone()])
-        .is_empty());
-    assert!(handle
-        .thumbnails(project.clone(), vec!["missing-asset".into()])
-        .is_empty());
-    let rendered_asset = asset.clone();
     handle.run_state(move |state| {
         let SessionState::Live { thumbnails, .. } = state else {
             panic!("live session")
@@ -74,11 +140,56 @@ fn thumbnail_queries_reuse_the_host_cache_and_reject_stale_projects() {
         );
         EditorHostResponse::success(None)
     });
-    let rendered = handle.thumbnails(project.clone(), vec![asset.id.clone()]);
-    assert!(!Arc::ptr_eq(&cached[0].image, &rendered[0].image));
-    assert_eq!(rendered[0].image.get_pixel(0, 0).0, [0, 255, 0, 255]);
+    let only_first = wanted(&[(project.as_str(), &[first.as_str()])]);
+    let rendered = made(&handle, &only_first, |made| {
+        !made.contains_key(&key(&second))
+    });
+    assert_eq!(rendered[&key(&first)].get_pixel(0, 0).0, [0, 255, 0, 255]);
     thread.stop().unwrap();
-    assert!(handle.thumbnails(project, vec![asset.id]).is_empty());
+}
+
+/// A long job, such as an import, holds the session thread. A frame that asks
+/// for thumbnails meanwhile gets the ones already made without waiting, and
+/// the newly wanted ones are made once the job ran.
+#[test]
+fn thumbnails_answer_while_the_session_thread_is_busy() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, project, [first, second]) = image_project(&temp);
+    let handle = thread.handle();
+    let key = |asset: &str| (project.clone(), asset.to_owned());
+    let only_first = wanted(&[(project.as_str(), &[first.as_str()])]);
+    let made_first = made(&handle, &only_first, |made| made.contains_key(&key(&first)));
+    let (release, held) = mpsc::channel::<()>();
+    let (entered, busy) = mpsc::channel();
+    handle.submit(move |_| {
+        entered.send(()).unwrap();
+        let _ = held.recv();
+        EditorCommandResult::no_op("Held.", "assets", Vec::new())
+    });
+    busy.recv().unwrap();
+    // An ask that waited for the session would wait for this release.
+    let waited = Arc::new(AtomicBool::new(false));
+    let (stop, stopped) = mpsc::channel::<()>();
+    let watchdog = {
+        let waited = waited.clone();
+        std::thread::spawn(move || {
+            if stopped.recv_timeout(Duration::from_secs(10)).is_err() {
+                waited.store(true, Ordering::SeqCst);
+            }
+            let _ = release.send(());
+        })
+    };
+
+    let both = wanted(&[(project.as_str(), &[first.as_str(), second.as_str()])]);
+    let asked = handle.thumbnails(&both);
+    let held_ask = waited.load(Ordering::SeqCst);
+    let _ = stop.send(());
+    watchdog.join().unwrap();
+    assert!(!held_ask, "the ask waited for the busy session thread");
+    assert!(Arc::ptr_eq(&asked[&key(&first)], &made_first[&key(&first)]));
+
+    made(&handle, &both, |made| made.contains_key(&key(&second)));
+    thread.stop().unwrap();
 }
 
 /// No renderer draws an image asset: the Asset Preview shows the image

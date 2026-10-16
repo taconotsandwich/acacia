@@ -732,6 +732,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-editor-ui",
+ "acacia-loader",
  "acacia-mesh",
  "acacia-node",
  "acacia-project",

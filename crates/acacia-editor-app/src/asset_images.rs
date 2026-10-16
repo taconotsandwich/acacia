@@ -1,14 +1,18 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
-use acacia_editor_host::session_thread::SessionHandle;
+use acacia_editor_host::session_thread::{SessionHandle, WantedThumbnails};
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
 use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink,
     UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,
 };
+
+#[cfg(test)]
+#[path = "tests/asset_images/mod.rs"]
+mod tests;
 
 struct ThumbnailFrame {
     target: ThumbnailTarget,
@@ -17,19 +21,10 @@ struct ThumbnailFrame {
     revision: u64,
 }
 
-/// The thumbnails asked of the session, per project, and the session
-/// revision they were asked at.
-type Asked = (u64, BTreeMap<String, Vec<String>>);
-
 #[derive(Default)]
 struct ThumbnailFrames {
     revision: u64,
     active: Vec<ThumbnailFrame>,
-    /// What the session was last asked and what it answered. The session is
-    /// asked again only when the tiles or what it shows changed, so a frame
-    /// drawn while it runs a long command does not wait for it.
-    asked: Option<Asked>,
-    images: BTreeMap<(String, String), Arc<image::RgbaImage>>,
 }
 impl Resource for ThumbnailFrames {}
 
@@ -60,35 +55,20 @@ fn tick(world: &mut World) {
         .collect();
     world.resource_mut::<EditorThumbnails>().targets =
         targets.iter().map(|(target, _)| target.clone()).collect();
-    let mut requests: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut wanted = WantedThumbnails::new();
     for (target, _) in &targets {
-        let assets = requests.entry(target.project.clone()).or_default();
-        if !assets.contains(&target.asset) {
-            assets.push(target.asset.clone());
-        }
+        wanted
+            .entry(target.project.clone())
+            .or_default()
+            .insert(target.asset.clone());
     }
-    let session = world.resource::<SessionHandle>().clone();
+    // The session makes the thumbnails on its own thread and wakes the frame
+    // that can show them; a tile keeps the image it has until then.
+    let images = world.resource::<SessionHandle>().thumbnails(&wanted);
     let mut frames = world.remove_resource::<ThumbnailFrames>().unwrap();
-    let asked = (session.revision(), requests);
-    // A submitted command holds the session thread; the tiles keep the
-    // images they have until it ran.
-    if frames.asked.as_ref() != Some(&asked) && !session.submitting() {
-        frames.images = asked
-            .1
-            .iter()
-            .flat_map(|(project, assets)| {
-                session
-                    .thumbnails(project.clone(), assets.clone())
-                    .into_iter()
-                    .map(move |image| ((project.clone(), image.asset), image.image))
-            })
-            .collect();
-        frames.asked = Some(asked);
-    }
     let old = std::mem::take(&mut frames.active);
     for (target, source) in targets {
-        let Some(image) = frames
-            .images
+        let Some(image) = images
             .get(&(target.project.clone(), target.asset.clone()))
             .cloned()
         else {

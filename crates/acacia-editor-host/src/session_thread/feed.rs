@@ -23,6 +23,7 @@ use acacia_editor::session::EditorCommandResult;
 use acacia_editor::state::{EditorPanelSnapshot, SnapshotHandle};
 
 use super::frame::{DockView, FrameFacts, SessionFrame, Tick};
+use super::thumbnails::{AssetThumbnails, ThumbnailShelf, WantedThumbnails};
 
 /// What the session thread has for the frontend, shared by every handle.
 #[derive(Default)]
@@ -35,6 +36,7 @@ pub(super) struct SessionFeed {
     submitted: Mutex<Vec<EditorCommandResult>>,
     /// Submitted commands that have not run yet.
     pending: AtomicUsize,
+    pub(super) thumbnails: ThumbnailShelf,
 }
 
 impl SessionFeed {
@@ -116,6 +118,8 @@ pub(super) struct Pump {
     dock: Option<DockView>,
     /// The frame facts the frontend was last told about.
     facts: Option<FrameFacts>,
+    /// The thumbnails asked for and the revision when they were last made.
+    stocked: Option<(u64, u64)>,
 }
 
 impl Pump {
@@ -128,6 +132,7 @@ impl Pump {
             seen,
             dock: None,
             facts: None,
+            stocked: None,
         }
     }
 
@@ -188,6 +193,24 @@ impl Pump {
         if news {
             self.announce();
         } else if redraw {
+            self.wake();
+        }
+    }
+
+    /// Make the thumbnails the frontend wants with `make`, unless neither what
+    /// it wants nor anything the panels show changed since they were last
+    /// made, and wake it when they came out different.
+    pub(super) fn make_thumbnails(
+        &mut self,
+        make: impl FnOnce(&WantedThumbnails) -> AssetThumbnails,
+    ) {
+        let revision = self.feed.revision();
+        if self.stocked == Some((self.feed.thumbnails.asked(), revision)) {
+            return;
+        }
+        let (asked, wanted) = self.feed.thumbnails.wanted();
+        self.stocked = Some((asked, revision));
+        if self.feed.thumbnails.shelve(make(&wanted)) {
             self.wake();
         }
     }

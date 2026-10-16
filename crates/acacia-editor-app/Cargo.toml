@@ -44,6 +44,8 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 # Tests stage UI documents the way a project does: markup compiled to the bytes
 # an import writes.
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+# Canvases in tests point at a document handle nothing loads.
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 tempfile = { workspace = true }
 uuid = { workspace = true }
 

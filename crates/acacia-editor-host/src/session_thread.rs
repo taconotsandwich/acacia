@@ -30,6 +30,8 @@
 //! reports -- the thread raises [`SessionHandle::revision`] and wakes it; a
 //! tick that only made surface images just wakes it. What a tick made waits
 //! in [`SessionHandle::take_frame`]. Ticks that change nothing wake nobody.
+//! After a tick the thread also makes the asset thumbnails the frontend named
+//! in [`SessionHandle::thumbnails`], which answers without waiting for it.
 //!
 //! A panic inside a route takes the session thread down. That is deliberate: a
 //! session that unwound mid-command has no defined state left to serve. The
@@ -65,7 +67,7 @@ pub use graph::{GraphFrame, GraphNodePreview};
 mod control;
 mod submit;
 mod thumbnails;
-pub use thumbnails::AssetThumbnail;
+pub use thumbnails::{AssetThumbnails, WantedThumbnails};
 
 /// The message a mutating route answers with once the session thread is gone,
 /// whether it stopped on request or a route panicked and took it down.
@@ -454,6 +456,7 @@ fn serve<F>(
                 session.tick(&snapshots.read().snapshot)
             };
             pump.ticked(tick, session.dock_view());
+            pump.make_thumbnails(|wanted| session.thumbnails(wanted, &snapshots.read().snapshot));
         }
         let message = match pump.until_tick() {
             None => messages.recv().ok(),
