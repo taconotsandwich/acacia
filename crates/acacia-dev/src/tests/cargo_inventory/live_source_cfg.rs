@@ -26,6 +26,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-process-supervisor:integration:none",
         "acacia-script-cs:dotnet_hosting:+dotnet",
         "acacia-script-cs:script_lifecycle:+dotnet",
+        "acacia-video-vulkan:acacia_video_vulkan:none",
     ]);
     assert_eq!(
         roots
