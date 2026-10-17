@@ -1,7 +1,7 @@
 //! `LightRenderFeature2D` — fullscreen ambient + directional lighting pass.
 //!
 //! Reads `sprite_color`, applies all 2D lights from `LightBuffer2D`, and
-//! writes the result to the configured present target. Mirrors the deferred lighting pattern
+//! blends the result over the configured target. Mirrors the deferred lighting pattern
 //! at `crates/acacia-material/src/pbr_features.rs:130-294` but adapted for
 //! the 2D sprite pipeline.
 
@@ -309,7 +309,9 @@ fn build_draw_resources(
             entry_point: Some("fs_main"),
             targets: &[Some(acacia_gpu::api::ColorTargetState {
                 format,
-                blend: None,
+                // The sprite color is premultiplied, so the lit sprites go
+                // over what the target already holds.
+                blend: Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                 write_mask: acacia_gpu::api::ColorWrites::ALL,
             })],
             compilation_options: Default::default(),

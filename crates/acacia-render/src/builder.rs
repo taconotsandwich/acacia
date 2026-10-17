@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, Extent3d, TextureFormat};
+use acacia_gpu::{BufferUsages, Color, Extent3d, TextureFormat};
 
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
@@ -19,6 +19,16 @@ impl<'g> PassBuilder<'g> {
     /// Declare a color attachment output at viewport resolution.
     pub fn write_color(&mut self, name: &str, format: TextureFormat) {
         self.write_color_impl(name, format, ResourceSizing::ViewportRelative(1.0));
+    }
+
+    /// Declare a color attachment output at viewport resolution that clears to
+    /// `clear` instead of the graph's clear color. A pass that also reads the
+    /// output still loads it.
+    pub fn write_color_with_clear(&mut self, name: &str, format: TextureFormat, clear: Color) {
+        let res_id = self.write_color_impl(name, format, ResourceSizing::ViewportRelative(1.0));
+        self.graph.passes[self.pass_id.0 as usize]
+            .color_clears
+            .push((res_id, clear));
     }
 
     /// Declare a color attachment output scaled relative to the viewport.
@@ -408,11 +418,17 @@ impl<'g> PassBuilder<'g> {
 
     // -- internal helpers --
 
-    fn write_color_impl(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing) {
+    fn write_color_impl(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        sizing: ResourceSizing,
+    ) -> VirtualResourceId {
         let res_id = self.get_or_create_texture(name, format, sizing, 1);
         self.graph.passes[self.pass_id.0 as usize]
             .color_outputs
             .push(res_id);
+        res_id
     }
 
     /// Get existing texture resource or create a new one. If the resource already

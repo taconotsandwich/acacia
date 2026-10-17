@@ -156,16 +156,19 @@ impl RenderFeature for RenderFeature2D {
         let mut fill = None;
         match job {
             Some(job) if camera2d_clears_color(&job.camera) => {
-                // Lighting multiplies the target, so a lit camera clears black.
-                let color = if lit {
-                    acacia_gpu::api::Color::BLACK
-                } else {
-                    camera2d_clear_color(job.camera.background_color, format)
-                };
+                let background = job.camera.background_color;
                 if graph.color_clear().is_some() {
-                    graph.set_clear_color(color);
+                    // A lit camera's lighting pass writes the output the
+                    // graph clears.
+                    let output_format = if lit {
+                        acacia_render::graph_output_format(graph, world)
+                            .unwrap_or(settings.ldr_format)
+                    } else {
+                        format
+                    };
+                    graph.set_clear_color(camera2d_clear_color(background, output_format));
                 } else {
-                    fill = Some(color);
+                    fill = Some(camera2d_clear_color(background, format));
                 }
             }
             Some(_) => {}
@@ -182,9 +185,18 @@ impl RenderFeature for RenderFeature2D {
         let target: &str = &self.target;
 
         graph.add_pass("render2d_forward", move |builder| {
-            builder.write_color(target, format);
             if lit {
-                builder.write_color(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT);
+                // The lighting pass lays these over the camera's output, so
+                // they stay transparent where nothing draws.
+                let clear = acacia_gpu::api::Color::TRANSPARENT;
+                builder.write_color_with_clear(target, format, clear);
+                builder.write_color_with_clear(
+                    SPRITE_NORMAL_TARGET,
+                    crate::pipeline::SPRITE_NORMAL_FORMAT,
+                    clear,
+                );
+            } else {
+                builder.write_color(target, format);
             }
             let target_name = target.to_owned();
             builder.set_execute_with_world(move |context, world, resources| {

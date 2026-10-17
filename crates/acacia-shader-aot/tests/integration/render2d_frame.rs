@@ -99,34 +99,7 @@ pub(super) fn tilemap_app(gpu: &GpuDevice) -> App {
 
 /// Spawn one white 64x64 tile covering world [-32, 32] on both axes.
 pub(super) fn spawn_white_tile(app: &mut App, gpu: &GpuDevice) {
-    let textures = app.world.resource_mut::<TextureStore>();
-    let atlas_texture = texture(gpu, textures, TextureFormat::Rgba8UnormSrgb);
-    gpu.write_texture(
-        acacia_gpu::api::TexelCopyTextureInfo {
-            texture: textures.texture(atlas_texture).unwrap(),
-            mip_level: 0,
-            origin: acacia_gpu::api::Origin3d::default(),
-            aspect: acacia_gpu::api::TextureAspect::All,
-        },
-        &vec![255; (SIZE * SIZE * 4) as usize],
-        acacia_gpu::api::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(SIZE * 4),
-            rows_per_image: Some(SIZE),
-        },
-        acacia_gpu::api::Extent3d {
-            width: SIZE,
-            height: SIZE,
-            depth_or_array_layers: 1,
-        },
-    )
-    .unwrap();
-    let atlas = loaded(TextureAtlas {
-        gpu_texture: Some(atlas_texture),
-        width: SIZE,
-        height: SIZE,
-        ..Default::default()
-    });
+    let atlas = white_atlas(app, gpu);
     let tileset = loaded(Tileset {
         atlas,
         tile_size: UVec2::splat(SIZE),
@@ -153,6 +126,38 @@ pub(super) fn spawn_white_tile(app: &mut App, gpu: &GpuDevice) {
             ..Default::default()
         },
     );
+}
+
+/// A loaded white 64x64 atlas.
+pub(super) fn white_atlas(app: &mut App, gpu: &GpuDevice) -> Handle<TextureAtlas> {
+    let textures = app.world.resource_mut::<TextureStore>();
+    let atlas_texture = texture(gpu, textures, TextureFormat::Rgba8UnormSrgb);
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
+            texture: textures.texture(atlas_texture).unwrap(),
+            mip_level: 0,
+            origin: acacia_gpu::api::Origin3d::default(),
+            aspect: acacia_gpu::api::TextureAspect::All,
+        },
+        &vec![255; (SIZE * SIZE * 4) as usize],
+        acacia_gpu::api::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(SIZE * 4),
+            rows_per_image: Some(SIZE),
+        },
+        acacia_gpu::api::Extent3d {
+            width: SIZE,
+            height: SIZE,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+    loaded(TextureAtlas {
+        gpu_texture: Some(atlas_texture),
+        width: SIZE,
+        height: SIZE,
+        ..Default::default()
+    })
 }
 
 fn fixture(gpu: &GpuDevice) -> App {

@@ -1,5 +1,5 @@
 use crate::resource::VirtualResourceId;
-use acacia_gpu::{Extent3d, LoadOp, StoreOp};
+use acacia_gpu::{Color, Extent3d, LoadOp, StoreOp};
 
 /// Index into `RenderGraph::passes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -57,6 +57,8 @@ pub struct PassDescriptor {
     pub(crate) name: String,
     pub(crate) kind: PassKind,
     pub(crate) color_outputs: Vec<VirtualResourceId>,
+    /// Color outputs that clear to their own color instead of the graph's.
+    pub(crate) color_clears: Vec<(VirtualResourceId, Color)>,
     pub(crate) depth_output: Option<VirtualResourceId>,
     pub(crate) depth_region: Option<Extent3d>,
     pub(crate) stencil_config: Option<StencilPassConfig>,
@@ -72,6 +74,7 @@ impl PassDescriptor {
             name,
             kind,
             color_outputs: Vec::new(),
+            color_clears: Vec::new(),
             depth_output: None,
             depth_region: None,
             stencil_config: None,
@@ -97,6 +100,14 @@ impl PassDescriptor {
             .iter()
             .copied()
             .chain(self.buffer_reads.iter().copied())
+    }
+
+    /// The color a color output clears to in place of the graph's.
+    pub(crate) fn color_clear(&self, resource: VirtualResourceId) -> Option<Color> {
+        self.color_clears
+            .iter()
+            .find(|(id, _)| *id == resource)
+            .map(|(_, color)| *color)
     }
 
     /// Declared name of this pass.

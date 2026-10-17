@@ -149,7 +149,11 @@ fn record_render_pass(
         let load = if pass_desc.reads.contains(&resource_id) {
             LoadOp::Load
         } else {
-            graph.color_clear.map(LoadOp::Clear).unwrap_or(LoadOp::Load)
+            pass_desc
+                .color_clear(resource_id)
+                .or(graph.color_clear)
+                .map(LoadOp::Clear)
+                .unwrap_or(LoadOp::Load)
         };
         let view = attachment_texture.create_view(&TextureViewDescriptor::default());
         let view_index = attachment_views.len();

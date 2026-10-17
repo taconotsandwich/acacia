@@ -59,6 +59,7 @@ pollster.workspace = true
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["particles2d", "particles3d", "shader-authoring"] }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["shader-authoring", "lighting-2d"] }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-ui = { path = "../acacia-ui" }

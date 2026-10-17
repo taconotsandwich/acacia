@@ -6,7 +6,8 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render2d::{
-    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin,
+    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, Rect2, RenderPlugin2D, Sprite,
+    SpritePlugin, SpriteRenderer,
 };
 use acacia_render3d::Camera3D;
 use acacia_shader::ShaderVariantCache;
@@ -14,13 +15,19 @@ use acacia_shader_aot::build_shader_library;
 use acacia_tilemap::TilemapRenderPlugin;
 use glam::Vec2;
 
-use super::render2d_frame::{shader_backend, spawn_white_tile, RENDER2D_REGISTRIES, SIZE};
+use super::render2d_frame::{
+    loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,
+};
 
 const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
+const FULL: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+const WHITE: Pixel = Pixel::Is([255; 4]);
+const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
 
-/// A mixed 2D and 3D app drawing into a 64x64 game view, with the white tile
-/// of the 2D fixtures and no camera.
-fn mixed_app(gpu: &GpuDevice) -> (App, FrameTarget) {
+/// A mixed 2D and 3D app drawing into a 64x64 game view, with a Camera3D
+/// clearing red and no Camera2D. A lit app has 2D lighting and a white sprite;
+/// an unlit one has the white tile of the 2D fixtures.
+fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
     let registries = [
         (
             "acacia-material",
@@ -42,6 +49,10 @@ fn mixed_app(gpu: &GpuDevice) -> (App, FrameTarget) {
     ]
     .into_iter()
     .chain(RENDER2D_REGISTRIES.iter().copied())
+    .chain(lit.then_some((
+        "acacia-light2d",
+        acacia_light2d::shader_registry::VARIANT_SETS,
+    )))
     .collect::<Vec<_>>();
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap());
     let mut app = App::new();
@@ -60,17 +71,70 @@ fn mixed_app(gpu: &GpuDevice) -> (App, FrameTarget) {
     });
     app.add_resource(PixelsPerUnit(1.0));
     app.add_plugin(SpritePlugin);
+    if lit {
+        app.add_plugin(acacia_light2d::LightPlugin2D);
+    }
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin);
     app.add_plugin(InterleavedCamera2DPlugin);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
-    spawn_white_tile(&mut app, gpu);
+    if lit {
+        spawn_white_sprite(&mut app, gpu);
+    } else {
+        spawn_white_tile(&mut app, gpu);
+    }
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
+    let camera3d = app.world.spawn();
+    app.world.add_component(
+        camera3d,
+        Camera3D {
+            clear_mode: CameraClearMode::SolidColor,
+            clear_color: [1.0, 0.0, 0.0, 1.0],
+            ..Default::default()
+        },
+    );
+    app.world
+        .add_component(camera3d, GlobalTransform3D::default());
     (app, target)
+}
+
+/// Spawn one white 64x64 sprite covering world [-32, 32] on both axes.
+fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) {
+    let atlas = white_atlas(app, gpu);
+    let sprite = loaded(Sprite::from_atlas(
+        atlas,
+        Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    let entity = app.world.spawn();
+    app.world.add_component(entity, SpriteRenderer::new(sprite));
+    app.world
+        .add_component(entity, GlobalTransform2D::default());
+}
+
+/// Render one frame and read the game view back.
+fn render(app: &mut App, target: &FrameTarget, gpu: &GpuDevice) -> Vec<u8> {
+    app.run_frame(FrameExecution::UpdateAndRender);
+    let textures = app.world.resource::<TextureStore>();
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        gpu,
+        textures.texture(target.texture).unwrap(),
+        SIZE,
+        SIZE,
+    ));
+    drop(textures);
+    pixels
+}
+
+/// The pixel at `x` on the middle row.
+fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
+    let start = ((32 * SIZE + x) * 4) as usize;
+    pixels[start..start + 4].try_into().unwrap()
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -81,7 +145,7 @@ enum Pixel {
 }
 
 impl Pixel {
-    fn matches(self, got: &[u8]) -> bool {
+    fn matches(self, got: [u8; 4]) -> bool {
         match self {
             Pixel::Reddish => {
                 got[3] == 255
@@ -96,56 +160,19 @@ impl Pixel {
     }
 }
 
-#[test]
-fn a_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
-    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let (mut app, target) = mixed_app(&gpu);
-    let camera3d = app.world.spawn();
-    app.world.add_component(
-        camera3d,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: [1.0, 0.0, 0.0, 1.0],
-            ..Default::default()
-        },
-    );
-    app.world
-        .add_component(camera3d, GlobalTransform3D::default());
+/// For each case, draw a Camera2D of priority 1 over the Camera3D, then check
+/// the pixels left and right of the middle.
+fn check_camera2d_cases(
+    gpu: &GpuDevice,
+    lit: bool,
+    cases: &[(CameraClearMode, [f32; 4], f32, Pixel, Pixel)],
+) {
+    let (mut app, target) = mixed_app(gpu, lit);
     let camera2d = app.world.spawn();
     app.world.add_component(camera2d, Camera2D::default());
     app.world
         .add_component(camera2d, GlobalTransform2D::default());
-
-    const WHITE: Pixel = Pixel::Is([255; 4]);
-    const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
-    for (mode, viewport, x, left, right) in [
-        // Sees world x in [0, 64]: the tile covers the left half.
-        (
-            CameraClearMode::DontClear,
-            [0.0, 0.0, 1.0, 1.0],
-            32.0,
-            WHITE,
-            Pixel::Reddish,
-        ),
-        (
-            CameraClearMode::SolidColor,
-            [0.0, 0.0, 1.0, 1.0],
-            32.0,
-            WHITE,
-            TEAL_PIXEL,
-        ),
-        // Not the first camera on the window, so it clears only its own
-        // viewport.
-        (
-            CameraClearMode::SolidColor,
-            [0.5, 0.0, 0.5, 1.0],
-            1000.0,
-            Pixel::Reddish,
-            TEAL_PIXEL,
-        ),
-    ] {
+    for &(mode, viewport, x, left, right) in cases {
         *app.world.get_component_mut::<Camera2D>(camera2d).unwrap() = Camera2D {
             priority: 1,
             viewport,
@@ -157,25 +184,65 @@ fn a_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
             .get_component_mut::<GlobalTransform2D>(camera2d)
             .unwrap()
             .position = Vec2::new(x, 0.0);
-        app.run_frame(FrameExecution::UpdateAndRender);
-        let textures = app.world.resource::<TextureStore>();
-        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
-            &gpu,
-            textures.texture(target.texture).unwrap(),
-            SIZE,
-            SIZE,
-        ));
-        drop(textures);
-        let pixel = |x: u32| {
-            let start = ((32 * SIZE + x) * 4) as usize;
-            &pixels[start..start + 4]
-        };
+        let pixels = render(&mut app, &target, gpu);
+        let lighting = if lit { "lit" } else { "unlit" };
         assert!(
-            left.matches(pixel(16)) && right.matches(pixel(48)),
-            "{mode:?} Camera2D in {viewport:?} at x {x}: got {:?} on the left, want {left:?}; \
-             got {:?} on the right, want {right:?}",
-            pixel(16),
-            pixel(48)
+            left.matches(pixel(&pixels, 16)) && right.matches(pixel(&pixels, 48)),
+            "{lighting} {mode:?} Camera2D in {viewport:?} at x {x}: got {:?} on the left, \
+             want {left:?}; got {:?} on the right, want {right:?}",
+            pixel(&pixels, 16),
+            pixel(&pixels, 48)
         );
     }
+}
+
+#[test]
+fn a_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    check_camera2d_cases(
+        &gpu,
+        false,
+        &[
+            // Sees world x in [0, 64]: the tile covers the left half.
+            (
+                CameraClearMode::DontClear,
+                FULL,
+                32.0,
+                WHITE,
+                Pixel::Reddish,
+            ),
+            (CameraClearMode::SolidColor, FULL, 32.0, WHITE, TEAL_PIXEL),
+            // Not the first camera on the window, so it clears only its own
+            // viewport.
+            (
+                CameraClearMode::SolidColor,
+                [0.5, 0.0, 0.5, 1.0],
+                1000.0,
+                Pixel::Reddish,
+                TEAL_PIXEL,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_lit_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // The red the Camera3D draws on its own, through tone mapping.
+    let (mut app, target) = mixed_app(&gpu, false);
+    let red = Pixel::Is(pixel(&render(&mut app, &target, &gpu), 48));
+    drop(app);
+    check_camera2d_cases(
+        &gpu,
+        true,
+        &[
+            // Sees world x in [0, 64]: the sprite covers the left half.
+            (CameraClearMode::DontClear, FULL, 32.0, WHITE, red),
+            (CameraClearMode::SolidColor, FULL, 32.0, WHITE, TEAL_PIXEL),
+        ],
+    );
 }
