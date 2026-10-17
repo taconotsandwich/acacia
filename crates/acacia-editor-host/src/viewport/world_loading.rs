@@ -5,7 +5,9 @@ use acacia_asset::ImportTarget;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_loader::AssetServer;
-use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
+use acacia_node::{
+    load_node_file_into_world_with_sources, NodeComponentRegistry, NodeData, NodeFile,
+};
 use acacia_render3d::components::MeshFilter3D;
 use glam::Vec3;
 
@@ -89,6 +91,7 @@ impl ViewportRenderer {
         camera_mode: WorldCameraMode,
     ) -> Result<(), String> {
         self.refresh_import_store_snapshot()?;
+        self.skipped_runtime_nodes.clear();
         let canonical = {
             let registry = self
                 .app
@@ -178,20 +181,22 @@ impl ViewportRenderer {
                 return Ok(());
             }
 
+            let mut errors = Vec::new();
             let mut resolved = Vec::with_capacity(snapshots.len());
             for snapshot in snapshots {
                 let node_id = snapshot.node_id.to_string();
                 let entity = self
                     .entity_to_node
                     .iter()
-                    .find_map(|(entity, mapped)| (mapped == &node_id).then_some(*entity))
-                    .ok_or_else(|| {
-                        format!(
-                            "runtime UICanvas node {} is not present in the Game View renderer",
-                            snapshot.node_id
-                        )
-                    })?;
-                resolved.push((entity, snapshot));
+                    .find_map(|(entity, mapped)| (mapped == &node_id).then_some(*entity));
+                if let Some(entity) = entity {
+                    resolved.push((entity, snapshot));
+                } else if self.skipped_runtime_nodes.insert(snapshot.node_id) {
+                    errors.push(format!(
+                        "runtime UICanvas node {} is not present in the Game View renderer",
+                        snapshot.node_id
+                    ));
+                }
             }
 
             acacia_ui::systems::ui_canvas_sync_system(&mut self.app.world);
@@ -201,20 +206,26 @@ impl ViewportRenderer {
                 .get_resource_mut::<acacia_ui::UiDocumentStore>()
                 .ok_or("Game View renderer has no UiDocumentStore")?;
             for (entity, snapshot) in resolved {
-                let state = store.get_mut(entity).ok_or_else(|| {
-                    format!(
+                let restored = match store.get_mut(entity) {
+                    Some(state) => acacia_ui::snapshot::restore(state, &snapshot.presentation)
+                        .map_err(|error| {
+                            format!(
+                                "runtime UICanvas node {} has an invalid document snapshot: {error}",
+                                snapshot.node_id
+                            )
+                        }),
+                    None => Err(format!(
                         "runtime UICanvas node {} is not mounted in the Game View renderer",
                         snapshot.node_id
-                    )
-                })?;
-                acacia_ui::snapshot::restore(state, &snapshot.presentation).map_err(|error| {
-                    format!(
-                        "runtime UICanvas node {} has an invalid document snapshot: {error}",
-                        snapshot.node_id
-                    )
-                })?;
+                    )),
+                };
+                if let Err(error) = restored {
+                    if self.skipped_runtime_nodes.insert(snapshot.node_id) {
+                        errors.push(error);
+                    }
+                }
             }
-            Ok(())
+            reported(errors)
         }
     }
 
@@ -222,30 +233,47 @@ impl ViewportRenderer {
     /// despawning or reloading authored render components. The live snapshot is
     /// the runtime state; this renderer's loaded world is the authored visual
     /// state. Both must share stable node ids.
+    ///
+    /// A node this world cannot show, such as one the game spawned, is skipped
+    /// and the rest of the snapshot still applies. The error names each node
+    /// the first time a snapshot skips it after the world loads, so applying
+    /// the next snapshot does not report it again.
     pub fn apply_runtime_snapshot(
         &mut self,
         live: &NodeFile,
         ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
+        let mut errors = Vec::new();
         for node in &live.nodes {
-            let entity = self.app.world.lookup_by_id(node.id).ok_or_else(|| {
-                format!(
-                    "runtime node {} ({}) is not loaded in the render world",
-                    node.id, node.name
-                )
-            })?;
-            if !self.world_entities.contains(&entity) {
-                return Err(format!(
-                    "runtime node {} ({}) resolved outside the loaded render world",
-                    node.id, node.name
-                ));
+            if let Err(error) = self.apply_runtime_node(node) {
+                if self.skipped_runtime_nodes.insert(node.id) {
+                    errors.push(error);
+                }
             }
-            apply_live_node_transform(&mut self.app.world, entity, node)?;
         }
 
         self.app.world.propagate_transforms_3d();
         self.app.world.propagate_transforms_2d();
-        self.apply_runtime_ui_snapshots(ui_snapshots)
+        if let Err(error) = self.apply_runtime_ui_snapshots(ui_snapshots) {
+            errors.push(error);
+        }
+        reported(errors)
+    }
+
+    fn apply_runtime_node(&mut self, node: &NodeData) -> Result<(), String> {
+        let entity = self.app.world.lookup_by_id(node.id).ok_or_else(|| {
+            format!(
+                "runtime node {} ({}) is not loaded in the render world",
+                node.id, node.name
+            )
+        })?;
+        if !self.world_entities.contains(&entity) {
+            return Err(format!(
+                "runtime node {} ({}) resolved outside the loaded render world",
+                node.id, node.name
+            ));
+        }
+        apply_live_node_transform(&mut self.app.world, entity, node)
     }
 
     fn reload_world_with_camera_mode(
@@ -343,6 +371,14 @@ fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
         Vec3::new(min.x, max.y, max.z),
         Vec3::new(max.x, max.y, max.z),
     ]
+}
+
+fn reported(errors: Vec<String>) -> Result<(), String> {
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("; "))
+    }
 }
 
 /// GPU coverage of the live editor-viewport path for a CANONICAL imported

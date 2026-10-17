@@ -104,6 +104,7 @@ impl ViewportRenderer {
             gpu_state,
             world_entities: Vec::new(),
             entity_to_node: HashMap::new(),
+            skipped_runtime_nodes: Default::default(),
             import_store: None,
             project_root: None,
             gizmo_axes,

@@ -295,7 +295,14 @@ impl PlayPresentation {
             session.step_play_frame(frames.max(1), viewport)
         };
         let (result, frame) = stepped?;
-        self.render.apply_play_snapshot(&frame)?;
+        // What the editor cannot show of the frame, such as a node the game
+        // spawned, goes to the console as a tick reports it, and the step
+        // still succeeds with the rest shown.
+        if let Err(error) = self.render.apply_play_snapshot(&frame) {
+            self.session
+                .borrow_mut()
+                .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "play"));
+        }
         Ok(result)
     }
 }

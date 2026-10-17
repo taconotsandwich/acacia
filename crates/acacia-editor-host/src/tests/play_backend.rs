@@ -5,6 +5,8 @@ use acacia_node::NodeFile;
 #[derive(Debug, Default)]
 pub(crate) struct Backend {
     pub(crate) world: Option<NodeFile>,
+    /// What the running game reports in place of the world it entered with.
+    pub(crate) live: Option<NodeFile>,
     pub(crate) fail_step: bool,
     pub(crate) steps: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub(crate) fail_enter: bool,
@@ -48,7 +50,8 @@ impl acacia_editor::play::PlayModeBackend for Backend {
         Ok(())
     }
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
-        self.world.clone().ok_or(PlayError::NotActive)
+        let world = self.world.as_ref().ok_or(PlayError::NotActive)?;
+        Ok(self.live.as_ref().unwrap_or(world).clone())
     }
     fn is_active(&self) -> bool {
         self.world.is_some()

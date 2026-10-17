@@ -13,7 +13,15 @@ impl super::RenderCoordinator {
                 ..session.play_viewport()
             })?;
             let frame = session.play_frame()?;
-            self.capture_game_view(width, height, super::GameViewCapture::Play(&frame))
+            let mut report = |error: String| {
+                session
+                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "play"));
+            };
+            self.capture_game_view(
+                width,
+                height,
+                super::GameViewCapture::Play(&frame, &mut report),
+            )
         } else {
             let world = session
                 .to_node_file()

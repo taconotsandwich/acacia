@@ -13,7 +13,7 @@
 //! Missing meshes stay missing; the viewport reports that state instead of
 //! drawing stand-ins that could be mistaken for authored content.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -182,6 +182,9 @@ pub struct ViewportRenderer {
     /// left-click pick (`pick_node_at`) resolves to the id `World.Selection.Set`
     /// expects. Rebuilt on every `set_world`/`reload_world`.
     entity_to_node: HashMap<Entity, String>,
+    /// The runtime nodes play snapshots named that the current world load
+    /// could not show, each reported once rather than on every snapshot.
+    skipped_runtime_nodes: HashSet<uuid::Uuid>,
     /// One immutable project-import generation and its exact target. The
     /// snapshot is refreshed at the start of each hydration operation and
     /// shared by every callback in that operation.

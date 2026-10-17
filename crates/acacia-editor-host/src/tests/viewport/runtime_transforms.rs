@@ -22,6 +22,46 @@ fn runtime_snapshot_updates_loaded_2d_transform_without_reloading_world() {
 }
 
 #[test]
+fn runtime_snapshot_applies_every_known_node_and_reports_an_unknown_one_once() {
+    let known = Uuid::new_v4();
+    let unknown = Uuid::new_v4();
+    let authored = test_world(vec![node_2d(known, [0.0, 0.0])]);
+    let live = |position| test_world(vec![node_2d(unknown, [1.0, 1.0]), node_2d(known, position)]);
+    let mut renderer = ViewportRenderer::new(64, 64);
+    renderer.set_world(&authored).unwrap();
+    let position = |renderer: &ViewportRenderer| {
+        let entity = renderer.app.world.lookup_by_id(known).unwrap();
+        renderer
+            .app
+            .world
+            .get_component::<LocalTransform2D>(entity)
+            .unwrap()
+            .position
+    };
+
+    let err = renderer
+        .apply_runtime_snapshot(&live([4.0, 5.0]), &[])
+        .unwrap_err();
+    assert!(
+        err.contains(&unknown.to_string()),
+        "unexpected error: {err}"
+    );
+    assert_eq!(position(&renderer), Vec2::new(4.0, 5.0));
+    renderer
+        .apply_runtime_snapshot(&live([6.0, 7.0]), &[])
+        .expect("the unknown node is reported once");
+    assert_eq!(position(&renderer), Vec2::new(6.0, 7.0));
+
+    renderer.reload_world(&authored).unwrap();
+    assert!(
+        renderer
+            .apply_runtime_snapshot(&live([6.0, 7.0]), &[])
+            .is_err(),
+        "a reloaded world reports it again"
+    );
+}
+
+#[test]
 fn runtime_snapshot_rejects_transform_dimension_mismatch() {
     let id = Uuid::new_v4();
     let authored = test_world(vec![node_3d(id, [0.0, 0.0, 0.0])]);

@@ -31,7 +31,9 @@ mod timeline;
 pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
 
 pub enum GameViewCapture<'a> {
-    Play(&'a PlayFrame),
+    /// The running game's frame. What of it the view cannot show goes to the
+    /// report, and the capture shows the rest, as a tick does.
+    Play(&'a PlayFrame, &'a mut dyn FnMut(String)),
     Authoring(&'a NodeFile),
 }
 
@@ -341,19 +343,24 @@ impl RenderCoordinator {
         self.state_mut().viewport.set_selection(selection);
     }
 
+    /// Apply a stepped frame to both play surfaces. Each shows what it can, and
+    /// the error names what either could not.
     pub fn apply_play_snapshot(&self, frame: &PlayFrame) -> Result<(), String> {
         let mut state = self.state_mut();
-        state
+        let viewport = state
             .viewport
             .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-            .map_err(|error| format!("step viewport snapshot apply failed: {error}"))?;
-        state
+            .map_err(|error| format!("step viewport snapshot apply failed: {error}"));
+        let game_view = state
             .game_view
             .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-            .map_err(|error| format!("step game view snapshot apply failed: {error}"))?;
+            .map_err(|error| format!("step game view snapshot apply failed: {error}"));
         request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         request_frames(&mut state.game_view_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
-        Ok(())
+        match (viewport, game_view) {
+            (Err(viewport), Err(game_view)) => Err(format!("{viewport}; {game_view}")),
+            (viewport, game_view) => viewport.and(game_view),
+        }
     }
 
     pub fn seed_play_world(&self, world: &NodeFile) -> Result<(), String> {
@@ -476,9 +483,13 @@ impl RenderCoordinator {
             renderer.resize(width.clamp(1, 4096), height.clamp(1, 4096));
         }
         let load_result = match content {
-            GameViewCapture::Play(frame) => renderer
-                .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-                .map_err(|error| format!("game view snapshot apply failed: {error}")),
+            GameViewCapture::Play(frame, report) => {
+                if let Err(error) = renderer.apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
+                {
+                    report(format!("game view snapshot apply failed: {error}"));
+                }
+                Ok(())
+            }
             GameViewCapture::Authoring(world) => renderer
                 .reload_runtime_world(world)
                 .map_err(|error| format!("game view reload failed: {error}")),
@@ -541,3 +552,7 @@ pub fn viewport_needs_startup_render(stats: &ViewportDebugStats) -> bool {
 
 pub const VIEWPORT_SINGLE_FRAME_REQUEST: u8 = 1;
 pub const VIEWPORT_SETTLE_FRAME_REQUESTS: u8 = 8;
+
+#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
+#[path = "tests/play_snapshot.rs"]
+mod play_snapshot_tests;
