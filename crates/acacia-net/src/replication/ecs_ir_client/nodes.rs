@@ -70,7 +70,7 @@ pub(super) fn preflight(
                 return Err(EcsIrClientApplyError::NodeHierarchy);
             }
             ancestor = if let Some(node) = by_entity.get(&entity).and_then(|spawn| spawn.node) {
-                node.parent.map(&resolve).transpose()?.flatten()
+                node.parent.map(resolve).transpose()?.flatten()
             } else {
                 world.get_component::<Parent>(entity).map(|parent| parent.0)
             };

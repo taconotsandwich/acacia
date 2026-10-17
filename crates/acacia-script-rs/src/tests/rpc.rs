@@ -114,17 +114,17 @@ fn rpc_dispatch_uses_the_live_instance_and_releases_its_borrow_before_flush() {
 fn rpc_failure_discards_deferred_commands_and_next_call_can_run() {
     let (mut world, registry, entity) = fixture();
     #[cfg(feature = "std")]
-    let faults = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let faults = alloc::sync::Arc::new(core::sync::atomic::AtomicUsize::new(0));
     #[cfg(feature = "std")]
     let _observer = {
-        let faults = std::sync::Arc::clone(&faults);
+        let faults = alloc::sync::Arc::clone(&faults);
         crate::diagnostics::install_fault_observer(
             &mut world,
-            std::sync::Arc::new(move |fault| {
+            alloc::sync::Arc::new(move |fault| {
                 assert_eq!(fault.script_name, NAME);
                 assert_eq!(fault.callback, "RPC");
                 assert_eq!(fault.entity, entity);
-                faults.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                faults.fetch_add(1, core::sync::atomic::Ordering::SeqCst);
             }),
         )
     };
@@ -134,7 +134,7 @@ fn rpc_failure_discards_deferred_commands_and_next_call_can_run() {
         assert!(!acacia_scripting_core::script_commands::is_deferred());
     }
     #[cfg(feature = "std")]
-    assert_eq!(faults.load(std::sync::atomic::Ordering::SeqCst), 3);
+    assert_eq!(faults.load(core::sync::atomic::Ordering::SeqCst), 3);
     assert!(invoke(&mut world, &registry, entity, &[0]));
     assert_eq!(
         script::<RpcActor>(&world, entity, cid_of(&registry, NAME)).calls,
