@@ -1,4 +1,4 @@
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, RenderTexture,
@@ -11,7 +11,7 @@ use crate::camera::{
 };
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
-use crate::pipeline::RenderPipeline;
+use crate::pipeline::{CameraRenderers, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,6 +28,9 @@ pub struct RenderOutputDescriptor {
     pub exposure_multiplier: f32,
     pub target_texture: Option<u64>,
     pub view: Option<CurrentRenderView>,
+    /// The renderer the camera names. `None`, or a renderer with no pipeline in
+    /// [`CameraRenderers`], draws with the live [`RenderPipeline`].
+    pub renderer: Option<AssetId>,
 }
 
 impl Default for RenderOutputDescriptor {
@@ -43,6 +46,7 @@ impl Default for RenderOutputDescriptor {
             exposure_multiplier: 1.0,
             target_texture: None,
             view: None,
+            renderer: None,
         }
     }
 }
@@ -114,9 +118,18 @@ impl RenderPipelineFrame<'_> {
             .unwrap_or(0);
         world.insert_resource(crate::MultiviewSupport(multiview_view_count));
 
-        let pipeline = world.resource::<RenderPipeline>();
-        pipeline.build_graph(self.graph, world);
-        drop(pipeline);
+        let renderers = world.get_resource::<CameraRenderers>();
+        match output
+            .renderer
+            .zip(renderers.as_deref())
+            .and_then(|(renderer, renderers)| renderers.pipeline(renderer))
+        {
+            Some(pipeline) => pipeline.build_graph(self.graph, world),
+            None => world
+                .resource::<RenderPipeline>()
+                .build_graph(self.graph, world),
+        }
+        drop(renderers);
         self.graph.set_output(self.frame_target.output_resource());
         execute_graph(self.graph, world);
     }

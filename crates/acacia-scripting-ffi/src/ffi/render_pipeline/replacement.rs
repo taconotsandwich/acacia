@@ -184,12 +184,9 @@ pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> S
     // silently dropped by the wholesale replace, so carry those entries
     // over in their original relative order.
     let mut pipeline = built.pipeline;
-    if let Some(previous) = world.remove_resource::<RenderPipeline>() {
-        for (feature, enabled) in previous.into_features() {
-            if !is_native_feature(feature.id()) {
-                pipeline.add_feature_enabled(feature, enabled);
-            }
-        }
+    if let Some(mut previous) = world.remove_resource::<RenderPipeline>() {
+        previous.retain_features(|id| !is_native_feature(id));
+        pipeline.append(previous);
     }
     world.insert_resource(pipeline);
     StatusCode::Ok

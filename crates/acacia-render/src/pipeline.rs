@@ -1,3 +1,7 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
 use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature};
@@ -38,12 +42,17 @@ impl std::fmt::Display for PipelineValidationError {
     }
 }
 
+/// A feature is shared, not copied, between a pipeline and its clones, so a
+/// camera renderer composed from the plugin baseline keeps the plugin
+/// instances it does not reconfigure.
+#[derive(Clone)]
 struct FeatureEntry {
-    feature: Box<dyn RenderFeature>,
+    feature: Arc<dyn RenderFeature>,
     enabled: bool,
 }
 
 /// Ordered list of rendering features. ECS Resource.
+#[derive(Clone)]
 pub struct RenderPipeline {
     features: Vec<FeatureEntry>,
 }
@@ -72,17 +81,22 @@ impl RenderPipeline {
 
     /// Append a feature with an explicit enabled state.
     pub fn add_feature_enabled(&mut self, feature: Box<dyn RenderFeature>, enabled: bool) {
-        self.features.push(FeatureEntry { feature, enabled });
+        self.features.push(FeatureEntry {
+            feature: feature.into(),
+            enabled,
+        });
     }
 
-    /// Consume the pipeline, yielding every feature with its enabled
-    /// state in registration order. Lets config application carry
-    /// plugin-registered features over into a freshly built pipeline.
-    pub fn into_features(self) -> Vec<(Box<dyn RenderFeature>, bool)> {
-        self.features
-            .into_iter()
-            .map(|entry| (entry.feature, entry.enabled))
-            .collect()
+    /// Keep only the features whose id `keep` accepts, in order.
+    pub fn retain_features(&mut self, mut keep: impl FnMut(&str) -> bool) {
+        self.features.retain(|entry| keep(entry.feature.id()));
+    }
+
+    /// Move every feature of `other`, with its enabled state, to the end of
+    /// this pipeline. Lets config application carry plugin-registered features
+    /// over into a freshly built pipeline.
+    pub fn append(&mut self, mut other: RenderPipeline) {
+        self.features.append(&mut other.features);
     }
 
     /// Insert a feature at a specific position.
@@ -90,7 +104,7 @@ impl RenderPipeline {
         self.features.insert(
             index,
             FeatureEntry {
-                feature,
+                feature: feature.into(),
                 enabled: true,
             },
         );
@@ -104,15 +118,6 @@ impl RenderPipeline {
         } else {
             false
         }
-    }
-
-    /// Remove a feature by its stable ID and hand back its boxed instance.
-    /// Unlike [`Self::remove_feature`], this returns the feature so a caller can
-    /// reinsert the exact same instance elsewhere (preserving state the type
-    /// carries) instead of reconstructing it. Returns `None` when absent.
-    pub fn take_feature(&mut self, id: &str) -> Option<Box<dyn RenderFeature>> {
-        let pos = self.features.iter().position(|e| e.feature.id() == id)?;
-        Some(self.features.remove(pos).feature)
     }
 
     /// Toggle a feature on or off at runtime without removing it.
@@ -226,6 +231,27 @@ impl RenderPipeline {
 impl Default for RenderPipeline {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// The pipeline of every baked renderer a camera may name, other than the one
+/// the live [`RenderPipeline`] was composed from. A camera that names no
+/// renderer, the live one, or one the build did not bake draws with the live
+/// pipeline, so script edits to the default renderer reach it. ECS Resource.
+#[derive(Default)]
+pub struct CameraRenderers {
+    pipelines: HashMap<AssetId, RenderPipeline>,
+}
+
+impl Resource for CameraRenderers {}
+
+impl CameraRenderers {
+    pub fn insert(&mut self, renderer: AssetId, pipeline: RenderPipeline) {
+        self.pipelines.insert(renderer, pipeline);
+    }
+
+    pub fn pipeline(&self, renderer: AssetId) -> Option<&RenderPipeline> {
+        self.pipelines.get(&renderer)
     }
 }
 

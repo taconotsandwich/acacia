@@ -12,9 +12,10 @@
 use std::collections::HashMap;
 
 use acacia_binary::Table;
+use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
-use crate::{RenderFeature, RenderPipeline};
+use crate::{CameraRenderers, RenderFeature, RenderPipeline};
 
 use super::{merge_pipeline_config_into, PipelineConfig, RendererContext};
 
@@ -101,24 +102,59 @@ impl RenderFeatureConstructorRegistry {
 /// it was. Errors if the world has no [`RenderPipeline`] or no registry resource.
 pub fn apply_authored_pipeline(world: &mut World, config: &PipelineConfig) -> Result<(), String> {
     let Some(mut pipeline) = world.remove_resource::<RenderPipeline>() else {
-        return Err("no RenderPipeline resource present to merge into".to_string());
+        return Err(MISSING_PIPELINE.to_string());
     };
+    let outcome = merge_through_registry(world, config, &mut pipeline);
+    world.insert_resource(pipeline);
+    outcome
+}
 
-    let outcome = match world.get_resource::<RenderFeatureConstructorRegistry>() {
-        Some(registry) => {
-            merge_pipeline_config_into(config, &mut pipeline, |id, settings, context| {
-                registry.construct(id, settings, context)
-            })
-        }
+/// Compose `config` onto a copy of the world's live [`RenderPipeline`] and keep
+/// it in [`CameraRenderers`] as the pipeline of `renderer`, for the cameras that
+/// name it. Called before the default renderer merges into the live pipeline,
+/// so every camera renderer composes onto the plugin baseline.
+///
+/// The copy shares each plugin feature it keeps with the live pipeline, and
+/// builds afresh every feature `config` configures, so two renderers never
+/// share the caches such a feature owns. The live pipeline is left as it was.
+pub fn compose_camera_renderer(
+    world: &mut World,
+    renderer: AssetId,
+    config: &PipelineConfig,
+) -> Result<(), String> {
+    let Some(mut pipeline) = world
+        .get_resource::<RenderPipeline>()
+        .map(|live| RenderPipeline::clone(&live))
+    else {
+        return Err(MISSING_PIPELINE.to_string());
+    };
+    merge_through_registry(world, config, &mut pipeline)?;
+    if world.get_resource::<CameraRenderers>().is_none() {
+        world.insert_resource(CameraRenderers::default());
+    }
+    world
+        .resource_mut::<CameraRenderers>()
+        .insert(renderer, pipeline);
+    Ok(())
+}
+
+const MISSING_PIPELINE: &str = "no RenderPipeline resource present to merge into";
+
+fn merge_through_registry(
+    world: &World,
+    config: &PipelineConfig,
+    pipeline: &mut RenderPipeline,
+) -> Result<(), String> {
+    match world.get_resource::<RenderFeatureConstructorRegistry>() {
+        Some(registry) => merge_pipeline_config_into(config, pipeline, |id, settings, context| {
+            registry.construct(id, settings, context)
+        }),
         None => Err(
             "no RenderFeatureConstructorRegistry resource present; render packages populate it \
              during their plugin build before an authored pipeline can be applied"
                 .to_string(),
         ),
-    };
-
-    world.insert_resource(pipeline);
-    outcome
+    }
 }
 
 #[cfg(test)]

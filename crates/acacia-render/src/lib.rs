@@ -62,7 +62,7 @@ pub use immediate::{
     ImmediatePrimitiveBatch, ImmediateVertex,
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
-pub use pipeline::RenderPipeline;
+pub use pipeline::{CameraRenderers, RenderPipeline};
 pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;

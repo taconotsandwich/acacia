@@ -363,6 +363,7 @@ fn camera_output_viewport_uses_physical_target_size() {
         draws_skybox: false,
         exposure_multiplier: 1.0,
         target_texture: None,
+        renderer: None,
     };
 
     let output = settings.render_output(None, true, None);

@@ -168,21 +168,37 @@ fn remove_feature_works() {
 }
 
 #[test]
-fn take_feature_returns_removed_instance() {
+fn a_cloned_pipeline_is_edited_apart_from_its_source() {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));
     pipeline.add_feature(test_feature("b", vec![], vec![]));
 
-    let taken = pipeline.take_feature("a").expect("feature a present");
-    assert_eq!(taken.id(), "a");
-    assert_eq!(pipeline.feature_count(), 1);
-    assert!(!pipeline.has_feature("a"));
-    assert!(pipeline.take_feature("a").is_none());
+    let mut copy = pipeline.clone();
+    assert!(copy.remove_feature("a"));
+    assert!(copy.set_feature_enabled("b", false));
 
-    // The handed-back instance can be reinserted without reconstruction.
-    pipeline.insert_feature(0, taken);
-    assert_eq!(pipeline.feature_count(), 2);
-    assert!(pipeline.has_feature("a"));
+    let info = pipeline.feature_info();
+    assert_eq!(info.iter().map(|f| f.id).collect::<Vec<_>>(), ["a", "b"]);
+    assert!(info.iter().all(|f| f.enabled));
+    assert_eq!(copy.feature_count(), 1);
+}
+
+#[test]
+fn retained_features_append_with_their_enabled_state() {
+    let mut previous = RenderPipeline::new();
+    previous.add_feature(test_feature("native", vec![], vec![]));
+    previous.add_feature_enabled(test_feature("plugin", vec![], vec![]), false);
+    previous.retain_features(|id| id != "native");
+
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(test_feature("built", vec![], vec![]));
+    pipeline.append(previous);
+
+    let info = pipeline.feature_info();
+    assert_eq!(
+        info.iter().map(|f| (f.id, f.enabled)).collect::<Vec<_>>(),
+        [("built", true), ("plugin", false)]
+    );
 }
 
 #[test]

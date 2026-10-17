@@ -250,7 +250,9 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 /// kind the build draws through (Camera2D in a 2D-only build, Camera3D
 /// otherwise) and merges its features onto the live `RenderPipeline` through the
 /// render crate's constructor registry, which each render package populated
-/// during its plugin build. There is no C#-at-boot renderer resolution -- the
+/// during its plugin build. Every other baked renderer of that camera kind is
+/// first composed onto the plugin baseline into `CameraRenderers`, for the
+/// cameras that name it. There is no C#-at-boot renderer resolution -- the
 /// managed roundtrip this replaced is gone.
 ///
 /// Called once during boot on every player -- native C#-script, native
@@ -265,21 +267,39 @@ pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
     config: &RuntimeConfig,
 ) -> Result<(), String> {
-    let default = if config.is_2d_only() {
+    let draws_2d = config.is_2d_only();
+    let default = if draws_2d {
         config.renderers.default_camera2d
     } else {
         config.renderers.default_camera3d
     };
+    for renderer in &config.renderers.renderers {
+        if Some(renderer.id) == default {
+            continue;
+        }
+        let pipeline = decode_baked_renderer(&renderer.pipeline)?;
+        // A renderer of the other camera kind has no chain of its own to
+        // compose onto: in a mixed build both kinds draw through the 3D one.
+        if acacia_render::config::is_2d_renderer_config(&pipeline) != draws_2d {
+            continue;
+        }
+        acacia_render::config::compose_camera_renderer(world, renderer.id, &pipeline)?;
+    }
     let Some(payload) = default.and_then(|id| config.renderers.pipeline(id)) else {
         return Ok(());
     };
-    let pipeline = acacia_render::PipelineConfig::from_binary(payload)
-        .map_err(|error| format!("baked renderer pipeline payload is malformed: {error}"))?;
+    let pipeline = decode_baked_renderer(payload)?;
     acacia_render::config::apply_authored_pipeline(world, &pipeline)?;
     #[cfg(feature = "acacia-rendering2d")]
     acacia_render2d::apply_sort_settings(world, &pipeline);
     tracing::info!("applied build-compiled project renderer (additive startup merge)");
     Ok(())
+}
+
+#[cfg(feature = "acacia-rendering")]
+fn decode_baked_renderer(payload: &[u8]) -> Result<acacia_render::PipelineConfig, String> {
+    acacia_render::PipelineConfig::from_binary(payload)
+        .map_err(|error| format!("baked renderer pipeline payload is malformed: {error}"))
 }
 
 #[cfg(all(test, feature = "server"))]

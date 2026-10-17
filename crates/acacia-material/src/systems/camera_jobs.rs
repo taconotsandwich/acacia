@@ -10,6 +10,7 @@ pub(super) struct ActiveCameraSettings {
     pub(super) draws_skybox: bool,
     pub(super) exposure_multiplier: f32,
     pub(super) target_texture: Option<u64>,
+    pub(super) renderer: Option<acacia_core::AssetId>,
 }
 
 #[derive(Clone)]
@@ -39,6 +40,7 @@ impl ActiveCameraSettings {
             exposure_multiplier: self.exposure_multiplier,
             target_texture: self.target_texture,
             view,
+            renderer: self.renderer,
         }
     }
 }
@@ -76,6 +78,7 @@ pub(super) fn camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
         draws_skybox,
         exposure_multiplier: camera.exposure.exposure_multiplier(),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
+        renderer: camera.renderer.asset(),
     }
 }
 
@@ -89,6 +92,7 @@ pub(super) fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings
         draws_skybox: false,
         exposure_multiplier: camera.exposure.exposure_multiplier(),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
+        renderer: camera.renderer.asset(),
     }
 }
 
@@ -117,6 +121,7 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
             draws_skybox: false,
             exposure_multiplier: 1.0,
             target_texture: None,
+            renderer: None,
         })
 }
 

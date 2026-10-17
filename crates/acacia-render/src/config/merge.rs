@@ -380,23 +380,22 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
                 context,
             } => {
                 let index = pipeline
-                    .feature_info()
-                    .iter()
-                    .position(|f| f.id == id)
+                    .feature_index(&id)
                     .expect("planned Keep target must still be present");
                 // Reuse the plugin-built instance instead of reconstructing it,
-                // but reposition it with the same canonical math a Replace uses.
-                let feature = pipeline
-                    .take_feature(&id)
-                    .expect("planned Keep target must still be present");
-                let index = if let Some(rank) = rank {
-                    let existing_ids: Vec<&str> =
-                        pipeline.feature_info().iter().map(|f| f.id).collect();
-                    canonical_replacement_index_in_context(&existing_ids, index, rank, context)
-                } else {
-                    index.min(pipeline.feature_count())
-                };
-                pipeline.insert_feature(index, feature);
+                // but reposition it with the same canonical math a Replace uses,
+                // measured against the pipeline without it.
+                if let Some(rank) = rank {
+                    let info = pipeline.feature_info();
+                    let existing_ids: Vec<&str> = info
+                        .iter()
+                        .map(|f| f.id)
+                        .filter(|existing| *existing != id)
+                        .collect();
+                    let target =
+                        canonical_replacement_index_in_context(&existing_ids, index, rank, context);
+                    pipeline.move_feature(index, target);
+                }
                 pipeline.set_feature_enabled(&id, enabled);
             }
             MergeOp::Replace {
