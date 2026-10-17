@@ -14,6 +14,7 @@ use crate::camera_selection3d::ExclusiveCamera3D;
 
 use acacia_render::camera::{
     CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
+    Renderer3DId,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -105,7 +106,8 @@ impl DescriptorFieldGroup for ExposureSettings {
 
 /// The field order is the descriptor's field order, which is the order the
 /// inspector lays a camera out: framing, exposure, then whether it draws and
-/// when, then what it clears to, then where it draws and what it sees.
+/// when, then what it clears to, then where it draws and what it sees, then the
+/// renderer it draws with.
 #[derive(
     Debug, Clone, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
@@ -136,6 +138,8 @@ pub struct Camera3D {
     pub culling_mask: u32,
     #[node_component(rename = "TargetTexture")]
     pub target_texture: u64,
+    #[node_component(rename = "Renderer")]
+    pub renderer: Renderer3DId,
 }
 
 pub fn camera3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
@@ -228,6 +232,7 @@ impl Default for Camera3D {
             viewport: CameraViewport::FULL,
             culling_mask: u32::MAX,
             target_texture: 0,
+            renderer: Renderer3DId::default(),
         }
     }
 }

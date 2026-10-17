@@ -193,6 +193,26 @@ fn manifest_types_2d_asset_ref_fields() {
     }
 }
 
+/// A camera's renderer reference is typed by the camera's family, so the
+/// reference picker lists only the renderer assets that camera can draw with.
+#[test]
+fn manifest_types_camera_renderer_fields() {
+    use acacia_api_desc::FieldType;
+
+    let manifest = build_builtin_manifest();
+    for (camera, asset_type) in [
+        ("Camera2D", "AcaciaRendererAsset2D"),
+        ("Camera3D", "AcaciaRendererAsset3D"),
+    ] {
+        match &field(component(&manifest, camera), "Renderer").ty {
+            FieldType::AssetRef {
+                asset_type: Some(reference),
+            } => assert_eq!(reference.key.as_str(), asset_type, "{camera}.Renderer"),
+            other => panic!("{camera}.Renderer should be a typed AssetRef, got {other:?}"),
+        }
+    }
+}
+
 /// Sanity-check the harvested defaults for the two preset-backing 2D
 /// components. A fresh `SpriteRenderer` must arrive visible with a unit
 /// tint and a centered pivot (not all-zero / invisible), and a fresh

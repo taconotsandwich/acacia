@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldDescriptor, FieldType};
 use acacia_binary::{Table, Value};
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
@@ -184,6 +184,74 @@ impl DescriptorField for CameraRenderType {
         }
     }
 }
+
+/// A camera's renderer reference: one id type per camera family, so the
+/// inspector's picker lists only the renderer assets that family can draw with.
+/// The nil id names no renderer, and the camera draws with the project default
+/// for its family.
+macro_rules! camera_renderer_id {
+    ($(#[$doc:meta])* $name:ident, $asset_type:literal) => {
+        $(#[$doc])*
+        #[repr(transparent)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+        pub struct $name(pub AssetId);
+
+        impl $name {
+            /// The authored type of the renderer assets this id may name.
+            pub const ASSET_TYPE: &'static str = $asset_type;
+
+            /// The renderer asset this camera names, or `None` when it uses the
+            /// project default.
+            pub fn asset(self) -> Option<AssetId> {
+                (self.0 != AssetId::NIL).then_some(self.0)
+            }
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self(AssetId::NIL)
+            }
+        }
+
+        impl DescriptorField for $name {
+            fn descriptor_field_type() -> FieldType {
+                FieldType::AssetRef {
+                    asset_type: Some(DescriptorRef::new(
+                        DescriptorKey::new(Self::ASSET_TYPE)
+                            .expect("a renderer asset type is a descriptor key"),
+                    )),
+                }
+            }
+
+            fn descriptor_default() -> Self {
+                Self::default()
+            }
+
+            fn encode_field(&self) -> Value {
+                self.0.encode_field()
+            }
+
+            fn decode_field(
+                component: &str,
+                field: &str,
+                value: &Value,
+            ) -> Result<Self, NodeError> {
+                AssetId::decode_field(component, field, value).map(Self)
+            }
+        }
+    };
+}
+
+camera_renderer_id!(
+    /// The 3D renderer a `Camera3D` draws with.
+    Renderer3DId,
+    "AcaciaRendererAsset3D"
+);
+camera_renderer_id!(
+    /// The 2D renderer a `Camera2D` draws with.
+    Renderer2DId,
+    "AcaciaRendererAsset2D"
+);
 
 /// A camera's clear colour authors as four scalars suffixed `R`, `G`, `B` and
 /// `A`, each defaulting to opaque black. Both cameras fan it out that way — the

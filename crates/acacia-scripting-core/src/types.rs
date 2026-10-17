@@ -80,6 +80,8 @@ pub struct FfiCamera2D {
     pub culling_mask: u32,
     pub priority: i32,
     pub clear_mode: u8,
+    /// The renderer asset's id as big-endian UUID bytes; all zero names none.
+    pub renderer_id: [u8; 16],
 }
 
 /// FFI-safe component type identifier.

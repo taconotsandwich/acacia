@@ -6,7 +6,7 @@
 use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Active, Component, World};
-use acacia_render::camera::{CameraClearMode, CameraRenderType};
+use acacia_render::camera::{CameraClearMode, CameraRenderType, Renderer2DId};
 pub use acacia_render::ScreenSize;
 use acacia_render::{CameraRenderSource, CameraSourceKind};
 use glam::Vec2;
@@ -65,6 +65,8 @@ pub struct Camera2D {
     pub priority: i32,
     #[node_component(rename = "ClearMode", group = crate::camera2d_serde::ClearModeKey)]
     pub clear_mode: u8,
+    #[node_component(rename = "Renderer")]
+    pub renderer: Renderer2DId,
 }
 
 // Layout contract for `acacia-scripting-core`'s `CameraLayout2D` mirror. Both
@@ -73,7 +75,7 @@ pub struct Camera2D {
 // (we hit that bug already — the win-state recolor read garbage values).
 // Keep this in sync with the mirror struct on the scripting side.
 const _: () = {
-    assert!(std::mem::size_of::<Camera2D>() == 64);
+    assert!(std::mem::size_of::<Camera2D>() == 80);
     assert!(std::mem::offset_of!(Camera2D, zoom) == 0);
     assert!(std::mem::offset_of!(Camera2D, background_color) == 4);
     assert!(std::mem::offset_of!(Camera2D, viewport) == 20);
@@ -81,6 +83,7 @@ const _: () = {
     assert!(std::mem::offset_of!(Camera2D, culling_mask) == 48);
     assert!(std::mem::offset_of!(Camera2D, priority) == 52);
     assert!(std::mem::offset_of!(Camera2D, clear_mode) == 56);
+    assert!(std::mem::offset_of!(Camera2D, renderer) == 57);
 };
 
 impl Default for Camera2D {
@@ -93,6 +96,7 @@ impl Default for Camera2D {
             culling_mask: u32::MAX,
             priority: 0,
             clear_mode: clear_mode_to_raw(CameraClearMode::SolidColor),
+            renderer: Renderer2DId::default(),
         }
     }
 }

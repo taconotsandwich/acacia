@@ -34,7 +34,7 @@ pub use camera::{
     collect_camera_viewports, is_camera_target, scene_referred_scale, CameraClearMode,
     CameraRenderType, CameraTargetValidator, CameraViewport, CameraViewportPixels,
     CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
-    RenderViewSpace,
+    RenderViewSpace, Renderer2DId, Renderer3DId,
 };
 pub use camera_source::{
     collect_camera_sources, CameraRenderSource, CameraSourceKind, CameraSourceProvider,

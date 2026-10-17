@@ -1,6 +1,6 @@
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
-        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 80);
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 96);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, fov), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
@@ -25,6 +25,7 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 76);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 77);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 78);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 79);
     }
 
     #[test]
@@ -56,6 +57,7 @@
             exposure_compensation: -1.5,
             target_texture: 99,
             culling_mask: 0b101,
+            renderer_id: [0x33; 16],
         };
 
         let status = unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) };
@@ -85,6 +87,16 @@
         assert_eq!(out.exposure_compensation, -1.5);
         assert_eq!(out.target_texture, 99);
         assert_eq!(out.culling_mask, 0b101);
+        assert_eq!(out.renderer_id, [0x33; 16]);
+        let camera = world
+            .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
+            .expect("the set adds the camera");
+        assert_eq!(
+            camera.renderer.asset(),
+            Some(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(
+                [0x33; 16]
+            )))
+        );
 
         clear_world_ptr();
     }

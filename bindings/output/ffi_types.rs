@@ -208,6 +208,7 @@ pub struct FfiCamera3D {
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
+    pub renderer_id: [u8; 16],
 }
 
 #[repr(C)]

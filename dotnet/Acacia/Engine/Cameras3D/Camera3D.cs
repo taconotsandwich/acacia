@@ -5,6 +5,8 @@
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering3D;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Cameras3D;
 
@@ -350,6 +352,29 @@ public sealed partial class Camera3D : Component3D
 
                 var data = ReadNativeCamera();
                 data.TargetTexture = value?.Handle ?? 0;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>The 3D renderer this camera draws with, or Empty for the project default.</summary>
+    public AssetRef<AcaciaRendererAsset3D> Renderer
+    {
+        get
+        {
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                Guid id = UuidConvert.FromBigEndian(data.RendererId);
+                return id == Guid.Empty ? AssetRef<AcaciaRendererAsset3D>.Empty : AssetRef<AcaciaRendererAsset3D>.From(id);
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                UuidConvert.ToBigEndian(value.Id.Value, data.RendererId);
                 WriteNativeCamera(data);
             }
         }

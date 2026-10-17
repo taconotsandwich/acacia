@@ -111,6 +111,7 @@ fields = [
     { name = "culling_mask", type = "u32" },
     { name = "priority", type = "i32" },
     { name = "clear_mode", type = "u8" },
+    { name = "renderer_id", type = "[u8; 16]" },
 ]
 
 [[types]]

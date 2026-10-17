@@ -659,6 +659,7 @@ struct acacia_camera3_d {
     acacia_projection_type projection_type;
     acacia_camera_clear_mode clear_mode;
     acacia_camera_render_type render_type;
+    uint8_t renderer_id[16];
 };
 
 struct acacia_action_event {
@@ -927,6 +928,7 @@ struct acacia_camera2_d {
     uint32_t culling_mask;
     int32_t priority;
     uint8_t clear_mode;
+    uint8_t renderer_id[16];
 };
 
 struct acacia_component_type_id {

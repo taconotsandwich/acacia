@@ -1,4 +1,4 @@
-use acacia_core::ComponentTypeId;
+use acacia_core::{AssetId, ComponentTypeId};
 
 use crate::error_buffer::set_last_error;
 use crate::script_commands::PendingCamera2D;
@@ -17,6 +17,7 @@ pub(super) struct CameraLayout2D {
     pub(super) culling_mask: u32,
     pub(super) priority: i32,
     pub(super) clear_mode: u8,
+    pub(super) renderer: AssetId,
 }
 
 pub(super) fn ffi_from_layout(l: CameraLayout2D) -> FfiCamera2D {
@@ -34,6 +35,7 @@ pub(super) fn ffi_from_layout(l: CameraLayout2D) -> FfiCamera2D {
         culling_mask: l.culling_mask,
         priority: l.priority,
         clear_mode: l.clear_mode,
+        renderer_id: *l.renderer.uuid().as_bytes(),
     }
 }
 
@@ -110,6 +112,7 @@ pub(super) fn layout_from_ffi(f: FfiCamera2D) -> CameraLayout2D {
         culling_mask: f.culling_mask,
         priority: f.priority,
         clear_mode: f.clear_mode,
+        renderer: AssetId::from_uuid(uuid::Uuid::from_bytes(f.renderer_id)),
     }
 }
 
@@ -133,6 +136,7 @@ pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
         culling_mask: f.culling_mask,
         priority: f.priority,
         clear_mode: f.clear_mode,
+        renderer_id: f.renderer_id,
     }
 }
 
@@ -152,6 +156,7 @@ pub(super) fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
         culling_mask: p.culling_mask,
         priority: p.priority,
         clear_mode: p.clear_mode,
+        renderer_id: p.renderer_id,
     }
 }
 

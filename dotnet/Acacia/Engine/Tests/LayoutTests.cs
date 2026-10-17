@@ -93,6 +93,20 @@ public class LayoutTests
     }
 
     [Fact]
+    public void Camera2D_Layout_Matches_Rust()
+    {
+        Assert.Equal(80, Marshal.SizeOf<FfiCamera2D>());
+        Assert.Equal(57, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.RendererId)).ToInt32());
+    }
+
+    [Fact]
+    public void Camera3D_Layout_Matches_Rust()
+    {
+        Assert.Equal(96, Marshal.SizeOf<FfiCamera3D>());
+        Assert.Equal(79, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.RendererId)).ToInt32());
+    }
+
+    [Fact]
     public void Transform_Position_Offset_Is_0()
     {
         Assert.Equal(0, Marshal.OffsetOf<FfiTransform3D>("Position").ToInt32());
