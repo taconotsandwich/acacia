@@ -45,7 +45,7 @@ impl Tool {
         Tool::PlayChild,
     ];
 
-    /// The executable's name in a prefix tree or cargo output.
+    /// The executable's name in every layout.
     pub fn file_name(self) -> String {
         let base = match self {
             Tool::Launcher => "acacia-launcher-app",
@@ -91,11 +91,12 @@ impl Bundle {
     pub fn tool(&self, tool: Tool) -> PathBuf {
         match self.kind {
             BundleKind::MacOs => match tool {
-                Tool::Launcher => self.root.join("MacOS/acacia"),
-                Tool::Cli => self.root.join("MacOS/acacia-cli"),
-                Tool::ImportWorker => self.root.join("MacOS/acacia-import-worker"),
-                Tool::Editor => self.helper_executable_dir().join("acacia-editor-app"),
-                Tool::PlayChild => self.helper_executable_dir().join("acacia-play-child"),
+                Tool::Launcher | Tool::Cli | Tool::ImportWorker => {
+                    self.root.join("MacOS").join(tool.file_name())
+                }
+                Tool::Editor | Tool::PlayChild => {
+                    self.helper_executable_dir().join(tool.file_name())
+                }
             },
             BundleKind::Prefix => self.root.join("bin").join(tool.file_name()),
         }

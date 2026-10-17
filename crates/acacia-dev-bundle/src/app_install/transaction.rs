@@ -3,6 +3,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_paths::install::Tool;
+
 use crate::{
     dev_install::{path_entry_exists, sibling_transaction_path, transaction_token},
     install_copy::copy_path_following_file_links,
@@ -16,15 +18,11 @@ pub(super) fn install(
     sign: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     layout.installed()?;
-    let launcher = if layout.platform.is_macos() {
-        "Contents/MacOS/acacia"
-    } else {
-        "bin/acacia-launcher-app"
-    };
-    if !source.join(launcher).is_file() {
+    let launcher = layout.bundle_at(source).tool(Tool::Launcher);
+    if !launcher.is_file() {
         return Err(format!(
             "application bundle is missing {}",
-            source.join(launcher).display()
+            launcher.display()
         ));
     }
     let mut transaction = Transaction::new(layout)?;

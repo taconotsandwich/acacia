@@ -90,7 +90,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     .unwrap();
     // Authored applications keep their installed executable beside their assets.
     assert!(
-        std::fs::symlink_metadata(app_dir.join("Contents/MacOS/acacia"))
+        std::fs::symlink_metadata(app_dir.join("Contents/MacOS/acacia-launcher-app"))
             .unwrap()
             .file_type()
             .is_file()
@@ -105,11 +105,10 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     // The shippable, signed `.app` holds real files, not symlinks.
     let signed_app = root.join("target/dev-package/macos/acacia.app");
     for entry in [
-        "Contents/MacOS/acacia",
         "Contents/MacOS/acacia-launcher-app",
         "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",
         "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-play-child",
-        "Contents/MacOS/acacia-cli",
+        "Contents/MacOS/acacia",
         "Contents/MacOS/acacia-import-worker",
     ] {
         let meta = std::fs::symlink_metadata(signed_app.join(entry)).unwrap();
@@ -141,7 +140,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     // signature.
     let display = Command::new("codesign")
         .args(["--display", "--entitlements", "-", "--verbose=2"])
-        .arg(signed_app.join("Contents/MacOS/acacia"))
+        .arg(signed_app.join("Contents/MacOS/acacia-launcher-app"))
         .output()
         .expect("run codesign --display");
     let entitlements = String::from_utf8_lossy(&display.stdout);

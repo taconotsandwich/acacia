@@ -3,6 +3,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_paths::install::{Bundle, Tool};
+
 use crate::install_copy::copy_path_following_file_links;
 
 use super::{
@@ -233,11 +235,9 @@ fn cleanup_empty_new_slot(old: Option<&BundleReceipt>, slot: &SlotLocations) {
 
 fn staged_shape(source: &Path, platform: InstallPlatform) -> Result<BundleShape, String> {
     if platform.is_macos() && source.join("Contents/MacOS").is_dir() {
-        if !source.join("Contents/MacOS/acacia-cli").is_file() {
-            return Err(format!(
-                "staged application is missing {}",
-                source.join("Contents/MacOS/acacia-cli").display()
-            ));
+        let cli = Bundle::macos(source.join("Contents")).tool(Tool::Cli);
+        if !cli.is_file() {
+            return Err(format!("staged application is missing {}", cli.display()));
         }
         Ok(BundleShape::App)
     } else if source.join("bin/acacia").is_file() {

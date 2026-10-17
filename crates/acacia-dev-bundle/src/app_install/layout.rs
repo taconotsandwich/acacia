@@ -4,6 +4,7 @@ use std::{
 };
 
 use acacia_file_lock::FileLock;
+use acacia_paths::install::{Bundle, Tool};
 use serde_json::json;
 
 use crate::dev_install::path_entry_exists as entry_exists;
@@ -149,9 +150,18 @@ impl Layout {
         Ok(Some(receipt))
     }
 
+    /// The engine install rooted at `root`, shaped as this platform stages it.
+    pub(super) fn bundle_at(&self, root: &Path) -> Bundle {
+        if self.platform.is_macos() {
+            Bundle::macos(root.join("Contents"))
+        } else {
+            Bundle::prefix(root.to_path_buf())
+        }
+    }
+
     pub(super) fn desktop_contents(&self) -> Option<String> {
         self.desktop.as_ref().map(|_| {
-            let executable = self.payload.join("bin/acacia-launcher-app");
+            let executable = self.bundle_at(&self.payload).tool(Tool::Launcher);
             let quoted = executable.to_string_lossy()
                 .replace('\\', "\\\\")
                 .replace('"', "\\\"")

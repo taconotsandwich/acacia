@@ -14,7 +14,7 @@ fn layout(root: &Path, platform: TargetPlatform) -> Layout {
 fn stage(root: &Path, platform: TargetPlatform, bytes: &[u8]) -> PathBuf {
     let source = root.join("staged");
     let executable = source.join(if platform.is_macos() {
-        "Contents/MacOS/acacia"
+        "Contents/MacOS/acacia-launcher-app"
     } else {
         "bin/acacia-launcher-app"
     });
@@ -121,20 +121,20 @@ fn mac_install_materializes_binaries_and_keeps_ownership_outside_the_signed_app(
     let root = tempfile::tempdir().unwrap();
     let layout = layout(root.path(), TargetPlatform::MacOs);
     let source = stage(root.path(), TargetPlatform::MacOs, b"release executable");
-    let link = source.join("Contents/MacOS/acacia");
+    let link = source.join("Contents/MacOS/acacia-launcher-app");
     let binary = root.path().join("cargo-output");
     fs::rename(&link, &binary).unwrap();
     symlink(&binary, &link).unwrap();
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |app| {
         assert_eq!(app.extension().unwrap(), "app");
-        assert!(!app.join("Contents/MacOS/acacia").is_symlink());
+        assert!(!app.join("Contents/MacOS/acacia-launcher-app").is_symlink());
         Ok(())
     })
     .unwrap();
     fs::remove_file(binary).unwrap();
     assert_eq!(
-        fs::read(layout.payload.join("Contents/MacOS/acacia")).unwrap(),
+        fs::read(layout.payload.join("Contents/MacOS/acacia-launcher-app")).unwrap(),
         b"release executable"
     );
     assert_eq!(fs::read_dir(&layout.payload).unwrap().count(), 1);
@@ -150,7 +150,11 @@ fn signing_failure_preserves_the_previous_installation() {
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     let before = snapshot(&layout.prefix);
-    fs::write(source.join("Contents/MacOS/acacia"), "new release").unwrap();
+    fs::write(
+        source.join("Contents/MacOS/acacia-launcher-app"),
+        "new release",
+    )
+    .unwrap();
     let error =
         transaction::install(&source, &layout, |_| Err("signing failed".to_string())).unwrap_err();
     assert_eq!(error, "signing failed");

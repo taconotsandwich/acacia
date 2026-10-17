@@ -31,7 +31,7 @@ mod sign;
 mod stage;
 
 use acacia_engine_packages::BundleArtifact;
-use acacia_paths::install::{InstallLayout, Tool};
+use acacia_paths::install::{Bundle, InstallLayout, Tool};
 
 use crate::target_platform::TargetPlatform;
 
@@ -285,9 +285,8 @@ fn build_bundle_with_options(
                 sign_dev_binaries(
                     &root,
                     &[
-                        (&app_dir.join("Contents/MacOS/acacia"), "dev.acacia"),
                         (
-                            &app_dir.join("Contents/MacOS/acacia-launcher-app"),
+                            &Bundle::macos(app_dir.join("Contents")).tool(Tool::Launcher),
                             "dev.acacia",
                         ),
                         (

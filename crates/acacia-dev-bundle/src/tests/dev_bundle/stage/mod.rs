@@ -126,7 +126,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
             stage_macos_acacia_bundle as fn(&Path, AcaciaBundleStage<'_>) -> Result<(), String>,
             "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",
             "Contents/Library/Helpers/Acacia Editor.app/Contents/Resources",
-            "Contents/MacOS/acacia",
+            "Contents/MacOS/acacia-launcher-app",
             "Contents/Resources",
         ),
         (

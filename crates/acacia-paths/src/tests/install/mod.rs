@@ -43,11 +43,15 @@ fn macos_tools_sit_where_the_bundle_is_staged() {
 
     assert_eq!(
         bundle.tool(Tool::Launcher),
-        Path::new("/A/acacia.app/Contents/MacOS/acacia")
+        Path::new("/A/acacia.app/Contents/MacOS/acacia-launcher-app")
     );
     assert_eq!(
         bundle.tool(Tool::Cli),
-        Path::new("/A/acacia.app/Contents/MacOS/acacia-cli")
+        Path::new("/A/acacia.app/Contents/MacOS/acacia")
+    );
+    assert_eq!(
+        bundle.tool(Tool::ImportWorker),
+        Path::new("/A/acacia.app/Contents/MacOS/acacia-import-worker")
     );
     assert_eq!(
         bundle.tool(Tool::Editor),
@@ -65,6 +69,24 @@ fn macos_tools_sit_where_the_bundle_is_staged() {
         bundle.resources_dir(),
         Path::new("/A/acacia.app/Contents/Resources")
     );
+}
+
+#[test]
+fn every_layout_names_a_tool_alike() {
+    let layouts = [
+        InstallLayout::Bundle(Bundle::macos(PathBuf::from("/A/acacia.app/Contents"))),
+        InstallLayout::Bundle(Bundle::prefix(PathBuf::from("/A/tree"))),
+        InstallLayout::Flat(PathBuf::from("/A/target/release")),
+    ];
+    for layout in layouts {
+        for tool in Tool::ALL {
+            assert_eq!(
+                layout.tool(tool).file_name(),
+                Some(OsStr::new(&tool.file_name())),
+                "{tool:?} in {layout:?}"
+            );
+        }
+    }
 }
 
 #[test]

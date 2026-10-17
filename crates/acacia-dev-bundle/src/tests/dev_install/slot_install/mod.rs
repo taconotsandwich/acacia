@@ -143,3 +143,23 @@ fn failed_staging_preserves_the_active_slot() {
         slot.payload_dir.join("bin/acacia")
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn macos_application_slots_link_the_cli_by_its_shared_name() {
+    let temp = tempfile::tempdir().unwrap();
+    let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
+    let slot = layout.slot(&BundleId::parse("app").unwrap());
+    let source = temp.path().join("acacia.app");
+    fs::create_dir_all(source.join("Contents/MacOS")).unwrap();
+    fs::write(source.join("Contents/MacOS/acacia"), b"cli").unwrap();
+
+    install_bundle_slot(&source, "core", InstallPlatform::MacOs, &layout, &slot).unwrap();
+    crate::dev_install::activation::activate_bundle(&layout, &slot.id, InstallPlatform::MacOs)
+        .unwrap();
+
+    assert_eq!(
+        fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
+        slot.payload_dir.join("Contents/MacOS/acacia")
+    );
+}

@@ -126,24 +126,22 @@ pub(super) fn stage_macos_acacia_bundle(
     let editor_helper_app = macos_editor_helper_app_path(app_dir);
     std::fs::create_dir_all(&resources_dir)
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
-    // The bundle's CFBundleExecutable (`acacia`) is the launcher binary itself,
-    // not a generated shell wrapper: a script main executable can never carry a
-    // hardened-runtime signature or be notarized. Staging the real Mach-O as the
-    // entry also drops the wrapper's hardcoded `cd "{dev root}"`, which pinned
-    // the app to the machine that built it. Everything the launcher needs
-    // resolves relative to `std::env::current_exe()`, which on an app-bundle run
-    // reports the in-`.app` entry path, so no working-directory is assumed. The
-    // editor shell is the main executable of its own nested helper app so macOS
-    // assigns it a distinct application identity and Dock tile. Launcher lookup
-    // and the editor's managed runtime, samples, and package manifest resolution
+    // The bundle's CFBundleExecutable (`acacia-launcher-app`) is the launcher
+    // binary itself, not a generated shell wrapper: a script main executable
+    // can never carry a hardened-runtime signature or be notarized. Staging the
+    // real Mach-O as the entry also drops the wrapper's hardcoded
+    // `cd "{dev root}"`, which pinned the app to the machine that built it.
+    // Everything the launcher needs resolves relative to
+    // `std::env::current_exe()`, which on an app-bundle run reports the
+    // in-`.app` entry path, so no working-directory is assumed. The editor shell
+    // is the main executable of its own nested helper app so macOS assigns it a
+    // distinct application identity and Dock tile. Launcher lookup and the
+    // editor's managed runtime, samples, and package manifest resolution
     // recognise that helper prefix and resolve from the outer app's `Contents`.
-    // `acacia-launcher-app` stays as a sibling alias for parity with the Linux
-    // `bin/acacia-launcher-app` layout. `acacia-cli` is the bundled full CLI; the
-    // launcher is the sole front door, so no `acacia-editor` dispatcher binary
-    // is staged.
-    let launcher = stage_tool_copy(&bundle, Tool::Launcher, launcher_bin)?;
-    std::fs::copy(launcher_bin, launcher.with_file_name("acacia-launcher-app"))
-        .map_err(|error| format!("stage launcher executable: {error}"))?;
+    // Every tool keeps the name it has in the Linux `bin/` layout, so `acacia`
+    // is the bundled full CLI; the launcher is the sole front door, so no
+    // `acacia-editor` dispatcher binary is staged.
+    stage_tool_copy(&bundle, Tool::Launcher, launcher_bin)?;
     super::project::stage_payload(launcher_payload, &resources_dir)?;
     stage_tool_copy(&bundle, Tool::Editor, editor_bin)?;
     super::project::stage_payload(
@@ -272,6 +270,7 @@ pub(super) const BUNDLE_SHORT_VERSION: &str = "0.1.0";
 const BUNDLE_V1: &str = "1";
 
 fn bundle_info_plist() -> String {
+    let executable = Tool::Launcher.file_name();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -280,7 +279,7 @@ fn bundle_info_plist() -> String {
 	<key>CFBundleDisplayName</key>
 	<string>Acacia</string>
 	<key>CFBundleExecutable</key>
-	<string>acacia</string>
+	<string>{executable}</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.acacia</string>
 	<key>CFBundleName</key>

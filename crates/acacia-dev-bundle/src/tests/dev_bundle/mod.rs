@@ -229,10 +229,10 @@ fn headed_artifacts_build_tools_before_authored_applications() {
 }
 
 /// The staged macOS `.app` must use the launcher binary itself as its
-/// `CFBundleExecutable` (`Contents/MacOS/acacia`), never a generated bash
-/// wrapper: a script main executable cannot carry a hardened-runtime
-/// signature and the old wrapper's hardcoded `cd "{dev root}"` pinned the
-/// app to the build machine. The editor shell is staged only as the nested
+/// `CFBundleExecutable` (`Contents/MacOS/acacia-launcher-app`), never a
+/// generated bash wrapper: a script main executable cannot carry a
+/// hardened-runtime signature and the old wrapper's hardcoded
+/// `cd "{dev root}"` pinned the app to the build machine. The editor shell is staged only as the nested
 /// editor helper app's executable, giving it a distinct macOS identity.
 #[cfg(unix)]
 #[test]
@@ -284,7 +284,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     .unwrap();
 
     let macos_dir = app_dir.join("Contents/MacOS");
-    let entry = macos_dir.join("acacia");
+    let entry = macos_dir.join("acacia-launcher-app");
 
     // Both applications own their installed executables and packed assets.
     let entry_meta = std::fs::symlink_metadata(&entry).unwrap();
@@ -313,10 +313,16 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
         "the removed `acacia-editor` dispatcher binary must not be staged"
     );
 
-    // The launcher alias and full CLI remain siblings of the outer entry.
+    // The CLI and the import worker are the entry's only siblings, named as
+    // in every other install.
+    let mut staged: Vec<_> = std::fs::read_dir(&macos_dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    staged.sort();
     assert_eq!(
-        std::fs::read(macos_dir.join("acacia-launcher-app")).unwrap(),
-        b"LAUNCHER-MACHO"
+        staged,
+        ["acacia", "acacia-import-worker", "acacia-launcher-app"]
     );
     assert!(
         !macos_dir.join("acacia-editor-app").exists(),
@@ -327,7 +333,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
         b"EDITOR-SHELL"
     );
     assert_eq!(
-        std::fs::read_link(macos_dir.join("acacia-cli")).unwrap(),
+        std::fs::read_link(macos_dir.join("acacia")).unwrap(),
         cli_bin
     );
     assert_eq!(
@@ -344,8 +350,9 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
 
     // CFBundleExecutable must name that entry.
     let plist = std::fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
-    assert!(plist.contains("<key>CFBundleExecutable</key>"));
-    assert!(plist.contains("<string>acacia</string>"));
+    assert!(
+        plist.contains("\t<key>CFBundleExecutable</key>\n\t<string>acacia-launcher-app</string>")
+    );
 }
 
 /// The Linux `bin/` layout stages the real CLI (`acacia`), the launcher
@@ -459,7 +466,7 @@ fn headless_and_full_engine_profiles_both_stage_the_cli() {
 }
 
 /// CLI-staging invariant, staging layer (full profile, macOS): the headed
-/// `.app` always stages the full CLI as `Contents/MacOS/acacia-cli`, the
+/// `.app` always stages the full CLI as `Contents/MacOS/acacia`, the
 /// sibling binary the editor's File>Build resolves relative to its entry.
 #[cfg(unix)]
 #[test]
@@ -502,7 +509,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
     )
     .unwrap();
 
-    let cli_entry = app_dir.join("Contents/MacOS/acacia-cli");
+    let cli_entry = app_dir.join("Contents/MacOS/acacia");
     assert!(
         std::fs::symlink_metadata(&cli_entry)
             .unwrap()
