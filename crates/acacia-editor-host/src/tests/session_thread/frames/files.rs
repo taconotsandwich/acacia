@@ -79,6 +79,32 @@ fn an_idle_live_session_shows_recents_another_window_wrote() {
     thread.stop().unwrap();
 }
 
+#[test]
+fn an_idle_live_session_shows_player_settings_another_editor_wrote() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("player");
+    let recents = temp.path().join(RECENTS);
+    EditorSession::create_project(&root, None).unwrap();
+    let settings = root.join("settings/player/player.acaciadata");
+    let (thread, _logs) = live_session_of(move || {
+        let (session, _) = EditorSession::open_project(&root).unwrap();
+        session.with_launcher(LauncherService::with_recents_path(recents))
+    });
+    let handle = thread.handle();
+    watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(&settings, "default_width = 640\ndefault_height = 360\n").unwrap();
+
+    assert!(
+        publishes(&handle, |snapshot| snapshot.player_window_size
+            == (640, 360)),
+        "the player settings on disk never reached the frontend"
+    );
+    thread.stop().unwrap();
+}
+
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn an_idle_live_session_shows_a_timeline_edited_on_disk() {

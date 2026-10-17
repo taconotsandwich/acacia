@@ -104,3 +104,23 @@ mod inspector;
 mod panels;
 
 mod selection;
+
+#[test]
+fn the_game_view_offers_a_free_size_and_the_players_window_size() {
+    let player = GameViewSize::Player {
+        width: 640,
+        height: 360,
+    };
+    let sizes = GameViewSettings::sizes((640, 360));
+    assert_eq!(sizes, [GameViewSize::Free, player]);
+    assert_eq!(GameViewSettings::default().size((640, 360)), Some(player));
+    let chosen = |profile_index| GameViewSettings { profile_index }.size((640, 360));
+    assert_eq!(chosen(0), Some(GameViewSize::Free));
+    assert_eq!(chosen(2), None);
+    assert_eq!(chosen(-1), None);
+    assert_eq!(
+        sizes.map(GameViewSize::label),
+        ["Free", "Player (640 x 360)"]
+    );
+    assert_eq!(sizes.map(GameViewSize::aspect), [None, Some(16.0 / 9.0)]);
+}

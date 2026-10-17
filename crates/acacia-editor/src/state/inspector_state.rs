@@ -185,6 +185,10 @@ impl EditorState {
             // all of these in `EditorSession::snapshot`.
             play_state_snapshot: Err(String::new()),
             recent_projects: Vec::new(),
+            player_window_size: {
+                let player = acacia_app::PlayerConfig::default();
+                (player.default_width, player.default_height)
+            },
             asset_importers: Err(String::new()),
             #[cfg(feature = "editor-package-acacia-graph")]
             graph_editor: None,

@@ -72,11 +72,8 @@ impl RenderCoordinator {
             && session.presentation().profiler.follow_live;
         let stepping = play_should_step_state(session.play_session_state());
         let fly_dir = input.fly_dir();
-        let shared_game_view_surface = game_view_surface_metrics(
-            metrics.game_view,
-            metrics.world,
-            session.presentation().game_view.profile_index,
-        );
+        let shared_game_view_surface =
+            game_view_surface_metrics(metrics.game_view, metrics.world, session.game_view_size());
         let mut step_error = None;
         let live_frame = if stepping && (viewport_visible || game_view_visible) {
             let current = session.play_viewport();
@@ -129,7 +126,7 @@ impl RenderCoordinator {
                 render_surface: game_view_surface_metrics(
                     metrics.game_view,
                     None,
-                    session.presentation().game_view.profile_index,
+                    session.game_view_size(),
                 ),
                 stepping,
                 live_frame: live_frame.as_ref(),

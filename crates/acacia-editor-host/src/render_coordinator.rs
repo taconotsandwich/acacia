@@ -441,7 +441,7 @@ impl RenderCoordinator {
         session: &mut acacia_editor::session::EditorSession,
         index: i32,
     ) -> bool {
-        if crate::game_view_metrics::game_view_profile(index).is_none() {
+        if !usize::try_from(index).is_ok_and(|index| index < session.game_view_sizes().len()) {
             return false;
         }
         session.presentation_mut().game_view.profile_index = index;

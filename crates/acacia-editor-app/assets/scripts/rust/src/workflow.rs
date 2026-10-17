@@ -64,11 +64,8 @@ impl EditorWorkflow {
         metrics: EditorSurfaceMetrics,
     ) -> Result<(), String> {
         let play = services.play_presentation();
-        let surface = game_view_surface_metrics(
-            metrics.game_view,
-            metrics.world,
-            play.game_view_profile_index(),
-        );
+        let surface =
+            game_view_surface_metrics(metrics.game_view, metrics.world, play.game_view_size());
         match name {
             "play" => play.begin_build_check().map(|_| ()),
             "pause" => play

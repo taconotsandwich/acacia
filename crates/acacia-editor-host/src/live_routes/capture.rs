@@ -30,7 +30,7 @@ pub fn render_frame(
             let preview = game_view_render_metrics_with_fallback(
                 game_surface,
                 fallback,
-                session.presentation().game_view.profile_index,
+                session.game_view_size(),
                 scale,
             );
             render.capture_viewport(width, height, preview)

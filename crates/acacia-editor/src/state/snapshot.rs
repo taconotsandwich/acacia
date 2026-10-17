@@ -128,6 +128,9 @@ pub struct EditorPanelSnapshot {
     pub play_state_snapshot: Result<NodeFile, String>,
     /// The launcher's recent projects, newest first. Session-owned.
     pub recent_projects: Vec<RecentProjectEntry>,
+    /// The window size the project's player settings give the built player,
+    /// which the Game View offers beside a free size. Session-owned.
+    pub player_window_size: (u32, u32),
     /// The open project's importer catalog, in catalog order, or the import
     /// service failure that stands in for it. Session-owned.
     pub asset_importers: Result<Vec<ImporterMetadata>, String>,

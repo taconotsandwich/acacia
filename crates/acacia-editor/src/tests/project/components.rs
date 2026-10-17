@@ -457,3 +457,22 @@ fn set_project_setting_preserves_unrelated_keys() {
     // The untouched key survives.
     assert!(text.contains("vsync = true"));
 }
+
+#[test]
+fn player_window_size_reads_the_players_settings_as_the_player_does() {
+    let temp = tempfile::tempdir().unwrap();
+    let player = acacia_app::PlayerConfig::default();
+    let default = (player.default_width, player.default_height);
+    assert_eq!(player_settings_file(Path::new("")), None);
+    assert_eq!(player_window_size(None), default);
+    let path = settings_path(temp.path(), "player");
+    assert_eq!(player_settings_file(temp.path()).as_ref(), Some(&path));
+    assert_eq!(player_window_size(Some(&path)), default);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "default_width = 640\ndefault_height = 360\n").unwrap();
+    assert_eq!(player_window_size(Some(&path)), (640, 360));
+    std::fs::write(&path, "default_width = 800\n").unwrap();
+    assert_eq!(player_window_size(Some(&path)), (800, default.1));
+    std::fs::write(&path, "default_width = \n").unwrap();
+    assert_eq!(player_window_size(Some(&path)), default);
+}

@@ -1,3 +1,4 @@
+use crate::file_stamp::{read_if_changed, FileStamp};
 use crate::state::EditorState;
 use crate::{EditorHistoryReplay, EditorTransactionId};
 use acacia_import::ProjectImportService;
@@ -128,6 +129,11 @@ pub(super) struct WorkspaceDomain {
     pub(super) state: EditorState,
     history: OperationHistory,
     import_service: Option<ProjectImportService>,
+    /// What the project's player settings file stamped as when the workspace
+    /// last read it, and the window size it gave, so it is read again only
+    /// once it changed.
+    player_settings_stamp: Option<FileStamp>,
+    player_window_size: (u32, u32),
 }
 
 impl Default for WorkspaceDomain {
@@ -138,19 +144,23 @@ impl Default for WorkspaceDomain {
 
 impl WorkspaceDomain {
     pub(super) fn from_state(state: EditorState) -> Self {
-        Self {
-            state,
-            history: OperationHistory::default(),
-            import_service: None,
-        }
+        Self::of(state, None)
     }
 
     pub(super) fn from_project(state: EditorState, import_service: ProjectImportService) -> Self {
-        Self {
+        Self::of(state, Some(import_service))
+    }
+
+    fn of(state: EditorState, import_service: Option<ProjectImportService>) -> Self {
+        let mut workspace = Self {
             state,
             history: OperationHistory::default(),
-            import_service: Some(import_service),
-        }
+            import_service,
+            player_settings_stamp: None,
+            player_window_size: project::player_window_size(None),
+        };
+        workspace.reread_player_settings();
+        workspace
     }
 
     pub(super) fn replace_project(
@@ -161,6 +171,28 @@ impl WorkspaceDomain {
         self.state = state;
         self.history = OperationHistory::default();
         self.import_service = Some(import_service);
+        self.player_settings_stamp = None;
+        self.reread_player_settings();
+    }
+
+    /// The window size the project's player settings give the built player,
+    /// as the workspace last read them.
+    pub(super) fn player_window_size(&self) -> (u32, u32) {
+        self.player_window_size
+    }
+
+    /// Read the player settings again if their file changed since the
+    /// workspace last read it: another editor can rewrite it, and an edit or
+    /// its undo here does.
+    pub(super) fn reread_player_settings(&mut self) {
+        let file = project::player_settings_file(std::path::Path::new(self.state.project_path()));
+        if let Some(size) = file.and_then(|file| {
+            read_if_changed(&file, &mut self.player_settings_stamp, |file| {
+                project::player_window_size(Some(file))
+            })
+        }) {
+            self.player_window_size = size;
+        }
     }
 
     pub(super) fn import_service(&self) -> Option<ProjectImportService> {
@@ -177,21 +209,28 @@ impl WorkspaceDomain {
 
     pub(super) fn record_settings_operation(&mut self, operation: project::SettingsFileRewrite) {
         self.history.record_settings(operation);
+        self.reread_player_settings();
     }
 
     pub(super) fn undo_operation(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        self.history
-            .undo_if_matches(transaction_id, self.import_service.as_ref())
+        let replays = self
+            .history
+            .undo_if_matches(transaction_id, self.import_service.as_ref());
+        self.reread_player_settings();
+        replays
     }
 
     pub(super) fn redo_operation(
         &mut self,
         transaction_id: Option<EditorTransactionId>,
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        self.history
-            .redo_if_matches(transaction_id, self.import_service.as_ref())
+        let replays = self
+            .history
+            .redo_if_matches(transaction_id, self.import_service.as_ref());
+        self.reread_player_settings();
+        replays
     }
 }

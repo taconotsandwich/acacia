@@ -208,7 +208,7 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
         let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
         assert!(rect.height.get() > 0.0 && rect.width.get() > 0.0);
     }
-    viewport_chrome::choose_profile(&mut app, entity, "3");
+    viewport_chrome::choose_profile(&mut app, entity, "0");
     assert_eq!(
         thread
             .handle()
@@ -217,7 +217,7 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
             .presentation
             .game_view
             .profile_index,
-        3
+        0
     );
     app.shutdown().unwrap();
     thread.stop().unwrap();

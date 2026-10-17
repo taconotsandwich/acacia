@@ -1,3 +1,7 @@
+use std::path::{Path, PathBuf};
+
+use acacia_app::{PlayerConfig, SettingsProvider, SettingsScope};
+
 use crate::settings_fields::{
     indexed_csv_len, normalize_scalar_value, parse_indexed_field_key, parse_qualified_field_key,
     NormalizedValue,
@@ -6,6 +10,25 @@ use crate::state::EditorState;
 
 use super::paths::{open_project_dir_from_state, write_project_file_atomically};
 use super::{EditorProjectError, SettingsFileRewrite};
+
+/// The player settings file of the project at `project_dir`, or none for a
+/// session without a project.
+pub(crate) fn player_settings_file(project_dir: &Path) -> Option<PathBuf> {
+    (!project_dir.as_os_str().is_empty())
+        .then(|| SettingsScope::Player.file(project_dir, PlayerConfig::KEY))
+}
+
+/// The window size the player settings `file` gives the built player, read
+/// as the player reads it: without a file, a readable one, or a field in it,
+/// the player's default stands.
+pub(crate) fn player_window_size(file: Option<&Path>) -> (u32, u32) {
+    let config = file
+        .and_then(|path| std::fs::read(path).ok())
+        .and_then(|bytes| acacia_app::decode_authored_settings_table(&bytes).ok())
+        .and_then(|table| PlayerConfig::from_value_table(&table).ok())
+        .unwrap_or_default();
+    (config.default_width, config.default_height)
+}
 
 /// Edit one project-settings field and journal the file rewrite for undo/redo.
 ///

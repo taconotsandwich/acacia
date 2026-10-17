@@ -1,4 +1,5 @@
 use super::EditorSession;
+use crate::presentation::{GameViewSettings, GameViewSize};
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use crate::state::AnimationPanelView;
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -7,10 +8,13 @@ use crate::{recent::RecentProjectEntry, state::EditorPanelSnapshot};
 
 /// What the snapshot shows from files the session does not own: another
 /// window can rewrite the recents, and any editor the selected timeline or
-/// animation clip. A clip is an asset, so the import watcher reports its
-/// edits; the recents are checked by [`EditorSession::reread_recent_projects`].
+/// animation clip or the player settings. A clip is an asset, so the import
+/// watcher reports its edits; the recents and the player settings are
+/// checked by [`EditorSession::reread_recent_projects`] and
+/// [`EditorSession::reread_player_settings`].
 pub(super) struct FileFacts {
     recent_projects: Vec<RecentProjectEntry>,
+    player_window_size: (u32, u32),
     #[cfg(feature = "editor-package-acacia-timeline")]
     timeline_panel: Option<TimelinePanelView>,
     #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -22,6 +26,7 @@ impl FileFacts {
     pub(super) fn read(session: &EditorSession) -> Self {
         Self {
             recent_projects: session.launcher.recent_projects(),
+            player_window_size: session.workspace.player_window_size(),
             // The Timeline and Animation panels bind against different
             // selected `.acaciadata` types. Parse them here (the session can
             // reach project source files) so the panel sinks read strict
@@ -38,6 +43,7 @@ impl FileFacts {
     fn of(snapshot: &EditorPanelSnapshot) -> Self {
         Self {
             recent_projects: snapshot.recent_projects.clone(),
+            player_window_size: snapshot.player_window_size,
             #[cfg(feature = "editor-package-acacia-timeline")]
             timeline_panel: snapshot.timeline_panel.clone(),
             #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -47,6 +53,7 @@ impl FileFacts {
 
     pub(super) fn fill(self, snapshot: &mut EditorPanelSnapshot) {
         snapshot.recent_projects = self.recent_projects;
+        snapshot.player_window_size = self.player_window_size;
         #[cfg(feature = "editor-package-acacia-timeline")]
         {
             snapshot.timeline_panel = self.timeline_panel;
@@ -66,6 +73,29 @@ impl EditorSession {
         self.launcher
             .recent_projects_if_changed(&mut self.recents_stamp)
             .is_some_and(|recents| recents != self.snapshots.read().snapshot.recent_projects)
+    }
+
+    /// Read the player settings again if their file changed since this last
+    /// read them, and report whether the window size they give differs from
+    /// the published one, so a caller polling the disk can publish.
+    pub fn reread_player_settings(&mut self) -> bool {
+        self.workspace.reread_player_settings();
+        self.workspace.player_window_size() != self.snapshots.read().snapshot.player_window_size
+    }
+
+    /// The sizes the Game View offers, from the player settings the published
+    /// snapshot shows.
+    pub fn game_view_sizes(&self) -> [GameViewSize; 2] {
+        GameViewSettings::sizes(self.snapshots.read().snapshot.player_window_size)
+    }
+
+    /// The size the Game View gives the game: the chosen one of
+    /// [`Self::game_view_sizes`], or a free size when none is chosen.
+    pub fn game_view_size(&self) -> GameViewSize {
+        self.presentation
+            .game_view
+            .size(self.snapshots.read().snapshot.player_window_size)
+            .unwrap_or(GameViewSize::Free)
     }
 
     /// The current snapshot showing what the published one shows from

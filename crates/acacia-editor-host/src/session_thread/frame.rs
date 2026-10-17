@@ -215,7 +215,7 @@ impl SessionState {
         let surface = crate::game_view_metrics::game_view_surface_metrics(
             metrics.game_view,
             metrics.world,
-            services.play_presentation().game_view_profile_index(),
+            services.play_presentation().game_view_size(),
         );
         services
             .play_presentation()

@@ -15,10 +15,18 @@ fn manifest(root: &std::path::Path, packages: &[&str]) {
     std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"chrome\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n")).unwrap();
 }
 
-/// A project with one world and `packages`, its World View in front.
+/// A project with one world, `packages` and a 640 x 360 player window, its
+/// World View in front.
 fn project(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
     manifest(temp.path(), packages);
+    let player = temp.path().join("settings/player");
+    std::fs::create_dir_all(&player).unwrap();
+    std::fs::write(
+        player.join("player.acaciadata"),
+        "default_width = 640\ndefault_height = 360\n",
+    )
+    .unwrap();
     let mut editor = EditorState::default();
     editor.set_project("Chrome", temp.path().display().to_string(), "Loaded");
     editor.new_world("assets/worlds/main.acacia");
@@ -99,10 +107,10 @@ fn popup_open(app: &App, entity: acacia_core::Entity) -> bool {
     )
 }
 
-/// Picks the Game View profile `index` from the profile combo's list, as
+/// Picks the Game View size `index` from the profile combo's list, as
 /// Slint's combo list is clicked: it opens under the field, as wide as the
-/// field and at least 120 pixels, with a 24 pixel row per profile, and
-/// closes on the choice.
+/// field and at least 120 pixels, with a 24 pixel row for the free size and
+/// one for the player's, and closes on the choice.
 pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: &str) {
     press(app, entity, "game-profile");
     assert!(popup_open(app, entity));
@@ -111,7 +119,7 @@ pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: 
     assert_eq!(popup.x, field.x);
     assert_eq!(popup.y, field.y + field.height.get() + 4.0);
     assert_eq!(popup.width.get(), field.width.get().max(120.0));
-    assert_eq!(popup.height.get(), 8.0 * 24.0 + 2.0);
+    assert_eq!(popup.height.get(), 2.0 * 24.0 + 2.0);
     let option = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -322,7 +330,7 @@ fn game_view_toolbar_follows_slint() {
     thread.stop().unwrap();
 }
 
-/// The largest box at 16:9 that fits `stage`, in whole pixels.
+/// The largest box at the player's 16:9 that fits `stage`, in whole pixels.
 fn letterboxed(stage: UiElementRect) -> [f32; 2] {
     let (width, height) = (stage.width.get(), stage.height.get());
     let fitted = if width > height * 16.0 / 9.0 {
@@ -349,17 +357,20 @@ fn resize_game_view(app: &mut App, height: f32) {
     leaf.h = height;
 }
 
-/// The stage letterboxes the frame at the profile's aspect, centred, with
+/// The stage letterboxes the frame at the player's aspect, centred, with
 /// the transport pill at the stage's top right. The frame keeps to whole
 /// pixels as the stage resizes, so the image the host renders at its size
 /// covers it row for row and its border never shows round a frame.
 #[test]
-fn the_game_stage_letterboxes_the_frame_at_the_profile_aspect() {
+fn the_game_stage_letterboxes_the_frame_at_the_players_aspect() {
     let (_temp, mut app, thread, entity) = project(&[]);
     activity::show(&mut app, "game-view");
     choose_profile(&mut app, entity, "1");
     assert_eq!(profile_index(&thread), 1);
-    assert_eq!(text(&app, entity, "game-profile-value"), "16:9");
+    assert_eq!(
+        text(&app, entity, "game-profile-value"),
+        "Player (640 x 360)"
+    );
     for height in [
         None,
         Some(400.0),

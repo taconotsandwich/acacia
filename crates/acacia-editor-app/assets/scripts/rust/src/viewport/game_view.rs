@@ -1,8 +1,8 @@
-use acacia_editor::state::EditorPanelSnapshot;
-use acacia_editor_host::{
-    game_view_metrics::{game_view_profile, game_view_profile_labels},
-    session_thread::SessionHandle,
+use acacia_editor::{
+    presentation::{GameViewSettings, GameViewSize},
+    state::EditorPanelSnapshot,
 };
+use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{
     UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
     UiPresentationSnapshot,
@@ -86,7 +86,7 @@ impl GameView {
         elements: &Elements,
     ) {
         let index = snapshot.presentation.game_view.profile_index;
-        let labels = game_view_profile_labels();
+        let labels = GameViewSettings::sizes(snapshot.player_window_size).map(GameViewSize::label);
         rows.publish(
             commands,
             document,
@@ -178,11 +178,14 @@ impl GameView {
         let Some(frame) = elements.get("game-input") else {
             return;
         };
-        let index = snapshot.presentation.game_view.profile_index;
-        let aspect = game_view_profile(index).map_or(0.0, |profile| profile.target.aspect());
+        let aspect = snapshot
+            .presentation
+            .game_view
+            .size(snapshot.player_window_size)
+            .and_then(GameViewSize::aspect);
         let size = stage
-            .filter(|_| aspect > 0.0)
-            .map(|stage| letterbox(stage, aspect));
+            .zip(aspect)
+            .map(|(stage, aspect)| letterbox(stage, aspect));
         for (axis, name) in ["width", "height"].into_iter().enumerate() {
             let property = acacia_ui::longhand_id(name).unwrap();
             if let Some(size) = size {

@@ -149,8 +149,8 @@ impl PlayPresentation {
         }
     }
 
-    pub fn game_view_profile_index(&self) -> i32 {
-        self.session.borrow().presentation().game_view.profile_index
+    pub fn game_view_size(&self) -> acacia_editor::presentation::GameViewSize {
+        self.session.borrow().game_view_size()
     }
 
     pub fn dock(&self) -> &Rc<RefCell<DockState>> {

@@ -222,6 +222,7 @@ pub(crate) use scripts::{
     DATA_MANIFEST_SCHEMA_V1, NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1,
 };
 pub use settings::set_project_setting_journaled;
+pub(crate) use settings::{player_settings_file, player_window_size};
 #[cfg(test)]
 use std::process::Command;
 #[cfg(feature = "editor-package-acacia-timeline")]

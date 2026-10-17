@@ -3,6 +3,7 @@ use crate::render_coordinator::{VisibleRenderers, VIEWPORT_SETTLE_FRAME_REQUESTS
 use crate::test_play_backend::{session, Backend};
 use crate::viewport_contract::ViewportRenderer;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER};
+use acacia_editor::presentation::GameViewSize;
 use std::sync::atomic::Ordering;
 
 fn render() -> RenderCoordinator {
@@ -82,6 +83,13 @@ fn tick_game_view(
     )
 }
 
+/// A session whose Game View gives the game the view's own size.
+fn free_size_session(backend: Backend) -> EditorSession {
+    let mut session = session(backend);
+    session.presentation_mut().game_view.profile_index = 0;
+    session
+}
+
 /// The size of the Game View frame a tick handed the frontend, if any.
 fn game_view_frame_size(update: &EditorFrameUpdate) -> Option<(u32, u32)> {
     update
@@ -94,7 +102,7 @@ fn game_view_frame_size(update: &EditorFrameUpdate) -> Option<(u32, u32)> {
 #[test]
 fn a_game_view_shown_before_it_is_measured_draws_nothing_until_it_is() {
     let render = render();
-    let mut session = session(Backend::default());
+    let mut session = free_size_session(Backend::default());
     render.request_game_view(VIEWPORT_SETTLE_FRAME_REQUESTS);
     let mut dock = DockState::new();
     dock.select_panel(GAME_VIEW);
@@ -116,7 +124,7 @@ fn a_game_view_shown_before_it_is_measured_draws_nothing_until_it_is() {
 #[test]
 fn a_game_view_shown_again_draws_the_world_replaced_while_it_was_hidden() {
     let render = render();
-    let mut session = session(Backend::default());
+    let mut session = free_size_session(Backend::default());
     render.request_game_view(VIEWPORT_SETTLE_FRAME_REQUESTS);
     let mut dock = DockState::new();
     dock.select_panel(GAME_VIEW);
@@ -223,18 +231,26 @@ fn a_frame_skipped_while_every_texture_is_in_use_is_drawn_on_the_next_tick() {
 }
 
 #[test]
-fn game_view_profiles_preserve_the_selected_windows_display_scale() {
+fn game_view_sizes_preserve_the_selected_windows_display_scale() {
     let main = RenderBufferMetrics::from_logical(800.0, 600.0, 1.0);
     let floating = RenderBufferMetrics::from_logical(600.0, 400.0, 2.0);
-    let visible = game_view_surface_metrics(floating, main, 0).unwrap();
+    let visible = game_view_surface_metrics(floating, main, GameViewSize::Free).unwrap();
     assert_eq!(visible.size(), (1200, 800));
     assert_eq!(visible.scale_factor, 2.0);
-    let fallback = game_view_surface_metrics(None, main, 0).unwrap();
+    let fallback = game_view_surface_metrics(None, main, GameViewSize::Free).unwrap();
     assert_eq!(fallback.size(), (800, 600));
     assert_eq!(fallback.scale_factor, 1.0);
-    let fixed = game_view_surface_metrics(floating, main, 3).unwrap();
-    assert_eq!(fixed.size(), (960, 448));
+    let player = GameViewSize::Player {
+        width: 640,
+        height: 360,
+    };
+    let fixed = game_view_surface_metrics(floating, main, player).unwrap();
+    assert_eq!(fixed.size(), (1280, 720));
+    assert_eq!(fixed.scale_factor, 2.0);
+    let fixed = game_view_surface_metrics(None, main, player).unwrap();
+    assert_eq!(fixed.size(), (640, 360));
     assert_eq!(fixed.scale_factor, 1.0);
+    assert_eq!(game_view_surface_metrics(None, None, player), None);
 }
 
 #[test]
@@ -268,7 +284,7 @@ fn shared_tick_steps_only_visible_running_play_and_handles_floating_game_view() 
 fn a_running_game_view_gives_play_its_size_and_display_scale() {
     let backend = Backend::default();
     let viewports = backend.viewports.clone();
-    let mut session = session(backend);
+    let mut session = free_size_session(backend);
     session.enter_play_mode().unwrap();
     let render = render();
     let mut dock = DockState::new();
@@ -444,20 +460,65 @@ fn an_idle_viewport_collects_no_debug_stats() {
     render.shutdown();
 }
 
+/// Author the player window `size` in the project at `root`.
+fn author_player_size(root: &std::path::Path, (width, height): (u32, u32)) {
+    let settings = root.join("settings/player");
+    std::fs::create_dir_all(&settings).unwrap();
+    std::fs::write(
+        settings.join("player.acaciadata"),
+        format!("default_width = {width}\ndefault_height = {height}\n"),
+    )
+    .unwrap();
+}
+
+/// A session on the project at `root`, whose player window is `size`.
+fn player_session(root: &std::path::Path, size: (u32, u32)) -> EditorSession {
+    author_player_size(root, size);
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("Player", root.display().to_string(), "Loaded");
+    state.new_world("assets/worlds/main.acacia");
+    let mut session = EditorSession::from_state(state);
+    session.install_play_backend(Backend::default()).unwrap();
+    session
+}
+
 #[test]
-fn game_view_profile_is_shared_session_state_and_drives_render_size() {
+fn the_game_view_offers_the_players_window_size_and_a_free_size() {
+    let temp = tempfile::tempdir().unwrap();
     let render = render();
-    let mut session = session(Backend::default());
-    assert_eq!(session.snapshot().presentation.game_view.profile_index, 1);
-    assert!(!render.set_game_view_profile(&mut session, -1));
-    assert!(render.set_game_view_profile(&mut session, 3));
-    assert_eq!(session.snapshot().presentation.game_view.profile_index, 3);
+    let mut session = player_session(temp.path(), (640, 360));
     let mut dock = DockState::new();
     dock.select_panel(GAME_VIEW);
-    tick(&render, &mut session, &dock);
-    assert_eq!(render.game_view_size(), (960, 448));
-    assert!(!render.set_game_view_profile(&mut session, i32::MAX));
-    assert_eq!(session.snapshot().presentation.game_view.profile_index, 3);
+    let view = Some(RenderBufferMetrics::new(1000, 800, 1.0));
+    assert_eq!(session.snapshot().presentation.game_view.profile_index, 1);
+    tick_game_view(&render, &mut session, &dock, view);
+    assert_eq!(
+        render.game_view_size(),
+        (640, 360),
+        "the game opens at the player's window size"
+    );
+    assert!(render.set_game_view_profile(&mut session, 0));
+    tick_game_view(&render, &mut session, &dock, view);
+    assert_eq!(
+        render.game_view_size(),
+        (1000, 800),
+        "a free size is the view's own"
+    );
+    assert!(!render.set_game_view_profile(&mut session, -1));
+    assert!(
+        !render.set_game_view_profile(&mut session, 2),
+        "nothing is offered past the player's size"
+    );
+    assert_eq!(session.snapshot().presentation.game_view.profile_index, 0);
+    assert!(render.set_game_view_profile(&mut session, 1));
+    author_player_size(temp.path(), (1280, 720));
+    assert!(session.reread_player_settings());
+    tick_game_view(&render, &mut session, &dock, view);
+    assert_eq!(
+        render.game_view_size(),
+        (1280, 720),
+        "the Game View follows the player settings"
+    );
     render.shutdown();
 }
 
