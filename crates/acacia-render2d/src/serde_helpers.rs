@@ -74,9 +74,5 @@ pub fn parse_asset_id_field(
     let Some(value) = table.get(name) else {
         return Ok(default);
     };
-    let Some(text) = value.as_str() else {
-        return Err(field_error(component, name, "must be an asset id string"));
-    };
-    text.parse::<acacia_core::AssetId>()
-        .map_err(|err| field_error(component, name, format!("must be a valid asset id: {err}")))
+    <acacia_core::AssetId as acacia_node::DescriptorField>::decode_field(component, name, value)
 }

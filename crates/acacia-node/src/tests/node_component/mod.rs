@@ -316,6 +316,27 @@ fn asset_handle_fields_are_asset_references_on_the_wire() {
     assert_eq!(missing.id(), AssetId::NIL);
 }
 
+/// The editor's reference picker clears a field to the empty string, which
+/// reads back as no asset rather than as a malformed id.
+#[test]
+fn empty_asset_fields_read_as_no_asset() {
+    let empty = acacia_binary::Value::String(String::new());
+
+    assert_eq!(
+        AssetId::decode_field("Probe", "Clip", &empty).expect("an empty id is no asset"),
+        AssetId::NIL
+    );
+    let handle = acacia_loader::Handle::<ProbeAsset>::decode_field("Probe", "Mesh", &empty)
+        .expect("an empty id is an unset handle");
+    assert_eq!(handle.id(), AssetId::NIL);
+
+    let mut table = acacia_binary::Table::new();
+    table.insert("Clip".to_string(), empty);
+    let decoded = DerivedProbe::decode_component(&acacia_binary::Value::Table(table))
+        .expect("an empty clip decodes");
+    assert_eq!(decoded.clip, AssetId::NIL);
+}
+
 #[test]
 fn asset_handle_fields_reject_values_that_are_not_asset_ids() {
     let error = acacia_loader::Handle::<ProbeAsset>::decode_field(

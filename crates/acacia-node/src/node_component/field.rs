@@ -110,6 +110,10 @@ impl DescriptorField for AssetId {
         let Some(text) = value.as_str() else {
             return Err(field_error(component, field, "must be an asset id string"));
         };
+        // A reference cleared in the editor's picker is the empty string.
+        if text.is_empty() {
+            return Ok(AssetId::NIL);
+        }
         text.parse::<AssetId>().map_err(|error| {
             field_error(
                 component,
