@@ -104,14 +104,46 @@ fn load_native_plugins_loads_and_notifies() {
     let log = PLUGIN_REGISTER_LOG.lock().unwrap();
     assert_eq!(log.len(), 1, "exactly one plugin should be registered");
     assert_eq!(log[0].0, "test_plugin");
+    let registered = std::path::Path::new(&log[0].1);
     assert!(
-        log[0].1.ends_with(&filename),
-        "registered path should end with the dylib filename, got {:?}",
-        log[0].1
+        registered.is_absolute(),
+        "registered path should be absolute, got {registered:?}"
     );
-    assert!(
-        std::path::Path::new(&log[0].1).is_absolute(),
-        "registered path should be absolute, got {:?}",
-        log[0].1
-    );
+    // The managed import resolver opens the registered path, so the path must
+    // name the image the registry loaded: the same file yields the same code,
+    // while any other copy would load a second image with its own state.
+    // SAFETY: the fixture exports get_value as extern "C" fn() -> i32, and the
+    // registry and `published` keep it loaded while the pointers are compared.
+    unsafe {
+        let loaded = app
+            .world
+            .resource::<acacia_app::app::DylibRegistry>()
+            .symbol_value::<extern "C" fn() -> i32>("test_plugin", b"get_value\0")
+            .unwrap()
+            .expect("the registry image should export get_value");
+        let published =
+            acacia_dylib::DynamicLibrary::load(registered).expect("registered path should load");
+        let resolved = published
+            .symbol_value::<extern "C" fn() -> i32>(b"get_value\0")
+            .expect("the registered image should export get_value");
+        assert!(
+            std::ptr::fn_addr_eq(loaded, resolved),
+            "registered path {registered:?} should resolve to the image the registry loaded"
+        );
+    }
+    // With hot reload the registry loads a generation copied beside the
+    // source, which leaves the source free for the next build to replace.
+    #[cfg(feature = "hot-reload")]
+    {
+        assert_eq!(
+            registered.parent(),
+            Some(plugins_dir.as_path()),
+            "the loaded generation should sit beside the source in the plugins dir"
+        );
+        assert_ne!(
+            registered,
+            plugins_dir.join(&filename),
+            "with hot reload the registered path should be a loaded generation"
+        );
+    }
 }
