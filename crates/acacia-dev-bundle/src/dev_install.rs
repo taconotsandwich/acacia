@@ -32,6 +32,7 @@ mod slot_install;
 mod slot_uninstall;
 
 use layout::BundleLayout;
+pub(crate) use links::{create_symlink, read_link_state, LinkState};
 pub(crate) use ownership::{path_entry_exists, sibling_transaction_path, transaction_token};
 
 pub(crate) fn validate_outside_dev_slots(path: &Path) -> Result<(), String> {

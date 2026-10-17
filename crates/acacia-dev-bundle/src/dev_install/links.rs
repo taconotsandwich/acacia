@@ -5,7 +5,7 @@ use std::{
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) enum LinkState {
+pub(crate) enum LinkState {
     Missing,
     Symlink(PathBuf),
     Other,
@@ -18,7 +18,7 @@ pub(super) struct LinkSnapshot {
     pub(super) state: LinkState,
 }
 
-pub(super) fn read_link_state(path: &Path) -> Result<LinkState, String> {
+pub(crate) fn read_link_state(path: &Path) -> Result<LinkState, String> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() => fs::read_link(path)
             .map(LinkState::Symlink)
@@ -210,13 +210,13 @@ fn cleanup_quarantined_link(path: &Path) {
 }
 
 #[cfg(unix)]
-fn create_symlink(target: &Path, link: &Path) -> Result<(), String> {
+pub(crate) fn create_symlink(target: &Path, link: &Path) -> Result<(), String> {
     std::os::unix::fs::symlink(target, link)
         .map_err(|err| format!("link {} to {}: {err}", link.display(), target.display()))
 }
 
 #[cfg(not(unix))]
-fn create_symlink(_target: &Path, _link: &Path) -> Result<(), String> {
+pub(crate) fn create_symlink(_target: &Path, _link: &Path) -> Result<(), String> {
     Err("development bundle installation requires Linux or macOS".to_string())
 }
 

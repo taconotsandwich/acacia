@@ -20,6 +20,9 @@ pub(super) struct Layout {
     pub(super) payload: PathBuf,
     pub(super) receipt: PathBuf,
     pub(super) desktop: Option<PathBuf>,
+    /// Where the CLI is linked for the user's shell, when HOME is known and
+    /// can be recorded.
+    pub(super) command: Option<PathBuf>,
     pub(super) platform: TargetPlatform,
     lock: PathBuf,
 }
@@ -60,6 +63,9 @@ impl Layout {
                 .is_linux()
                 .then(|| prefix.join("share/applications/acacia.desktop")),
             lock: state.join(".acacia-application.lock"),
+            command: home
+                .filter(|home| home.to_str().is_some())
+                .map(|home| home.join(".local/bin").join(Tool::Cli.file_name())),
             prefix,
             platform,
         })
@@ -159,6 +165,11 @@ impl Layout {
         }
     }
 
+    /// The installed CLI, which the command link points at.
+    pub(super) fn command_target(&self) -> PathBuf {
+        self.bundle_at(&self.payload).tool(Tool::Cli)
+    }
+
     pub(super) fn desktop_contents(&self) -> Option<String> {
         self.desktop.as_ref().map(|_| {
             let executable = self.bundle_at(&self.payload).tool(Tool::Launcher);
@@ -178,18 +189,25 @@ impl Layout {
 pub(super) struct Receipt {
     identity: (u64, u64),
     pub(super) desktop: Option<String>,
+    /// The command link this install made.
+    pub(super) command: Option<PathBuf>,
 }
 
 impl Receipt {
-    pub(super) fn for_directory(path: &Path, desktop: Option<String>) -> Result<Self, String> {
+    pub(super) fn for_directory(
+        path: &Path,
+        desktop: Option<String>,
+        command: Option<PathBuf>,
+    ) -> Result<Self, String> {
         Ok(Self {
             identity: directory_identity(path)?,
             desktop,
+            command,
         })
     }
 
     pub(super) fn text(&self) -> String {
-        json!({"kind": "acacia-application", "device": self.identity.0, "inode": self.identity.1, "desktop": self.desktop}).to_string()
+        json!({"kind": "acacia-application", "device": self.identity.0, "inode": self.identity.1, "desktop": self.desktop, "command": self.command.as_deref().and_then(Path::to_str)}).to_string()
     }
 
     fn parse(text: &str) -> Result<Self, String> {
@@ -209,9 +227,15 @@ impl Receipt {
             serde_json::Value::String(value) => Some(value.clone()),
             _ => return Err("application receipt has an invalid desktop entry".to_string()),
         };
+        let command = match &value["command"] {
+            serde_json::Value::Null => None,
+            serde_json::Value::String(value) => Some(PathBuf::from(value)),
+            _ => return Err("application receipt has an invalid command link".to_string()),
+        };
         Ok(Self {
             identity: (device, inode),
             desktop,
+            command,
         })
     }
 }
