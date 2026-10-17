@@ -30,9 +30,9 @@
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_editor_play::PlayError;
 #[cfg(test)]
 use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayError, PlayViewport};
 #[cfg(test)]
 use acacia_node::{save_world_node, NodeComponentRegistry, NodeFile};
 use acacia_paths::AcaciaPaths;
@@ -66,8 +66,6 @@ use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession,
 /// Build output directory the editor's `BuildScripts` route writes to, relative
 /// to the project root.
 const SCRIPTS_DIR: &str = "builds/editor/debug/scripts-native";
-const DEFAULT_PLAY_VIEWPORT_WIDTH: u32 = 1280;
-const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
 
 /// An [`acacia_editor_play::PlayModeBackend`] backed by a live headless engine `App`.
 pub struct RuntimePlayBackend {
@@ -88,8 +86,7 @@ pub struct RuntimePlayBackend {
         feature = "editor-package-acacia-rendering3d"
     ))]
     test_editor_viewport: Option<std::rc::Weak<std::cell::RefCell<testing::EditorViewport>>>,
-    viewport_width: u32,
-    viewport_height: u32,
+    viewport: PlayViewport,
     viewport_resized_pending: bool,
 }
 
@@ -125,8 +122,7 @@ impl Default for RuntimePlayBackend {
                 feature = "editor-package-acacia-rendering3d"
             ))]
             test_editor_viewport: None,
-            viewport_width: DEFAULT_PLAY_VIEWPORT_WIDTH,
-            viewport_height: DEFAULT_PLAY_VIEWPORT_HEIGHT,
+            viewport: PlayViewport::default(),
             viewport_resized_pending: true,
         }
     }
@@ -243,9 +239,9 @@ impl RuntimePlayBackend {
         }
     }
 
-    #[cfg(any(feature = "editor-package-acacia-rendering", feature = "project-tests"))]
+    #[cfg(feature = "project-tests")]
     fn viewport_size(&self) -> (u32, u32) {
-        (self.viewport_width.max(1), self.viewport_height.max(1))
+        (self.viewport.width.max(1), self.viewport.height.max(1))
     }
 
     /// Build the physics-only simulation `App`: a windowless world with the node

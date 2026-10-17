@@ -16,9 +16,7 @@ use acacia_editor_play::PlayModeBackend;
 /// keeps going.
 pub fn handle(request: Request, backend: &mut dyn PlayModeBackend) -> Response {
     match request {
-        Request::SetViewportSize { width, height } => {
-            Response::Ack(backend.set_viewport_size(width, height))
-        }
+        Request::SetViewport { viewport } => Response::Ack(backend.set_viewport(viewport)),
         Request::Enter {
             world,
             project_root,

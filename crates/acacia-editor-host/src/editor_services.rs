@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use acacia_console::LogCollectorReceiver;
 use acacia_editor::dock::controller::DockState;
-use acacia_editor::play::PlayChild;
+use acacia_editor::play::{PlayChild, PlayViewport};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 
@@ -71,7 +71,7 @@ impl EditorServices {
         );
         let dock = Rc::new(RefCell::new(inputs.dock));
         let play_presentation = PlayPresentation::new(&inputs.session, &render, &dock);
-        Ok(Self {
+        let services = Self {
             session: inputs.session,
             managed_editor: inputs.managed_editor,
             project_windows,
@@ -89,7 +89,10 @@ impl EditorServices {
             extension_invocations: RefCell::default(),
             extension_windows: RefCell::default(),
             shut_down: Cell::new(false),
-        })
+        };
+        // Nothing holds input yet, so Play starts in an unfocused window.
+        services.set_game_view_focus(false);
+        Ok(services)
     }
 
     pub fn session(&self) -> &Rc<RefCell<EditorSession>> {
@@ -161,6 +164,9 @@ impl EditorServices {
     ) -> String {
         let (claim, previous) = self.input_focus.borrow_mut().claim(window, context);
         self.release_input_context(previous);
+        if context == crate::input_focus::InputContext::Game {
+            self.set_game_view_focus(true);
+        }
         claim
     }
 
@@ -192,6 +198,7 @@ impl EditorServices {
         if context != Some(crate::input_focus::InputContext::Game) {
             return;
         }
+        self.set_game_view_focus(false);
         let position = self.viewport_input.borrow_mut().release_game_input();
         let Some([x, y]) = position else {
             return;
@@ -201,6 +208,16 @@ impl EditorServices {
             let _ = session.send_play_input(&[]);
             let _ = session.send_play_pointer(x, y, &[]);
         }
+    }
+    /// The Game View is the play window, so it is focused exactly while it
+    /// holds the editor's input.
+    fn set_game_view_focus(&self, focused: bool) {
+        let mut session = self.session.borrow_mut();
+        let viewport = PlayViewport {
+            focused,
+            ..session.play_viewport()
+        };
+        let _ = session.set_play_viewport(viewport);
     }
     pub fn take_input_refresh(&self) -> Vec<acacia_editor::session::EditorRefreshHint> {
         std::mem::take(&mut *self.input_refresh.borrow_mut())

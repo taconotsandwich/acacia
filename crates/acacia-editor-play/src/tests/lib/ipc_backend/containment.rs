@@ -92,17 +92,14 @@ fn answer_slowly(id: u64, request: &Request) -> Option<ResponseEnvelope> {
 fn an_absolute_deadline_does_not_restart_between_requests() {
     let (mut backend, peer) = connect(answer_slowly);
     backend.set_deadline(Instant::now() + Duration::from_millis(130));
-    backend.set_viewport_size(20, 20).unwrap();
+    backend.set_viewport(sized(20, 20)).unwrap();
     let failure = backend.snapshot().unwrap_err();
     assert!(
         failure.to_string().contains("exceeded its deadline"),
         "{failure}"
     );
     backend.shutdown().unwrap();
-    assert_eq!(
-        peer.conversation(),
-        ["1 SetViewportSize 20x20", "2 Snapshot"]
-    );
+    assert_eq!(peer.conversation(), ["1 SetViewport 20x20", "2 Snapshot"]);
 }
 
 #[test]

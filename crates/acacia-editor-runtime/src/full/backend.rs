@@ -2,7 +2,8 @@ use std::path::Path;
 
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    ScriptReloadResult,
 };
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
@@ -242,10 +243,7 @@ impl RuntimePlayBackend {
             install(&mut app)?;
 
             #[cfg(feature = "editor-package-acacia-rendering")]
-            {
-                let (viewport_width, viewport_height) = self.viewport_size();
-                viewport::apply_to_world(&mut app.world, viewport_width, viewport_height, true);
-            }
+            viewport::apply_to_world(&mut app.world, self.viewport, true);
 
             let entity_count = load.all_entities.len();
             logs.push(PlayLog::info(format!(
@@ -325,17 +323,23 @@ impl RuntimePlayBackend {
 }
 
 impl PlayModeBackend for RuntimePlayBackend {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, requested: PlayViewport) -> Result<(), PlayError> {
         self.ensure_drivable()?;
-        let width = width.max(1);
-        let height = height.max(1);
-        let changed = self.viewport_width != width || self.viewport_height != height;
-        self.viewport_width = width;
-        self.viewport_height = height;
-        self.viewport_resized_pending |= changed;
+        let next = PlayViewport {
+            width: requested.width.max(1),
+            height: requested.height.max(1),
+            ..requested
+        };
+        // A new display scale changes the window's size in points just as a
+        // new pixel size does, so the game sees either one as a resize.
+        let resized = next.width != self.viewport.width
+            || next.height != self.viewport.height
+            || next.scale_factor != self.viewport.scale_factor;
+        self.viewport = next;
+        self.viewport_resized_pending |= resized;
         if let Some(session) = self.session.as_mut() {
             #[cfg(feature = "editor-package-acacia-rendering")]
-            viewport::apply_to_world(&mut session.app.world, width, height, changed);
+            viewport::apply_to_world(&mut session.app.world, next, resized);
             #[cfg(not(feature = "editor-package-acacia-rendering"))]
             let _ = session;
         }
@@ -355,17 +359,12 @@ impl PlayModeBackend for RuntimePlayBackend {
         let controlled_clock = self.controlled_clock;
         for _ in 0..frames {
             #[cfg(feature = "editor-package-acacia-rendering")]
-            let (viewport_width, viewport_height) = self.viewport_size();
+            let current = self.viewport;
             #[cfg(feature = "editor-package-acacia-rendering")]
             let resized = std::mem::take(&mut self.viewport_resized_pending);
             let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
             #[cfg(feature = "editor-package-acacia-rendering")]
-            viewport::apply_to_world(
-                &mut session.app.world,
-                viewport_width,
-                viewport_height,
-                resized,
-            );
+            viewport::apply_to_world(&mut session.app.world, current, resized);
             if let Some(clock) = controlled_clock {
                 super::clock::advance(&mut session.app, clock);
             }

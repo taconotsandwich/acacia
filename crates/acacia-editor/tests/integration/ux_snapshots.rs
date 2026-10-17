@@ -9,7 +9,7 @@ use acacia_api_desc::{
 };
 use acacia_editor::{
     host::EditorHost,
-    play::{PlayError, PlayModeBackend, PlayStepResult},
+    play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport},
     protocol::{
         dispatch_session_line, record_session_line, replay_session_log, SessionReplayLog,
         SessionReplayOptions,
@@ -134,7 +134,7 @@ fn asset_id_for_path(host: &SnapshotEditor, path: &str) -> String {
 struct SnapshotInputBackend;
 
 impl PlayModeBackend for SnapshotInputBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 

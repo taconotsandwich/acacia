@@ -2,7 +2,8 @@ use std::path::Path;
 
 use crate::play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
-    PlayModeBackend, PlaySessionState, PlayStepResult, RenderedFrame, ScriptReloadResult,
+    PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport, RenderedFrame,
+    ScriptReloadResult,
 };
 
 use super::{overlay_live_transforms, PlayDomain, PlayFrame, PlayStatus};
@@ -125,11 +126,16 @@ impl PlayDomain {
         Ok(())
     }
 
-    pub(super) fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), String> {
+    pub(super) fn viewport(&self) -> PlayViewport {
+        self.viewport
+    }
+
+    pub(super) fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), String> {
+        self.viewport = viewport;
         let backend = self.backend_mut()?;
         backend
-            .set_viewport_size(width, height)
-            .map_err(|error| format!("Game view resize failed: {error}"))
+            .set_viewport(viewport)
+            .map_err(|error| format!("Game view update failed: {error}"))
     }
 
     pub(super) fn step(&mut self, frames: u32) -> Result<Vec<PlayLog>, String> {

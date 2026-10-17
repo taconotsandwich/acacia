@@ -21,7 +21,7 @@ use acacia_node::{NodeData, NodeFile};
 
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -128,9 +128,9 @@ impl<B: std::fmt::Debug> std::fmt::Debug for Recording<B> {
 }
 
 impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        let result = self.backend.set_viewport_size(width, height);
-        self.note(format!("set_viewport_size({width}x{height})"), ack(&result));
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        let result = self.backend.set_viewport(viewport);
+        self.note(format!("set_viewport({viewport:?})"), ack(&result));
         result
     }
 

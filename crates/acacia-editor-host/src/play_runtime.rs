@@ -1,4 +1,4 @@
-use acacia_editor::play::PlayError;
+use acacia_editor::play::{PlayError, PlayViewport};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_node::NodeFile;
 
@@ -47,14 +47,14 @@ impl std::fmt::Display for PlayActionError {
 /// follows the same cleanup path as a failed backend lifecycle callback.
 pub fn enter_play(
     session: &mut EditorSession,
-    viewport_size: (u32, u32),
+    viewport: PlayViewport,
     seed: impl FnOnce(&NodeFile) -> Result<(), String>,
 ) -> Result<EditorCommandResult, PlayActionError> {
     if !session.play_session_state().can_enter() {
         return session.enter_play_mode().map_err(PlayActionError::from);
     }
     session
-        .set_play_viewport_size(viewport_size.0, viewport_size.1)
+        .set_play_viewport(viewport)
         .map_err(PlayError::backend)?;
     let result = (|| {
         let command = session.enter_play_mode()?;

@@ -7,7 +7,11 @@ impl super::RenderCoordinator {
     ) -> Result<(Vec<u8>, u32, u32), String> {
         let (capture_width, capture_height) = capture_size(width, height, self.game_view_size());
         if session.play_session_state().is_active() {
-            session.set_play_viewport_size(capture_width, capture_height)?;
+            session.set_play_viewport(acacia_editor::play::PlayViewport {
+                width: capture_width,
+                height: capture_height,
+                ..session.play_viewport()
+            })?;
             let frame = session.play_frame()?;
             self.capture_game_view(width, height, super::GameViewCapture::Play(&frame))
         } else {

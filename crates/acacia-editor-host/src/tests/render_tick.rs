@@ -265,6 +265,30 @@ fn shared_tick_steps_only_visible_running_play_and_handles_floating_game_view() 
 }
 
 #[test]
+fn a_running_game_view_gives_play_its_size_and_display_scale() {
+    let backend = Backend::default();
+    let viewports = backend.viewports.clone();
+    let mut session = session(backend);
+    session.enter_play_mode().unwrap();
+    let render = render();
+    let mut dock = DockState::new();
+    dock.select_panel(GAME_VIEW);
+    tick_game_view(
+        &render,
+        &mut session,
+        &dock,
+        Some(RenderBufferMetrics::new(640, 360, 2.0)),
+    );
+    let sent = viewports.lock().unwrap().last().copied().unwrap();
+    assert_eq!(
+        (sent.width, sent.height, sent.scale_factor),
+        (640, 360, 2.0)
+    );
+    session.exit_play_mode().unwrap();
+    render.shutdown();
+}
+
+#[test]
 fn failed_runtime_step_publishes_stopped_state_and_error_in_the_same_tick() {
     let mut session = session(Backend {
         fail_step: true,

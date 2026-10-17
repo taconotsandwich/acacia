@@ -79,8 +79,9 @@ impl RenderCoordinator {
         );
         let mut step_error = None;
         let live_frame = if stepping && (viewport_visible || game_view_visible) {
-            match session.step_play_frame(1, shared_game_view_surface.map(|surface| surface.size()))
-            {
+            let current = session.play_viewport();
+            let viewport = shared_game_view_surface.map(|surface| surface.play_viewport(current));
+            match session.step_play_frame(1, viewport) {
                 Ok((_, frame)) => Some(frame),
                 Err(error) => {
                     step_error = Some(format!("play stopped: {error}"));

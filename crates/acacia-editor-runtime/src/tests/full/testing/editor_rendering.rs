@@ -92,8 +92,8 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
             .find(|case| case.name == "AuthoringFrames")
             .unwrap();
         let mut backend = RuntimePlayBackend::new();
-        backend.viewport_width = 128;
-        backend.viewport_height = 128;
+        backend.viewport.width = 128;
+        backend.viewport.height = 128;
         let response = backend
             .test_session(TestSessionRequest::Start {
                 project_root: project.path().into(),

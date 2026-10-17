@@ -12,8 +12,8 @@ use std::path::Path;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode,
-    ScriptReloadResult,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 
@@ -32,8 +32,16 @@ impl RecordingBackend {
 }
 
 impl PlayModeBackend for RecordingBackend {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.record(format!("set_viewport_size({width}, {height})"));
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        let PlayViewport {
+            width,
+            height,
+            scale_factor,
+            focused,
+        } = viewport;
+        self.record(format!(
+            "set_viewport({width}, {height}, scale {scale_factor}, focused {focused})"
+        ));
         Ok(())
     }
 
@@ -177,7 +185,7 @@ impl PlayModeBackend for RecordingBackend {
 pub struct DefaultOnlyBackend;
 
 impl PlayModeBackend for DefaultOnlyBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 

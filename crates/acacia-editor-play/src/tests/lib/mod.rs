@@ -162,7 +162,7 @@ fn pause_toggle_round_trips_only_between_playing_and_paused() {
 struct DefaultOnlyBackend;
 
 impl PlayModeBackend for DefaultOnlyBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 

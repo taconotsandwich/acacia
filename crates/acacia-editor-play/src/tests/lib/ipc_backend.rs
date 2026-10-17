@@ -22,8 +22,17 @@ use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{configured_child, IpcPlayBackend, CHILD_PATH_VAR, REQUEST_TIMEOUT};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayInputState, PlayLog, PlayModeBackend,
-    PlayStepResult, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    PlayStepResult, PlayViewport, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
+
+/// A play viewport of the given size, otherwise as a fresh window opens.
+fn sized(width: u32, height: u32) -> PlayViewport {
+    PlayViewport {
+        width,
+        height,
+        ..PlayViewport::default()
+    }
+}
 
 /// Decides the answer to one request, or `None` to stop answering and close the
 /// stream, which is how a case stages an end of stream mid-call.
@@ -94,7 +103,9 @@ fn serve_peer(peer: UnixStream, answer: Answer) -> Vec<String> {
 /// and the arguments that make it that call rather than another.
 fn label(request: &Request) -> String {
     match request {
-        Request::SetViewportSize { width, height } => format!("SetViewportSize {width}x{height}"),
+        Request::SetViewport { viewport } => {
+            format!("SetViewport {}x{}", viewport.width, viewport.height)
+        }
         Request::Enter {
             world,
             project_root,
@@ -150,7 +161,7 @@ fn label(request: &Request) -> String {
 /// would produce for each request, carrying a payload the case can recognize.
 fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
     let response = match request {
-        Request::SetViewportSize { .. }
+        Request::SetViewport { .. }
         | Request::Exit
         | Request::SendCommand { .. }
         | Request::SendInput { .. }
@@ -223,8 +234,8 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
     let project_root = Path::new("/projects/demo");
 
     backend
-        .set_viewport_size(320, 240)
-        .expect("a forwarded viewport size must be accepted");
+        .set_viewport(sized(320, 240))
+        .expect("a forwarded viewport must be accepted");
     let entered = backend
         .enter(&world, project_root)
         .expect("a forwarded enter must be accepted");
@@ -305,7 +316,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
     assert_eq!(
         peer.conversation(),
         vec![
-            "1 SetViewportSize 320x240",
+            "1 SetViewport 320x240",
             "2 Enter BackendContractWorld at /projects/demo",
             "3 Step 3",
             "4 Snapshot",
@@ -364,7 +375,7 @@ fn a_rejected_frame_is_reported_as_the_child_read_it() {
     let (mut backend, peer) = connect(answer_invalid);
 
     let error = backend
-        .set_viewport_size(1, 1)
+        .set_viewport(sized(1, 1))
         .expect_err("an invalid-frame answer must fail the call");
     assert!(
         error.to_string().contains("that frame is not a request"),
@@ -450,7 +461,7 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
         .expect("a child that exits at once still starts");
 
     let error = backend
-        .set_viewport_size(320, 240)
+        .set_viewport(sized(320, 240))
         .expect_err("a call to a dead child must fail rather than block");
     let message = error.to_string();
     assert!(
@@ -594,8 +605,8 @@ fn the_compiled_play_child_moves_threads_answers_over_the_wire_and_is_reaped() {
             "a freshly spawned child must report no session"
         );
         backend
-            .set_viewport_size(320, 240)
-            .expect("the child must accept a viewport size before entering play");
+            .set_viewport(sized(320, 240))
+            .expect("the child must accept a viewport before entering play");
         assert!(
             !backend.scripts_loaded(),
             "a child with no session must report no scripts"

@@ -66,8 +66,8 @@ fn capture_running_world() {
         .find(|test| test.name == "LiveFrames")
         .unwrap();
     let mut backend = RuntimePlayBackend::new();
-    backend.viewport_width = 64;
-    backend.viewport_height = 64;
+    backend.viewport.width = 64;
+    backend.viewport.height = 64;
     let response = backend
         .test_session(TestSessionRequest::Start {
             project_root: project.path().into(),

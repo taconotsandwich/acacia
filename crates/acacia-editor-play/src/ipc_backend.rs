@@ -34,7 +34,7 @@ use acacia_process_supervisor::LineChannel;
 use crate::ipc::{Request, Response};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 
 use channel::Channel;
@@ -204,8 +204,8 @@ impl Drop for IpcPlayBackend {
 }
 
 impl PlayModeBackend for IpcPlayBackend {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.ack(Request::SetViewportSize { width, height })
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        self.ack(Request::SetViewport { viewport })
     }
 
     fn enter(

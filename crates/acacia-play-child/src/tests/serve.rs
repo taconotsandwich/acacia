@@ -7,7 +7,7 @@ use std::io::Cursor;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, PlayError, PlayModeBackend, ScriptReloadMode,
+    LiveNodeEdit, NavBakeParams, PlayError, PlayModeBackend, PlayViewport, ScriptReloadMode,
 };
 
 use crate::serve;
@@ -75,9 +75,13 @@ fn expect_backend_error(response: &Response) -> String {
 /// would answer nothing at all.
 fn every_method() -> Vec<Request> {
     vec![
-        Request::SetViewportSize {
-            width: 1920,
-            height: 1080,
+        Request::SetViewport {
+            viewport: PlayViewport {
+                width: 1920,
+                height: 1080,
+                scale_factor: 2.0,
+                focused: false,
+            },
         },
         Request::Enter {
             world: minimal_world(),
@@ -144,7 +148,7 @@ fn every_method_reaches_the_backend_with_its_arguments() {
     assert_eq!(
         backend.calls,
         [
-            "set_viewport_size(1920, 1080)",
+            "set_viewport(1920, 1080, scale 2, focused false)",
             "enter(BackendContractWorld, 1 node(s), /projects/demo)",
             "step(3)",
             "exit()",

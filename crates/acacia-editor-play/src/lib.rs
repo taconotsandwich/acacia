@@ -131,6 +131,29 @@ impl PlayLog {
     }
 }
 
+/// The Game View a play session draws into, as the game sees its window: the
+/// size in pixels, the display scale the editor draws it at, and whether it
+/// holds the editor's input focus.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+pub struct PlayViewport {
+    pub width: u32,
+    pub height: u32,
+    pub scale_factor: f64,
+    pub focused: bool,
+}
+
+impl Default for PlayViewport {
+    /// A window the player has just opened: focused, at scale 1.
+    fn default() -> Self {
+        Self {
+            width: 1280,
+            height: 720,
+            scale_factor: 1.0,
+            focused: true,
+        }
+    }
+}
+
 /// Result of entering play or advancing frames.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct PlayStepResult {
@@ -289,10 +312,10 @@ impl PlayError {
 /// these calls and forwards the resulting logs to the editor console and the
 /// readback [`NodeFile`] to agents. Object-safe by construction.
 pub trait PlayModeBackend: std::fmt::Debug {
-    /// Set the pixel size of the play viewport before the next play tick. A
-    /// backend that exposes runtime window APIs must make this size visible to
-    /// gameplay as the active window/screen size.
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError>;
+    /// Set the play viewport before the next play tick. A backend that exposes
+    /// runtime window APIs must make it visible to gameplay as the active
+    /// window: its size, its scale factor and whether it is focused.
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError>;
 
     /// Begin play on `world`, loading it into a fresh live world rooted at
     /// `project_root` (used to resolve assets/scripts/csharp) and running entry

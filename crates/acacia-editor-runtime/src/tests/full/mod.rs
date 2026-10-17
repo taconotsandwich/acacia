@@ -30,6 +30,11 @@ mod logs;
 mod native_plugins;
 mod preview_lifecycle;
 mod stepping;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+mod viewport;
 
 /// Build a valid one-node world with a dynamic body dropped from `start_y`,
 /// by spawning into a temp world and serializing it. Going through

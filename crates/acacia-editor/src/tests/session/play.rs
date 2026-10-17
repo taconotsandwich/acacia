@@ -9,7 +9,10 @@ use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 use uuid::Uuid;
 
 use crate::{
-    play::{LiveNodeEdit, PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult},
+    play::{
+        LiveNodeEdit, PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult,
+        PlayViewport,
+    },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
 };
@@ -48,7 +51,7 @@ impl LifecycleBackend {
 }
 
 impl PlayModeBackend for LifecycleBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 

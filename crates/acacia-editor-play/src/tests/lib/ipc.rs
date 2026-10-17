@@ -11,7 +11,8 @@ use crate::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME, WORLD
 use crate::ipc::{decode, encode, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayLogLevel,
-    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadMode,
+    ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
@@ -164,13 +165,14 @@ fn input_state() -> PlayInputState {
 
 #[test]
 fn sizing_and_stepping_requests_round_trip() {
-    match round_trip_request(Request::SetViewportSize {
+    let viewport = PlayViewport {
         width: 1920,
         height: 1080,
-    }) {
-        Request::SetViewportSize { width, height } => {
-            assert_eq!((width, height), (1920, 1080));
-        }
+        scale_factor: 2.0,
+        focused: false,
+    };
+    match round_trip_request(Request::SetViewport { viewport }) {
+        Request::SetViewport { viewport: carried } => assert_eq!(carried, viewport),
         other => panic!("expected a viewport request, got {other:?}"),
     }
 

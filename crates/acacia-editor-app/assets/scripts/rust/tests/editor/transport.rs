@@ -1,6 +1,6 @@
 use super::*;
 use acacia_editor::{
-    play::{PlayError, PlayModeBackend, PlaySessionState, PlayStepResult},
+    play::{PlayError, PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport},
     session::EditorSession,
     state::EditorState,
 };
@@ -20,7 +20,7 @@ pub(super) struct Backend {
 }
 
 impl PlayModeBackend for Backend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 

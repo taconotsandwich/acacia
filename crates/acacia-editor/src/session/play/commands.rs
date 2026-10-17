@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use crate::{
     play::{
         LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
-        PlayLogLevel, PlayModeBackend, PlaySessionState, RenderedFrame, ScriptReloadResult,
+        PlayLogLevel, PlayModeBackend, PlaySessionState, PlayViewport, RenderedFrame,
+        ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel},
@@ -87,8 +88,13 @@ impl EditorSession {
         Ok(project_command("Resumed play mode."))
     }
 
-    pub fn set_play_viewport_size(&mut self, width: u32, height: u32) -> Result<(), String> {
-        self.play.set_viewport_size(width, height)
+    /// The Game View the play session draws into, as last sent to it.
+    pub fn play_viewport(&self) -> PlayViewport {
+        self.play.viewport()
+    }
+
+    pub fn set_play_viewport(&mut self, viewport: PlayViewport) -> Result<(), String> {
+        self.play.set_viewport(viewport)
     }
 
     pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, String> {
@@ -117,10 +123,10 @@ impl EditorSession {
     pub fn step_play_frame(
         &mut self,
         frames: u32,
-        viewport_size: Option<(u32, u32)>,
+        viewport: Option<PlayViewport>,
     ) -> Result<(EditorCommandResult, PlayFrame), String> {
-        if let Some((width, height)) = viewport_size {
-            self.set_play_viewport_size(width, height)?;
+        if let Some(viewport) = viewport {
+            self.set_play_viewport(viewport)?;
         }
         let result = self.step_play_mode(frames)?;
         let frame = self.play_frame()?;

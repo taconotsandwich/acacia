@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::dock::controller::DockState;
-use acacia_editor::play::PlayError;
+use acacia_editor::play::{PlayError, PlayViewport};
 use acacia_editor::session::{EditorCommandResult, EditorSession, PlayStatus};
 use acacia_editor_protocol::routes::PlayAction;
 
@@ -229,11 +229,18 @@ impl PlayPresentation {
         if self.session.borrow().play_session_state().can_enter() {
             self.render.clear_timeline_scrub();
         }
-        let result = enter_play(
-            &mut self.session.borrow_mut(),
-            surface.map(RenderBufferMetrics::size).unwrap_or((1, 1)),
-            |world| self.render.seed_play_world(world),
-        )?;
+        let current = self.session.borrow().play_viewport();
+        let viewport = surface.map_or(
+            PlayViewport {
+                width: 1,
+                height: 1,
+                ..current
+            },
+            |surface| surface.play_viewport(current),
+        );
+        let result = enter_play(&mut self.session.borrow_mut(), viewport, |world| {
+            self.render.seed_play_world(world)
+        })?;
 
         // Entering play visibly steers every entry point to Game View. Stop is
         // deliberately tab-preserving and only refreshes the authoring pixels.
@@ -282,11 +289,11 @@ impl PlayPresentation {
         surface: Option<RenderBufferMetrics>,
         frames: u32,
     ) -> Result<EditorCommandResult, String> {
-        let viewport_size = surface.map(RenderBufferMetrics::size);
-        let stepped = self
-            .session
-            .borrow_mut()
-            .step_play_frame(frames.max(1), viewport_size);
+        let stepped = {
+            let mut session = self.session.borrow_mut();
+            let viewport = surface.map(|surface| surface.play_viewport(session.play_viewport()));
+            session.step_play_frame(frames.max(1), viewport)
+        };
         let (result, frame) = stepped?;
         self.render.apply_play_snapshot(&frame)?;
         Ok(result)

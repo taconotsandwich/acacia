@@ -75,10 +75,18 @@ fn a_failed_enter_keeps_its_play_error_beside_the_cleanup_text() {
     );
 }
 
+fn viewport() -> PlayViewport {
+    PlayViewport {
+        width: 64,
+        height: 64,
+        ..PlayViewport::default()
+    }
+}
+
 #[test]
 fn renderer_seed_failure_cleans_up_the_running_backend() {
     let mut session = session(Backend::default());
-    let error = enter_play(&mut session, (64, 64), |_| Err("seed failed".into())).unwrap_err();
+    let error = enter_play(&mut session, viewport(), |_| Err("seed failed".into())).unwrap_err();
     assert_eq!(error.to_string(), "seed failed");
     assert!(!session.play_backend_active());
     assert!(session.play_session_state().can_enter());
@@ -90,7 +98,7 @@ fn failed_entry_callback_cleans_up_before_any_renderer_seed() {
         fail_enter: true,
         ..Default::default()
     });
-    let error = enter_play(&mut session, (64, 64), |_| {
+    let error = enter_play(&mut session, viewport(), |_| {
         panic!("failed entry cannot seed a renderer")
     })
     .unwrap_err();
@@ -101,7 +109,7 @@ fn failed_entry_callback_cleans_up_before_any_renderer_seed() {
 #[test]
 fn restore_failure_keeps_the_backend_stopped_and_clears_scrub() {
     let mut session = session(Backend::default());
-    enter_play(&mut session, (64, 64), |_| Ok(())).unwrap();
+    enter_play(&mut session, viewport(), |_| Ok(())).unwrap();
     let scrub = std::cell::Cell::new(true);
     let error = exit_play(
         &mut session,
@@ -119,7 +127,7 @@ fn restore_failure_keeps_the_backend_stopped_and_clears_scrub() {
 fn locked_reload_stays_pending_and_unlock_allows_reload() {
     use acacia_editor::session::ScriptReloadState;
     let mut session = session(Backend::default());
-    enter_play(&mut session, (64, 64), |_| Ok(())).unwrap();
+    enter_play(&mut session, viewport(), |_| Ok(())).unwrap();
     session.lock_script_reload();
     assert!(crate::script_build::reload_play_scripts(&mut session).is_err());
     assert_eq!(

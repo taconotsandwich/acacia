@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::play::{PlayModeBackend, PlaySessionState, PlayUiCanvasSnapshot};
+use crate::play::{PlayModeBackend, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport};
 
 mod commands;
 mod domain;
@@ -22,6 +22,7 @@ pub struct PlayStatus {
 pub(super) struct PlayDomain {
     session_state: PlaySessionState,
     backend: Option<Box<dyn PlayModeBackend + Send>>,
+    viewport: PlayViewport,
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,

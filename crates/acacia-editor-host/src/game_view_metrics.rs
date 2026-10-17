@@ -1,3 +1,5 @@
+use acacia_editor::play::PlayViewport;
+
 const MAX_VIEWPORT_DEVICE_SIZE: u32 = 4096;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,6 +62,18 @@ impl RenderBufferMetrics {
 
     pub fn size(self) -> (u32, u32) {
         self.surface.size()
+    }
+
+    /// The play viewport this buffer gives the game: its size in pixels and
+    /// the display scale it is drawn at. Focus stays as `current` has it.
+    pub fn play_viewport(self, current: PlayViewport) -> PlayViewport {
+        let (width, height) = self.size();
+        PlayViewport {
+            width,
+            height,
+            scale_factor: self.scale_factor,
+            ..current
+        }
     }
 }
 

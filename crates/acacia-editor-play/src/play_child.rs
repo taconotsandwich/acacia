@@ -11,14 +11,14 @@ use acacia_paths::install::{InstallLayout, Tool};
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 
 /// A lazily selected child belonging to the project being played.
 #[derive(Debug, Default)]
 pub struct PlayChild {
     child: Option<IpcPlayBackend>,
-    viewport: Option<(u32, u32)>,
+    viewport: Option<PlayViewport>,
     project_root: Option<PathBuf>,
 }
 
@@ -41,8 +41,8 @@ impl PlayChild {
         }
         let executable = project_executable(project_root)?;
         let mut child = IpcPlayBackend::spawn(&executable)?;
-        if let Some((width, height)) = self.viewport {
-            child.set_viewport_size(width, height)?;
+        if let Some(viewport) = self.viewport {
+            child.set_viewport(viewport)?;
         }
         self.child = Some(child);
         self.project_root = Some(
@@ -55,10 +55,10 @@ impl PlayChild {
 }
 
 impl PlayModeBackend for PlayChild {
-    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
-        self.viewport = Some((width, height));
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        self.viewport = Some(viewport);
         if let Some(child) = &mut self.child {
-            child.set_viewport_size(width, height)?;
+            child.set_viewport(viewport)?;
         }
         Ok(())
     }

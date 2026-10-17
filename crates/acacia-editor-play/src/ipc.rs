@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayStepResult,
-    PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
+    PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 
 /// A request paired with the id its answer must echo.
@@ -70,9 +70,8 @@ impl ResponseEnvelope {
 /// caller's stack frame. The variants are named for the methods they carry.
 #[derive(Debug, Deserialize, Serialize)]
 pub enum Request {
-    SetViewportSize {
-        width: u32,
-        height: u32,
+    SetViewport {
+        viewport: PlayViewport,
     },
     Enter {
         world: NodeFile,
@@ -137,7 +136,7 @@ pub enum Request {
 #[derive(Debug, Deserialize, Serialize)]
 pub enum Response {
     /// Answer to the methods that return no value on success:
-    /// `set_viewport_size`, `exit`, `send_command`, `send_input`, `send_text`,
+    /// `set_viewport`, `exit`, `send_command`, `send_input`, `send_text`,
     /// `send_pointer` and `apply_node`.
     Ack(Result<(), PlayError>),
     /// Answer to `enter` and `step`.

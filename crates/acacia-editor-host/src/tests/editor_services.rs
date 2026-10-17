@@ -58,6 +58,32 @@ fn dropping_services_stops_an_active_session_without_explicit_shutdown() {
 }
 
 #[test]
+fn play_sees_its_window_focused_while_the_game_view_holds_input() {
+    use crate::input_focus::InputContext;
+    use acacia_editor::dock::controller::DockWindow;
+    let services = services();
+    let session = Rc::clone(services.session());
+    assert!(
+        !session.borrow().play_viewport().focused,
+        "nothing holds input before the Game View is clicked"
+    );
+    let backend = Backend::default();
+    let viewports = std::sync::Arc::clone(&backend.viewports);
+    session.borrow_mut().install_play_backend(backend).unwrap();
+    session.borrow_mut().enter_play_mode().unwrap();
+    let focused = || viewports.lock().unwrap().last().map(|sent| sent.focused);
+
+    let claim = services.claim_input(DockWindow::Main, InputContext::Game);
+    assert_eq!(focused(), Some(true));
+    services.release_input(&DockWindow::Main, &claim);
+    assert_eq!(focused(), Some(false));
+    services.claim_input(DockWindow::Main, InputContext::Game);
+    services.claim_input(DockWindow::Main, InputContext::Viewport);
+    assert_eq!(focused(), Some(false), "the Scene view took input from it");
+    services.shutdown();
+}
+
+#[test]
 fn console_and_profiler_actions_publish_results_into_the_shared_session() {
     let services = services();
     let before = services.session().borrow().snapshot().console_entries.len();

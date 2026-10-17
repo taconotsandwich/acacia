@@ -82,7 +82,8 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
     Ok(())
 }
 
-/// Feed queued events through the same window facts used by UI routing.
+/// Feed the window's own events, then queued input, through the same window
+/// facts used by UI routing.
 #[cfg(all(
     feature = "editor-package-acacia-input",
     feature = "editor-package-acacia-window"
@@ -91,17 +92,23 @@ fn report_input_to_window(session: &mut PlaySession) {
     #[cfg(feature = "project-tests")]
     acacia_test_host::input::report_frame(&mut session.app.world, &session.pending_input);
     #[cfg(not(feature = "project-tests"))]
-    if let Some(frames) = session
-        .app
-        .world
-        .get_resource_mut::<acacia_window::WindowInputFrames>()
     {
-        frames.begin_frame();
-        for event in acacia_window::injection::window_events(
-            acacia_window::PRIMARY_WINDOW_ID,
-            session.pending_input.events(),
-        ) {
-            frames.ingest(&event);
+        let world = &mut session.app.world;
+        let window_events = world
+            .get_resource_mut::<acacia_window::WindowEvents>()
+            .map(|events| std::mem::take(&mut events.queue))
+            .unwrap_or_default();
+        if let Some(frames) = world.get_resource_mut::<acacia_window::WindowInputFrames>() {
+            frames.begin_frame();
+            for event in window_events
+                .into_iter()
+                .chain(acacia_window::injection::window_events(
+                    acacia_window::PRIMARY_WINDOW_ID,
+                    session.pending_input.events(),
+                ))
+            {
+                frames.ingest(&event);
+            }
         }
     }
 }

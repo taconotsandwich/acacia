@@ -3,7 +3,7 @@ use std::path::Path;
 use acacia_node::NodeFile;
 
 use crate::{
-    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult},
+    play::{PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport},
     state::ConsoleEntry,
 };
 
@@ -47,7 +47,7 @@ impl ReplacementBackend {
 }
 
 impl PlayModeBackend for ReplacementBackend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
         Ok(())
     }
 

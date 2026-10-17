@@ -2,6 +2,8 @@ use std::path::Path;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_app::App;
+#[cfg(feature = "editor-package-acacia-rendering")]
+use acacia_editor_play::PlayViewport;
 use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
 #[cfg(feature = "editor-package-acacia-rendering")]
@@ -124,7 +126,12 @@ pub(super) fn render_frame(
                         "failed to hydrate imported render assets from the import manifest: {error}"
                     ))
                 })?;
-            viewport::apply_to_world(&mut app.world, width, height, true);
+            let screen = PlayViewport {
+                width,
+                height,
+                ..PlayViewport::default()
+            };
+            viewport::apply_to_world(&mut app.world, screen, true);
 
             // After hydration, so placeholders stand in only for geometry the
             // import store could not serve.

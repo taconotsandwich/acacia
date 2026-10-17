@@ -114,10 +114,9 @@ impl LogPlayBackend {
 }
 
 impl PlayModeBackend for LogPlayBackend {
-    fn set_viewport_size(
+    fn set_viewport(
         &mut self,
-        _width: u32,
-        _height: u32,
+        _viewport: crate::play::PlayViewport,
     ) -> Result<(), crate::play::PlayError> {
         Ok(())
     }

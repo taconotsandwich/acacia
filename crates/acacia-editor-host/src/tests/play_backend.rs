@@ -1,4 +1,4 @@
-use acacia_editor::play::PlayError;
+use acacia_editor::play::{PlayError, PlayViewport};
 use acacia_editor::session::EditorSession;
 use acacia_node::NodeFile;
 
@@ -8,10 +8,13 @@ pub(crate) struct Backend {
     pub(crate) fail_step: bool,
     pub(crate) steps: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub(crate) fail_enter: bool,
+    /// Every viewport the session sent, oldest first.
+    pub(crate) viewports: std::sync::Arc<std::sync::Mutex<Vec<PlayViewport>>>,
 }
 
 impl acacia_editor::play::PlayModeBackend for Backend {
-    fn set_viewport_size(&mut self, _width: u32, _height: u32) -> Result<(), PlayError> {
+    fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        self.viewports.lock().unwrap().push(viewport);
         Ok(())
     }
     fn enter(

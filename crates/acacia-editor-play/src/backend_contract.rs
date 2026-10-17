@@ -17,7 +17,9 @@ use std::rc::Rc;
 
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, NODE_FILE_FORMAT};
 
-use crate::{LiveNodeEdit, NavBakeParams, PlayError, PlayModeBackend, PlayStepResult};
+use crate::{
+    LiveNodeEdit, NavBakeParams, PlayError, PlayModeBackend, PlayStepResult, PlayViewport,
+};
 
 pub use transcript::{difference, Recording, Step, Steps, Transcript};
 
@@ -72,7 +74,7 @@ pub fn minimal_node() -> NodeData {
 /// scripts from it, though [`minimal_world`] reads nothing out of it.
 pub fn run_all<B: PlayModeBackend>(project_root: &Path, mut make: impl FnMut() -> B) {
     inactive_backend_is_stopped(&mut make());
-    viewport_size_is_accepted_before_enter(&mut make());
+    viewport_is_accepted_before_enter(&mut make());
     enter_activates_the_session(project_root, &mut make());
     entering_twice_reports_already_active(project_root, &mut make());
     snapshot_after_enter_matches_the_entered_world(project_root, &mut make());
@@ -126,17 +128,23 @@ pub fn inactive_backend_is_stopped<B: PlayModeBackend>(backend: &mut B) {
     );
 }
 
-/// The play viewport size is configuration, not session state: it is accepted
+/// The play viewport is configuration, not session state: it is accepted
 /// before a session exists and does not start one.
-pub fn viewport_size_is_accepted_before_enter<B: PlayModeBackend>(backend: &mut B) {
-    backend.set_viewport_size(320, 240).unwrap_or_else(|error| {
-        panic!("set_viewport_size before enter must be accepted, got {error}")
-    });
+pub fn viewport_is_accepted_before_enter<B: PlayModeBackend>(backend: &mut B) {
+    let viewport = PlayViewport {
+        width: 320,
+        height: 240,
+        scale_factor: 2.0,
+        focused: false,
+    };
+    backend
+        .set_viewport(viewport)
+        .unwrap_or_else(|error| panic!("set_viewport before enter must be accepted, got {error}"));
     assert!(
         !backend.is_active(),
-        "set_viewport_size must not start a session, got {backend:?}"
+        "set_viewport must not start a session, got {backend:?}"
     );
-    assert_not_active(backend.snapshot(), "snapshot after set_viewport_size only");
+    assert_not_active(backend.snapshot(), "snapshot after set_viewport only");
 }
 
 /// Entering the minimal world activates the session and reports frame zero.

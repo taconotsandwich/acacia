@@ -151,7 +151,7 @@ fn failed_cleanup_is_retained_retried_and_blocks_session_driving() {
     assert!(matches!(backend.step(1), Err(PlayError::Backend(_))));
     assert!(matches!(backend.snapshot(), Err(PlayError::Backend(_))));
     assert!(matches!(
-        backend.set_viewport_size(640, 360),
+        backend.set_viewport(PlayViewport::default()),
         Err(PlayError::Backend(_))
     ));
     assert!(matches!(backend.input_state(), Err(PlayError::Backend(_))));
