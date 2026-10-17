@@ -1,12 +1,5 @@
 use acacia_ecs::World;
-use acacia_render2d::{
-    active_render_camera2d, viewport_rect, PixelsPerUnit, Rect2, RenderCamera2D, ScreenSize,
-};
-
-pub(crate) fn active_viewport(world: &World) -> Option<Rect2> {
-    let camera = active_render_camera2d(world)?;
-    Some(camera_viewport(world, &camera))
-}
+use acacia_render2d::{viewport_rect, PixelsPerUnit, Rect2, RenderCamera2D, ScreenSize};
 
 /// The world rect `camera` sees.
 pub(crate) fn camera_viewport(world: &World, camera: &RenderCamera2D) -> Rect2 {

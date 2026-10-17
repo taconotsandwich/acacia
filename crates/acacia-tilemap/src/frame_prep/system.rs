@@ -2,7 +2,9 @@ use acacia_app::Time;
 
 use super::animation::TileAnimations;
 use super::*;
-use acacia_ecs::{Active, With};
+use crate::camera_viewport::camera_viewport;
+use acacia_ecs::{Active, RenderLayers, With};
+use acacia_render2d::{active_render_camera2d, RenderCamera2D};
 
 /// Per-frame collected output: every visible tilemap layer ready to draw,
 /// sorted ascending by `sort_key` so the consuming render feature can walk
@@ -213,23 +215,22 @@ impl TilemapFramePrepScratch {
 /// (see [`TileDef::animation`](crate::tileset::TileDef::animation)); a frame
 /// change swaps only the per-tile UV and geometry tables.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
-    let viewport = active_viewport(world);
-    prepare_tilemap_frame(world, viewport);
+    let camera = active_render_camera2d(world);
+    prepare_tilemap_frame(world, camera.as_ref());
 }
 
-/// Prepare the tilemaps visible in `viewport`, or none without a camera.
-pub(crate) fn prepare_tilemap_frame(world: &mut World, viewport: Option<Rect2>) {
+/// Prepare the tilemaps `camera` draws, or none without a camera.
+pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCamera2D>) {
     let tilemap_tid = TypedComponentTypeId::<Tilemap2D>::of();
 
-    let viewport = match viewport {
-        Some(rect) => rect,
-        None => {
-            if let Some(frame) = world.get_resource_mut::<TilemapPreparedFrame>() {
-                frame.clear();
-            }
-            return;
+    let Some(camera) = camera else {
+        if let Some(frame) = world.get_resource_mut::<TilemapPreparedFrame>() {
+            frame.clear();
         }
+        return;
     };
+    let viewport = camera_viewport(world, camera);
+    let culling_mask = camera.camera.culling_mask;
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
@@ -250,9 +251,16 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, viewport: Option<Rect2>) 
     scratch.prepared.clear();
     scratch.live_prepared_keys.clear();
 
-    world.query_each::<(acacia_core::Entity, &GlobalTransform2D), Active, With<Tilemap2D>>(
-        |(entity, transform)| scratch.candidates.push((entity, transform.position)),
-    );
+    world.query_each::<(
+        acacia_core::Entity,
+        &GlobalTransform2D,
+        Option<&RenderLayers>,
+    ), Active, With<Tilemap2D>>(|(entity, transform, layers)| {
+        // A tilemap without `RenderLayers` sits on the default layer.
+        if layers.copied().unwrap_or_default().intersects(culling_mask) {
+            scratch.candidates.push((entity, transform.position));
+        }
+    });
     // Tileset asset references the atlas through `Handle<TextureAtlas>` fields
     // populated by `TilesetLoader` using `Handle::<TextureAtlas>::new(id)` —
     // these are *independent* HandleInner objects, not the server's tracked

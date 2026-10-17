@@ -1,11 +1,13 @@
 use acacia_app::{App, FrameExecution};
+use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::Phase;
+use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
     BufferPool, BufferStore, GpuDevice, TextureFormat, TextureHandle, TexturePool, TextureStore,
 };
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph};
 use acacia_render2d::{render2d_pipeline_system, Camera2D};
+use acacia_tilemap::Tilemap2D;
 use glam::Vec2;
 
 use super::render2d_frame::{texture, tilemap_app, SIZE};
@@ -171,4 +173,40 @@ fn the_higher_priority_camera2d_renders_last() {
     let pixels = render(&mut app, &gpu, output);
 
     assert_pixels(&pixels, &[(16, 32, [255; 4]), (48, 32, [255, 0, 0, 255])]);
+}
+
+#[test]
+fn each_camera2d_draws_only_the_layers_in_its_culling_mask() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, output) = camera_app(&gpu);
+    let mut tilemaps = Vec::new();
+    app.world
+        .query_each::<(Entity, &Tilemap2D), Active, ()>(|(entity, _)| tilemaps.push(entity));
+    app.world.register_component::<RenderLayers>("RenderLayers");
+    for tilemap in tilemaps {
+        app.world.add_component(tilemap, RenderLayers(1 << 2));
+    }
+    // Both cameras see the whole tile; only the first draws its layer.
+    spawn_camera(
+        &mut app,
+        Camera2D {
+            culling_mask: 1 << 2,
+            ..camera(0, [0.0, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, RED)
+        },
+        Vec2::ZERO,
+    );
+    spawn_camera(
+        &mut app,
+        Camera2D {
+            culling_mask: RenderLayers::DEFAULT.0,
+            ..camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL)
+        },
+        Vec2::ZERO,
+    );
+
+    let pixels = render(&mut app, &gpu, output);
+
+    assert_pixels(&pixels, &[(16, 32, [255; 4]), (48, 32, [0, 128, 255, 255])]);
 }

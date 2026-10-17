@@ -24,6 +24,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
+use acacia_ecs::RenderLayers;
 use acacia_gpu::TextureHandle;
 use acacia_loader::Handle;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -225,9 +226,15 @@ pub(crate) fn collect_sprites_into(
         Option<&ParallaxOffset>,
         Option<&YSort>,
         Option<&IsometricSort>,
+        Option<&RenderLayers>,
     ), Active, ()>(
-        |(entity, renderer, transform, parallax, ysort, isometric)| {
+        |(entity, renderer, transform, parallax, ysort, isometric, layers)| {
             if !renderer.is_visible() {
+                return;
+            }
+            // A sprite without `RenderLayers` sits on the default layer.
+            let layers = layers.copied().unwrap_or_default();
+            if !layers.intersects(camera.camera.culling_mask) {
                 return;
             }
 

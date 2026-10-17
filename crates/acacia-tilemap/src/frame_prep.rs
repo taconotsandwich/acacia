@@ -30,7 +30,6 @@ use acacia_render2d::{camera2d::PixelsPerUnit, Rect2, SpriteAtlasTextures, Textu
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
-use crate::camera_viewport::active_viewport;
 use crate::sort::encode_tilemap_sort_key;
 use crate::tile_data::TileCell;
 use crate::tilemap::{Projection, Tilemap2D};

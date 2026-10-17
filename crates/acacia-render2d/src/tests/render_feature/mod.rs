@@ -1,7 +1,7 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::World;
+use acacia_ecs::{RenderLayers, World};
 use acacia_loader::Handle;
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
@@ -181,6 +181,53 @@ fn collect_culls_against_the_camera_it_is_given() {
 
     assert_eq!(frame.sprites.len(), 1);
     assert!(collect_sprites(&world).sprites.is_empty());
+}
+
+#[test]
+fn collect_draws_only_the_layers_in_the_cameras_culling_mask() {
+    let mut world = world_with_camera((800, 600));
+    world.register_component::<RenderLayers>("RenderLayers");
+    let sprite = loaded_sprite(loaded_atlas());
+    // No `RenderLayers` puts a sprite on the default layer.
+    let default_layer = world.spawn();
+    world.add_component(default_layer, SpriteRenderer::new(sprite.clone()));
+    world.add_component(default_layer, make_global(Vec2::ZERO));
+    let layer_three = world.spawn();
+    world.add_component(layer_three, SpriteRenderer::new(sprite));
+    world.add_component(layer_three, make_global(Vec2::new(1.0, 0.0)));
+    world.add_component(layer_three, RenderLayers(1 << 3));
+
+    for (mask, expected) in [
+        (u32::MAX, vec![0.0, 1.0]),
+        (RenderLayers::DEFAULT.0, vec![0.0]),
+        (1 << 3, vec![1.0]),
+        (1 << 4, vec![]),
+    ] {
+        let camera = RenderCamera2D {
+            entity: world.spawn(),
+            camera: Camera2D {
+                culling_mask: mask,
+                ..Camera2D::default()
+            },
+            transform: make_global(Vec2::ZERO),
+        };
+        let mut frame = CollectedFrame::default();
+        collect_sprites_into(
+            &world,
+            Some(&camera),
+            &mut frame,
+            &mut SpriteCollectScratch::default(),
+        );
+
+        // `affine2_row0[2]` is the translation x, which tells the sprites apart.
+        let mut drawn: Vec<f32> = frame
+            .sprites
+            .iter()
+            .map(|sprite| sprite.instance.affine2_row0[2])
+            .collect();
+        drawn.sort_by(f32::total_cmp);
+        assert_eq!(drawn, expected, "mask {mask:#x}");
+    }
 }
 
 #[test]

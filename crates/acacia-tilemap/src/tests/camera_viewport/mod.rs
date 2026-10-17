@@ -1,9 +1,9 @@
 use acacia_core::ComponentTypeId;
 use acacia_ecs::{GlobalTransform2D, World};
-use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_render2d::{active_render_camera2d, Camera2D, PixelsPerUnit, Rect2, ScreenSize};
 use glam::Vec2;
 
-use super::active_viewport;
+use super::camera_viewport;
 
 #[derive(acacia_ecs::Component)]
 struct DifferentCameraArchetype;
@@ -44,6 +44,10 @@ fn camera_iteration_order(world: &World) -> Vec<acacia_core::Entity> {
         .filter(|table| table.has_component(camera) && table.has_component(transform))
         .flat_map(|table| table.rows().map(|(_, entity)| entity))
         .collect()
+}
+
+fn active_viewport(world: &World) -> Option<Rect2> {
+    active_render_camera2d(world).map(|camera| camera_viewport(world, &camera))
 }
 
 #[test]
