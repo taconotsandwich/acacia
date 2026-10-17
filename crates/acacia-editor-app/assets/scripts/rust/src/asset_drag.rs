@@ -1,5 +1,8 @@
 use acacia_editor::{
-    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
+    presentation::{
+        asset_structure::AssetStructurePanel,
+        inspector::{InspectorPanel, InspectorRow},
+    },
     session::{InspectorFieldEdit, WorldAssetTarget},
     state::EditorPanelSnapshot,
 };
@@ -36,13 +39,18 @@ impl Capture {
     fn accepts(&self, event: &UiActionEvent) -> bool {
         match event.authored_id() {
             "hierarchy-row" | "world-input" => self.world.is_some(),
-            "field-picker" => self.inspector.rows.iter().any(|row| {
-                Some(row.stamp.as_str()) == event.item_text_key()
-                    && row.editable
-                    && row.editor_kind == "asset"
-            }),
+            "field-picker" => self.field(event).is_some(),
             _ => false,
         }
+    }
+
+    /// The editable asset field under the drag, as the drag found it.
+    fn field(&self, event: &UiActionEvent) -> Option<&InspectorRow> {
+        self.inspector.rows.iter().find(|row| {
+            Some(row.key.as_str()) == event.item_text_key()
+                && row.editable
+                && row.editor_kind == "asset"
+        })
     }
 }
 
@@ -200,10 +208,11 @@ fn drop_asset(
             })
         }
         "field-picker" => {
-            let stamp = event
-                .item_text_key()
+            let stamp = capture
+                .field(event)
                 .ok_or("The field is unavailable.")?
-                .to_owned();
+                .stamp
+                .clone();
             session.command(move |session| {
                 session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&capture.asset))
             })

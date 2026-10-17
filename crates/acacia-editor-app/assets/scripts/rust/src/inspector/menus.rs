@@ -67,7 +67,7 @@ impl Menus {
             (OVERRIDES, Target::Overrides)
         } else if (id == "field-menu" && event.kind() == UiActionKind::Command) || secondary {
             let row = panel.rows.iter().find(|row| {
-                Some(row.stamp.as_str()) == event.item_text_key()
+                Some(row.key.as_str()) == event.item_text_key()
                     && row.editor_kind == "section-header"
                     && row.is_removable
             })?;

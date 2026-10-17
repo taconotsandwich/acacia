@@ -54,7 +54,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let removable = section && cx.node && row.is_removable && !cx.multi;
     let check = section && cx.node && row.enableable;
     let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
-    UiCollectionRow::new(&row.stamp)
+    UiCollectionRow::new(&row.key)
         .text(
             "kind",
             if section {

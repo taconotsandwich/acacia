@@ -77,13 +77,7 @@ fn open_field(
         .resource_mut::<acacia_ui::script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
     settle(app);
-    let source = item(
-        app,
-        entity,
-        "inspector-fields",
-        &field.stamp,
-        "field-picker",
-    );
+    let source = item(app, entity, "inspector-fields", &field.key, "field-picker");
     click_element(app, entity, source);
     assert!(is_open(app, entity));
     field.clone()
@@ -144,13 +138,7 @@ fn popup_and_field(
     entity: acacia_core::Entity,
     field: &InspectorRow,
 ) -> ([f32; 4], [f32; 4]) {
-    let anchor = item(
-        app,
-        entity,
-        "inspector-fields",
-        &field.stamp,
-        "field-picker",
-    );
+    let anchor = item(app, entity, "inspector-fields", &field.key, "field-picker");
     (
         rect(app, entity, named(app, entity, "field-picker-popup")),
         rect(app, entity, anchor),
@@ -368,7 +356,7 @@ fn asset_field_open_button_shows_its_asset_without_opening_the_picker() {
         &app,
         entity,
         "inspector-fields",
-        &row.stamp,
+        &row.key,
         "field-open-asset",
     );
     click_element(&mut app, entity, open);

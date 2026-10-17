@@ -9,6 +9,7 @@ use crate::presentation::asset_inspector::node_asset_inspector_rows;
 use crate::presentation::ui_document::ui_document_inspector_rows;
 use crate::presentation::{asset_structure::AssetStructurePanel, AssetElementSelection};
 use crate::state::EditorPanelSnapshot;
+use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InspectorPanel {
@@ -117,9 +118,29 @@ impl InspectorPanel {
         ))
         .expect("inspector target identity contains only serializable values");
         panel.rows.push(blank_inspector_row("inspector-actions"));
+        let mut repeats = HashMap::new();
         for (index, row) in panel.rows.iter_mut().enumerate() {
             row.editable &=
                 !(panel.target.target_type == "node" && snapshot.inspector_selection_count > 1);
+            // The key leaves out everything an edit changes, the kind too: a
+            // value naming an asset turns a text row into an asset row. Rows
+            // that edit the same thing count in order, so every key is unique.
+            let identity = serde_json::to_string(&(
+                &snapshot.project_path,
+                &snapshot.world_document_path,
+                &snapshot.inspector_target_id,
+                &panel.target.id,
+                &panel.target.target_type,
+                &row.group,
+                &row.component,
+                &row.field_key,
+                row.script,
+                row.array_index,
+            ))
+            .expect("inspector row key contains only serializable values");
+            let repeat = repeats.entry(identity.clone()).or_insert(0usize);
+            row.key = format!("{identity}#{repeat}");
+            *repeat += 1;
             row.stamp = serde_json::to_string(&(
                 &snapshot.project_path,
                 &snapshot.world_document_path,

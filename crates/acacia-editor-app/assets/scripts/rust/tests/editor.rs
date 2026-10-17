@@ -93,7 +93,7 @@ fn position_source(
     let field = document
         .collection_item_handle(
             view,
-            &acacia_ui::UiSelectionKey::Text(row.stamp.clone()),
+            &acacia_ui::UiSelectionKey::Text(row.key.clone()),
             "field-channel-0",
         )
         .unwrap();
@@ -428,6 +428,8 @@ mod hierarchy_rows;
 #[path = "editor/pickers.rs"]
 mod pickers;
 
+#[path = "editor/field_focus.rs"]
+mod field_focus;
 #[path = "editor/fields.rs"]
 mod fields;
 

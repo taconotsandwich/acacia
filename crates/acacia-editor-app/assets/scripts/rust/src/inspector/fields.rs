@@ -85,7 +85,7 @@ impl Fields {
             .filter(|_| cx.node && !cx.multi);
         if let (Some(view), Some(row)) = (view, add) {
             self.anchors
-                .request(commands, view, ADD.into(), &row.stamp, ADD, refresh);
+                .request(commands, view, ADD.into(), &row.key, ADD, refresh);
         }
         self.anchors
             .retain(commands, |_, _, _| add.is_some() && view.is_some());
@@ -105,15 +105,15 @@ impl Fields {
                 self.swatches.request(
                     commands,
                     view,
-                    row.stamp.clone(),
-                    &row.stamp,
+                    row.key.clone(),
+                    &row.key,
                     "field-swatch",
                     refresh,
                 );
             }
         }
         self.swatches.retain(commands, |key, element, commands| {
-            let Some(row) = visible.iter().find(|row| row.stamp == key) else {
+            let Some(row) = visible.iter().find(|row| row.key == key) else {
                 return false;
             };
             let color = row.swatch_color;

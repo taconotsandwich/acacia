@@ -130,7 +130,7 @@ pub(super) fn element(
     document
         .collection_item_handle(
             document.element_handle("inspector-fields").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(row.stamp.clone()),
+            &acacia_ui::UiSelectionKey::Text(row.key.clone()),
             local,
         )
         .unwrap()

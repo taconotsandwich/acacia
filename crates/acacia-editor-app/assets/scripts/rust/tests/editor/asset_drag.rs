@@ -231,13 +231,7 @@ fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
         &format!("asset:{asset}"),
         "asset-entry",
     );
-    let target = point(
-        &app,
-        entity,
-        "inspector-fields",
-        &field.stamp,
-        "field-picker",
-    );
+    let target = point(&app, entity, "inspector-fields", &field.key, "field-picker");
     carry(&mut app, source, target);
     pointer_frame(&mut app, target, false);
     settle(&mut app);

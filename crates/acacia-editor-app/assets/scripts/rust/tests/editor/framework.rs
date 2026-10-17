@@ -126,7 +126,7 @@ fn position(
     Ok(test
         .ui_window(0)
         .element("inspector-fields")
-        .item(row.stamp, "field-channel-0"))
+        .item(row.key, "field-channel-0"))
 }
 
 #[test]

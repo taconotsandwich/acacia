@@ -123,6 +123,15 @@ impl Inspector {
         self.fields.observe(snapshot, elements) || measured
     }
 
+    /// The row an event from inside the field list came from.
+    fn row(
+        &self,
+        event: &UiActionEvent,
+    ) -> Option<&acacia_editor::presentation::inspector::InspectorRow> {
+        let key = event.item_text_key()?;
+        self.panel.as_ref()?.rows.iter().find(|row| row.key == key)
+    }
+
     pub fn open_components(&mut self) {
         if let Some(panel) = &self.panel {
             if panel.target.target_type == "node" {
@@ -283,21 +292,15 @@ impl Inspector {
         ] {
             flag(commands, document, name, value);
         }
-        // A field's stamp changes after an edit. Keep the controls that opened
-        // a picker mounted until it closes, so a flags edit cannot recycle its
-        // anchor and dismiss the popup. The picker reads each fresh snapshot;
-        // the field projection catches up as soon as the choice session ends.
-        if self.picker.is_none() {
-            self.fields.publish(
-                commands,
-                document,
-                &panel,
-                &snapshot.presentation.inspector.field_feedback,
-                collections,
-                elements,
-                cx,
-            );
-        }
+        self.fields.publish(
+            commands,
+            document,
+            &panel,
+            &snapshot.presentation.inspector.field_feedback,
+            collections,
+            elements,
+            cx,
+        );
         picker::publish(
             self.picker.as_ref(),
             commands,
@@ -395,7 +398,7 @@ impl Inspector {
                 Edit::Labels(self.panel.as_ref()?.target.stamp.clone())
             } else {
                 Edit::Field {
-                    stamp: event.item_text_key()?.to_owned(),
+                    stamp: self.row(event)?.stamp.clone(),
                     channel: id
                         .strip_prefix("field-channel-")
                         .and_then(|index| index.parse().ok()),
@@ -466,13 +469,10 @@ impl Inspector {
             let value = value.get();
             let result = match id {
                 "field-section-enabled" => {
-                    let panel = self.panel.as_ref()?;
-                    let row = panel.rows.iter().find(|row| {
-                        !row.component.is_empty()
-                            && row.editor_kind == "section-header"
-                            && Some(row.stamp.as_str()) == event.item_text_key()
+                    let row = self.row(event).filter(|row| {
+                        !row.component.is_empty() && row.editor_kind == "section-header"
                     })?;
-                    let stamp = panel.target.stamp.clone();
+                    let stamp = self.panel.as_ref()?.target.stamp.clone();
                     let section = row.field_key.clone();
                     session.command(move |session| {
                         session.act_on_inspector_node(
@@ -485,7 +485,7 @@ impl Inspector {
                     })?
                 }
                 "field-toggle" => {
-                    let stamp = event.item_text_key()?.to_owned();
+                    let stamp = self.row(event)?.stamp.clone();
                     return Some(commit(
                         session,
                         Draft::new(
@@ -524,13 +524,7 @@ impl Inspector {
             }
             return Some(Ok(()));
         }
-        let row = self
-            .panel
-            .as_ref()?
-            .rows
-            .iter()
-            .find(|row| Some(row.stamp.as_str()) == event.item_text_key())?
-            .clone();
+        let row = self.row(event)?.clone();
         match id {
             "field-open-asset" => {
                 Some(actions::result(session.command(move |session| {

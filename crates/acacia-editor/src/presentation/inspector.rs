@@ -38,6 +38,9 @@ use rgba::{color_channel_parts, rgba_row};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InspectorRow {
+    /// What the row edits, never what it shows: unlike `stamp` it holds while
+    /// the value changes, so a frontend keys the row's element by it.
+    pub key: String,
     pub stamp: String,
     pub group: String,
     pub name: String,
@@ -254,6 +257,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
     };
 
     InspectorRow {
+        key: String::new(),
         stamp: String::new(),
         group: String::from(field.group.as_str()),
         name: String::from(field.name.as_str()),
@@ -314,6 +318,7 @@ fn split_scalar_values(value: &str) -> Vec<String> {
 /// carries the section fold key the toggle callback reports.
 pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
     InspectorRow {
+        key: String::new(),
         stamp: String::new(),
         group: String::from(section.title.as_str()),
         name: String::new(),
@@ -354,6 +359,7 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
 
 pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
     InspectorRow {
+        key: String::new(),
         stamp: String::new(),
         group: String::new(),
         name: String::new(),

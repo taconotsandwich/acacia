@@ -74,7 +74,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let button = document
         .collection_item_handle(
             view,
-            &acacia_ui::UiSelectionKey::Text(row.stamp.clone()),
+            &acacia_ui::UiSelectionKey::Text(row.key.clone()),
             "field-ui-prepare",
         )
         .unwrap_or_else(|| {
@@ -82,11 +82,11 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
                 "the imported HTML must offer authoring preparation; present={}, row={}, rect={:?}",
                 records
                     .iter()
-                    .any(|record| record.key == acacia_ui::UiSelectionKey::Text(row.stamp.clone())),
+                    .any(|record| record.key == acacia_ui::UiSelectionKey::Text(row.key.clone())),
                 panel
                     .rows
                     .iter()
-                    .position(|candidate| candidate.stamp == row.stamp)
+                    .position(|candidate| candidate.key == row.key)
                     .unwrap(),
                 acacia_ui::presentation_element_rect(&app.world, document, view)
             )
