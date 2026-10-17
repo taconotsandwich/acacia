@@ -34,7 +34,7 @@ pub(super) fn activate_bundle(
             platform.id()
         ));
     }
-    validate_owned_payload(&new_slot.payload_dir, &new_receipt.token)?;
+    validate_owned_payload(&new_slot.payload_dir, &new_receipt)?;
     let old_id = read_active(layout)?;
     if old_id.as_ref() == Some(id) {
         validate_active_links(layout, &new_slot, &new_receipt)?;
@@ -46,7 +46,7 @@ pub(super) fn activate_bundle(
             let slot = layout.slot(old_id);
             slot.validate_paths()?;
             let receipt = read_receipt(&slot)?;
-            validate_owned_payload(&slot.payload_dir, &receipt.token)?;
+            validate_owned_payload(&slot.payload_dir, &receipt)?;
             Ok((slot, receipt))
         })
         .transpose()?;

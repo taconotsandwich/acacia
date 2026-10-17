@@ -49,6 +49,16 @@ impl BundleShape {
             other => Err(format!("invalid development bundle shape '{other}'")),
         }
     }
+
+    /// Where a payload of this shape keeps its ownership marker. An
+    /// application keeps it among its resources, under its seal: codesign
+    /// rejects any file at the root of a bundle.
+    pub(super) fn owner_marker(self, payload: &Path) -> PathBuf {
+        match self {
+            Self::App => payload.join("Contents/Resources").join(BUNDLE_OWNER_FILE),
+            Self::Tree => payload.join(BUNDLE_OWNER_FILE),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -82,3 +82,25 @@ fn zero_or_multiple_detected_identities_resolve_to_none() {
     ];
     assert_eq!(resolve_signing_identity(None, &two), None);
 }
+
+#[test]
+fn an_installed_app_is_signed_inside_out_with_the_dev_identifiers() {
+    let app = Path::new("/slot/payload");
+    let helper = app.join("Contents/Library/Helpers/Acacia Editor.app");
+    assert_eq!(
+        dev_app_signing_plan(app),
+        vec![
+            (
+                helper.join("Contents/MacOS/acacia-play-child"),
+                "dev.acacia.play-child"
+            ),
+            (helper, "dev.acacia.editor"),
+            (app.join("Contents/MacOS/acacia"), "dev.acacia.cli"),
+            (
+                app.join("Contents/MacOS/acacia-import-worker"),
+                "dev.acacia.import-worker"
+            ),
+            (app.to_path_buf(), "dev.acacia"),
+        ]
+    );
+}

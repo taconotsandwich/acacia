@@ -42,22 +42,12 @@ fn compile_macho(dir: &Path, name: &str) -> PathBuf {
     binary
 }
 
-/// Stage a full macOS `.app` with the existing helpers (which materialize
-/// binaries as symlinks), then package it ad-hoc. Proves the packaging step:
-///   - deep-copies the staged tree into real files (no symlinks survive), so
-///     the shippable `.app` is signable and archivable;
-///   - signs the nested editor helper before the outer app such that
-///     `codesign --verify --deep --strict` passes;
-///   - produces a signed DMG that both `codesign` and `hdiutil` verify.
+/// Stage a full macOS `.app` with the existing helpers, which materialize
+/// binaries as symlinks.
 #[cfg(target_os = "macos")]
-#[test]
-fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
-    use std::process::Command;
-
+fn stage_signable_app(root: &Path) -> PathBuf {
     use super::super::stage::{stage_macos_acacia_bundle, AcaciaBundleStage};
 
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
     let bin_dir = root.join("target/release");
     std::fs::create_dir_all(&bin_dir).unwrap();
     let launcher_bin = compile_macho(&bin_dir, "acacia-launcher-app");
@@ -88,6 +78,24 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
         },
     )
     .unwrap();
+    app_dir
+}
+
+/// Stage a full macOS `.app`, then package it ad-hoc. Proves the packaging
+/// step:
+///   - deep-copies the staged tree into real files (no symlinks survive), so
+///     the shippable `.app` is signable and archivable;
+///   - signs the nested editor helper before the outer app such that
+///     `codesign --verify --deep --strict` passes;
+///   - produces a signed DMG that both `codesign` and `hdiutil` verify.
+#[cfg(target_os = "macos")]
+#[test]
+fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
+    use std::process::Command;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let app_dir = stage_signable_app(root);
     // Authored applications keep their installed executable beside their assets.
     assert!(
         std::fs::symlink_metadata(app_dir.join("Contents/MacOS/acacia-launcher-app"))
@@ -164,6 +172,66 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
         .status()
         .expect("run hdiutil verify");
     assert!(dmg_verify.success(), "hdiutil verify failed");
+}
+
+/// A dev install copies the staged `.app`, whose binaries are symlinks, into
+/// real files and seals the copy. Signing it inside out with the dev
+/// identifiers leaves a bundle that `codesign --verify --deep --strict`
+/// accepts, ownership marker included, while the staged bundle keeps its
+/// symlinks.
+#[cfg(target_os = "macos")]
+#[test]
+fn an_installed_copy_of_the_staged_app_seals_and_verifies_ad_hoc() {
+    use std::process::Command;
+
+    use super::super::sign::DevSigner;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let app_dir = stage_signable_app(root);
+    let payload = root.join("slot/payload");
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    crate::install_copy::copy_path_following_file_links(&app_dir, &payload).unwrap();
+    std::fs::write(
+        payload.join("Contents/Resources/.acacia-dev-bundle-owner"),
+        b"token\n",
+    )
+    .unwrap();
+
+    DevSigner::new(root, "-".to_string())
+        .unwrap()
+        .seal_app(&payload)
+        .unwrap();
+
+    let verify = Command::new("codesign")
+        .args(["--verify", "--deep", "--strict", "--verbose=2"])
+        .arg(&payload)
+        .status()
+        .expect("run codesign --verify");
+    assert!(verify.success(), "codesign --verify --deep --strict failed");
+    for (code, identifier) in [
+        (payload.clone(), "dev.acacia"),
+        (macos_editor_helper_app_path(&payload), "dev.acacia.editor"),
+        (payload.join("Contents/MacOS/acacia"), "dev.acacia.cli"),
+    ] {
+        let display = Command::new("codesign")
+            .args(["--display", "--verbose=2"])
+            .arg(&code)
+            .output()
+            .expect("run codesign --display");
+        let details = String::from_utf8_lossy(&display.stderr);
+        assert!(
+            details.contains(&format!("Identifier={identifier}\n")),
+            "{} must be signed as {identifier}: {details}",
+            code.display()
+        );
+    }
+    assert!(
+        std::fs::symlink_metadata(app_dir.join("Contents/MacOS/acacia"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 }
 
 /// Linux/CLI packaging is platform-neutral (tar), so it runs on the macOS

@@ -27,6 +27,7 @@ pub(super) fn install_bundle_slot(
     platform: InstallPlatform,
     layout: &BundleLayout,
     slot: &SlotLocations,
+    seal_app: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
     let shape = staged_shape(source, platform)?;
     let commands = staged_commands(source, shape)?;
@@ -71,8 +72,14 @@ pub(super) fn install_bundle_slot(
     }
     slot.validate_paths()?;
     let staged = sibling_transaction_path(&slot.payload_dir, "stage", &receipt.token)?;
+    // The copy holds real files where the staged application links them, so
+    // only the copy can be sealed, and its seal covers the ownership marker.
     if let Err(error) = copy_path_following_file_links(source, &staged)
-        .and_then(|()| write_owner(&staged, &receipt.token))
+        .and_then(|()| write_owner(&staged, &receipt))
+        .and_then(|()| match shape {
+            BundleShape::App => seal_app(&staged),
+            BundleShape::Tree => Ok(()),
+        })
     {
         let _ = fs::remove_dir_all(&staged);
         cleanup_empty_new_slot(old.as_ref(), slot);
@@ -85,7 +92,7 @@ pub(super) fn install_bundle_slot(
                 slot.payload_dir.display(),
                 backup.display()
             );
-            let _ = remove_owned_directory(&staged, &receipt.token);
+            let _ = remove_owned_directory(&staged, &receipt);
             return Err(error);
         }
     }
@@ -98,7 +105,7 @@ pub(super) fn install_bundle_slot(
         transition.as_ref(),
     )?;
     if let (Some(backup), Some(old)) = (backup, old.as_ref()) {
-        if let Err(err) = remove_owned_directory(&backup, &old.token) {
+        if let Err(err) = remove_owned_directory(&backup, old) {
             eprintln!(
                 "warning: upgraded bundle successfully but could not remove backup {}: {err}",
                 backup.display()
@@ -130,7 +137,7 @@ fn preflight_slot(
                     platform.id()
                 ));
             }
-            validate_owned_payload(&slot.payload_dir, &receipt.token)
+            validate_owned_payload(&slot.payload_dir, receipt)
         }
         None if slot_exists => Err(format!(
             "refusing to replace unowned bundle slot {}",
@@ -197,7 +204,7 @@ fn rollback_install(
     let failed = if activated { &slot.payload_dir } else { staged };
     match path_entry_exists(failed) {
         Ok(true) => {
-            if let Err(cleanup) = remove_owned_directory(failed, &receipt.token) {
+            if let Err(cleanup) = remove_owned_directory(failed, receipt) {
                 rollback_errors.push(cleanup);
             }
         }
@@ -211,7 +218,7 @@ fn rollback_install(
                 slot.payload_dir.display(),
                 backup.display()
             ));
-        } else if let Err(validation) = validate_owned_payload(&slot.payload_dir, &old.token) {
+        } else if let Err(validation) = validate_owned_payload(&slot.payload_dir, old) {
             rollback_errors.push(validation);
         }
     } else {

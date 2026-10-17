@@ -64,7 +64,7 @@ pub(super) fn bundle_inventory(
         let slot = layout.slot(&id);
         slot.validate_paths()?;
         let receipt = read_receipt(&slot)?;
-        validate_owned_payload(&slot.payload_dir, &receipt.token)?;
+        validate_owned_payload(&slot.payload_dir, &receipt)?;
         installed.insert(
             id.clone(),
             BundleInventoryEntry {

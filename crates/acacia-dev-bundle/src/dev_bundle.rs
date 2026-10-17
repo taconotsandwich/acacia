@@ -48,7 +48,8 @@ pub use plan::BuildSelectorSource;
 pub use platform::host_target_platform;
 use platform::HostPlatform;
 use process::{require_tool_in_path, run_status};
-use sign::sign_dev_binaries;
+pub(crate) use sign::seal_dev_app;
+use sign::{dev_identifier, sign_dev_binaries};
 pub use stage::{macos_editor_helper_app_path, macos_editor_helper_executable_path};
 use stage::{
     stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle, AcaciaBundleStage,
@@ -288,15 +289,18 @@ fn build_bundle_with_options(
                     &[
                         (
                             &Bundle::macos(app_dir.join("Contents")).tool(Tool::Launcher),
-                            "dev.acacia",
+                            dev_identifier(Tool::Launcher),
                         ),
                         (
                             &macos_editor_helper_executable_path(&app_dir),
-                            "dev.acacia.editor",
+                            dev_identifier(Tool::Editor),
                         ),
-                        (play_child_bin.as_path(), "dev.acacia.play-child"),
-                        (cli_bin.as_path(), "dev.acacia.cli"),
-                        (import_worker_bin.as_path(), "dev.acacia.import-worker"),
+                        (play_child_bin.as_path(), dev_identifier(Tool::PlayChild)),
+                        (cli_bin.as_path(), dev_identifier(Tool::Cli)),
+                        (
+                            import_worker_bin.as_path(),
+                            dev_identifier(Tool::ImportWorker),
+                        ),
                     ],
                 )?;
                 StagedBundle::MacosApp(app_dir)
@@ -325,8 +329,11 @@ fn build_bundle_with_options(
             sign_dev_binaries(
                 &root,
                 &[
-                    (cli_bin.as_path(), "dev.acacia.cli"),
-                    (import_worker_bin.as_path(), "dev.acacia.import-worker"),
+                    (cli_bin.as_path(), dev_identifier(Tool::Cli)),
+                    (
+                        import_worker_bin.as_path(),
+                        dev_identifier(Tool::ImportWorker),
+                    ),
                 ],
             )?;
         }
