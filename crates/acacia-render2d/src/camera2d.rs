@@ -6,6 +6,7 @@
 use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Active, Component, World};
+use acacia_gpu::{Handle, RenderTexture, RenderTextureRegistry};
 use acacia_render::camera::{CameraClearMode, CameraRenderType, Renderer2DId};
 pub use acacia_render::ScreenSize;
 use acacia_render::{CameraRenderSource, CameraSourceKind};
@@ -181,6 +182,36 @@ pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource
             target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         });
     });
+}
+
+/// The size of the target `camera` renders into: its target texture's, or the
+/// screen's when it has none.
+pub fn camera2d_target_size(world: &World, camera: &Camera2D) -> ScreenSize {
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .map(|screen| *screen)
+        .unwrap_or_default();
+    let targets = world.get_resource::<RenderTextureRegistry>();
+    target_size(camera, screen, targets.as_deref())
+}
+
+pub(crate) fn target_size(
+    camera: &Camera2D,
+    screen: ScreenSize,
+    targets: Option<&RenderTextureRegistry>,
+) -> ScreenSize {
+    if camera.target_texture == 0 {
+        return screen;
+    }
+    // SAFETY: the bits name a registry slot and are only looked up in it; a
+    // stale or foreign value finds no texture.
+    let handle: Handle<RenderTexture> = unsafe { Handle::from_bits(camera.target_texture) };
+    targets
+        .and_then(|targets| targets.get(handle))
+        .map_or(screen, |target| ScreenSize {
+            width: target.width,
+            height: target.height,
+        })
 }
 
 /// Compute the orthographic projection bounds for the given camera + screen +

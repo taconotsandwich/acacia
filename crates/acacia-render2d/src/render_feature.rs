@@ -34,7 +34,8 @@ use glam::Vec2;
 
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera2d::{
-    active_camera2d_background, camera2d_clear_color, viewport_rect, PixelsPerUnit, ScreenSize,
+    active_camera2d_background, camera2d_clear_color, camera2d_target_size, viewport_rect,
+    PixelsPerUnit,
 };
 use crate::camera_jobs::{camera2d_clears_color, camera2d_pass_rect};
 use crate::camera_selection::{
@@ -57,7 +58,7 @@ use acacia_ecs::Active;
 mod contributor;
 pub use contributor::{
     CollectRenderDraws2D, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D,
-    RenderDrawRegistry2D, SubmitRenderDraw2D,
+    RenderDrawRegistry2D, RenderPassTarget2D, SubmitRenderDraw2D,
 };
 
 /// One sprite ready to be drawn this frame. Carries enough atlas metadata
@@ -152,10 +153,6 @@ pub(crate) fn collect_sprites_into(
     scratch.sprites_with_entity.clear();
     snapshot_into(world, &mut scratch.sprite_overrides);
 
-    let screen = world
-        .get_resource::<ScreenSize>()
-        .map(|screen| *screen)
-        .unwrap_or_default();
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
@@ -215,6 +212,7 @@ pub(crate) fn collect_sprites_into(
     let Some(camera) = camera else {
         return;
     };
+    let screen = camera2d_target_size(world, &camera.camera);
     let viewport = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
 
     // 2. Collect candidate entities first; we need the full set to build the

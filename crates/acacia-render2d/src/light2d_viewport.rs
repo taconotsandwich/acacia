@@ -23,9 +23,12 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::Active;
+use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
-use crate::camera2d::{viewport_rect_from_transform, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera2d::{
+    target_size, viewport_rect_from_transform, Camera2D, PixelsPerUnit, ScreenSize,
+};
 use crate::camera_selection::select_active_camera2d;
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
@@ -47,6 +50,7 @@ use crate::camera_selection::select_active_camera2d;
 pub fn prepare_light2d_viewport_system(
     cameras: Query<'_, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
     screen: Option<Res<'_, ScreenSize>>,
+    targets: Option<Res<'_, RenderTextureRegistry>>,
     ppu: Option<Res<'_, PixelsPerUnit>>,
     light2d_active: Option<Res<'_, LightActive2D>>,
     mut viewport: Option<ResMut<'_, LightViewport2D>>,
@@ -72,6 +76,7 @@ pub fn prepare_light2d_viewport_system(
         return;
     };
 
+    let screen = target_size(&cam, screen, targets.as_deref());
     let rect = viewport_rect_from_transform(&cam, &transform, &screen, &ppu);
     let cam_pos = transform.position;
     let half_w = (rect.max.x - rect.min.x) * 0.5;

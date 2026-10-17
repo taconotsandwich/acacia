@@ -50,7 +50,8 @@ pub use driver::{
 pub use error::RenderGraphError;
 pub use feature::{PipelineSlot, RenderFeature};
 pub use frame_target::{
-    FrameTarget, FrameTargetDescriptor, FrameTargetKind, FRAME_TARGET_GRAPH_OUTPUT,
+    graph_output_format, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
+    FRAME_TARGET_GRAPH_OUTPUT,
 };
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;

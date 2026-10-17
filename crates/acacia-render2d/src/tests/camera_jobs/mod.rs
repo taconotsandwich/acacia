@@ -268,3 +268,18 @@ fn render_camera2d_follows_the_camera_being_rendered() {
         Some(Vec2::new(10.0, 0.0))
     );
 }
+
+#[test]
+fn a_camera2d_with_a_target_texture_renders_into_it() {
+    let mut world = world();
+    let authored = Camera2D {
+        target_texture: 7,
+        ..camera(0, CameraClearMode::SolidColor)
+    };
+    let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
+
+    let output = output(&render_camera(entity, authored), true, true);
+
+    assert_eq!(output.target_texture, Some(7));
+    assert_eq!(output.view.map(|view| view.target_texture), Some(Some(7)));
+}

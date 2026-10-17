@@ -8,7 +8,7 @@ use acacia_render::{
     CurrentRenderView, RenderOutputDescriptor,
 };
 
-use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera2d::{camera2d_target_size, Camera2D, PixelsPerUnit};
 use crate::camera_selection::{compare_camera2d_candidates, RenderCamera2D};
 use crate::frame_prep::prepare_sprite_frame;
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
@@ -73,7 +73,7 @@ pub(crate) fn camera2d_render_output(
         clear_depth: clear_mode != CameraClearMode::DontClear,
         draws_skybox: false,
         exposure_multiplier: 1.0,
-        target_texture: None,
+        target_texture: (camera.camera.target_texture != 0).then_some(camera.camera.target_texture),
         view: Some(view),
         renderer: camera.camera.renderer.asset(),
     }
@@ -138,10 +138,6 @@ pub fn render2d_pipeline_system(world: &mut World) {
             frame.render_output(world, RenderOutputDescriptor::default());
             return;
         }
-        let screen = world
-            .get_resource::<ScreenSize>()
-            .map(|screen| *screen)
-            .unwrap_or_default();
         let ppu = world
             .get_resource::<PixelsPerUnit>()
             .map(|ppu| *ppu)
@@ -150,14 +146,21 @@ pub fn render2d_pipeline_system(world: &mut World) {
         // with one camera.
         let prepare = jobs.len() > 1;
         let last = jobs.len() - 1;
+        let mut drawn_targets = Vec::new();
         for (index, job) in jobs.iter().enumerate() {
             if prepare {
                 prepare_camera2d_job(world, job);
             }
-            let (view, _) = sprite_view_data(job, &screen, &ppu);
+            let target = job.camera.target_texture;
+            let first_on_target = !drawn_targets.contains(&target);
+            if first_on_target {
+                drawn_targets.push(target);
+            }
+            let size = camera2d_target_size(world, &job.camera);
+            let (view, _) = sprite_view_data(job, &size, &ppu);
             frame.render_output(
                 world,
-                camera2d_render_output(job, index == last, index == 0, view),
+                camera2d_render_output(job, index == last, first_on_target, view),
             );
         }
     });

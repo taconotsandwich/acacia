@@ -76,9 +76,9 @@ pub use atlas_upload::{
 };
 #[cfg(feature = "render")]
 pub use camera2d::{
-    active_camera2d_background, active_camera2d_clear_color, screen_to_world, srgb_to_linear,
-    viewport_rect, viewport_rect_from_transform, world_to_screen, Camera2D, ScreenSize,
-    DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
+    active_camera2d_background, active_camera2d_clear_color, camera2d_target_size, screen_to_world,
+    srgb_to_linear, viewport_rect, viewport_rect_from_transform, world_to_screen, Camera2D,
+    ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
 };
 #[cfg(feature = "render")]
 pub use camera_jobs::{camera2d_render_jobs, prepare_camera2d_job, render2d_pipeline_system};
@@ -122,15 +122,15 @@ pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
     collect_sprites, CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D,
-    RenderDrawContributor2D, RenderDrawRegistry2D, RenderFeature2D, RENDER2D_FEATURE_ID,
-    SPRITE_NORMAL_TARGET,
+    RenderDrawContributor2D, RenderDrawRegistry2D, RenderFeature2D, RenderPassTarget2D,
+    RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{
     register_authored_feature_constructors, RenderPlugin2D, SpriteRenderPrepPlugin,
 };
 #[cfg(feature = "render")]
-pub use render_resources::SpriteRenderResources;
+pub use render_resources::{SpritePipelines, SpriteRenderResources};
 #[cfg(feature = "render")]
 pub use renderer::{
     PivotMode, SpriteRenderer, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,

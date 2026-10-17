@@ -2,6 +2,7 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{RenderLayers, World};
+use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
 use acacia_loader::Handle;
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
@@ -227,6 +228,40 @@ fn collect_draws_only_the_layers_in_the_cameras_culling_mask() {
             .collect();
         drawn.sort_by(f32::total_cmp);
         assert_eq!(drawn, expected, "mask {mask:#x}");
+    }
+}
+
+#[test]
+fn collect_culls_against_the_cameras_target_texture() {
+    let mut world = world_with_camera((800, 600));
+    let mut targets = RenderTextureRegistry::new();
+    let target = targets
+        .create(100, 100, RenderTextureFormat::Default)
+        .expect("a render texture");
+    world.insert_resource(targets);
+    // Inside the 800x600 screen's view, outside the 100x100 target's.
+    let e = world.spawn();
+    world.add_component(e, SpriteRenderer::new(loaded_sprite(loaded_atlas())));
+    world.add_component(e, make_global(Vec2::new(3.0, 0.0)));
+
+    for (target_texture, expected) in [(0, 1), (target.to_bits(), 0)] {
+        let camera = RenderCamera2D {
+            entity: world.spawn(),
+            camera: Camera2D {
+                target_texture,
+                ..Camera2D::default()
+            },
+            transform: make_global(Vec2::ZERO),
+        };
+        let mut frame = CollectedFrame::default();
+        collect_sprites_into(
+            &world,
+            Some(&camera),
+            &mut frame,
+            &mut SpriteCollectScratch::default(),
+        );
+
+        assert_eq!(frame.sprites.len(), expected, "target {target_texture:#x}");
     }
 }
 

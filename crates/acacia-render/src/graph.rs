@@ -311,6 +311,15 @@ impl RenderGraph {
         self.resource_names.get(name).copied()
     }
 
+    /// Texture imported under `name`, if that resource is an import.
+    pub fn imported_texture(&self, name: &str) -> Option<TextureHandle> {
+        let id = self.resource_names.get(name)?;
+        match self.resources.get(id.0 as usize)?.desc {
+            VirtualResourceDesc::ImportedTexture { handle } => Some(handle),
+            _ => None,
+        }
+    }
+
     fn try_add_pass_with_kind(
         &mut self,
         name: &str,

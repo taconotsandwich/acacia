@@ -3,7 +3,8 @@ use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
-    BufferPool, BufferStore, GpuDevice, TextureFormat, TextureHandle, TexturePool, TextureStore,
+    BufferPool, BufferStore, GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat,
+    TextureHandle, TexturePool, TextureStore,
 };
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph};
 use acacia_render2d::{render2d_pipeline_system, Camera2D};
@@ -16,12 +17,12 @@ const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
 
 fn camera_app(gpu: &GpuDevice) -> (App, TextureHandle) {
+    camera_app_with_format(gpu, TextureFormat::Rgba8UnormSrgb)
+}
+
+fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
     let mut app = tilemap_app(gpu);
-    let output = texture(
-        gpu,
-        app.world.resource_mut::<TextureStore>(),
-        TextureFormat::Rgba8UnormSrgb,
-    );
+    let output = texture(gpu, app.world.resource_mut::<TextureStore>(), format);
     app.add_resource(RenderGraph::new(SIZE, SIZE));
     app.add_resource(BufferStore::new());
     app.add_resource(BufferPool::new());
@@ -31,7 +32,7 @@ fn camera_app(gpu: &GpuDevice) -> (App, TextureHandle) {
         output,
         SIZE,
         SIZE,
-        TextureFormat::Rgba8UnormSrgb,
+        format,
     ));
     app.add_exclusive_system(Phase::Render, render2d_pipeline_system);
     (app, output)
@@ -76,8 +77,12 @@ fn render(app: &mut App, gpu: &GpuDevice, output: TextureHandle) -> Vec<u8> {
 }
 
 fn assert_pixels(pixels: &[u8], expected: &[(u32, u32, [u8; 4])]) {
+    assert_pixels_in(pixels, SIZE, expected);
+}
+
+fn assert_pixels_in(pixels: &[u8], width: u32, expected: &[(u32, u32, [u8; 4])]) {
     for &(x, y, want) in expected {
-        let start = ((y * SIZE + x) * 4) as usize;
+        let start = ((y * width + x) * 4) as usize;
         let got = &pixels[start..start + 4];
         assert!(
             got.iter()
@@ -209,4 +214,93 @@ fn each_camera2d_draws_only_the_layers_in_its_culling_mask() {
     let pixels = render(&mut app, &gpu, output);
 
     assert_pixels(&pixels, &[(16, 32, [255; 4]), (48, 32, [0, 128, 255, 255])]);
+}
+
+#[test]
+fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // The window and the render texture differ in format, so the cameras
+    // drawing into the texture need pipelines for another format.
+    let (mut app, output) = camera_app_with_format(&gpu, TextureFormat::Bgra8UnormSrgb);
+    let mut tilemaps = Vec::new();
+    app.world
+        .query_each::<(Entity, &Tilemap2D), Active, ()>(|(entity, _)| tilemaps.push(entity));
+    app.world.register_component::<RenderLayers>("RenderLayers");
+    for tilemap in tilemaps {
+        app.world.add_component(tilemap, RenderLayers(1 << 2));
+    }
+    let mut targets = RenderTextureRegistry::new();
+    let target = targets
+        .create_with_gpu(
+            32,
+            32,
+            RenderTextureFormat::Default,
+            &gpu,
+            app.world.resource_mut::<TextureStore>(),
+        )
+        .expect("a render texture");
+    app.world.insert_resource(targets);
+    // Sees world x in [24, 56] at the texture's 32 pixels; the tile ends at
+    // x = 32, texture pixel 8.
+    spawn_camera(
+        &mut app,
+        Camera2D {
+            culling_mask: 1 << 2,
+            target_texture: target.to_bits(),
+            ..camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED)
+        },
+        Vec2::new(40.0, 0.0),
+    );
+    // Second on the texture, so it fills its own viewport there.
+    spawn_camera(
+        &mut app,
+        Camera2D {
+            target_texture: target.to_bits(),
+            ..camera(1, [0.75, 0.0, 0.25, 1.0], CameraClearMode::SolidColor, TEAL)
+        },
+        Vec2::splat(1000.0),
+    );
+    // First on the window, so it clears all of it; it does not see the tile's
+    // layer.
+    spawn_camera(
+        &mut app,
+        Camera2D {
+            culling_mask: RenderLayers::DEFAULT.0,
+            ..camera(2, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL)
+        },
+        Vec2::ZERO,
+    );
+
+    let window = render(&mut app, &gpu, output);
+
+    // The window is BGRA.
+    assert_pixels(
+        &window,
+        &[(16, 32, [255, 128, 0, 255]), (48, 32, [255, 128, 0, 255])],
+    );
+    let texture = app
+        .world
+        .resource::<RenderTextureRegistry>()
+        .get(target)
+        .and_then(|target| target.color_texture)
+        .expect("the render texture's colour target");
+    let textures = app.world.resource::<TextureStore>();
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        &gpu,
+        textures.texture(texture).unwrap(),
+        32,
+        32,
+    ));
+    assert_pixels_in(
+        &pixels,
+        32,
+        &[
+            (4, 16, [255; 4]),
+            (10, 16, [255, 0, 0, 255]),
+            (20, 16, [255, 0, 0, 255]),
+            (28, 16, [0, 128, 255, 255]),
+        ],
+    );
 }

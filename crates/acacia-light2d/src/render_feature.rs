@@ -73,16 +73,13 @@ impl RenderFeature for LightRenderFeature2D {
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            world
-                .get_resource::<acacia_render::FrameTarget>()
-                .map(|target| target.format)
-                .unwrap_or_else(|| {
-                    world
-                        .get_resource::<RenderTargetSettings>()
-                        .map(|settings| *settings)
-                        .unwrap_or_default()
-                        .ldr_format
-                })
+            acacia_render::graph_output_format(graph, world).unwrap_or_else(|| {
+                world
+                    .get_resource::<RenderTargetSettings>()
+                    .map(|settings| *settings)
+                    .unwrap_or_default()
+                    .ldr_format
+            })
         } else {
             world
                 .get_resource::<RenderTargetSettings>()

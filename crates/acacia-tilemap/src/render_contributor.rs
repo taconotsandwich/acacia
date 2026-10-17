@@ -1,7 +1,10 @@
 use acacia_ecs::World;
 use acacia_gpu::api::RenderPass;
 use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_render2d::{RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, SpriteViewBuffer};
+use acacia_render2d::{
+    RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderPassTarget2D, SpriteViewBuffer,
+};
+use acacia_shader::ShaderVariantCache;
 
 use crate::frame_prep::{prepare_tilemap_frame, TilemapPreparedFrame};
 use crate::gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
@@ -39,10 +42,10 @@ fn collect_tilemap_draws(world: &World, output: &mut Vec<RenderDraw2D>) {
 fn submit_tilemap_draw(
     world: &World,
     pass: &mut RenderPass<'_>,
-    _gpu: &GpuDevice,
+    gpu: &GpuDevice,
     _textures: &TextureStore,
     item_index: usize,
-    _lit: bool,
+    target: RenderPassTarget2D,
 ) {
     let Some(resources) = world.get_resource::<TilemapRenderResources>() else {
         return;
@@ -56,8 +59,13 @@ fn submit_tilemap_draw(
     let Some(draw) = frame.draws().get(item_index) else {
         return;
     };
+    let shaders = world.get_resource::<ShaderVariantCache>();
+    let shaders = shaders.as_deref().map(|cache| &**cache.library());
+    let Some(pipeline) = resources.pipeline_for(gpu, shaders, target.color_format) else {
+        return;
+    };
 
-    pass.set_pipeline(&resources.pipeline);
+    pass.set_pipeline(&pipeline);
     pass.set_bind_group(0, &view.bind_group, &[]);
     pass.set_bind_group(1, draw.info_tiles_bind_group.as_ref(), &[]);
     pass.set_bind_group(2, draw.atlas_bind_group.as_ref(), &[]);

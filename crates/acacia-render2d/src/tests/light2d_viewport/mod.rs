@@ -164,3 +164,54 @@ fn lighting_reconstructs_world_positions_from_offset_target_uvs() {
     assert!((vp.world_rect[2] - vp.world_rect[0] - 4.0).abs() < 0.001);
     assert!((vp.world_rect[3] - vp.world_rect[1] - 3.2).abs() < 0.001);
 }
+
+#[test]
+fn a_camera_with_a_target_texture_lights_the_targets_extent() {
+    use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+    use glam::Vec2;
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(LightActive2D);
+    world.insert_resource(ScreenSize {
+        width: 800,
+        height: 600,
+    });
+    world.insert_resource(PixelsPerUnit(100.0));
+    let mut targets = RenderTextureRegistry::new();
+    let target = targets
+        .create(200, 100, RenderTextureFormat::Default)
+        .expect("a render texture");
+    world.insert_resource(targets);
+
+    // half_h = 100 / (2*100*1) = 0.5, half_w = 0.5 * 200/100 = 1.0
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Camera2D {
+            target_texture: target.to_bits(),
+            ..Camera2D::default()
+        },
+    );
+    world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::ZERO,
+            ..Default::default()
+        },
+    );
+
+    run_system(&mut world);
+
+    let vp = world.get_resource::<LightViewport2D>().unwrap();
+    let [min_x, min_y, max_x, max_y] = vp.world_rect;
+    assert!((min_x - -1.0).abs() < 1e-4, "min_x={min_x}");
+    assert!((min_y - -0.5).abs() < 1e-4, "min_y={min_y}");
+    assert!((max_x - 1.0).abs() < 1e-4, "max_x={max_x}");
+    assert!((max_y - 0.5).abs() < 1e-4, "max_y={max_y}");
+    let [_, _, hw, hh] = vp.cam_uniform;
+    assert!((hw - 1.0).abs() < 1e-4, "half_w={hw}");
+    assert!((hh - 0.5).abs() < 1e-4, "half_h={hh}");
+}

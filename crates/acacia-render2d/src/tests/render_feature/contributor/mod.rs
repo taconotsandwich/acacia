@@ -8,7 +8,7 @@ fn submit_nothing(
     _gpu: &GpuDevice,
     _textures: &TextureStore,
     _item_index: usize,
-    _lit: bool,
+    _target: RenderPassTarget2D,
 ) {
 }
 

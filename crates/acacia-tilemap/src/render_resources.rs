@@ -8,7 +8,8 @@
 //! target color format or sample count changes (e.g. MSAA toggle, swapchain
 //! reconfigure), or if the sprite renderer replaced that layout.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
@@ -35,6 +36,10 @@ pub struct TilemapRenderResources {
     pub sampler: acacia_gpu::api::Sampler,
     pub color_format: acacia_gpu::api::TextureFormat,
     pub sample_count: u32,
+    /// Pipelines for cameras rendering into a target texture of another
+    /// format, built on first use. A failed build is kept as `None`.
+    other_formats:
+        Mutex<HashMap<acacia_gpu::api::TextureFormat, Option<acacia_gpu::api::RenderPipeline>>>,
 }
 
 impl Resource for TilemapRenderResources {}
@@ -94,7 +99,49 @@ impl TilemapRenderResources {
             sampler,
             color_format,
             sample_count,
+            other_formats: Mutex::new(HashMap::new()),
         })
+    }
+
+    /// The pipeline that writes a `color_format` target, or `None` when one
+    /// cannot be built for that format.
+    pub fn pipeline_for(
+        &self,
+        gpu: &GpuDevice,
+        shaders: Option<&ShaderLibrary>,
+        color_format: acacia_gpu::api::TextureFormat,
+    ) -> Option<acacia_gpu::api::RenderPipeline> {
+        if color_format == self.color_format {
+            return Some(self.pipeline.clone());
+        }
+        let mut other_formats = self
+            .other_formats
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(pipeline) = other_formats.get(&color_format) {
+            return pipeline.clone();
+        }
+        let pipeline = compile_tilemap_shader(gpu, shaders?, color_format)
+            .and_then(|shader| {
+                create_tilemap_pipeline(
+                    gpu,
+                    &shader,
+                    &self.view_bgl,
+                    &self.info_tiles_bgl,
+                    &self.atlas_bgl,
+                    TilemapPipelineDescriptor {
+                        color_format,
+                        sample_count: self.sample_count,
+                    },
+                )
+                .map_err(ShaderError::from)
+            })
+            .inspect_err(|error| {
+                tracing::error!(%error, ?color_format, "failed to build a tilemap pipeline");
+            })
+            .ok();
+        other_formats.insert(color_format, pipeline.clone());
+        pipeline
     }
 
     /// True iff the cached pipeline matches `target_format`, the sample count

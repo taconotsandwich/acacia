@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::api::RenderPass;
+use acacia_gpu::api::{RenderPass, TextureFormat};
 use acacia_gpu::{GpuDevice, TextureStore};
 
 use crate::camera_selection::RenderCamera2D;
@@ -20,9 +20,25 @@ impl RenderDraw2D {
     }
 }
 
+/// The colour target of the pass a contributed draw is submitted into.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RenderPassTarget2D {
+    /// The format the draw's pipeline must write, which differs from the
+    /// frame target's when the camera renders into a target texture.
+    pub color_format: TextureFormat,
+    /// The pass also writes the sprite normal target 2D lighting reads.
+    pub lit: bool,
+}
+
 pub type CollectRenderDraws2D = fn(&World, &mut Vec<RenderDraw2D>);
-pub type SubmitRenderDraw2D =
-    for<'pass> fn(&World, &mut RenderPass<'pass>, &GpuDevice, &TextureStore, usize, bool);
+pub type SubmitRenderDraw2D = for<'pass> fn(
+    &World,
+    &mut RenderPass<'pass>,
+    &GpuDevice,
+    &TextureStore,
+    usize,
+    RenderPassTarget2D,
+);
 /// Re-prepares a contributor's draws for one camera's render job, when a frame
 /// renders more than one `Camera2D`.
 pub type PrepareRenderDraws2D = fn(&mut World, &RenderCamera2D);
@@ -79,9 +95,9 @@ impl RenderDrawContributor2D {
         gpu: &GpuDevice,
         textures: &TextureStore,
         item_index: usize,
-        lit: bool,
+        target: RenderPassTarget2D,
     ) {
-        (self.submit)(world, pass, gpu, textures, item_index, lit);
+        (self.submit)(world, pass, gpu, textures, item_index, target);
     }
 }
 

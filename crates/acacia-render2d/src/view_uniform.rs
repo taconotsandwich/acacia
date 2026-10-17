@@ -13,7 +13,9 @@ use acacia_render::{CurrentRenderView, RenderViewSpace};
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
-use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR};
+use crate::camera2d::{
+    camera2d_target_size, Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR,
+};
 use crate::camera_selection::{active_render_camera2d, RenderCamera2D};
 use crate::pipeline::ViewUniform;
 use crate::render_resources::SpriteRenderResources;
@@ -118,7 +120,8 @@ pub(crate) fn sprite_view_data(
             space: RenderViewSpace::World2D,
             view_projection,
             camera_rotation: Quat::IDENTITY,
-            target_texture: None,
+            target_texture: (camera.camera.target_texture != 0)
+                .then_some(camera.camera.target_texture),
         },
         ViewUniform {
             view_projection: view_projection.to_cols_array_2d(),
@@ -173,19 +176,16 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
         created_buffer = true;
     }
 
-    let screen = world
-        .get_resource::<ScreenSize>()
-        .map(|screen| *screen)
-        .unwrap_or_default();
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default();
 
     // Phase 2: build the camera's shared view data.
-    let Some((current_view, uniform)) =
-        camera.map(|camera| sprite_view_data(camera, &screen, &ppu))
-    else {
+    let Some((current_view, uniform)) = camera.map(|camera| {
+        let size = camera2d_target_size(world, &camera.camera);
+        sprite_view_data(camera, &size, &ppu)
+    }) else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never received an initial upload and reads as all-zeros. Later frames
         // keep whatever VP the last camera frame produced. The render feature

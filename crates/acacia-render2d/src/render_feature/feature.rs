@@ -108,14 +108,12 @@ fn collect_sprite_batches(
 
 fn render2d_target_format(
     world: &World,
+    graph: &RenderGraph,
     settings: &RenderTargetSettings,
     target: &str,
 ) -> acacia_gpu::api::TextureFormat {
     if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-        return world
-            .get_resource::<acacia_render::FrameTarget>()
-            .map(|target| target.format)
-            .unwrap_or(settings.hdr_format);
+        return acacia_render::graph_output_format(graph, world).unwrap_or(settings.hdr_format);
     }
     if target == "ldr" {
         return settings.ldr_format;
@@ -148,7 +146,7 @@ impl RenderFeature for RenderFeature2D {
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default();
-        let format = render2d_target_format(world, &settings, &self.target);
+        let format = render2d_target_format(world, graph, &settings, &self.target);
         let lit = light2d_active(world);
         let job = current_camera2d_job(world);
 
@@ -192,6 +190,7 @@ impl RenderFeature for RenderFeature2D {
             builder.set_execute_with_world(move |context, world, resources| {
                 use crate::frame_prep::SpritePreparedFrame;
                 use crate::render_resources::SpriteRenderResources;
+                use acacia_shader::ShaderVariantCache;
 
                 let Some(camera) = render_camera2d(world) else {
                     return;
@@ -234,6 +233,15 @@ impl RenderFeature for RenderFeature2D {
                     None => camera.camera.viewport().pixel_rect(width, height),
                 };
 
+                let shaders = world.get_resource::<ShaderVariantCache>();
+                let shaders = shaders.as_deref().map(|cache| &**cache.library());
+                let sprite_pipelines = world
+                    .get_resource::<SpriteRenderResources>()
+                    .and_then(|sprites| sprites.pipelines(resources.gpu, shaders, format));
+                let pass_target = RenderPassTarget2D {
+                    color_format: format,
+                    lit,
+                };
                 let registry = world.get_resource::<RenderDrawRegistry2D>();
                 let prepared = world.get_resource::<SpritePreparedFrame>();
                 let mut ordered = Vec::new();
@@ -274,12 +282,10 @@ impl RenderFeature for RenderFeature2D {
                     1.0,
                 );
                 pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-                if let Some(color) = fill {
-                    if let Some(sprite_resources) = world.get_resource::<SpriteRenderResources>() {
-                        pass.set_pipeline(sprite_resources.fill_pipeline(lit));
-                        pass.set_blend_constant(color);
-                        pass.draw(0..3, 0..1);
-                    }
+                if let (Some(color), Some(pipelines)) = (fill, sprite_pipelines.as_ref()) {
+                    pass.set_pipeline(pipelines.fill(lit));
+                    pass.set_blend_constant(color);
+                    pass.draw(0..3, 0..1);
                 }
                 for draw in ordered {
                     match draw.kind {
@@ -299,19 +305,21 @@ impl RenderFeature for RenderFeature2D {
                                 resources.gpu,
                                 resources.textures,
                                 item_index,
-                                lit,
+                                pass_target,
                             );
                         }
                         OrderedRenderDrawKind2D::SpriteBatch { start, end } => {
-                            submit_sprite_batch(
-                                world,
-                                pass,
-                                resources.gpu,
-                                resources.textures,
-                                start,
-                                end,
-                                lit,
-                            );
+                            if let Some(pipelines) = sprite_pipelines.as_ref() {
+                                submit_sprite_batch(
+                                    world,
+                                    pass,
+                                    resources.gpu,
+                                    resources.textures,
+                                    start..end,
+                                    pipelines,
+                                    lit,
+                                );
+                            }
                         }
                     }
                 }
@@ -325,8 +333,8 @@ fn submit_sprite_batch(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     gpu: &acacia_gpu::GpuDevice,
     textures: &acacia_gpu::TextureStore,
-    start: usize,
-    end: usize,
+    batch: std::ops::Range<usize>,
+    pipelines: &crate::render_resources::SpritePipelines,
     lit: bool,
 ) {
     use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
@@ -348,7 +356,7 @@ fn submit_sprite_batch(
     let Some(instance_buffer) = instance_buffer_resource.buffer() else {
         return;
     };
-    let Some(first) = prepared.sprites.get(start) else {
+    let Some(first) = prepared.sprites.get(batch.start) else {
         return;
     };
     let Some(prepared_atlas) = prepared
@@ -366,7 +374,7 @@ fn submit_sprite_batch(
         return;
     };
 
-    pass.set_pipeline(resources.pipeline_for_variant(prepared_atlas.alpha_mode, lit));
+    pass.set_pipeline(pipelines.sprite(prepared_atlas.alpha_mode, lit));
     pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
     pass.set_vertex_buffer(1, instance_buffer.slice(..));
     pass.set_index_buffer(
@@ -393,7 +401,7 @@ fn submit_sprite_batch(
     #[cfg(not(feature = "lighting-2d"))]
     debug_assert!(!lit);
 
-    pass.draw_indexed(0..6, 0, (start as u32)..(end as u32));
+    pass.draw_indexed(0..6, 0, (batch.start as u32)..(batch.end as u32));
 }
 
 #[cfg(test)]
