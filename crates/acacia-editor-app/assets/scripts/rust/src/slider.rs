@@ -22,6 +22,7 @@ pub struct Slider {
     cancelled: bool,
     draft: String,
     focus: Option<String>,
+    blur: Option<u64>,
     knob: Option<[f32; 4]>,
     hold_value: bool,
     press_point: [f32; 2],
@@ -40,6 +41,7 @@ impl Slider {
             cancelled: false,
             draft: String::new(),
             focus: None,
+            blur: None,
             knob: None,
             hold_value: false,
             press_point: [0.0; 2],
@@ -56,6 +58,13 @@ impl Slider {
         self.gesture = PointerGesture::default();
         self.last_click = None;
         self.focus = None;
+        // Slint tears the inline field down on every close and its focus goes
+        // with it, so a field closed under the person never keeps the keyboard
+        // -- or what they typed -- while it is hidden.
+        self.blur = self
+            .capture
+            .filter(|_| self.edit.editing)
+            .map(|(_, window)| window);
         Some(self.edit.transition(ValueEvent::Cancel, context))
     }
 
@@ -295,6 +304,9 @@ impl Slider {
     ) {
         if let Some((element, value)) = self.restore.take() {
             commands.set_number(element, value.into());
+        }
+        if let Some(window) = self.blur.take() {
+            commands.clear_focus(window);
         }
         paint_value(commands, self.id, self.value(context), context, &element);
         if let Some(element) = self.focus.as_ref().and_then(|id| element(id)) {

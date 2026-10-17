@@ -291,6 +291,16 @@ pub(crate) fn drive(
             CompiledBindingTarget::Text | CompiledBindingTarget::Value,
             UiBindingValue::Text(text),
         ) => {
+            // A field someone is typing into keeps what they typed; the text
+            // waits for focus to leave it.
+            if let Some(typed) = state
+                .typed_field
+                .as_mut()
+                .filter(|typed| typed.control == element)
+            {
+                typed.bound = Some(text.clone());
+                return false;
+            }
             // The element was proved to hold a writable slot, so the write
             // cannot be refused here.
             state.write_text_at(element, text).unwrap_or(false)

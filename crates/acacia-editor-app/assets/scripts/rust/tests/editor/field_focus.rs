@@ -1,7 +1,8 @@
 //! Where keyboard focus stays once an inspector field commits. Slint's
 //! FlatField keeps focus through Return and the row keeps its delegate, so
-//! the field goes on showing the committed value with its caret where it was;
-//! Tab and a click elsewhere commit and move focus on.
+//! the field goes on showing what was typed with its caret where it was, and
+//! shows the committed value once it lets go of focus; Tab and a click
+//! elsewhere commit and move focus on.
 
 use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
@@ -83,7 +84,8 @@ fn click_field(
 }
 
 /// Type `typed` over `local` in the row that edits `key`, press Return, and
-/// check the field kept focus, its element and its caret, and shows `committed`.
+/// check the field kept focus, its element, its caret and what was typed, then
+/// shows `committed` once a click on the name takes focus from it.
 fn assert_return_keeps_focus(
     app: &mut App,
     thread: &SessionThread,
@@ -107,17 +109,28 @@ fn assert_return_keeps_focus(
         field,
         "the {key} row keeps its element across the commit"
     );
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert_eq!(
+            acacia_ui::presentation_text(document, field).unwrap(),
+            typed,
+            "{key} {local} keeps what was typed while it holds focus"
+        );
+        assert_eq!(
+            document.selection().caret(),
+            typed.len(),
+            "the caret stays where typing left it"
+        );
+    }
+    let name = menus::point(app, entity, "inspector-name", None);
+    click_at(app, name);
+    assert_ne!(focused(app), Some(field), "the click takes focus");
     let store = app.world.resource::<UiDocumentStore>();
-    let document = store.get(entity).unwrap();
     assert_eq!(
-        acacia_ui::presentation_text(document, field).unwrap(),
+        acacia_ui::presentation_text(store.get(entity).unwrap(), field).unwrap(),
         committed,
-        "{key} {local} shows the committed value"
-    );
-    assert_eq!(
-        document.selection().caret(),
-        typed.len(),
-        "the caret stays where typing left it"
+        "{key} {local} shows the committed value once it lets go of focus"
     );
 }
 
@@ -183,7 +196,7 @@ fn tuning() -> (App, SessionThread, acacia_core::Entity) {
 }
 
 #[test]
-fn return_in_a_scalar_field_keeps_focus_and_shows_the_committed_value() {
+fn return_in_a_scalar_field_keeps_focus_and_the_typed_text() {
     let (mut app, thread, entity) = tuning();
     assert_return_keeps_focus(
         &mut app,
@@ -198,7 +211,7 @@ fn return_in_a_scalar_field_keeps_focus_and_shows_the_committed_value() {
 }
 
 #[test]
-fn return_in_a_vector_channel_keeps_focus_and_shows_the_committed_value() {
+fn return_in_a_vector_channel_keeps_focus_and_the_typed_text() {
     let (mut app, thread, entity) = fixture();
     thread
         .handle()

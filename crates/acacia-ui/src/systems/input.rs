@@ -73,6 +73,7 @@ pub use platform::ui_accessibility_action_system;
 pub(crate) use publish::{push_focus_change, push_scroll};
 pub(crate) use reduce::{focus_target, seat_focus};
 pub use system::ui_input_system;
+pub(crate) use text_edit::TypedField;
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
     focus::settle(world);

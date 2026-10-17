@@ -287,6 +287,52 @@ fn graph_property_cancel_and_stale_revision_do_not_author_drafts() {
 }
 
 #[test]
+fn graph_vector_channel_shows_the_document_value_once_a_stale_draft_is_dropped() {
+    let authored = std::str::from_utf8(RICH).unwrap().replace(
+        "[nodes.properties.factor]",
+        "[nodes.properties.position]\nkind = \"vec3\"\nvalue = [1.0, 2.0, 3.0]\n\n[nodes.properties.factor]",
+    );
+    let (_temp, mut app, thread, entity, source) = project_fixture_source(authored.as_bytes());
+    let channel = item(
+        &app,
+        entity,
+        "graph-items",
+        &format!("property:{SOURCE}:position"),
+        "graph-property-2",
+    );
+    let text = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        acacia_ui::presentation_text(store.get(entity).unwrap(), channel).unwrap()
+    };
+    let shown = text(&app);
+    let bounds = rect(&app, entity, channel);
+    type_at(
+        &mut app,
+        [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0],
+        "8",
+    );
+    assert_eq!(text(&app), "8");
+    thread
+        .handle()
+        .command(|session| {
+            session
+                .set_graph_node_property_by_text(SOURCE, "factor", "0.2")
+                .0
+        })
+        .unwrap();
+    let external = std::fs::read(&source).unwrap();
+    settle(&mut app);
+    // The draft was typed against a revision that is gone, so the focused
+    // channel gives up what was typed for the value the document has now.
+    assert_eq!(text(&app), shown);
+    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    assert_eq!(std::fs::read(&source).unwrap(), external);
+    assert_eq!(text(&app), shown);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
 fn graph_palette_creates_at_the_captured_canvas_point_and_is_undoable() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();

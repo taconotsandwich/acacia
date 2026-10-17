@@ -3,6 +3,19 @@ use acacia_window::{WindowComposition, WindowTextEvent};
 
 use super::*;
 
+/// The focused field someone has typed into, and the text its binding asked it
+/// to show since.
+///
+/// Typing into a Slint field ends its binding, and the field takes its bound
+/// text again only while it is not focused, so what a person typed -- and
+/// committed -- stays as they typed it until they leave the field. A binding
+/// written meanwhile waits here instead of replacing it. A focused field
+/// nobody has typed into still follows its binding, as Slint's does.
+pub(crate) struct TypedField {
+    pub(crate) control: u32,
+    pub(crate) bound: Option<String>,
+}
+
 /// Ask `control` for one thing and carry out what it answers.
 ///
 /// Every native edit runs through here: the field states what the operation did
@@ -45,6 +58,19 @@ pub(super) fn settle(
         // slot this writes to is one the document has.
         Some(value) => {
             let _ = state.write_text_at(control, value);
+            // What is typed into the focused field is the person's own, and
+            // it stays in front of them until focus leaves.
+            if state.focused_node == Some(control)
+                && !state
+                    .typed_field
+                    .as_ref()
+                    .is_some_and(|typed| typed.control == control)
+            {
+                state.typed_field = Some(TypedField {
+                    control,
+                    bound: None,
+                });
+            }
         }
         None if change.selection_moved => state.mark_dirty(control, DirtyFlags::PAINT_DIRTY),
         None => {}
@@ -70,8 +96,17 @@ pub(super) fn edit(
 /// stays selected, and whatever it was composing is abandoned. What it can be
 /// stepped back through survives, because a field focused again is the same
 /// field.
+///
+/// A field that was typed into shows what its binding asked for meanwhile, as
+/// Slint's field takes its bound text back once it is no longer focused.
 pub(super) fn blur_field(state: &mut MountedUiInstance, control: u32) {
     controls::field_variant::finish_number(state, control);
+    if let Some(TypedField {
+        bound: Some(text), ..
+    }) = state.typed_field.take_if(|typed| typed.control == control)
+    {
+        let _ = state.write_text_at(control, &text);
+    }
     let Some(field) = state.text_fields.get_mut(&control) else {
         return;
     };

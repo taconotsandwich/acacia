@@ -78,18 +78,23 @@ impl Editing {
         let Some(draft) = &self.draft else {
             return false;
         };
-        let current = session
-            .read()
-            .snapshot
-            .graph_editor
-            .as_ref()
-            .is_some_and(|graph| draft.target.current(graph));
+        let state = session.read();
+        let graph = state.snapshot.graph_editor.as_ref();
+        let current = graph.is_some_and(|graph| draft.target.current(graph));
         if !current
             || snapshot
                 .element(draft.source)
                 .is_some_and(|element| !element.visible.get())
         {
             // A replacement document supplies its own value; never restore the old one over it.
+            // The field keeps what was typed while it holds focus, so the
+            // discarded draft gives way to the value the document has now.
+            let target = &draft.target;
+            if let Some(value) = graph
+                .and_then(|graph| shown(graph, &target.node, &target.property, target.component))
+            {
+                self.replacements.push((draft.source, value));
+            }
             self.draft = None;
             return true;
         }
@@ -151,20 +156,7 @@ impl Editing {
             {
                 let state = session.read();
                 let snapshot = state.snapshot.graph_editor.as_ref()?;
-                let projection =
-                    acacia_editor_host::graph_surface::project_graph_snapshot(snapshot).ok()?;
-                let row = projection
-                    .properties
-                    .iter()
-                    .find(|row| row.node.to_string() == node && row.property == property)?;
-                let bound = match component {
-                    0 => &row.value_x,
-                    1 => &row.value_y,
-                    2 => &row.value_z,
-                    3 => &row.value_w,
-                    _ => &row.value,
-                }
-                .clone();
+                let bound = shown(snapshot, node, property, component)?;
                 let mut draft = Draft {
                     source: event.source(),
                     target: Target {
@@ -238,6 +230,27 @@ impl Editing {
         }
         Some(result)
     }
+}
+
+/// The text a property's field shows for `component` in `snapshot`.
+fn shown(
+    snapshot: &GraphEditorSnapshot,
+    node: &str,
+    property: &str,
+    component: i32,
+) -> Option<String> {
+    let projection = acacia_editor_host::graph_surface::project_graph_snapshot(snapshot).ok()?;
+    let row = projection
+        .properties
+        .into_iter()
+        .find(|row| row.node.to_string() == node && row.property == property)?;
+    Some(match component {
+        0 => row.value_x,
+        1 => row.value_y,
+        2 => row.value_z,
+        3 => row.value_w,
+        _ => row.value,
+    })
 }
 
 fn commit(draft: Draft, session: &SessionHandle) -> Result<(), String> {

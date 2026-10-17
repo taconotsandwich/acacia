@@ -109,6 +109,7 @@ pub use input::{
 };
 pub(crate) use input::{
     focus_step, focus_target, push_focus_change, push_scroll, seat_focus, DragState, GestureState,
+    TypedField,
 };
 pub use layout::ui_layout_system;
 use layout::{

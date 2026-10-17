@@ -49,6 +49,7 @@ include!("text_input_clipboard.rs");
 include!("text_input_undo.rs");
 include!("text_input_ime.rs");
 include!("text_input_variants.rs");
+include!("text_input_binding.rs");
 include!("scrolling.rs");
 include!("scrollbars.rs");
 include!("scrollbar_style.rs");

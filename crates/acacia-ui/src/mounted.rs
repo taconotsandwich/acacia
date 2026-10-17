@@ -284,6 +284,9 @@ pub struct MountedUiInstance {
     pub(crate) text_fields: HashMap<u32, TextFieldState>,
     /// The clipboard read the focused text input is waiting for, if any.
     pub(crate) pending_paste: Option<crate::canvas_state::UiPendingPaste>,
+    /// The focused field someone has typed into, which keeps that text in
+    /// front of them until focus leaves it.
+    pub(crate) typed_field: Option<crate::systems::TypedField>,
     /// Direct pointers being followed, and the pan or pinch they are driving.
     pub(crate) gestures: GestureState,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -400,6 +403,7 @@ impl MountedUiInstance {
             focus_scopes: Vec::new(),
             text_fields: HashMap::new(),
             pending_paste: None,
+            typed_field: None,
             gestures: GestureState::default(),
             drag: DragState::default(),
             scrollbar_grab: None,
