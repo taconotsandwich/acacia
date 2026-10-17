@@ -177,18 +177,6 @@ impl NodeComponentRegistry {
         self.register_custom(descriptor);
     }
 
-    pub fn register_runtime_with_dimension<T: 'static + NodeRegistrationComponent>(
-        &mut self,
-        name: &'static str,
-        dimension: ComponentDimension,
-    ) {
-        let descriptor = serde_descriptor::<T>(
-            name,
-            component_descriptor(default_descriptor_key_for_component(name), name, dimension),
-        );
-        self.register_custom(descriptor);
-    }
-
     pub fn register_with_fields<T: 'static + NodeRegistrationComponent>(
         &mut self,
         name: &'static str,

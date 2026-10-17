@@ -59,6 +59,20 @@ fn lookup_node_dimension_code(world: &World, entity: Entity) -> Option<u8> {
     node_dimension(world, entity).map(NodeDimension::as_u8)
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+macro_rules! transform_descriptor {
+    ($name:literal, $classification:ident, $dimension:ident) => {
+        desc::component_descriptor!(
+            crate::registry::default_descriptor_key_for_component($name),
+            $name,
+            $name,
+            desc::ComponentCategory::Custom("node".into()),
+            desc::ComponentClassification::$classification(),
+            desc::ComponentDimension::$dimension,
+        )
+    };
+}
+
 pub fn ensure_node_runtime(world: &mut World) {
     register_node_runtime_components(world);
     world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
@@ -76,35 +90,37 @@ pub fn ensure_node_runtime(world: &mut World) {
         .remove_resource::<NodeComponentRegistry>()
         .unwrap_or_default();
     // The transform components are the node's dimension itself, so they declare
-    // it explicitly: a general node carries no transform of any kind and the
-    // editor's Add Component picker must never offer one on it.
+    // it explicitly: a general node carries no transform of any kind. The engine
+    // owns them too: the local transform is saved as the node's transform table
+    // and the global one is derived from it, so the editor's Add Component
+    // picker never offers either.
     #[cfg(feature = "dimension-3d")]
     {
         if registry.get_by_name("LocalTransform3D").is_none() {
-            registry.register_runtime_with_dimension::<LocalTransform3D>(
+            registry.register_with_component_descriptor::<LocalTransform3D>(
                 "LocalTransform3D",
-                desc::ComponentDimension::Requires3D,
+                transform_descriptor!("LocalTransform3D", hidden_serializable, Requires3D),
             );
         }
         if registry.get_by_name("GlobalTransform3D").is_none() {
-            registry.register_runtime_with_dimension::<GlobalTransform3D>(
+            registry.register_with_component_descriptor::<GlobalTransform3D>(
                 "GlobalTransform3D",
-                desc::ComponentDimension::Requires3D,
+                transform_descriptor!("GlobalTransform3D", runtime_only, Requires3D),
             );
         }
     }
     #[cfg(feature = "dimension-2d")]
     {
         if registry.get_by_name("LocalTransform2D").is_none() {
-            registry.register_runtime_with_dimension::<LocalTransform2D>(
+            registry.register_with_component_descriptor::<LocalTransform2D>(
                 "LocalTransform2D",
-                desc::ComponentDimension::Requires2D,
+                transform_descriptor!("LocalTransform2D", hidden_serializable, Requires2D),
             );
         }
         if registry.get_by_name("GlobalTransform2D").is_none() {
-            registry.register_runtime_with_dimension::<GlobalTransform2D>(
+            registry.register_with_component_descriptor::<GlobalTransform2D>(
                 "GlobalTransform2D",
-                desc::ComponentDimension::Requires2D,
+                transform_descriptor!("GlobalTransform2D", runtime_only, Requires2D),
             );
         }
     }

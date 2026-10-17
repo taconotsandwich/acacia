@@ -298,3 +298,50 @@ fn component_options_for_general_node_offer_only_any_and_general() {
         "an AcaciaScript3D must not be offered on a general node: {names:?}"
     );
 }
+
+/// The transforms are a node's dimension and `Disabled` is its active flag:
+/// the engine owns them, so the picker never offers them on any node kind,
+/// while a dimensional node still shows its Transform section.
+#[test]
+fn component_options_never_offer_transforms_or_disabled() {
+    use crate::state::{NodeDimension, SectionKind};
+
+    let internal = [
+        "Disabled",
+        "LocalTransform2D",
+        "GlobalTransform2D",
+        "LocalTransform3D",
+        "GlobalTransform3D",
+    ];
+    for dimension in [NodeDimension::General, NodeDimension::D2, NodeDimension::D3] {
+        let mut node = Node::new_with_dimension("node", "Node", dimension);
+        if dimension == NodeDimension::D2 {
+            node = node.with_transform_2d(Default::default());
+        }
+        let mut state = crate::state::EditorState::default();
+        state.set_nodes(vec![node]);
+        state.select_node("node");
+        state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
+        let snapshot = state.snapshot();
+
+        let offered: Vec<String> = component_options(&snapshot, "")
+            .into_iter()
+            .map(|row| row.value)
+            .collect();
+        assert!(
+            !offered.is_empty(),
+            "{dimension:?} node is offered some component"
+        );
+        for name in internal {
+            assert!(
+                !offered.iter().any(|value| value == name),
+                "{dimension:?} node is offered `{name}`: {offered:?}"
+            );
+        }
+        let has_transform = snapshot
+            .inspector_sections
+            .iter()
+            .any(|section| section.kind == SectionKind::Transform);
+        assert_eq!(has_transform, dimension != NodeDimension::General);
+    }
+}

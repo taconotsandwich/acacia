@@ -103,7 +103,7 @@ pub(crate) fn register_disabled_node_descriptor(registry: &mut NodeComponentRegi
         "Disabled",
         "Disabled",
         desc::ComponentCategory::Custom("node".to_string()),
-        desc::ComponentClassification::authoring(),
+        desc::ComponentClassification::hidden_serializable(),
         desc::ComponentDimension::Any,
     );
     let descriptor = NodeComponentDescriptor::with_component_descriptor(
