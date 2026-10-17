@@ -188,6 +188,17 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
         .expect("world should serialize")
 }
 
+/// Play opens the process's one audio output, and a session that starts later
+/// takes it over from the one before, so the tests that enter Play with the
+/// audio package take turns.
+#[cfg(feature = "editor-package-acacia-audio")]
+fn audio_output_turn() -> std::sync::MutexGuard<'static, ()> {
+    static AUDIO_OUTPUT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    AUDIO_OUTPUT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
     let packages = packages
         .iter()

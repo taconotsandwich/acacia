@@ -3,6 +3,7 @@ use super::*;
 #[cfg(feature = "editor-package-acacia-audio")]
 #[test]
 fn play_audio_package_decodes_samples_without_runtime_defaults() {
+    let _turn = audio_output_turn();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-audio"], "");
     let mut backend = RuntimePlayBackend::new();
@@ -36,6 +37,38 @@ fn play_audio_package_decodes_samples_without_runtime_defaults() {
         assert!(clip.get().is_some());
     }
     backend.exit().unwrap();
+}
+
+#[cfg(feature = "editor-package-acacia-audio")]
+#[test]
+fn play_audio_package_advances_dsp_time_across_steps() {
+    let _turn = audio_output_turn();
+    let project = tempfile::tempdir().unwrap();
+    write_test_manifest(project.path(), &["acacia-audio"], "");
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&two_root_world(), project.path()).unwrap();
+    let clock = Arc::clone(
+        &backend
+            .session
+            .as_ref()
+            .unwrap()
+            .app
+            .world
+            .resource::<acacia_audio::AudioClock>()
+            .0,
+    );
+    let started = clock.current_samples();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while clock.current_samples() == started && std::time::Instant::now() < deadline {
+        backend.step(1).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let advanced = clock.current_samples();
+    backend.exit().unwrap();
+    assert!(
+        advanced > started,
+        "Play must drive the project's audio output: DSP time stayed at {started} samples"
+    );
 }
 
 #[test]

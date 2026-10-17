@@ -219,6 +219,25 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     Ok(())
 }
 
+/// Open the project's audio output the way the player's `boot_project` does,
+/// after the authored settings load. A host without an output device still
+/// enters Play: the audio runtime reports the device it could not open and
+/// carries on with a clock that does not advance, exactly as the player does.
+pub(super) fn start_audio_output(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    let manifest = load_manifest(project_root, "play mode audio")?;
+    let packages = manifest.resolve_engine_packages().map_err(|err| {
+        PlayError::backend(format!(
+            "failed to resolve engine packages for play mode audio: {err}"
+        ))
+    })?;
+    let _ = &packages;
+    #[cfg(feature = "editor-package-acacia-audio")]
+    if packages.contains("acacia-audio") {
+        _app.add_plugin(acacia_audio::AudioPlugin);
+    }
+    Ok(())
+}
+
 /// Resolve the source project's declared native C-ABI plugins for editor play.
 ///
 /// Delegates to the same resolver `acacia build` uses
