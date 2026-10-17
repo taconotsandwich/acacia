@@ -9,8 +9,7 @@ use super::{
 };
 
 #[cfg(test)]
-const DIMENSION_RULE: &str = "a 2D or 3D node needs a same-dimension parent, \
-                               and a general parent accepts only general children";
+const DIMENSION_RULE: &str = "2D and 3D nodes cannot parent each other";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct QualifiedMixedDimensionRejection {

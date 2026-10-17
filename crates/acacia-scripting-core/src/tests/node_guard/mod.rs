@@ -19,8 +19,22 @@ fn test_lookup(world: &World, entity: Entity) -> Option<u8> {
     world.get_component::<TestDim>(entity).map(|d| d.0)
 }
 
+/// Stand-in for `acacia_node::validate_dimension_edge_kinds`, which this crate
+/// cannot name, for the tests that install a test lookup: a 2D and a 3D node
+/// never parent each other. Every test installs this same rule, so the shared
+/// slot reads the same whichever test ran first.
+pub(crate) fn install_stand_in_edge_rule() {
+    install_dimension_edge_rule(|child, parent| {
+        !matches!(
+            (child, parent),
+            (DIMENSION_2D, DIMENSION_3D) | (DIMENSION_3D, DIMENSION_2D)
+        )
+    });
+}
+
 fn fresh_world() -> World {
     install_dimension_lookup(test_lookup);
+    install_stand_in_edge_rule();
     let mut world = World::new();
     world.register_component::<TestDim>("TestDim");
     world
@@ -63,8 +77,11 @@ fn dimensional_node_only_accepts_matching_transform() {
     assert!(!transform_insert_allowed(&world, d2, DIMENSION_3D));
 }
 
+/// The guard answers with the installed rule over the two markers, child
+/// first: a general node parents and hangs off any kind, and a 2D and a 3D
+/// node never parent each other.
 #[test]
-fn edge_rules_match_strict_v1() {
+fn edge_allowed_asks_the_installed_rule() {
     let mut world = fresh_world();
     let general = spawn_dim(&mut world, DIMENSION_GENERAL);
     let general2 = spawn_dim(&mut world, DIMENSION_GENERAL);
@@ -72,14 +89,11 @@ fn edge_rules_match_strict_v1() {
     let d3b = spawn_dim(&mut world, DIMENSION_3D);
     let d2 = spawn_dim(&mut world, DIMENSION_2D);
 
-    // general parent accepts only general children
     assert!(edge_allowed(&world, general2, general));
-    assert!(!edge_allowed(&world, d3, general));
-    assert!(!edge_allowed(&world, d2, general));
-    // general child hangs off anything
+    assert!(edge_allowed(&world, d3, general));
+    assert!(edge_allowed(&world, d2, general));
     assert!(edge_allowed(&world, general, d3));
     assert!(edge_allowed(&world, general, d2));
-    // dimensional nodes must match
     assert!(edge_allowed(&world, d3, d3b));
     assert!(!edge_allowed(&world, d3, d2));
     assert!(!edge_allowed(&world, d2, d3));

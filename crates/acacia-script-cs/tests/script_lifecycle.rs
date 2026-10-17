@@ -33,6 +33,7 @@ include!("script_lifecycle/controls_and_stress.rs");
 include!("script_lifecycle/reload.rs");
 include!("script_lifecycle/pending_nodes.rs");
 include!("script_lifecycle/node_activity.rs");
+include!("script_lifecycle/node_reparent.rs");
 
 #[cfg(feature = "acacia-ui")]
 #[path = "script_lifecycle/ui_presentation.rs"]

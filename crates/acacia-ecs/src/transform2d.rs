@@ -135,7 +135,8 @@ impl World {
     ///
     /// Mirrors [`World::propagate_transforms`] (3D): starts from changed local
     /// transforms and parent assignments, without visiting clean roots or
-    /// unrelated child links.
+    /// unrelated child links. A node whose parent carries no 2D transform is a
+    /// root.
     pub fn propagate_transforms_2d(&mut self) {
         let read = self.change_read(&self.transform_2d_changes);
         let local_tid = ComponentTypeId::of::<LocalTransform2D>();
@@ -167,19 +168,27 @@ impl World {
             else {
                 continue;
             };
-            let global = if let Some(parent) = self
+            let parent = self
                 .get_component_by_id::<Parent>(entity, parent_tid)
-                .map(|parent| parent.0)
-            {
-                let Some(parent_global) = self
+                .map(|parent| parent.0);
+            let global = match parent {
+                None => local.to_global(),
+                Some(parent) => match self
                     .get_component_by_id::<GlobalTransform2D>(parent, global_tid)
                     .map(|value| *value)
-                else {
-                    continue;
-                };
-                combine_2d(&parent_global, &local)
-            } else {
-                local.to_global()
+                {
+                    Some(parent_global) => combine_2d(&parent_global, &local),
+                    // The parent's own transform is not propagated yet.
+                    None if self
+                        .get_component_by_id::<LocalTransform2D>(parent, local_tid)
+                        .is_some() =>
+                    {
+                        continue
+                    }
+                    // A parent without a 2D transform (a general node) leaves
+                    // this node a transform root.
+                    None => local.to_global(),
+                },
             };
 
             propagated.insert(entity);

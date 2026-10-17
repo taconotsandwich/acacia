@@ -10,12 +10,13 @@
 //!
 //! `acacia-scripting-core` sits *below* `acacia-node` in the dependency graph
 //! (`acacia-node` depends on this crate), so it cannot name `NodeDimension`
-//! directly. Instead `acacia-node` installs a small read-only hook at runtime
-//! init that resolves an entity's dimension to its wire code. The hook is
-//! `fn(&World, Entity) -> Option<u8>`: `None` means the entity carries no marker
-//! (a raw, non-node ECS entity), in which case every guard here preserves the
-//! pre-feature behavior and allows the write. The rule logic itself lives here,
-//! once, next to the write paths it protects.
+//! directly. Instead `acacia-node` installs two small read-only hooks at
+//! runtime init. The lookup, `fn(&World, Entity) -> Option<u8>`, resolves an
+//! entity's dimension to its wire code: `None` means the entity carries no
+//! marker (a raw, non-node ECS entity), in which case every guard here
+//! preserves the pre-feature behavior and allows the write. The edge rule,
+//! `fn(u8, u8) -> bool`, is `acacia_node::validate_dimension_edge_kinds` over
+//! wire codes, so the parent/child rule lives in that one function.
 
 use core::sync::atomic::{AtomicUsize, Ordering};
 
@@ -39,11 +40,25 @@ pub type NodeDimensionLookupFn = fn(&World, Entity) -> Option<u8>;
 /// every guard treats every entity as unmarked / allowed.
 static DIMENSION_LOOKUP: AtomicUsize = AtomicUsize::new(0);
 
+/// Decides whether a child of one dimension wire code may hang off a parent
+/// of another. Installed by `acacia-node` at runtime init.
+pub type DimensionEdgeRuleFn = fn(child: u8, parent: u8) -> bool;
+
+/// Installed edge rule, stored like [`DIMENSION_LOOKUP`]. `0` means no rule is
+/// installed, and every edge is allowed.
+static DIMENSION_EDGE_RULE: AtomicUsize = AtomicUsize::new(0);
+
 /// Install the dimension-lookup hook. Called once by `acacia-node` when its
 /// runtime is set up. Idempotent: re-installing the same (or a new) hook just
 /// overwrites the slot.
 pub fn install_dimension_lookup(hook: NodeDimensionLookupFn) {
     DIMENSION_LOOKUP.store(hook as usize, Ordering::Release);
+}
+
+/// Install the parent/child edge rule. Called once by `acacia-node` when its
+/// runtime is set up; re-installing overwrites the slot.
+pub fn install_dimension_edge_rule(rule: DimensionEdgeRuleFn) {
+    DIMENSION_EDGE_RULE.store(rule as usize, Ordering::Release);
 }
 
 /// Resolve an entity's dimension wire code through the installed hook. Returns
@@ -78,16 +93,13 @@ pub fn transform_insert_allowed(world: &World, entity: Entity, transform_dim: u8
     }
 }
 
-/// Whether making `parent` the parent of `child` satisfies the strict v1
-/// direct-edge dimension rules, evaluated through the markers.
+/// Whether making `parent` the parent of `child` satisfies the dimension edge
+/// rule, evaluated through the markers by the installed
+/// [`DimensionEdgeRuleFn`].
 ///
-/// Mirrors `acacia_node::validate_dimension_edge`:
-/// - a general parent accepts only general children;
-/// - a general child may hang off any parent;
-/// - two dimensional nodes must share the same dimension.
-///
-/// If either entity carries no marker (raw ECS entity / hook not installed) the
-/// edge is allowed, preserving the pre-feature behavior for non-node entities.
+/// If either entity carries no marker (raw ECS entity / hook not installed), or
+/// no rule is installed, the edge is allowed, preserving the pre-feature
+/// behavior for non-node entities.
 pub fn edge_allowed(world: &World, child: Entity, parent: Entity) -> bool {
     let (Some(child_d), Some(parent_d)) = (
         entity_dimension(world, child),
@@ -95,13 +107,17 @@ pub fn edge_allowed(world: &World, child: Entity, parent: Entity) -> bool {
     ) else {
         return true;
     };
-    match (parent_d, child_d) {
-        (DIMENSION_GENERAL, c) => c == DIMENSION_GENERAL,
-        (_, DIMENSION_GENERAL) => true,
-        (p, c) => p == c,
+    let raw = DIMENSION_EDGE_RULE.load(Ordering::Acquire);
+    if raw == 0 {
+        return true;
     }
+    // SAFETY: the slot only ever holds a `DimensionEdgeRuleFn` written by
+    // `install_dimension_edge_rule`, or 0 (handled above).
+    let rule: DimensionEdgeRuleFn =
+        unsafe { core::mem::transmute::<usize, DimensionEdgeRuleFn>(raw) };
+    rule(child_d, parent_d)
 }
 
 #[cfg(test)]
 #[path = "tests/node_guard/mod.rs"]
-mod tests;
+pub(crate) mod tests;

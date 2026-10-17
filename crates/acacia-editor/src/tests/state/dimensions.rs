@@ -132,24 +132,27 @@ fn instantiate_3d_rooted_under_2d_parent_is_rejected_without_mutating() {
     );
 }
 
-/// A dimensional-rooted asset under a GENERAL parent is rejected (a general
-/// parent accepts only general children).
+/// A dimensional-rooted asset attaches under a GENERAL parent: a general
+/// parent accepts children of any kind.
 #[test]
-fn instantiate_3d_rooted_under_general_parent_is_rejected_without_mutating() {
-    let (mut state, path, parent_id) =
-        dimension_gate_state(NodeDimension::D3, NodeDimension::General);
-    let before_count = state.nodes.len();
+fn instantiate_dimensional_rooted_under_general_parent_succeeds() {
+    for asset_dim in [NodeDimension::D2, NodeDimension::D3] {
+        let (mut state, path, parent_id) = dimension_gate_state(asset_dim, NodeDimension::General);
 
-    let result = state.instantiate_node_asset(path, Some(parent_id));
-    assert!(
-        matches!(result, Err(EditorStateError::MixedDimensionCreate { .. })),
-        "a dimensional asset under a general parent is rejected, got {result:?}"
-    );
-    assert_eq!(
-        state.nodes.len(),
-        before_count,
-        "the rejected instantiate added no node"
-    );
+        let id = state
+            .instantiate_node_asset(path, Some(parent_id.clone()))
+            .unwrap_or_else(|err| {
+                panic!("a {asset_dim:?}-rooted asset must attach under a general parent: {err}")
+            });
+        assert_eq!(
+            state
+                .nodes
+                .iter()
+                .find(|node| node.id == id)
+                .and_then(|node| node.parent_id.as_deref()),
+            Some(parent_id.as_str()),
+        );
+    }
 }
 
 /// A general-rooted asset attaches under ANY parent — general, 2D, or 3D — and

@@ -263,10 +263,10 @@ fn added_general_under_dimensional_root_ok() {
     assert_eq!(logic.parent, Some(inst.id));
 }
 
-/// An added *dimensional* (3D) node under a general instance root is rejected:
-/// a general node's children must all be general.
+/// An added *dimensional* (3D) node under a general instance root is allowed:
+/// a general node parents nodes of any kind.
 #[test]
-fn added_dimensional_under_general_root_rejected() {
+fn added_dimensional_under_general_root_ok() {
     let source = NodeFile {
         header: strict_header(),
         nodes: vec![node_dim(0x10, "Root", None, "general")],
@@ -276,11 +276,9 @@ fn added_dimensional_under_general_root_rejected() {
     inst.transform_3d = None;
     let added = node_dim(0x30, "Box", None, "3d");
     inst.overrides = Some(structural_added(&[added]));
-    let err = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
-    assert!(
-        matches!(err, NodeError::InvalidDimensionEdge { .. }),
-        "got {err:?}"
-    );
+    let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
+    let added = result.nodes.iter().find(|n| &*n.name == "Box").unwrap();
+    assert_eq!(added.parent, Some(inst.id));
 }
 
 /// An added node of a *different* dimension than a dimensional root is

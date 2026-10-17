@@ -228,11 +228,10 @@ fn host_transform_routes_reject_wrong_dimension() {
     );
 }
 
-/// An explicit `dimension = "3d"` under a general parent violates the edge rule
-/// (a general parent accepts only general children) and is a clean command
-/// failure rather than a silently broken edge.
+/// An explicit `dimension = "3d"` under a general parent nests under it: a
+/// general parent accepts children of any kind.
 #[test]
-fn host_create_node_dimension_3d_under_general_parent_fails() {
+fn host_create_node_dimension_3d_under_general_parent_nests_under_it() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -256,15 +255,20 @@ fn host_create_node_dimension_3d_under_general_parent_fails() {
         ),
     );
 
-    let error = response.error.expect("3D under general parent fails");
-    assert_eq!(error.kind, EditorHostErrorKind::State);
-    // No node was attached under the general parent.
-    assert!(!host
+    assert!(
+        response.is_success(),
+        "3D under general parent: {response:?}"
+    );
+    let node_id = response.value.unwrap().as_str().unwrap().to_string();
+    let node = host
         .session
         .snapshot()
         .nodes
-        .iter()
-        .any(|node| node.parent_id.as_deref() == Some(parent_id.as_str())));
+        .into_iter()
+        .find(|node| node.id == node_id)
+        .expect("created node is in the snapshot");
+    assert_eq!(node.parent_id.as_deref(), Some(parent_id.as_str()));
+    assert_eq!(node.dimension(), NodeDimension::D3);
 }
 
 /// An unrecognized `dimension` value is a clean argument error that lists the
@@ -432,12 +436,8 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
     session.select_nodes(&[]);
     let mut host = EditorFixture::with_session(session);
 
-    // A top-level general parent, then a 2D child under it (forbidden edge).
-    let parent_response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
-            .with_argument("options", object([("dimension", "general".into())])),
-    );
-    let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
+    // A top-level 3D parent, then a 2D child under it (forbidden edge).
+    let parent_id = create_top_level_node(&mut host, "3d");
 
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
@@ -449,7 +449,7 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
         ),
     );
 
-    let error = response.error.expect("2D under general parent fails");
+    let error = response.error.expect("2D under a 3D parent fails");
     assert_eq!(error.kind, EditorHostErrorKind::State);
     // Framed as a creation error that names the parent and both kinds.
     assert!(
@@ -458,9 +458,7 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
         error.message
     );
     assert!(
-        error.message.contains(&parent_id)
-            && error.message.contains("2D")
-            && error.message.contains("General"),
+        error.message.contains("a 2D node") && error.message.contains(&format!("{parent_id} (3D)")),
         "message names the parent id and both kinds, got: {}",
         error.message
     );
@@ -470,8 +468,8 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
         error.message
     );
     // The transient new-node id is never observable: only the root and the
-    // general parent exist, so no third id leaked into the message. (Assert
-    // no extra node was attached under the general parent either.)
+    // 3D parent exist, so no third id leaked into the message. (Assert no
+    // extra node was attached under the 3D parent either.)
     assert!(!host
         .session
         .snapshot()

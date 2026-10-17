@@ -110,8 +110,11 @@ pub(super) fn root_placement(
     if !options.keep_world_pose && options.placement.is_none() {
         return Ok(placement);
     }
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    let _ = (world, parent);
+    // A general parent has no world pose: the root under it is a transform
+    // root, so its world pose is its local.
+    if crate::node_dimension(world, parent) == Some(crate::NodeDimension::General) {
+        return Ok(placement);
+    }
     match dimension {
         crate::NodeDimension::General => Ok(None),
         #[cfg(feature = "dimension-2d")]

@@ -8,18 +8,26 @@ use acacia_ecs::world::World;
 /// forever. Matches the 3D read-through's cap.
 const MAX_ANCESTOR_WALK: usize = 4096;
 
-/// Resolve `entity`'s parent for the same-frame read-through: a pending reparent
-/// (parent overlay) wins over the live `Parent` component. Mirrors
-/// `acacia_entity_get_parent`'s precedence so the walk follows the hierarchy the
-/// frame's writes are building. The 2D hierarchy shares the `Parent`/`Children`
-/// components with 3D, so this resolution is identical to the 3D side.
+/// Resolve `entity`'s 2D transform parent for the same-frame read-through: a
+/// pending reparent (parent overlay) wins over the live `Parent` component.
+/// Mirrors `acacia_entity_get_parent`'s precedence so the walk follows the
+/// hierarchy the frame's writes are building. The 2D hierarchy shares the
+/// `Parent`/`Children` components with 3D, so this resolution is identical to
+/// the 3D side. A parent with no 2D transform, live or pending (a general
+/// node), is no transform parent: propagation makes its child a root.
 #[inline]
 fn overlaid_parent_2d(world: &World, entity: Entity) -> Option<Entity> {
-    crate::script_commands::overlay_get_parent(entity).unwrap_or_else(|| {
-        world
-            .get_component::<acacia_ecs::hierarchy::Parent>(entity)
-            .map(|p| p.0)
-    })
+    crate::script_commands::overlay_get_parent(entity)
+        .unwrap_or_else(|| {
+            world
+                .get_component::<acacia_ecs::hierarchy::Parent>(entity)
+                .map(|p| p.0)
+        })
+        .filter(|&parent| {
+            world.get_component::<LocalTransform2D>(parent).is_some()
+                || world.get_component::<GlobalTransform2D>(parent).is_some()
+                || crate::script_commands::overlay_get_2d(parent).is_some()
+        })
 }
 
 /// `true` when `entity` carries any pending 2D transform or parent overlay this
@@ -91,7 +99,8 @@ fn overlaid_local_2d(world: &World, entity: Entity) -> LocalTransform2D {
 ///
 /// Robustness: the walk is bounded by [`MAX_ANCESTOR_WALK`] and a visited check,
 /// so a transient overlay-induced cycle or dangling parent stops the overlay
-/// recompute instead of hanging. A missing live `GlobalTransform2D` on `entity`
+/// recompute instead of hanging. The walk ends at a parent with no 2D
+/// transform, as propagation does. A missing live `GlobalTransform2D` on `entity`
 /// preserves the caller's `ComponentNotFound` semantics; a missing global on the
 /// base ancestor's parent uses identity, matching propagation's missing-parent
 /// guard.

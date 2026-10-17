@@ -1,0 +1,80 @@
+/// A general node has no world pose, so a 2D node moved under one with
+/// `ReparentMode.KeepWorldPose` becomes a transform root whose local pose is
+/// the world pose it had before.
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
+    use acacia_ecs::hierarchy::Parent;
+    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_node::NodeDimension;
+    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::types::FfiEntity;
+    use acacia_scripting_core::glam::Vec2;
+
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    initialize_test_serialization(runtime, &assembly_dll);
+    let pointer = runtime
+        .get_function_pointer(
+            &assembly_dll,
+            "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+            "ReparentKeepingWorldPose",
+        )
+        .expect("ReparentKeepingWorldPose must be resolvable");
+    // SAFETY: the pointer is the `UnmanagedCallersOnly` export of that name,
+    // whose signature this type matches.
+    let reparent: extern "C" fn(u64, u64) -> i32 = unsafe { std::mem::transmute(pointer) };
+
+    let mut world = World::new();
+    // Installs the dimension guard, so the edge check does not depend on which
+    // test ran first.
+    acacia_node::ensure_node_runtime(&mut world);
+    let holder = acacia_node::create_node(&mut world, NodeDimension::D2);
+    world.add_component(
+        holder,
+        LocalTransform2D {
+            position: Vec2::new(100.0, 0.0),
+            rotation: 0.0,
+            scale: Vec2::splat(2.0),
+        },
+    );
+    let node = acacia_node::create_node(&mut world, NodeDimension::D2);
+    world.add_component(
+        node,
+        LocalTransform2D {
+            position: Vec2::new(5.0, 10.0),
+            rotation: 0.25,
+            scale: Vec2::ONE,
+        },
+    );
+    world.set_parent(node, holder);
+    world.propagate_transforms_2d();
+    let before = *world.get_component::<GlobalTransform2D>(node).unwrap();
+    let general = acacia_node::create_node(&mut world, NodeDimension::General);
+
+    let status = {
+        let _world_guard =
+            enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
+        reparent(FfiEntity::from(node).0, FfiEntity::from(general).0)
+    };
+    assert_eq!(status, 0, "the reparent must succeed");
+    assert_eq!(
+        world.get_component::<Parent>(node).map(|parent| parent.0),
+        Some(general)
+    );
+    world.propagate_transforms_2d();
+    let local = *world.get_component::<LocalTransform2D>(node).unwrap();
+    let after = *world.get_component::<GlobalTransform2D>(node).unwrap();
+    for (what, pose) in [("local", (local.position, local.rotation, local.scale)), (
+        "world",
+        (after.position, after.rotation, after.scale),
+    )] {
+        assert!(
+            pose.0.abs_diff_eq(before.position, 1e-4)
+                && (pose.1 - before.rotation).abs() < 1e-5
+                && pose.2.abs_diff_eq(before.scale, 1e-5),
+            "{what} pose {pose:?} must equal the world pose before {before:?}"
+        );
+    }
+}

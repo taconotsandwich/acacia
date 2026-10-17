@@ -105,9 +105,8 @@ impl EditorState {
     /// [`acacia_node::validate_dimension_edge_kinds`] so the rule itself lives in
     /// exactly one place engine-wide:
     ///
-    /// - a 2D or 3D child needs a same-dimension parent (or no parent / root);
-    /// - a general child may hang off any parent;
-    /// - any child under a general parent must be general.
+    /// - a general node parents, and hangs off, a node of any kind;
+    /// - a 2D and a 3D node never parent each other.
     ///
     /// On violation returns a dimension-edge error framed by `framing`: a
     /// [`DimensionEdgeFraming::Reparent`] names the moved child id

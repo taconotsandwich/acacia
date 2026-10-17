@@ -42,7 +42,7 @@ impl EditorState {
     /// any kind -- passing a transform for a general node is a caller error
     /// ([`EditorStateError::GeneralNodeTransform`]). The shared structural guard
     /// (`Self::check_dimension_edge`) validates the parent edge, so an illegal
-    /// placement (e.g. an explicit 3D child under a general parent) is a clean
+    /// placement (e.g. an explicit 3D child under a 2D parent) is a clean
     /// command error rather than a silently broken edge.
     pub fn create_node_with_options(
         &mut self,
@@ -90,7 +90,7 @@ impl EditorState {
                 node.with_transform_2d(transform_2d_from_transform_3d(position, rotation, scale));
         }
         // This is the one rule source that rejects an illegal placement (e.g.
-        // an explicit 3D child under a general parent) as a clean command error.
+        // an explicit 3D child under a 2D parent) as a clean command error.
         self.check_dimension_edge(
             DimensionEdgeFraming::Create,
             node.dimension(),

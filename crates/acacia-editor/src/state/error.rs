@@ -1,11 +1,8 @@
-/// The single source for the strict-v1 dimension hierarchy rule sentence. Every
-/// dimension-edge violation message ends
-/// with this clause so the rule text lives in exactly one place; only the
-/// framing prefix ("cannot reparent .." vs "cannot create ..") varies per call
-/// site.
-const DIMENSION_EDGE_RULE: &str =
-    "a 2D or 3D node needs a same-dimension parent, and a general parent accepts \
-     only general children";
+/// The single source for the dimension hierarchy rule sentence. Every
+/// dimension-edge violation message ends with this clause so the rule text
+/// lives in exactly one place; only the framing prefix ("cannot reparent .."
+/// vs "cannot create ..") varies per call site.
+pub(super) const DIMENSION_EDGE_RULE: &str = "2D and 3D nodes cannot parent each other";
 
 #[derive(Debug, thiserror::Error)]
 pub enum EditorStateError {

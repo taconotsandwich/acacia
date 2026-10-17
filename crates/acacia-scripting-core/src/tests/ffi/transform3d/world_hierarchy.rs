@@ -468,3 +468,49 @@
         let _ = take_commands();
         clear_world_ptr();
     }
+
+    /// A parent with no 3D transform (a general node) leaves its 3D child a
+    /// transform root, so a same-frame move of a 3D node above that parent does
+    /// not reach the child's world read.
+    #[test]
+    fn world_read_stops_at_a_transformless_parent() {
+        let mut world = fresh_world();
+        let top = acacia_core::Entity::from(spawn_root(
+            &mut world,
+            LocalTransform3D {
+                position: Vec3::new(10.0, 0.0, 0.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        ));
+        let general = world.spawn();
+        world.set_parent(general, top);
+        let child = spawn_under(
+            &mut world,
+            general,
+            LocalTransform3D {
+                position: Vec3::new(3.0, 4.0, 5.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+        world.propagate_transforms_3d();
+        let top_ffi = FfiEntity::from(top);
+        let child_ffi = FfiEntity::from(child);
+
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        set_position(top_ffi, 50.0, 0.0, 0.0);
+        assert_vec3_eq(
+            get_global_position(child_ffi),
+            Vec3::new(3.0, 4.0, 5.0),
+            "the child of a transformless parent reads its own local as world",
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }

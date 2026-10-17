@@ -50,6 +50,7 @@ fn install_flush_dim_lookup() {
         }
         world.get_component::<TestDim>(entity).map(|d| d.0)
     });
+    crate::node_guard::tests::install_stand_in_edge_rule();
 }
 
 fn identity_ffi_transform_3d() -> FfiTransform3D {

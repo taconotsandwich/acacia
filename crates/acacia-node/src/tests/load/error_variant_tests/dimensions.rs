@@ -8,8 +8,7 @@ fn assert_load_rejected_without_spawning(toml: &str) {
 /// A strict file with general/2D/3D nodes loads with the authoritative marker
 /// taken from the `dimension` key, and each node carries exactly the
 /// transform components its kind dictates: 3D -> LocalTransform3D only, 2D ->
-/// LocalTransform2D only, general -> none. The dimensions can't be mixed in
-/// one file under the strict edge rule, so they load from separate files.
+/// LocalTransform2D only, general -> none.
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn dimension_key_is_authoritative_and_sets_components() {
@@ -236,9 +235,8 @@ dimension = "{dim}"
     }
 }
 
-/// Strict edge rules at load: a 2D node under a 3D parent, a 3D node
-/// under a 2D parent, and a dimensional (3D) node under a general parent are
-/// all rejected with `InvalidDimensionEdge`.
+/// Strict edge rules at load: a 2D node under a 3D parent and a 3D node
+/// under a 2D parent are rejected with `InvalidDimensionEdge`.
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn strict_edge_violations_rejected() {
@@ -300,31 +298,7 @@ rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 "#;
 
-    // Dimensional (3D) under general.
-    let toml_3d_under_general = r#"
-[node_file]
-id = "00000000-0000-0000-0000-0000000000e3"
-name = "Edge3DUnderGeneral"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-0000000000f5"
-name = "ParentGeneral"
-dimension = "general"
-
-[[node]]
-id = "00000000-0000-0000-0000-0000000000f6"
-name = "Child3D"
-parent = "00000000-0000-0000-0000-0000000000f5"
-dimension = "3d"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-    for toml in [toml_2d_under_3d, toml_3d_under_2d, toml_3d_under_general] {
+    for toml in [toml_2d_under_3d, toml_3d_under_2d] {
         let result = parse_node_file(toml);
         assert!(
             matches!(result, Err(NodeError::InvalidDimensionEdge { .. })),

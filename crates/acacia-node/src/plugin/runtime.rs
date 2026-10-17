@@ -73,18 +73,34 @@ macro_rules! transform_descriptor {
     };
 }
 
+/// [`validate_dimension_edge_kinds`] over wire codes, for the scripting-core
+/// parent guard. An unknown code is refused.
+#[cfg(feature = "scripting")]
+fn dimension_edge_allowed(child: u8, parent: u8) -> bool {
+    match (
+        NodeDimension::from_u8(child),
+        NodeDimension::from_u8(parent),
+    ) {
+        (Some(child), Some(parent)) => validate_dimension_edge_kinds(child, parent).is_ok(),
+        _ => false,
+    }
+}
+
 pub fn ensure_node_runtime(world: &mut World) {
     register_node_runtime_components(world);
     world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
     DynamicComponents::register(world);
 
-    // Install the authoritative dimension lookup so the scripting-core write
-    // paths (deferred flush, immediate transform/parent setters) consult the
-    // marker before inserting a transform or wiring a parent edge. Idempotent.
-    // Without the `scripting` feature there are no scripting-core write paths
-    // to guard, so no lookup is installed.
+    // Install the authoritative dimension lookup and edge rule so the
+    // scripting-core write paths (deferred flush, immediate transform/parent
+    // setters) consult the marker before inserting a transform or wiring a
+    // parent edge. Idempotent. Without the `scripting` feature there are no
+    // scripting-core write paths to guard, so nothing is installed.
     #[cfg(feature = "scripting")]
-    acacia_scripting_core::node_guard::install_dimension_lookup(lookup_node_dimension_code);
+    {
+        acacia_scripting_core::node_guard::install_dimension_lookup(lookup_node_dimension_code);
+        acacia_scripting_core::node_guard::install_dimension_edge_rule(dimension_edge_allowed);
+    }
 
     let mut registry = world
         .remove_resource::<NodeComponentRegistry>()
@@ -232,11 +248,11 @@ pub fn node_dimension(world: &World, entity: Entity) -> Option<NodeDimension> {
 }
 
 /// Whether a direct parent/child edge between two node kinds satisfies the
-/// strict hierarchy rules:
+/// hierarchy rules:
 ///
-/// - a general parent accepts only general children;
-/// - a general child may hang off any parent;
-/// - two dimensional nodes must share the same dimension.
+/// - a general node may parent, and hang off, a node of any kind; a 2D or 3D
+///   child of a general node is a transform root;
+/// - a 2D and a 3D node never parent each other.
 ///
 /// [`InvalidDimensionEdgeKinds`] signals a violation. This is the kind-only core that the
 /// UUID-keyed `validate_dimension_edge` (used by the loader/node_asset passes for
@@ -253,11 +269,8 @@ pub fn validate_dimension_edge_kinds(
     child: NodeDimension,
     parent: NodeDimension,
 ) -> Result<(), InvalidDimensionEdgeKinds> {
-    let edge_ok = match (parent, child) {
-        (NodeDimension::General, child) => child == NodeDimension::General,
-        (_, NodeDimension::General) => true,
-        (parent, child) => parent == child,
-    };
+    let edge_ok =
+        parent == NodeDimension::General || child == NodeDimension::General || parent == child;
     if edge_ok {
         Ok(())
     } else {

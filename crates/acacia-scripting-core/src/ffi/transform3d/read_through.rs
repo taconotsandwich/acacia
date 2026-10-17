@@ -8,17 +8,25 @@ use acacia_ecs::world::World;
 /// generous relative to any real scene hierarchy.
 const MAX_ANCESTOR_WALK: usize = 4096;
 
-/// Resolve `entity`'s parent for the same-frame read-through: a pending reparent
-/// (parent overlay) wins over the live `Parent` component. Mirrors
-/// `acacia_entity_get_parent`'s precedence so the walk follows the hierarchy the
-/// frame's writes are building, not the start-of-phase one.
+/// Resolve `entity`'s 3D transform parent for the same-frame read-through: a
+/// pending reparent (parent overlay) wins over the live `Parent` component.
+/// Mirrors `acacia_entity_get_parent`'s precedence so the walk follows the
+/// hierarchy the frame's writes are building, not the start-of-phase one. A
+/// parent with no 3D transform, live or pending (a general node), is no
+/// transform parent: propagation makes its child a root.
 #[inline]
 fn overlaid_parent(world: &World, entity: Entity) -> Option<Entity> {
-    crate::script_commands::overlay_get_parent(entity).unwrap_or_else(|| {
-        world
-            .get_component::<acacia_ecs::hierarchy::Parent>(entity)
-            .map(|p| p.0)
-    })
+    crate::script_commands::overlay_get_parent(entity)
+        .unwrap_or_else(|| {
+            world
+                .get_component::<acacia_ecs::hierarchy::Parent>(entity)
+                .map(|p| p.0)
+        })
+        .filter(|&parent| {
+            world.get_component::<LocalTransform3D>(parent).is_some()
+                || world.get_component::<GlobalTransform3D>(parent).is_some()
+                || crate::script_commands::overlay_get(parent).is_some()
+        })
 }
 
 /// `true` when `entity` carries any pending transform or parent overlay this
@@ -85,7 +93,8 @@ fn overlaid_local(world: &World, entity: Entity) -> LocalTransform3D {
 ///
 /// Robustness: the walk is bounded by [`MAX_ANCESTOR_WALK`] and a visited check,
 /// so a transient overlay-induced cycle or dangling parent stops the overlay
-/// recompute instead of hanging. A missing live `GlobalTransform3D` on `entity`
+/// recompute instead of hanging. The walk ends at a parent with no 3D
+/// transform, as propagation does. A missing live `GlobalTransform3D` on `entity`
 /// preserves the caller's `ComponentNotFound` semantics; a missing global on the
 /// base ancestor's parent uses identity, matching propagation's missing-parent
 /// guard.
