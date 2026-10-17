@@ -14,29 +14,22 @@ pub(super) fn raw_component_rows(
         field
     }
 
-    let mut fields = value
-        .as_table()
-        .map(|table| {
-            table
-                .iter()
-                .filter(|(key, _)| key.as_str() != COMPONENT_METADATA_TABLE)
-                .map(|(key, entry)| {
-                    raw_component_field(component_name, key.as_str(), scalar_value_string(entry))
-                })
-                .collect::<Vec<_>>()
+    // A non-table value should not occur, but it stays visible as one
+    // read-only row rather than being dropped.
+    let Some(table) = value.as_table() else {
+        return vec![raw_component_field(
+            component_name,
+            component_name,
+            scalar_value_string(value),
+        )];
+    };
+    table
+        .iter()
+        .filter(|(key, _)| key.as_str() != COMPONENT_METADATA_TABLE)
+        .map(|(key, entry)| {
+            raw_component_field(component_name, key.as_str(), scalar_value_string(entry))
         })
-        .unwrap_or_default();
-    if fields.is_empty() {
-        let mut header = raw_component_field(component_name, "", String::new());
-        if value.is_table() {
-            header.editor_kind = "none".into();
-        } else {
-            header.name = component_name.into();
-            header.value = scalar_value_string(value);
-        }
-        fields.push(header);
-    }
-    fields
+        .collect()
 }
 
 /// The non-editable header row that opens a script's inspector section. The

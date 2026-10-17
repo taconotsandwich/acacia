@@ -1,12 +1,12 @@
 use acacia_api_desc::ComponentDescriptor;
 
 use super::diagnostics::{component_descriptor_matches_name, editor_diagnostics_for_nodes};
-use super::inspector::{group_fields_into_sections, InspectorField, InspectorSection, SectionKind};
+use super::inspector::{group_fields_into_sections, InspectorSection, SectionKind};
 use super::snapshot::{EditorDirtyState, EditorPanelSnapshot};
 use super::value_format::{
     format_f32_lossless, format_quat_lossless, format_vec2_lossless, format_vec3_lossless,
 };
-use super::{transform_section_title, EditorState, Node, NodeDimension, SelectionState};
+use super::{transform_section_title, EditorState, NodeDimension, SelectionState};
 
 impl EditorState {
     pub fn snapshot(&self) -> EditorPanelSnapshot {
@@ -56,13 +56,17 @@ impl EditorState {
             self.script_behavior_discovery_error.as_deref(),
         );
         diagnostics.extend(self.asset_import_diagnostics().cloned());
+        let inspector_sections = self.inspector_sections_for_target(&inspector_target);
         EditorPanelSnapshot {
             presentation: crate::presentation::EditorPresentation::default(),
             log_panel: crate::presentation::activity::LogPanel::default(),
             project_name: self.project_name.clone(),
             project_path: self.project_path.clone(),
             nodes: self.expanded_nodes.clone(),
-            inspector_fields: self.inspector_fields_for_target(&inspector_target),
+            inspector_fields: inspector_sections
+                .iter()
+                .flat_map(|section| section.fields.iter().cloned())
+                .collect(),
             assets: self.assets.to_vec(),
             component_descriptors,
             script_behaviors: self.script_behaviors.clone(),
@@ -144,7 +148,7 @@ impl EditorState {
                 .iter()
                 .map(|(id, meta)| (id.clone(), meta.source_baseline_components.clone()))
                 .collect(),
-            inspector_sections: self.inspector_sections_for_target(&inspector_target),
+            inspector_sections,
             selected_is_node_instance: self.expansion.contains_key(&inspector_target.node_id),
             selected_node_asset_path: self
                 .expansion
@@ -192,33 +196,6 @@ impl EditorState {
         }
     }
 
-    fn node_inspector_fields(&self, node: &Node) -> Vec<InspectorField> {
-        let mut fields = node.inspector_fields.clone();
-        fields.extend(self.component_inspector_fields(node));
-        fields.extend(self.script_inspector_fields(node));
-        fields
-    }
-
-    fn inspector_fields_for_target(&self, target: &SelectionState) -> Vec<InspectorField> {
-        if self.project_settings_target {
-            return self.settings_inspector_fields();
-        }
-
-        if let Some(node) = self
-            .expanded_nodes
-            .iter()
-            .find(|node| node.id == target.node_id)
-        {
-            return self.node_inspector_fields(node);
-        }
-
-        if let Some(asset) = self.assets.iter().find(|asset| asset.id == target.asset_id) {
-            return asset.inspector_fields.clone();
-        }
-
-        Vec::new()
-    }
-
     /// The Inspector target's rows grouped into collapsible sections. World
     /// nodes include Node/Transform/component/script sections; assets use their
     /// registry/import metadata sections.
@@ -239,10 +216,13 @@ impl EditorState {
             .iter()
             .find(|node| node.id == target.node_id)
         {
-            let mut sections = group_fields_into_sections(
-                self.node_inspector_fields(node),
+            let mut sections =
+                group_fields_into_sections(node.inspector_fields.clone(), &self.collapsed_sections);
+            sections.extend(self.component_inspector_sections(node));
+            sections.extend(group_fields_into_sections(
+                self.script_inspector_fields(node),
                 &self.collapsed_sections,
-            );
+            ));
             for section in &mut sections {
                 match section.kind {
                     SectionKind::Transform => {

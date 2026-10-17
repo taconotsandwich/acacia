@@ -4,7 +4,7 @@ use std::path::Path;
 use acacia_api_desc::FieldType;
 
 use super::field_display::{format_component_field, format_component_value};
-use super::inspector::InspectorField;
+use super::inspector::{InspectorField, InspectorSection};
 use super::inspector_rows::raw_component_rows;
 use super::reference_field_commands::{
     reference_role_display, reference_role_option_values, reference_role_variants,
@@ -17,14 +17,22 @@ use super::{
 };
 
 impl EditorState {
-    pub(super) fn component_inspector_fields(&self, node: &Node) -> Vec<InspectorField> {
-        let mut fields = Vec::new();
+    /// One Inspector section per attached component, built from that
+    /// component's own rows: a component with no editor-visible field is a
+    /// header with no rows.
+    pub(super) fn component_inspector_sections(&self, node: &Node) -> Vec<InspectorSection> {
+        let mut sections = Vec::new();
         for (component_name, component_value) in &node.components {
             if component_name == DISABLED_COMPONENT_KEY {
                 continue;
             }
             let Some(descriptor) = self.find_component_descriptor(component_name) else {
-                fields.extend(raw_component_rows(component_name, component_value));
+                sections.push(InspectorSection::component(
+                    component_name,
+                    component_name,
+                    raw_component_rows(component_name, component_value),
+                    &self.collapsed_sections,
+                ));
                 continue;
             };
 
@@ -33,7 +41,7 @@ impl EditorState {
             } else {
                 descriptor.display_name.as_str()
             };
-            let section_start = fields.len();
+            let mut fields = Vec::new();
             let stored_table = component_value.as_table();
             let reference_roles = self
                 .component_reference_roles(node, component_name)
@@ -333,7 +341,7 @@ impl EditorState {
                 });
             }
             if let Some(meta) = self.expansion.get(&node.id) {
-                for row in &mut fields[section_start..] {
+                for row in &mut fields {
                     let root = if matches!(component_name.as_str(), "Tags" | "acacia.core.Tags") {
                         Some("names")
                     } else if super::classification_fields::collider_component(component_name)
@@ -361,14 +369,14 @@ impl EditorState {
                     }
                 }
             }
-            if fields.len() == section_start {
-                let mut header = InspectorField::new(group, "", "");
-                header.component = component_name.clone();
-                header.editor_kind = "none".into();
-                fields.push(header);
-            }
+            sections.push(InspectorSection::component(
+                group,
+                component_name,
+                fields,
+                &self.collapsed_sections,
+            ));
         }
-        fields
+        sections
     }
 }
 

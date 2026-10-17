@@ -533,3 +533,61 @@ fn the_inspector_name_keeps_what_is_typed_and_enter_renames_the_asset() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// A component without fields shows its section header alone: Y Sort's header
+/// still folds and raises its remove menu, and no empty row follows it.
+#[test]
+fn a_fieldless_component_shows_its_header_alone() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            let (result, _) = session.create_node_with_preset(
+                "Sorted",
+                &["YSort"],
+                acacia_editor::state::NodeDimension::D2,
+            );
+            assert!(result.is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    let header = |thread: &SessionThread| {
+        let rows = fields::panel(thread).rows;
+        let kinds: Vec<&str> = rows
+            .iter()
+            .filter(|row| row.component == "YSort")
+            .map(|row| row.editor_kind.as_str())
+            .collect();
+        assert_eq!(kinds, ["section-header"], "the Y Sort section's rows");
+        let index = rows
+            .iter()
+            .position(|row| row.component == "YSort")
+            .unwrap();
+        (index, rows[index].clone())
+    };
+    let (index, row) = header(&thread);
+    assert_eq!(row.group, "Y Sort");
+    fields::scroll(&mut app, entity, index as f32 * 26.0);
+    let title = fields::element(&app, entity, &row, "field-fold");
+    assert!(visible(&app, entity, title));
+    let point = hierarchy::center(&app, entity, title);
+    click_at(&mut app, point);
+    assert!(header(&thread).1.collapsed, "the title folds the section");
+    click_at(&mut app, point);
+    assert!(!header(&thread).1.collapsed, "a second press unfolds it");
+    secondary(&mut app, point);
+    let remove = menus::point(
+        &app,
+        entity,
+        "inspector-component-menu",
+        Some("inspector-remove-component"),
+    );
+    click_at(&mut app, remove);
+    assert!(!fields::panel(&thread)
+        .rows
+        .iter()
+        .any(|row| row.component == "YSort"));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

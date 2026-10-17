@@ -155,6 +155,30 @@ pub struct InspectorSection {
     pub collapsed: bool,
 }
 
+impl InspectorSection {
+    /// A component's section over its own rows, which may be none: a marker
+    /// component is a header alone.
+    pub(super) fn component(
+        title: &str,
+        component: &str,
+        fields: Vec<InspectorField>,
+        collapsed: &HashSet<String>,
+    ) -> Self {
+        Self {
+            title: title.to_string(),
+            component: component.to_string(),
+            fold_key: component.to_string(),
+            kind: SectionKind::Component,
+            is_modified: fields.iter().any(|field| field.is_overridden),
+            fields,
+            is_removable: true,
+            enabled: true,
+            enableable: false,
+            collapsed: collapsed.contains(component),
+        }
+    }
+}
+
 pub fn is_transform_group(group: &str) -> bool {
     matches!(group, "Transform2D" | "Transform3D")
 }

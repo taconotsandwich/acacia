@@ -87,8 +87,9 @@ fn state() -> (tempfile::TempDir, EditorState) {
 fn tags_offer_registered_names_and_reject_unknown_and_duplicate_entries() {
     let (_temp, mut state) = state();
     let row = state
-        .component_inspector_fields(&state.nodes[0])
+        .component_inspector_sections(&state.nodes[0])
         .into_iter()
+        .flat_map(|section| section.fields)
         .find(|row| row.field_key == "names[0]")
         .unwrap();
     assert_eq!(row.editor_kind, "enum");
@@ -128,8 +129,9 @@ fn tags_offer_registered_names_and_reject_unknown_and_duplicate_entries() {
 fn preset_copies_filter_and_physics_names_are_independent_of_render_names() {
     let (temp, mut state) = state();
     let row = state
-        .component_inspector_fields(&state.nodes[0])
+        .component_inspector_sections(&state.nodes[0])
         .into_iter()
+        .flat_map(|section| section.fields)
         .find(|row| row.field_key == "filter.mask")
         .unwrap();
     assert_eq!(row.editor_kind, "flags");
@@ -264,7 +266,11 @@ mask = 4294967295
     state
         .set_node_component_field(&root_id, "ColliderProps2D", "filter.mask", "2")
         .unwrap();
-    let rows = state.component_inspector_fields(&state.expanded_nodes[0]);
+    let rows: Vec<_> = state
+        .component_inspector_sections(&state.expanded_nodes[0])
+        .into_iter()
+        .flat_map(|section| section.fields)
+        .collect();
     assert!(
         rows.iter()
             .find(|row| row.field_key == "names[0]")
