@@ -34,6 +34,12 @@ isolation-editor-shell-default-check:
 isolation-node-featureless-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std
 
+# node spawn tests without the 3D package
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "kind=libtest")]
+isolation-node-spawn-2d-only-tests:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test script_spawn -- --test-threads=1
+
 # vfx no-default-features build
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.vfx-featureless-build", "timeout=300")]

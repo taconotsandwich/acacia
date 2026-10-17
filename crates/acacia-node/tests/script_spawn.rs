@@ -347,6 +347,35 @@ fn invalid_3d_placement_is_rejected_before_reserving_entities() {
     }
 }
 
+#[cfg(not(feature = "dimension-3d"))]
+#[test]
+fn three_dimensional_placement_requires_the_3d_package() {
+    use acacia_scripting_core::error_buffer::peek_last_error;
+    use acacia_scripting_core::spawn::SpawnPlacement;
+    let mut world = world();
+    let mut scope = DeferredWorldScope::enter(&mut world);
+    let result = enqueue_node_file(
+        scope.world(),
+        AssetId::new(),
+        file(),
+        SpawnOptions {
+            placement: Some(SpawnPlacement::D3 {
+                position: [0.0; 3],
+                rotation: [0.0, 0.0, 0.0, 1.0],
+                scale: [1.0; 3],
+            }),
+            ..Default::default()
+        },
+    );
+    assert_eq!(result, Err(StatusCode::DimensionMismatch));
+    assert_eq!(scope.world().alive_count(), 0);
+    let error = peek_last_error();
+    assert!(
+        error.contains("requires the 3D engine package"),
+        "the rejection must name the missing 3D package, got: {error}"
+    );
+}
+
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn three_dimensional_world_placement_survives_parenting() {
