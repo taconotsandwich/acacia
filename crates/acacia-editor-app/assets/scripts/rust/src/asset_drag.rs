@@ -23,7 +23,6 @@ struct Capture {
     path: String,
     source: UiElementId,
     window: u64,
-    inspector: InspectorPanel,
 }
 
 impl Capture {
@@ -36,22 +35,26 @@ impl Capture {
                 .any(|asset| asset.id == self.asset && asset.path == self.path)
     }
 
-    fn accepts(&self, event: &UiActionEvent) -> bool {
+    fn accepts(&self, event: &UiActionEvent, snapshot: &EditorPanelSnapshot) -> bool {
         match event.authored_id() {
             "hierarchy-row" | "world-input" => self.world.is_some(),
-            "field-picker" => self.field(event).is_some(),
+            "field-picker" => field(event, snapshot).is_some(),
             _ => false,
         }
     }
+}
 
-    /// The editable asset field under the drag, as the drag found it.
-    fn field(&self, event: &UiActionEvent) -> Option<&InspectorRow> {
-        self.inspector.rows.iter().find(|row| {
+/// The editable asset field under the drag, as the session shows it now:
+/// Slint's field reads its live row, whose stamp Play changes every tick.
+fn field(event: &UiActionEvent, snapshot: &EditorPanelSnapshot) -> Option<InspectorRow> {
+    InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot))
+        .rows
+        .into_iter()
+        .find(|row| {
             Some(row.key.as_str()) == event.item_text_key()
                 && row.editable
                 && row.editor_kind == "asset"
         })
-    }
 }
 
 #[derive(Clone, Default)]
@@ -135,10 +138,6 @@ impl AssetDrag {
                 path: entry.path.clone(),
                 source: drag.source,
                 window: event.window(),
-                inspector: InspectorPanel::from_snapshot(
-                    &model,
-                    &AssetStructurePanel::from_snapshot(&model),
-                ),
             });
             return Some(Ok(()));
         }
@@ -146,7 +145,8 @@ impl AssetDrag {
         if capture.source != drag.source {
             return None;
         }
-        if !capture.matches(&session.read().snapshot) {
+        let model = session.read().snapshot;
+        if !capture.matches(&model) {
             self.cancel();
             return Some(Ok(()));
         }
@@ -155,7 +155,7 @@ impl AssetDrag {
             // Slint's viewport takes the drop without a highlight.
             UiActionKind::DragEnter => {
                 self.hover(
-                    (capture.accepts(event) && event.authored_id() != "world-input")
+                    (capture.accepts(event, &model) && event.authored_id() != "world-input")
                         .then_some(event.source()),
                 );
                 Some(Ok(()))
@@ -169,11 +169,11 @@ impl AssetDrag {
                 Some(Ok(()))
             }
             UiActionKind::Drop => {
-                let accepted = capture.accepts(event);
+                let accepted = capture.accepts(event, &model);
                 let capture = self.capture.take().unwrap();
                 self.hover(None);
                 Some(if accepted {
-                    drop_asset(capture, event, snapshot, session)
+                    drop_asset(capture, event, &model, snapshot, session)
                 } else {
                     Ok(())
                 })
@@ -192,6 +192,7 @@ impl AssetDrag {
 fn drop_asset(
     capture: Capture,
     event: &UiActionEvent,
+    model: &EditorPanelSnapshot,
     snapshot: &UiPresentationSnapshot,
     session: &SessionHandle,
 ) -> Result<(), String> {
@@ -208,11 +209,9 @@ fn drop_asset(
             })
         }
         "field-picker" => {
-            let stamp = capture
-                .field(event)
+            let stamp = field(event, model)
                 .ok_or("The field is unavailable.")?
-                .stamp
-                .clone();
+                .stamp;
             session.command(move |session| {
                 session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&capture.asset))
             })

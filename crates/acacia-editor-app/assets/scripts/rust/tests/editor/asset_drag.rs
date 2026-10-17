@@ -1,7 +1,10 @@
 use super::*;
 use acacia_editor::{
-    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
-    session::EditorSession,
+    presentation::{
+        asset_structure::AssetStructurePanel,
+        inspector::{InspectorPanel, InspectorRow},
+    },
+    session::{EditorSession, InspectorFieldEdit},
 };
 
 fn point(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> [f32; 2] {
@@ -189,10 +192,13 @@ fn cancelled_and_stale_asset_drags_do_not_create_nodes() {
     thread.stop().unwrap();
 }
 
-#[test]
-fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
-    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
-    let asset = thread.handle().read().snapshot.selected_asset_id.clone();
+/// Inspects a new node with a UI canvas and scrolls the canvas's asset field
+/// into view. Returns the node's id and the field's row.
+fn canvas_field(
+    app: &mut App,
+    thread: &SessionThread,
+    entity: acacia_core::Entity,
+) -> (String, InspectorRow) {
     let node = thread
         .handle()
         .with_session(|session| {
@@ -203,13 +209,13 @@ fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
             node
         })
         .unwrap();
-    settle(&mut app);
-    let before = thread.handle().read().snapshot;
+    settle(app);
+    let snapshot = thread.handle().read().snapshot;
     let panel =
-        InspectorPanel::from_snapshot(&before, &AssetStructurePanel::from_snapshot(&before));
+        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
     let (index, field) = panel
         .rows
-        .iter()
+        .into_iter()
         .enumerate()
         .find(|(_, row)| row.editor_kind == "asset" && row.component == "UICanvas")
         .unwrap();
@@ -223,7 +229,26 @@ fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
     app.world
         .resource_mut::<acacia_ui::script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
-    settle(&mut app);
+    settle(app);
+    (node, field)
+}
+
+/// The row that edits what `field` edits, as the session shows it now.
+fn current(thread: &SessionThread, field: &InspectorRow) -> InspectorRow {
+    let snapshot = thread.handle().read().snapshot;
+    InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
+        .rows
+        .into_iter()
+        .find(|row| row.key == field.key)
+        .unwrap()
+}
+
+#[test]
+fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let asset = thread.handle().read().snapshot.selected_asset_id.clone();
+    let (node, field) = canvas_field(&mut app, &thread, entity);
+    let before = thread.handle().read().snapshot;
     let source = point(
         &app,
         entity,
@@ -235,17 +260,51 @@ fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
     carry(&mut app, source, target);
     pointer_frame(&mut app, target, false);
     settle(&mut app);
-    let after = thread.handle().read().snapshot;
-    assert_eq!(after.inspector_target_id, node);
-    let panel = InspectorPanel::from_snapshot(&after, &AssetStructurePanel::from_snapshot(&after));
-    let current = panel
-        .rows
-        .iter()
-        .find(|row| row.component == field.component && row.field_key == field.field_key)
-        .unwrap();
-    assert_eq!(current.raw_value, asset);
+    assert_eq!(thread.handle().read().snapshot.inspector_target_id, node);
+    assert_eq!(current(&thread, &field).raw_value, asset);
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(thread.handle().read().snapshot.nodes, before.nodes);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Slint's field takes the drop with the stamp its row holds when the drag
+/// ends, so a value that changes under the drag, as Play's does each tick,
+/// does not turn the drop into a stale edit.
+#[test]
+fn an_asset_drop_applies_to_a_field_whose_value_changed_during_the_drag() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let asset = thread.handle().read().snapshot.selected_asset_id.clone();
+    let (_, field) = canvas_field(&mut app, &thread, entity);
+    let (stamp, value) = (field.stamp.clone(), asset.clone());
+    let result = thread
+        .handle()
+        .command(move |session| {
+            session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&value))
+        })
+        .unwrap();
+    assert!(result.is_success(), "{result:?}");
+    settle(&mut app);
+    let source = point(
+        &app,
+        entity,
+        "assets",
+        &format!("asset:{asset}"),
+        "asset-entry",
+    );
+    let target = point(&app, entity, "inspector-fields", &field.key, "field-picker");
+    carry(&mut app, source, target);
+    let stamp = current(&thread, &field).stamp;
+    let result = thread
+        .handle()
+        .command(move |session| session.edit_inspector_field(&stamp, InspectorFieldEdit::Value("")))
+        .unwrap();
+    assert!(result.is_success(), "{result:?}");
+    settle(&mut app);
+    assert_eq!(current(&thread, &field).raw_value, "");
+    pointer_frame(&mut app, target, false);
+    settle(&mut app);
+    assert_eq!(current(&thread, &field).raw_value, asset);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
