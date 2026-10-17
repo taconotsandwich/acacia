@@ -16,6 +16,12 @@ pub(super) fn add_package_render_plugins(app: &mut App, config: &RuntimeConfig) 
         if config.has_package("acacia-tilemap") {
             app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
         }
+        // The 3D render system draws a mixed composition and renders the
+        // Camera2D jobs among its own.
+        #[cfg(feature = "acacia-rendering3d")]
+        if config.has_package("acacia-rendering3d") {
+            app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
+        }
         #[cfg(feature = "internal-window")]
         app.add_exclusive_system(
             acacia_ecs::Phase::EarlyUpdate,

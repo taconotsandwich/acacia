@@ -264,6 +264,39 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     );
 }
 
+#[cfg(all(
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d",
+    not(feature = "server")
+))]
+#[test]
+fn a_mixed_composition_renders_camera2d_jobs_among_camera3d_jobs() {
+    use acacia_render::{CameraRenderers, CameraSourceKind, InterleavedCameraJobs};
+
+    let renders_camera2d_jobs = |packages: &[&str]| {
+        let app = app_with_runtime_2d_plugins(&runtime_config_with_packages(packages));
+        let chain = app
+            .world
+            .get_resource::<CameraRenderers>()
+            .is_some_and(|renderers| {
+                renderers
+                    .kind_pipeline(CameraSourceKind::Camera2D)
+                    .is_some()
+            });
+        let jobs = app.world.get_resource::<InterleavedCameraJobs>().is_some();
+        (jobs, chain)
+    };
+
+    assert_eq!(
+        renders_camera2d_jobs(&["acacia-rendering2d", "acacia-rendering3d"]),
+        (true, true)
+    );
+    assert_eq!(
+        renders_camera2d_jobs(&["acacia-rendering2d"]),
+        (false, false)
+    );
+}
+
 #[test]
 fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
     let ffi_exports_src = include_str!("../ffi_exports.rs");

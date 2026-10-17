@@ -45,7 +45,8 @@ pub use compile::{CompiledGraph, ResourceLifetime};
 pub use config::{FeatureConfig, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use driver::{
-    drive_render_pipeline, render_pipeline_system, RenderOutputDescriptor, RenderPipelineFrame,
+    drive_render_pipeline, render_pipeline_system, InterleavedCameraJobs, RenderOutputDescriptor,
+    RenderPipelineFrame,
 };
 pub use error::RenderGraphError;
 pub use feature::{PipelineSlot, RenderFeature};

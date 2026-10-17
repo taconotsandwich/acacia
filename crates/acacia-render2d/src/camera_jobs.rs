@@ -4,12 +4,14 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, World};
 use acacia_render::{
-    drive_render_pipeline, CameraClearMode, CameraViewport, CameraViewportPixels,
-    CurrentRenderView, RenderOutputDescriptor,
+    drive_render_pipeline, CameraClearMode, CameraSourceKind, CameraViewport, CameraViewportPixels,
+    CurrentRenderView, RenderOutputDescriptor, RenderPipelineFrame,
 };
 
 use crate::camera2d::{camera2d_target_size, Camera2D, PixelsPerUnit};
-use crate::camera_selection::{compare_camera2d_candidates, RenderCamera2D};
+use crate::camera_selection::{
+    active_render_camera2d, camera2d_job, compare_camera2d_candidates, RenderCamera2D,
+};
 use crate::frame_prep::prepare_sprite_frame;
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
 use crate::view_uniform::{prepare_sprite_view_uniform, sprite_view_data};
@@ -76,6 +78,7 @@ pub(crate) fn camera2d_render_output(
         target_texture: (camera.camera.target_texture != 0).then_some(camera.camera.target_texture),
         view: Some(view),
         renderer: camera.camera.renderer.asset(),
+        kind: Some(CameraSourceKind::Camera2D),
     }
 }
 
@@ -138,32 +141,69 @@ pub fn render2d_pipeline_system(world: &mut World) {
             frame.render_output(world, RenderOutputDescriptor::default());
             return;
         }
-        let ppu = world
-            .get_resource::<PixelsPerUnit>()
-            .map(|ppu| *ppu)
-            .unwrap_or_default();
         // `PreRender` prepared the active camera, the only job of a frame
         // with one camera.
         let prepare = jobs.len() > 1;
         let last = jobs.len() - 1;
-        let mut drawn_targets = Vec::new();
         for (index, job) in jobs.iter().enumerate() {
             if prepare {
                 prepare_camera2d_job(world, job);
             }
-            let target = job.camera.target_texture;
-            let first_on_target = !drawn_targets.contains(&target);
-            if first_on_target {
-                drawn_targets.push(target);
-            }
-            let size = camera2d_target_size(world, &job.camera);
-            let (view, _) = sprite_view_data(job, &size, &ppu);
-            frame.render_output(
-                world,
-                camera2d_render_output(job, index == last, first_on_target, view),
-            );
+            render_camera2d_job(world, frame, job, index == last);
         }
     });
+}
+
+/// The active `Camera2D`s and their priorities, in render order, for a
+/// composition whose render system belongs to another camera kind.
+pub(crate) fn interleaved_camera2d_jobs(world: &World) -> Vec<(Entity, i32)> {
+    camera2d_render_jobs(world)
+        .into_iter()
+        .map(|job| (job.entity, job.camera.priority))
+        .collect()
+}
+
+/// Render `entity`'s job in another kind's frame. The jobs of that kind draw
+/// sprites as `PreRender` prepared them, for the active camera, so any other
+/// camera's job prepares its own and then restores the active camera's.
+pub(crate) fn render_interleaved_camera2d(
+    world: &mut World,
+    frame: &mut RenderPipelineFrame<'_>,
+    entity: Entity,
+) {
+    let Some(job) = camera2d_job(world, entity) else {
+        return;
+    };
+    let active = active_render_camera2d(world).filter(|active| active.entity != entity);
+    if active.is_some() {
+        prepare_camera2d_job(world, &job);
+    }
+    render_camera2d_job(world, frame, &job, false);
+    if let Some(active) = active {
+        prepare_camera2d_job(world, &active);
+    }
+}
+
+/// Render `job` as prepared, clearing all of its target when it is the first
+/// output there.
+fn render_camera2d_job(
+    world: &mut World,
+    frame: &mut RenderPipelineFrame<'_>,
+    job: &RenderCamera2D,
+    is_main: bool,
+) {
+    let target = (job.camera.target_texture != 0).then_some(job.camera.target_texture);
+    let first_on_target = !frame.has_drawn(target);
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .map(|ppu| *ppu)
+        .unwrap_or_default();
+    let size = camera2d_target_size(world, &job.camera);
+    let (view, _) = sprite_view_data(job, &size, &ppu);
+    frame.render_output(
+        world,
+        camera2d_render_output(job, is_main, first_on_target, view),
+    );
 }
 
 #[cfg(test)]

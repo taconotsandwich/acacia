@@ -105,3 +105,107 @@ fn unusable_exposure_leaves_clear_color_unchanged() {
         );
     }
 }
+
+struct PassFeature(&'static str);
+
+impl crate::feature::RenderFeature for PassFeature {
+    fn id(&self) -> &'static str {
+        self.0
+    }
+
+    fn name(&self) -> &str {
+        self.0
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        graph.add_pass(self.0, |_| {});
+    }
+}
+
+fn pipeline_of(pass: &'static str) -> RenderPipeline {
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(PassFeature(pass)));
+    pipeline
+}
+
+fn frame_target() -> FrameTarget {
+    FrameTarget::imported(
+        crate::frame_target::FrameTargetKind::Swapchain,
+        TextureHandle::PLACEHOLDER,
+        64,
+        64,
+        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+    )
+}
+
+#[test]
+fn an_output_draws_through_its_camera_kinds_pipeline_unless_its_renderer_has_one() {
+    use crate::camera_source::CameraSourceKind;
+
+    let mut world = World::new();
+    world.insert_resource(pipeline_of("live"));
+    let renderer = AssetId::from_stable_name("driver.renderer");
+    let mut renderers = CameraRenderers::default();
+    renderers.insert(renderer, pipeline_of("renderer"));
+    renderers.insert_kind(CameraSourceKind::Camera2D, pipeline_of("camera2d"));
+    world.insert_resource(renderers);
+    let mut graph = RenderGraph::new(64, 64);
+    let target = frame_target();
+    let settings = RenderTargetSettings::default();
+    let mut frame = RenderPipelineFrame {
+        graph: &mut graph,
+        frame_target: &target,
+        target_settings: &settings,
+        drawn_targets: Vec::new(),
+    };
+
+    for (kind, renderer, pass) in [
+        (Some(CameraSourceKind::Camera2D), None, "camera2d"),
+        (Some(CameraSourceKind::Camera2D), Some(renderer), "renderer"),
+        (Some(CameraSourceKind::Camera3D), None, "live"),
+        (None, None, "live"),
+    ] {
+        frame.render_output(
+            &mut world,
+            RenderOutputDescriptor {
+                kind,
+                renderer,
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            frame.graph.pass(0).map(|pass| pass.name.as_str()),
+            Some(pass),
+            "kind {kind:?}, renderer {renderer:?}"
+        );
+    }
+}
+
+#[test]
+fn a_frame_knows_each_target_an_output_drew_into() {
+    let mut world = World::new();
+    world.insert_resource(pipeline_of("live"));
+    let mut graph = RenderGraph::new(64, 64);
+    let target = frame_target();
+    let settings = RenderTargetSettings::default();
+    let mut frame = RenderPipelineFrame {
+        graph: &mut graph,
+        frame_target: &target,
+        target_settings: &settings,
+        drawn_targets: Vec::new(),
+    };
+    assert!(!frame.has_drawn(None));
+
+    frame.render_output(&mut world, RenderOutputDescriptor::default());
+    // No render texture resolves without a GPU, so this output draws nothing.
+    frame.render_output(
+        &mut world,
+        RenderOutputDescriptor {
+            target_texture: Some(7),
+            ..Default::default()
+        },
+    );
+
+    assert!(frame.has_drawn(None));
+    assert!(!frame.has_drawn(Some(7)));
+}

@@ -111,11 +111,17 @@ impl Plugin for LightPlugin2D {
         // must register before the light pass so the graph topology orders
         // shadow2d -> light2d when light2d reads `shadow_map_2d`.
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            let output_target = light2d_output_target(pipeline);
-            pipeline.add_feature(Box::new(ShadowRenderFeature2D));
-            pipeline.add_feature(Box::new(LightRenderFeature2D::with_target(output_target)));
+            add_light2d_render_features(pipeline);
         }
     }
+}
+
+/// Append the shadow and light passes to `pipeline`, lighting into `ldr` when
+/// it has a post chain and into the frame otherwise.
+pub fn add_light2d_render_features(pipeline: &mut RenderPipeline) {
+    let output_target = light2d_output_target(pipeline);
+    pipeline.add_feature(Box::new(ShadowRenderFeature2D));
+    pipeline.add_feature(Box::new(LightRenderFeature2D::with_target(output_target)));
 }
 
 fn light2d_output_target(pipeline: &RenderPipeline) -> &'static str {

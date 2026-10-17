@@ -4,7 +4,7 @@ use acacia_ecs::{Resource, World};
 use crate::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 
 /// The authored camera component family that produced a render source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CameraSourceKind {
     Camera3D,
     Camera2D,

@@ -6,9 +6,10 @@
 
 use acacia_app::{App, Plugin};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::RenderPipeline;
+use acacia_render::{CameraRenderers, CameraSourceKind, InterleavedCameraJobs, RenderPipeline};
 
 use crate::atlas_upload::register_atlas_upload_system;
+use crate::camera_jobs::{interleaved_camera2d_jobs, render_interleaved_camera2d};
 use crate::frame_prep::register_frame_prep_system;
 use crate::render_feature::{RenderDrawRegistry2D, RenderFeature2D, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
@@ -42,6 +43,34 @@ impl Plugin for RenderPlugin2D {
         register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
             &mut app.world,
         ));
+    }
+}
+
+/// Renders each `Camera2D` as its own job in a composition whose live pipeline
+/// belongs to `Camera3D`, ordered among the `Camera3D` jobs. That pipeline ends
+/// in the 3D post chain, which would overwrite what earlier cameras drew, so a
+/// `Camera2D` job draws through a chain that paints its sprites into the frame.
+pub struct InterleavedCamera2DPlugin;
+
+impl Plugin for InterleavedCamera2DPlugin {
+    fn build(&self, app: &mut App) {
+        let light2d_active = light2d_active(&app.world);
+        let mut chain = RenderPipeline::new();
+        #[cfg(feature = "lighting-2d")]
+        if light2d_active {
+            acacia_light2d::add_light2d_render_features(&mut chain);
+        }
+        insert_render2d_feature(&mut chain, light2d_active);
+        if app.world.get_resource::<CameraRenderers>().is_none() {
+            app.add_resource(CameraRenderers::default());
+        }
+        app.world
+            .resource_mut::<CameraRenderers>()
+            .insert_kind(CameraSourceKind::Camera2D, chain);
+        app.add_resource(InterleavedCameraJobs {
+            cameras: interleaved_camera2d_jobs,
+            render: render_interleaved_camera2d,
+        });
     }
 }
 

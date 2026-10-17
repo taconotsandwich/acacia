@@ -100,6 +100,11 @@ pub fn active_render_camera2d(world: &World) -> Option<RenderCamera2D> {
 /// The `Camera2D` the driver is rendering a job for, if the current job is one.
 pub(crate) fn current_camera2d_job(world: &World) -> Option<RenderCamera2D> {
     let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
+    camera2d_job(world, entity)
+}
+
+/// `entity` as a `Camera2D` job, if it is an active camera with a transform.
+pub(crate) fn camera2d_job(world: &World, entity: Entity) -> Option<RenderCamera2D> {
     let row = world.query_one::<(&Camera2D, &GlobalTransform2D), Active, ()>(entity)?;
     let (camera, transform) = row.get();
     Some(RenderCamera2D {

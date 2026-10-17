@@ -127,7 +127,8 @@ pub use render_feature::{
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{
-    register_authored_feature_constructors, RenderPlugin2D, SpriteRenderPrepPlugin,
+    register_authored_feature_constructors, InterleavedCamera2DPlugin, RenderPlugin2D,
+    SpriteRenderPrepPlugin,
 };
 #[cfg(feature = "render")]
 pub use render_resources::{SpritePipelines, SpriteRenderResources};

@@ -1,5 +1,5 @@
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::World;
+use acacia_ecs::{Resource, World};
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, RenderTexture,
     RenderTextureRegistry, SamplerCache, TextureHandle, TexturePool, TextureStore,
@@ -9,6 +9,7 @@ use crate::camera::{
     scene_referred_scale, CameraClearMode, CameraViewport, CurrentRenderCamera,
     CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
 };
+use crate::camera_source::CameraSourceKind;
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
 use crate::pipeline::{CameraRenderers, RenderPipeline};
@@ -29,8 +30,12 @@ pub struct RenderOutputDescriptor {
     pub target_texture: Option<u64>,
     pub view: Option<CurrentRenderView>,
     /// The renderer the camera names. `None`, or a renderer with no pipeline in
-    /// [`CameraRenderers`], draws with the live [`RenderPipeline`].
+    /// [`CameraRenderers`], draws with the pipeline of the camera's `kind`
+    /// there, else with the live [`RenderPipeline`].
     pub renderer: Option<AssetId>,
+    /// The kind of camera the output renders, `None` for an output with no
+    /// camera.
+    pub kind: Option<CameraSourceKind>,
 }
 
 impl Default for RenderOutputDescriptor {
@@ -47,23 +52,46 @@ impl Default for RenderOutputDescriptor {
             target_texture: None,
             view: None,
             renderer: None,
+            kind: None,
         }
     }
 }
+
+/// The render jobs of a camera kind that draws in the frame of another kind's
+/// render system, which orders them among its own jobs by priority.
+#[derive(Clone, Copy)]
+pub struct InterleavedCameraJobs {
+    /// The kind's cameras and their priorities, in render order.
+    pub cameras: fn(&World) -> Vec<(Entity, i32)>,
+    /// Render one of the cameras `cameras` returned.
+    pub render: fn(&mut World, &mut RenderPipelineFrame<'_>, Entity),
+}
+
+impl Resource for InterleavedCameraJobs {}
 
 pub struct RenderPipelineFrame<'a> {
     graph: &'a mut RenderGraph,
     frame_target: &'a FrameTarget,
     target_settings: &'a RenderTargetSettings,
+    drawn_targets: Vec<Option<u64>>,
 }
 
 impl RenderPipelineFrame<'_> {
+    /// Whether an output of this frame drew into `target`, a render texture or
+    /// the frame target when `None`.
+    pub fn has_drawn(&self, target: Option<u64>) -> bool {
+        self.drawn_targets.contains(&target)
+    }
+
     pub fn render_output(&mut self, world: &mut World, output: RenderOutputDescriptor) {
         let Some((output_texture, output_width, output_height)) =
             resolve_output_target(world, self.frame_target, output.target_texture)
         else {
             return;
         };
+        if !self.has_drawn(output.target_texture) {
+            self.drawn_targets.push(output.target_texture);
+        }
 
         world.insert_resource(CurrentRenderCamera {
             entity: output.camera_entity,
@@ -119,11 +147,13 @@ impl RenderPipelineFrame<'_> {
         world.insert_resource(crate::MultiviewSupport(multiview_view_count));
 
         let renderers = world.get_resource::<CameraRenderers>();
-        match output
-            .renderer
-            .zip(renderers.as_deref())
-            .and_then(|(renderer, renderers)| renderers.pipeline(renderer))
-        {
+        let pipeline = renderers.as_deref().and_then(|renderers| {
+            output
+                .renderer
+                .and_then(|renderer| renderers.pipeline(renderer))
+                .or_else(|| output.kind.and_then(|kind| renderers.kind_pipeline(kind)))
+        });
+        match pipeline {
             Some(pipeline) => pipeline.build_graph(self.graph, world),
             None => world
                 .resource::<RenderPipeline>()
@@ -183,6 +213,7 @@ pub fn drive_render_pipeline(
             graph: &mut graph,
             frame_target: &frame_target,
             target_settings: &target_settings,
+            drawn_targets: Vec::new(),
         };
         render(world, &mut frame);
     }

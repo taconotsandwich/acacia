@@ -3,7 +3,7 @@ use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::api::Color;
 use acacia_render::camera::Renderer2DId;
 use acacia_render::{
-    CameraClearMode, CameraViewport, CameraViewportPixels, CurrentRenderCamera,
+    CameraClearMode, CameraSourceKind, CameraViewport, CameraViewportPixels, CurrentRenderCamera,
     RenderOutputDescriptor,
 };
 use glam::Vec2;
@@ -158,6 +158,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
             target_texture: None,
             view: Some(view),
             renderer: Some(renderer),
+            kind: Some(CameraSourceKind::Camera2D),
         }
     );
 }

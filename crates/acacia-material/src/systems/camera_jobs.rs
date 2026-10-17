@@ -41,6 +41,7 @@ impl ActiveCameraSettings {
             target_texture: self.target_texture,
             view,
             renderer: self.renderer,
+            kind: camera_entity.map(|_| acacia_render::CameraSourceKind::Camera3D),
         }
     }
 }
@@ -178,6 +179,36 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     }
 
     jobs
+}
+
+pub(super) enum FrameJob {
+    Camera3D(Box<CameraRenderJob>),
+    /// A camera of the kind [`acacia_render::InterleavedCameraJobs`] renders.
+    Interleaved(Entity),
+}
+
+/// Order the jobs of another camera kind, given in render order with their
+/// priorities, among the Camera3D jobs: each renders before the first base
+/// camera of higher priority, so a base camera of equal priority and its
+/// overlays render first.
+pub(super) fn frame_jobs(
+    jobs: Vec<CameraRenderJob>,
+    interleaved: Vec<(Entity, i32)>,
+) -> Vec<FrameJob> {
+    let mut interleaved = interleaved.into_iter().peekable();
+    let mut frame = Vec::new();
+    for job in jobs {
+        if job.camera.render_type == CameraRenderType::Base {
+            while let Some((entity, _)) =
+                interleaved.next_if(|(_, priority)| *priority < job.camera.priority)
+            {
+                frame.push(FrameJob::Interleaved(entity));
+            }
+        }
+        frame.push(FrameJob::Camera3D(Box::new(job)));
+    }
+    frame.extend(interleaved.map(|(entity, _)| FrameJob::Interleaved(entity)));
+    frame
 }
 
 pub(super) fn upload_camera_uniforms_for_job(

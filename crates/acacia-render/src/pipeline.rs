@@ -4,6 +4,7 @@ use std::sync::Arc;
 use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
+use crate::camera_source::CameraSourceKind;
 use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature};
 use crate::graph::RenderGraph;
 
@@ -235,12 +236,14 @@ impl Default for RenderPipeline {
 }
 
 /// The pipeline of every baked renderer a camera may name, other than the one
-/// the live [`RenderPipeline`] was composed from. A camera that names no
-/// renderer, the live one, or one the build did not bake draws with the live
-/// pipeline, so script edits to the default renderer reach it. ECS Resource.
+/// the live [`RenderPipeline`] was composed from, and of every camera kind
+/// that cannot draw through the live pipeline. A camera whose renderer has no
+/// pipeline here draws with its kind's, else with the live pipeline, so script
+/// edits to the default renderer reach it. ECS Resource.
 #[derive(Default)]
 pub struct CameraRenderers {
     pipelines: HashMap<AssetId, RenderPipeline>,
+    kinds: HashMap<CameraSourceKind, RenderPipeline>,
 }
 
 impl Resource for CameraRenderers {}
@@ -252,6 +255,14 @@ impl CameraRenderers {
 
     pub fn pipeline(&self, renderer: AssetId) -> Option<&RenderPipeline> {
         self.pipelines.get(&renderer)
+    }
+
+    pub fn insert_kind(&mut self, kind: CameraSourceKind, pipeline: RenderPipeline) {
+        self.kinds.insert(kind, pipeline);
+    }
+
+    pub fn kind_pipeline(&self, kind: CameraSourceKind) -> Option<&RenderPipeline> {
+        self.kinds.get(&kind)
     }
 }
 

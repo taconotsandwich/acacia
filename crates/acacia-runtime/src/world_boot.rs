@@ -279,7 +279,8 @@ pub(crate) fn apply_project_renderer_merge(
         }
         let pipeline = decode_baked_renderer(&renderer.pipeline)?;
         // A renderer of the other camera kind has no chain of its own to
-        // compose onto: in a mixed build both kinds draw through the 3D one.
+        // compose onto: in a mixed build Camera2D jobs draw through the chain
+        // `InterleavedCamera2DPlugin` builds, whatever renderer they name.
         if acacia_render::config::is_2d_renderer_config(&pipeline) != draws_2d {
             continue;
         }
