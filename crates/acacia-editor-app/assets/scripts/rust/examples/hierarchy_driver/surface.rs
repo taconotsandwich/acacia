@@ -106,7 +106,7 @@ pub(super) fn diagnostics(
                 .find(|record| record.index.to_string() == *key)
                 .ok_or_else(|| failed("published diagnostic key is not in the session"))?;
             Ok(UiDiagnosticProjection {
-                level: text(row, "level")?,
+                level: text(row, "class")?,
                 detail: record.detail.clone(),
                 summary: text(row, "summary")?,
                 source: text(row, "source")?,
