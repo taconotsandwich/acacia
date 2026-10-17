@@ -10,7 +10,10 @@ pub(super) fn step_bundle(
 ) -> Result<PathBuf, CliError> {
     eprintln!("  target: {}", ctx.target.as_str());
 
-    let output_dir = ctx.build_dir.join("bundle");
+    let output_dir = ctx
+        .bundle_dir
+        .clone()
+        .unwrap_or_else(|| ctx.build_dir.join("bundle"));
     std::fs::create_dir_all(&output_dir)?;
 
     let product_name = ctx.product_name();

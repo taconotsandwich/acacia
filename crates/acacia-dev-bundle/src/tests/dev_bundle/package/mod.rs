@@ -69,7 +69,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     std::fs::write(root.join("samples/readme.txt"), b"template\n").unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
-    let app_dir = root.join("target/dev-app/acacia.app");
+    let app_dir = super::super::macos_app_dir(root);
     stage_macos_acacia_bundle(
         &app_dir,
         AcaciaBundleStage {
@@ -103,7 +103,7 @@ fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
     let dmg = package_macos_app(root, &app_dir, &options).unwrap();
 
     // The shippable, signed `.app` holds real files, not symlinks.
-    let signed_app = root.join("target/dev-package/macos/acacia.app");
+    let signed_app = root.join("target/dev-package/macos.noindex/acacia.app");
     for entry in [
         "Contents/MacOS/acacia-launcher-app",
         "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",

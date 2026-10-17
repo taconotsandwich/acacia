@@ -79,7 +79,7 @@ fn packaging_options_accept_supported_targets() {
 fn macos_profile_transition_removes_the_alternate_stage_shape() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let app_dir = root.join("target/dev-app/acacia.app");
+    let app_dir = macos_app_dir(root);
     let tree_dir = target_bundle_dir(root, TargetPlatform::MacOs);
     std::fs::create_dir_all(&app_dir).unwrap();
     std::fs::create_dir_all(&tree_dir).unwrap();
@@ -114,6 +114,33 @@ fn target_bundle_dir_is_target_specific() {
         target_bundle_dir(root, TargetPlatform::Ubuntu),
         root.join("target/dev-bundle/acacia-ubuntu")
     );
+}
+
+#[test]
+fn staged_and_intermediate_apps_sit_under_a_noindex_directory() {
+    use acacia_build::platform::{BuildProfile, TargetPlatform as BuildTarget};
+
+    // Spotlight registers every app bundle it indexes as a launchable Acacia.
+    let root = std::path::Path::new("/repo");
+    let mut paths = vec![macos_app_dir(root), package::dmg_source_dir(root)];
+    for name in ["acacia-editor", "acacia-launcher"] {
+        for profile in [BuildProfile::Dev, BuildProfile::Release] {
+            paths.push(project::application_bundle_dir(
+                root,
+                name,
+                BuildTarget::MacOS,
+                profile,
+            ));
+        }
+    }
+    for path in paths {
+        let skipped = path.strip_prefix(root.join("target")).is_ok_and(|inner| {
+            inner
+                .ancestors()
+                .any(|dir| dir.extension() == Some("noindex".as_ref()))
+        });
+        assert!(skipped, "{} would be indexed", path.display());
+    }
 }
 
 #[test]
@@ -254,7 +281,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     std::fs::create_dir_all(root.join("samples")).unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
-    let app_dir = root.join("target/dev-app/acacia.app");
+    let app_dir = macos_app_dir(root);
     let stale_macos_dir = app_dir.join("Contents/MacOS");
     std::fs::create_dir_all(&stale_macos_dir).unwrap();
     std::fs::write(stale_macos_dir.join("acacia-editor"), b"OLD-DISPATCHER").unwrap();
@@ -488,7 +515,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
     std::fs::create_dir_all(root.join("samples")).unwrap();
     let manifest_path = root.join("editor-package-build.json");
     std::fs::write(&manifest_path, b"{}").unwrap();
-    let app_dir = root.join("target/dev-app/acacia.app");
+    let app_dir = macos_app_dir(root);
 
     stage_macos_acacia_bundle(
         &app_dir,

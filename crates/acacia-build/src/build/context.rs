@@ -33,6 +33,9 @@ pub struct BuildContext {
     pub host_selection: OwnedHostSelection,
     pub resolved_target: ResolvedBuildTarget,
     pub build_dir: PathBuf,
+    /// Where the finished bundle goes; `None` is the build directory's
+    /// `bundle/`.
+    pub bundle_dir: Option<PathBuf>,
     pub cache_dir: PathBuf,
     pub asset_dir: PathBuf,
     pub package_dirs: Vec<(String, PathBuf)>,
@@ -216,6 +219,7 @@ impl BuildContext {
             host_selection,
             resolved_target,
             build_dir,
+            bundle_dir: None,
             cache_dir,
             asset_dir,
             package_dirs: Vec::new(),

@@ -117,7 +117,7 @@ pub(super) fn sign_dev_binaries(root: &Path, binaries: &[(&Path, &str)]) -> Resu
     let Some(identity) = dev_signing_identity() else {
         return Ok(());
     };
-    let entitlements = root.join("target/dev-app/dev.entitlements");
+    let entitlements = super::app_stage_dir(root).join("dev.entitlements");
     write_text_file(&entitlements, DEV_ENTITLEMENTS)?;
     let identifiers: Vec<&str> = binaries.iter().map(|(_, identifier)| *identifier).collect();
     println!(

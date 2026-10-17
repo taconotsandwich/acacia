@@ -53,7 +53,7 @@ fn candidate_dotnet_dirs() -> Vec<PathBuf> {
     }
     let mut candidates = Vec::new();
     if let Ok(current_dir) = std::env::current_dir() {
-        candidates.push(current_dir.join("target/dev-app/acacia.app/Contents/lib/dotnet"));
+        candidates.push(current_dir.join("target/dev-app.noindex/acacia.app/Contents/lib/dotnet"));
         candidates.push(current_dir.join("target/dotnet/bin/Acacia.Editor/Debug/net10.0"));
     }
     candidates

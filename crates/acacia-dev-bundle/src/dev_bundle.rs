@@ -185,7 +185,7 @@ fn build_bundle_with_options(
     require_tool_in_path("cargo")?;
     let headed = requires_headed_app(&plan.artifacts);
     validate_packaging_options(&options, platform, headed)?;
-    let app_dir = root.join("target/dev-app/acacia.app");
+    let app_dir = macos_app_dir(&root);
 
     if options.clean {
         remove_dir_if_exists(&app_dir)?;
@@ -357,6 +357,17 @@ fn build_bundle_with_options(
         target_is_host,
         _stage_lock: stage_lock,
     })
+}
+
+/// Headed macOS staging and the tool applications' builds. Spotlight skips a
+/// `.noindex` directory, so the app bundles in it are never offered as
+/// another Acacia to launch.
+fn app_stage_dir(root: &std::path::Path) -> PathBuf {
+    root.join("target/dev-app.noindex")
+}
+
+fn macos_app_dir(root: &std::path::Path) -> PathBuf {
+    app_stage_dir(root).join("acacia.app")
 }
 
 fn target_bundle_dir(root: &std::path::Path, target: TargetPlatform) -> PathBuf {

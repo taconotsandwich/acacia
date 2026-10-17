@@ -192,6 +192,10 @@ pub struct BuildOptions {
     /// Import worker for the project's assets. A product bundler that builds
     /// its own worker names it; `None` uses the one beside the running host.
     pub import_worker: Option<PathBuf>,
+    /// Where the finished bundle goes in place of the build directory's
+    /// `bundle/`, for a product bundler that keeps app bundles out of the
+    /// source tree.
+    pub bundle_dir: Option<PathBuf>,
 }
 
 pub fn cmd_build(
@@ -250,6 +254,7 @@ pub fn build_project(
 
 fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
     ctx.import_worker = options.import_worker.clone();
+    ctx.bundle_dir = options.bundle_dir.clone();
     for (key, features) in &options.native_plugin_features {
         let plugin = ctx.manifest.native_plugins.get_mut(key).ok_or_else(|| {
             CliError::Other(format!(

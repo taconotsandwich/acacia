@@ -18,9 +18,10 @@ pub(crate) fn macos_contents_dir_from_executable(executable: &Path) -> Option<&P
 ///
 /// The outer bundle is identified by the `Contents/Library/Helpers` structure
 /// above the helper `.app`, not by a `.app` extension on the directory that
-/// holds it. A built bundle is staged as `target/dev-app/acacia.app`, but
-/// installing one copies that tree to `dev-bundles/<id>/payload`, so requiring
-/// the extension recognised the build output and no installed bundle at all.
+/// holds it. A built bundle is staged as `target/dev-app.noindex/acacia.app`,
+/// but installing one copies that tree to `dev-bundles/<id>/payload`, so
+/// requiring the extension recognised the build output and no installed bundle
+/// at all.
 pub fn outer_macos_contents_dir_from_helper_executable(executable: &Path) -> Option<&Path> {
     let helper_contents_dir = macos_contents_dir_from_executable(executable)?;
     let helper_app_dir = helper_contents_dir.parent()?;

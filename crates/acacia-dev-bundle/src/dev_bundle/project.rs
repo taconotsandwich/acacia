@@ -21,13 +21,15 @@ pub(super) fn build_application(
     options.import_worker = Some(import_worker.to_path_buf());
     let target =
         TargetPlatform::detect_native_host().ok_or("tool applications require a desktop host")?;
+    let profile = if release {
+        BuildProfile::Release
+    } else {
+        BuildProfile::Dev
+    };
+    options.bundle_dir = Some(application_bundle_dir(root, name, target, profile));
     let output = build_project(
         &root.join(format!("crates/{name}-app")),
-        if release {
-            BuildProfile::Release
-        } else {
-            BuildProfile::Dev
-        },
+        profile,
         target,
         ImportRole::Client,
         options,
@@ -47,6 +49,20 @@ pub(super) fn build_application(
         executable,
         payload,
     })
+}
+
+/// Where a tool application's app bundle is made: beside the staged bundle
+/// rather than in its project's `builds/`.
+pub(super) fn application_bundle_dir(
+    root: &Path,
+    name: &str,
+    target: TargetPlatform,
+    profile: BuildProfile,
+) -> PathBuf {
+    super::app_stage_dir(root)
+        .join(format!("{name}-app"))
+        .join(target.as_str())
+        .join(profile.cargo_profile())
 }
 
 pub(super) fn validate_payload(payload: &Path) -> Result<(), String> {

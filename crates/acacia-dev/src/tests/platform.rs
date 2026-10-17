@@ -68,7 +68,7 @@ fn mac_ui_native_editor_smoke() {
     let _ = std::fs::remove_file(&socket);
 
     build_macos_editor_app(&root);
-    let app_dir = root.join("target/dev-app/acacia.app");
+    let app_dir = root.join("target/dev-app.noindex/acacia.app");
     assert!(app_dir.is_dir(), "missing app bundle {}", app_dir.display());
     let previous_front = macos_frontmost_process_name();
     let mut app = launch_macos_editor_app(&root, &app_dir, &project, &socket, &artifact_dir);
