@@ -43,6 +43,7 @@ use file_ops::remove_dir_if_exists;
 use options::{print_build_bundle_help, BuildBundleOptions};
 use package::{package_macos_app, package_tarball, MacosPackageOptions};
 use plan::prepare_bundle_plan;
+pub(crate) use plan::selector_is_current;
 pub use plan::BuildSelectorSource;
 pub use platform::host_target_platform;
 use platform::HostPlatform;

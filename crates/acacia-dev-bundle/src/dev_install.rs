@@ -136,13 +136,15 @@ fn cmd_bundle_list(args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     let layout = current_layout(options.prefix.as_deref())?;
-    for entry in inventory::bundle_inventory(&layout)? {
+    let root = crate::dev_bundle::workspace_root()?;
+    for entry in inventory::bundle_inventory(&layout, &root)? {
         println!(
-            "{} {} {} {}",
+            "{} {} {} {}{}",
             if entry.active { "*" } else { " " },
             entry.id,
-            entry.selector,
-            entry.platform.id()
+            entry.selector.escape_debug(),
+            entry.platform.id(),
+            if entry.outdated { " (outdated)" } else { "" }
         );
     }
     Ok(())

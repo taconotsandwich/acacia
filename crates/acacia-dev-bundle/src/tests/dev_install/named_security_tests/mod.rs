@@ -24,7 +24,7 @@ fn named_lock_and_storage_roots_reject_symlinks() {
     fs::write(&foreign_lock, b"keep").unwrap();
     std::os::unix::fs::symlink(&foreign_lock, &layout.lock_path).unwrap();
 
-    let lock_error = bundle_inventory(&layout).unwrap_err();
+    let lock_error = bundle_inventory(&layout, temp.path()).unwrap_err();
 
     assert!(lock_error.contains("lock is not a regular file"));
     assert_eq!(fs::read(&foreign_lock).unwrap(), b"keep");
@@ -34,7 +34,7 @@ fn named_lock_and_storage_roots_reject_symlinks() {
     fs::create_dir(&foreign_root).unwrap();
     std::os::unix::fs::symlink(&foreign_root, &layout.bundles_root).unwrap();
 
-    let root_error = bundle_inventory(&layout).unwrap_err();
+    let root_error = bundle_inventory(&layout, temp.path()).unwrap_err();
 
     assert!(root_error.contains("managed install path must be a regular directory"));
     assert!(foreign_root.is_dir());

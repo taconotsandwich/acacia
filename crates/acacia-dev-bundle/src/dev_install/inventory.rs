@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, fs, io::ErrorKind};
+use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
 
 use super::{
     bundle_id::BundleId,
@@ -14,9 +14,14 @@ pub(super) struct BundleInventoryEntry {
     pub(super) selector: String,
     pub(super) platform: InstallPlatform,
     pub(super) active: bool,
+    /// The selector no longer names a bundle the workspace at `root` builds.
+    pub(super) outdated: bool,
 }
 
-pub(super) fn bundle_inventory(layout: &BundleLayout) -> Result<Vec<BundleInventoryEntry>, String> {
+pub(super) fn bundle_inventory(
+    layout: &BundleLayout,
+    root: &Path,
+) -> Result<Vec<BundleInventoryEntry>, String> {
     let _lock = NamedBundleLock::acquire(layout)?;
     layout.validate_paths()?;
     let active = read_active(layout)?;
@@ -65,6 +70,7 @@ pub(super) fn bundle_inventory(layout: &BundleLayout) -> Result<Vec<BundleInvent
             BundleInventoryEntry {
                 active: active.as_ref() == Some(&id),
                 id,
+                outdated: !crate::dev_bundle::selector_is_current(root, &receipt.selector),
                 selector: receipt.selector,
                 platform: receipt.platform,
             },

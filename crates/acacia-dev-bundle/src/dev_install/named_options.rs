@@ -224,6 +224,7 @@ pub(super) fn print_bundle_list_help() {
     println!("Usage: just bundle dev list [--prefix <absolute-path>]");
     println!();
     println!("List installed bundles in deterministic id order; * marks the active bundle.");
+    println!("A bundle whose selector this checkout no longer builds is marked outdated.");
 }
 
 pub(super) fn print_bundle_uninstall_help() {

@@ -145,12 +145,6 @@ fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, Stri
         ));
     }
     let selector = string_field(object, "selector", &slot.receipt_path)?.to_string();
-    if !valid_selector(&selector) {
-        return Err(format!(
-            "bundle receipt {} has an invalid selector",
-            slot.receipt_path.display()
-        ));
-    }
     let platform = InstallPlatform::parse(string_field(object, "platform", &slot.receipt_path)?)?;
     let shape = BundleShape::parse(string_field(object, "shape", &slot.receipt_path)?)?;
     if shape == BundleShape::App && !platform.is_macos() {
@@ -316,18 +310,6 @@ fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), Stri
         let _ = fs::remove_file(&temporary);
         format!("activate metadata {}: {err}", path.display())
     })
-}
-
-fn valid_selector(selector: &str) -> bool {
-    selector.len() <= 128
-        && selector
-            .as_bytes()
-            .first()
-            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        && selector
-            .bytes()
-            .skip(1)
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 fn valid_token(token: &str) -> bool {
