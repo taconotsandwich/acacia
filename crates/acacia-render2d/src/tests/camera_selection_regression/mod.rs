@@ -6,13 +6,15 @@ use acacia_loader::Handle;
 use glam::Vec2;
 
 use crate::camera2d::{active_camera2d_background, Camera2D, PixelsPerUnit, ScreenSize};
-use crate::camera_selection::{active_camera2d_with_transform, compare_camera2d_candidates};
+use crate::camera_selection::{
+    active_camera2d_with_transform, active_render_camera2d, compare_camera2d_candidates,
+};
 use crate::parallax::{parallax_offset_system, ParallaxOffset};
 use crate::render_feature::collect_sprites;
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
 use crate::sprite_asset::{Sprite, TextureAtlas};
-use crate::view_uniform::active_sprite_view_data;
+use crate::view_uniform::sprite_view_data;
 use crate::Rect2;
 
 #[derive(acacia_ecs::Component)]
@@ -144,7 +146,8 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
 
     let screen = *world.resource::<ScreenSize>();
     let ppu = *world.resource::<PixelsPerUnit>();
-    let (view, _) = active_sprite_view_data(&world, &screen, &ppu).expect("sprite view");
+    let camera = active_render_camera2d(&world).expect("an active camera");
+    let (view, _) = sprite_view_data(&camera, &screen, &ppu);
     assert_eq!(view.entity, Some(lower));
 
     let sprite = world.spawn();

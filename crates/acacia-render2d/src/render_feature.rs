@@ -33,10 +33,12 @@ use glam::Vec2;
 
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera2d::{
-    active_camera2d_background, active_camera2d_clear_color, viewport_rect, PixelsPerUnit,
-    ScreenSize,
+    active_camera2d_background, camera2d_clear_color, viewport_rect, PixelsPerUnit, ScreenSize,
 };
-use crate::camera_selection::active_camera2d_with_transform;
+use crate::camera_jobs::{camera2d_clears_color, camera2d_pass_rect};
+use crate::camera_selection::{
+    active_render_camera2d, current_camera2d_job, render_camera2d, RenderCamera2D,
+};
 use crate::effective_sprite::{
     resolve_effective_sprite, snapshot_into, EffectiveSpriteContributor,
 };
@@ -53,8 +55,8 @@ use acacia_ecs::Active;
 
 mod contributor;
 pub use contributor::{
-    CollectRenderDraws2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,
-    SubmitRenderDraw2D,
+    CollectRenderDraws2D, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D,
+    RenderDrawRegistry2D, SubmitRenderDraw2D,
 };
 
 /// One sprite ready to be drawn this frame. Carries enough atlas metadata
@@ -130,12 +132,14 @@ pub(crate) struct SpriteCollectScratch {
 pub fn collect_sprites(world: &World) -> CollectedFrame {
     let mut output = CollectedFrame::default();
     let mut scratch = SpriteCollectScratch::default();
-    collect_sprites_into(world, &mut output, &mut scratch);
+    let camera = active_render_camera2d(world);
+    collect_sprites_into(world, camera.as_ref(), &mut output, &mut scratch);
     output
 }
 
 pub(crate) fn collect_sprites_into(
     world: &World,
+    camera: Option<&RenderCamera2D>,
     output: &mut CollectedFrame,
     scratch: &mut SpriteCollectScratch,
 ) {
@@ -206,12 +210,11 @@ pub(crate) fn collect_sprites_into(
         canonical.get()
     };
 
-    // 1. Active camera (highest priority, then lowest entity index).
-    let Some((_, cam2d, camera_transform)) = active_camera2d_with_transform(world) else {
+    // 1. The camera the sprites are collected for.
+    let Some(camera) = camera else {
         return;
     };
-    let cam_pos = camera_transform.position;
-    let viewport = viewport_rect(&cam2d, cam_pos, &screen, &ppu);
+    let viewport = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
 
     // 2. Collect candidate entities first; we need the full set to build the
     // per-frame atlas index map deterministically.

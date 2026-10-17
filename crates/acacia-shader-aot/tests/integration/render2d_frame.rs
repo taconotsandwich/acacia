@@ -21,16 +21,20 @@ use acacia_tilemap::{
 };
 use glam::{UVec2, Vec2};
 
-const SIZE: u32 = 64;
+pub(super) const SIZE: u32 = 64;
 
-fn loaded<T: Asset>(value: T) -> Handle<T> {
+pub(super) fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(value);
     handle
 }
 
-fn texture(gpu: &GpuDevice, textures: &mut TextureStore, format: TextureFormat) -> TextureHandle {
+pub(super) fn texture(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    format: TextureFormat,
+) -> TextureHandle {
     textures.create(
         gpu,
         &TextureDescriptor {
@@ -52,7 +56,9 @@ fn texture(gpu: &GpuDevice, textures: &mut TextureStore, format: TextureFormat) 
     )
 }
 
-fn fixture(gpu: &GpuDevice) -> App {
+/// A 64x64 2D app with one white 64x64 tile covering world [-32, 32] on both
+/// axes, one world unit to a pixel, and no camera.
+pub(super) fn tilemap_app(gpu: &GpuDevice) -> App {
     let backend = match gpu.backend().id {
         acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
         acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
@@ -126,6 +132,20 @@ fn fixture(gpu: &GpuDevice) -> App {
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin);
     app.world.register_component::<Tilemap2D>("Tilemap2D");
+    let entity = app.world.spawn();
+    app.world.add_component(entity, tilemap);
+    app.world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::splat(-32.0),
+            ..Default::default()
+        },
+    );
+    app
+}
+
+fn fixture(gpu: &GpuDevice) -> App {
+    let mut app = tilemap_app(gpu);
     let camera = app.world.spawn();
     app.world.add_component(
         camera,
@@ -136,15 +156,6 @@ fn fixture(gpu: &GpuDevice) -> App {
     );
     app.world
         .add_component(camera, GlobalTransform2D::default());
-    let entity = app.world.spawn();
-    app.world.add_component(entity, tilemap);
-    app.world.add_component(
-        entity,
-        GlobalTransform2D {
-            position: Vec2::splat(-32.0),
-            ..Default::default()
-        },
-    );
     app
 }
 

@@ -149,24 +149,39 @@ impl RenderFeature for RenderFeature2D {
             .map(|settings| *settings)
             .unwrap_or_default();
         let format = render2d_target_format(world, &settings, &self.target);
+        let lit = light2d_active(world);
+        let job = current_camera2d_job(world);
 
-        if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            if format.is_srgb() {
-                if let Some(color) = active_camera2d_clear_color(world) {
+        // A Camera2D job clears every target it draws into. When its viewport
+        // leaves part of the target to other cameras the driver loads the
+        // target instead, and the pass fills the viewport with the colour.
+        let mut fill = None;
+        match job {
+            Some(job) if camera2d_clears_color(&job.camera) => {
+                // Lighting multiplies the target, so a lit camera clears black.
+                let color = if lit {
+                    acacia_gpu::api::Color::BLACK
+                } else {
+                    camera2d_clear_color(job.camera.background_color, format)
+                };
+                if graph.color_clear().is_some() {
                     graph.set_clear_color(color);
+                } else {
+                    fill = Some(color);
                 }
-            } else if let Some(background) = active_camera2d_background(world) {
-                graph.set_clear_color(acacia_gpu::api::Color {
-                    r: background[0] as f64,
-                    g: background[1] as f64,
-                    b: background[2] as f64,
-                    a: background[3] as f64,
-                });
+            }
+            Some(_) => {}
+            None => {
+                if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+                    if let Some(background) = active_camera2d_background(world) {
+                        graph.set_clear_color(camera2d_clear_color(background, format));
+                    }
+                }
             }
         }
+        let job_native = job.map(|_| graph.native_output_rect());
 
         let target: &str = &self.target;
-        let lit = light2d_active(world);
 
         graph.add_pass("render2d_forward", move |builder| {
             builder.write_color(target, format);
@@ -176,6 +191,48 @@ impl RenderFeature for RenderFeature2D {
             let target_name = target.to_owned();
             builder.set_execute_with_world(move |context, world, resources| {
                 use crate::frame_prep::SpritePreparedFrame;
+                use crate::render_resources::SpriteRenderResources;
+
+                let Some(camera) = render_camera2d(world) else {
+                    return;
+                };
+                let attachment_size = |name: &str| {
+                    let id = resources.resource_names.get(name)?;
+                    let handle = resources.allocations.attachment_handle(*id)?;
+                    let texture = resources.textures.texture(handle).ok()?;
+                    Some((texture.width(), texture.height()))
+                };
+                let Some((width, height)) = attachment_size(&target_name) else {
+                    return;
+                };
+                let viewport = match job_native {
+                    // The driver renders the job into `native`, the part of the
+                    // output its viewport selects; an intermediate target
+                    // holds just that part.
+                    Some(native) => {
+                        let writes_output = target_name == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+                        let output = if writes_output {
+                            Some((width, height))
+                        } else {
+                            attachment_size(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+                        };
+                        let Some((output_width, output_height)) = output else {
+                            return;
+                        };
+                        let Some(rect) = camera2d_pass_rect(
+                            camera
+                                .camera
+                                .viewport()
+                                .pixel_rect(output_width, output_height),
+                            native,
+                            (!writes_output).then_some((width, height)),
+                        ) else {
+                            return;
+                        };
+                        rect
+                    }
+                    None => camera.camera.viewport().pixel_rect(width, height),
+                };
 
                 let registry = world.get_resource::<RenderDrawRegistry2D>();
                 let prepared = world.get_resource::<SpritePreparedFrame>();
@@ -198,7 +255,7 @@ impl RenderFeature for RenderFeature2D {
                 if let Some(prepared) = prepared {
                     collect_sprite_batches(&prepared.sprites, lit, &mut ordered);
                 }
-                if ordered.is_empty() {
+                if ordered.is_empty() && fill.is_none() {
                     return;
                 }
 
@@ -207,24 +264,6 @@ impl RenderFeature for RenderFeature2D {
                 // matching the prior unified tilemap/sprite painter contract.
                 ordered.sort_by_key(|draw| draw.sort_key);
 
-                let Some((_, camera, _)) =
-                    crate::camera_selection::active_camera2d_with_transform(world)
-                else {
-                    return;
-                };
-                let Some(target_id) = resources.resource_names.get(&target_name) else {
-                    return;
-                };
-                let Some(target_handle) = resources.allocations.attachment_handle(*target_id)
-                else {
-                    return;
-                };
-                let Ok(texture) = resources.textures.texture(target_handle) else {
-                    return;
-                };
-                let viewport = camera
-                    .viewport()
-                    .pixel_rect(texture.width(), texture.height());
                 let pass = context.pass();
                 pass.set_viewport(
                     viewport.x as f32,
@@ -235,6 +274,13 @@ impl RenderFeature for RenderFeature2D {
                     1.0,
                 );
                 pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+                if let Some(color) = fill {
+                    if let Some(sprite_resources) = world.get_resource::<SpriteRenderResources>() {
+                        pass.set_pipeline(sprite_resources.fill_pipeline(lit));
+                        pass.set_blend_constant(color);
+                        pass.draw(0..3, 0..1);
+                    }
+                }
                 for draw in ordered {
                     match draw.kind {
                         OrderedRenderDrawKind2D::Contributor {

@@ -530,6 +530,7 @@ fn tilemap_visible_range_with_overhang(
 mod animation;
 mod system;
 
+pub(crate) use system::prepare_tilemap_frame;
 pub use system::{
     prepare_tilemap_frame_system, TilemapFramePrepCache, TilemapFramePrepScratch,
     TilemapPreparedFrame,

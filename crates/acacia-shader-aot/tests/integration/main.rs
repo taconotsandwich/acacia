@@ -1,6 +1,7 @@
 //! The crate's one integration test binary.
 
 mod emission;
+mod render2d_camera_jobs;
 mod render2d_frame;
 mod render3d_bindings;
 mod runtime_graph;

@@ -21,6 +21,8 @@ pub mod camera2d;
 #[cfg(feature = "render")]
 pub mod camera2d_serde;
 #[cfg(feature = "render")]
+pub mod camera_jobs;
+#[cfg(feature = "render")]
 pub mod camera_selection;
 #[cfg(feature = "render")]
 pub mod effective_sprite;
@@ -79,8 +81,11 @@ pub use camera2d::{
     DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
 };
 #[cfg(feature = "render")]
+pub use camera_jobs::{camera2d_render_jobs, prepare_camera2d_job, render2d_pipeline_system};
+#[cfg(feature = "render")]
 pub use camera_selection::{
-    active_camera2d, active_camera2d_with_transform, select_active_camera2d,
+    active_camera2d, active_camera2d_with_transform, active_render_camera2d, render_camera2d,
+    select_active_camera2d, RenderCamera2D,
 };
 #[cfg(feature = "render")]
 pub use effective_sprite::{
@@ -102,9 +107,9 @@ pub use parallax::{parallax_offset_system, ParallaxOffset};
 #[cfg(feature = "render")]
 pub use pipeline::{
     atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
-    create_sprite_pipeline, normal_bind_group_layout, quad_vertex_buffer_layout,
-    view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex, ViewUniform,
-    SPRITE_NORMAL_FORMAT, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
+    create_sprite_fill_pipeline, create_sprite_pipeline, normal_bind_group_layout,
+    quad_vertex_buffer_layout, view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex,
+    ViewUniform, SPRITE_NORMAL_FORMAT, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
 pub use pipeline::{
@@ -116,8 +121,9 @@ pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
-    collect_sprites, CollectedFrame, CollectedSprite, RenderDraw2D, RenderDrawContributor2D,
-    RenderDrawRegistry2D, RenderFeature2D, RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
+    collect_sprites, CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D,
+    RenderDrawContributor2D, RenderDrawRegistry2D, RenderFeature2D, RENDER2D_FEATURE_ID,
+    SPRITE_NORMAL_TARGET,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{

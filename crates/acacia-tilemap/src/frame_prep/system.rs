@@ -213,9 +213,15 @@ impl TilemapFramePrepScratch {
 /// (see [`TileDef::animation`](crate::tileset::TileDef::animation)); a frame
 /// change swaps only the per-tile UV and geometry tables.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
+    let viewport = active_viewport(world);
+    prepare_tilemap_frame(world, viewport);
+}
+
+/// Prepare the tilemaps visible in `viewport`, or none without a camera.
+pub(crate) fn prepare_tilemap_frame(world: &mut World, viewport: Option<Rect2>) {
     let tilemap_tid = TypedComponentTypeId::<Tilemap2D>::of();
 
-    let viewport = match active_viewport(world) {
+    let viewport = match viewport {
         Some(rect) => rect,
         None => {
             if let Some(frame) = world.get_resource_mut::<TilemapPreparedFrame>() {

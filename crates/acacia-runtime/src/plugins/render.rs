@@ -19,15 +19,25 @@ pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     packages::add_post_plugins(app, config);
 }
 
-/// Drive the core render pipeline for UI and 2D compositions without a 3D renderer.
+/// Drive the core render pipeline for UI and 2D compositions without a 3D
+/// renderer. A 2D composition renders each active `Camera2D` as its own job.
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
-pub(crate) fn add_core_render_pipeline(app: &mut App) {
+pub(crate) fn add_core_render_pipeline(app: &mut App, config: &RuntimeConfig) {
+    let _ = config;
     if app
         .world
         .get_resource::<acacia_render::RenderPipeline>()
         .is_none()
     {
         app.add_resource(acacia_render::RenderPipeline::new());
+    }
+    #[cfg(feature = "acacia-rendering2d")]
+    if config.has_package("acacia-rendering2d") {
+        app.schedule.add_exclusive_system(
+            acacia_ecs::Phase::Render,
+            acacia_render2d::render2d_pipeline_system,
+        );
+        return;
     }
     app.schedule.add_exclusive_system(
         acacia_ecs::Phase::Render,

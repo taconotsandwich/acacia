@@ -2,6 +2,8 @@ use acacia_ecs::World;
 use acacia_gpu::api::RenderPass;
 use acacia_gpu::{GpuDevice, TextureStore};
 
+use crate::camera_selection::RenderCamera2D;
+
 /// One draw submitted by a package that extends the shared 2D painter stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RenderDraw2D {
@@ -21,6 +23,9 @@ impl RenderDraw2D {
 pub type CollectRenderDraws2D = fn(&World, &mut Vec<RenderDraw2D>);
 pub type SubmitRenderDraw2D =
     for<'pass> fn(&World, &mut RenderPass<'pass>, &GpuDevice, &TextureStore, usize, bool);
+/// Re-prepares a contributor's draws for one camera's render job, when a frame
+/// renders more than one `Camera2D`.
+pub type PrepareRenderDraws2D = fn(&mut World, &RenderCamera2D);
 
 /// Static callbacks through which an optional engine package contributes
 /// painter-ordered draws to the single `acacia::render2d` pass.
@@ -29,6 +34,7 @@ pub struct RenderDrawContributor2D {
     id: &'static str,
     collect: CollectRenderDraws2D,
     submit: SubmitRenderDraw2D,
+    prepare: Option<PrepareRenderDraws2D>,
 }
 
 impl RenderDrawContributor2D {
@@ -41,11 +47,25 @@ impl RenderDrawContributor2D {
             id,
             collect,
             submit,
+            prepare: None,
+        }
+    }
+
+    /// Prepare this contributor's draws again for each camera job, so a camera
+    /// other than the active one draws what it sees.
+    pub const fn with_prepare(self, prepare: PrepareRenderDraws2D) -> Self {
+        Self {
+            prepare: Some(prepare),
+            ..self
         }
     }
 
     pub const fn id(&self) -> &'static str {
         self.id
+    }
+
+    pub(crate) fn prepare(&self) -> Option<PrepareRenderDraws2D> {
+        self.prepare
     }
 
     pub(crate) fn collect(&self, world: &World, output: &mut Vec<RenderDraw2D>) {

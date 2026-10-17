@@ -14,7 +14,7 @@ use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR};
-use crate::camera_selection::active_camera2d_with_transform;
+use crate::camera_selection::{active_render_camera2d, RenderCamera2D};
 use crate::pipeline::ViewUniform;
 use crate::render_resources::SpriteRenderResources;
 
@@ -105,16 +105,16 @@ fn view_uniform_key(uniform: &ViewUniform) -> [[u32; 4]; 4] {
     uniform.view_projection.map(|col| col.map(f32::to_bits))
 }
 
-pub(crate) fn active_sprite_view_data(
-    world: &World,
+pub(crate) fn sprite_view_data(
+    camera: &RenderCamera2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
-) -> Option<(CurrentRenderView, ViewUniform)> {
-    let (entity, camera, transform) = active_camera2d_with_transform(world)?;
-    let view_projection = build_view_projection(&camera, transform.position, screen, ppu);
-    Some((
+) -> (CurrentRenderView, ViewUniform) {
+    let view_projection =
+        build_view_projection(&camera.camera, camera.transform.position, screen, ppu);
+    (
         CurrentRenderView {
-            entity: Some(entity),
+            entity: Some(camera.entity),
             space: RenderViewSpace::World2D,
             view_projection,
             camera_rotation: Quat::IDENTITY,
@@ -123,7 +123,7 @@ pub(crate) fn active_sprite_view_data(
         ViewUniform {
             view_projection: view_projection.to_cols_array_2d(),
         },
-    ))
+    )
 }
 
 /// Whether the cached view bind group is missing, or was created from a bind
@@ -146,6 +146,13 @@ fn sprite_view_buffer_is_stale(world: &World) -> bool {
 /// the plugin, so exclusive-system insertion order ensures it executes
 /// first).
 pub fn prepare_sprite_view_uniform_system(world: &mut World) {
+    let camera = active_render_camera2d(world);
+    prepare_sprite_view_uniform(world, camera.as_ref());
+}
+
+/// Write `camera`'s view-projection into `SpriteViewBuffer`, so the draws that
+/// follow render from it.
+pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&RenderCamera2D>) {
     // Phase 1: lazy buffer + bind group creation, gated on GpuDevice + the
     // sprite pipeline resource being present.
     let mut created_buffer = false;
@@ -175,8 +182,10 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
         .map(|ppu| *ppu)
         .unwrap_or_default();
 
-    // Phase 2: pick the active 2D camera and build the shared view data.
-    let Some((current_view, uniform)) = active_sprite_view_data(world, &screen, &ppu) else {
+    // Phase 2: build the camera's shared view data.
+    let Some((current_view, uniform)) =
+        camera.map(|camera| sprite_view_data(camera, &screen, &ppu))
+    else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never received an initial upload and reads as all-zeros. Later frames
         // keep whatever VP the last camera frame produced. The render feature

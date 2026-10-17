@@ -423,6 +423,74 @@ pub fn create_sprite_pipeline(
     })
 }
 
+/// Build the pipeline that fills a camera's viewport with the pass's blend
+/// constant. `shader` is a sprite module built for `color_format`, the lit one
+/// when `lit` is set, which also fills the normal target.
+pub fn create_sprite_fill_pipeline(
+    gpu: &GpuDevice,
+    shader: &ShaderModule,
+    color_format: TextureFormat,
+    sample_count: u32,
+    lit: bool,
+) -> Result<RenderPipeline, GpuError> {
+    let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("acacia.render2d.fill_pipeline_layout"),
+        bind_group_layouts: &[],
+        immediate_size: 0,
+    })?;
+    let constant = BlendComponent {
+        src_factor: BlendFactor::Constant,
+        dst_factor: BlendFactor::Zero,
+        operation: BlendOperation::Add,
+    };
+    let target = |format| ColorTargetState {
+        format,
+        blend: Some(BlendState {
+            color: constant,
+            alpha: constant,
+        }),
+        write_mask: ColorWrites::ALL,
+    };
+    let lit_targets = [
+        Some(target(color_format)),
+        Some(target(SPRITE_NORMAL_FORMAT)),
+    ];
+    let unlit_targets = [Some(target(color_format))];
+    let targets: &[Option<ColorTargetState>] = if lit { &lit_targets } else { &unlit_targets };
+    gpu.create_render_pipeline(&RenderPipelineDescriptor {
+        label: Some(if lit {
+            "acacia.render2d.fill_pipeline_lit"
+        } else {
+            "acacia.render2d.fill_pipeline"
+        }),
+        layout: Some(&layout),
+        vertex: VertexState {
+            module: shader,
+            entry_point: Some("vs_clear"),
+            buffers: &[],
+            compilation_options: PipelineCompilationOptions::default(),
+        },
+        fragment: Some(FragmentState {
+            module: shader,
+            entry_point: Some("fs_clear"),
+            targets,
+            compilation_options: PipelineCompilationOptions::default(),
+        }),
+        primitive: PrimitiveState {
+            topology: PrimitiveTopology::TriangleList,
+            ..PrimitiveState::default()
+        },
+        depth_stencil: None,
+        multisample: MultisampleState {
+            count: sample_count,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
 fn sprite_defines(color_format: TextureFormat, alpha_mode: AlphaMode) -> BTreeSet<String> {
     let mut defines = BTreeSet::new();
     if !color_format.is_srgb() {

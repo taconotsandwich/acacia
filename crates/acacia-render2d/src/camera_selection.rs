@@ -2,6 +2,7 @@ use std::cmp::Ordering;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, World};
+use acacia_render::CurrentRenderCamera;
 
 use crate::camera2d::Camera2D;
 
@@ -77,4 +78,39 @@ pub fn active_camera2d_with_transform(
         |(entity, camera, transform)| selector.consider(entity, *camera, *transform),
     );
     selector.finish()
+}
+
+/// A `Camera2D` with the transform it renders from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RenderCamera2D {
+    pub entity: Entity,
+    pub camera: Camera2D,
+    pub transform: GlobalTransform2D,
+}
+
+/// The active `Camera2D`, which draws last and owns the window's view.
+pub fn active_render_camera2d(world: &World) -> Option<RenderCamera2D> {
+    active_camera2d_with_transform(world).map(|(entity, camera, transform)| RenderCamera2D {
+        entity,
+        camera,
+        transform,
+    })
+}
+
+/// The `Camera2D` the driver is rendering a job for, if the current job is one.
+pub(crate) fn current_camera2d_job(world: &World) -> Option<RenderCamera2D> {
+    let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
+    let row = world.query_one::<(&Camera2D, &GlobalTransform2D), Active, ()>(entity)?;
+    let (camera, transform) = row.get();
+    Some(RenderCamera2D {
+        entity,
+        camera: *camera,
+        transform: *transform,
+    })
+}
+
+/// The `Camera2D` being rendered: the current job's camera, or the active
+/// camera when the job is not a `Camera2D`'s.
+pub fn render_camera2d(world: &World) -> Option<RenderCamera2D> {
+    current_camera2d_job(world).or_else(|| active_render_camera2d(world))
 }

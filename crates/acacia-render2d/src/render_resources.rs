@@ -22,8 +22,9 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
 
 use crate::pipeline::{
-    atlas_bind_group_layout, compile_sprite_shader, create_sprite_pipeline, view_bind_group_layout,
-    SpritePipelineDescriptor, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
+    atlas_bind_group_layout, compile_sprite_shader, create_sprite_fill_pipeline,
+    create_sprite_pipeline, view_bind_group_layout, SpritePipelineDescriptor, UNIT_QUAD_INDICES,
+    UNIT_QUAD_VERTICES,
 };
 #[cfg(feature = "lighting-2d")]
 use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};
@@ -49,6 +50,9 @@ pub struct SpriteRenderResources {
     pipeline_premul_lit: acacia_gpu::api::RenderPipeline,
     #[cfg(feature = "lighting-2d")]
     pipeline_straight_lit: acacia_gpu::api::RenderPipeline,
+    fill_pipeline: acacia_gpu::api::RenderPipeline,
+    #[cfg(feature = "lighting-2d")]
+    fill_pipeline_lit: acacia_gpu::api::RenderPipeline,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
@@ -169,6 +173,11 @@ impl SpriteRenderResources {
                 lit: true,
             },
         )?;
+        let fill_pipeline =
+            create_sprite_fill_pipeline(gpu, &shader_premul, color_format, sample_count, false)?;
+        #[cfg(feature = "lighting-2d")]
+        let fill_pipeline_lit =
+            create_sprite_fill_pipeline(gpu, &shader_premul_lit, color_format, sample_count, true)?;
 
         let quad_vertex_buffer =
             gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -210,6 +219,9 @@ impl SpriteRenderResources {
             pipeline_premul_lit,
             #[cfg(feature = "lighting-2d")]
             pipeline_straight_lit,
+            fill_pipeline,
+            #[cfg(feature = "lighting-2d")]
+            fill_pipeline_lit,
             quad_vertex_buffer,
             quad_index_buffer,
             sampler,
@@ -316,6 +328,20 @@ impl SpriteRenderResources {
             "lit sprite pipeline requires the acacia-light2d package"
         );
         self.pipeline_for(alpha_mode)
+    }
+
+    /// The pipeline that fills a camera's viewport with the blend constant.
+    pub fn fill_pipeline(&self, lit: bool) -> &acacia_gpu::api::RenderPipeline {
+        #[cfg(feature = "lighting-2d")]
+        if lit {
+            return &self.fill_pipeline_lit;
+        }
+        #[cfg(not(feature = "lighting-2d"))]
+        assert!(
+            !lit,
+            "lit sprite pipeline requires the acacia-light2d package"
+        );
+        &self.fill_pipeline
     }
 
     /// True if the cached pipelines match `target_format` and the sample

@@ -1,0 +1,174 @@
+use acacia_app::{App, FrameExecution};
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::Phase;
+use acacia_gpu::{
+    BufferPool, BufferStore, GpuDevice, TextureFormat, TextureHandle, TexturePool, TextureStore,
+};
+use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph};
+use acacia_render2d::{render2d_pipeline_system, Camera2D};
+use glam::Vec2;
+
+use super::render2d_frame::{texture, tilemap_app, SIZE};
+
+const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
+
+fn camera_app(gpu: &GpuDevice) -> (App, TextureHandle) {
+    let mut app = tilemap_app(gpu);
+    let output = texture(
+        gpu,
+        app.world.resource_mut::<TextureStore>(),
+        TextureFormat::Rgba8UnormSrgb,
+    );
+    app.add_resource(RenderGraph::new(SIZE, SIZE));
+    app.add_resource(BufferStore::new());
+    app.add_resource(BufferPool::new());
+    app.add_resource(TexturePool::new());
+    app.world.insert_resource(FrameTarget::imported(
+        FrameTargetKind::Swapchain,
+        output,
+        SIZE,
+        SIZE,
+        TextureFormat::Rgba8UnormSrgb,
+    ));
+    app.add_exclusive_system(Phase::Render, render2d_pipeline_system);
+    (app, output)
+}
+
+fn spawn_camera(app: &mut App, camera: Camera2D, position: Vec2) {
+    let entity = app.world.spawn();
+    app.world.add_component(entity, camera);
+    app.world.add_component(
+        entity,
+        GlobalTransform2D {
+            position,
+            ..Default::default()
+        },
+    );
+}
+
+fn camera(
+    priority: i32,
+    viewport: [f32; 4],
+    mode: CameraClearMode,
+    background: [f32; 4],
+) -> Camera2D {
+    Camera2D {
+        priority,
+        viewport,
+        clear_mode: mode as u8,
+        background_color: background,
+        ..Default::default()
+    }
+}
+
+fn render(app: &mut App, gpu: &GpuDevice, output: TextureHandle) -> Vec<u8> {
+    app.run_frame(FrameExecution::RenderOnly);
+    let textures = app.world.resource::<TextureStore>();
+    pollster::block_on(acacia_gpu::read_texture_rgba8(
+        gpu,
+        textures.texture(output).unwrap(),
+        SIZE,
+        SIZE,
+    ))
+}
+
+fn assert_pixels(pixels: &[u8], expected: &[(u32, u32, [u8; 4])]) {
+    for &(x, y, want) in expected {
+        let start = ((y * SIZE + x) * 4) as usize;
+        let got = &pixels[start..start + 4];
+        assert!(
+            got.iter()
+                .zip(want)
+                .all(|(got, want)| got.abs_diff(want) <= 1),
+            "pixel ({x}, {y}): got {got:?}, want {want:?}"
+        );
+    }
+}
+
+#[test]
+fn each_camera2d_clears_its_own_viewport_and_draws_what_it_sees() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, output) = camera_app(&gpu);
+    // Sees world x in [-56, -24]; the tile's left edge lands at pixel 24.
+    spawn_camera(
+        &mut app,
+        camera(0, [0.0, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, RED),
+        Vec2::new(-40.0, 0.0),
+    );
+    // The active camera sees nothing, so the tile above proves the first
+    // camera's draws were prepared for its own view.
+    spawn_camera(
+        &mut app,
+        camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL),
+        Vec2::splat(1000.0),
+    );
+
+    let pixels = render(&mut app, &gpu, output);
+
+    assert_pixels(
+        &pixels,
+        &[
+            (4, 32, [255, 0, 0, 255]),
+            (20, 32, [255, 0, 0, 255]),
+            (28, 32, [255; 4]),
+            (36, 32, [0, 128, 255, 255]),
+            (60, 32, [0, 128, 255, 255]),
+        ],
+    );
+}
+
+#[test]
+fn a_dont_clear_camera2d_draws_over_the_previous_camera() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, output) = camera_app(&gpu);
+    spawn_camera(
+        &mut app,
+        camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED),
+        Vec2::new(1000.0, 0.0),
+    );
+    // Sees world x in [16, 48]; the tile ends at x = 32, pixel 48.
+    spawn_camera(
+        &mut app,
+        camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::DontClear, TEAL),
+        Vec2::new(32.0, 0.0),
+    );
+
+    let pixels = render(&mut app, &gpu, output);
+
+    assert_pixels(
+        &pixels,
+        &[
+            (16, 32, [255, 0, 0, 255]),
+            (40, 32, [255; 4]),
+            (56, 32, [255, 0, 0, 255]),
+        ],
+    );
+}
+
+#[test]
+fn the_higher_priority_camera2d_renders_last() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, output) = camera_app(&gpu);
+    // Spawned first but drawn last: the tile covers its left half.
+    spawn_camera(
+        &mut app,
+        camera(1, [0.0, 0.0, 1.0, 1.0], CameraClearMode::DontClear, TEAL),
+        Vec2::new(32.0, 0.0),
+    );
+    spawn_camera(
+        &mut app,
+        camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED),
+        Vec2::splat(1000.0),
+    );
+
+    let pixels = render(&mut app, &gpu, output);
+
+    assert_pixels(&pixels, &[(16, 32, [255; 4]), (48, 32, [255, 0, 0, 255])]);
+}

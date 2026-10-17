@@ -255,6 +255,16 @@ fn runtime_render_package_plugins_are_split_from_render_pipeline() {
 }
 
 #[test]
+fn runtime_2d_render_pipeline_draws_every_camera2d() {
+    let render_src = include_str!("../plugins/render.rs");
+
+    assert!(
+        render_src.contains("acacia_render2d::render2d_pipeline_system"),
+        "a 2D composition must render each active Camera2D as its own job"
+    );
+}
+
+#[test]
 fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
     let ffi_exports_src = include_str!("../ffi_exports.rs");
     let supplemental_src = include_str!("../ffi_exports/supplemental.rs");

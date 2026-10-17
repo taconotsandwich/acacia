@@ -321,6 +321,29 @@ pub fn active_camera2d_clear_color(
     })
 }
 
+/// The clear colour that stores `background` in a `format` attachment. Sprites
+/// write sRGB-encoded values to a non-sRGB target, so the authored colour
+/// clears such a target as it is, and is linearized for an sRGB target, which
+/// encodes it on store. Alpha is passed through unchanged.
+pub(crate) fn camera2d_clear_color(
+    background: [f32; 4],
+    format: acacia_gpu::api::TextureFormat,
+) -> acacia_gpu::api::Color {
+    let channel = |value: f32| {
+        if format.is_srgb() {
+            srgb_to_linear(value) as f64
+        } else {
+            value as f64
+        }
+    };
+    acacia_gpu::api::Color {
+        r: channel(background[0]),
+        g: channel(background[1]),
+        b: channel(background[2]),
+        a: background[3] as f64,
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/camera2d/mod.rs"]
 mod tests;

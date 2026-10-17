@@ -5,6 +5,7 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera_selection::RenderCamera2D;
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
@@ -154,6 +155,32 @@ fn collect_culls_sprite_off_screen() {
 
     let frame = collect_sprites(&world);
     assert_eq!(frame.sprites.len(), 0);
+}
+
+#[test]
+fn collect_culls_against_the_camera_it_is_given() {
+    let mut world = world_with_camera((800, 600));
+    let atlas = loaded_atlas();
+    let sprite = loaded_sprite(atlas);
+    let e = world.spawn();
+    world.add_component(e, SpriteRenderer::new(sprite));
+    world.add_component(e, make_global(Vec2::new(1_000.0, 0.0)));
+    let camera = RenderCamera2D {
+        entity: world.spawn(),
+        camera: Camera2D::default(),
+        transform: make_global(Vec2::new(1_000.0, 0.0)),
+    };
+
+    let mut frame = CollectedFrame::default();
+    collect_sprites_into(
+        &world,
+        Some(&camera),
+        &mut frame,
+        &mut SpriteCollectScratch::default(),
+    );
+
+    assert_eq!(frame.sprites.len(), 1);
+    assert!(collect_sprites(&world).sprites.is_empty());
 }
 
 #[test]

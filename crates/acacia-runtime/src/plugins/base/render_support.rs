@@ -13,7 +13,7 @@ pub(super) fn add_renderer_plugin(app: &mut App, config: &RuntimeConfig) {
             return;
         }
         app.add_plugin(acacia_render::RenderCorePlugin);
-        crate::plugins::render::add_core_render_pipeline(app);
+        crate::plugins::render::add_core_render_pipeline(app, config);
     }
 }
 

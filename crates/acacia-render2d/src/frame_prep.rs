@@ -20,6 +20,7 @@ use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, TextureHandle};
 use bytemuck::cast_slice;
 
+use crate::camera_selection::{active_render_camera2d, RenderCamera2D};
 use crate::instance::SpriteInstance;
 use crate::render_feature::{
     collect_sprites_into, CollectedFrame, CollectedSprite, SpriteCollectScratch,
@@ -200,6 +201,13 @@ impl Resource for SpriteFramePrepScratch {}
 /// independently checks for the prepared resources and skips drawing when
 /// they're absent.
 pub fn prepare_sprite_frame_system(world: &mut World) {
+    let camera = active_render_camera2d(world);
+    prepare_sprite_frame(world, camera.as_ref());
+}
+
+/// Collect and upload the sprites `camera` sees, so the draws that follow
+/// render them.
+pub(crate) fn prepare_sprite_frame(world: &mut World, camera: Option<&RenderCamera2D>) {
     if world.get_resource::<GpuDevice>().is_none() {
         return;
     }
@@ -212,7 +220,12 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
         .unwrap_or_default();
 
     // Phase 1: collect sprites (CPU-side; reads world immutably).
-    collect_sprites_into(world, &mut scratch.collected, &mut scratch.collect_scratch);
+    collect_sprites_into(
+        world,
+        camera,
+        &mut scratch.collected,
+        &mut scratch.collect_scratch,
+    );
     let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
     resolve_sprite_normal_textures(&mut scratch.collected.sprites, normal_bindings.as_deref());
     drop(normal_bindings);
