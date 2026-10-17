@@ -108,7 +108,7 @@ fn dispatch_host(
             | LauncherRoute::LauncherLauncherCreateProject),
         ) => services.project_windows().dispatch_host_route(
             route,
-            &services.session().borrow(),
+            &mut services.session().borrow_mut(),
             request,
         ),
         _ => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),

@@ -57,7 +57,7 @@ impl ProjectWindowCoordinator {
     /// The supplied session remains loaded with its current project.
     pub fn open(
         &self,
-        session: &EditorSession,
+        session: &mut EditorSession,
         project_root: &Path,
     ) -> Result<LauncherProjectResult, ProjectWindowError> {
         let result = session
@@ -70,7 +70,7 @@ impl ProjectWindowCoordinator {
     /// The supplied session remains loaded with its current project.
     pub fn create(
         &self,
-        session: &EditorSession,
+        session: &mut EditorSession,
         project_root: &Path,
         template_id: Option<String>,
     ) -> Result<LauncherProjectResult, ProjectWindowError> {
@@ -85,7 +85,7 @@ impl ProjectWindowCoordinator {
     pub fn dispatch_host_route(
         &self,
         route: LauncherRoute,
-        session: &EditorSession,
+        session: &mut EditorSession,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
         let command = match LauncherProjectCommand::parse(route, request) {

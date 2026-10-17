@@ -342,3 +342,60 @@ fn session_snapshot_publishes_only_through_publish_snapshot() {
     );
     assert!(std::sync::Arc::ptr_eq(&published, &handle.read().snapshot));
 }
+
+#[test]
+fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
+    use std::time::{Duration, SystemTime};
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("recents.toml");
+    // Recents another window wrote, naming one project. Names of one length
+    // keep the file's length, so only its time tells the stamp it changed.
+    let write = |name: &str, modified: SystemTime| {
+        std::fs::write(
+            &path,
+            format!("[[projects]]\nname = \"{name}\"\npath = \"/{name}\"\n"),
+        )
+        .unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(modified).unwrap();
+    };
+    let published = |session: &EditorSession| -> Vec<String> {
+        session
+            .publish_snapshot()
+            .recent_projects
+            .iter()
+            .map(|project| project.name.clone())
+            .collect()
+    };
+    let read_at = SystemTime::now() - Duration::from_secs(60);
+    write("First", read_at);
+    let mut session =
+        EditorSession::default().with_launcher(LauncherService::with_recents_path(&path));
+    assert_eq!(published(&session), ["First"]);
+
+    // The same length and time: the stamp vouches for the last read.
+    write("Other", read_at);
+    assert_eq!(published(&session), ["First"], "a publish reads no file");
+    assert!(
+        !session.reread_recent_projects(),
+        "an unchanged stamp does not read the file"
+    );
+    assert_eq!(published(&session), ["First"]);
+
+    write("Other", read_at + Duration::from_secs(30));
+    assert!(
+        session.reread_recent_projects(),
+        "a changed stamp reads the file"
+    );
+    assert_eq!(
+        published(&session),
+        ["Other"],
+        "another window's write shows"
+    );
+
+    session.clear_recent_projects().unwrap();
+    assert!(
+        published(&session).is_empty(),
+        "the session's own write shows"
+    );
+}

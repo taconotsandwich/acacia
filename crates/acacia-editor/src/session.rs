@@ -200,9 +200,11 @@ pub struct EditorSession {
     timeline_view: crate::presentation::timeline::TimelineView,
     workspace: WorkspaceDomain,
     snapshots: SnapshotHandle,
-    /// What the recents file stamped as when the background scan last read
-    /// it, so the scan reads it again only once it changed.
+    /// What the recents file stamped as when the session last read it, and
+    /// the recents it held, so a snapshot reads no file and the recents are
+    /// read again only once the file changed.
     recents_stamp: Option<crate::file_stamp::FileStamp>,
+    recent_projects: Vec<RecentProjectEntry>,
     launcher: LauncherService,
     extensions: ExtensionDomain,
     #[cfg(feature = "editor-package-acacia-graph")]
@@ -224,7 +226,7 @@ impl Default for EditorSession {
     fn default() -> Self {
         let workspace = WorkspaceDomain::default();
         let snapshots = SnapshotHandle::new(workspace.state.snapshot());
-        Self {
+        let mut session = Self {
             workspace,
             presentation: crate::presentation::EditorPresentation::default(),
             log_view: crate::presentation::activity::LogView::default(),
@@ -232,6 +234,7 @@ impl Default for EditorSession {
             timeline_view: crate::presentation::timeline::TimelineView::default(),
             snapshots,
             recents_stamp: None,
+            recent_projects: Vec::new(),
             launcher: LauncherService::new(),
             extensions: ExtensionDomain::default(),
             #[cfg(feature = "editor-package-acacia-graph")]
@@ -247,7 +250,9 @@ impl Default for EditorSession {
             package_refresh_commit_marker_sync_fault: false,
             #[cfg(test)]
             package_refresh_retirement_fault: false,
-        }
+        };
+        session.reread_recents();
+        session
     }
 }
 
@@ -263,11 +268,13 @@ impl EditorSession {
     pub fn with_launcher(mut self, launcher: LauncherService) -> Self {
         self.launcher = launcher;
         self.recents_stamp = None;
+        self.reread_recents();
         self
     }
 
+    /// The recent projects as the session last read them.
     pub fn recent_projects(&self) -> Vec<RecentProjectEntry> {
-        self.launcher.recent_projects()
+        self.recent_projects.clone()
     }
 
     pub fn validate_recent_project(&self, path: impl AsRef<Path>) -> RecentProjectStatus {
@@ -275,54 +282,54 @@ impl EditorSession {
     }
 
     pub fn open_project_for_new_window(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.open_project(path)
+        self.write_recents(|launcher| launcher.open_project(path))
     }
 
     pub fn create_project_for_new_window(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
         template_id: Option<String>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.create_project(path, template_id)
+        self.write_recents(|launcher| launcher.create_project(path, template_id))
     }
 
     pub fn register_existing_project(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.register_existing_project(path)
+        self.write_recents(|launcher| launcher.register_existing_project(path))
     }
 
     pub(crate) fn record_opened_project(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.record_opened_project(path)
+        self.write_recents(|launcher| launcher.record_opened_project(path))
     }
 
     pub(crate) fn record_created_project(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.record_created_project(path)
+        self.write_recents(|launcher| launcher.record_created_project(path))
     }
 
-    pub fn prune_recent_projects(&self) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.prune_unavailable_recent_projects()
+    pub fn prune_recent_projects(&mut self) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.write_recents(LauncherService::prune_unavailable_recent_projects)
     }
 
-    pub fn clear_recent_projects(&self) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.clear_recent_projects()
+    pub fn clear_recent_projects(&mut self) -> Result<LauncherProjectResult, LauncherServiceError> {
+        self.write_recents(LauncherService::clear_recent_projects)
     }
 
     pub fn remove_recent_project(
-        &self,
+        &mut self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.launcher.remove_recent_project(path)
+        self.write_recents(|launcher| launcher.remove_recent_project(path))
     }
 
     pub fn register_inspector_editor(&mut self, descriptor: InspectorEditorDescriptor) {

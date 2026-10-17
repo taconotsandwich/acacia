@@ -43,7 +43,8 @@ pub fn prepare_editor(
 fn prepare_project(project: &Path) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
     validate_startup_editor_package_support(project).map_err(std::io::Error::other)?;
     let (host, mut session) = open_project(project)?;
-    if let Err(error) = session.register_existing_project(Path::new(session.project_path())) {
+    let project_path = session.project_path().to_owned();
+    if let Err(error) = session.register_existing_project(&project_path) {
         session.push_console_entry(ConsoleEntry::warn(
             format!("Could not register startup project in recents: {error}"),
             "project",

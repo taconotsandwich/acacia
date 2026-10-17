@@ -126,10 +126,10 @@ fn project_command_inherits_the_graphics_backend_choice() {
 fn open_reports_project_validation_before_attempting_to_spawn() {
     let temp = tempfile::tempdir().expect("tempdir");
     let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let session = isolated_session(&temp);
+    let mut session = isolated_session(&temp);
 
     let error = coordinator
-        .open(&session, &temp.path().join("missing-project"))
+        .open(&mut session, &temp.path().join("missing-project"))
         .expect_err("invalid project must be rejected");
 
     assert!(matches!(error, ProjectWindowError::Project(_)));
@@ -140,10 +140,10 @@ fn create_distinguishes_a_post_scaffold_spawn_failure() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project = temp.path().join("created-project");
     let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let session = isolated_session(&temp);
+    let mut session = isolated_session(&temp);
 
     let error = coordinator
-        .create(&session, &project, None)
+        .create(&mut session, &project, None)
         .expect_err("missing editor executable must reject the spawn");
 
     let ProjectWindowError::Spawn { result, source } = error else {
@@ -166,12 +166,12 @@ fn create_distinguishes_a_post_scaffold_spawn_failure() {
 fn host_open_requires_the_canonical_path_argument() {
     let temp = tempfile::tempdir().expect("tempdir");
     let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let session = isolated_session(&temp);
+    let mut session = isolated_session(&temp);
     let request = EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT);
 
     let response = coordinator.dispatch_host_route(
         LauncherRoute::LauncherLauncherOpenProject,
-        &session,
+        &mut session,
         &request,
     );
 
@@ -191,7 +191,7 @@ fn host_open_keeps_the_visible_session_on_its_current_project() {
     let candidate_project = root.join("candidate-project");
     let (session, _) =
         EditorSession::create_project(&current_project, None).expect("create current project");
-    let session = session.with_launcher(LauncherService::with_recents_path(
+    let mut session = session.with_launcher(LauncherService::with_recents_path(
         temp.path().join("recent-projects.toml"),
     ));
     EditorSession::create_project(&candidate_project, None).expect("create candidate project");
@@ -201,7 +201,7 @@ fn host_open_keeps_the_visible_session_on_its_current_project() {
 
     let response = coordinator.dispatch_host_route(
         LauncherRoute::LauncherLauncherOpenProject,
-        &session,
+        &mut session,
         &request,
     );
 
@@ -216,7 +216,7 @@ fn host_open_keeps_the_visible_session_on_its_current_project() {
 fn host_create_parses_options_and_maps_spawn_failure_to_io() {
     let temp = tempfile::tempdir().expect("tempdir");
     let coordinator = ProjectWindowCoordinator::new(temp.path().join("missing-editor"));
-    let session = isolated_session(&temp);
+    let mut session = isolated_session(&temp);
     let project_name = "remote-created";
     let options = EditorHostValue::Object(BTreeMap::from([
         ("name".to_string(), project_name.into()),
@@ -231,7 +231,7 @@ fn host_create_parses_options_and_maps_spawn_failure_to_io() {
 
     let response = coordinator.dispatch_host_route(
         LauncherRoute::LauncherLauncherCreateProject,
-        &session,
+        &mut session,
         &request,
     );
 

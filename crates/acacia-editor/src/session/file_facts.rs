@@ -4,7 +4,10 @@ use crate::presentation::{GameViewSettings, GameViewSize};
 use crate::state::AnimationPanelView;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::TimelinePanelView;
-use crate::{recent::RecentProjectEntry, state::EditorPanelSnapshot};
+use crate::{
+    recent::{LauncherService, RecentProjectEntry},
+    state::EditorPanelSnapshot,
+};
 
 /// What the snapshot shows from files the session does not own: another
 /// window can rewrite the recents, and any editor the selected timeline or
@@ -25,7 +28,7 @@ impl FileFacts {
     /// Read the files as they are now.
     pub(super) fn read(session: &EditorSession) -> Self {
         Self {
-            recent_projects: session.launcher.recent_projects(),
+            recent_projects: session.recent_projects.clone(),
             player_window_size: session.workspace.player_window_size(),
             // The Timeline and Animation panels bind against different
             // selected `.acaciadata` types. Parse them here (the session can
@@ -70,9 +73,27 @@ impl EditorSession {
     /// them, and report whether they differ from the published ones, so a
     /// caller polling the disk can publish.
     pub fn reread_recent_projects(&mut self) -> bool {
-        self.launcher
+        self.reread_recents();
+        self.recent_projects != self.snapshots.read().snapshot.recent_projects
+    }
+
+    /// Read the recents again if their file changed since the session last
+    /// read it: another window can rewrite it, and a launcher call here does.
+    pub(super) fn reread_recents(&mut self) {
+        if let Some(recents) = self
+            .launcher
             .recent_projects_if_changed(&mut self.recents_stamp)
-            .is_some_and(|recents| recents != self.snapshots.read().snapshot.recent_projects)
+        {
+            self.recent_projects = recents;
+        }
+    }
+
+    /// Make a launcher call that can rewrite the recents, then read them
+    /// again so the next snapshot shows what it wrote.
+    pub(super) fn write_recents<T>(&mut self, write: impl FnOnce(&LauncherService) -> T) -> T {
+        let result = write(&self.launcher);
+        self.reread_recents();
+        result
     }
 
     /// Read the player settings again if their file changed since this last
