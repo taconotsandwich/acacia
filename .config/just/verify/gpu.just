@@ -44,6 +44,14 @@ gpu-runtime-offscreen-render:
 gpu-texture-readback:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- texture_readback::
 
+# GPU transfer statistics
+[group("gpu"), group("mac")]
+[metadata("id=gpu.transfer-statistics", "timeout=450", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-transfer-statistics:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- transfer_statistics::
+
 # GPU ordered compute-copy-readback contract
 [group("gpu"), group("gpu-readback"), group("mac")]
 [metadata("id=gpu.ordered-compute-readback", "timeout=300", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
