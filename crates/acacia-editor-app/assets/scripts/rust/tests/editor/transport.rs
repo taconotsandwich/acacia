@@ -216,6 +216,64 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     thread.stop().unwrap();
 }
 
+/// Play gives the Game View the keyboard, as Unity's Game View takes focus on
+/// entering Play, so the game starts focused, and Stop gives the keyboard back
+/// to the panel that had it, unless a press during Play moved it.
+#[test]
+fn play_focuses_the_game_view_and_stop_gives_the_keyboard_back() {
+    let (_temp, mut app, thread, entity) = project(Backend::default());
+    let filter = press_focus::focus_the_filter(&mut app, entity);
+    let frame = {
+        let store = app.world.resource::<UiDocumentStore>();
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle("game-input")
+            .unwrap()
+    };
+    let game_focused = |thread: &SessionThread| {
+        thread
+            .handle()
+            .with_session(|session| session.play_viewport().focused)
+            .unwrap()
+    };
+    enter(&mut app, &thread, entity);
+    // Entering Play shows the Game View's tab, as the host's dock does.
+    activity::show(&mut app, "game-view");
+    assert_eq!(
+        press_focus::focused(&app),
+        Some(frame),
+        "Play gives the Game View the keyboard"
+    );
+    assert!(game_focused(&thread), "the game starts focused");
+    press(&mut app, entity, "game-transport-stop");
+    assert_eq!(play_state(&thread), PlaySessionState::Stopped);
+    assert_eq!(
+        press_focus::focused(&app),
+        Some(filter),
+        "Stop gives the keyboard back to the panel that had it"
+    );
+    assert!(!game_focused(&thread));
+
+    activity::show(&mut app, "viewport");
+    enter(&mut app, &thread, entity);
+    activity::show(&mut app, "game-view");
+    assert_eq!(press_focus::focused(&app), Some(frame));
+    let status = menus::point(&app, entity, "status", None);
+    click_at(&mut app, status);
+    let pressed = press_focus::focused(&app);
+    assert_ne!(pressed, Some(frame));
+    press(&mut app, entity, "game-transport-stop");
+    assert_eq!(play_state(&thread), PlaySessionState::Stopped);
+    assert_eq!(
+        press_focus::focused(&app),
+        pressed,
+        "Stop leaves the keyboard where a press during Play put it"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// A play action that fails is reported in the console as a `play` error,
 /// where the Log and the Debugger's Errors rows read it, as Slint reports
 /// every failed transport action; no toast tells it.

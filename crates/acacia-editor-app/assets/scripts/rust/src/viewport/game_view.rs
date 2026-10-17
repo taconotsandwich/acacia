@@ -8,8 +8,8 @@ use acacia_ui::script::{
     UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiLengthPercentage, UiStyleValue,
-    UiStyleValueData, UiValueData,
+    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
+    UiStyleValue, UiStyleValueData, UiValueData,
 };
 
 use crate::{
@@ -27,6 +27,9 @@ pub(crate) struct GameView {
     stats: bool,
     /// The stage size the frame was last fitted to.
     stage: Option<[f32; 2]>,
+    /// What held the keyboard when Play gave it to the frame, until Play
+    /// ends.
+    before_play: Option<Option<UiElementId>>,
 }
 
 impl GameView {
@@ -147,6 +150,47 @@ impl GameView {
             elements.get("game-profile-popup"),
             labels.len(),
         );
+    }
+
+    /// Give the frame the keyboard once Play shows it, as Unity's Game View
+    /// takes focus on entering Play, so the game starts focused. Once Play
+    /// ends the keyboard goes back to what held it before, unless a press
+    /// during Play took it from the frame.
+    pub fn focus_play(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        elements: &Elements,
+        window: u64,
+        focused: Option<UiElementId>,
+        playing: bool,
+        live: bool,
+    ) {
+        let Some(frame) = elements.get("game-input") else {
+            return;
+        };
+        if playing {
+            // A frame not yet laid out would lose the keyboard as it took it.
+            if live && self.before_play.is_none() {
+                self.before_play = Some(focused);
+                commands.focus(frame);
+            }
+        } else if let Some(before) = self.before_play.take() {
+            if focused == Some(frame) && before != Some(frame) {
+                // What had the keyboard may be hidden now, behind the Game
+                // View's tab, and then nothing keeps it.
+                commands.clear_focus(window);
+                if let Some(before) = before {
+                    commands.focus(before);
+                }
+            }
+        }
+    }
+
+    /// Whether the frame shows, laid out, where it can hold the keyboard.
+    pub fn live(snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+        elements
+            .get("game-input")
+            .is_some_and(|frame| super::keyboard::is_live(snapshot, frame))
     }
 
     /// The size of the stage the frame is fitted into, once laid out.

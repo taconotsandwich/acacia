@@ -61,6 +61,22 @@ impl EditorShell {
                     )
                 });
         if let Some(window) = window {
+            let playing = session.read().snapshot.play_session_state.is_active();
+            let live = cx
+                .resource::<UiPresentationSnapshot>()
+                .is_some_and(|snapshot| {
+                    crate::viewport::game_view::GameView::live(&snapshot, &self.elements)
+                });
+            if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+                self.viewport.game.focus_play(
+                    &mut commands,
+                    &self.elements,
+                    window.0,
+                    focused,
+                    playing,
+                    live,
+                );
+            }
             self.run_menu_item(cx, session, window);
         }
         // An open popup takes the keys, and the Escape that closed one is

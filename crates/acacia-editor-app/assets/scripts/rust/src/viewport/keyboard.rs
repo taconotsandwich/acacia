@@ -129,7 +129,7 @@ impl Viewport {
     }
 }
 
-fn is_live(snapshot: &UiPresentationSnapshot, element: UiElementId) -> bool {
+pub(super) fn is_live(snapshot: &UiPresentationSnapshot, element: UiElementId) -> bool {
     snapshot.element(element).is_some_and(|element| {
         element.visible.get()
             && element.enabled.get()
