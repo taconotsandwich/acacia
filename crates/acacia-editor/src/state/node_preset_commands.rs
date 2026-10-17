@@ -6,7 +6,7 @@ use super::component_tables::component_default_table;
 use super::console::ConsoleEntry;
 use super::node_placement::{DimensionEdgeFraming, NewNodeParent};
 use super::node_validation::{validate_node_name, validate_node_transform};
-use super::{dimension_label, EditorState, EditorStateError, Node, NodeDimension};
+use super::{EditorState, EditorStateError, Node, NodeDimension};
 
 impl EditorState {
     /// Create a node pre-fitted with `components` as ONE undoable action.
@@ -130,28 +130,12 @@ impl EditorState {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        let mut parent_id = self.resolve_new_node_parent(parent)?;
-        if let Some(selected_parent) = parent_id.clone() {
-            if let Err(error) = self.check_dimension_edge(
-                DimensionEdgeFraming::Create,
-                dimension,
-                Some(&selected_parent),
-            ) {
-                if parent != NewNodeParent::SelectionOrTopLevel {
-                    return Err(error);
-                }
-                let parent_dim = self.node_dimension_for_id(&selected_parent);
-                self.console_entries.push(ConsoleEntry::info(
-                    format!(
-                        "Created {} {base_name} at top level: the selected {} node cannot parent it.",
-                        dimension_label(dimension),
-                        dimension_label(parent_dim)
-                    ),
-                    "world nodes",
-                ));
-                parent_id = None;
-            }
-        }
+        let parent_id = self.resolve_new_node_parent(parent, dimension)?;
+        self.check_dimension_edge(
+            DimensionEdgeFraming::Create,
+            dimension,
+            parent_id.as_deref(),
+        )?;
         let order = self.next_sibling_order(parent_id.as_deref());
         let node_id = Uuid::new_v4().to_string();
         let node_name = self.next_node_name(base_name);

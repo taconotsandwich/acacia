@@ -29,6 +29,8 @@ mod component_fields;
 mod component_rows;
 #[path = "diagnostics.rs"]
 mod diagnostics;
+#[path = "dimension_placement.rs"]
+mod dimension_placement;
 #[path = "dimensions.rs"]
 mod dimensions;
 #[path = "dimensions_general.rs"]

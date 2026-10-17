@@ -33,8 +33,9 @@ impl EditorState {
     /// always lands at the file root (the deterministic headless-protocol
     /// default), [`NewNodeParent::Under`] nests under a specific node, and
     /// [`NewNodeParent::SelectionOrTopLevel`] reproduces the GUI's
-    /// create-under-the-current-selection behavior. Only the selection-aware
-    /// variant consults the editor selection.
+    /// create-under-the-current-selection behavior, moving up to the nearest
+    /// ancestor that accepts the kind. Only the selection-aware variant
+    /// consults the editor selection.
     ///
     /// The dimension creates the node with exactly that kind and routes the
     /// optional transform accordingly: a 3D node keeps the 3D transform, a 2D
@@ -60,7 +61,7 @@ impl EditorState {
         }
 
         let mut after_nodes = self.nodes.clone();
-        let parent_id = self.resolve_new_node_parent(parent)?;
+        let parent_id = self.resolve_new_node_parent(parent, dimension)?;
         let order = self.next_sibling_order(parent_id.as_deref());
         let node_id = Uuid::new_v4().to_string();
         let node_name = name

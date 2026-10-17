@@ -175,23 +175,6 @@ impl EditorState {
         Some(resolve_node_data_dimension(root, version))
     }
 
-    pub(super) fn parent_for_new_node(&self) -> Result<Option<String>, EditorStateError> {
-        if self.nodes.is_empty() {
-            return Ok(None);
-        }
-
-        if !self.selected_node_id.is_empty()
-            && self
-                .nodes
-                .iter()
-                .any(|node| node.id == self.selected_node_id)
-        {
-            return Ok(Some(self.selected_node_id.clone()));
-        }
-
-        Ok(None)
-    }
-
     pub(super) fn root_node_ids(&self) -> Vec<String> {
         self.nodes
             .iter()
