@@ -1,3 +1,7 @@
+use std::sync::Mutex;
+
+use tracing_subscriber::layer::SubscriberExt;
+
 use super::*;
 
 #[test]
@@ -109,4 +113,71 @@ fn baked_shaders_must_hold_the_active_backend_among_any_others() {
             BackendId::METAL.get()
         ))
     );
+}
+
+/// Records the message of every INFO event.
+#[derive(Clone, Default)]
+struct InfoLines(Arc<Mutex<Vec<String>>>);
+
+#[derive(Default)]
+struct Message(String);
+
+impl tracing::field::Visit for Message {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+}
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for InfoLines {
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _context: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        if *event.metadata().level() == tracing::Level::INFO {
+            let mut message = Message::default();
+            event.record(&mut message);
+            self.0.lock().unwrap().push(message.0);
+        }
+    }
+}
+
+/// The INFO lines `action` logs.
+fn info_lines(action: impl FnOnce()) -> Vec<String> {
+    let lines = InfoLines::default();
+    tracing::subscriber::with_default(tracing_subscriber::registry().with(lines.clone()), action);
+    let captured = lines.0.lock().unwrap().clone();
+    captured
+}
+
+#[test]
+fn startup_logs_the_kind_of_backend_the_device_runs_on() {
+    for (id, name, wgpu_api, line) in [
+        (
+            acacia_gpu::BackendId::METAL,
+            "metal",
+            None,
+            "graphics backend: native Metal",
+        ),
+        (
+            acacia_gpu::BackendId::VULKAN,
+            "ash",
+            None,
+            "graphics backend: native Vulkan",
+        ),
+        (
+            acacia_gpu::BackendId::WGPU,
+            "wgpu",
+            Some("Vulkan"),
+            "graphics backend: wgpu on Vulkan",
+        ),
+    ] {
+        let backend = acacia_gpu::LinkedBackend {
+            id,
+            name: name.to_owned(),
+        };
+        assert_eq!(info_lines(|| log_backend(&backend, wgpu_api)), [line]);
+    }
 }

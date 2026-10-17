@@ -52,6 +52,7 @@ fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig) -> bool {
             crate::StartupFailure::record(app, format!("graphics startup failed: {error}"));
             return false;
         }
+        crate::graphics::log_active_backend(&app.world.resource::<acacia_gpu::GpuDevice>());
         #[cfg(feature = "acacia-compute")]
         if config.has_package("acacia-compute") {
             app.add_plugin(acacia_gpu::GpuComputePlugin);

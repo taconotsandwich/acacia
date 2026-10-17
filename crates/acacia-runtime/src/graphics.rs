@@ -19,6 +19,22 @@ pub(crate) fn install(app: &mut App, config: &RuntimeConfig) -> Result<(), Strin
     Ok(())
 }
 
+/// Logs which backend the opened graphics device runs on, and never the
+/// adapter it opened.
+pub(crate) fn log_active_backend(gpu: &acacia_gpu::GpuDevice) {
+    log_backend(gpu.backend(), gpu.wgpu_api());
+}
+
+fn log_backend(backend: &acacia_gpu::LinkedBackend, wgpu_api: Option<&str>) {
+    let kind = match wgpu_api {
+        Some(api) => format!("wgpu on {api}"),
+        None if backend.id == acacia_gpu::BackendId::METAL => "native Metal".to_owned(),
+        None if backend.id == acacia_gpu::BackendId::VULKAN => "native Vulkan".to_owned(),
+        None => backend.name.clone(),
+    };
+    tracing::info!("graphics backend: {kind}");
+}
+
 /// The project's graphics settings with the backend `ACACIA_GRAPHICS_BACKEND`
 /// names, when it names one. The launcher sets it for the editor it starts.
 fn gpu_config(

@@ -260,6 +260,20 @@ impl WgpuDevice {
     }
 }
 
+/// The graphics API wgpu drives `device` through, or `None` when `device` is
+/// not a wgpu device.
+pub fn graphics_api(device: &dyn RhiDevice) -> Option<&'static str> {
+    let device = device.as_any().downcast_ref::<WgpuDevice>()?;
+    Some(match device.adapter.get_info().backend {
+        wgpu::Backend::Noop => "no-op",
+        wgpu::Backend::Vulkan => "Vulkan",
+        wgpu::Backend::Metal => "Metal",
+        wgpu::Backend::Dx12 => "Direct3D 12",
+        wgpu::Backend::Gl => "OpenGL",
+        wgpu::Backend::BrowserWebGpu => "WebGPU",
+    })
+}
+
 impl RhiDevice for WgpuDevice {
     fn as_any(&self) -> &(dyn std::any::Any + Send + Sync) {
         self

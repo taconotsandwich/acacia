@@ -129,6 +129,7 @@ async fn build_web_app(
         let web_2d_only = cfg!(feature = "acacia-rendering2d") && config.is_2d_only();
         plugins::base::add_platform_plugins_before_gpu(app, &config);
         crate::graphics::install(app, &config).map_err(RuntimeError::Web)?;
+        crate::graphics::log_active_backend(&gpu);
         acacia_gpu::GpuPlugin::insert_device(app, gpu);
         #[cfg(feature = "acacia-compute")]
         if config.has_package("acacia-compute") {

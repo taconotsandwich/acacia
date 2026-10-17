@@ -70,6 +70,26 @@ impl GpuDevice {
         &self.adapter
     }
 
+    /// The graphics API wgpu drives this device through, or `None` when the
+    /// device runs on a native backend.
+    #[must_use]
+    pub fn wgpu_api(&self) -> Option<&'static str> {
+        #[cfg(any(
+            feature = "wgpu-alternative",
+            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+        ))]
+        {
+            acacia_rhi_wgpu::graphics_api(self.raw.as_ref())
+        }
+        #[cfg(not(any(
+            feature = "wgpu-alternative",
+            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+        )))]
+        {
+            None
+        }
+    }
+
     /// How the CPU writes submitted to this device reached their destinations.
     #[must_use]
     pub fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {

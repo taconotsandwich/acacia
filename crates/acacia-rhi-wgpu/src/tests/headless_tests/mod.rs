@@ -17,7 +17,7 @@ use acacia_rhi::{
     ShaderStages, TransferCommand, TransferPacket,
 };
 
-use crate::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuBackendFactory};
+use crate::{encode_wgpu_backend_abi, graphics_api, WgpuBackendAbi, WgpuBackendFactory};
 
 pub(crate) fn reserve_native_device() -> Option<std::sync::MutexGuard<'static, ()>> {
     // Concurrent fresh Metal devices can exhaust native resources and leave
@@ -159,6 +159,26 @@ fn buffers_are_never_reported_idle() {
     assert!(!device.buffer_idle(buffer).unwrap());
     device.destroy(ObjectHandle::Buffer(buffer)).unwrap();
     assert!(device.buffer_idle(buffer).is_err());
+}
+
+/// A wgpu device names the API wgpu opened it on, one of the primary
+/// backends the factory enumerates.
+#[test]
+fn a_wgpu_device_names_the_api_it_runs_on() {
+    let _device_reservation = reserve_native_device();
+    let device = if gpu_is_required() {
+        required_test_device()
+    } else {
+        let Some(device) = optional_test_device() else {
+            return;
+        };
+        device
+    };
+    let api = graphics_api(device.as_ref());
+    assert!(
+        matches!(api, Some("Vulkan" | "Metal" | "Direct3D 12")),
+        "{api:?}"
+    );
 }
 
 fn required_test_device() -> Arc<dyn RhiDevice> {
