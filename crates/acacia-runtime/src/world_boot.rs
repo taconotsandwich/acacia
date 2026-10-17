@@ -244,10 +244,11 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 }
 
 /// Apply the project's build-time-compiled renderer onto the plugin-assembled
-/// pipeline. The producer (`acacia-build`) resolves the project's selected
-/// camera renderer asset (2D or 3D) plus its feature assets and bakes the
-/// compiled `PipelineConfig` into the runtime manifest; this decodes that
-/// payload and merges its features onto the live `RenderPipeline` through the
+/// pipeline. The producer (`acacia-build`) compiles the project's camera
+/// renderer assets plus their feature assets and bakes each `PipelineConfig`
+/// into the runtime manifest; this decodes the default renderer of the camera
+/// kind the build draws through (Camera2D in a 2D-only build, Camera3D
+/// otherwise) and merges its features onto the live `RenderPipeline` through the
 /// render crate's constructor registry, which each render package populated
 /// during its plugin build. There is no C#-at-boot renderer resolution -- the
 /// managed roundtrip this replaced is gone.
@@ -264,7 +265,12 @@ pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
     config: &RuntimeConfig,
 ) -> Result<(), String> {
-    let Some(payload) = config.renderer_pipeline.as_deref() else {
+    let default = if config.is_2d_only() {
+        config.renderers.default_camera2d
+    } else {
+        config.renderers.default_camera3d
+    };
+    let Some(payload) = default.and_then(|id| config.renderers.pipeline(id)) else {
         return Ok(());
     };
     let pipeline = acacia_render::PipelineConfig::from_binary(payload)

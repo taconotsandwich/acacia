@@ -10,6 +10,72 @@ const COMPOSITE_FEATURE_ID: &str = "83e9e13d-6e88-48ab-b164-c6d928ff0dc9";
 const TONEMAP_FEATURE_ID: &str = "5c0a4a58-1f0e-4f6c-9d3a-2b7c1e4f8a91";
 const BLOOM_FEATURE_ID: &str = "0f2d6b34-77c5-4c0e-8a1b-9d5e3f6a2c40";
 const ANTI_ALIASING_FEATURE_ID: &str = "e41b8f92-3a6d-4c57-b0e8-71c2d9a45f6b";
+const SECOND_RENDERER_2D_ID: &str = "6a3f1c88-0b5e-4d2a-9c71-2e8d4b6f0a13";
+const RENDERER_3D_ID: &str = "c2d7e914-58ab-4f36-8e0d-7b1a9f3c5e62";
+
+/// The registry entries every renderer fixture shares: the default 2D renderer
+/// and each feature asset, as `(id, path, type_name)`.
+fn renderer_project_assets() -> Vec<(&'static str, &'static str, &'static str)> {
+    vec![
+        (
+            RENDERER_ASSET_ID,
+            "rendering/default_renderer.acaciadata",
+            "AcaciaRendererAsset2D",
+        ),
+        (
+            RENDER2D_FEATURE_ID,
+            "rendering/feature_render2d.acaciadata",
+            "AcaciaRenderFeature2D",
+        ),
+        (
+            UI_OVERLAY_FEATURE_ID,
+            "rendering/feature_ui_overlay.acaciadata",
+            "AcaciaUiOverlayFeature",
+        ),
+        (
+            COMPOSITE_FEATURE_ID,
+            "rendering/feature_composite.acaciadata",
+            "AcaciaCompositeFeature",
+        ),
+        (
+            TONEMAP_FEATURE_ID,
+            "rendering/feature_tonemap.acaciadata",
+            "AcaciaTonemapFeature",
+        ),
+        (
+            BLOOM_FEATURE_ID,
+            "rendering/feature_bloom.acaciadata",
+            "AcaciaBloomFeature",
+        ),
+        (
+            ANTI_ALIASING_FEATURE_ID,
+            "rendering/feature_anti_aliasing.acaciadata",
+            "AcaciaAntiAliasingFeature",
+        ),
+    ]
+}
+
+/// Commit an import store for `target` whose registry holds `assets`.
+fn write_renderer_registry(
+    project_dir: &std::path::Path,
+    assets: &[(&str, &str, &str)],
+    target: &acacia_asset::ImportTarget,
+) {
+    let registry = assets
+        .iter()
+        .map(|(id, path, type_name)| {
+            format!(
+                "\n[[assets]]\nid = \"{id}\"\npath = \"assets/{path}\"\nkey = \"project://assets/{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
+            )
+        })
+        .collect::<String>();
+    let registry =
+        acacia_asset::AssetRegistry::from_toml(&format!("schema = 2\n{registry}")).unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project_dir).unwrap();
+    *write.registry_mut() = registry;
+    write.manifest_mut(target);
+    write.commit().unwrap();
+}
 
 /// Author a Camera2D renderer project: an `acacia.toml` enabling `packages`, an
 /// asset registry mapping every feature id, the feature `.acaciadata` files
@@ -38,54 +104,7 @@ enabled = [{packages}]
     )
     .unwrap();
 
-    let asset_entry = |id: &str, path: &str, type_name: &str| {
-        format!(
-            "\n[[assets]]\nid = \"{id}\"\npath = \"assets/{path}\"\nkey = \"project://assets/{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
-        )
-    };
-    let registry = format!(
-        "schema = 2\n{}{}{}{}{}{}{}",
-        asset_entry(
-            RENDERER_ASSET_ID,
-            "rendering/default_renderer.acaciadata",
-            "AcaciaRendererAsset2D"
-        ),
-        asset_entry(
-            RENDER2D_FEATURE_ID,
-            "rendering/feature_render2d.acaciadata",
-            "AcaciaRenderFeature2D"
-        ),
-        asset_entry(
-            UI_OVERLAY_FEATURE_ID,
-            "rendering/feature_ui_overlay.acaciadata",
-            "AcaciaUiOverlayFeature"
-        ),
-        asset_entry(
-            COMPOSITE_FEATURE_ID,
-            "rendering/feature_composite.acaciadata",
-            "AcaciaCompositeFeature"
-        ),
-        asset_entry(
-            TONEMAP_FEATURE_ID,
-            "rendering/feature_tonemap.acaciadata",
-            "AcaciaTonemapFeature"
-        ),
-        asset_entry(
-            BLOOM_FEATURE_ID,
-            "rendering/feature_bloom.acaciadata",
-            "AcaciaBloomFeature"
-        ),
-        asset_entry(
-            ANTI_ALIASING_FEATURE_ID,
-            "rendering/feature_anti_aliasing.acaciadata",
-            "AcaciaAntiAliasingFeature"
-        ),
-    );
-    let registry = acacia_asset::AssetRegistry::from_toml(&registry).unwrap();
-    let mut write = acacia_asset::ProjectImportStore::begin_write(project_dir).unwrap();
-    *write.registry_mut() = registry;
-    write.manifest_mut(target);
-    write.commit().unwrap();
+    write_renderer_registry(project_dir, &renderer_project_assets(), target);
 
     write_settings_file(
         project_dir,
@@ -154,7 +173,7 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
 
     let manifest = decode_runtime_manifest(&ctx);
     assert!(
-        manifest.renderer_pipeline.is_some(),
+        manifest.renderers.default_camera2d.is_some(),
         "a 2D build authoring only render2d + ui_overlay should bake a renderer payload"
     );
 }
@@ -217,7 +236,7 @@ fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
 
     let manifest = decode_runtime_manifest(&ctx);
     assert!(
-        manifest.renderer_pipeline.is_some(),
+        manifest.renderers.default_camera2d.is_some(),
         "a 2D build with acacia-post should bake the shared post effects"
     );
 }
@@ -238,7 +257,7 @@ fn renderer_pipeline_bakes_without_scripting_package() {
 
     let manifest = decode_runtime_manifest(&ctx);
     assert!(
-        manifest.renderer_pipeline.is_some(),
+        manifest.renderers.default_camera2d.is_some(),
         "a Rust-script-player shape (render packages, no acacia-script-cs) should bake a renderer payload"
     );
 }
@@ -283,8 +302,124 @@ enabled = ["acacia-rendering2d", "acacia-script-cs"]
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
-    assert!(
-        manifest.renderer_pipeline.is_none(),
+    assert_eq!(
+        manifest.renderers,
+        acacia_loader::RendererManifest::default(),
         "a project that authors no renderer must bake no payload"
     );
+}
+
+/// Author the 2D renderer project, then register a second 2D renderer and a 3D
+/// renderer beside it, with the 3D one as the Camera3D default.
+fn write_two_family_renderer_project(project_dir: &std::path::Path, packages: &str) {
+    let target = test_target();
+    write_2d_renderer_project(project_dir, packages, &[RENDER2D_FEATURE_ID], &target);
+    let mut assets = renderer_project_assets();
+    assets.push((
+        SECOND_RENDERER_2D_ID,
+        "rendering/second_renderer.acaciadata",
+        "AcaciaRendererAsset2D",
+    ));
+    assets.push((
+        RENDERER_3D_ID,
+        "rendering/renderer_3d.acaciadata",
+        "AcaciaRendererAsset3D",
+    ));
+    write_renderer_registry(project_dir, &assets, &target);
+    write_settings_file(
+        project_dir,
+        "assets/rendering/second_renderer.acaciadata",
+        "type = \"AcaciaRendererAsset2D\"\ny_sort_scale = 4.0\nfeature_assets = []\n",
+    );
+    write_settings_file(
+        project_dir,
+        "assets/rendering/renderer_3d.acaciadata",
+        "type = \"AcaciaRendererAsset3D\"\nfeature_assets = []\n",
+    );
+    write_settings_file(
+        project_dir,
+        "settings/project/render_pipeline.acaciadata",
+        &format!(
+            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera2d_renderer = \"{RENDERER_ASSET_ID}\"\ndefault_camera3d_renderer = \"{RENDERER_3D_ID}\"\n"
+        ),
+    );
+}
+
+fn baked_renderer_ids(manifest: &RuntimeManifest) -> Vec<AssetId> {
+    manifest
+        .renderers
+        .renderers
+        .iter()
+        .map(|renderer| renderer.id)
+        .collect()
+}
+
+fn sorted_ids(ids: &[&str]) -> Vec<AssetId> {
+    let mut ids = ids
+        .iter()
+        .map(|id| id.parse::<AssetId>().unwrap())
+        .collect::<Vec<_>>();
+    ids.sort_by_key(|id| id.uuid());
+    ids
+}
+
+#[test]
+fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
+    // A camera may name any renderer the project registers, from its scene or
+    // from a script, so a build that draws both camera kinds bakes them all,
+    // keyed by id, and records each kind's default.
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_two_family_renderer_project(
+        project_dir,
+        "\"acacia-rendering2d\", \"acacia-rendering3d\"",
+    );
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert_eq!(
+        baked_renderer_ids(&manifest),
+        sorted_ids(&[RENDERER_ASSET_ID, SECOND_RENDERER_2D_ID, RENDERER_3D_ID])
+    );
+    let renderer_3d: AssetId = RENDERER_3D_ID.parse().unwrap();
+    assert_eq!(manifest.renderers.default_camera3d, Some(renderer_3d));
+    assert_eq!(
+        manifest.renderers.default_camera2d,
+        Some(RENDERER_ASSET_ID.parse().unwrap())
+    );
+    let second = acacia_render::PipelineConfig::from_binary(
+        manifest
+            .renderers
+            .pipeline(SECOND_RENDERER_2D_ID.parse().unwrap())
+            .expect("the second 2D renderer is baked"),
+    )
+    .unwrap();
+    assert_eq!(second.y_sort_scale, Some(4.0));
+    let config_3d = acacia_render::PipelineConfig::from_binary(
+        manifest.renderers.pipeline(renderer_3d).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        config_3d.asset_type.as_deref(),
+        Some("AcaciaRendererAsset3D")
+    );
+}
+
+#[test]
+fn a_2d_only_build_bakes_no_3d_renderer() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    write_two_family_renderer_project(project_dir, "\"acacia-rendering2d\"");
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest = decode_runtime_manifest(&ctx);
+    assert_eq!(
+        baked_renderer_ids(&manifest),
+        sorted_ids(&[RENDERER_ASSET_ID, SECOND_RENDERER_2D_ID])
+    );
+    assert_eq!(manifest.renderers.default_camera3d, None);
 }

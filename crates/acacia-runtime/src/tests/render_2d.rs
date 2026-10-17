@@ -10,8 +10,16 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
         isometric_angle: Some(30.0),
         features: Vec::new(),
     };
+    let id = acacia_core::AssetId::from_stable_name("runtime-2d-renderer");
     RuntimeConfig {
-        renderer_pipeline: Some(pipeline.to_binary().expect("2D renderer payload encodes")),
+        renderers: acacia_loader::RendererManifest {
+            renderers: vec![acacia_loader::BakedRenderer {
+                id,
+                pipeline: pipeline.to_binary().expect("2D renderer payload encodes"),
+            }],
+            default_camera3d: None,
+            default_camera2d: Some(id),
+        },
         ..runtime_2d_config()
     }
 }

@@ -42,7 +42,8 @@ pub use binary_catalog::generate_catalog;
 #[cfg(feature = "std")]
 pub use binary_catalog::BinaryCatalog;
 pub use binary_manifest::{
-    GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
+    BakedRenderer, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
+    SoftwareAdapterPolicy,
 };
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use catalog::TomlCatalog;

@@ -25,6 +25,12 @@ pub enum AssetError {
 
     #[error("provider error: {0}")]
     Provider(String),
+
+    #[error(
+        "runtime manifest version {found} is not supported; this engine reads version \
+         {expected}, so rebuild the project with it"
+    )]
+    UnsupportedManifestVersion { found: u32, expected: u32 },
 }
 
 impl AssetError {
@@ -45,6 +51,12 @@ impl AssetError {
                 actual: actual.clone(),
             },
             AssetError::Provider(msg) => AssetError::Provider(msg.clone()),
+            AssetError::UnsupportedManifestVersion { found, expected } => {
+                AssetError::UnsupportedManifestVersion {
+                    found: *found,
+                    expected: *expected,
+                }
+            }
         }
     }
 }

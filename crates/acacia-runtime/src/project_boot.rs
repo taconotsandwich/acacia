@@ -313,7 +313,8 @@ fn validate_data_dir(data_dir: &std::path::Path) -> Result<(), String> {
 #[cfg(test)]
 pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
     use acacia_loader::{
-        GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
+        GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
+        SoftwareAdapterPolicy,
     };
     acacia_loader::binary_manifest::encode(&RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
@@ -332,7 +333,7 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
-        renderer_pipeline: None,
+        renderers: RendererManifest::default(),
     })
 }
 

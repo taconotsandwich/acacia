@@ -4,7 +4,8 @@ use alloc::vec::Vec;
 
 use acacia_binary::{Table, Value};
 use acacia_loader::binary_manifest::{
-    self, GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
+    self, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
+    SoftwareAdapterPolicy,
 };
 use acacia_loader::ContentImageBuilder;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable};
@@ -27,7 +28,7 @@ pub fn runtime_manifest(settings: Vec<String>, startup_node: Option<&str>) -> Ru
         persistence_secret_key_env: None,
         embedded_native_plugins: Vec::new(),
         native_plugins: Vec::new(),
-        renderer_pipeline: None,
+        renderers: RendererManifest::default(),
     }
 }
 
