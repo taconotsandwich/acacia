@@ -444,10 +444,10 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     };
     {
         let store = fixture.app.world.resource::<UiDocumentStore>();
-        let document = store.get(fixture.canvas).unwrap();
+        let launcher = store.get(fixture.canvas).unwrap();
         for (id, label) in [("graphics-native", native), ("graphics-wgpu", "wgpu")] {
             assert_eq!(
-                acacia_ui::presentation_text(document, fixture.element(id)).unwrap(),
+                acacia_ui::presentation_text(launcher, fixture.element(id)).unwrap(),
                 label
             );
         }
