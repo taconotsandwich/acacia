@@ -8,7 +8,10 @@ use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, ScreenSize};
+use acacia_render::{
+    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings,
+    ScreenSize,
+};
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, Rect2, RenderPlugin2D, Sprite,
     SpritePlugin, SpriteRenderer,
@@ -52,16 +55,17 @@ pub(super) fn bare_mixed_app_with(
     lit: bool,
     registries: &[(&'static str, &'static [ShaderVariantSet])],
 ) -> (App, FrameTarget, Entity) {
-    composed_mixed_app(gpu, lit, registries, true)
+    composed_mixed_app(gpu, lit, registries, true, 1)
 }
 
 /// [`bare_mixed_app_with`], rendering each `Camera2D` as its own job only
-/// with `camera2d_jobs`.
+/// with `camera2d_jobs`, and drawing at `sample_count` samples per pixel.
 fn composed_mixed_app(
     gpu: &GpuDevice,
     lit: bool,
     registries: &[(&'static str, &'static [ShaderVariantSet])],
     camera2d_jobs: bool,
+    sample_count: u32,
 ) -> (App, FrameTarget, Entity) {
     let registries = [
         (
@@ -96,6 +100,12 @@ fn composed_mixed_app(
     app.add_resource(ShaderVariantCache::new(shaders));
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_plugin(acacia_render3d::RenderPlugin3D);
+    // After the render core inserts the default settings, before the plugins
+    // that build their pipelines at the sample count they name.
+    app.add_resource(RenderTargetSettings {
+        sample_count,
+        ..Default::default()
+    });
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     app.add_plugin(acacia_material::UnlitPlugin);
     app.add_plugin(acacia_material::LitPlugin);
@@ -297,7 +307,7 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, _) = composed_mixed_app(&gpu, false, &[], false);
+    let (mut app, target, _) = composed_mixed_app(&gpu, false, &[], false, 1);
     spawn_white_tile(&mut app, &gpu);
     let camera2d = app.world.spawn();
     app.world.add_component(
@@ -324,11 +334,12 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
     );
 }
 
-/// A mixed app whose Camera3D looks at the white sprite, put on layer 1, from
-/// z = 111, so its 60 degree view spans world [-64, 64] at z = 0, two world
-/// units to a pixel. A blue box at z = 10 hides the sprite's left half.
-fn world_space_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
-    let (mut app, target, camera3d) = bare_mixed_app(gpu, false);
+/// A mixed app drawing at `sample_count` samples per pixel, whose Camera3D
+/// looks at the white sprite, put on layer 1, from z = 111, so its 60 degree
+/// view spans world [-64, 64] at z = 0, two world units to a pixel. A blue
+/// box at z = 10 hides the sprite's left half.
+fn world_space_app(gpu: &GpuDevice, sample_count: u32) -> (App, FrameTarget, Entity) {
+    let (mut app, target, camera3d) = composed_mixed_app(gpu, false, &[], true, sample_count);
     app.world.register_component::<RenderLayers>("RenderLayers");
     let sprite = spawn_white_sprite(&mut app, gpu);
     app.world.add_component(sprite, RenderLayers(0b10));
@@ -396,7 +407,7 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, camera3d) = world_space_app(&gpu);
+    let (mut app, target, camera3d) = world_space_app(&gpu, 1);
     let check = |app: &mut App, case: &str, want: [Pixel; 3]| {
         let pixels = render(app, &target, &gpu);
         // Left of the sprite, the box in front of it, then the sprite.
@@ -447,4 +458,39 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
         "a Camera3D under a Camera2D looking elsewhere",
         [Pixel::Reddish, Pixel::Bluish, WHITE],
     );
+}
+
+/// The pixels left of the box, on it and on the sprite that the Camera3D of
+/// [`world_space_app`] renders at `samples` per pixel, with the features
+/// `disabled` turned off.
+fn world_space_pixels(gpu: &GpuDevice, samples: u32, disabled: &[&str]) -> [[u8; 4]; 3] {
+    let (mut app, target, _) = world_space_app(gpu, samples);
+    let pipeline = app.world.resource_mut::<RenderPipeline>();
+    for &id in disabled {
+        pipeline.set_feature_enabled(id, false);
+    }
+    let pixels = render(&mut app, &target, gpu);
+    [8, 24, 40].map(|x| pixel(&pixels, x))
+}
+
+#[test]
+fn a_forward_camera3d_renders_the_same_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // The forward path: no deferred features, nor the shadow atlas that only
+    // they read, and no world sprites.
+    let disabled = [
+        "acacia::gbuffer",
+        "acacia::deferred_lighting",
+        "acacia::shadow_csm",
+        "acacia::render2d",
+    ];
+    let single = world_space_pixels(&gpu, 1, &disabled);
+    let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish];
+    assert!(
+        want.iter().zip(single).all(|(want, got)| want.matches(got)),
+        "got {single:?} at 1x, want {want:?}"
+    );
+    assert_eq!(world_space_pixels(&gpu, 4, &disabled), single);
 }

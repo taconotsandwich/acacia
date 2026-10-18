@@ -70,11 +70,15 @@ impl ResourceAllocations {
                     );
                     let attachment = if needs_msaa_attachment(graph, res_id) {
                         // A multisampled color attachment is resolved into its
-                        // single-sample `sampled` companion and its own samples
-                        // are never sampled or read back. The renderer expresses
-                        // that lifetime as a memory intent; each RHI backend maps
-                        // it to its native memoryless/transient mechanism.
-                        let memory = if is_resolved_color_attachment(graph, res_id) {
+                        // single-sample `sampled` companion, which later passes
+                        // sample. Unless a pass loads its samples to draw over
+                        // them, they live only within each pass. The renderer
+                        // expresses that lifetime as a memory intent; each RHI
+                        // backend maps it to its native memoryless/transient
+                        // mechanism.
+                        let memory = if is_resolved_color_attachment(graph, res_id)
+                            && !graph.loads_color(res_id)
+                        {
                             MemoryIntent::TransientAttachment
                         } else {
                             MemoryIntent::GpuOnly
@@ -237,9 +241,10 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
 /// that gets resolved into its single-sample companion.
 ///
 /// Only such attachments are eligible for `MemoryIntent::TransientAttachment`:
-/// their multisample contents are consumed entirely by the resolve and then
-/// discarded, so they are never sampled or read back. Multisampled depth
-/// attachments have no resolve target and are stored, so they are excluded.
+/// their multisample contents are never sampled or read back, and when no pass
+/// loads them they are consumed entirely by the resolve and then discarded.
+/// Multisampled depth attachments have no resolve target and are stored, so
+/// they are excluded.
 fn is_resolved_color_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
     if !needs_msaa_attachment(graph, res_id) {
         return false;

@@ -53,6 +53,7 @@ struct ColorAttachmentPlan {
     view_index: usize,
     resolve_index: Option<usize>,
     load: LoadOp<acacia_gpu::Color>,
+    store: StoreOp,
 }
 
 struct DepthAttachmentPlan {
@@ -146,15 +147,7 @@ fn record_render_pass(
         let Ok(attachment_texture) = resources.textures.texture(attachment_handle) else {
             continue;
         };
-        let load = if pass_desc.reads.contains(&resource_id) {
-            LoadOp::Load
-        } else {
-            pass_desc
-                .color_clear(resource_id)
-                .or(graph.color_clear)
-                .map(LoadOp::Clear)
-                .unwrap_or(LoadOp::Load)
-        };
+        let load = graph.color_load(pass_id, resource_id);
         let view = attachment_texture.create_view(&TextureViewDescriptor::default());
         let view_index = attachment_views.len();
         attachment_views.push(view);
@@ -167,10 +160,19 @@ fn record_render_pass(
                 attachment_views.push(texture.create_view(&TextureViewDescriptor::default()));
                 Some(index)
             });
+        // Later passes sample the resolve, so a resolved attachment keeps
+        // its samples only for the next pass that draws over them.
+        let store =
+            if resolve_index.is_some() && !graph.next_color_writer_loads(pass_id, resource_id) {
+                StoreOp::Discard
+            } else {
+                StoreOp::Store
+            };
         color_plans.push(ColorAttachmentPlan {
             view_index,
             resolve_index,
             load,
+            store,
         });
     }
 
@@ -183,11 +185,7 @@ fn record_render_pass(
                 resolve_target: plan.resolve_index.map(|index| &attachment_views[index]),
                 ops: Operations {
                     load: plan.load,
-                    store: if plan.resolve_index.is_some() {
-                        StoreOp::Discard
-                    } else {
-                        StoreOp::Store
-                    },
+                    store: plan.store,
                 },
             })
         })
