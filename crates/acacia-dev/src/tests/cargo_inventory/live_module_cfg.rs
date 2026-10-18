@@ -297,6 +297,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-script-cs",
                 "script_lifecycle",
+                "terrain",
+                "+acacia-terrain3d",
+            ),
+            (
+                "acacia-script-cs",
+                "script_lifecycle",
                 "ui_presentation",
                 "+acacia-ui",
             ),

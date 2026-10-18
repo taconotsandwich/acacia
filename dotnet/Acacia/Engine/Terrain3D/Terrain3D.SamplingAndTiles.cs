@@ -1,8 +1,8 @@
 // C# wrapper for the Rust `acacia_terrain::Terrain3D` ECS component.
 //
 // Spec the design notes §12 "C# API". Exposes the terrain root
-// component to scripts: read-only configuration (cached from the
-// underlying `TerrainData` asset) plus the CPU-side sampling
+// component to scripts: read-only configuration (read through the FFI
+// from the component and its loaded `TerrainData` asset) plus the CPU-side sampling
 // queries (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`,
 // `Raycast`) wired to the generated Rust FFI exports.
 //
@@ -33,10 +33,8 @@ public sealed partial class Terrain3D
             weights = Array.Empty<float>();
             return false;
         }
-        // Probe to learn how many layers actually exist on the
-        // running terrain entity — the cached LayerCount may be
-        // stale during streaming, and querying the FFI is the
-        // authoritative source.
+        // Probe to learn how many weights the native sample writes
+        // for this position before sizing the destination.
         int count;
         unsafe
         {
@@ -105,7 +103,6 @@ public sealed partial class Terrain3D
         RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
         RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
         EnsureAttached();
-        TerrainData data = GetTerrainDataOrThrow();
 
         float hx = 0.0f, hy = 0.0f, hz = 0.0f;
         float nx = 0.0f, ny = 1.0f, nz = 0.0f;
@@ -115,7 +112,7 @@ public sealed partial class Terrain3D
         // For a 256m tile at 1025 verts that's ~0.25m — fine for
         // character physics; AI / long-range queries may want a
         // larger value via a direct FFI call.
-        float stepSize = data.TileWorldSize / (float)(data.HeightmapResolution - 1);
+        float stepSize = TileWorldSize / (float)(HeightmapResolution - 1);
         int result = NativeMethods.acacia_terrain_raycast(
             Entity.Inner,
             origin.X, origin.Y, origin.Z,
@@ -137,7 +134,7 @@ public sealed partial class Terrain3D
         hitNormal = new Vector3(nx, ny, nz);
         RuntimeReferenceGuards.RequireFinite(hitPoint, nameof(hitPoint));
         RequireTerrainNormal(hitNormal, nameof(hitNormal));
-        RequireTerrainHeight(hitPoint.Y, data, nameof(hitPoint));
+        RequireTerrainHeight(hitPoint.Y, nameof(hitPoint));
         RuntimeReferenceGuards.RequireNonNegative(dist, nameof(dist));
         if (dist > maxDistance)
             throw new InvalidOperationException("Terrain3D.Raycast returned a hit beyond maxDistance.");
@@ -149,10 +146,11 @@ public sealed partial class Terrain3D
     private static void ValidateQueryPosition(Vector3 worldPosition) =>
         RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
 
-    private static float RequireTerrainHeight(float height, TerrainData data, string name)
+    private float RequireTerrainHeight(float height, string name)
     {
         RuntimeReferenceGuards.RequireFinite(height, name);
-        if (height < data.MinHeight || height > data.MaxHeight)
+        var (min, max) = ReadHeightRange();
+        if (height < min || height > max)
             throw new InvalidOperationException($"{name} returned height outside TerrainData height range.");
         return height;
     }
@@ -224,15 +222,16 @@ public sealed partial class Terrain3D
     /// </summary>
     public void WriteHeights(int x, int y, in TexelRect region, ReadOnlySpan<float> heights)
     {
-        ValidateTileCoord(x, y, nameof(WriteHeights));
-        ValidateRegion(in region, nameof(WriteHeights));
+        RequireNonNegativeTileCoord(x, y, nameof(WriteHeights));
+        RequireRegionShape(in region, nameof(WriteHeights));
         long area = (long)region.Width * region.Height;
         if (heights.Length != area)
             throw new ArgumentException(
                 $"Terrain3D.WriteHeights expects {area} heights (region {region.Width}x{region.Height}), got {heights.Length}.",
                 nameof(heights));
         ValidateFinite(heights, nameof(heights));
-        EnsureAttached();
+        ValidateAttachedTileCoord(x, y, nameof(WriteHeights));
+        ValidateRegionInTile(in region, HeightmapResolution, nameof(WriteHeights));
 
         StatusCode status;
         unsafe
@@ -256,14 +255,15 @@ public sealed partial class Terrain3D
     /// </summary>
     public void ReadHeights(int x, int y, in TexelRect region, Span<float> heights)
     {
-        ValidateTileCoord(x, y, nameof(ReadHeights));
-        ValidateRegion(in region, nameof(ReadHeights));
+        RequireNonNegativeTileCoord(x, y, nameof(ReadHeights));
+        RequireRegionShape(in region, nameof(ReadHeights));
         long area = (long)region.Width * region.Height;
         if (heights.Length != area)
             throw new ArgumentException(
                 $"Terrain3D.ReadHeights expects a destination of {area} elements (region {region.Width}x{region.Height}), got {heights.Length}.",
                 nameof(heights));
-        EnsureAttached();
+        ValidateAttachedTileCoord(x, y, nameof(ReadHeights));
+        ValidateRegionInTile(in region, HeightmapResolution, nameof(ReadHeights));
 
         StatusCode status;
         unsafe
@@ -292,8 +292,8 @@ public sealed partial class Terrain3D
     /// </exception>
     public void ReleaseTile(int x, int y)
     {
-        ValidateTileCoord(x, y, nameof(ReleaseTile));
-        EnsureAttached();
+        RequireNonNegativeTileCoord(x, y, nameof(ReleaseTile));
+        ValidateAttachedTileCoord(x, y, nameof(ReleaseTile));
         StatusCode status = NativeMethods.acacia_terrain_release_tile(
             Entity.Inner, (uint)x, (uint)y);
         ThrowIfContentFailed(status, nameof(ReleaseTile));
@@ -306,8 +306,8 @@ public sealed partial class Terrain3D
     /// </summary>
     public TerrainTileState GetTileState(int x, int y)
     {
-        ValidateTileCoord(x, y, nameof(GetTileState));
-        EnsureAttached();
+        RequireNonNegativeTileCoord(x, y, nameof(GetTileState));
+        ValidateAttachedTileCoord(x, y, nameof(GetTileState));
         uint raw;
         StatusCode status;
         unsafe
@@ -329,39 +329,11 @@ public sealed partial class Terrain3D
 
     private void WriteTile(int x, int y, in TerrainTileData data, bool isCreate, string method)
     {
-        ValidateTileCoord(x, y, method);
-        TerrainData terrainData = GetTerrainDataOrThrow();
-        int resolution = terrainData.HeightmapResolution;
-        if (resolution <= 0)
-            throw new InvalidOperationException(
-                $"Terrain3D.{method} requires a loaded TerrainData with a positive heightmap resolution.");
-        long texels = (long)resolution * resolution;
-
-        if (data.Heights.Length != texels)
-            throw new ArgumentException(
-                $"Terrain3D.{method} requires {texels} heights ({resolution}x{resolution}), got {data.Heights.Length}.",
-                nameof(data));
+        RequireNonNegativeTileCoord(x, y, method);
         ValidateFinite(data.Heights, $"{nameof(data)}.Heights");
-
-        // Optional splat channel: empty, or exactly one RGBA8 splatmap
-        // at the splat resolution.
-        if (!data.Splats.IsEmpty)
-        {
-            int splatRes = terrainData.SplatmapResolution;
-            long expectedSplats = (long)splatRes * splatRes * 4;
-            if (data.Splats.Length != expectedSplats)
-                throw new ArgumentException(
-                    $"Terrain3D.{method} splats must be empty or one RGBA8 splatmap of {expectedSplats} bytes ({splatRes}x{splatRes}x4), got {data.Splats.Length}.",
-                    nameof(data));
-        }
-
-        // Optional hole channel: empty, or resolution^2 bools.
-        if (!data.Holes.IsEmpty && data.Holes.Length != texels)
-            throw new ArgumentException(
-                $"Terrain3D.{method} holes must be empty or {texels} flags ({resolution}x{resolution}), got {data.Holes.Length}.",
-                nameof(data));
-
-        EnsureAttached();
+        ValidateAttachedTileCoord(x, y, method);
+        var (resolution, splatResolution) = ReadResolutions();
+        ValidateTileContent(in data, resolution, splatResolution, method);
 
         StatusCode status;
         unsafe
@@ -391,34 +363,72 @@ public sealed partial class Terrain3D
         ThrowIfContentFailed(status, method);
     }
 
-    private void ValidateTileCoord(int x, int y, string method)
+    // Checks that need no terrain run before the entity guard; checks
+    // against the native grid and resolutions run after it, through the
+    // static validators below.
+
+    private static void RequireNonNegativeTileCoord(int x, int y, string method)
     {
         if (x < 0 || y < 0)
             throw new ArgumentOutOfRangeException(
                 nameof(x), $"Terrain3D.{method} tile coordinate must be non-negative; got ({x}, {y}).");
-        int gw = GridWidth;
-        int gh = GridHeight;
-        if (gw > 0 && gh > 0 && (x >= gw || y >= gh))
-            throw new ArgumentOutOfRangeException(
-                nameof(x), $"Terrain3D.{method} tile coordinate ({x}, {y}) is outside the {gw}x{gh} grid.");
     }
 
-    private void ValidateRegion(in TexelRect region, string method)
+    private void ValidateAttachedTileCoord(int x, int y, string method)
+    {
+        var (gridWidth, gridHeight) = ReadGridSize();
+        ValidateTileInGrid(x, y, gridWidth, gridHeight, method);
+    }
+
+    internal static void ValidateTileInGrid(int x, int y, int gridWidth, int gridHeight, string method)
+    {
+        RequireNonNegativeTileCoord(x, y, method);
+        if (x >= gridWidth || y >= gridHeight)
+            throw new ArgumentOutOfRangeException(
+                nameof(x), $"Terrain3D.{method} tile coordinate ({x}, {y}) is outside the {gridWidth}x{gridHeight} grid.");
+    }
+
+    private static void RequireRegionShape(in TexelRect region, string method)
     {
         if (region.X < 0 || region.Y < 0 || region.Width <= 0 || region.Height <= 0)
             throw new ArgumentOutOfRangeException(
                 nameof(region),
                 $"Terrain3D.{method} region must have non-negative origin and positive size; got {region}.");
-        int resolution = HeightmapResolution;
-        if (resolution > 0)
-        {
-            long xEnd = (long)region.X + region.Width;
-            long yEnd = (long)region.Y + region.Height;
-            if (xEnd > resolution || yEnd > resolution)
-                throw new ArgumentOutOfRangeException(
-                    nameof(region),
-                    $"Terrain3D.{method} region {region} exceeds the {resolution}x{resolution} tile resolution.");
-        }
+    }
+
+    internal static void ValidateRegionInTile(in TexelRect region, int resolution, string method)
+    {
+        RequireRegionShape(in region, method);
+        long xEnd = (long)region.X + region.Width;
+        long yEnd = (long)region.Y + region.Height;
+        if (xEnd > resolution || yEnd > resolution)
+            throw new ArgumentOutOfRangeException(
+                nameof(region),
+                $"Terrain3D.{method} region {region} exceeds the {resolution}x{resolution} tile resolution.");
+    }
+
+    internal static void ValidateTileContent(
+        in TerrainTileData data, int resolution, int splatResolution, string method)
+    {
+        long texels = (long)resolution * resolution;
+        if (data.Heights.Length != texels)
+            throw new ArgumentException(
+                $"Terrain3D.{method} requires {texels} heights ({resolution}x{resolution}), got {data.Heights.Length}.",
+                nameof(data));
+
+        // Optional splat channel: empty, or exactly one RGBA8 splatmap
+        // at the splat resolution.
+        long expectedSplats = (long)splatResolution * splatResolution * 4;
+        if (!data.Splats.IsEmpty && data.Splats.Length != expectedSplats)
+            throw new ArgumentException(
+                $"Terrain3D.{method} splats must be empty or one RGBA8 splatmap of {expectedSplats} bytes ({splatResolution}x{splatResolution}x4), got {data.Splats.Length}.",
+                nameof(data));
+
+        // Optional hole channel: empty, or resolution^2 bools.
+        if (!data.Holes.IsEmpty && data.Holes.Length != texels)
+            throw new ArgumentException(
+                $"Terrain3D.{method} holes must be empty or {texels} flags ({resolution}x{resolution}), got {data.Holes.Length}.",
+                nameof(data));
     }
 
     private static void ValidateFinite(ReadOnlySpan<float> values, string name)

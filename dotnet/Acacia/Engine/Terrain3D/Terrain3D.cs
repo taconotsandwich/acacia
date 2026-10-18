@@ -1,10 +1,11 @@
 // C# wrapper for the Rust `acacia_terrain::Terrain3D` ECS component.
 //
 // Spec the design notes §12 "C# API". Exposes the terrain root
-// component to scripts: read-only configuration (cached from the
-// underlying `TerrainData` asset) plus the CPU-side sampling
-// queries (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`,
-// `Raycast`) wired to the generated Rust FFI exports.
+// component to scripts: read-only configuration (read through the FFI
+// from the component and its loaded `TerrainData` asset) plus the
+// CPU-side sampling queries (`SampleHeight`, `SampleNormal`,
+// `SampleSplat`, `IsHole`, `Raycast`) wired to the generated Rust FFI
+// exports.
 //
 // ## Entity attachment
 //
@@ -39,7 +40,6 @@ public sealed partial class Terrain3D : Component3D
     /// </summary>
     public const int MaxLayers = 16;
 
-    private TerrainData? _terrainData;
     private StreamingConfig _streamingConfig = StreamingConfig.Default;
     private int _clipmapLevels = 6;
     private int _clipmapBaseResolution = 64;
@@ -62,47 +62,96 @@ public sealed partial class Terrain3D : Component3D
             ? terrain!
             : throw new InvalidOperationException("Entity does not have a Terrain3D component.");
 
-    /// <summary>
-    /// Reference to the terrain's <see cref="TerrainData"/> asset.
-    /// Setting this swaps the cached configuration values
-    /// (grid size, height range, etc.) and triggers a tile respawn
-    /// on the next streaming tick.
-    /// </summary>
-    public TerrainData? TerrainData
+    // The configuration below is read from the native component on every
+    // access, so it always matches what the sampling queries use. Each read
+    // throws InvalidEntityException for a dead entity and
+    // InvalidOperationException when the value is unavailable.
+
+    /// <summary>Number of tiles along the X axis.</summary>
+    public int GridWidth => ReadGridSize().Width;
+
+    /// <summary>Number of tiles along the Z axis.</summary>
+    public int GridHeight => ReadGridSize().Height;
+
+    /// <summary>World-space edge length of a single tile in metres.</summary>
+    public float TileWorldSize
     {
-        get => _terrainData;
-        set
+        get
         {
-            if (value is not null)
-            {
-                value.Validate();
-                if (_collisionResolution > 0 && _collisionResolution > value.HeightmapResolution)
-                    throw new ArgumentOutOfRangeException(nameof(value), "CollisionResolution must not exceed the terrain heightmap resolution.");
-            }
-            _terrainData = value;
+            EnsureAttached();
+            float size = NativeMethods.acacia_terrain_get_tile_world_size(Entity.Inner);
+            if (!float.IsFinite(size) || size <= 0.0f)
+                throw new InvalidOperationException("Terrain3D.TileWorldSize failed: the entity has no Terrain3D component.");
+            return size;
         }
     }
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public int GridWidth => _terrainData?.GridWidth ?? 0;
+    /// <summary>Lower bound of the loaded <see cref="TerrainData"/> height range.</summary>
+    public float MinHeight => ReadHeightRange().Min;
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public int GridHeight => _terrainData?.GridHeight ?? 0;
+    /// <summary>Upper bound of the loaded <see cref="TerrainData"/> height range.</summary>
+    public float MaxHeight => ReadHeightRange().Max;
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public float TileWorldSize => _terrainData?.TileWorldSize ?? 0.0f;
+    /// <summary>Texels per tile edge in the loaded <see cref="TerrainData"/> heightmaps.</summary>
+    public int HeightmapResolution => ReadResolutions().Heightmap;
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public float MinHeight => _terrainData?.MinHeight ?? 0.0f;
+    /// <summary>Texels per tile edge in the loaded <see cref="TerrainData"/> splatmaps.</summary>
+    public int SplatmapResolution => ReadResolutions().Splatmap;
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public float MaxHeight => _terrainData?.MaxHeight ?? 0.0f;
+    /// <summary>Number of material layers on the loaded <see cref="TerrainData"/>.</summary>
+    public int LayerCount
+    {
+        get
+        {
+            EnsureAttached();
+            int count = NativeMethods.acacia_terrain_get_layer_count(Entity.Inner);
+            if (count < 0)
+                throw new InvalidOperationException("Terrain3D.LayerCount failed: the entity has no Terrain3D component or its TerrainData is not loaded.");
+            return count;
+        }
+    }
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public int HeightmapResolution => _terrainData?.HeightmapResolution ?? 0;
+    private (int Width, int Height) ReadGridSize()
+    {
+        EnsureAttached();
+        uint width = 0, height = 0;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_grid_size(
+                Entity.Inner, (nint)(&width), (nint)(&height));
+        }
+        ThrowIfContentFailed(status, "GridSize");
+        return (checked((int)width), checked((int)height));
+    }
 
-    /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
-    public int LayerCount => _terrainData?.Layers.Length ?? 0;
+    private (float Min, float Max) ReadHeightRange()
+    {
+        EnsureAttached();
+        float min = 0.0f, max = 0.0f;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_height_range(
+                Entity.Inner, (nint)(&min), (nint)(&max));
+        }
+        ThrowIfContentFailed(status, "HeightRange");
+        return (min, max);
+    }
+
+    private (int Heightmap, int Splatmap) ReadResolutions()
+    {
+        EnsureAttached();
+        uint heightmap = 0, splatmap = 0;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_resolutions(
+                Entity.Inner, (nint)(&heightmap), (nint)(&splatmap));
+        }
+        ThrowIfContentFailed(status, "Resolutions");
+        return (checked((int)heightmap), checked((int)splatmap));
+    }
 
     /// <summary>
     /// Number of clipmap LOD rings. Spec default: 6. Higher values
@@ -283,23 +332,6 @@ public sealed partial class Terrain3D : Component3D
         }
     }
 
-    /// <summary>
-    /// Returns the cached <see cref="TerrainData"/> or throws if it
-    /// has not been assigned yet. Convenience for sampling code
-    /// that requires a loaded asset.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when <see cref="TerrainData"/> has not been assigned.
-    /// </exception>
-    public TerrainData GetTerrainDataOrThrow()
-    {
-        TerrainData data = _terrainData
-            ?? throw new InvalidOperationException(
-                "Terrain3D.TerrainData has not been assigned");
-        data.Validate();
-        return data;
-    }
-
     // --- Queries (FFI-backed) -------------------------------------------
 
     /// <summary>
@@ -327,7 +359,6 @@ public sealed partial class Terrain3D : Component3D
     {
         ValidateQueryPosition(worldPosition);
         EnsureAttached();
-        TerrainData data = GetTerrainDataOrThrow();
         height = 0.0f;
         float sampled = 0.0f;
         StatusCode status;
@@ -338,7 +369,7 @@ public sealed partial class Terrain3D : Component3D
         }
         if (status == StatusCode.Ok)
         {
-            height = RequireTerrainHeight(sampled, data, nameof(TrySampleHeight));
+            height = RequireTerrainHeight(sampled, nameof(TrySampleHeight));
             return true;
         }
         if (status == StatusCode.InvalidArgument)

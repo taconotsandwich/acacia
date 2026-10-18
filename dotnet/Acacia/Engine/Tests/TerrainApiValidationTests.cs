@@ -11,20 +11,14 @@ public class TerrainApiValidationTests
 {
     private const int ContentResolution = 9;
 
+    private const int ContentGrid = 4;
+
     /// <summary>
-    /// A standalone <see cref="TerrainComponent"/> with a loaded
-    /// <see cref="TerrainData"/> (so the content-API validation that
-    /// depends on resolution can run) but no live entity, so the FFI
-    /// crossing is gated behind <see cref="InvalidEntityException"/>.
+    /// A <see cref="TerrainComponent"/> with no live entity: checks that
+    /// need no terrain run, and everything that reads the native
+    /// component stops at <see cref="InvalidEntityException"/>.
     /// </summary>
-    private static TerrainComponent ContentTerrain()
-    {
-        return new TerrainComponent(default)
-        {
-            TerrainData = TerrainData.LoadedFromHeader(
-                4, 4, 64f, 0f, 10f, ContentResolution, ContentResolution, HeightmapFormat.R16Unorm),
-        };
-    }
+    private static TerrainComponent ContentTerrain() => new(default);
 
     private static float[] FullHeights() => new float[ContentResolution * ContentResolution];
 
@@ -98,35 +92,6 @@ public class TerrainApiValidationTests
     }
 
     [Fact]
-    public void TerrainData_SetterRejectsOversizedCollisionResolution()
-    {
-        var terrain = new TerrainComponent(default)
-        {
-            CollisionResolution = 16,
-        };
-
-        TerrainData data = TerrainData.LoadedFromHeader(
-            1,
-            1,
-            64f,
-            0f,
-            10f,
-            9,
-            9,
-            HeightmapFormat.R16Unorm);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.TerrainData = data);
-    }
-
-    [Fact]
-    public void TerrainData_SetterRejectsDirectInvalidData()
-    {
-        var terrain = new TerrainComponent(default);
-
-        Assert.Throws<ArgumentException>(() => terrain.TerrainData = new TerrainData());
-    }
-
-    [Fact]
     public void TerrainData_RejectsMissingHeightSentinelRange()
     {
         Assert.Throws<ArgumentException>(
@@ -139,20 +104,23 @@ public class TerrainApiValidationTests
                 513,
                 513,
                 HeightmapFormat.R16Unorm));
+    }
 
+    [Fact]
+    public void TerrainConfiguration_ReadsTheNativeComponent()
+    {
+        // The configuration has no managed copy: a wrapper without a live
+        // entity cannot report any of it.
         var terrain = new TerrainComponent(default);
-        var data = new TerrainData
-        {
-            GridWidth = 1,
-            GridHeight = 1,
-            TileWorldSize = 64f,
-            MinHeight = float.MinValue,
-            MaxHeight = 10f,
-            HeightmapResolution = 513,
-            SplatmapResolution = 513,
-            HeightmapFormat = HeightmapFormat.R16Unorm,
-        };
-        Assert.Throws<ArgumentException>(() => terrain.TerrainData = data);
+
+        Assert.Throws<InvalidEntityException>(() => terrain.GridWidth);
+        Assert.Throws<InvalidEntityException>(() => terrain.GridHeight);
+        Assert.Throws<InvalidEntityException>(() => terrain.TileWorldSize);
+        Assert.Throws<InvalidEntityException>(() => terrain.MinHeight);
+        Assert.Throws<InvalidEntityException>(() => terrain.MaxHeight);
+        Assert.Throws<InvalidEntityException>(() => terrain.HeightmapResolution);
+        Assert.Throws<InvalidEntityException>(() => terrain.SplatmapResolution);
+        Assert.Throws<InvalidEntityException>(() => terrain.LayerCount);
     }
 
     [Fact]
@@ -202,21 +170,21 @@ public class TerrainApiValidationTests
     [Fact]
     public void CreateTile_RejectsCoordinateOutsideGrid()
     {
-        var terrain = ContentTerrain(); // 4x4 grid
-        var content = new TerrainTileContent { Heights = FullHeights() };
-        Exception? caught = null;
-        try { terrain.CreateTile(4, 0, in content); }
-        catch (Exception ex) { caught = ex; }
-        Assert.IsType<ArgumentOutOfRangeException>(caught);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => TerrainComponent.ValidateTileInGrid(
+                ContentGrid, 0, ContentGrid, ContentGrid, nameof(TerrainComponent.CreateTile)));
     }
 
     [Fact]
     public void CreateTile_RejectsWrongHeightCount()
     {
-        var terrain = ContentTerrain();
         var content = new TerrainTileContent { Heights = new float[ContentResolution] };
         Exception? caught = null;
-        try { terrain.CreateTile(0, 0, in content); }
+        try
+        {
+            TerrainComponent.ValidateTileContent(
+                in content, ContentResolution, ContentResolution, nameof(TerrainComponent.CreateTile));
+        }
         catch (Exception ex) { caught = ex; }
         Assert.IsType<ArgumentException>(caught);
     }
@@ -237,14 +205,17 @@ public class TerrainApiValidationTests
     [Fact]
     public void CreateTile_RejectsMismatchedSplatLength()
     {
-        var terrain = ContentTerrain();
         var content = new TerrainTileContent
         {
             Heights = FullHeights(),
             Splats = new byte[3], // not splatRes^2 * 4
         };
         Exception? caught = null;
-        try { terrain.CreateTile(0, 0, in content); }
+        try
+        {
+            TerrainComponent.ValidateTileContent(
+                in content, ContentResolution, ContentResolution, nameof(TerrainComponent.CreateTile));
+        }
         catch (Exception ex) { caught = ex; }
         Assert.IsType<ArgumentException>(caught);
     }
@@ -252,16 +223,32 @@ public class TerrainApiValidationTests
     [Fact]
     public void CreateTile_RejectsMismatchedHoleLength()
     {
-        var terrain = ContentTerrain();
         var content = new TerrainTileContent
         {
             Heights = FullHeights(),
             Holes = new bool[3], // not resolution^2
         };
         Exception? caught = null;
-        try { terrain.CreateTile(0, 0, in content); }
+        try
+        {
+            TerrainComponent.ValidateTileContent(
+                in content, ContentResolution, ContentResolution, nameof(TerrainComponent.CreateTile));
+        }
         catch (Exception ex) { caught = ex; }
         Assert.IsType<ArgumentException>(caught);
+    }
+
+    [Fact]
+    public void CreateTile_AcceptsContentAtTheTileResolution()
+    {
+        var content = new TerrainTileContent
+        {
+            Heights = FullHeights(),
+            Splats = new byte[ContentResolution * ContentResolution * 4],
+            Holes = new bool[ContentResolution * ContentResolution],
+        };
+        TerrainComponent.ValidateTileContent(
+            in content, ContentResolution, ContentResolution, nameof(TerrainComponent.CreateTile));
     }
 
     [Fact]
@@ -283,7 +270,9 @@ public class TerrainApiValidationTests
     public void UpdateTile_ValidatesDataBeforeEntityGuard()
     {
         var terrain = ContentTerrain();
-        var content = new TerrainTileContent { Heights = new float[ContentResolution] };
+        float[] heights = FullHeights();
+        heights[^1] = float.PositiveInfinity;
+        var content = new TerrainTileContent { Heights = heights };
         Exception? caught = null;
         try { terrain.UpdateTile(0, 0, in content); }
         catch (Exception ex) { caught = ex; }
@@ -302,9 +291,18 @@ public class TerrainApiValidationTests
     [Fact]
     public void WriteHeights_RejectsRegionOutsideTile()
     {
-        var terrain = ContentTerrain(); // resolution 9
         var region = new TexelRect(8, 8, 2, 2); // spills past the 9x9 tile
         Assert.Throws<ArgumentOutOfRangeException>(
+            () => TerrainComponent.ValidateRegionInTile(
+                in region, ContentResolution, nameof(TerrainComponent.WriteHeights)));
+    }
+
+    [Fact]
+    public void WriteHeights_WithValidRegion_ReachesEntityGuardBeforeFfi()
+    {
+        var terrain = ContentTerrain();
+        var region = new TexelRect(0, 0, 2, 2);
+        Assert.Throws<InvalidEntityException>(
             () => terrain.WriteHeights(0, 0, in region, new float[4]));
     }
 
@@ -329,8 +327,9 @@ public class TerrainApiValidationTests
     [Fact]
     public void ReleaseTile_RejectsCoordinateOutsideGrid()
     {
-        var terrain = ContentTerrain();
-        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.ReleaseTile(9, 9));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => TerrainComponent.ValidateTileInGrid(
+                9, 9, ContentGrid, ContentGrid, nameof(TerrainComponent.ReleaseTile)));
     }
 
     [Fact]

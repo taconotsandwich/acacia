@@ -88,6 +88,16 @@ params = [
 doc = "Read the terrain grid size."
 
 [[functions]]
+name = "acacia_terrain_get_resolutions"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_heightmap", type = "*mut u32" },
+    { name = "out_splatmap", type = "*mut u32" },
+]
+doc = "Read the terrain heightmap and splatmap resolutions."
+
+[[functions]]
 name = "acacia_terrain_get_layer_count"
 returns = "i32"
 params = [

@@ -1,6 +1,8 @@
 fn retain_managed_pinvoke_exports() {
     #[cfg(feature = "acacia-ui")]
     ui_presentation::retain_exports();
+    #[cfg(feature = "acacia-terrain3d")]
+    terrain::retain_exports();
 
     type FfiEntity = acacia_script_cs::types::FfiEntity;
     type FfiBool = acacia_script_cs::types::FfiBool;

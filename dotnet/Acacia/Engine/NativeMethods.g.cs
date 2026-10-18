@@ -18633,6 +18633,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>Read the terrain heightmap and splatmap resolutions.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_resolutions")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain_get_resolutions_native(Entity entity, IntPtr out_heightmap, IntPtr out_splatmap);
+
+    internal static StatusCode acacia_terrain_get_resolutions(Entity entity, IntPtr out_heightmap, IntPtr out_splatmap)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_resolutions_native(entity, out_heightmap, out_splatmap);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_resolutions_native(entity, out_heightmap, out_splatmap);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_resolutions", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the terrain layer count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_layer_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

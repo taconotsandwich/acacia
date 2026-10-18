@@ -2214,6 +2214,7 @@ int32_t acacia_terrain_sample_splat(acacia_entity entity, float world_x, float w
 int32_t acacia_terrain_raycast(acacia_entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, float* out_hit_x, float* out_hit_y, float* out_hit_z, float* out_normal_x, float* out_normal_y, float* out_normal_z, float* out_distance);
 acacia_status_code acacia_terrain_get_height_range(acacia_entity entity, float* out_min, float* out_max);
 acacia_status_code acacia_terrain_get_grid_size(acacia_entity entity, uint32_t* out_width, uint32_t* out_height);
+acacia_status_code acacia_terrain_get_resolutions(acacia_entity entity, uint32_t* out_heightmap, uint32_t* out_splatmap);
 int32_t acacia_terrain_get_layer_count(acacia_entity entity);
 float acacia_terrain_get_tile_world_size(acacia_entity entity);
 acacia_status_code acacia_terrain_editor_set_height(acacia_entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);

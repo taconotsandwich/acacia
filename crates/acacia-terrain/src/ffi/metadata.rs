@@ -121,3 +121,47 @@ pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
     })
     .unwrap_or(0.0)
 }
+
+/// Returns the loaded `TerrainData`'s heightmap and splatmap
+/// resolutions (texels per tile edge) into the two `u32` out-pointers.
+/// Returns [`StatusCode::Ok`] on success.
+///
+/// # Safety
+///
+/// `out_heightmap` and `out_splatmap` must each point to one writable
+/// `u32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_terrain_get_resolutions(
+    entity: FfiEntity,
+    out_heightmap: *mut u32,
+    out_splatmap: *mut u32,
+) -> StatusCode {
+    if out_heightmap.is_null() || out_splatmap.is_null() {
+        set_last_error("null out_heightmap or out_splatmap");
+        return StatusCode::InvalidArgument;
+    }
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
+        }
+        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+            set_last_error("entity has no Terrain3D component");
+            return StatusCode::InvalidArgument;
+        };
+        let Some(data) = terrain.terrain_data.get() else {
+            set_last_error("Terrain3D.terrain_data handle is not loaded");
+            return StatusCode::InvalidArgument;
+        };
+        unsafe {
+            *out_heightmap = data.heightmap_resolution;
+            *out_splatmap = data.splatmap_resolution;
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InvalidArgument
+    })
+}

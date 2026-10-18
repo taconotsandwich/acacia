@@ -134,6 +134,48 @@ fn get_grid_size_returns_one_by_one_for_fixture() {
 }
 
 #[test]
+fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    let data = Handle::<TerrainData>::new(AssetId::new());
+    data.set_loading();
+    data.set_loaded(TerrainData {
+        splatmap_resolution: 8,
+        ..flat_terrain_data()
+    });
+    world
+        .get_component_mut::<Terrain3D>(terrain_entity)
+        .expect("fixture terrain")
+        .terrain_data = data;
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut heightmap: u32 = 0;
+    let mut splatmap: u32 = 0;
+    let status = unsafe { acacia_terrain_get_resolutions(entity, &mut heightmap, &mut splatmap) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!((heightmap, splatmap), (4, 8));
+}
+
+#[test]
+fn get_resolutions_rejects_unloaded_terrain_data() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    world
+        .get_component_mut::<Terrain3D>(terrain_entity)
+        .expect("fixture terrain")
+        .terrain_data = Handle::new(AssetId::new());
+    let _guard = ScopedWorld::new(&mut world);
+    let entity = FfiEntity::from(terrain_entity);
+    let mut heightmap: u32 = 0;
+    let mut splatmap: u32 = 0;
+    let status = unsafe { acacia_terrain_get_resolutions(entity, &mut heightmap, &mut splatmap) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!((heightmap, splatmap), (0, 0));
+}
+
+#[test]
 fn get_layer_count_zero_for_fixture() {
     let mut world = World::new();
     register_components(&mut world);
