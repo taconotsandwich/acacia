@@ -1,13 +1,16 @@
+use acacia_ecs::GlobalTransform3D;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::{Active, GlobalTransform2D};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
+use acacia_render3d::Projection;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::super::camera::{
-    EDITOR_CAMERA_2D_FALLBACK_ZOOM, EDITOR_CAMERA_CLEAR_COLOR, ZOOM_SENSITIVITY,
+    orthographic_view_of, EDITOR_CAMERA_2D_FALLBACK_ZOOM, EDITOR_CAMERA_CLEAR_COLOR,
+    ZOOM_SENSITIVITY,
 };
 use super::super::ViewportRenderer;
 use crate::viewport_contract::ViewportViewMode;
@@ -103,6 +106,7 @@ impl ViewportRenderer {
             transform.rotation = 0.0;
             transform.scale = Vec2::ONE;
         }
+        self.aim_editor_camera3d();
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
@@ -113,6 +117,7 @@ impl ViewportRenderer {
         self.app
             .world
             .set_component_enabled::<acacia_render2d::Camera2D>(self.editor_camera_2d, false);
+        self.aim_editor_camera3d();
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
@@ -146,6 +151,22 @@ impl ViewportRenderer {
         Some(acacia_render2d::viewport_rect(
             &camera, position, &screen, &ppu,
         ))
+    }
+
+    /// The pose and projection that draw the 3D world under the 2D view's
+    /// layer, while the 2D view is active.
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub(in crate::viewport) fn editor_2d_view_camera3d(
+        &self,
+    ) -> Option<(GlobalTransform3D, Projection)> {
+        self.editor_2d_view_rect().map(orthographic_view_of)
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    pub(in crate::viewport) fn editor_2d_view_camera3d(
+        &self,
+    ) -> Option<(GlobalTransform3D, Projection)> {
+        None
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]

@@ -1,10 +1,11 @@
-//! The scene view shows 2D content in its 3D mode.
+//! The scene view shows 2D content in its 3D mode, and 3D content in its 2D
+//! mode.
 
 use std::time::Duration;
 
 use acacia_editor::viewport::ViewportSurfaceKind;
 
-use super::first_frame::publish_green_sprite;
+use super::first_frame::{camera_and_sprite_world, publish_green_sprite};
 use super::*;
 
 /// A Camera2D far from the origin, and a one-unit green square at the
@@ -30,6 +31,78 @@ fn is_green(pixel: [u8; 4]) -> bool {
     pixel[1] > 150 && pixel[0] < 100 && pixel[2] < 100
 }
 
+fn is_red(pixel: [u8; 4]) -> bool {
+    pixel[0] > 150 && pixel[1] < 100 && pixel[2] < 100
+}
+
+/// How many pixels of a `width`-wide frame match, and their bounds as
+/// (x0, y0, x1, y1).
+fn pixels_where(
+    pixels: &[u8],
+    width: usize,
+    matches: fn([u8; 4]) -> bool,
+) -> (usize, (usize, usize, usize, usize)) {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, pixel)| matches(**pixel))
+        .map(|(index, _)| (index % width, index / width))
+        .fold(
+            (0, (usize::MAX, usize::MAX, 0, 0)),
+            |(count, (x0, y0, x1, y1)), (x, y)| {
+                (
+                    count + 1,
+                    (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1)),
+                )
+            },
+        )
+}
+
+/// An unlit red cube of side `size` centred at the origin.
+fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
+    let material = MaterialId(AssetId::new());
+    renderer
+        .app
+        .world
+        .get_resource_mut::<MaterialStore>()
+        .expect("editor viewport registers a MaterialStore")
+        .insert(
+            material,
+            UnlitMaterial {
+                base_color: [1.0, 0.0, 0.0, 1.0],
+                ..Default::default()
+            },
+        );
+    let mesh = Handle::<Mesh>::new(AssetId::new());
+    mesh.set_loading();
+    mesh.set_loaded(cube_mesh());
+    let cube = renderer.app.world.spawn();
+    renderer.app.world.add_component(
+        cube,
+        MeshFilter3D {
+            mesh,
+            lod_meshes: Vec::new(),
+        },
+    );
+    renderer.app.world.add_component(
+        cube,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    renderer.app.world.add_component(
+        cube,
+        GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::splat(size),
+        },
+    );
+}
+
 /// The 3D view draws the sprites its camera sees in the world, whatever an
 /// authored Camera2D sees.
 #[test]
@@ -53,14 +126,46 @@ fn the_3d_view_draws_the_sprites_it_sees_while_a_camera2d_is_active() {
 
     // The editor camera looks at the origin, where the square fills much of
     // the view.
-    let green = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| is_green(**pixel))
-        .count();
+    let (green, _) = pixels_where(&pixels, 64, is_green);
     assert!(
         green > 64 * 64 / 10,
         "the square at the origin should fill much of the view, but {green} pixels are green"
+    );
+}
+
+/// The 2D view draws the 3D world through a camera matched to it, then the
+/// 2D layer over it.
+#[test]
+fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
+    let project = tempfile::tempdir().unwrap();
+    let sprite_id = publish_green_sprite(project.path());
+    let mut renderer = ViewportRenderer::new(64, 64);
+    if !gpu_ready_or_skip(renderer.gpu_ready()) {
+        return;
+    }
+    crate::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path())
+        .unwrap();
+    renderer
+        .set_world(&camera_and_sprite_world(sprite_id))
+        .unwrap();
+    renderer.set_view_mode(ViewportViewMode::D2);
+    spawn_red_cube(&mut renderer, 0.32);
+
+    let pixels = renderer
+        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(5))
+        .unwrap();
+
+    // At zoom 1 and 100 pixels per unit the view spans 0.64 units: the cube
+    // spans 16..48 each way, and the square x 40..56 and, with +y up, rows
+    // 8..24, over the cube's top-right corner.
+    assert_eq!(
+        pixels_where(&pixels, 64, is_green),
+        (16 * 16, (40, 8, 56, 24)),
+        "the 2D layer should draw over the 3D world"
+    );
+    assert_eq!(
+        pixels_where(&pixels, 64, is_red),
+        (32 * 32 - 8 * 8, (16, 16, 48, 48)),
+        "the 2D view should show the 3D world it covers"
     );
 }

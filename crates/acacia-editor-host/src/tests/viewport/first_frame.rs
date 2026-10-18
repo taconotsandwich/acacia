@@ -54,7 +54,7 @@ pub(super) fn publish_green_sprite(project: &Path) -> AssetId {
 
 /// A Camera2D at the origin over a black background, and a 0.16-unit green
 /// square centred at (0.16, 0.16).
-fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
+pub(super) fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
     let mut camera = node_2d(Uuid::new_v4(), [0.0, 0.0]);
     camera.components.insert(
         "Camera2D".into(),

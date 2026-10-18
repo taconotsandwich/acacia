@@ -12,7 +12,9 @@ use crate::viewport_world::build_editor_viewport_app_with_gpu;
 
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::camera::spawn_editor_camera_2d;
-use super::camera::{EditorCamera, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
+use super::camera::{
+    perspective_projection, EditorCamera, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR,
+};
 use super::display::{create_frame_target, sync_display_resources};
 use super::readback::opaque_black;
 use super::{gizmo, grid, ViewportGpuState, ViewportRenderer};
@@ -59,6 +61,7 @@ impl ViewportRenderer {
         app.world.add_component(
             camera,
             Camera3D {
+                projection: perspective_projection(width as f32 / height as f32),
                 clear_mode: CameraClearMode::SolidColor,
                 clear_color: EDITOR_CAMERA_CLEAR_COLOR,
                 // Outrank any camera authored in the world so the editor view wins.
