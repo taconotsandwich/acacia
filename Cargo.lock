@@ -1442,6 +1442,7 @@ dependencies = [
  "acacia-window",
  "rfd",
  "tempfile",
+ "tracing",
 ]
 
 [[package]]

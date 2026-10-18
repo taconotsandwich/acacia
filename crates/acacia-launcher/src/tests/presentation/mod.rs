@@ -12,10 +12,12 @@ fn controller(root: &Path) -> LauncherController {
     )
 }
 
-struct RecordingTrash(RefCell<Vec<PathBuf>>);
+/// Moves each folder into `.0`, as the system Trash would, and records it.
+struct RecordingTrash(PathBuf, RefCell<Vec<PathBuf>>);
 impl Trash for RecordingTrash {
     fn move_to_trash(&self, path: &Path) -> Result<(), LauncherError> {
-        self.0.borrow_mut().push(path.to_owned());
+        std::fs::rename(path, self.0.join(path.file_name().unwrap()))?;
+        self.1.borrow_mut().push(path.to_owned());
         Ok(())
     }
 }
@@ -45,44 +47,36 @@ fn refresh_preserves_project_identity_when_list_order_changes() {
 }
 
 #[test]
-fn removal_confirmation_retains_its_target_and_selection_change_cancels_it() {
+fn removal_acts_on_its_project_and_keeps_another_selection() {
     let root = tempfile::tempdir().unwrap();
     let mut controller = controller(root.path());
     let first = controller.create("first-project").unwrap();
     let second = controller.create("second-project").unwrap();
-    let trash = RecordingTrash(RefCell::new(Vec::new()));
-    let index = controller
-        .projects()
-        .iter()
-        .position(|row| row.path == first.path)
-        .unwrap() as i32;
-    controller.request_removal(index);
-    controller.config.recent_projects = vec![ProjectRecord {
-        path: second.path.clone(),
-        last_opened_unix: Some(1_000_000_000_000),
-    }];
-    controller.refresh();
-    assert_eq!(controller.pending_removal().unwrap().path, first.path);
-    controller
-        .remove_pending(ProjectRemoval::Trash, &trash)
-        .unwrap();
-    assert_eq!(*trash.0.borrow(), vec![first.path]);
-    assert!(matches!(
-        controller.remove_pending(ProjectRemoval::Trash, &trash),
-        Err(LauncherError::NoPendingProjectRemoval)
-    ));
+    let trash = RecordingTrash(root.path().to_owned(), RefCell::new(Vec::new()));
     let index = controller
         .projects()
         .iter()
         .position(|row| row.path == second.path)
         .unwrap() as i32;
-    controller.request_removal(index);
-    controller.select(-1);
-    assert!(controller.pending_removal().is_none());
-    assert!(controller
-        .remove_pending(ProjectRemoval::Trash, &trash)
-        .is_err());
-    assert_eq!(trash.0.borrow().len(), 1);
+    controller.select(index);
+    assert!(matches!(
+        controller.remove(&first.path, ProjectRemoval::Unregister, &trash),
+        Err(LauncherError::ProjectRemovalUnavailable)
+    ));
+    controller
+        .remove(&first.path, ProjectRemoval::Trash, &trash)
+        .unwrap();
+    assert_eq!(*trash.1.borrow(), vec![first.path.clone()]);
+    assert_eq!(controller.selection().unwrap().path, second.path);
+    assert!(matches!(
+        controller.remove(&first.path, ProjectRemoval::Trash, &trash),
+        Err(LauncherError::ProjectNotListed(_))
+    ));
+    controller
+        .remove(&second.path, ProjectRemoval::Trash, &trash)
+        .unwrap();
+    assert!(controller.selection().is_none());
+    assert_eq!(trash.1.borrow().len(), 2);
 }
 
 #[test]

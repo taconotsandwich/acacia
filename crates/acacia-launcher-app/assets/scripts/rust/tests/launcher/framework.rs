@@ -92,11 +92,17 @@ impl ScriptTest for CreateProject {
             }
             12 => window.element("delete-project").click(),
             13 => {
-                Expect::is_true(state.controller.pending_removal().is_some())?;
-                window.element("cancel-delete").click();
+                drop(state);
+                // The native dialog answers Cancel.
+                let mut state = cx.resource_mut::<LauncherState>().unwrap();
+                let request = state
+                    .delete_request
+                    .take()
+                    .ok_or_else(|| TestFailure::assertion("Delete asked no dialog".to_string()))?;
+                state.delete_result(request, None);
             }
             14 => {
-                Expect::is_true(state.controller.pending_removal().is_none())?;
+                Expect::equal("Delete canceled", state.status.as_str())?;
                 window.element("refresh").click();
             }
             15 => {

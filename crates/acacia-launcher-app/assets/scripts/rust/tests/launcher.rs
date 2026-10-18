@@ -1,5 +1,7 @@
 extern crate acacia_launcher_ui;
 
+#[path = "launcher/delete.rs"]
+mod delete;
 #[path = "launcher/framework.rs"]
 mod framework;
 #[path = "launcher/parity.rs"]
@@ -8,8 +10,8 @@ mod parity;
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_launcher::{
-    presentation::LauncherController, template_presets, GraphicsBackend, LauncherConfig,
-    LauncherStore,
+    presentation::{LauncherController, ProjectRemoval},
+    template_presets, GraphicsBackend, LauncherConfig, LauncherStore,
 };
 use acacia_launcher_ui::state::{FolderTarget, LauncherState};
 use acacia_loader::{
@@ -301,30 +303,6 @@ fn pointer_creation_keeps_failed_drafts_and_selects_created_project() {
         fixture.state().controller.selection().unwrap().path,
         created
     );
-}
-
-#[test]
-fn collection_actions_use_project_identity_and_selection_cancels_removal() {
-    let mut fixture = Fixture::new();
-    let (first, second) = {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
-        let first = state.controller.create("first").unwrap();
-        let second = state.controller.create("second").unwrap();
-        state.revision += 1;
-        (first.path, second.path)
-    };
-    fixture.settle();
-    fixture.click(fixture.item("projects", first.to_str().unwrap(), "project-card"));
-    assert_eq!(fixture.state().controller.selection().unwrap().path, first);
-    fixture.click(fixture.element("delete-project"));
-    assert_eq!(
-        fixture.state().controller.pending_removal().unwrap().path,
-        first
-    );
-    fixture.click(fixture.item("projects", second.to_str().unwrap(), "project-card"));
-    assert!(fixture.state().controller.pending_removal().is_none());
-    assert_eq!(fixture.state().controller.selection().unwrap().path, second);
-    assert!(first.is_dir() && second.is_dir());
 }
 
 #[test]

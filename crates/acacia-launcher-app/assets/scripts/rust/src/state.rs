@@ -6,14 +6,26 @@ use std::{
 
 use acacia_core::Resource;
 use acacia_launcher::{
-    presentation::{LauncherController, ProjectOpen, ProjectRemoval},
-    EditorStartup, GraphicsBackend, SystemTrash,
+    presentation::{
+        movable_to_trash, removable_from_list, LauncherController, ProjectOpen, ProjectRemoval,
+    },
+    EditorStartup, GraphicsBackend, LauncherError, ProjectInfo, SystemTrash,
 };
 
 #[derive(Clone, Copy)]
 pub enum FolderTarget {
     Root,
     External,
+}
+
+/// The project the delete dialog asks about, what it asks, and which
+/// removals it offers.
+pub struct DeleteRequest {
+    pub path: PathBuf,
+    pub name: String,
+    pub message: String,
+    pub remove: bool,
+    pub trash: bool,
 }
 
 pub struct LauncherState {
@@ -27,6 +39,8 @@ pub struct LauncherState {
     pub revision: u64,
     pub folder_request: Option<FolderTarget>,
     pub folder_open: bool,
+    pub delete_request: Option<DeleteRequest>,
+    pub delete_open: bool,
     completion: Arc<Mutex<Vec<EditorStartup>>>,
     waker: Waker,
 }
@@ -47,6 +61,8 @@ impl LauncherState {
             revision: 1,
             folder_request: None,
             folder_open: false,
+            delete_request: None,
+            delete_open: false,
             completion: Arc::new(Mutex::new(Vec::new())),
             waker: Waker::noop().clone(),
         }
@@ -213,49 +229,57 @@ impl LauncherState {
                 };
                 self.refresh_window();
             }
-            "delete-project" => {
-                self.controller
-                    .request_removal(self.controller.selected_index());
-                if let Some(project) = self.controller.pending_removal() {
-                    use acacia_launcher::presentation::{
-                        delete_prompt, movable_to_trash, removable_from_list,
-                    };
-                    self.status = delete_prompt(
-                        removable_from_list(project.external, project.missing),
-                        movable_to_trash(project.missing),
-                    )
-                    .into();
+            // The open dialog answers for the project it names.
+            "delete-project" if !self.delete_open => {
+                if let Some(project) = self.controller.selection() {
+                    let remove = removable_from_list(project.external, project.missing);
+                    let trash = movable_to_trash(project.missing);
+                    self.delete_request = Some(DeleteRequest {
+                        path: project.path.clone(),
+                        name: project.name.clone(),
+                        message: delete_message(project, remove, trash),
+                        remove,
+                        trash,
+                    });
+                    self.delete_open = true;
                 }
                 self.present_projects();
             }
-            "cancel-delete" => {
-                self.controller.cancel_removal();
-                self.present_projects();
-                self.status = "Delete canceled".into();
-            }
-            "trash-project" | "unregister-project" => {
-                let trash = command == "trash-project";
-                self.status = match self.controller.remove_pending(
-                    if trash {
-                        ProjectRemoval::Trash
-                    } else {
-                        ProjectRemoval::Unregister
-                    },
-                    &SystemTrash,
-                ) {
-                    Ok(()) => if trash {
-                        "Moved project to Trash"
-                    } else {
-                        "Removed project from list"
-                    }
-                    .into(),
-                    Err(error) if trash => format!("Delete failed: {error}"),
-                    Err(error) => format!("Remove failed: {error}"),
-                };
-                self.refresh_window();
-            }
             _ => {}
         }
+    }
+
+    /// The delete dialog's answer for the project `request` asked about,
+    /// whichever project is selected by then: the removal chosen, or `None`
+    /// for Cancel and for a dialog that failed.
+    pub fn delete_result(&mut self, request: DeleteRequest, removal: Option<ProjectRemoval>) {
+        self.delete_open = false;
+        self.revision += 1;
+        let Some(removal) = removal else {
+            self.present_projects();
+            self.status = "Delete canceled".into();
+            return;
+        };
+        let trash = matches!(removal, ProjectRemoval::Trash);
+        let name = &request.name;
+        self.status = match self.controller.remove(&request.path, removal, &SystemTrash) {
+            Ok(()) => if trash {
+                "Moved project to Trash"
+            } else {
+                "Removed project from list"
+            }
+            .into(),
+            // The project went while the dialog was open.
+            Err(LauncherError::ProjectNotListed(_)) => {
+                format!("{name} is no longer in the project list")
+            }
+            Err(LauncherError::ProjectNotFound(_)) => {
+                format!("{name}'s folder is already gone; nothing moved to Trash")
+            }
+            Err(error) if trash => format!("Delete failed: {error}"),
+            Err(error) => format!("Remove failed: {error}"),
+        };
+        self.refresh_window();
     }
 
     fn request_folder(&mut self, target: FolderTarget) {
@@ -290,5 +314,27 @@ impl LauncherState {
                 self.status = "External project browse canceled".into()
             }
         }
+    }
+}
+
+/// What each removal the dialog offers does: Remove from List drops only the
+/// launcher's entry, and Move to Trash moves the folder to the Trash and
+/// drops the entry with it.
+fn delete_message(project: &ProjectInfo, remove: bool, trash: bool) -> String {
+    let (name, path) = (&project.name, project.path.display());
+    match (remove, trash) {
+        (true, true) => format!(
+            "Remove {name} from the list, or move it to Trash?\n\nRemove from List forgets \
+             the project and leaves its folder in place. Move to Trash moves the folder to the \
+             Trash:\n{path}"
+        ),
+        (true, false) => format!(
+            "Remove {name} from the list?\n\nIts folder is missing, so only its entry in the \
+             list goes:\n{path}"
+        ),
+        _ => format!(
+            "Move {name} to Trash?\n\nIts folder moves to the Trash and the project leaves the \
+             list:\n{path}"
+        ),
     }
 }

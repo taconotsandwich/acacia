@@ -67,22 +67,6 @@ fn delete_rule_offers_both_for_an_existing_external_project() {
     assert!(movable_to_trash(false));
 }
 
-#[test]
-fn delete_prompt_matches_the_offered_actions() {
-    assert_eq!(
-        delete_prompt(true, true),
-        "Confirm removing project from the list or moving it to Trash"
-    );
-    assert_eq!(
-        delete_prompt(true, false),
-        "Confirm removing project from the list"
-    );
-    assert_eq!(
-        delete_prompt(false, true),
-        "Confirm moving project to Trash"
-    );
-}
-
 fn test_package(
     supported: bool,
     requested: bool,

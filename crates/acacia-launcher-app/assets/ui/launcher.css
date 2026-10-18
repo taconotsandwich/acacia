@@ -21,7 +21,6 @@ button { padding: 0; border-width: 0; background-color: transparent; color: #eee
 .flat-button:hover { background-color: #181818; }
 .flat-button:active { background-color: #2b2b2b; }
 .flat-button.destructive { color: #ff6b6b; }
-.flat-button.prominent.destructive { border-color: #ff6b6b; }
 .flat-button:disabled { background-color: transparent; color: #868686; }
 .flat-button:disabled img { opacity: 0.5; }
 .flat-button.prominent:disabled { border-color: #202020; background-color: #0a0a0a; }
@@ -46,8 +45,6 @@ button { padding: 0; border-width: 0; background-color: transparent; color: #eee
 .empty-projects .empty-caption { font-size: 10px; color: #868686; }
 .details { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; background-color: #0a0a0a; }
 .browse, .create { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
-.banner { display: flex; flex-direction: row; align-items: flex-start; flex-shrink: 0; height: 42px; gap: 6px; padding: 0 8px; background-color: #191010; border-bottom-width: 1px; border-color: #5d2b2b; }
-.banner .title { align-self: stretch; padding-top: 1px; align-content: center; }
 .detail-body { height: 86px; flex-shrink: 0; padding: 8px; line-height: 15px; background-color: #050505; color: #9a9a9a; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom-width: 1px; border-color: #202020; }
 .fields { display: flex; flex-direction: column; flex-shrink: 0; padding: 8px; gap: 6px; }
 .form-row { display: flex; flex-direction: row; align-items: flex-end; flex-shrink: 0; height: 44px; gap: 6px; }
