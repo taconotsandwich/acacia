@@ -98,8 +98,9 @@ impl EditorSession {
     }
 
     pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, String> {
-        let logs = self.play.step(frames)?;
+        let (logs, outcome) = self.play.step(frames);
         self.forward_play_logs(logs);
+        outcome?;
         self.publish_snapshot();
         Ok(project_console_command(&format!(
             "Stepped {frames} frame(s)."

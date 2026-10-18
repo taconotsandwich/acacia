@@ -1,14 +1,15 @@
 //! Service-loop cases: every trait method must survive a full round trip
 //! through `serve::run` over in-memory pipes, and the loop must stay alive
-//! through input it cannot read.
+//! through input it cannot read. The game's own loop is covered in
+//! `play_loop`.
 
 use std::io::Cursor;
 
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayViewport,
-    ScriptReloadMode,
+    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode,
+    PlayViewport, ScriptReloadMode,
 };
 
 use crate::serve;
@@ -34,7 +35,7 @@ fn drive(requests: Vec<Request>, backend: &mut dyn PlayModeBackend) -> Vec<Respo
 /// Serve raw input, so a case can hand the loop something that is not a frame.
 fn drive_lines(input: &str, backend: &mut dyn PlayModeBackend) -> Vec<ResponseEnvelope> {
     let mut output = Vec::new();
-    serve::run(Cursor::new(input.as_bytes()), &mut output, backend)
+    serve::run(Cursor::new(input.as_bytes().to_vec()), &mut output, backend)
         .expect("the service loop must not fail on in-memory pipes");
     let output = String::from_utf8(output).expect("the loop must write utf-8 frames");
     output
@@ -124,6 +125,11 @@ fn every_method() -> Vec<Request> {
         Request::ReloadScripts {
             project_root: PROJECT_ROOT.into(),
         },
+        Request::SetRunMode {
+            mode: PlayRunMode::Paused,
+        },
+        Request::Poll,
+        Request::TargetFrameRate,
         Request::IsActive,
         Request::ScriptsLoaded,
         Request::Shutdown,
@@ -164,6 +170,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
     let mut backend = RecordingBackend {
         active: true,
         scripts_loaded: false,
+        frame_rate: Some(24),
         ..RecordingBackend::default()
     };
 
@@ -171,7 +178,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
 
     assert_eq!(
         envelopes.len(),
-        18,
+        21,
         "one answer per request, shutdown included"
     );
     for (index, envelope) in envelopes.iter().enumerate() {
@@ -252,14 +259,27 @@ fn every_method_answers_on_the_wire_with_its_result() {
         }
         other => panic!("expected a reload result, got {other:?}"),
     }
-    match (&answers[15], &answers[16]) {
+    expect_ack(&answers[15]);
+    match &answers[16] {
+        Response::Progress(Ok(progress)) => {
+            assert_eq!(progress.frame, 30, "the frame the last step reached");
+            assert!(progress.logs.is_empty());
+            assert_eq!(progress.runtime_error, None);
+        }
+        other => panic!("expected the progress since the last poll, got {other:?}"),
+    }
+    match &answers[17] {
+        Response::FrameRate(rate) => assert_eq!(*rate, Some(24)),
+        other => panic!("expected the target frame rate, got {other:?}"),
+    }
+    match (&answers[18], &answers[19]) {
         (Response::Flag(active), Response::Flag(scripts_loaded)) => {
             assert!(*active, "is_active must report the backend's own state");
             assert!(!*scripts_loaded, "scripts_loaded must be reported apart");
         }
         other => panic!("expected the two predicates, got {other:?}"),
     }
-    match &answers[17] {
+    match &answers[20] {
         Response::ShutdownAck => {}
         other => panic!("expected a shutdown acknowledgement, got {other:?}"),
     }
@@ -304,6 +324,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
             Request::ReloadScripts {
                 project_root: PROJECT_ROOT.into(),
             },
+            Request::TargetFrameRate,
         ],
         &mut backend,
     );
@@ -313,7 +334,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         .map(|envelope| envelope.response)
         .collect();
 
-    assert_eq!(answers.len(), 10, "every defaulted method must be answered");
+    assert_eq!(answers.len(), 11, "every defaulted method must be answered");
     match &answers[0] {
         Response::UiCanvasSnapshots(Ok(canvases)) => assert!(
             canvases.is_empty(),
@@ -321,7 +342,11 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         ),
         other => panic!("expected an empty canvas list, got {other:?}"),
     }
-    for answer in &answers[1..] {
+    match &answers[10] {
+        Response::FrameRate(rate) => assert_eq!(*rate, None, "no rate unless the game names one"),
+        other => panic!("expected no target frame rate, got {other:?}"),
+    }
+    for answer in &answers[1..10] {
         let message = expect_backend_error(answer);
         assert!(
             message.contains("this play backend does not"),
@@ -468,7 +493,7 @@ fn bytes_that_are_not_text_are_answered_and_the_loop_keeps_serving() {
     let mut input = b"\xff\xfe\n".to_vec();
     input.extend_from_slice(valid.as_bytes());
     let mut output = Vec::new();
-    serve::run(Cursor::new(input.as_slice()), &mut output, &mut backend)
+    serve::run(Cursor::new(input), &mut output, &mut backend)
         .expect("bytes that are not text must not end the session");
 
     let output = String::from_utf8(output).expect("the loop must write utf-8 frames");

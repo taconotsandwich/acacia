@@ -13,6 +13,8 @@ mod emit;
 mod backends;
 mod entry;
 #[cfg(feature = "play-backend")]
+mod play_loop;
+#[cfg(feature = "play-backend")]
 mod serve;
 
 #[cfg(feature = "play-backend")]

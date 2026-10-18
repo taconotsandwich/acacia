@@ -11,8 +11,8 @@ use acacia_paths::install::{InstallLayout, Tool};
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
-    ScriptReloadResult,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    RenderedFrame, ScriptReloadResult,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -21,6 +21,9 @@ pub struct PlayChild {
     child: Option<IpcPlayBackend>,
     viewport: Option<PlayViewport>,
     project_root: Option<PathBuf>,
+    /// The mode the host last set, so a session restarted under it -- a Rust
+    /// script reload -- keeps running the way the host left it.
+    run_mode: PlayRunMode,
 }
 
 impl PlayChild {
@@ -70,6 +73,7 @@ impl PlayModeBackend for PlayChild {
         project_root: &Path,
     ) -> Result<PlayStepResult, PlayError> {
         self.start_project(project_root)?;
+        self.run_mode = PlayRunMode::Paused;
         let result = self.proxy_mut()?.enter(world, project_root);
         if result.is_err() {
             self.child.take();
@@ -147,7 +151,9 @@ impl PlayModeBackend for PlayChild {
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         if project_has_rust_scripts(project_root)? {
             let world = self.proxy()?.snapshot()?;
+            let run_mode = self.run_mode;
             self.enter(&world, project_root)?;
+            self.set_run_mode(run_mode)?;
             Ok(ScriptReloadResult {
                 mode: crate::ScriptReloadMode::Full,
                 message: "Restarted Play with the project's compiled Rust scripts".to_owned(),
@@ -155,6 +161,22 @@ impl PlayModeBackend for PlayChild {
         } else {
             self.proxy_mut()?.reload_scripts(project_root)
         }
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        self.proxy_mut()?.set_run_mode(mode)?;
+        self.run_mode = mode;
+        Ok(())
+    }
+
+    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+        self.proxy_mut()?.poll()
+    }
+
+    fn target_frame_rate(&self) -> Option<u32> {
+        self.child
+            .as_ref()
+            .and_then(|child| child.target_frame_rate())
     }
 
     fn is_active(&self) -> bool {

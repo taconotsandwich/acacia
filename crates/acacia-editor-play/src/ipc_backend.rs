@@ -35,8 +35,8 @@ use acacia_process_supervisor::LineChannel;
 use crate::ipc::{Request, Response};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
-    ScriptReloadResult,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    RenderedFrame, ScriptReloadResult,
 };
 
 use channel::Channel;
@@ -321,6 +321,29 @@ impl PlayModeBackend for IpcPlayBackend {
         }
     }
 
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        self.ack(Request::SetRunMode { mode })
+    }
+
+    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+        match self.call(Request::Poll)? {
+            Response::Progress(result) => result,
+            other => Err(mismatch("Progress", &other)),
+        }
+    }
+
+    /// The child's frame rate, `None` when it cannot be reached -- see
+    /// [`is_active`](Self::is_active).
+    fn target_frame_rate(&self) -> Option<u32> {
+        let failure = match self.call(Request::TargetFrameRate) {
+            Ok(Response::FrameRate(rate)) => return rate,
+            Ok(other) => mismatch("FrameRate", &other),
+            Err(error) => error,
+        };
+        self.channel.borrow_mut().remember(failure.to_string());
+        None
+    }
+
     /// Whether the child reports an active session.
     ///
     /// A child that cannot be reached reads as inactive, because the trait
@@ -380,6 +403,8 @@ fn variant_name(response: &Response) -> &'static str {
         Response::RenderFrame(_) => "RenderFrame",
         Response::BakeNavmesh(_) => "BakeNavmesh",
         Response::ReloadScripts(_) => "ReloadScripts",
+        Response::Progress(_) => "Progress",
+        Response::FrameRate(_) => "FrameRate",
         Response::Flag(_) => "Flag",
         Response::ShutdownAck => "ShutdownAck",
         Response::Invalid(_) => "Invalid",

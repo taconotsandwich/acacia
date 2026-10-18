@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport, RenderedFrame,
+    PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame,
     ScriptReloadResult,
 };
 
@@ -96,12 +96,22 @@ impl PlayDomain {
         project_root: &Path,
     ) -> Result<Vec<PlayLog>, PlayError> {
         self.session_state = PlaySessionState::Starting;
-        let outcome = self
+        self.own_loop = None;
+        let backend = self
             .backend
             .as_mut()
-            .expect("backend checked before world serialization")
-            .enter(world, project_root);
-        self.finish_step(outcome, PlaySessionState::Playing)
+            .expect("backend checked before world serialization");
+        let outcome = backend.enter(world, project_root);
+        let result = self.finish_step(outcome, PlaySessionState::Playing)?;
+        // A backend with a loop of its own enters paused, and the next step
+        // starts it if Play is still running by then: an error in the enter
+        // logs pauses Play first.
+        let backend = self.backend.as_mut().expect("backend entered above");
+        self.own_loop = backend
+            .set_run_mode(PlayRunMode::Paused)
+            .ok()
+            .map(|()| PlayRunMode::Paused);
+        Ok(result.logs)
     }
 
     pub(super) fn pause(&mut self) -> Result<(), String> {
@@ -112,7 +122,8 @@ impl PlayDomain {
             return Err("Play mode can only be paused while it is playing.".to_string());
         }
         self.session_state = PlaySessionState::Paused;
-        Ok(())
+        self.sync_loop()
+            .map_err(|error| format!("Pause failed: {error}"))
     }
 
     pub(super) fn resume(&mut self) -> Result<(), String> {
@@ -123,7 +134,8 @@ impl PlayDomain {
             return Err("Play mode can only resume while it is paused.".to_string());
         }
         self.session_state = PlaySessionState::Playing;
-        Ok(())
+        self.sync_loop()
+            .map_err(|error| format!("Resume failed: {error}"))
     }
 
     pub(super) fn viewport(&self) -> PlayViewport {
@@ -138,26 +150,72 @@ impl PlayDomain {
             .map_err(|error| format!("Game view update failed: {error}"))
     }
 
-    pub(super) fn step(&mut self, frames: u32) -> Result<Vec<PlayLog>, String> {
+    /// Advance the session by `frames` frames, or, while Play runs on the
+    /// backend's own loop, collect what that loop did since the last call.
+    /// The logs come back even when the session failed, so the console shows
+    /// what the game said before it stopped.
+    pub(super) fn step(&mut self, frames: u32) -> (Vec<PlayLog>, Result<(), String>) {
         let Some(backend) = self.backend.as_ref() else {
-            return Err("No play backend is installed.".to_string());
+            return (Vec::new(), Err("No play backend is installed.".to_string()));
         };
         if !backend.is_active() {
-            return Err("No active play session.".to_string());
+            return (Vec::new(), Err("No active play session.".to_string()));
         }
         let resume_state = match self.session_state {
             PlaySessionState::Paused | PlaySessionState::Stepping => PlaySessionState::Paused,
             PlaySessionState::Playing => PlaySessionState::Playing,
-            _ => return Err("Play mode can only step while it is playing or paused.".to_string()),
+            _ => {
+                let error = "Play mode can only step while it is playing or paused.";
+                return (Vec::new(), Err(error.to_string()));
+            }
         };
+        if let Err(error) = self.sync_loop() {
+            return (Vec::new(), Err(format!("Play failed: {error}")));
+        }
         self.session_state = PlaySessionState::Stepping;
+        let backend = self.backend.as_mut().expect("backend checked above");
+        let (logs, outcome) = if self.own_loop == Some(PlayRunMode::Running) {
+            match backend.poll() {
+                Ok(progress) => {
+                    let outcome = progress
+                        .runtime_error
+                        .map_or(Ok(()), |error| Err(PlayError::backend(error)));
+                    (progress.logs, outcome)
+                }
+                Err(error) => (Vec::new(), Err(error)),
+            }
+        } else {
+            match backend.step(frames) {
+                Ok(result) => (result.logs, Ok(())),
+                Err(error) => (Vec::new(), Err(error)),
+            }
+        };
         let outcome = self
-            .backend
+            .finish_step(outcome, resume_state)
+            .map_err(|error| format!("Play failed: {error}"));
+        (logs, outcome)
+    }
+
+    /// Bring a backend's own loop in line with the session: it runs while
+    /// Play does and holds still otherwise.
+    fn sync_loop(&mut self) -> Result<(), PlayError> {
+        let Some(current) = self.own_loop else {
+            return Ok(());
+        };
+        let wanted = if self.session_state == PlaySessionState::Playing {
+            PlayRunMode::Running
+        } else {
+            PlayRunMode::Paused
+        };
+        if current == wanted {
+            return Ok(());
+        }
+        self.backend
             .as_mut()
-            .expect("backend checked above")
-            .step(frames);
-        self.finish_step(outcome, resume_state)
-            .map_err(|error| format!("Play failed: {error}"))
+            .expect("a backend with a loop of its own is installed")
+            .set_run_mode(wanted)?;
+        self.own_loop = Some(wanted);
+        Ok(())
     }
 
     pub(super) fn exit(&mut self) -> Result<&'static str, String> {
@@ -168,6 +226,7 @@ impl PlayDomain {
             return Ok("Play mode is already stopped.");
         }
         self.session_state = PlaySessionState::Stopping;
+        self.own_loop = None;
         let outcome = self.backend.as_mut().expect("backend checked above").exit();
         match outcome {
             Ok(()) => {
@@ -315,19 +374,20 @@ impl PlayDomain {
             .as_mut()
             .ok_or_else(|| "no play backend is installed".to_string())?;
         backend.exit().map_err(|error| error.to_string())?;
+        self.own_loop = None;
         self.session_state = PlaySessionState::Stopped;
         Ok(())
     }
 
-    fn finish_step(
+    fn finish_step<T>(
         &mut self,
-        outcome: Result<PlayStepResult, PlayError>,
+        outcome: Result<T, PlayError>,
         success_state: PlaySessionState,
-    ) -> Result<Vec<PlayLog>, PlayError> {
+    ) -> Result<T, PlayError> {
         match outcome {
             Ok(result) => {
                 self.session_state = success_state;
-                Ok(result.logs)
+                Ok(result)
             }
             Err(error) => {
                 self.session_state = if self.is_runtime_active() {
@@ -346,6 +406,9 @@ impl PlayDomain {
             && self.session_state == PlaySessionState::Playing
         {
             self.session_state = PlaySessionState::Paused;
+            // Only a backend that lost its process fails to take a run
+            // mode, and its next answer reports that loss on its own.
+            let _ = self.sync_loop();
         }
     }
 }

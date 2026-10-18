@@ -168,6 +168,28 @@ pub struct PlayStepResult {
     pub logs: Vec<PlayLog>,
 }
 
+/// Whether a session's own loop advances the game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub enum PlayRunMode {
+    /// The loop ticks the game once per frame of the player's frame rate.
+    Running,
+    /// The game advances only by [`PlayModeBackend::step`].
+    #[default]
+    Paused,
+}
+
+/// What a session's own loop did since the last [`PlayModeBackend::poll`].
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct PlayProgress {
+    /// Total frames advanced since `enter`.
+    pub frame: u64,
+    /// Logs produced since the last poll, in order.
+    pub logs: Vec<PlayLog>,
+    /// Why the loop stopped ticking, reported once: a script panic ends the
+    /// session the way a failed [`PlayModeBackend::step`] does.
+    pub runtime_error: Option<String>,
+}
+
 /// One input event for a live play session.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub enum PlayInput {
@@ -348,7 +370,9 @@ pub trait PlayModeBackend: std::fmt::Debug {
     fn enter(&mut self, world: &NodeFile, project_root: &Path)
         -> Result<PlayStepResult, PlayError>;
 
-    /// Advance `frames` deterministic fixed-step frames. Errors if not active.
+    /// Advance `frames` deterministic fixed-step frames. Errors if not active,
+    /// and while the session's own loop is running (see
+    /// [`set_run_mode`](Self::set_run_mode)).
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError>;
 
     /// Stop the session and tear down the live world. No-op if not active.
@@ -471,6 +495,32 @@ pub trait PlayModeBackend: std::fmt::Debug {
         Err(PlayError::backend(
             "this play backend does not support script reload",
         ))
+    }
+
+    /// Let the session's own loop tick the game (`Running`), or hold it for
+    /// [`step`](Self::step) (`Paused`). A session starts paused.
+    ///
+    /// The default implementation reports that the backend has no loop of its
+    /// own, so a host that gets this refusal advances the game by stepping it.
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        let _ = mode;
+        Err(PlayError::backend(
+            "this play backend has no loop of its own",
+        ))
+    }
+
+    /// What the session's own loop did since the last poll: the frame it has
+    /// reached, the logs it produced, and the error that stopped it, if one did.
+    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+        Err(PlayError::backend(
+            "this play backend has no loop of its own",
+        ))
+    }
+
+    /// The frame rate the session's player settings ask for, when they name
+    /// one. A loop that ticks this backend paces itself by it.
+    fn target_frame_rate(&self) -> Option<u32> {
+        None
     }
 
     /// Whether a play session is currently active.

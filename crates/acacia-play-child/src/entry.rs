@@ -99,8 +99,8 @@ fn execute_command(
 /// Serve `backend` over this process's own stdin and stdout.
 #[cfg(feature = "play-backend")]
 fn serve_stdio(backend: &mut dyn PlayModeBackend) -> Result<(), String> {
-    let stdin = std::io::stdin();
+    let stdin = std::io::BufReader::new(std::io::stdin());
     let stdout = std::io::stdout();
-    crate::serve::run(stdin.lock(), stdout.lock(), backend)
+    crate::serve::run(stdin, stdout.lock(), backend)
         .map_err(|error| format!("serving play mode failed: {error}"))
 }

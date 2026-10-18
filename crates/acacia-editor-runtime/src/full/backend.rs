@@ -519,6 +519,19 @@ impl PlayModeBackend for RuntimePlayBackend {
         navmesh::bake(vertices, indices, params)
     }
 
+    /// The player settings' target frame rate. A rate that is not positive
+    /// leaves the pace to the loop, as it leaves it to vsync in the player.
+    fn target_frame_rate(&self) -> Option<u32> {
+        let session = self.session.as_ref()?;
+        let config = session
+            .app
+            .world
+            .get_resource::<acacia_app::PlayerConfig>()?;
+        u32::try_from(config.target_frame_rate)
+            .ok()
+            .filter(|rate| *rate > 0)
+    }
+
     fn is_active(&self) -> bool {
         self.session.is_some() || self.cleanup_pending.is_some()
     }

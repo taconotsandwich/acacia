@@ -25,6 +25,7 @@ pub struct RecordingBackend {
     pub scripts_loaded: bool,
     /// Refuse every input after recording it, as a session without scripts does.
     pub refuse_input: bool,
+    pub frame_rate: Option<u32>,
 }
 
 impl RecordingBackend {
@@ -169,6 +170,10 @@ impl PlayModeBackend for RecordingBackend {
             mode: ScriptReloadMode::Patch,
             message: format!("patched from {}", project_root.display()),
         })
+    }
+
+    fn target_frame_rate(&self) -> Option<u32> {
+        self.frame_rate
     }
 
     fn is_active(&self) -> bool {

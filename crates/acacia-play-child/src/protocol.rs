@@ -54,6 +54,9 @@ pub fn handle(request: Request, backend: &mut dyn PlayModeBackend) -> Response {
         Request::ReloadScripts { project_root } => {
             Response::ReloadScripts(backend.reload_scripts(&project_root))
         }
+        Request::SetRunMode { mode } => Response::Ack(backend.set_run_mode(mode)),
+        Request::Poll => Response::Progress(backend.poll()),
+        Request::TargetFrameRate => Response::FrameRate(backend.target_frame_rate()),
         Request::IsActive => Response::Flag(backend.is_active()),
         Request::ScriptsLoaded => Response::Flag(backend.scripts_loaded()),
         Request::Shutdown => Response::ShutdownAck,

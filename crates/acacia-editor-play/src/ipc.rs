@@ -24,8 +24,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress,
+    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    ScriptReloadResult,
 };
 
 /// A request paired with the id its answer must echo, or with no id when the
@@ -130,6 +131,11 @@ pub enum Request {
     ReloadScripts {
         project_root: PathBuf,
     },
+    SetRunMode {
+        mode: PlayRunMode,
+    },
+    Poll,
+    TargetFrameRate,
     IsActive,
     ScriptsLoaded,
     /// Leave the service loop. The child answers [`Response::ShutdownAck`] and
@@ -147,7 +153,8 @@ pub enum Request {
 #[derive(Debug, Deserialize, Serialize)]
 pub enum Response {
     /// Answer to the methods that return no value on success:
-    /// `set_viewport`, `exit`, `send_command`, `send_input` and `apply_node`.
+    /// `set_viewport`, `exit`, `send_command`, `send_input`, `apply_node` and
+    /// `set_run_mode`.
     Ack(Result<(), PlayError>),
     /// Answer to `enter` and `step`.
     Step(Result<PlayStepResult, PlayError>),
@@ -157,6 +164,8 @@ pub enum Response {
     RenderFrame(Result<RenderedFrame, PlayError>),
     BakeNavmesh(Result<NavBakeReport, PlayError>),
     ReloadScripts(Result<ScriptReloadResult, PlayError>),
+    Progress(Result<PlayProgress, PlayError>),
+    FrameRate(Option<u32>),
     /// Answer to the infallible predicates `is_active` and `scripts_loaded`.
     Flag(bool),
     ShutdownAck,

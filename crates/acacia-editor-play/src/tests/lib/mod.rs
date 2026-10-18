@@ -280,4 +280,10 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         backend.reload_scripts(Path::new("/project")),
         "this play backend does not support script reload",
     );
+    assert_backend_error(
+        backend.set_run_mode(PlayRunMode::Running),
+        "this play backend has no loop of its own",
+    );
+    assert_backend_error(backend.poll(), "this play backend has no loop of its own");
+    assert_eq!(backend.target_frame_rate(), None);
 }

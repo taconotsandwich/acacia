@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use crate::play::{PlayModeBackend, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport};
+use crate::play::{
+    PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport,
+};
 
 mod commands;
 mod domain;
@@ -22,6 +24,9 @@ pub struct PlayStatus {
 pub(super) struct PlayDomain {
     session_state: PlaySessionState,
     backend: Option<Box<dyn PlayModeBackend + Send>>,
+    /// The mode last sent to a backend that runs the game on a loop of its
+    /// own, or `None` while the session is advanced by stepping it.
+    own_loop: Option<PlayRunMode>,
     viewport: PlayViewport,
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
