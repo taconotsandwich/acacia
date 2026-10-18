@@ -8,6 +8,7 @@ mod frame_ring;
 mod ipc;
 mod ipc_backend;
 mod play_child;
+mod world_diff;
 
 #[derive(Clone, Copy)]
 struct StateExpectation {
@@ -284,6 +285,9 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         backend.set_run_mode(PlayRunMode::Running),
         "this play backend has no loop of its own",
     );
-    assert_backend_error(backend.poll(), "this play backend has no loop of its own");
+    assert_backend_error(
+        backend.poll(None),
+        "this play backend has no loop of its own",
+    );
     assert_eq!(backend.target_frame_rate(), None);
 }

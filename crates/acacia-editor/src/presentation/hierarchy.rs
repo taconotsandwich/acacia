@@ -269,10 +269,13 @@ pub fn child_indices_sorted(nodes: &[Node], parent_id: &str) -> Vec<usize> {
 #[path = "../tests/presentation/hierarchy.rs"]
 mod tests;
 
+/// The World Hierarchy's rows: the running world while Play runs, and the
+/// authored one otherwise.
 pub fn world_hierarchy_rows(snapshot: &crate::state::EditorPanelSnapshot) -> Vec<HierarchyRow> {
     let view = &snapshot.presentation.hierarchy;
+    let nodes = snapshot.play_nodes.as_deref().unwrap_or(&snapshot.nodes);
     flatten_hierarchy(
-        &snapshot.nodes,
+        nodes,
         &snapshot.selected_node_id,
         &view.collapsed,
         &snapshot.selected_node_ids.iter().cloned().collect(),

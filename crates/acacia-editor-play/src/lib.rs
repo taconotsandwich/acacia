@@ -37,7 +37,14 @@ pub mod ipc_backend;
 // each carrying a copy of it.
 mod play_child;
 
+// The running world travels to the editor as what changed since the editor
+// last heard, and only while one of its panels shows it.
+mod world_diff;
+
 pub use play_child::PlayChild;
+pub use world_diff::{
+    PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView,
+};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
@@ -201,6 +208,12 @@ pub struct PlayProgress {
     /// Why the loop stopped ticking, reported once: a script panic ends the
     /// session the way a failed [`PlayModeBackend::step`] does.
     pub runtime_error: Option<String>,
+    /// What changed in the world, when the poll asked for it, or why it
+    /// could not be read.
+    pub world: Option<Result<PlayWorldDiff, String>>,
+    /// The camera the game draws with, described for the Game View, when it
+    /// changed since the last poll.
+    pub camera_status: Option<String>,
 }
 
 /// One input event for a live play session.
@@ -399,6 +412,27 @@ pub trait PlayModeBackend: std::fmt::Debug {
         Ok(Vec::new())
     }
 
+    /// What changed in the live world since the editor's `query.since`
+    /// revision, in the form `query.view` shows it. Errors if not active.
+    ///
+    /// The default implementation keeps no record of what it sent, so it
+    /// answers with the whole world every time.
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        let nodes = self.snapshot()?.nodes;
+        let ui_canvases = if query.view.ui_canvases {
+            Some(self.ui_canvas_snapshots()?)
+        } else {
+            None
+        };
+        Ok(PlayWorldDiff::whole(query, nodes, ui_canvases))
+    }
+
+    /// The camera the session draws its frames with, described for the Game
+    /// View, or `None` when it draws none.
+    fn camera_status(&self) -> Option<String> {
+        None
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         Err(PlayError::backend(
             "this play backend does not expose input state",
@@ -535,7 +569,10 @@ pub trait PlayModeBackend: std::fmt::Debug {
 
     /// What the session's own loop did since the last poll: the frame it has
     /// reached, the logs it produced, and the error that stopped it, if one did.
-    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+    /// It answers `world` as [`snapshot_since`](Self::snapshot_since) does, so
+    /// the world rides on the poll rather than on a call of its own.
+    fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        let _ = world;
         Err(PlayError::backend(
             "this play backend has no loop of its own",
         ))

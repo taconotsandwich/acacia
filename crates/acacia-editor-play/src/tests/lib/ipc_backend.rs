@@ -22,8 +22,8 @@ use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, PresentTarget,
-    RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 
 /// A play viewport of the given size, otherwise as a fresh window opens.
@@ -166,7 +166,10 @@ fn label(request: &Request) -> String {
             present.ring_path.display()
         ),
         Request::SetRunMode { mode } => format!("SetRunMode {mode:?}"),
-        Request::Poll => "Poll".to_owned(),
+        Request::SnapshotSince { query } => format!("SnapshotSince {}", query.since),
+        Request::CameraStatus => "CameraStatus".to_owned(),
+        Request::Poll { world: None } => "Poll".to_owned(),
+        Request::Poll { world: Some(query) } => format!("Poll since {}", query.since),
         Request::TargetFrameRate => "TargetFrameRate".to_owned(),
         Request::IsActive => "IsActive".to_owned(),
         Request::ScriptsLoaded => "ScriptsLoaded".to_owned(),
@@ -195,6 +198,12 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         })),
         Request::Snapshot => Response::Snapshot(Ok(minimal_world())),
         Request::UiCanvasSnapshots => Response::UiCanvasSnapshots(Ok(Vec::new())),
+        Request::SnapshotSince { query } => Response::WorldDiff(Ok(PlayWorldDiff {
+            revision: query.since + 1,
+            nodes: vec![minimal_node()],
+            ..PlayWorldDiff::default()
+        })),
+        Request::CameraStatus => Response::CameraStatus(Some("Camera3D".to_owned())),
         Request::InputState => Response::InputState(Ok(PlayInputState {
             pending_events: 7,
             ..PlayInputState::default()
@@ -221,10 +230,10 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
             mode: ScriptReloadMode::Patch,
             message: "reloaded".to_owned(),
         })),
-        Request::Poll => Response::Progress(Ok(PlayProgress {
+        Request::Poll { .. } => Response::Progress(Ok(PlayProgress {
             frame: 30,
             logs: vec![PlayLog::info("polled")],
-            runtime_error: None,
+            ..PlayProgress::default()
         })),
         Request::TargetFrameRate => Response::FrameRate(Some(24)),
         Request::IsActive => Response::Flag(true),
@@ -282,6 +291,18 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .ui_canvas_snapshots()
         .expect("forwarded ui snapshots must answer")
         .is_empty());
+    let diff = backend
+        .snapshot_since(PlayWorldQuery {
+            since: 4,
+            ..PlayWorldQuery::default()
+        })
+        .expect("a forwarded world diff must answer");
+    assert_eq!(
+        (diff.revision, diff.nodes.len()),
+        (5, 1),
+        "the world diff must be the one the child sent"
+    );
+    assert_eq!(backend.camera_status().as_deref(), Some("Camera3D"));
     assert_eq!(
         backend
             .input_state()
@@ -346,7 +367,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
     backend
         .set_run_mode(PlayRunMode::Running)
         .expect("a forwarded run mode must be accepted");
-    let progress = backend.poll().expect("a forwarded poll must answer");
+    let progress = backend.poll(None).expect("a forwarded poll must answer");
     assert_eq!(
         progress.frame, 30,
         "the progress must be the one the child sent"
@@ -370,23 +391,25 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             "3 Step 3",
             "4 Snapshot",
             "5 UiCanvasSnapshots",
-            "6 InputState",
-            "7 SendCommand Chess.move=e2e4",
+            "6 SnapshotSince 4",
+            "7 CameraStatus",
+            "8 InputState",
+            "9 SendCommand Chess.move=e2e4",
             "- Input keys Space+ArrowLeft",
             "- Input text hello",
             "- Input pointer 4.5,8.25 LeftButton",
-            "8 RenderFrame BackendContractWorld from /projects/demo at 64x32 to /frames/one.png",
-            "9 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
-            "10 ApplyNode ContractRoot",
-            "11 ReloadScripts /projects/demo",
-            "12 SetPresent 64x48 @ 2 generation 7 at /rings/game",
-            "13 SetRunMode Running",
-            "14 Poll",
-            "15 TargetFrameRate",
-            "16 IsActive",
-            "17 ScriptsLoaded",
-            "18 Exit",
-            "19 Shutdown",
+            "10 RenderFrame BackendContractWorld from /projects/demo at 64x32 to /frames/one.png",
+            "11 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
+            "12 ApplyNode ContractRoot",
+            "13 ReloadScripts /projects/demo",
+            "14 SetPresent 64x48 @ 2 generation 7 at /rings/game",
+            "15 SetRunMode Running",
+            "16 Poll",
+            "17 TargetFrameRate",
+            "18 IsActive",
+            "19 ScriptsLoaded",
+            "20 Exit",
+            "21 Shutdown",
         ],
         "each call must send exactly one request, in order, with a fresh id"
     );

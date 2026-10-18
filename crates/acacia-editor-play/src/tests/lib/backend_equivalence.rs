@@ -86,7 +86,10 @@ fn the_play_child_runs_the_game_on_its_own_loop() {
             "the child's loop stalled at frame {frame}"
         );
         std::thread::sleep(Duration::from_millis(5));
-        frame = backend.poll().expect("a running child answers polls").frame;
+        frame = backend
+            .poll(None)
+            .expect("a running child answers polls")
+            .frame;
     }
     assert!(
         backend.step(1).is_err(),
@@ -94,7 +97,7 @@ fn the_play_child_runs_the_game_on_its_own_loop() {
     );
 
     backend.set_run_mode(PlayRunMode::Paused).unwrap();
-    let paused_at = backend.poll().unwrap().frame;
+    let paused_at = backend.poll(None).unwrap().frame;
     let stepped = backend.step(2).expect("a paused child steps");
     assert_eq!(stepped.frame, paused_at + 2);
 

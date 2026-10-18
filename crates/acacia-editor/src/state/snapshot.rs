@@ -1,8 +1,8 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_api_desc::ComponentDescriptor;
 use acacia_import::ImporterMetadata;
-use acacia_node::NodeFile;
 
 use super::reference_field_commands::SerializedReferenceFieldValue;
 use super::tool::EditorTool;
@@ -124,8 +124,9 @@ pub struct EditorPanelSnapshot {
     /// Why package refresh recovery is pending; empty when it is not.
     /// Session-owned.
     pub package_refresh_recovery_message: String,
-    /// The live play session's world, or the reason there is none. Session-owned.
-    pub play_state_snapshot: Result<NodeFile, String>,
+    /// The running world as the Hierarchy lists it while Play runs, as the
+    /// editor last heard of it, or `None` while it holds none. Session-owned.
+    pub play_nodes: Option<Arc<Vec<Node>>>,
     /// The launcher's recent projects, newest first. Session-owned.
     pub recent_projects: Vec<RecentProjectEntry>,
     /// The window size the project's player settings give the built player,

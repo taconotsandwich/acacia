@@ -240,11 +240,11 @@ impl ViewportRenderer {
     /// the next snapshot does not report it again.
     pub fn apply_runtime_snapshot(
         &mut self,
-        live: &NodeFile,
+        live: &[NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
         let mut errors = Vec::new();
-        for node in &live.nodes {
+        for node in live {
             if let Err(error) = self.apply_runtime_node(node) {
                 if self.skipped_runtime_nodes.insert(node.id) {
                     errors.push(error);

@@ -12,6 +12,8 @@ pub(crate) struct Backend {
     pub(crate) fail_enter: bool,
     /// Every viewport the session sent, oldest first.
     pub(crate) viewports: std::sync::Arc<std::sync::Mutex<Vec<PlayViewport>>>,
+    /// How many times the session asked for the running world.
+    pub(crate) snapshots: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl acacia_editor::play::PlayModeBackend for Backend {
@@ -50,6 +52,8 @@ impl acacia_editor::play::PlayModeBackend for Backend {
         Ok(())
     }
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.snapshots
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let world = self.world.as_ref().ok_or(PlayError::NotActive)?;
         Ok(self.live.as_ref().unwrap_or(world).clone())
     }

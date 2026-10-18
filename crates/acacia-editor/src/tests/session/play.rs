@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::{
     play::{
         LiveNodeEdit, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
-        PlaySessionState, PlayStepResult, PlayViewport,
+        PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
@@ -199,7 +199,7 @@ impl PlayModeBackend for LoopingBackend {
         Ok(())
     }
 
-    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+    fn poll(&mut self, _world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
         self.record("poll");
         let progress = self
             .next_progress
@@ -259,6 +259,7 @@ fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
         frame: 7,
         logs: vec![PlayLog::info("before the panic")],
         runtime_error: Some("script panic on frame 8: boom".to_string()),
+        ..PlayProgress::default()
     });
     let error = session.step_play_mode(1).unwrap_err();
     assert!(error.contains("script panic on frame 8: boom"), "{error}");
@@ -363,7 +364,7 @@ fn settings_edits_report_next_play_only_when_changed_during_active_play() {
 }
 
 /// A world with one 3D node, Lamp, that carries an enableable Light.
-fn lamp_session() -> EditorSession {
+pub(super) fn lamp_session() -> EditorSession {
     let mut light = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Light").unwrap(),
         "Light",
@@ -404,7 +405,7 @@ fn lamp_session() -> EditorSession {
     EditorSession::from_state(state)
 }
 
-fn inspector(session: &EditorSession) -> InspectorPanel {
+pub(super) fn inspector(session: &EditorSession) -> InspectorPanel {
     let snapshot = session.snapshot();
     InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
 }

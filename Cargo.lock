@@ -904,6 +904,7 @@ dependencies = [
 name = "acacia-editor-play"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-node",
  "acacia-paths",
  "acacia-process-supervisor",

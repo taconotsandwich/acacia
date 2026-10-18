@@ -3,8 +3,8 @@
 //!
 //! [`PlayLoop`] is the state the service loop keeps beside the backend. It
 //! answers the requests that are about the loop itself -- the run mode and the
-//! progress since the last poll -- and passes every other request to the
-//! backend. Whatever the game reports between two answers, the logs a tick
+//! progress since the last poll, with the world the editor shows riding on
+//! it -- and passes every other request to the backend. Whatever the game reports between two answers, the logs a tick
 //! produced and the refusal of a one-way input above all, waits here until the
 //! next answer that carries logs, so nothing the game says is lost and nothing
 //! is said twice.
@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
-    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode,
+    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlayWorldQuery,
 };
 
 use crate::protocol;
@@ -27,6 +27,9 @@ pub(crate) struct PlayLoop {
     frame: u64,
     logs: Vec<PlayLog>,
     runtime_error: Option<String>,
+    /// The camera status the last poll reported, so a poll reports it only
+    /// when it changed.
+    camera_status: Option<String>,
     /// When the next tick is due, while the game runs.
     next_tick: Option<Instant>,
 }
@@ -43,7 +46,7 @@ impl PlayLoop {
                 self.set_mode(mode);
                 Response::Ack(Ok(()))
             }
-            Request::Poll => Response::Progress(Ok(self.progress())),
+            Request::Poll { world } => Response::Progress(Ok(self.progress(world, backend))),
             Request::Step { .. } if self.mode == PlayRunMode::Running => Response::Step(Err(
                 PlayError::backend("Step is valid only while Play is paused"),
             )),
@@ -53,6 +56,7 @@ impl PlayLoop {
                 if matches!(request, Request::Enter { .. } | Request::Exit) {
                     self.set_mode(PlayRunMode::Paused);
                     self.runtime_error = None;
+                    self.camera_status = None;
                 }
                 let mut response = protocol::handle(request, backend);
                 if let Response::Step(Ok(result)) = &mut response {
@@ -116,11 +120,29 @@ impl PlayLoop {
         self.next_tick = None;
     }
 
-    fn progress(&mut self) -> PlayProgress {
+    fn progress(
+        &mut self,
+        world: Option<PlayWorldQuery>,
+        backend: &mut dyn PlayModeBackend,
+    ) -> PlayProgress {
+        let world = world.map(|query| {
+            backend
+                .snapshot_since(query)
+                .map_err(|error| error.to_string())
+        });
+        let camera_status = backend.camera_status();
+        let camera_status = if camera_status == self.camera_status {
+            None
+        } else {
+            self.camera_status.clone_from(&camera_status);
+            camera_status
+        };
         PlayProgress {
             frame: self.frame,
             logs: std::mem::take(&mut self.logs),
             runtime_error: self.runtime_error.take(),
+            world,
+            camera_status,
         }
     }
 }

@@ -122,6 +122,10 @@ impl PlayModeBackend for PresentingBackend {
         })
     }
 
+    fn camera_status(&self) -> Option<String> {
+        Some(format!("the game's camera on frame {}", self.frame))
+    }
+
     fn is_active(&self) -> bool {
         self.world.is_some()
     }
@@ -209,7 +213,7 @@ fn a_game_view_capture_equals_the_frame_the_play_session_renders() {
 }
 
 #[test]
-fn a_running_game_view_shows_the_newest_frame_without_reading_the_games_ui() {
+fn a_running_game_view_shows_the_newest_frame_and_the_games_camera_without_reading_its_ui() {
     let render = render();
     if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
         render.shutdown();
@@ -232,11 +236,18 @@ fn a_running_game_view_shows_the_newest_frame_without_reading_the_games_ui() {
 
     const TICKS: u8 = 3;
     let mut shown = None;
+    let mut camera = None;
     for _ in 0..TICKS {
         let update = tick_game_view(&render, &mut session, &dock);
         assert_eq!(update.surfaces.play_error, None);
         shown = update.surfaces.game_view_frame.or(shown);
+        camera = update.surfaces.game_view_camera_status.or(camera);
     }
+    assert_eq!(
+        camera.as_deref(),
+        Some("the game's camera on frame 3"),
+        "the Game View describes the camera the game drew with"
+    );
     let shown = shown.expect("the Game View showed a frame");
     let frame = shown.frames.latest().expect("the shown frame is published");
     assert_eq!((frame.width, frame.height), (WIDTH, HEIGHT));

@@ -36,7 +36,7 @@ use crate::ipc::{Request, Response};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    PresentTarget, RenderedFrame, ScriptReloadResult,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 use channel::Channel;
@@ -243,6 +243,25 @@ impl PlayModeBackend for IpcPlayBackend {
         }
     }
 
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        match self.call(Request::SnapshotSince { query })? {
+            Response::WorldDiff(result) => result,
+            other => Err(mismatch("WorldDiff", &other)),
+        }
+    }
+
+    /// The child's camera, `None` when it cannot be reached -- see
+    /// [`is_active`](Self::is_active).
+    fn camera_status(&self) -> Option<String> {
+        let failure = match self.call(Request::CameraStatus) {
+            Ok(Response::CameraStatus(status)) => return status,
+            Ok(other) => mismatch("CameraStatus", &other),
+            Err(error) => error,
+        };
+        self.channel.borrow_mut().remember(failure.to_string());
+        None
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         match self.call(Request::InputState)? {
             Response::InputState(result) => result,
@@ -329,8 +348,8 @@ impl PlayModeBackend for IpcPlayBackend {
         self.ack(Request::SetRunMode { mode })
     }
 
-    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
-        match self.call(Request::Poll)? {
+    fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        match self.call(Request::Poll { world })? {
             Response::Progress(result) => result,
             other => Err(mismatch("Progress", &other)),
         }
@@ -403,6 +422,8 @@ fn variant_name(response: &Response) -> &'static str {
         Response::Step(_) => "Step",
         Response::Snapshot(_) => "Snapshot",
         Response::UiCanvasSnapshots(_) => "UiCanvasSnapshots",
+        Response::WorldDiff(_) => "WorldDiff",
+        Response::CameraStatus(_) => "CameraStatus",
         Response::InputState(_) => "InputState",
         Response::RenderFrame(_) => "RenderFrame",
         Response::BakeNavmesh(_) => "BakeNavmesh",

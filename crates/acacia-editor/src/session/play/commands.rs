@@ -4,10 +4,10 @@ use crate::{
     play::{
         frame_ring::FrameRing, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
         PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend, PlaySessionState, PlayViewport,
-        RenderedFrame, ScriptReloadResult,
+        PlayWorldView, RenderedFrame, ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
-    state::{ConsoleEntry, ConsoleLevel},
+    state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
 };
 
 use super::{PlayFrame, PlayStatus};
@@ -117,8 +117,53 @@ impl EditorSession {
         self.play.snapshot()
     }
 
-    pub fn play_frame(&self) -> Result<PlayFrame, String> {
-        self.play.frame()
+    /// The whole running world with its UI canvases, read from the session
+    /// now, for a surface that draws it outside a tick.
+    pub fn play_frame(&mut self) -> Result<PlayFrame, String> {
+        let (frame, changed) = self.play.fetch_frame()?;
+        if changed {
+            self.publish_snapshot();
+        }
+        Ok(frame)
+    }
+
+    /// Say what of the running world the panels shown now read: the
+    /// Hierarchy reads its tree, the Inspector one node whole, and a view
+    /// that draws the world its transforms and UI canvases. `None` while
+    /// none of them is shown, and the session is then not asked for it.
+    pub fn set_play_world_view(&mut self, view: Option<PlayWorldView>) {
+        self.play.set_world_view(view);
+    }
+
+    /// Bring the running world up to date for a panel that reads what the
+    /// editor does not hold, while the session does not advance, and say
+    /// whether the world the editor holds changed.
+    pub fn sync_play_world(&mut self) -> Result<bool, String> {
+        self.play.sync_world()
+    }
+
+    /// The running world as the editor holds it, for a surface that draws
+    /// it, once the editor holds one.
+    pub fn play_live_frame(&self) -> Option<PlayFrame> {
+        self.play.live_frame()
+    }
+
+    /// The camera a session that draws its own frames draws with, as it
+    /// last described it.
+    pub fn play_camera_status(&self) -> Option<&str> {
+        self.play.camera_status()
+    }
+
+    /// Show the running world in `snapshot`: the Hierarchy lists its nodes,
+    /// and the Inspector shows the running node it targets.
+    pub(in crate::session) fn fill_play_world(&self, snapshot: &mut EditorPanelSnapshot) {
+        snapshot.play_nodes = self.play.live_nodes();
+        if snapshot.inspector_target_type != "node" {
+            return;
+        }
+        if let Some(node) = self.play.inspected_live_node(&snapshot.inspector_target_id) {
+            self.workspace.state.show_live_node(snapshot, node);
+        }
     }
 
     /// The ring holding the newest frame a session that draws its own frames

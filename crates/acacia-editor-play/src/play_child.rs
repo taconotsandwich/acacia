@@ -13,7 +13,7 @@ use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    PresentTarget, RenderedFrame, ScriptReloadResult,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -114,6 +114,14 @@ impl PlayModeBackend for PlayChild {
         self.proxy()?.ui_canvas_snapshots()
     }
 
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        self.proxy_mut()?.snapshot_since(query)
+    }
+
+    fn camera_status(&self) -> Option<String> {
+        self.child.as_ref().and_then(|child| child.camera_status())
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         self.proxy()?.input_state()
     }
@@ -189,8 +197,8 @@ impl PlayModeBackend for PlayChild {
         Ok(())
     }
 
-    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
-        self.proxy_mut()?.poll()
+    fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        self.proxy_mut()?.poll(world)
     }
 
     fn target_frame_rate(&self) -> Option<u32> {

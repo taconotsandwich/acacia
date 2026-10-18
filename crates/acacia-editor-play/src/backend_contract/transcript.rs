@@ -22,7 +22,7 @@ use acacia_node::{NodeData, NodeFile};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    PresentTarget, RenderedFrame, ScriptReloadResult,
+    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -169,6 +169,21 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        let result = self.backend.snapshot_since(query);
+        self.note(
+            format!("snapshot_since({})", query.since),
+            world_diff(&result),
+        );
+        result
+    }
+
+    fn camera_status(&self) -> Option<String> {
+        let status = self.backend.camera_status();
+        self.note("camera_status()".to_owned(), format!("{status:?}"));
+        status
+    }
+
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
         let result = self.backend.input_state();
         self.note("input_state()".to_owned(), payload(&result));
@@ -255,13 +270,17 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
-        let result = self.backend.poll();
+    fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        let result = self.backend.poll(world);
         let outcome = match &result {
             Ok(progress) => format!("frame {}", progress.frame),
             Err(error) => failure(error),
         };
-        self.note("poll()".to_owned(), outcome);
+        let call = match world {
+            Some(query) => format!("poll(since {})", query.since),
+            None => "poll()".to_owned(),
+        };
+        self.note(call, outcome);
         result
     }
 
@@ -312,6 +331,25 @@ fn read_back(result: &Result<NodeFile, PlayError>) -> String {
             world.header.name,
             world.header.format_version,
             super::node_names(world).join(", ")
+        ),
+        Err(error) => failure(error),
+    }
+}
+
+/// A world diff, as its revision and the names of the nodes it carries. Two
+/// backends agree on which nodes changed, not on how each one stores them.
+fn world_diff(result: &Result<PlayWorldDiff, PlayError>) -> String {
+    match result {
+        Ok(diff) => format!(
+            "revision {} reset {} with nodes [{}] and {} removed",
+            diff.revision,
+            diff.reset,
+            diff.nodes
+                .iter()
+                .map(|node| node.name.as_ref())
+                .collect::<Vec<_>>()
+                .join(", "),
+            diff.removed.len()
         ),
         Err(error) => failure(error),
     }

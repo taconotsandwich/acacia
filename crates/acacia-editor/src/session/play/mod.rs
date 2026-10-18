@@ -1,4 +1,7 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use acacia_node::NodeData;
 
 use crate::play::{
     PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport,
@@ -7,11 +10,17 @@ use crate::play::{
 mod commands;
 mod domain;
 mod frames;
+mod world;
 
-#[derive(Clone)]
+/// The running world as the editor last heard of it, for a surface that
+/// draws it.
+#[derive(Clone, Debug)]
 pub struct PlayFrame {
-    pub live: acacia_node::NodeFile,
-    pub ui_canvases: Vec<PlayUiCanvasSnapshot>,
+    /// Rises with every change to the world the editor holds, so a surface
+    /// that drew this generation has nothing new to draw.
+    pub generation: u64,
+    pub live: Arc<Vec<NodeData>>,
+    pub ui_canvases: Arc<Vec<PlayUiCanvasSnapshot>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -32,6 +41,11 @@ pub(super) struct PlayDomain {
     /// own, or `None` while the session is advanced by stepping it.
     own_loop: Option<PlayRunMode>,
     viewport: PlayViewport,
+    /// Whether the session holds `viewport` already, so an unchanged one is
+    /// not sent again.
+    viewport_sent: bool,
+    /// The editor's copy of the running world.
+    world: world::PlayWorld,
     /// The frame the game last reported it reached.
     frame: u64,
     /// The rings a backend that draws its own frames presents into, or

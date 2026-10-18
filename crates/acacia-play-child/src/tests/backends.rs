@@ -12,8 +12,8 @@ use std::path::Path;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget,
-    RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 
@@ -87,6 +87,19 @@ impl PlayModeBackend for RecordingBackend {
             node_id: minimal_node().id,
             presentation: vec![0, 1, 127, 255],
         }])
+    }
+
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        Ok(PlayWorldDiff {
+            revision: query.since + 1,
+            nodes: vec![minimal_node()],
+            removed: query.view.inspect.into_iter().collect(),
+            ..PlayWorldDiff::default()
+        })
+    }
+
+    fn camera_status(&self) -> Option<String> {
+        Some(format!("Camera3D | priority {}", self.calls.len()))
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {

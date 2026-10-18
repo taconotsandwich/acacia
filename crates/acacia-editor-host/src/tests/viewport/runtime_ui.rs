@@ -217,7 +217,10 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     );
 
     renderer
-        .apply_runtime_snapshot(&live, &[play_ui_canvas_snapshot(node_id, runtime_doc)])
+        .apply_runtime_snapshot(
+            &live.nodes,
+            &[play_ui_canvas_snapshot(node_id, runtime_doc)],
+        )
         .expect("runtime snapshot applies");
 
     let transform = renderer

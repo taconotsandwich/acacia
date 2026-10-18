@@ -178,8 +178,9 @@ impl SessionState {
         };
         let metrics = metrics.get();
         let now = Instant::now();
-        // Play advances the session on every tick it steps; nothing else the
-        // render tick does writes to the session.
+        // Play advances the session on every tick it steps; otherwise the render
+        // tick writes to the session only to read the running world for a
+        // panel that came to show it.
         let mut changed = play_should_step_state(services.session().borrow().play_session_state());
         // A panel mounted or unmounted in the dock has its extension window
         // opened or closed here. That runs the window's managed OnEnable or
@@ -205,6 +206,8 @@ impl SessionState {
             metrics,
             now,
         );
+        // A panel that came to show the running world read it from the session.
+        changed |= render.play_world_changed;
         let mut background = services.background().tick(
             &mut services.session().borrow_mut(),
             services.render(),

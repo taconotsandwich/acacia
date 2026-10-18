@@ -9,7 +9,7 @@ fn runtime_snapshot_updates_loaded_2d_transform_without_reloading_world() {
     renderer.set_world(&authored).unwrap();
     let before_count = renderer.world_entity_count();
 
-    renderer.apply_runtime_snapshot(&live, &[]).unwrap();
+    renderer.apply_runtime_snapshot(&live.nodes, &[]).unwrap();
 
     assert_eq!(renderer.world_entity_count(), before_count);
     let entity = renderer.app.world.lookup_by_id(id).unwrap();
@@ -40,7 +40,7 @@ fn runtime_snapshot_applies_every_known_node_and_reports_an_unknown_one_once() {
     };
 
     let err = renderer
-        .apply_runtime_snapshot(&live([4.0, 5.0]), &[])
+        .apply_runtime_snapshot(&live([4.0, 5.0]).nodes, &[])
         .unwrap_err();
     assert!(
         err.contains(&unknown.to_string()),
@@ -48,14 +48,14 @@ fn runtime_snapshot_applies_every_known_node_and_reports_an_unknown_one_once() {
     );
     assert_eq!(position(&renderer), Vec2::new(4.0, 5.0));
     renderer
-        .apply_runtime_snapshot(&live([6.0, 7.0]), &[])
+        .apply_runtime_snapshot(&live([6.0, 7.0]).nodes, &[])
         .expect("the unknown node is reported once");
     assert_eq!(position(&renderer), Vec2::new(6.0, 7.0));
 
     renderer.reload_world(&authored).unwrap();
     assert!(
         renderer
-            .apply_runtime_snapshot(&live([6.0, 7.0]), &[])
+            .apply_runtime_snapshot(&live([6.0, 7.0]).nodes, &[])
             .is_err(),
         "a reloaded world reports it again"
     );
@@ -69,7 +69,9 @@ fn runtime_snapshot_rejects_transform_dimension_mismatch() {
     let mut renderer = ViewportRenderer::new(64, 64);
     renderer.set_world(&authored).unwrap();
 
-    let err = renderer.apply_runtime_snapshot(&live, &[]).unwrap_err();
+    let err = renderer
+        .apply_runtime_snapshot(&live.nodes, &[])
+        .unwrap_err();
 
     assert!(
         err.contains("has a 2D transform"),

@@ -7,10 +7,11 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use acacia_editor_play::backend_contract::minimal_world;
+use acacia_editor_play::backend_contract::{minimal_world, ROOT_NODE_NAME};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
     PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport,
+    PlayWorldQuery,
 };
 use acacia_node::NodeFile;
 
@@ -29,6 +30,8 @@ struct TickingBackend {
     /// The frame whose script panics, ending the session.
     panic_on_frame: Option<u64>,
     frame_rate: Option<u32>,
+    /// The camera the game draws with.
+    camera: Option<String>,
 }
 
 impl PlayModeBackend for TickingBackend {
@@ -79,6 +82,10 @@ impl PlayModeBackend for TickingBackend {
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
         Ok(minimal_world())
+    }
+
+    fn camera_status(&self) -> Option<String> {
+        self.camera.clone()
     }
 
     fn target_frame_rate(&self) -> Option<u32> {
@@ -157,13 +164,19 @@ impl Served {
         assert!(matches!(response, Response::Step(Ok(_))), "{response:?}");
     }
 
+    /// Leave the session and enter a fresh one.
+    fn enter_again(&mut self) {
+        assert!(matches!(self.call(Request::Exit), Response::Ack(Ok(()))));
+        self.enter();
+    }
+
     fn set_run_mode(&mut self, mode: PlayRunMode) {
         let response = self.call(Request::SetRunMode { mode });
         assert!(matches!(response, Response::Ack(Ok(()))), "{response:?}");
     }
 
     fn poll(&mut self) -> PlayProgress {
-        match self.call(Request::Poll) {
+        match self.call(Request::Poll { world: None }) {
             Response::Progress(Ok(progress)) => progress,
             other => panic!("expected the progress since the last poll, got {other:?}"),
         }
@@ -306,6 +319,44 @@ fn a_script_panic_stops_ticking_and_surfaces_through_poll() {
 
     let backend = served.finish();
     assert_eq!(backend.steps, [1, 1, 1], "nothing ticks after the panic");
+}
+
+#[test]
+fn a_poll_carries_the_world_it_asks_for_and_a_changed_camera_once() {
+    let mut served = Served::start(TickingBackend {
+        camera: Some("Camera2D".to_owned()),
+        ..TickingBackend::default()
+    });
+    served.enter();
+
+    let asked = match served.call(Request::Poll {
+        world: Some(PlayWorldQuery::default()),
+    }) {
+        Response::Progress(Ok(progress)) => progress,
+        other => panic!("expected the progress since the last poll, got {other:?}"),
+    };
+    let diff = match asked.world {
+        Some(Ok(diff)) => diff,
+        other => panic!("the poll asked for the world, got {other:?}"),
+    };
+    assert!(diff.reset, "a diff from revision 0 holds the whole world");
+    assert_eq!(&*diff.nodes[0].name, ROOT_NODE_NAME);
+    assert_eq!(asked.camera_status.as_deref(), Some("Camera2D"));
+
+    let unasked = served.poll();
+    assert!(unasked.world.is_none(), "a poll that asks for no world");
+    assert_eq!(
+        unasked.camera_status, None,
+        "an unchanged camera is not reported again"
+    );
+
+    served.enter_again();
+    assert_eq!(
+        served.poll().camera_status.as_deref(),
+        Some("Camera2D"),
+        "a new session reports its camera"
+    );
+    served.finish();
 }
 
 #[test]

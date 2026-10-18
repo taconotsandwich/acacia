@@ -39,10 +39,13 @@ use acacia_paths::AcaciaPaths;
 
 mod app_stack;
 mod backend;
+#[cfg(feature = "editor-package-acacia-rendering")]
+mod camera_status;
 mod clock;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod imported_assets;
 mod input;
+mod live_world;
 mod logs;
 // In-process plugin loading: the only path that needs the script ABI.
 #[cfg(feature = "native-play")]
