@@ -23,6 +23,7 @@ use acacia_tilemap::TilemapRenderPlugin;
 use glam::{Quat, Vec2, Vec3};
 
 mod multisampling;
+mod terrain;
 
 use super::render2d_frame::{
     loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,

@@ -170,21 +170,12 @@ impl RenderFeature for TerrainDebugLodFeature {
         else {
             return;
         };
-        if !settings.lod_overlay {
+        if !settings.lod_overlay || !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
             return;
         }
-        let debug_format = world
-            .get_resource::<acacia_render::FrameTarget>()
-            .map(|ft| ft.format)
-            .unwrap_or_else(|| {
-                world
-                    .get_resource::<RenderTargetSettings>()
-                    .map(|settings| *settings)
-                    .map(|s| s.ldr_format)
-                    .unwrap_or(TextureFormat::Rgba8UnormSrgb)
-            });
         graph.add_pass(TERRAIN_DEBUG_LOD_PASS, |b| {
-            b.write_color(resources::OUTPUT, debug_format);
+            // Over what the camera drew into its output before.
+            b.write_to(FRAME_TARGET_GRAPH_OUTPUT);
             b.set_execute_with_world(|ctx, world, _res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;

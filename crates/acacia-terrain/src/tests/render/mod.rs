@@ -71,24 +71,34 @@ fn shadow_feature_attaches_when_atlas_is_declared() {
     assert!(graph.pass_count() >= 2);
 }
 
+/// The passes of a graph whose one pass draws the frame target's output,
+/// after the debug LOD feature built into it in `world`.
+fn debug_lod_passes(world: &World) -> usize {
+    let mut graph = RenderGraph::new(1280, 720);
+    graph.add_pass("stub_output_writer", |builder| {
+        builder.write_color(FRAME_TARGET_GRAPH_OUTPUT, TextureFormat::Rgba8UnormSrgb);
+        builder.set_execute(|_, _| {});
+    });
+    TerrainDebugLodFeature.build(&mut graph, world);
+    graph.pass_count()
+}
+
 #[test]
 fn debug_lod_feature_respects_settings() {
-    let mut graph = RenderGraph::new(1280, 720);
-    TerrainDebugLodFeature.build(&mut graph, &World::new());
-    assert!(!graph.has_resource(resources::OUTPUT));
+    assert_eq!(debug_lod_passes(&World::new()), 1);
 
     let mut disabled = World::new();
     disabled.insert_resource(TerrainDebugSettings { lod_overlay: false });
-    let mut graph = RenderGraph::new(1280, 720);
-    TerrainDebugLodFeature.build(&mut graph, &disabled);
-    assert!(!graph.has_resource(resources::OUTPUT));
+    assert_eq!(debug_lod_passes(&disabled), 1);
 
     let mut enabled = World::new();
     enabled.insert_resource(TerrainDebugSettings { lod_overlay: true });
-    enabled.insert_resource(RenderTargetSettings::default());
+    assert_eq!(debug_lod_passes(&enabled), 2);
+
+    // Without an output to draw over, the overlay adds nothing.
     let mut graph = RenderGraph::new(1280, 720);
     TerrainDebugLodFeature.build(&mut graph, &enabled);
-    assert!(graph.has_resource(resources::OUTPUT));
+    assert_eq!(graph.pass_count(), 0);
 }
 
 #[test]

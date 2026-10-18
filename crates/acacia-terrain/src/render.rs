@@ -41,6 +41,7 @@ use acacia_gpu::GpuDevice;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
+use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 use acacia_render3d::Frustum;
 use glam::{Mat4, Vec2};
 
@@ -68,8 +69,6 @@ pub mod resources {
     /// Shadow atlas depth target the `TerrainShadowFeature` writes
     /// into. Optional; absent when no light casts shadows.
     pub const SHADOW_ATLAS: &str = "shadow_atlas";
-    /// Swapchain LDR output the debug overlay composites onto.
-    pub const OUTPUT: &str = "output";
 }
 
 /// Pass name -> debug labels and metrics use this string verbatim.
