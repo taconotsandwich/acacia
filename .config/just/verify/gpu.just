@@ -32,7 +32,8 @@ gpu-project-tests-viewport-capture:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-gpu-runtime-offscreen-render:
+[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+gpu-runtime-offscreen-render: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
 
 # GPU texture readback tests

@@ -27,8 +27,8 @@ use acacia_window::{WindowState, Windows};
 
 use super::{compiled_ui_document, one_render_at_a_time};
 
-const WIDTH: u32 = 64;
-const HEIGHT: u32 = 48;
+pub(super) const WIDTH: u32 = 64;
+pub(super) const HEIGHT: u32 = 48;
 const GENERATION: u64 = 1;
 /// How long either side may take to load what the world names.
 const SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -69,13 +69,9 @@ const HUD_MARKUP: &str = r##"
 #[test]
 fn play_child_presents_the_frame_the_built_player_renders() {
     let _guard = one_render_at_a_time();
-    let world: NodeFile = toml::from_str(&parity_scene()).expect("parse world");
+    let world = parity_world();
     let temp = tempfile::tempdir().expect("tempdir");
-    let project = temp.path().join("project");
-    std::fs::create_dir_all(&project).expect("create project");
-    std::fs::write(project.join("acacia.toml"), project_manifest()).expect("write manifest");
-    let assets = fixture_assets();
-    publish(&project, &assets);
+    let (project, assets) = stage_project(temp.path());
 
     let Some(rendered) =
         render_in_built_player(&world, &project, &assets, &temp.path().join("data"))
@@ -84,14 +80,30 @@ fn play_child_presents_the_frame_the_built_player_renders() {
     };
     let presented = present_in_play_child(&world, &project, temp.path());
 
-    assert_eq!(presented.len(), rendered.len(), "frame sizes differ");
-    if let Some(byte) = presented.iter().zip(&rendered).position(|(a, b)| a != b) {
+    assert_same_frame("the presented frame", &presented, &rendered);
+}
+
+/// The parity project under `root`: its manifest, and the imports of
+/// everything the world names.
+pub(super) fn stage_project(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
+    let project = root.join("project");
+    std::fs::create_dir_all(&project).expect("create project");
+    std::fs::write(project.join("acacia.toml"), project_manifest()).expect("write manifest");
+    let assets = fixture_assets();
+    publish(&project, &assets);
+    (project, assets)
+}
+
+/// Fail at the first pixel `frame` differs from the built player's.
+pub(super) fn assert_same_frame(side: &str, frame: &[u8], rendered: &[u8]) {
+    assert_eq!(frame.len(), rendered.len(), "frame sizes differ");
+    if let Some(byte) = frame.iter().zip(rendered).position(|(a, b)| a != b) {
         let pixel = byte / 4;
         panic!(
-            "the presented frame differs from the built player's at pixel ({}, {}): {:?} != {:?}",
+            "{side} differs from the built player's at pixel ({}, {}): {:?} != {:?}",
             pixel % WIDTH as usize,
             pixel / WIDTH as usize,
-            &presented[pixel * 4..pixel * 4 + 4],
+            &frame[pixel * 4..pixel * 4 + 4],
             &rendered[pixel * 4..pixel * 4 + 4],
         );
     }
@@ -122,6 +134,10 @@ software_adapter = "{software_adapter}"
 
 /// A 2D camera, a textured sprite in the middle of its view, and a HUD
 /// canvas over it.
+pub(super) fn parity_world() -> NodeFile {
+    toml::from_str(&parity_scene()).expect("parse world")
+}
+
 fn parity_scene() -> String {
     format!(
         r#"[node_file]
@@ -186,7 +202,7 @@ FaceCamera = false
 }
 
 /// One output an import wrote into the project's import store.
-struct ImportedAsset {
+pub(super) struct ImportedAsset {
     id: AssetId,
     type_name: &'static str,
     bytes: Vec<u8>,
@@ -409,7 +425,7 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
 /// project's packages and baked renderers, in a window the size of the Game
 /// View, and tick until the frame it renders offscreen settles. A machine
 /// with no adapter skips the test here, before either side draws.
-fn render_in_built_player(
+pub(super) fn render_in_built_player(
     world: &NodeFile,
     project: &Path,
     assets: &[ImportedAsset],
@@ -517,7 +533,7 @@ fn render_in_built_player(
 
 /// Tick until a frame shows the sprite and the HUD and the next frame is the
 /// same, which it is once everything the world names has loaded.
-fn settle(side: &str, mut next_frame: impl FnMut() -> Vec<u8>) -> Vec<u8> {
+pub(super) fn settle(side: &str, mut next_frame: impl FnMut() -> Vec<u8>) -> Vec<u8> {
     let deadline = Instant::now() + SETTLE_TIMEOUT;
     let mut previous = next_frame();
     loop {

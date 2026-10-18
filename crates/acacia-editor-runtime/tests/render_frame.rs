@@ -31,6 +31,15 @@ mod activity;
 #[path = "render_frame/player_parity.rs"]
 mod player_parity;
 
+// The editor's Game View showing what the real play child presents.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-window"
+))]
+#[path = "render_frame/game_view.rs"]
+mod game_view;
+
 const CAMERA_SCENE: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "RenderTest"
