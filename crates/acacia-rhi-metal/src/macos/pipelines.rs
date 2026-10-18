@@ -281,7 +281,12 @@ impl MetalDevice {
                 });
             }
         }
-        for sized in &abi.extension.sized_bindings {
+        for sized in abi
+            .extension
+            .sized_bindings
+            .iter()
+            .filter(|sized| abi.extension.binds(sized.group, sized.binding))
+        {
             let layout = layout_handles
                 .get(sized.group as usize)
                 .and_then(|handle| layouts.get(*handle).ok())
