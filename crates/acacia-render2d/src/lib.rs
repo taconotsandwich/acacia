@@ -109,7 +109,7 @@ pub use pipeline::{
     atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
     create_sprite_fill_pipeline, create_sprite_pipeline, normal_bind_group_layout,
     quad_vertex_buffer_layout, view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex,
-    ViewUniform, SPRITE_NORMAL_FORMAT, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
+    SpriteTargetSpace, ViewUniform, SPRITE_NORMAL_FORMAT, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
 pub use pipeline::{
@@ -123,7 +123,7 @@ pub use rect2::Rect2;
 pub use render_feature::{
     collect_sprites, CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D,
     RenderDrawContributor2D, RenderDrawRegistry2D, RenderFeature2D, RenderPassTarget2D,
-    RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
+    RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET, WORLD_SPRITES_FEATURE_ID,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{

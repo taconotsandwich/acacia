@@ -189,6 +189,9 @@ pub(super) enum Pixel {
     Bluish,
     /// And anything drawn green before the 3D image is anti-aliased.
     Greenish,
+    /// A white sprite a Camera3D sees: tone mapping takes it below 255, to an
+    /// opaque light grey.
+    ToneMappedWhite,
     Is([u8; 4]),
 }
 
@@ -207,6 +210,11 @@ impl Pixel {
             Pixel::Reddish => mostly(0),
             Pixel::Bluish => mostly(2),
             Pixel::Greenish => mostly(1),
+            Pixel::ToneMappedWhite => {
+                got[3] == 255
+                    && (192..=250).contains(&got[0])
+                    && got[..3].iter().all(|channel| channel.abs_diff(got[0]) <= 1)
+            }
             Pixel::Is(want) => got
                 .iter()
                 .zip(want)
@@ -338,11 +346,12 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
 /// looks at the white sprite, put on layer 1, from z = 111, so its 60 degree
 /// view spans world [-64, 64] at z = 0, two world units to a pixel. A blue
 /// box at z = 10, drawn in `box_material`, hides the sprite's left half.
+/// Returns the app, its game view, its Camera3D and the sprite.
 fn world_space_app(
     gpu: &GpuDevice,
     sample_count: u32,
     box_material: impl Material,
-) -> (App, FrameTarget, Entity) {
+) -> (App, FrameTarget, Entity, Entity) {
     let (mut app, target, camera3d) = composed_mixed_app(gpu, false, &[], true, sample_count);
     app.world.register_component::<RenderLayers>("RenderLayers");
     let sprite = spawn_white_sprite(&mut app, gpu);
@@ -378,7 +387,7 @@ fn world_space_app(
             scale: Vec3::new(32.0, 32.0, 1.0),
         },
     );
-    (app, target, camera3d)
+    (app, target, camera3d, sprite)
 }
 
 /// The blue the forward path draws the box of [`world_space_app`] in.
@@ -415,7 +424,7 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, camera3d) = world_space_app(&gpu, 1, unlit_blue());
+    let (mut app, target, camera3d, _) = world_space_app(&gpu, 1, unlit_blue());
     let check = |app: &mut App, case: &str, want: [Pixel; 3]| {
         let pixels = render(app, &target, &gpu);
         // Left of the sprite, the box in front of it, then the sprite.
@@ -425,10 +434,12 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
             "{case}: got {got:?}, want {want:?}"
         );
     };
+    // The sprite draws among the meshes, so the tone map treats its white as
+    // it treats the box's blue and the clear's red.
     check(
         &mut app,
         "a Camera3D seeing layer 1",
-        [Pixel::Reddish, Pixel::Bluish, WHITE],
+        [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite],
     );
     app.world
         .get_component_mut::<Camera3D>(camera3d)
@@ -464,7 +475,35 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     check(
         &mut app,
         "a Camera3D under a Camera2D looking elsewhere",
-        [Pixel::Reddish, Pixel::Bluish, WHITE],
+        [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite],
+    );
+}
+
+#[test]
+fn a_camera3d_tone_maps_its_sprites_as_it_tone_maps_meshes_of_their_colour() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // The sprite's sRGB tint decodes to the box's linear grey.
+    let grey = 128.0 / 255.0;
+    let linear_grey = 0.215_861;
+    let box_material = UnlitMaterial {
+        base_color: [linear_grey, linear_grey, linear_grey, 1.0],
+        ..Default::default()
+    };
+    let (mut app, target, _, sprite) = world_space_app(&gpu, 1, box_material);
+    app.world
+        .get_component_mut::<SpriteRenderer>(sprite)
+        .unwrap()
+        .color = [grey, grey, grey, 1.0];
+    let pixels = render(&mut app, &target, &gpu);
+    let (on_box, on_sprite) = (pixel(&pixels, 24), pixel(&pixels, 40));
+    assert!(
+        on_box
+            .iter()
+            .zip(on_sprite)
+            .all(|(a, b)| a.abs_diff(b) <= 1),
+        "got {on_sprite:?} on the sprite, {on_box:?} on the box"
     );
 }
 
@@ -477,7 +516,7 @@ fn world_space_pixels<M: Material + Clone>(
     box_material: &M,
     disabled: &[&str],
 ) -> [[u8; 4]; 3] {
-    let (mut app, target, _) = world_space_app(gpu, samples, box_material.clone());
+    let (mut app, target, _, _) = world_space_app(gpu, samples, box_material.clone());
     let pipeline = app.world.resource_mut::<RenderPipeline>();
     for &id in disabled {
         pipeline.set_feature_enabled(id, false);
@@ -509,14 +548,13 @@ fn a_forward_camera3d_renders_the_same_under_4x_multisampling() {
         return;
     };
     // The forward path: no deferred features, nor the shadow atlas that only
-    // they read, and no world sprites.
+    // they read. The box hides the sprite's left half in every sample.
     let disabled = [
         "acacia::gbuffer",
         "acacia::deferred_lighting",
         "acacia::shadow_csm",
-        "acacia::render2d",
     ];
-    let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish];
+    let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
     check_same_under_4x(&gpu, &unlit_blue(), &disabled, want);
 }
 
@@ -526,12 +564,12 @@ fn a_deferred_camera3d_renders_the_same_under_4x_multisampling() {
         return;
     };
     // A black PBR box glowing blue, which the gbuffer pass draws and the
-    // deferred lighting pass shades, and no world sprites.
+    // deferred lighting pass shades, in front of the sprite.
     let glowing_blue = PbrMaterial {
         base_color: [0.0, 0.0, 0.0, 1.0],
         emissive_color: [0.0, 0.0, 1.0],
         ..Default::default()
     };
-    let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish];
-    check_same_under_4x(&gpu, &glowing_blue, &["acacia::render2d"], want);
+    let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
+    check_same_under_4x(&gpu, &glowing_blue, &[], want);
 }

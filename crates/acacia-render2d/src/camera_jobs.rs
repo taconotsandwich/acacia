@@ -163,9 +163,11 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
     match view {
         Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
         Render2DView::World3D {
-            view_projection, ..
+            view_projection,
+            color_scale,
+            ..
         } => {
-            prepare_world_sprite_view_uniform(world, view_projection);
+            prepare_world_sprite_view_uniform(world, view_projection, color_scale);
             prepare_sprite_frame(world, Some(&view));
         }
     }

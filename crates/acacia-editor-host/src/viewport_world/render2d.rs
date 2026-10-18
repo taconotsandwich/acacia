@@ -18,8 +18,14 @@ pub fn add_plugins(app: &mut App) {
 
 pub fn remove_pipeline_features(_pipeline: &mut EditorViewportPipeline<'_>) {}
 
+/// The sprites the scene camera sees draw into `hdr` among its meshes, and a
+/// `Camera2D`'s layer draws over the tone-mapped image, as in a player's 3D
+/// chain.
 pub fn add_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
+    pipeline.insert_feature_in_canonical_order(Box::new(
+        acacia_render2d::RenderFeature2D::world_sprites(),
+    ));
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::camera2d_layer(
         "ldr",
     )));
 }

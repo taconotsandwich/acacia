@@ -28,6 +28,11 @@ impl<'a> EditorViewportPipeline<'a> {
     pub fn add_feature(&mut self, feature: Box<dyn RenderFeature>) {
         self.pipeline.add_feature(feature);
     }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub fn insert_feature_in_canonical_order(&mut self, feature: Box<dyn RenderFeature>) {
+        acacia_render::config::insert_feature_in_canonical_order(self.pipeline, feature);
+    }
 }
 
 pub(super) fn route_editor_viewport_features_through_composite(app: &mut App) {

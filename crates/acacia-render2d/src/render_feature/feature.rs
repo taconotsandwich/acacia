@@ -1,19 +1,43 @@
 /// Stable id for Acacia's single painter-ordered 2D world pass.
 pub const RENDER2D_FEATURE_ID: &str = "acacia::render2d";
 
+/// Stable id for the pass that draws the sprites a 3D camera sees among its
+/// meshes.
+pub const WORLD_SPRITES_FEATURE_ID: &str = "acacia::world_sprites";
+
+/// The views a [`RenderFeature2D`] draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Render2DLayer {
+    /// Every view, in a chain only 2D cameras render through.
+    All,
+    /// A `Camera2D`'s, over the tone-mapped image of a 3D chain.
+    Camera2D,
+    /// A 3D camera's, among its meshes.
+    World3D,
+}
+
+impl Render2DLayer {
+    fn draws(self, view: &Render2DView) -> bool {
+        match self {
+            Self::All => true,
+            Self::Camera2D => matches!(view, Render2DView::Camera2D(_)),
+            Self::World3D => matches!(view, Render2DView::World3D { .. }),
+        }
+    }
+}
+
 /// The shared 2D render feature. Sprites are native to this crate; optional
 /// packages contribute additional draws through [`RenderDrawRegistry2D`].
 pub struct RenderFeature2D {
     /// Graph resource the pass writes its color attachment into. Defaults to
     /// the swapchain. Use [`Self::with_target`] for an HDR/LDR intermediate.
     pub target: std::borrow::Cow<'static, str>,
+    layer: Render2DLayer,
 }
 
 impl Default for RenderFeature2D {
     fn default() -> Self {
-        Self {
-            target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
-        }
+        Self::with_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
     }
 }
 
@@ -22,9 +46,30 @@ impl RenderFeature2D {
         Self::default()
     }
 
+    /// Draws every view into `target`.
     pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self {
             target: target.into(),
+            layer: Render2DLayer::All,
+        }
+    }
+
+    /// Draws a `Camera2D`'s view into `target`, in a 3D chain where
+    /// [`Self::world_sprites`] draws the 3D cameras' sprites.
+    pub fn camera2d_layer(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        Self {
+            target: target.into(),
+            layer: Render2DLayer::Camera2D,
+        }
+    }
+
+    /// Draws the sprites a 3D camera sees into `hdr` among its meshes,
+    /// hidden behind nearer ones, so the post effects and the tone map treat
+    /// them as they treat the meshes.
+    pub fn world_sprites() -> Self {
+        Self {
+            target: "hdr".into(),
+            layer: Render2DLayer::World3D,
         }
     }
 }
@@ -123,22 +168,37 @@ fn render2d_target_format(
 
 impl RenderFeature for RenderFeature2D {
     fn id(&self) -> &'static str {
-        RENDER2D_FEATURE_ID
+        match self.layer {
+            Render2DLayer::World3D => WORLD_SPRITES_FEATURE_ID,
+            Render2DLayer::All | Render2DLayer::Camera2D => RENDER2D_FEATURE_ID,
+        }
     }
 
     fn name(&self) -> &str {
-        "2D Renderer"
+        match self.layer {
+            Render2DLayer::World3D => "World Sprites",
+            Render2DLayer::All | Render2DLayer::Camera2D => "2D Renderer",
+        }
     }
 
     fn description(&self) -> &str {
-        "Draws sprites and optional package contributions in one painter-ordered pass"
+        match self.layer {
+            Render2DLayer::World3D => "Draws the sprites a 3D camera sees among its meshes",
+            Render2DLayer::All | Render2DLayer::Camera2D => {
+                "Draws sprites and optional package contributions in one painter-ordered pass"
+            }
+        }
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color(self.target.to_string()),
-            PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
-        ]
+        let target = PipelineSlot::Color(self.target.to_string());
+        match self.layer {
+            Render2DLayer::World3D => vec![target],
+            Render2DLayer::All | Render2DLayer::Camera2D => vec![
+                target,
+                PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
+            ],
+        }
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -146,9 +206,14 @@ impl RenderFeature for RenderFeature2D {
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default();
+        let view = render2d_view(world).filter(|view| self.layer.draws(view));
+        if self.layer == Render2DLayer::World3D && view.is_none() {
+            return;
+        }
         let format = render2d_target_format(world, graph, &settings, &self.target);
-        let lit = light2d_active(world);
-        let view = render2d_view(world);
+        // 2D lighting composites onto the tone-mapped image, so it cannot
+        // light the sprites drawn among a 3D camera's meshes before that.
+        let lit = self.layer != Render2DLayer::World3D && light2d_active(world);
         let job = current_camera2d_job(world);
 
         // A Camera2D job clears every target it draws into. When its viewport
@@ -188,17 +253,23 @@ impl RenderFeature for RenderFeature2D {
         let job_native = job.map(|_| native);
         // A 3D camera's sprites are hidden behind what it drew nearer. The
         // output can be larger than its depth, so only an intermediate
-        // target reads it. A multisampled depth would make the target
-        // multisampled under the passes that draw into it single-sampled.
+        // target reads it, at the depth's sample count.
         let depth_format = (matches!(view, Some(Render2DView::World3D { .. }))
             && self.target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
-            && graph.sample_count() == 1
             && graph.has_resource("depth"))
         .then_some(settings.depth_format);
 
         let target: &str = &self.target;
+        // The sprites drawn among a 3D camera's meshes write its linear,
+        // scene-referred light, as the meshes do.
+        let (pass_name, space) = match self.layer {
+            Render2DLayer::World3D => ("world_sprites", SpriteTargetSpace::SceneReferred),
+            Render2DLayer::All | Render2DLayer::Camera2D => {
+                ("render2d_forward", SpriteTargetSpace::Display)
+            }
+        };
 
-        graph.add_pass("render2d_forward", move |builder| {
+        graph.add_pass(pass_name, move |builder| {
             if lit {
                 // The lighting pass lays these over the camera's output, so
                 // they stay transparent where nothing draws.
@@ -287,7 +358,14 @@ impl RenderFeature for RenderFeature2D {
                 let shaders = shaders.as_deref().map(|cache| &**cache.library());
                 let sprites = world.get_resource::<SpriteRenderResources>();
                 let sprite_pipelines = sprites.and_then(|sprites| {
-                    sprites.pipelines(resources.gpu, shaders, format, sample_count, depth_format)
+                    sprites.pipelines(
+                        resources.gpu,
+                        shaders,
+                        format,
+                        sample_count,
+                        depth_format,
+                        space,
+                    )
                 });
                 let pass_target = RenderPassTarget2D {
                     color_format: format,

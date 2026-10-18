@@ -15,7 +15,7 @@ pub use catalog::{
 };
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
-pub use merge::merge_pipeline_config_into;
+pub use merge::{insert_feature_in_canonical_order, merge_pipeline_config_into};
 pub use registry::{
     apply_authored_pipeline, compose_camera_renderer, RenderFeatureConstructorRegistry,
 };

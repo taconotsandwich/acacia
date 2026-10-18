@@ -49,21 +49,23 @@ fn prep_plugin_does_not_register_feature() {
     assert_eq!(pipeline.feature_count(), 0);
 }
 
+/// A 3D camera's sprites draw among its meshes, so the post effects and the
+/// tone map treat them as they treat the meshes. A `Camera2D`'s layer draws
+/// over the tone-mapped image.
 #[test]
-fn plugin_targets_ldr_before_composite_when_a_3d_pass_produces_hdr() {
+fn a_3d_chain_draws_world_sprites_into_hdr_and_the_camera2d_layer_on_ldr() {
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::opaque_unlit",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::tonemap",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::composite",
-    }));
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::ui_overlay",
-    }));
+    for id in [
+        "acacia::opaque_unlit",
+        "acacia::transparent",
+        "acacia::ssr",
+        "acacia::bloom",
+        "acacia::tonemap",
+        "acacia::composite",
+        "acacia::ui_overlay",
+    ] {
+        pipeline.add_feature(Box::new(TestFeature { id }));
+    }
 
     insert_render2d_feature(&mut pipeline, false);
 
@@ -73,19 +75,27 @@ fn plugin_targets_ldr_before_composite_when_a_3d_pass_produces_hdr() {
         ids,
         vec![
             "acacia::opaque_unlit",
+            "acacia::transparent",
+            "acacia::ssr",
+            "acacia::world_sprites",
+            "acacia::bloom",
             "acacia::tonemap",
             "acacia::render2d",
             "acacia::composite",
             "acacia::ui_overlay"
         ]
     );
-    let sprite = info
-        .iter()
-        .find(|feature| feature.id == "acacia::render2d")
-        .expect("sprite feature should be registered");
-    assert!(sprite
-        .produces
-        .contains(&PipelineSlot::Color("ldr".to_string())));
+    let produces = |id: &str| {
+        info.iter()
+            .find(|feature| feature.id == id)
+            .map(|feature| feature.produces.clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(
+        produces("acacia::world_sprites"),
+        vec![PipelineSlot::Color("hdr".to_string())]
+    );
+    assert!(produces("acacia::render2d").contains(&PipelineSlot::Color("ldr".to_string())));
 }
 
 #[test]

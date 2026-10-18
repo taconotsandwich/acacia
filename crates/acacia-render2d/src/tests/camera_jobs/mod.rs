@@ -269,6 +269,7 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
         Some(Render2DView::World3D {
             culling_mask,
             view_projection,
+            ..
         }) => Some(Err((culling_mask, view_projection))),
         None => None,
     };

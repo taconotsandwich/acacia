@@ -23,20 +23,21 @@ use bytemuck::cast_slice;
 
 use crate::pipeline::{
     atlas_bind_group_layout, compile_sprite_shader, create_sprite_fill_pipeline,
-    create_sprite_pipeline, view_bind_group_layout, SpritePipelineDescriptor, UNIT_QUAD_INDICES,
-    UNIT_QUAD_VERTICES,
+    create_sprite_pipeline, view_bind_group_layout, SpritePipelineDescriptor, SpriteTargetSpace,
+    UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
 #[cfg(feature = "lighting-2d")]
 use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};
 use crate::render_feature::SPRITE_COLOR_TARGET;
 use crate::sprite_asset::AlphaMode;
 
-/// A colour format, the depth format, if any, and the sample count of the
-/// target sprites are drawn into.
+/// A colour format, the depth format, if any, the sample count and the light
+/// of the target sprites are drawn into.
 type SpritePipelineTarget = (
     acacia_gpu::api::TextureFormat,
     Option<acacia_gpu::api::TextureFormat>,
     u32,
+    SpriteTargetSpace,
 );
 
 /// The sprite pipelines that draw into one colour format.
@@ -69,6 +70,7 @@ impl SpritePipelines {
         color_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
         depth_format: Option<acacia_gpu::api::TextureFormat>,
+        space: SpriteTargetSpace,
     ) -> Result<Self, ShaderError> {
         let pipeline = |shader: &acacia_gpu::api::ShaderModule,
                         normal: Option<&acacia_gpu::api::BindGroupLayout>,
@@ -90,9 +92,9 @@ impl SpritePipelines {
             )
         };
         let shader_premul =
-            compile_sprite_shader(gpu, shaders, color_format, AlphaMode::Premultiplied)?;
+            compile_sprite_shader(gpu, shaders, color_format, AlphaMode::Premultiplied, space)?;
         let shader_straight =
-            compile_sprite_shader(gpu, shaders, color_format, AlphaMode::Straight)?;
+            compile_sprite_shader(gpu, shaders, color_format, AlphaMode::Straight, space)?;
         #[cfg(feature = "lighting-2d")]
         let shader_premul_lit =
             compile_sprite_lit_shader(gpu, shaders, color_format, AlphaMode::Premultiplied)?;
@@ -249,6 +251,7 @@ impl SpriteRenderResources {
             color_format,
             1,
             None,
+            SpriteTargetSpace::Display,
         )?;
 
         let quad_vertex_buffer =
@@ -357,11 +360,11 @@ impl SpriteRenderResources {
     }
 
     /// The pipelines that draw into a `color_format` target of
-    /// `sample_count` samples, tested against a `depth_format` depth when one
-    /// is given. Those for other targets than a single-sampled
-    /// [`Self::color_format`] with no depth, such as a camera's target texture
-    /// or a multisampled 3D colour, are built from `shaders` on first use;
-    /// `None` when they cannot be built.
+    /// `sample_count` samples holding `space`'s light, tested against a
+    /// `depth_format` depth when one is given. Those for other targets than a
+    /// single-sampled display [`Self::color_format`] with no depth, such as a
+    /// camera's target texture or a multisampled 3D colour, are built from
+    /// `shaders` on first use; `None` when they cannot be built.
     pub fn pipelines(
         &self,
         gpu: &GpuDevice,
@@ -369,11 +372,12 @@ impl SpriteRenderResources {
         color_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
         depth_format: Option<acacia_gpu::api::TextureFormat>,
+        space: SpriteTargetSpace,
     ) -> Option<SpritePipelines> {
-        if color_format == self.color_format && sample_count == 1 && depth_format.is_none() {
+        let target = (color_format, depth_format, sample_count, space);
+        if target == (self.color_format, None, 1, SpriteTargetSpace::Display) {
             return Some(self.pipelines.clone());
         }
-        let target = (color_format, depth_format, sample_count);
         let mut targets = self
             .other_targets
             .lock()
@@ -394,6 +398,7 @@ impl SpriteRenderResources {
             color_format,
             sample_count,
             depth_format,
+            space,
         )
         .inspect_err(|error| {
             tracing::error!(
