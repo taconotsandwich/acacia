@@ -52,6 +52,17 @@ pub(super) fn bare_mixed_app_with(
     lit: bool,
     registries: &[(&'static str, &'static [ShaderVariantSet])],
 ) -> (App, FrameTarget, Entity) {
+    composed_mixed_app(gpu, lit, registries, true)
+}
+
+/// [`bare_mixed_app_with`], rendering each `Camera2D` as its own job only
+/// with `camera2d_jobs`.
+fn composed_mixed_app(
+    gpu: &GpuDevice,
+    lit: bool,
+    registries: &[(&'static str, &'static [ShaderVariantSet])],
+    camera2d_jobs: bool,
+) -> (App, FrameTarget, Entity) {
     let registries = [
         (
             "acacia-material",
@@ -101,7 +112,9 @@ pub(super) fn bare_mixed_app_with(
     }
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin);
-    app.add_plugin(InterleavedCamera2DPlugin);
+    if camera2d_jobs {
+        app.add_plugin(InterleavedCamera2DPlugin);
+    }
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
@@ -276,6 +289,38 @@ fn a_lit_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
             (CameraClearMode::DontClear, FULL, 32.0, WHITE, red),
             (CameraClearMode::SolidColor, FULL, 32.0, WHITE, TEAL_PIXEL),
         ],
+    );
+}
+
+#[test]
+fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, _) = composed_mixed_app(&gpu, false, &[], false);
+    spawn_white_tile(&mut app, &gpu);
+    let camera2d = app.world.spawn();
+    app.world.add_component(
+        camera2d,
+        Camera2D {
+            priority: 1,
+            clear_mode: CameraClearMode::DontClear as u8,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        camera2d,
+        GlobalTransform2D {
+            position: Vec2::new(32.0, 0.0),
+            ..Default::default()
+        },
+    );
+    let pixels = render(&mut app, &target, &gpu);
+    // Sees world x in [0, 64]: the tile covers the left half.
+    let got = [16, 48].map(|x| pixel(&pixels, x));
+    assert!(
+        WHITE.matches(got[0]) && Pixel::Reddish.matches(got[1]),
+        "got {got:?}, want the tile on the left over the Camera3D's red"
     );
 }
 
