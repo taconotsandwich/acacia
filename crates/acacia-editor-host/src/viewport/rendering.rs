@@ -204,6 +204,7 @@ impl ViewportRenderer {
                 self.app
                     .world
                     .insert_resource(ExclusiveCamera3D(self.camera));
+                self.render_from_editor_camera_2d_alone(true);
                 self.app
                     .world
                     .set_component_enabled::<Camera3D>(self.camera, !editor_2d_active);
@@ -233,6 +234,7 @@ impl ViewportRenderer {
                 self.clear_screen_camera_authoring_preview();
                 self.disable_editor_camera_2d();
                 self.app.world.remove_resource::<ExclusiveCamera3D>();
+                self.render_from_editor_camera_2d_alone(false);
                 self.app
                     .world
                     .set_component_enabled::<Camera3D>(self.camera, false);
@@ -308,10 +310,31 @@ impl ViewportRenderer {
         false
     }
 
+    /// While `alone`, no authored `Camera2D` renders or is the active one, so
+    /// the 3D view draws the sprites its camera sees in the world and the
+    /// 2D view draws from the editor's own `Camera2D`.
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn render_from_editor_camera_2d_alone(&mut self, alone: bool) {
+        if alone {
+            self.app
+                .world
+                .insert_resource(acacia_render2d::ExclusiveCamera2D(self.editor_camera_2d));
+        } else {
+            self.app
+                .world
+                .remove_resource::<acacia_render2d::ExclusiveCamera2D>();
+        }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn render_from_editor_camera_2d_alone(&mut self, _alone: bool) {}
+
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn editor_clear_color(&self) -> [f32; 4] {
-        acacia_render2d::active_camera2d_background(&self.app.world)
-            .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR)
+        self.active_runtime_camera2d()
+            .map_or(EDITOR_CAMERA_CLEAR_COLOR, |(_, camera, _)| {
+                camera.background_color
+            })
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]

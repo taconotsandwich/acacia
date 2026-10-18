@@ -225,6 +225,7 @@ type Camera3dInputs<'w> = (
 #[cfg(feature = "particles2d")]
 type Camera2dInputs<'w> = (
     Query<'w, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
+    Option<Res<'w, acacia_render2d::ExclusiveCamera2D>>,
     Option<Res<'w, ScreenSize>>,
     Option<Res<'w, PixelsPerUnit>>,
 );
@@ -378,7 +379,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
         (Entity, &'static mut C, Option<&'static GlobalTransform2D>),
         IncludeInactive,
     >,
-    (cameras, screen, ppu): Camera2dInputs<'_>,
+    (cameras, exclusive, screen, ppu): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
@@ -408,6 +409,9 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2>>(
     let camera = CameraView2D::resolve(
         cameras
             .iter()
+            .filter(|(entity, _, _)| {
+                acacia_render2d::ExclusiveCamera2D::admits(exclusive.as_deref(), *entity)
+            })
             .map(|(entity, camera, transform)| (entity, *camera, *transform)),
         screen.as_deref(),
         ppu.as_deref(),

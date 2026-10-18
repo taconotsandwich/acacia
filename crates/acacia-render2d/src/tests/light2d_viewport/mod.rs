@@ -215,3 +215,47 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     assert!((hw - 1.0).abs() < 1e-4, "half_w={hw}");
     assert!((hh - 0.5).abs() < 1e-4, "half_h={hh}");
 }
+
+#[test]
+fn follows_the_exclusive_camera() {
+    use crate::camera_selection::ExclusiveCamera2D;
+    use glam::Vec2;
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(LightActive2D);
+    world.insert_resource(ScreenSize {
+        width: 800,
+        height: 600,
+    });
+    world.insert_resource(PixelsPerUnit(100.0));
+    let mut spawn = |priority, x| {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera2D {
+                priority,
+                ..Camera2D::default()
+            },
+        );
+        world.add_component(
+            entity,
+            GlobalTransform2D {
+                position: Vec2::new(x, 0.0),
+                ..Default::default()
+            },
+        );
+        entity
+    };
+    let named = spawn(0, 10.0);
+    spawn(1, 0.0);
+    world.insert_resource(ExclusiveCamera2D(named));
+
+    run_system(&mut world);
+
+    let vp = world.get_resource::<LightViewport2D>().unwrap();
+    let [cx, _cy, _hw, _hh] = vp.cam_uniform;
+    assert!((cx - 10.0).abs() < 1e-4, "cam_x should be 10, got {cx}");
+}

@@ -19,7 +19,7 @@ const GREEN: [u8; 4] = [0, 255, 0, 255];
 
 /// A one-unit sprite of a single green pixel, published to the project's
 /// import store the way the importer would.
-fn publish_green_sprite(project: &Path) -> AssetId {
+pub(super) fn publish_green_sprite(project: &Path) -> AssetId {
     let (texture_id, atlas_id, sprite_id) = (AssetId::new(), AssetId::new(), AssetId::new());
     let mut image = b"ATEX".to_vec();
     for value in [

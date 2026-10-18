@@ -11,7 +11,8 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 use super::*;
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera_selection::{
-    active_render_camera2d, render2d_view, Render2DView, RenderCamera2D,
+    active_camera2d, active_render_camera2d, camera2d_job, render2d_view, ExclusiveCamera2D,
+    Render2DView, RenderCamera2D,
 };
 use crate::view_uniform::sprite_view_data;
 
@@ -294,6 +295,81 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
     assert_eq!(view(&world), Some(Err((0b10, view_projection))));
     world.insert_resource(current(None, None));
     assert_eq!(view(&world), None);
+}
+
+#[test]
+fn only_an_exclusive_camera2d_renders_or_is_active() {
+    let mut world = world();
+    let named = spawn_camera(
+        &mut world,
+        camera(0, CameraClearMode::SolidColor),
+        Vec2::new(10.0, 0.0),
+    );
+    let outranking = spawn_camera(
+        &mut world,
+        camera(1, CameraClearMode::SolidColor),
+        Vec2::ZERO,
+    );
+    world.insert_resource(ExclusiveCamera2D(named));
+
+    let jobs: Vec<Entity> = camera2d_render_jobs(&world)
+        .iter()
+        .map(|job| job.entity)
+        .collect();
+    assert_eq!(jobs, vec![named]);
+    assert_eq!(
+        active_camera2d(&world).map(|(entity, _)| entity),
+        Some(named)
+    );
+    assert_eq!(
+        active_render_camera2d(&world).map(|camera| camera.entity),
+        Some(named)
+    );
+    assert_eq!(camera2d_job(&world, outranking), None);
+}
+
+#[test]
+fn a_3d_view_draws_its_world_sprites_when_the_exclusive_camera2d_cannot_render() {
+    let mut world = world();
+    spawn_camera(
+        &mut world,
+        camera(1, CameraClearMode::SolidColor),
+        Vec2::ZERO,
+    );
+    let named = spawn_camera(
+        &mut world,
+        camera(0, CameraClearMode::SolidColor),
+        Vec2::ZERO,
+    );
+    world.set_component_enabled::<Camera2D>(named, false);
+    world.insert_resource(ExclusiveCamera2D(named));
+    let view_projection = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
+    world.insert_resource(CurrentRenderView {
+        entity: None,
+        space: RenderViewSpace::World3D,
+        view_projection,
+        camera_rotation: Quat::IDENTITY,
+        target_texture: None,
+    });
+    let camera3d = world.spawn();
+    world.insert_resource(CurrentRenderCamera {
+        entity: Some(camera3d),
+        is_main: true,
+        target_texture: None,
+        kind: Some(CameraSourceKind::Camera3D),
+        culling_mask: 0b10,
+    });
+
+    assert!(camera2d_render_jobs(&world).is_empty());
+    assert_eq!(active_render_camera2d(&world), None);
+    assert!(matches!(
+        render2d_view(&world),
+        Some(Render2DView::World3D {
+            culling_mask: 0b10,
+            view_projection: drawn,
+            ..
+        }) if drawn == view_projection
+    ));
 }
 
 #[test]

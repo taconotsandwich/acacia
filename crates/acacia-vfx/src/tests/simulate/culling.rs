@@ -373,10 +373,11 @@ fn transform_2d(position: Vec2) -> GlobalTransform2D {
 }
 
 #[cfg(feature = "particles2d")]
-fn spawn_camera_2d(world: &mut World, position: Vec2) {
+fn spawn_camera_2d(world: &mut World, position: Vec2) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, Camera2D::default());
     world.add_component(entity, transform_2d(position));
+    entity
 }
 
 #[cfg(feature = "particles2d")]
@@ -440,6 +441,27 @@ fn simulate_2d_off_screen_emitter_freezes_when_effect_opts_out() {
 
     assert_eq!(emitter_2d(&world, on_screen).particle_count(), 25);
     assert_eq!(emitter_2d(&world, off_screen).particle_count(), 0);
+}
+
+#[test]
+#[cfg(feature = "particles2d")]
+fn simulate_2d_culls_against_the_exclusive_camera_only() {
+    let effect_id = AssetId::new();
+    let mut effect = point_effect(RATE, 10.0);
+    effect.culling = CullingConfig {
+        simulate_off_screen: false,
+    };
+
+    let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
+    spawn_camera_2d(&mut world, Vec2::ZERO);
+    let named = spawn_camera_2d(&mut world, Vec2::new(1000.0, 0.0));
+    world.insert_resource(acacia_render2d::ExclusiveCamera2D(named));
+    let under_named = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1000.0, 0.0));
+    let under_other = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    run_simulate_2d(&mut world);
+
+    assert_eq!(emitter_2d(&world, under_named).particle_count(), 25);
+    assert_eq!(emitter_2d(&world, under_other).particle_count(), 0);
 }
 
 #[test]

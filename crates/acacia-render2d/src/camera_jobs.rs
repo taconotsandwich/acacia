@@ -10,7 +10,8 @@ use acacia_render::{
 
 use crate::camera2d::{camera2d_target_size, Camera2D, PixelsPerUnit};
 use crate::camera_selection::{
-    camera2d_job, compare_camera2d_candidates, render2d_view, Render2DView, RenderCamera2D,
+    camera2d_job, compare_camera2d_candidates, render2d_view, ExclusiveCamera2D, Render2DView,
+    RenderCamera2D,
 };
 use crate::frame_prep::{prepare_sprite_frame, PreparedRender2DView};
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
@@ -18,16 +19,20 @@ use crate::view_uniform::{
     prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data,
 };
 
-/// Every active `Camera2D` with a transform, in render order.
+/// Every active `Camera2D` with a transform that an [`ExclusiveCamera2D`]
+/// admits, in render order.
 pub fn camera2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
+    let exclusive = ExclusiveCamera2D::of(world);
     let mut jobs = Vec::new();
     world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(
         |(entity, camera, transform)| {
-            jobs.push(RenderCamera2D {
-                entity,
-                camera: *camera,
-                transform: *transform,
-            });
+            if ExclusiveCamera2D::admits(exclusive.as_ref(), entity) {
+                jobs.push(RenderCamera2D {
+                    entity,
+                    camera: *camera,
+                    transform: *transform,
+                });
+            }
         },
     );
     jobs.sort_by(|left, right| {
