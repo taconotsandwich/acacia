@@ -189,10 +189,24 @@ impl RenderPipeline {
         }
     }
 
-    /// Iterate active features and call build() on each.
+    /// Build the graph of one output: every active feature, except those that
+    /// draw over the frame.
     pub fn build_graph(&self, graph: &mut RenderGraph, world: &World) {
+        self.build_features(graph, world, false);
+    }
+
+    /// Build the graph drawn over the frame target once every output of the
+    /// frame is drawn: the active features that draw over the frame.
+    pub fn build_frame_overlay(&self, graph: &mut RenderGraph, world: &World) {
+        self.build_features(graph, world, true);
+    }
+
+    fn build_features(&self, graph: &mut RenderGraph, world: &World, over_frame: bool) {
         for entry in &self.features {
-            if entry.enabled && entry.feature.is_active() {
+            if entry.enabled
+                && entry.feature.is_active()
+                && entry.feature.draws_over_frame() == over_frame
+            {
                 entry.feature.build(graph, world);
             }
         }
@@ -263,6 +277,10 @@ impl CameraRenderers {
 
     pub fn kind_pipeline(&self, kind: CameraSourceKind) -> Option<&RenderPipeline> {
         self.kinds.get(&kind)
+    }
+
+    pub fn kind_pipeline_mut(&mut self, kind: CameraSourceKind) -> Option<&mut RenderPipeline> {
+        self.kinds.get_mut(&kind)
     }
 
     /// Every renderer's and every kind's pipeline, in no particular order.

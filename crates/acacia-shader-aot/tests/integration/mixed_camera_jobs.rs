@@ -14,7 +14,7 @@ use acacia_render2d::{
     SpritePlugin, SpriteRenderer,
 };
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
-use acacia_shader::ShaderVariantCache;
+use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_shader_aot::build_shader_library;
 use acacia_tilemap::TilemapRenderPlugin;
 use glam::{Quat, Vec2, Vec3};
@@ -23,10 +23,10 @@ use super::render2d_frame::{
     loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,
 };
 
-const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
-const FULL: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+pub(super) const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
+pub(super) const FULL: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const WHITE: Pixel = Pixel::Is([255; 4]);
-const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
+pub(super) const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
 
 /// A mixed 2D and 3D app drawing into a 64x64 game view, with a Camera3D
 /// clearing red and no Camera2D. A lit app has 2D lighting and a white sprite;
@@ -43,6 +43,15 @@ fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
 
 /// The app [`mixed_app`] builds, without its 2D content, and its Camera3D.
 fn bare_mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget, Entity) {
+    bare_mixed_app_with(gpu, lit, &[])
+}
+
+/// [`bare_mixed_app`], also compiling the shaders of `registries`.
+pub(super) fn bare_mixed_app_with(
+    gpu: &GpuDevice,
+    lit: bool,
+    registries: &[(&'static str, &'static [ShaderVariantSet])],
+) -> (App, FrameTarget, Entity) {
     let registries = [
         (
             "acacia-material",
@@ -68,6 +77,7 @@ fn bare_mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget, Entity) {
         "acacia-light2d",
         acacia_light2d::shader_registry::VARIANT_SETS,
     )))
+    .chain(registries.iter().copied())
     .collect::<Vec<_>>();
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap());
     let mut app = App::new();
@@ -129,7 +139,7 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
 }
 
 /// Render one frame and read the game view back.
-fn render(app: &mut App, target: &FrameTarget, gpu: &GpuDevice) -> Vec<u8> {
+pub(super) fn render(app: &mut App, target: &FrameTarget, gpu: &GpuDevice) -> Vec<u8> {
     app.run_frame(FrameExecution::UpdateAndRender);
     let textures = app.world.resource::<TextureStore>();
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
@@ -143,22 +153,24 @@ fn render(app: &mut App, target: &FrameTarget, gpu: &GpuDevice) -> Vec<u8> {
 }
 
 /// The pixel at `x` on the middle row.
-fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
+pub(super) fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
     let start = ((32 * SIZE + x) * 4) as usize;
     pixels[start..start + 4].try_into().unwrap()
 }
 
 #[derive(Debug, Clone, Copy)]
-enum Pixel {
+pub(super) enum Pixel {
     /// The 3D clear goes through tone mapping, so red stays only mostly red.
     Reddish,
     /// So does a blue 3D mesh.
     Bluish,
+    /// And anything drawn green before the 3D image is anti-aliased.
+    Greenish,
     Is([u8; 4]),
 }
 
 impl Pixel {
-    fn matches(self, got: [u8; 4]) -> bool {
+    pub(super) fn matches(self, got: [u8; 4]) -> bool {
         // An opaque pixel whose `main` channel is bright and well above the
         // other colors.
         let mostly = |main: usize| {
@@ -171,6 +183,7 @@ impl Pixel {
         match self {
             Pixel::Reddish => mostly(0),
             Pixel::Bluish => mostly(2),
+            Pixel::Greenish => mostly(1),
             Pixel::Is(want) => got
                 .iter()
                 .zip(want)
@@ -274,22 +287,7 @@ fn world_space_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
     app.world.register_component::<RenderLayers>("RenderLayers");
     let sprite = spawn_white_sprite(&mut app, gpu);
     app.world.add_component(sprite, RenderLayers(0b10));
-    app.world
-        .get_component_mut::<Camera3D>(camera3d)
-        .unwrap()
-        .projection = Projection::Perspective {
-        fov_y: FRAC_PI_3,
-        aspect: 1.0,
-        near: 0.1,
-        far: 1000.0,
-    };
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(camera3d)
-        .unwrap() = GlobalTransform3D {
-        position: Vec3::new(0.0, 0.0, 111.0),
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    };
+    look_at_z0_from_z111(&mut app, camera3d);
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
@@ -325,6 +323,27 @@ fn world_space_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
         },
     );
     (app, target, camera3d)
+}
+
+/// Put `camera3d` at z = 111 with a 60 degree view, which spans world
+/// [-64, 64] at z = 0, two world units to a pixel.
+pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .projection = Projection::Perspective {
+        fov_y: FRAC_PI_3,
+        aspect: 1.0,
+        near: 0.1,
+        far: 1000.0,
+    };
+    *app.world
+        .get_component_mut::<GlobalTransform3D>(camera3d)
+        .unwrap() = GlobalTransform3D {
+        position: Vec3::new(0.0, 0.0, 111.0),
+        rotation: Quat::from_rotation_y(PI),
+        scale: Vec3::ONE,
+    };
 }
 
 #[test]

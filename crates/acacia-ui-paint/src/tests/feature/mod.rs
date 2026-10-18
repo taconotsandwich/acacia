@@ -2,6 +2,8 @@ use super::render::full_render_target_scissor;
 use super::scissor::{clamp_scissor_to_render_target, scale_scissor_to_target_rect};
 use super::*;
 #[cfg(feature = "dimension-2d")]
+use acacia_ecs::GlobalTransform2D;
+#[cfg(feature = "dimension-2d")]
 use acacia_render::ScreenSize;
 
 fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {

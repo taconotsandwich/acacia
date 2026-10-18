@@ -50,6 +50,13 @@ pub trait RenderFeature: Send + Sync + 'static {
     fn is_active(&self) -> bool {
         true
     }
+
+    /// Whether this feature draws once over the frame target, after every
+    /// output of the frame, rather than into each output. Only the live
+    /// pipeline's are drawn.
+    fn draws_over_frame(&self) -> bool {
+        false
+    }
 }
 
 /// Read-only metadata about a feature, for editor UI.

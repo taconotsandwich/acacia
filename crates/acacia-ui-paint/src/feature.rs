@@ -1,21 +1,16 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-#[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "dimension-3d")]
-use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Resource;
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
     CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace,
+    FRAME_TARGET_GRAPH_OUTPUT,
 };
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Vec4};
-#[cfg(feature = "dimension-2d")]
-use glam::{Quat, Vec3};
 
 use crate::batch::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,
@@ -115,17 +110,9 @@ use render::{
     UiEntryRenderInput,
 };
 
+/// Screen-space UI over the whole frame: drawn once into the frame target after
+/// every camera's output, so no camera clears it.
 pub struct UiOverlayFeature;
-
-pub struct UiOverlayTargetFeature {
-    target: &'static str,
-}
-
-impl UiOverlayTargetFeature {
-    pub fn new(target: &'static str) -> Self {
-        Self { target }
-    }
-}
 
 impl RenderFeature for UiOverlayFeature {
     fn id(&self) -> &'static str {
@@ -141,41 +128,19 @@ impl RenderFeature for UiOverlayFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("ldr".into())]
+        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("ldr".into())]
+        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        build_ui_overlay_pass("ldr", graph, world);
-    }
-}
-
-impl RenderFeature for UiOverlayTargetFeature {
-    fn id(&self) -> &'static str {
-        "acacia::ui_overlay"
+        build_ui_overlay_pass(FRAME_TARGET_GRAPH_OUTPUT, graph, world);
     }
 
-    fn name(&self) -> &str {
-        "UI Overlay"
-    }
-
-    fn description(&self) -> &str {
-        "Screen-space UI rendering overlay"
-    }
-
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(self.target.into())]
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(self.target.into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        build_ui_overlay_pass(self.target, graph, world);
+    fn draws_over_frame(&self) -> bool {
+        true
     }
 }
 
@@ -315,150 +280,8 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
     }
 }
 
-// ---------------------------------------------------------------------------
-// ScreenSpaceCamera: render UI into the camera's viewport with depth testing
-// ---------------------------------------------------------------------------
-
-pub struct UiScreenCameraFeature;
-
-impl RenderFeature for UiScreenCameraFeature {
-    fn id(&self) -> &'static str {
-        "acacia::ui_screen_camera"
-    }
-
-    fn name(&self) -> &str {
-        "UI Screen Camera"
-    }
-
-    fn description(&self) -> &str {
-        "Screen-space UI rendered into a camera's viewport with depth testing"
-    }
-
-    fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("ldr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
-    }
-
-    fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("ldr".into())]
-    }
-
-    fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let ldr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .ldr_format;
-
-        let plans = Arc::new(ui_frame_layer_plans(world));
-        let entries = world
-            .get_resource::<UiScreenCameraDrawList>()
-            .map(|list| list.entries.clone())
-            .unwrap_or_default();
-        let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-            return;
-        };
-        for entry in entries {
-            let canvas = entry.id();
-            let plans = Arc::clone(&plans);
-            add_ui_layer_passes(
-                "camera",
-                "ldr",
-                ldr_format,
-                graph,
-                &plans,
-                &draw_list.layers,
-                &entry,
-            );
-            graph.add_pass("ui_screen_camera", |b| {
-                for plan in plans
-                    .iter()
-                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
-                {
-                    b.read(&layer::ui_layer_result_name("camera", plan));
-                }
-                b.read("ldr");
-                b.read_depth("depth");
-                b.write_color("ldr", ldr_format);
-                b.set_execute_with_world(move |ctx, world, res| {
-                    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
-                        return;
-                    };
-                    let Some(pipeline_res) = pipelines.for_format(ldr_format) else {
-                        return;
-                    };
-                    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-                        return;
-                    };
-                    let Some(camera_list) = world.get_resource::<UiScreenCameraDrawList>() else {
-                        return;
-                    };
-                    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
-                        return;
-                    };
-                    if camera_list.entries.is_empty() {
-                        return;
-                    }
-                    let current_camera = world.get_resource::<acacia_render::CurrentRenderCamera>();
-                    let render_window = current_render_window(world);
-                    let Some(target_size) = render_target_size(res, "ldr") else {
-                        return;
-                    };
-                    let current_view = world.get_resource::<CurrentRenderView>();
-                    let authoring_preview = world
-                        .get_resource::<UiScreenCameraAuthoringPreview>()
-                        .is_some_and(|preview| preview.is_active());
-                    render_ui_entries(
-                        ctx.pass(),
-                        &camera_list.entries,
-                        UiEntryRenderInput {
-                            draw_list: &draw_list,
-                            pipeline_res,
-                            gpu_buffers: &gpu_buffers,
-                            target_size: Some(target_size),
-                            depth_attachment: true,
-                            stencil: false,
-                            plans: &plans,
-                        },
-                        |entry| {
-                            entry.id() == canvas
-                                && entry_targets_render_window(entry, render_window)
-                                && screen_camera_entry_targets_current_camera(
-                                    entry,
-                                    current_camera.as_deref(),
-                                    current_view.as_deref(),
-                                    authoring_preview,
-                                )
-                        },
-                        |entry| entry.depth_test,
-                        |pass, layer, base, test, _, _| {
-                            composite_ui_layer(
-                                pass,
-                                res,
-                                layer,
-                                UiLayerCompositeInput {
-                                    pipeline_res,
-                                    gpu_buffers: &gpu_buffers,
-                                    clips: &draw_list.clips,
-                                    target: "camera",
-                                    plans: &plans,
-                                    base,
-                                    attachment: CompositeTarget::Depth {
-                                        test,
-                                        attached: true,
-                                    },
-                                },
-                            );
-                        },
-                    );
-                });
-            });
-        }
-    }
-}
-
+mod screen_camera;
+pub use screen_camera::{UiScreenCameraFeature, UiScreenCameraTargetFeature};
 mod world;
 pub use world::UiWorldSpaceFeature;
 

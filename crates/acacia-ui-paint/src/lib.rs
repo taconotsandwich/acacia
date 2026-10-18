@@ -32,8 +32,8 @@ pub use dynamic_source::{
     UiDynamicSourceId, UiDynamicSourceRefusal, UiDynamicTextureFrame,
 };
 pub use feature::{
-    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
-    UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiWorldSpaceFeature,
+    UiOverlayFeature, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget,
+    UiScreenCameraFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature,
 };
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use gradient::{
@@ -60,8 +60,8 @@ pub use pipeline::{UiPipelineRes, UiPipelines};
 pub use renderer::{
     collect_ui_camera_viewports, current_ui_view_projection, ensure_ui_camera_viewports,
     insert_ui_features, install_authored_feature_constructors, is_ui_camera_target,
-    register_ui_camera_target_validator, world_ui_raster_scale, UiCameraTargetValidator,
-    UiCameraViewport, UiViewProjection, UiViewSpace,
+    register_ui_camera_target_validator, ui_canvas_world_transform, world_ui_raster_scale,
+    UiCameraTargetValidator, UiCameraViewport, UiViewProjection, UiViewSpace,
 };
 pub use upload::resolvers::{
     ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers,

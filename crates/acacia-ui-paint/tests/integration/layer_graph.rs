@@ -10,7 +10,7 @@
 use acacia_ecs::World;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{RenderTargetSettings, ScreenSize};
+use acacia_render::{RenderTargetSettings, ScreenSize, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_ui_paint::batch::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
 };
@@ -89,7 +89,7 @@ fn graph_with_target() -> RenderGraph {
     let mut graph = RenderGraph::new(TARGET, TARGET);
     let format = RenderTargetSettings::default().ldr_format;
     graph.add_pass("scene", move |b| {
-        b.write_color("ldr", format);
+        b.write_color(FRAME_TARGET_GRAPH_OUTPUT, format);
     });
     graph
 }
@@ -100,10 +100,16 @@ fn every_isolated_layer_of_a_canvas_gets_a_surface_and_a_pass() {
     let mut graph = graph_with_target();
     UiOverlayFeature.build(&mut graph, &world);
 
-    assert!(graph.has_resource("ui_layer_ldr_1"), "the outer layer");
-    assert!(graph.has_resource("ui_layer_ldr_2"), "the inner layer");
     assert!(
-        graph.has_resource("ui_layer_ldr_2_filter_1"),
+        graph.has_resource("ui_layer_swapchain_1"),
+        "the outer layer"
+    );
+    assert!(
+        graph.has_resource("ui_layer_swapchain_2"),
+        "the inner layer"
+    );
+    assert!(
+        graph.has_resource("ui_layer_swapchain_2_filter_1"),
         "the desaturated result the outer layer composites"
     );
     assert_eq!(
@@ -142,16 +148,19 @@ fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
     let mut graph = graph_with_target();
     UiOverlayFeature.build(&mut graph, &world);
 
-    assert!(graph.has_resource("ui_layer_ldr_1"), "what the layer drew");
     assert!(
-        graph.has_resource("ui_layer_ldr_1_filter_1"),
+        graph.has_resource("ui_layer_swapchain_1"),
+        "what the layer drew"
+    );
+    assert!(
+        graph.has_resource("ui_layer_swapchain_1_filter_1"),
         "blurred across"
     );
     assert!(
-        graph.has_resource("ui_layer_ldr_1_filter_2"),
+        graph.has_resource("ui_layer_swapchain_1_filter_2"),
         "and then down, which is what the composite reads"
     );
-    assert!(!graph.has_resource("ui_layer_ldr_1_filter_3"));
+    assert!(!graph.has_resource("ui_layer_swapchain_1_filter_3"));
     assert_eq!(
         graph.pass_count(),
         5,
@@ -164,9 +173,9 @@ fn an_unfiltered_layer_has_no_filter_pass_and_a_color_filter_has_one() {
     let world = nested_layer_world();
     let mut graph = graph_with_target();
     UiOverlayFeature.build(&mut graph, &world);
-    assert!(!graph.has_resource("ui_layer_ldr_1_filter_1"));
-    assert!(graph.has_resource("ui_layer_ldr_2_filter_1"));
-    assert!(!graph.has_resource("ui_layer_ldr_2_filter_2"));
+    assert!(!graph.has_resource("ui_layer_swapchain_1_filter_1"));
+    assert!(graph.has_resource("ui_layer_swapchain_2_filter_1"));
+    assert!(!graph.has_resource("ui_layer_swapchain_2_filter_2"));
 }
 
 #[test]
@@ -186,7 +195,7 @@ fn a_canvas_with_no_isolated_layers_builds_the_pass_it_always_did() {
     let mut graph = graph_with_target();
     UiOverlayFeature.build(&mut graph, &world);
     assert_eq!(graph.pass_count(), 2, "the scene and the overlay over it");
-    assert!(!graph.has_resource("ui_layer_ldr_1"));
+    assert!(!graph.has_resource("ui_layer_swapchain_1"));
 }
 
 /// The graph a layered canvas builds, run on a real device.
@@ -219,7 +228,7 @@ fn execute_layered_graph(gpu: &acacia_gpu::GpuDevice, world: World) {
     let output = textures.create(
         gpu,
         &acacia_gpu::TextureDescriptor {
-            label: "ldr",
+            label: "ui_layer_frame",
             size: acacia_gpu::Extent3d {
                 width: TARGET,
                 height: TARGET,
@@ -236,9 +245,9 @@ fn execute_layered_graph(gpu: &acacia_gpu::GpuDevice, world: World) {
     );
 
     let mut graph = RenderGraph::new(TARGET, TARGET);
-    graph.import_texture("ldr", output);
+    graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
     UiOverlayFeature.build(&mut graph, &world);
-    graph.set_output("ldr");
+    graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let result = graph.execute(
         gpu,

@@ -197,7 +197,42 @@ impl RenderPipelineFrame<'_> {
         self.graph.set_output(self.frame_target.output_resource());
         execute_graph(self.graph, world);
     }
+
+    /// Draw the live pipeline's features that draw over the frame into the
+    /// frame target, over what every output drew there.
+    fn render_frame_overlay(&self, world: &mut World, graph: &mut RenderGraph) {
+        let (width, height) = (
+            self.frame_target.width.max(1),
+            self.frame_target.height.max(1),
+        );
+        graph.clear();
+        graph.set_native_output_rect(0, 0, width, height);
+        graph.set_viewport_rect(0, 0, width, height);
+        if self.has_drawn(None) {
+            graph.set_color_load();
+        } else {
+            graph.set_clear_color(acacia_gpu::api::Color::BLACK);
+        }
+        graph.import_texture(
+            self.frame_target.output_resource(),
+            self.frame_target.texture,
+        );
+        world
+            .resource::<RenderPipeline>()
+            .build_frame_overlay(graph, world);
+        if graph.pass_count() == 0 {
+            return;
+        }
+        graph.set_output(self.frame_target.output_resource());
+        execute_graph(graph, world);
+    }
 }
+
+/// The graph the features that draw over the frame are built into, apart from
+/// the outputs' graph so each keeps its own compiled shape between frames.
+struct FrameOverlayGraph(RenderGraph);
+
+impl Resource for FrameOverlayGraph {}
 
 fn configure_graph_extents(
     graph: &mut RenderGraph,
@@ -242,6 +277,9 @@ pub fn drive_render_pipeline(
     }
 
     let mut graph = world.remove_resource::<RenderGraph>().unwrap();
+    let mut overlay = world
+        .remove_resource::<FrameOverlayGraph>()
+        .unwrap_or_else(|| FrameOverlayGraph(RenderGraph::new(1, 1)));
     {
         let mut frame = RenderPipelineFrame {
             graph: &mut graph,
@@ -250,7 +288,9 @@ pub fn drive_render_pipeline(
             drawn_targets: Vec::new(),
         };
         render(world, &mut frame);
+        frame.render_frame_overlay(world, &mut overlay.0);
     }
+    world.insert_resource(overlay);
     world.insert_resource(graph);
 }
 

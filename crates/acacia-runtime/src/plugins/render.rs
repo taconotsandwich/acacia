@@ -7,8 +7,12 @@ use super::tail::add_platform_tail_plugins;
 #[path = "render/packages.rs"]
 mod packages;
 
+/// Everything the standard composition adds once the device is up: the render
+/// plugins, the project's packages, then the tail, which comes last as on the
+/// 2D-only path so the UI finds every camera renderer the packages install.
 pub(crate) fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
     packages::add_platform_render_plugins_after_gpu(app, config);
+    super::packages::apply_runtime_config(app, config);
     add_platform_tail_plugins(app, config);
 }
 

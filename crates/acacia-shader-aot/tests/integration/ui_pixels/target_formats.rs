@@ -4,7 +4,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{FrameTarget, FrameTargetKind, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::clip::ClipId;
-use acacia_ui_paint::feature::{UiOverlayTargetFeature, UiWorldSpaceFeature};
+use acacia_ui_paint::feature::{UiOverlayFeature, UiWorldSpaceFeature};
 use acacia_ui_paint::{UiLayerEffect, UiRectInstance};
 
 use super::{assert_pixel, configured_world, render_prepared, scene, CanvasMode, SIZE};
@@ -86,9 +86,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
         ));
         let mut pipeline = RenderPipeline::new();
         pipeline.add_feature(Box::new(UiWorldSpaceFeature::new("ldr", false)));
-        pipeline.add_feature(Box::new(UiOverlayTargetFeature::new(
-            FRAME_TARGET_GRAPH_OUTPUT,
-        )));
+        pipeline.add_feature(Box::new(UiOverlayFeature));
         world.insert_resource(pipeline);
     });
 
@@ -101,7 +99,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
     graph.add_pass("scene", |pass| {
         pass.write_color(FRAME_TARGET_GRAPH_OUTPUT, frame);
     });
-    UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT).build(&mut graph, &world);
+    UiOverlayFeature.build(&mut graph, &world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
     graph
         .execute_with_world(

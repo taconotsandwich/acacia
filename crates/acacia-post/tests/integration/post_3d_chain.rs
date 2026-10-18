@@ -19,8 +19,8 @@ use acacia_render::{
     FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
 };
 use acacia_ui_paint::{
-    BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
-    UiOverlayTargetFeature, UiRectInstance, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiOverlayFeature,
+    UiRectInstance, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_window::WindowId;
 
@@ -67,7 +67,7 @@ fn baseline_3d_world() -> World {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(SceneGeometryStub));
     pipeline.add_feature(Box::new(TonemapFeature::new()));
-    pipeline.add_feature(Box::new(UiOverlayTargetFeature::new("ldr")));
+    pipeline.add_feature(Box::new(UiOverlayFeature));
     pipeline.add_feature(Box::new(CompositeFeature));
     world.insert_resource(pipeline);
 
@@ -213,15 +213,20 @@ fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
     };
 
     let anti_aliasing = position("anti_aliasing");
-    // Every UI pass writes "ldr" and anti_aliasing reads it, binding to the
-    // latest prior writer. A UI pass scheduled after anti_aliasing would have
-    // its contribution dropped: composite consumes "anti_aliased_ldr".
-    for ui_pass in ["ui_world_space", "ui_screen_camera", "ui_overlay"] {
+    // Every UI pass of an output writes "ldr" and anti_aliasing reads it,
+    // binding to the latest prior writer. A UI pass scheduled after
+    // anti_aliasing would have its contribution dropped: composite consumes
+    // "anti_aliased_ldr".
+    for ui_pass in ["ui_world_space", "ui_screen_camera"] {
         assert!(
             position(ui_pass) < anti_aliasing,
             "{ui_pass} must paint ldr before anti_aliasing snapshots it: {names:?}"
         );
     }
+    assert!(
+        !names.contains(&"ui_overlay"),
+        "the overlay draws over the frame once every output is drawn: {names:?}"
+    );
     assert!(
         anti_aliasing < position("composite"),
         "composite reads anti_aliased_ldr, so it must run last: {names:?}"

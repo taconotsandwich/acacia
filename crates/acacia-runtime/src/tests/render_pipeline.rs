@@ -181,3 +181,45 @@ fn platform_plugins_install_video_ui_runtime() {
         acacia_video::ui::video_ui_bind_pump,
     );
 }
+
+#[cfg(all(
+    feature = "acacia-rendering2d",
+    feature = "acacia-rendering3d",
+    feature = "acacia-ui",
+    not(feature = "server")
+))]
+#[test]
+fn a_mixed_composition_draws_ui_in_the_jobs_of_both_camera_kinds() {
+    use acacia_render::{CameraRenderers, CameraSourceKind, RenderPipeline};
+
+    let config = runtime_config_with_packages(&[
+        "acacia-core",
+        "acacia-input",
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-rendering3d",
+        "acacia-ui",
+    ]);
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
+    plugins::render::add_platform_plugins_after_gpu(&mut app, &config);
+
+    let ids = |pipeline: &RenderPipeline| -> Vec<&'static str> {
+        pipeline.feature_info().iter().map(|info| info.id).collect()
+    };
+    let live = ids(&app.world.resource::<RenderPipeline>());
+    let camera2d = app
+        .world
+        .get_resource::<CameraRenderers>()
+        .and_then(|renderers| renderers.kind_pipeline(CameraSourceKind::Camera2D).map(ids));
+    assert!(
+        live.contains(&"acacia::ui_screen_camera")
+            && camera2d.as_ref().is_some_and(|chain| {
+                chain.contains(&"acacia::ui_world_space")
+                    && chain.contains(&"acacia::ui_screen_camera")
+            }),
+        "the Camera3D pipeline is {live:?} and the Camera2D chain {camera2d:?}; both need \
+         world and camera UI"
+    );
+}

@@ -264,59 +264,6 @@ fn local_from_canvas_pixels_state(state: &MountedUiInstance) -> Mat4 {
     ])
 }
 
-fn world_canvas_transform_for_hit(
-    world: &World,
-    state: &MountedUiInstance,
-    view: &UiViewProjection,
-) -> Option<Mat4> {
-    let placement = state.world_placement?;
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    let _ = (world, placement);
-    match view.space {
-        UiViewSpace::World3D => {
-            #[cfg(feature = "dimension-3d")]
-            {
-                let transform = world.get_component::<acacia_ecs::GlobalTransform3D>(placement)?;
-                let rotation = if state.face_camera {
-                    view.camera_rotation
-                } else {
-                    transform.rotation
-                };
-                Some(Mat4::from_scale_rotation_translation(
-                    transform.scale,
-                    rotation,
-                    transform.position,
-                ))
-            }
-            #[cfg(not(feature = "dimension-3d"))]
-            {
-                None
-            }
-        }
-        UiViewSpace::World2D => {
-            #[cfg(feature = "dimension-2d")]
-            {
-                let transform =
-                    world.get_component::<acacia_ecs::transform2d::GlobalTransform2D>(placement)?;
-                let rotation = if state.face_camera {
-                    Quat::IDENTITY
-                } else {
-                    Quat::from_rotation_z(transform.rotation)
-                };
-                Some(Mat4::from_scale_rotation_translation(
-                    Vec3::new(transform.scale.x, transform.scale.y, 1.0),
-                    rotation,
-                    Vec3::new(transform.position.x, transform.position.y, 0.0),
-                ))
-            }
-            #[cfg(not(feature = "dimension-2d"))]
-            {
-                None
-            }
-        }
-    }
-}
-
 /// Where each pointer lands on every world-space canvas among `canvases`.
 ///
 /// A world-space canvas is placed in the scene rather than over the window, so
@@ -406,7 +353,12 @@ pub(super) fn world_space_canvas_position(
 
     let ndc_x = window_position[0] / viewport_width * 2.0 - 1.0;
     let ndc_y = 1.0 - window_position[1] / viewport_height * 2.0;
-    let canvas_world = world_canvas_transform_for_hit(world, state, &view)?;
+    let canvas_world = acacia_ui_paint::ui_canvas_world_transform(
+        world,
+        state.world_placement?,
+        state.face_camera,
+        &view,
+    )?;
     let canvas_to_world = canvas_world * local_from_canvas_pixels_state(state);
     let world_to_canvas = canvas_to_world.inverse();
 

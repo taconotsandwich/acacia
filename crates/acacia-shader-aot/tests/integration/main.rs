@@ -2,6 +2,7 @@
 
 mod emission;
 mod mixed_camera_jobs;
+mod mixed_camera_ui;
 mod render2d_camera_jobs;
 mod render2d_frame;
 mod render3d_bindings;

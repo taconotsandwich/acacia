@@ -3,13 +3,9 @@ use std::collections::HashMap;
 use acacia_ecs::World;
 use acacia_ui_api::UiActionKind;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
-use acacia_ui_paint::{
-    ClipId, ClipTree, UiScreenCameraAuthoringPreview, UiViewProjection, UiViewSpace,
-};
+use acacia_ui_paint::{ClipId, ClipTree, UiScreenCameraAuthoringPreview, UiViewSpace};
 use acacia_ui_style::{Display, PseudoState, UserSelect, Visibility};
 use acacia_window::WindowId;
-#[cfg(feature = "dimension-2d")]
-use glam::Quat;
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::action_stream::UiActionStream;

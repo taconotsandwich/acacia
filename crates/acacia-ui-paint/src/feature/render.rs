@@ -472,7 +472,6 @@ pub(super) fn screen_camera_entry_targets_current_camera(
             && (entry.screen_rect.is_some() || current_camera.is_some_and(|camera| camera.is_main)))
 }
 
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
     let pixels_per_unit = entry.pixels_per_unit.max(0.0001);
     let world_width = entry.world_size[0].max(0.0001);
@@ -502,54 +501,13 @@ pub(crate) fn world_canvas_matrix(
     world: &World,
     view: &CurrentRenderView,
 ) -> Option<Mat4> {
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (entry, world, view);
-        None
-    }
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        let placement = entry.world_placement?;
-        let canvas_world: Mat4 = match view.space {
-            #[cfg(feature = "dimension-3d")]
-            RenderViewSpace::World3D => {
-                let canvas_transform = world.get_component::<GlobalTransform3D>(placement)?;
-                let rotation = if entry.face_camera {
-                    view.camera_rotation
-                } else {
-                    canvas_transform.rotation
-                };
-                Mat4::from_scale_rotation_translation(
-                    canvas_transform.scale,
-                    rotation,
-                    canvas_transform.position,
-                )
-            }
-            #[cfg(not(feature = "dimension-3d"))]
-            RenderViewSpace::World3D => return None,
-            #[cfg(feature = "dimension-2d")]
-            RenderViewSpace::World2D => {
-                let canvas_transform = world.get_component::<GlobalTransform2D>(placement)?;
-                let rotation = if entry.face_camera {
-                    Quat::IDENTITY
-                } else {
-                    Quat::from_rotation_z(canvas_transform.rotation)
-                };
-                Mat4::from_scale_rotation_translation(
-                    Vec3::new(canvas_transform.scale.x, canvas_transform.scale.y, 1.0),
-                    rotation,
-                    Vec3::new(
-                        canvas_transform.position.x,
-                        canvas_transform.position.y,
-                        0.0,
-                    ),
-                )
-            }
-            #[cfg(not(feature = "dimension-2d"))]
-            RenderViewSpace::World2D => return None,
-        };
-        Some(view.view_projection * canvas_world * local_from_canvas_pixels(entry))
-    }
+    let canvas_world = crate::renderer::ui_canvas_world_transform(
+        world,
+        entry.world_placement?,
+        entry.face_camera,
+        &crate::renderer::ui_view_projection(view),
+    )?;
+    Some(view.view_projection * canvas_world * local_from_canvas_pixels(entry))
 }
 
 pub(super) fn projected_canvas_is_stable(

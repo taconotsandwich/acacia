@@ -139,14 +139,11 @@ async fn build_web_app(
             #[cfg(feature = "acacia-rendering2d")]
             {
                 plugins::render::add_post_plugins(app, &config);
+                plugins::packages::apply_runtime_config(app, &config);
+                plugins::tail::add_2d_tail_plugins(app, &config);
             }
         } else {
             plugins::render::add_platform_plugins_after_gpu(app, &config);
-        }
-        plugins::packages::apply_runtime_config(app, &config);
-        if web_2d_only {
-            #[cfg(feature = "acacia-rendering2d")]
-            plugins::tail::add_2d_tail_plugins(app, &config);
         }
         acacia_engine_identity::report_runtime(&config.engine_identity);
         apply_project_name(app, &config);

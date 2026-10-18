@@ -2,7 +2,7 @@ use acacia_app::App;
 
 use crate::RuntimeConfig;
 
-use super::{base, packages, render};
+use super::{base, render};
 
 pub(crate) fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig) {
     #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
@@ -21,7 +21,7 @@ fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig) {
         return;
     }
     render::add_post_plugins(app, config);
-    packages::apply_runtime_config(app, config);
+    super::packages::apply_runtime_config(app, config);
     super::tail::add_2d_tail_plugins(app, config);
 }
 
@@ -31,7 +31,6 @@ fn add_standard_platform_plugins(app: &mut App, config: &RuntimeConfig) {
         return;
     }
     render::add_platform_plugins_after_gpu(app, config);
-    packages::apply_runtime_config(app, config);
 }
 
 fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig) -> bool {
