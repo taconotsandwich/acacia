@@ -74,7 +74,6 @@ fn validate_bodies(
     entity: Entity,
     mapping: &RagdollMapping,
 ) -> Result<(), StatusCode> {
-    use acacia_core::ComponentTypeId;
     use acacia_ecs::IncludeInactive;
     use acacia_physics3d::{BodyType3D, Rigidbody3D};
     for bone in &mapping.bones {
@@ -98,27 +97,21 @@ fn validate_bodies(
                 "ragdoll cannot drive a static body",
             ));
         }
-        for owner in world
-            .archetypes()
-            .tables(IncludeInactive)
-            .filter(|table| table.has_component(ComponentTypeId::of::<RagdollMapping>()))
-            .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
-            .filter(|owner| *owner != entity)
-        {
-            if world
-                .get_component::<RagdollMapping>(owner)
-                .is_some_and(|mapping| {
-                    mapping
+        let mut already_bound = false;
+        world.query_each::<(Entity, &RagdollMapping), IncludeInactive, ()>(
+            |(_, (owner, existing))| {
+                already_bound |= owner != entity
+                    && existing
                         .bones
                         .iter()
-                        .any(|existing| existing.body == bone.body)
-                })
-            {
-                return Err(error(
-                    StatusCode::ReferenceOwnerMismatch,
-                    "rigid body is already bound to another ragdoll controller",
-                ));
-            }
+                        .any(|binding| binding.body == bone.body);
+            },
+        );
+        if already_bound {
+            return Err(error(
+                StatusCode::ReferenceOwnerMismatch,
+                "rigid body is already bound to another ragdoll controller",
+            ));
         }
     }
     Ok(())

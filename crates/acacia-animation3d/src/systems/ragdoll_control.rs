@@ -1,6 +1,5 @@
 use super::*;
 use crate::ragdoll::{RagdollControl, RagdollError, RagdollMapping};
-use acacia_core::ComponentTypeId;
 use acacia_ecs::{IncludeInactive, World};
 
 struct ControlPlan {
@@ -16,18 +15,9 @@ struct ControlPlan {
 pub fn animation_prepare_ragdolls(world: &mut World) {
     // Ownership is granted afresh by a valid fixed-step plan. Removing a
     // mapping/backend or disabling a controller must not leave a stale lease.
-    let controls: Vec<_> = world
-        .archetypes()
-        .tables(IncludeInactive)
-        .filter(|table| table.has_component(ComponentTypeId::of::<RagdollControl>()))
-        .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
-        .collect();
-    for entity in controls {
-        world
-            .get_component_mut::<RagdollControl>(entity)
-            .unwrap()
-            .release_root_motion();
-    }
+    world.query_each_mut::<&mut RagdollControl, IncludeInactive, ()>(|(_, control)| {
+        control.release_root_motion();
+    });
     world
         .resource_mut::<AnimationPhysicsCache>()
         .controlled_ready
@@ -41,13 +31,10 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     if world.get_resource::<PhysicsWorld3D>().is_none() {
         return;
     }
-    let entities: Vec<_> = world
-        .archetypes()
-        .tables(Active)
-        .filter(|table| table.has_component(ComponentTypeId::of::<RagdollMapping>()))
-        .flat_map(|table| table.rows(Active).map(|(_, entity)| entity))
-        .filter(|entity| world.is_component_enabled::<Animator3D>(*entity))
-        .collect();
+    let mut entities = Vec::new();
+    world.query_each::<(Entity, &RagdollMapping, &Animator3D), Active, ()>(|(entity, _, _)| {
+        entities.push(entity)
+    });
     let mut owners = HashMap::<Entity, usize>::new();
     for &entity in &entities {
         if let Some(mapping) = world.get_component::<RagdollMapping>(entity) {
@@ -194,11 +181,11 @@ fn plan(
     let mut bodies = Vec::new();
     for target in targets {
         let body = target.binding.body;
-        let rigidbody = world.get_component::<Rigidbody3D>(body);
+        let rigidbody = world.query_one::<&Rigidbody3D, Active, ()>(body);
         if owners.get(&body) != Some(&1)
-            || !world.is_active_in_hierarchy(body)
-            || !world.is_component_enabled::<Rigidbody3D>(body)
-            || rigidbody.is_none_or(|rb| rb.body_type == BodyType3D::Static)
+            || rigidbody
+                .as_ref()
+                .is_none_or(|row| row.get().body_type == BodyType3D::Static)
             || world.get_component::<LocalTransform3D>(body).is_none()
         {
             return Err(RagdollError::Body(body));
