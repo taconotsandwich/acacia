@@ -257,7 +257,7 @@ gpu-render2d-camera-jobs:
 gpu-render2d-frame:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render2d_frame::
 
-# four-group 3D geometry and lighting pixel contracts
+# 3D geometry and lighting pixel contracts on wgpu and the native backend
 [group("gpu"), group("general")]
 [metadata("id=gpu.render3d-bindings", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]

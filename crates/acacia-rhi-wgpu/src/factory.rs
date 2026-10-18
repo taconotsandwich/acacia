@@ -148,7 +148,7 @@ impl RhiBackendFactory for WgpuBackendFactory {
             requirements.validate_against(&supported_info.capabilities)?;
             let features = wgpu_features(requirements.features);
             let features = required_format_features(&requirements.formats, &adapter, features)?;
-            let limits = requested_limits(&requirements.limits, &adapter.limits(), features);
+            let limits = requested_limits(&adapter.limits(), features);
             let descriptor = wgpu::DeviceDescriptor {
                 label: request.device.label.as_deref(),
                 required_features: features,

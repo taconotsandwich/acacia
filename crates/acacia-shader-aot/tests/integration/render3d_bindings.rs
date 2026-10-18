@@ -1,11 +1,10 @@
 mod render3d;
 
 #[test]
-fn webgpu_four_group_device_renders_geometry() {
+fn wgpu_device_renders_geometry() {
     let Some(gpu) = render3d::portable_gpu() else {
         return;
     };
-    assert_eq!(gpu.limits().max_bind_groups, 4);
     render3d::qualify(&gpu);
 }
 

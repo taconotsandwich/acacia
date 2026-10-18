@@ -7,14 +7,14 @@ use std::{
 };
 
 use acacia_rhi::{
-    AdapterRequest, ArtifactFormatId, BindGroupDescriptor, BindGroupEntry,
+    AdapterInfo, AdapterRequest, ArtifactFormatId, BindGroupDescriptor, BindGroupEntry,
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType, BufferBinding,
     BufferBindingType, BufferDescriptor, BufferReadback, BufferUsages, CommandPacket,
     ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, DeviceClass, DeviceDescriptor,
-    FrameOperation, GraphicsFeatures, GraphicsLimitRequirements, GraphicsRequirements,
-    MemoryIntent, ObjectHandle, OrderedSubmission, RhiBackendFactory, RhiDevice, ShaderAbiCore,
-    ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
-    ShaderStages, TransferCommand, TransferPacket,
+    FrameOperation, GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits,
+    GraphicsRequirements, MemoryIntent, ObjectHandle, OpenedDevice, OrderedSubmission,
+    RhiBackendFactory, RhiDevice, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
+    ShaderEntryPointId, ShaderStage, ShaderStages, TransferCommand, TransferPacket,
 };
 
 use crate::{encode_wgpu_backend_abi, graphics_api, WgpuBackendAbi, WgpuBackendFactory};
@@ -181,6 +181,39 @@ fn a_wgpu_device_names_the_api_it_runs_on() {
     );
 }
 
+/// A wgpu device opens at the limits its adapter reports, not at wgpu's
+/// downlevel defaults, so the limits it reports are the hardware's own.
+#[test]
+fn a_wgpu_device_opens_at_its_adapters_limits() {
+    let _device_reservation = reserve_native_device();
+    let (advertised, opened) = match open_test_adapter() {
+        Ok(opened) => opened,
+        Err(error) if gpu_is_required() => panic!("required GPU unavailable: {error}"),
+        Err(error) => {
+            eprintln!("skip: GPU unavailable: {error}");
+            return;
+        }
+    };
+    let advertised = &advertised.capabilities.limits;
+    let opened = &opened.adapter.capabilities.limits;
+    assert_eq!(
+        opened.max_storage_buffers_per_shader_stage,
+        advertised.max_storage_buffers_per_shader_stage
+    );
+    assert_eq!(
+        opened.max_color_attachments,
+        advertised.max_color_attachments
+    );
+    // Multiview and immediate data open only with their features, which this
+    // device does not enable; every other limit is the adapter's own.
+    let expected = GraphicsLimits {
+        max_multiview_view_count: opened.max_multiview_view_count,
+        max_immediate_data_size: opened.max_immediate_data_size,
+        ..advertised.clone()
+    };
+    assert_eq!(opened, &expected);
+}
+
 fn required_test_device() -> Arc<dyn RhiDevice> {
     open_test_device().unwrap_or_else(|error| panic!("required GPU unavailable: {error}"))
 }
@@ -196,6 +229,12 @@ fn optional_test_device() -> Option<Arc<dyn RhiDevice>> {
 }
 
 fn open_test_device() -> Result<Arc<dyn RhiDevice>, String> {
+    open_test_adapter().map(|(_, opened)| opened.device)
+}
+
+/// Opens the test adapter, returning what enumeration advertised for it
+/// beside the opened device.
+fn open_test_adapter() -> Result<(AdapterInfo, OpenedDevice), String> {
     let requirements = data_path_requirements();
     let require_software = required_software_adapter();
     let factory = WgpuBackendFactory::new();
@@ -224,9 +263,10 @@ fn open_test_device() -> Result<Arc<dyn RhiDevice>, String> {
                 observed
             )
         })?;
+    let advertised = adapters[adapter_index].clone();
     let adapter_index =
         u32::try_from(adapter_index).expect("wgpu adapter index exceeds the RHI index range");
-    let device = block_on(factory.open_device(AdapterRequest {
+    let opened = block_on(factory.open_device(AdapterRequest {
         adapter_index,
         compatible_surface: None,
         device: DeviceDescriptor {
@@ -235,9 +275,8 @@ fn open_test_device() -> Result<Arc<dyn RhiDevice>, String> {
             optional_features: GraphicsFeatures::empty(),
         },
     }))
-    .map_err(|error| format!("opening adapter failed: {error}"))?
-    .device;
-    Ok(device)
+    .map_err(|error| format!("opening adapter failed: {error}"))?;
+    Ok((advertised, opened))
 }
 
 pub(crate) fn gpu_is_required() -> bool {

@@ -1,7 +1,7 @@
 use acacia_rhi::{
     AdapterInfo, AddressSpace, BackendId, Fact, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimitRequirements, GraphicsLimits, PowerClass, QueueCapabilities, QueueInfo, RhiError,
-    RhiResult, TextureFormatCapabilities, TextureFormatFeatures, TextureFormatRequirement,
+    GraphicsLimits, PowerClass, QueueCapabilities, QueueInfo, RhiError, RhiResult,
+    TextureFormatCapabilities, TextureFormatFeatures, TextureFormatRequirement,
 };
 
 use crate::formats::{all_texture_formats, format_features, rhi_texture_usages, texture_format};
@@ -174,79 +174,17 @@ fn format_requirement_error(
     }
 }
 
-pub(crate) fn requested_limits(
-    required: &GraphicsLimitRequirements,
-    supported: &wgpu::Limits,
-    features: wgpu::Features,
-) -> wgpu::Limits {
-    let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(supported.clone());
-    macro_rules! set_required {
-        ($field:ident) => {
-            limits.$field = limits.$field.max(required.$field);
-        };
-    }
-    set_required!(max_texture_dimension_1d);
-    set_required!(max_texture_dimension_2d);
-    set_required!(max_texture_dimension_3d);
-    set_required!(max_texture_array_layers);
-    set_required!(max_bind_groups);
-    set_required!(max_bindings_per_bind_group);
-    set_required!(max_binding_array_elements_per_shader_stage);
-    set_required!(max_binding_array_sampler_elements_per_shader_stage);
-    set_required!(max_sampled_textures_per_shader_stage);
-    set_required!(max_samplers_per_shader_stage);
-    set_required!(max_storage_buffers_per_shader_stage);
-    set_required!(max_storage_textures_per_shader_stage);
-    set_required!(max_uniform_buffers_per_shader_stage);
-    set_required!(max_dynamic_uniform_buffers_per_pipeline_layout);
-    set_required!(max_dynamic_storage_buffers_per_pipeline_layout);
-    limits.max_uniform_buffer_binding_size = limits
-        .max_uniform_buffer_binding_size
-        .max(required.max_uniform_buffer_binding_size);
-    limits.max_storage_buffer_binding_size = limits
-        .max_storage_buffer_binding_size
-        .max(required.max_storage_buffer_binding_size);
-    set_required!(max_buffer_size);
-    set_required!(max_vertex_buffers);
-    set_required!(max_vertex_attributes);
-    set_required!(max_vertex_buffer_array_stride);
-    limits.max_inter_stage_shader_variables = limits
-        .max_inter_stage_shader_variables
-        .max(required.max_inter_stage_shader_variables)
-        .max(required.max_inter_stage_shader_components.div_ceil(4));
-    set_required!(max_color_attachments);
-    set_required!(max_color_attachment_bytes_per_sample);
-    set_required!(max_compute_workgroup_storage_size);
-    limits.max_compute_workgroup_size_x = limits
-        .max_compute_workgroup_size_x
-        .max(required.max_compute_workgroup_size[0]);
-    limits.max_compute_workgroup_size_y = limits
-        .max_compute_workgroup_size_y
-        .max(required.max_compute_workgroup_size[1]);
-    limits.max_compute_workgroup_size_z = limits
-        .max_compute_workgroup_size_z
-        .max(required.max_compute_workgroup_size[2]);
-    set_required!(max_compute_invocations_per_workgroup);
-    set_required!(max_compute_workgroups_per_dimension);
-    set_required!(max_non_sampler_bindings);
-    if features.contains(wgpu::Features::MULTIVIEW) {
-        limits.max_multiview_view_count = supported
-            .max_multiview_view_count
-            .max(required.max_multiview_view_count);
-    } else {
+/// The limits a device is opened at: every limit the adapter reports, so the
+/// device and the renderer above it see what the hardware can do rather than
+/// wgpu's downlevel defaults. Selection has already checked the request's
+/// limit requirements against these. The multiview and immediate-data limits
+/// stay closed unless their features are enabled.
+pub(crate) fn requested_limits(supported: &wgpu::Limits, features: wgpu::Features) -> wgpu::Limits {
+    let mut limits = supported.clone();
+    if !features.contains(wgpu::Features::MULTIVIEW) {
         limits.max_multiview_view_count = 0;
     }
-    limits.min_uniform_buffer_offset_alignment = required
-        .min_uniform_buffer_offset_alignment
-        .unwrap_or(supported.min_uniform_buffer_offset_alignment);
-    limits.min_storage_buffer_offset_alignment = required
-        .min_storage_buffer_offset_alignment
-        .unwrap_or(supported.min_storage_buffer_offset_alignment);
-    if features.contains(wgpu::Features::IMMEDIATES) {
-        limits.max_immediate_size = supported
-            .max_immediate_size
-            .max(required.max_immediate_data_size);
-    } else {
+    if !features.contains(wgpu::Features::IMMEDIATES) {
         limits.max_immediate_size = 0;
     }
     limits
