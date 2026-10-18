@@ -38,13 +38,13 @@ impl AssetServer {
             }
         };
 
-        let provider = self.find_provider(&group_desc);
+        let provider = self.find_provider(&group_desc, &entry);
         let provider = match provider {
             Some(p) => p,
             None => {
-                let err = Arc::new(AssetError::Provider(format!(
-                    "no provider for group {:?}",
-                    group_desc.id
+                let err = Arc::new(AssetError::NotFound(format!(
+                    "no provider holds asset {id} in group {}",
+                    group_desc.file
                 )));
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
@@ -420,7 +420,14 @@ impl AssetServer {
         )))
     }
 
-    fn find_provider(&self, group: &GroupDescriptor) -> Option<Arc<dyn AssetProvider>> {
-        self.providers.iter().find(|p| p.can_serve(group)).cloned()
+    fn find_provider(
+        &self,
+        group: &GroupDescriptor,
+        entry: &crate::catalog::CatalogEntry,
+    ) -> Option<Arc<dyn AssetProvider>> {
+        self.providers
+            .iter()
+            .find(|provider| provider.can_serve(group, entry))
+            .cloned()
     }
 }

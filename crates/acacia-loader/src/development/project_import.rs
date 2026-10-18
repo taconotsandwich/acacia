@@ -61,8 +61,13 @@ struct ImportProvider {
 }
 
 impl AssetProvider for ImportProvider {
-    fn can_serve(&self, group: &GroupDescriptor) -> bool {
+    fn can_serve(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> bool {
         group.file == self.group
+            && self
+                .store
+                .manifest(&self.target)
+                .and_then(|manifest| manifest.output(entry.asset_id))
+                .is_some()
     }
 
     fn fetch(&self, _group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {

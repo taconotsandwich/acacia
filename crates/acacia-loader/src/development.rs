@@ -164,8 +164,9 @@ impl DevelopmentProvider {
 }
 
 impl AssetProvider for DevelopmentProvider {
-    fn can_serve(&self, _group: &GroupDescriptor) -> bool {
-        true
+    /// A cached group file holds what the catalog places in it.
+    fn can_serve(&self, group: &GroupDescriptor, _entry: &CatalogEntry) -> bool {
+        self.cache_path(group).is_ok()
     }
 
     fn fetch(&self, group: &GroupDescriptor, _entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
