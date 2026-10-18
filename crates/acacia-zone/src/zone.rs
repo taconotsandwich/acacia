@@ -1,10 +1,15 @@
+use std::sync::Arc;
+
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::{Component, GlobalTransform3D};
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::{field_error, group_key};
-use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
+use acacia_node::{
+    DescriptorField, DescriptorFieldGroup, DeserializeFn, NodeComponent, NodeComponentDescriptor,
+    NodeComponentRegistry, NodeError,
+};
 use glam::Vec3;
 
 use crate::profile::ZoneProfile;
@@ -120,8 +125,31 @@ impl Zone3D {
 
 /// Register the [`Zone3D`] node descriptor with `registry`. Calling it again
 /// replaces the entry with an equivalent one.
+///
+/// Decoding a zone starts its profile through the world's [`AssetServer`],
+/// so a zone read from a node file gets a profile that loads. Without a
+/// server the decoded handle is kept as it is.
 pub fn register_zone_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_custom(Zone3D::node_component_registration());
+    let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
+        let mut zone = Zone3D::decode_component(value)?;
+        if zone.profile.id() != AssetId::NIL {
+            if let Some(server) = world.get_resource::<AssetServer>() {
+                zone.profile = server.load::<ZoneProfile>(zone.profile.id());
+            }
+        }
+        world.add_component(entity, zone);
+        Ok(())
+    });
+    let registration = NodeComponentDescriptor::with_component_descriptor(
+        Zone3D::COMPONENT_NAME,
+        Zone3D::component_descriptor(),
+        ComponentTypeId::of::<Zone3D>(),
+        deserialize_fn,
+        Vec::new(),
+    );
+    #[cfg(any(feature = "authoring", test))]
+    let registration = acacia_node::node_component::with_authoring_codecs::<Zone3D>(registration);
+    registry.register_custom(registration);
 }
 
 impl DescriptorField for ZoneShape {

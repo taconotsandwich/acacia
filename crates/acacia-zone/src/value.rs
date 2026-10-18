@@ -1,8 +1,12 @@
 use glam::{Vec2, Vec3, Vec4};
+use serde::{Deserialize, Serialize};
 
 /// One parameter of a zone override: whether the zone sets it, and the value
 /// it sets. Only parameters with `overrides` set take part in evaluation.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+///
+/// A profile document stores it as `{ overrides = .., value = .. }`.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ZoneValue<T> {
     pub overrides: bool,
     pub value: T,

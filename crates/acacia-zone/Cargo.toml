@@ -10,9 +10,9 @@ publish = false
 
 [features]
 default = []
-# The saving half of the Zone3D node registration, for the editor and the
-# build tool.
-authoring = ["acacia-api-desc/authoring", "acacia-node/authoring"]
+# The saving half of the Zone3D node registration and of zone profiles, for
+# the editor and the build tool.
+authoring = ["acacia-api-desc/authoring", "acacia-binary/authoring", "acacia-node/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -22,6 +22,9 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 glam.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d", "authoring"] }
+toml.workspace = true

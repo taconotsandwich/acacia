@@ -8,6 +8,7 @@ use crate::{
     ZoneValue, Zones,
 };
 
+mod asset;
 mod budget;
 mod descriptor;
 mod evaluate;
@@ -15,7 +16,7 @@ mod registry;
 
 /// A stand-in for an engine system's override: two lerped parameters and a
 /// stepped switch.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 struct Fog {
     density: ZoneValue<f32>,
     color: ZoneValue<Vec3>,
@@ -34,7 +35,7 @@ impl ZoneOverride for Fog {
 }
 
 /// A second override type, which no zone in most tests carries.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 struct Wind {
     speed: ZoneValue<f32>,
 }

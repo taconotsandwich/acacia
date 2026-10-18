@@ -3098,6 +3098,8 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "glam 0.33.7",
+ "serde",
+ "toml",
 ]
 
 [[package]]

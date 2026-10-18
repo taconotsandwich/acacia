@@ -27,7 +27,7 @@ fn registering_a_type_again_replaces_it() {
     assert_eq!(registry.type_names().collect::<Vec<_>>(), [Fog::TYPE_NAME]);
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct FogImpostor;
 
 impl ZoneOverride for FogImpostor {
@@ -44,7 +44,7 @@ fn two_types_cannot_share_a_type_name() {
     registry.register::<FogImpostor>();
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Doubled {
     value: ZoneValue<f32>,
 }
