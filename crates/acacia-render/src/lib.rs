@@ -36,16 +36,14 @@ pub use camera::{
     CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
     RenderViewSpace, Renderer2DId, Renderer3DId,
 };
-pub use camera_source::{
-    CameraRenderSource, CameraSourceKind, CameraSourceProvider, CameraSourceProviders,
-};
+pub use camera_source::CameraSourceKind;
 pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};
 pub use config::{FeatureConfig, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use driver::{
-    drive_render_pipeline, render_pipeline_system, InterleavedCameraJobs, PrepareRenderOutput,
-    RenderOutputDescriptor, RenderOutputPreparers, RenderPipelineFrame,
+    drive_render_pipeline, render_pipeline_system, InterleavedCameraJobs, PlannedOutput,
+    PrepareRenderOutput, RenderOutputDescriptor, RenderOutputPreparers, RenderPipelineFrame,
 };
 pub use error::RenderGraphError;
 pub use feature::{PipelineSlot, RenderFeature};

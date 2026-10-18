@@ -5,7 +5,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, World};
 use acacia_render::{
     drive_render_pipeline, CameraClearMode, CameraSourceKind, CameraViewport, CameraViewportPixels,
-    CurrentRenderView, RenderOutputDescriptor, RenderPipelineFrame,
+    CurrentRenderView, PlannedOutput, RenderOutputDescriptor, RenderPipelineFrame,
 };
 
 use crate::camera2d::{camera2d_target_size, Camera2D, PixelsPerUnit};
@@ -63,8 +63,9 @@ pub(crate) fn camera2d_render_output(
         camera.camera.viewport().sanitized()
     };
     let [r, g, b, a] = camera.camera.background_color;
+    let planned = camera2d_planned_output(camera);
     RenderOutputDescriptor {
-        camera_entity: Some(camera.entity),
+        camera_entity: planned.camera_entity,
         is_main_camera: is_main,
         viewport,
         clear_mode,
@@ -77,11 +78,22 @@ pub(crate) fn camera2d_render_output(
         clear_depth: clear_mode != CameraClearMode::DontClear,
         draws_skybox: false,
         exposure_multiplier: 1.0,
-        target_texture: (camera.camera.target_texture != 0).then_some(camera.camera.target_texture),
+        target_texture: planned.target_texture,
         view: Some(view),
+        renderer: planned.renderer,
+        kind: planned.kind,
+        culling_mask: camera.camera.culling_mask,
+    }
+}
+
+/// The output `camera`'s job renders, as a frame plans it.
+pub(crate) fn camera2d_planned_output(camera: &RenderCamera2D) -> PlannedOutput {
+    PlannedOutput {
+        camera_entity: Some(camera.entity),
+        target_texture: (camera.camera.target_texture != 0).then_some(camera.camera.target_texture),
+        viewport: camera.camera.viewport().sanitized(),
         renderer: camera.camera.renderer.asset(),
         kind: Some(CameraSourceKind::Camera2D),
-        culling_mask: camera.camera.culling_mask,
     }
 }
 
@@ -168,6 +180,7 @@ pub fn render2d_pipeline_system(world: &mut World) {
             frame.render_output(world, RenderOutputDescriptor::default());
             return;
         }
+        frame.plan(world, jobs.iter().map(camera2d_planned_output));
         let last = jobs.len() - 1;
         for (index, job) in jobs.iter().enumerate() {
             render_camera2d_job(world, frame, job, index == last);
@@ -182,6 +195,13 @@ pub(crate) fn interleaved_camera2d_jobs(world: &World) -> Vec<(Entity, i32)> {
         .into_iter()
         .map(|job| (job.entity, job.camera.priority))
         .collect()
+}
+
+/// The output `entity`'s job renders in another kind's frame.
+pub(crate) fn plan_interleaved_camera2d(world: &World, entity: Entity) -> Option<PlannedOutput> {
+    camera2d_job(world, entity)
+        .as_ref()
+        .map(camera2d_planned_output)
 }
 
 /// Render `entity`'s job in another kind's frame.

@@ -157,6 +157,7 @@ fn an_output_draws_through_its_camera_kinds_pipeline_unless_its_renderer_has_one
         frame_target: &target,
         target_settings: &settings,
         drawn_targets: Vec::new(),
+        once_per_frame: OncePerFrame::Every,
     };
 
     for (kind, renderer, pass) in [
@@ -193,6 +194,7 @@ fn a_frame_knows_each_target_an_output_drew_into() {
         frame_target: &target,
         target_settings: &settings,
         drawn_targets: Vec::new(),
+        once_per_frame: OncePerFrame::Every,
     };
     assert!(!frame.has_drawn(None));
 
@@ -261,6 +263,7 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
         frame_target: &target,
         target_settings: &settings,
         drawn_targets: Vec::new(),
+        once_per_frame: OncePerFrame::Every,
     };
     let camera = Entity::new(3, 1);
 
@@ -298,5 +301,158 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
                 culling_mask: u32::MAX,
             },
         ]
+    );
+}
+
+/// Adds its pass only to the graphs of the outputs that draw the features
+/// that draw once per frame: into the frame target itself when
+/// `into_frame_target`, and into the output's view otherwise.
+struct OncePerFrameFeature {
+    into_frame_target: bool,
+}
+
+impl crate::feature::RenderFeature for OncePerFrameFeature {
+    fn id(&self) -> &'static str {
+        "once"
+    }
+
+    fn name(&self) -> &str {
+        "once"
+    }
+
+    fn produces(&self) -> Vec<crate::feature::PipelineSlot> {
+        let target = if self.into_frame_target {
+            crate::FRAME_TARGET_GRAPH_OUTPUT
+        } else {
+            "ldr"
+        };
+        vec![crate::feature::PipelineSlot::Color(target.into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, _world: &World) {
+        graph.add_pass("once", |_| {});
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        true
+    }
+}
+
+fn has_pass(graph: &RenderGraph, name: &str) -> bool {
+    (0..graph.pass_count()).any(|index| graph.pass(index).is_some_and(|pass| pass.name == name))
+}
+
+/// The renderer whose pipeline draws its feature that draws once per frame
+/// into the frame target itself.
+fn into_frame_target_renderer() -> AssetId {
+    AssetId::from_stable_name("driver.once_into_frame_target")
+}
+
+/// A world whose live pipeline draws a feature once per frame into the
+/// output's view, whose Camera2D pipeline has no such feature, and whose
+/// [`into_frame_target_renderer`] draws one into the frame target itself.
+fn once_per_frame_world() -> World {
+    let mut world = World::new();
+    let mut live = pipeline_of("live");
+    live.add_feature(Box::new(OncePerFrameFeature {
+        into_frame_target: false,
+    }));
+    world.insert_resource(live);
+    let mut renderers = CameraRenderers::default();
+    renderers.insert_kind(CameraSourceKind::Camera2D, pipeline_of("camera2d"));
+    let mut into_frame_target = pipeline_of("into_frame_target");
+    into_frame_target.add_feature(Box::new(OncePerFrameFeature {
+        into_frame_target: true,
+    }));
+    renderers.insert(into_frame_target_renderer(), into_frame_target);
+    world.insert_resource(renderers);
+    world
+}
+
+fn camera_output(
+    id: u32,
+    kind: CameraSourceKind,
+    viewport: CameraViewport,
+) -> RenderOutputDescriptor {
+    RenderOutputDescriptor {
+        camera_entity: Some(Entity::new(id, 1)),
+        viewport,
+        kind: Some(kind),
+        ..Default::default()
+    }
+}
+
+fn half(x: f32) -> CameraViewport {
+    CameraViewport {
+        x,
+        width: 0.5,
+        ..CameraViewport::FULL
+    }
+}
+
+/// Which of `outputs` draw the features that draw once per frame, in a frame
+/// that plans them when `planned`.
+fn draws_once(world: &mut World, outputs: &[RenderOutputDescriptor], planned: bool) -> Vec<bool> {
+    let mut graph = RenderGraph::new(64, 64);
+    let target = frame_target();
+    let settings = RenderTargetSettings::default();
+    let mut frame = RenderPipelineFrame {
+        graph: &mut graph,
+        frame_target: &target,
+        target_settings: &settings,
+        drawn_targets: Vec::new(),
+        once_per_frame: OncePerFrame::Every,
+    };
+    if planned {
+        frame.plan(world, outputs.iter().map(PlannedOutput::from));
+    }
+    outputs
+        .iter()
+        .map(|output| {
+            frame.render_output(world, *output);
+            has_pass(frame.graph, "once")
+        })
+        .collect()
+}
+
+#[test]
+fn a_planned_frame_draws_its_once_per_frame_features_in_the_last_output_covering_the_target() {
+    let mut world = once_per_frame_world();
+    // A Camera3D on part of the target, then a Camera2D whose pipeline has no
+    // such feature, render after the last Camera3D covering it.
+    let outputs = [
+        camera_output(1, CameraSourceKind::Camera3D, CameraViewport::FULL),
+        camera_output(2, CameraSourceKind::Camera3D, CameraViewport::FULL),
+        camera_output(3, CameraSourceKind::Camera3D, half(0.5)),
+        camera_output(4, CameraSourceKind::Camera2D, CameraViewport::FULL),
+    ];
+    assert_eq!(
+        draws_once(&mut world, &outputs, true),
+        [false, true, false, false]
+    );
+    assert_eq!(draws_once(&mut world, &outputs[2..], true), [true, false]);
+    assert_eq!(
+        draws_once(&mut world, &outputs, false),
+        [true, true, true, false]
+    );
+}
+
+#[test]
+fn a_split_frame_draws_its_once_per_frame_features_in_each_part() {
+    let mut world = once_per_frame_world();
+    let split = [
+        camera_output(1, CameraSourceKind::Camera3D, half(0.0)),
+        camera_output(2, CameraSourceKind::Camera3D, half(0.5)),
+    ];
+    // Each half draws the features into its own view.
+    assert_eq!(draws_once(&mut world, &split, true), [true, true]);
+    // Drawn into the frame target itself, they cover it from either half.
+    let into_frame_target = split.map(|output| RenderOutputDescriptor {
+        renderer: Some(into_frame_target_renderer()),
+        ..output
+    });
+    assert_eq!(
+        draws_once(&mut world, &into_frame_target, true),
+        [false, true]
     );
 }

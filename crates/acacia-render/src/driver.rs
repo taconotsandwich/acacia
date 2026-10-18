@@ -12,7 +12,7 @@ use crate::camera::{
 use crate::camera_source::CameraSourceKind;
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
-use crate::pipeline::{CameraRenderers, RenderPipeline};
+use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -89,18 +89,92 @@ pub struct InterleavedCameraJobs {
     pub cameras: fn(&World) -> Vec<(Entity, i32)>,
     /// Render one of the cameras `cameras` returned.
     pub render: fn(&mut World, &mut RenderPipelineFrame<'_>, Entity),
+    /// The output `render` would render for one of the cameras, if any.
+    pub plan: fn(&World, Entity) -> Option<PlannedOutput>,
 }
 
 impl Resource for InterleavedCameraJobs {}
+
+/// An output a frame will render, as its render system plans it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlannedOutput {
+    pub camera_entity: Option<Entity>,
+    pub target_texture: Option<u64>,
+    pub viewport: CameraViewport,
+    pub renderer: Option<AssetId>,
+    pub kind: Option<CameraSourceKind>,
+}
+
+impl PlannedOutput {
+    /// Whether `output` renders this camera into this target.
+    fn is(&self, output: &RenderOutputDescriptor) -> bool {
+        self.camera_entity == output.camera_entity
+            && self.target_texture == output.target_texture
+            && self.kind == output.kind
+    }
+}
+
+impl From<&RenderOutputDescriptor> for PlannedOutput {
+    fn from(output: &RenderOutputDescriptor) -> Self {
+        Self {
+            camera_entity: output.camera_entity,
+            target_texture: output.target_texture,
+            viewport: output.viewport,
+            renderer: output.renderer,
+            kind: output.kind,
+        }
+    }
+}
+
+/// The outputs of a frame that draw the features that draw once per frame.
+enum OncePerFrame {
+    /// Every output, in a frame whose outputs were not planned.
+    Every,
+    /// The planned outputs.
+    Planned(Vec<PlannedOutput>),
+}
 
 pub struct RenderPipelineFrame<'a> {
     graph: &'a mut RenderGraph,
     frame_target: &'a FrameTarget,
     target_settings: &'a RenderTargetSettings,
     drawn_targets: Vec<Option<u64>>,
+    once_per_frame: OncePerFrame,
 }
 
 impl RenderPipelineFrame<'_> {
+    /// Plan the outputs the frame will render, given in render order, so the
+    /// features that draw once per frame draw over the frame target once where
+    /// they can. Of the outputs into the frame target whose pipeline has such
+    /// a feature, the last whose features cover the target draws them: its
+    /// viewport covers the target, or they draw into the target itself. When
+    /// none does, as in a split screen, each of them draws them into its own
+    /// view. Unplanned, every output draws them.
+    pub fn plan(&mut self, world: &World, outputs: impl IntoIterator<Item = PlannedOutput>) {
+        let (width, height) = (self.frame_target.width, self.frame_target.height);
+        let candidates: Vec<(PlannedOutput, bool)> = outputs
+            .into_iter()
+            .filter(|output| output.target_texture.is_none())
+            .filter_map(|output| {
+                let cover = with_output_pipeline(
+                    world,
+                    output.renderer,
+                    output.kind,
+                    RenderPipeline::once_per_frame_cover,
+                )?;
+                let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
+                let covers = cover == OncePerFrameCover::FrameTarget
+                    || viewport_covers_target(viewport, width, height);
+                Some((output, covers))
+            })
+            .collect();
+        let planned = match candidates.iter().rfind(|(_, covers)| *covers) {
+            Some(&(output, _)) => vec![output],
+            None => candidates.into_iter().map(|(output, _)| output).collect(),
+        };
+        self.once_per_frame = OncePerFrame::Planned(planned);
+    }
+
     /// Whether an output of this frame drew into `target`, a render texture or
     /// the frame target when `None`.
     pub fn has_drawn(&self, target: Option<u64>) -> bool {
@@ -180,59 +254,40 @@ impl RenderPipelineFrame<'_> {
             prepare(world);
         }
 
-        let renderers = world.get_resource::<CameraRenderers>();
-        let pipeline = renderers.as_deref().and_then(|renderers| {
-            output
-                .renderer
-                .and_then(|renderer| renderers.pipeline(renderer))
-                .or_else(|| output.kind.and_then(|kind| renderers.kind_pipeline(kind)))
+        let once_per_frame = match &self.once_per_frame {
+            OncePerFrame::Every => true,
+            OncePerFrame::Planned(planned) => planned.iter().any(|planned| planned.is(&output)),
+        };
+        let graph = &mut *self.graph;
+        let world_ref: &World = world;
+        with_output_pipeline(world_ref, output.renderer, output.kind, |pipeline| {
+            pipeline.build_output_graph(graph, world_ref, once_per_frame);
         });
-        match pipeline {
-            Some(pipeline) => pipeline.build_graph(self.graph, world),
-            None => world
-                .resource::<RenderPipeline>()
-                .build_graph(self.graph, world),
-        }
-        drop(renderers);
         self.graph.set_output(self.frame_target.output_resource());
         execute_graph(self.graph, world);
     }
-
-    /// Draw the live pipeline's features that draw over the frame into the
-    /// frame target, over what every output drew there.
-    fn render_frame_overlay(&self, world: &mut World, graph: &mut RenderGraph) {
-        let (width, height) = (
-            self.frame_target.width.max(1),
-            self.frame_target.height.max(1),
-        );
-        graph.clear();
-        graph.set_native_output_rect(0, 0, width, height);
-        graph.set_viewport_rect(0, 0, width, height);
-        if self.has_drawn(None) {
-            graph.set_color_load();
-        } else {
-            graph.set_clear_color(acacia_gpu::api::Color::BLACK);
-        }
-        graph.import_texture(
-            self.frame_target.output_resource(),
-            self.frame_target.texture,
-        );
-        world
-            .resource::<RenderPipeline>()
-            .build_frame_overlay(graph, world);
-        if graph.pass_count() == 0 {
-            return;
-        }
-        graph.set_output(self.frame_target.output_resource());
-        execute_graph(graph, world);
-    }
 }
 
-/// The graph the features that draw over the frame are built into, apart from
-/// the outputs' graph so each keeps its own compiled shape between frames.
-struct FrameOverlayGraph(RenderGraph);
-
-impl Resource for FrameOverlayGraph {}
+/// Run `f` with the pipeline an output of `renderer` and `kind` draws with:
+/// the renderer's in [`CameraRenderers`], else the kind's there, else the live
+/// [`RenderPipeline`].
+fn with_output_pipeline<R>(
+    world: &World,
+    renderer: Option<AssetId>,
+    kind: Option<CameraSourceKind>,
+    f: impl FnOnce(&RenderPipeline) -> R,
+) -> R {
+    let renderers = world.get_resource::<CameraRenderers>();
+    let pipeline = renderers.as_deref().and_then(|renderers| {
+        renderer
+            .and_then(|renderer| renderers.pipeline(renderer))
+            .or_else(|| kind.and_then(|kind| renderers.kind_pipeline(kind)))
+    });
+    match pipeline {
+        Some(pipeline) => f(pipeline),
+        None => f(&world.resource::<RenderPipeline>()),
+    }
+}
 
 fn configure_graph_extents(
     graph: &mut RenderGraph,
@@ -277,20 +332,16 @@ pub fn drive_render_pipeline(
     }
 
     let mut graph = world.remove_resource::<RenderGraph>().unwrap();
-    let mut overlay = world
-        .remove_resource::<FrameOverlayGraph>()
-        .unwrap_or_else(|| FrameOverlayGraph(RenderGraph::new(1, 1)));
     {
         let mut frame = RenderPipelineFrame {
             graph: &mut graph,
             frame_target: &frame_target,
             target_settings: &target_settings,
             drawn_targets: Vec::new(),
+            once_per_frame: OncePerFrame::Every,
         };
         render(world, &mut frame);
-        frame.render_frame_overlay(world, &mut overlay.0);
     }
-    world.insert_resource(overlay);
     world.insert_resource(graph);
 }
 

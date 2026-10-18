@@ -134,23 +134,26 @@ pub enum Render2DView {
     },
 }
 
-/// The view the 2D layer draws from in the output being rendered: its
-/// camera's, or for an output with no camera the active `Camera2D`'s, unless
-/// each `Camera2D` renders its own job in this frame.
+/// The view the 2D layer draws from in the output being rendered: a
+/// `Camera2D` job's own. Unless each `Camera2D` renders its own job in this
+/// frame, every other output draws the active `Camera2D`'s layer. Otherwise,
+/// or with no active `Camera2D`, a 3D camera's output draws the sprites it
+/// sees in its world.
 pub fn render2d_view(world: &World) -> Option<Render2DView> {
     let current = world.get_resource::<CurrentRenderCamera>().map(|c| *c);
-    match current.and_then(|current| current.kind.map(|kind| (kind, current.culling_mask))) {
-        Some((CameraSourceKind::Camera2D, _)) => {
-            current_camera2d_job(world).map(Render2DView::Camera2D)
-        }
-        Some((CameraSourceKind::Camera3D, culling_mask)) => {
-            let view = world.get_resource::<CurrentRenderView>()?;
-            (view.space == RenderViewSpace::World3D).then(|| Render2DView::World3D {
-                culling_mask,
-                view_projection: view.view_projection,
-            })
-        }
-        None if world.get_resource::<InterleavedCameraJobs>().is_some() => None,
-        None => active_render_camera2d(world).map(Render2DView::Camera2D),
+    let kind = current.and_then(|current| current.kind);
+    if kind == Some(CameraSourceKind::Camera2D) {
+        return current_camera2d_job(world).map(Render2DView::Camera2D);
     }
+    if world.get_resource::<InterleavedCameraJobs>().is_none() {
+        if let Some(camera) = active_render_camera2d(world) {
+            return Some(Render2DView::Camera2D(camera));
+        }
+    }
+    let current = current.filter(|_| kind == Some(CameraSourceKind::Camera3D))?;
+    let view = world.get_resource::<CurrentRenderView>()?;
+    (view.space == RenderViewSpace::World3D).then(|| Render2DView::World3D {
+        culling_mask: current.culling_mask,
+        view_projection: view.view_projection,
+    })
 }

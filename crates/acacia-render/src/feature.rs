@@ -51,10 +51,10 @@ pub trait RenderFeature: Send + Sync + 'static {
         true
     }
 
-    /// Whether this feature draws once over the frame target, after every
-    /// output of the frame, rather than into each output. Only the live
-    /// pipeline's are drawn.
-    fn draws_over_frame(&self) -> bool {
+    /// Whether this feature draws in only the outputs a planned frame picks
+    /// for it, rather than in every output. See
+    /// [`RenderPipelineFrame::plan`](crate::RenderPipelineFrame::plan).
+    fn draws_once_per_frame(&self) -> bool {
         false
     }
 }

@@ -188,9 +188,11 @@ impl RenderFeature for RenderFeature2D {
         let job_native = job.map(|_| native);
         // A 3D camera's sprites are hidden behind what it drew nearer. The
         // output can be larger than its depth, so only an intermediate
-        // target reads it.
+        // target reads it. A multisampled depth would make the target
+        // multisampled under the passes that draw into it single-sampled.
         let depth_format = (matches!(view, Some(Render2DView::World3D { .. }))
             && self.target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+            && graph.sample_count() == 1
             && graph.has_resource("depth"))
         .then_some(settings.depth_format);
 
@@ -222,15 +224,18 @@ impl RenderFeature for RenderFeature2D {
                 let Some(view) = view else {
                     return;
                 };
-                let attachment_size = |name: &str| {
+                let attachment = |name: &str| {
                     let id = resources.resource_names.get(name)?;
                     let handle = resources.allocations.attachment_handle(*id)?;
-                    let texture = resources.textures.texture(handle).ok()?;
-                    Some((texture.width(), texture.height()))
+                    resources.textures.texture(handle).ok()
                 };
-                let Some((width, height)) = attachment_size(&target_name) else {
+                let Some(target_texture) = attachment(&target_name) else {
                     return;
                 };
+                let (width, height) = (target_texture.width(), target_texture.height());
+                // The target is multisampled when a pass that tests the depth
+                // writes it too, and the draws must match it.
+                let sample_count = target_texture.sample_count();
                 let writes_output = target_name == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
                 let viewport = match (view, job_native) {
                     // The driver renders the job into `native`, the part of the
@@ -240,7 +245,8 @@ impl RenderFeature for RenderFeature2D {
                         let output = if writes_output {
                             Some((width, height))
                         } else {
-                            attachment_size(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+                            attachment(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+                                .map(|output| (output.width(), output.height()))
                         };
                         let Some((output_width, output_height)) = output else {
                             return;
@@ -281,10 +287,11 @@ impl RenderFeature for RenderFeature2D {
                 let shaders = shaders.as_deref().map(|cache| &**cache.library());
                 let sprites = world.get_resource::<SpriteRenderResources>();
                 let sprite_pipelines = sprites.and_then(|sprites| {
-                    sprites.pipelines(resources.gpu, shaders, format, depth_format)
+                    sprites.pipelines(resources.gpu, shaders, format, sample_count, depth_format)
                 });
                 let pass_target = RenderPassTarget2D {
                     color_format: format,
+                    sample_count,
                     lit,
                 };
                 let registry = world.get_resource::<RenderDrawRegistry2D>();

@@ -12,7 +12,8 @@ use acacia_render::{
 
 use crate::atlas_upload::register_atlas_upload_system;
 use crate::camera_jobs::{
-    interleaved_camera2d_jobs, prepare_render2d_output, render_interleaved_camera2d,
+    interleaved_camera2d_jobs, plan_interleaved_camera2d, prepare_render2d_output,
+    render_interleaved_camera2d,
 };
 use crate::frame_prep::register_frame_prep_system;
 use crate::render_feature::{RenderDrawRegistry2D, RenderFeature2D, SPRITE_COLOR_TARGET};
@@ -74,6 +75,7 @@ impl Plugin for InterleavedCamera2DPlugin {
         app.add_resource(InterleavedCameraJobs {
             cameras: interleaved_camera2d_jobs,
             render: render_interleaved_camera2d,
+            plan: plan_interleaved_camera2d,
         });
     }
 }

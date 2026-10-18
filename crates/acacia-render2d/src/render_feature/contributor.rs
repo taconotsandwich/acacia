@@ -26,6 +26,8 @@ pub struct RenderPassTarget2D {
     /// The format the draw's pipeline must write, which differs from the
     /// frame target's when the camera renders into a target texture.
     pub color_format: TextureFormat,
+    /// The target's sample count, which the draw's pipeline must match.
+    pub sample_count: u32,
     /// The pass also writes the sprite normal target 2D lighting reads.
     pub lit: bool,
 }

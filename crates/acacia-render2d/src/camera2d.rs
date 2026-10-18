@@ -1,15 +1,13 @@
 //! Native 2D camera component and projection helpers.
 //!
-//! `Camera2D` publishes the renderer's neutral camera-source contract directly;
-//! it does not require or mirror a `Camera3D` component.
+//! `Camera2D` is a camera of its own; it does not require or mirror a
+//! `Camera3D` component.
 
-use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Active, Component, World};
+use acacia_ecs::{Component, World};
 use acacia_gpu::{Handle, RenderTexture, RenderTextureRegistry};
-use acacia_render::camera::{CameraClearMode, CameraRenderType, Renderer2DId};
+use acacia_render::camera::{CameraClearMode, Renderer2DId};
 pub use acacia_render::ScreenSize;
-use acacia_render::{CameraRenderSource, CameraSourceKind};
 use glam::Vec2;
 
 use crate::camera_selection::active_camera2d;
@@ -166,22 +164,6 @@ pub(crate) fn clear_mode_to_raw(mode: CameraClearMode) -> u8 {
         CameraClearMode::DepthOnly => 2,
         CameraClearMode::DontClear => 3,
     }
-}
-
-pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
-    world.query_each::<(Entity, &Camera2D), Active, ()>(|(entity, camera)| {
-        sources.retain(|source| source.entity != entity);
-        sources.push(CameraRenderSource {
-            entity,
-            kind: CameraSourceKind::Camera2D,
-            priority: camera.priority,
-            render_type: CameraRenderType::Base,
-            clear_mode: camera.clear_mode(),
-            viewport: camera.viewport().sanitized(),
-            culling_mask: camera.culling_mask,
-            target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
-        });
-    });
 }
 
 /// The size of the target `camera` renders into: its target texture's, or the
