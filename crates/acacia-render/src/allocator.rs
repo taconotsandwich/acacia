@@ -69,6 +69,17 @@ impl ResourceAllocations {
                         },
                     );
                     let attachment = if needs_msaa_attachment(graph, res_id) {
+                        // A resolve samples a multisampled depth before a
+                        // pass samples what the resolve wrote.
+                        let resolved_depth = compiled
+                            .depth_resolves
+                            .iter()
+                            .any(|&(_, resolved)| resolved == res_id);
+                        let usage = if resolved_depth {
+                            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
+                        } else {
+                            TextureUsages::RENDER_ATTACHMENT
+                        };
                         // A multisampled color attachment is resolved into its
                         // single-sample `sampled` companion, which later passes
                         // sample. Unless a pass loads its samples to draw over
@@ -94,7 +105,7 @@ impl ResourceAllocations {
                                     depth_or_array_layers: *array_layers,
                                 },
                                 format: *format,
-                                usage: TextureUsages::RENDER_ATTACHMENT,
+                                usage,
                                 mip_level_count: 1,
                                 sample_count: graph.sample_count(),
                                 dimension: TextureDimension::D2,
@@ -235,6 +246,12 @@ fn needs_msaa_attachment(graph: &RenderGraph, res_id: VirtualResourceId) -> bool
         .passes
         .iter()
         .any(|pass| pass.depth_output == Some(depth_id) && pass.color_outputs.contains(&res_id))
+}
+
+/// Whether a virtual resource is a depth some pass draws into through a
+/// multisampled attachment.
+pub(crate) fn is_multisampled_depth(graph: &RenderGraph, res_id: VirtualResourceId) -> bool {
+    needs_msaa_attachment(graph, res_id) && !is_resolved_color_attachment(graph, res_id)
 }
 
 /// Whether a virtual resource's multisampled attachment is a *color* attachment

@@ -1,4 +1,5 @@
 use crate::allocator::ResourceAllocations;
+use crate::depth_resolve::DepthResolveGpu;
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use crate::TimestampFrame;
@@ -145,6 +146,12 @@ impl RenderGraph {
         // 1. Compile the graph, reusing the structural plan when the rebuilt
         // graph matches the previous frame.
         let compiled = self.compile_cached()?;
+        let depth_resolve = world.get_resource::<DepthResolveGpu>();
+        if let (Some(&(_, depth)), None) = (compiled.depth_resolves.first(), &depth_resolve) {
+            let name = self.resources[depth.0 as usize].name.clone();
+            return Err(RenderGraphError::DepthResolveUnavailable(name));
+        }
+        let depth_resolve = depth_resolve.as_deref();
 
         // 2. Allocate physical resources
         let allocations = ResourceAllocations::allocate(
@@ -179,7 +186,16 @@ impl RenderGraph {
             .pass_order
             .iter()
             .copied()
-            .map(|pass_id| PassJob::take(self, pass_id));
+            .enumerate()
+            .map(|(index, pass_id)| {
+                let depth_resolves = compiled
+                    .depth_resolves
+                    .iter()
+                    .filter(|&&(position, _)| position == index)
+                    .map(|&(_, depth)| depth)
+                    .collect();
+                PassJob::take(self, pass_id, depth_resolves)
+            });
         recording_executor.prepare(jobs, &compiled.recording_schedule.initial_dependencies);
         recording_executor.execute(
             &compiled.recording_schedule.dependents,
@@ -195,6 +211,7 @@ impl RenderGraph {
                     bind_groups,
                     samplers,
                     &allocations,
+                    depth_resolve,
                     world,
                 )
             },

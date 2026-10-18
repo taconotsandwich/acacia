@@ -7,6 +7,7 @@ pub mod compile;
 pub mod config;
 pub mod context;
 pub mod debug;
+pub mod depth_resolve;
 pub mod driver;
 pub mod error;
 pub mod execute;
@@ -41,6 +42,7 @@ pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};
 pub use config::{FeatureConfig, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
+pub use depth_resolve::{prepare_depth_resolve_gpu, DepthResolveGpu};
 pub use driver::{
     drive_render_pipeline, render_pipeline_system, InterleavedCameraJobs, PlannedOutput,
     PrepareRenderOutput, RenderOutputDescriptor, RenderOutputPreparers, RenderPipelineFrame,

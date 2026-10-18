@@ -201,6 +201,14 @@ gpu-mixed-camera-jobs:
 gpu-mixed-camera-ui:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_ui::
 
+# Passes sampling the depth a multisampled pass drew
+[group("gpu"), group("mac")]
+[metadata("id=gpu.msaa-depth", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-msaa-depth:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- msaa_depth::
+
 # per-Camera2D job pixel contracts
 [group("gpu"), group("mac")]
 [metadata("id=gpu.render2d-camera-jobs", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
