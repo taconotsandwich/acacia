@@ -77,6 +77,7 @@ internal enum ManagedComponentKind : uint
     GpuParticleSystem3D = 66,
     GpuParticleSystem2D = 67,
     Terrain3D = 68,
+    TerrainStreamingSource = 69,
 }
 
 internal enum NativeComponentCategory : uint
@@ -319,6 +320,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
         RegisterNativeKind<global::Acacia.Engine.Terrain3D.Terrain3D>(ManagedComponentKind.Terrain3D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+        RegisterNativeKind<global::Acacia.Engine.Terrain3D.TerrainStreamingSource>(ManagedComponentKind.TerrainStreamingSource);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -576,6 +580,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
             ManagedComponentKind.Terrain3D => new global::Acacia.Engine.Terrain3D.Terrain3D(entityRef),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+            ManagedComponentKind.TerrainStreamingSource => new global::Acacia.Engine.Terrain3D.TerrainStreamingSource(entityRef),
 #endif
             _ => null,
         };

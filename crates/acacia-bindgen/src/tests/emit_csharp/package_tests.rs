@@ -99,6 +99,13 @@ fn managed_component_kinds_are_package_guarded() {
             csharp_type = "global::Acacia.Engine.Terrain3D.Terrain3D"
             rust_probe = "false"
             csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 83
+            name = "TerrainStreamingSource"
+            csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
         "#,
     )
     .unwrap();
@@ -145,6 +152,9 @@ fn managed_component_kinds_are_package_guarded() {
     ));
     assert!(content.contains(
         "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D\n        RegisterNativeKind<global::Acacia.Engine.Terrain3D.Terrain3D>(ManagedComponentKind.Terrain3D);\n#endif"
+    ));
+    assert!(content.contains(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D\n        RegisterNativeKind<global::Acacia.Engine.Terrain3D.TerrainStreamingSource>(ManagedComponentKind.TerrainStreamingSource);\n#endif"
     ));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
 }

@@ -67,6 +67,24 @@ public static partial class TestHelper
     public static unsafe int GetTerrainPhysicsProbeError(byte* buffer, int capacity) =>
         CopyProbeError(TerrainPhysicsProbe.Error, buffer, capacity);
 
+    [UnmanagedCallersOnly(EntryPoint = "create_terrain_streaming_source_probe")]
+    public static ulong CreateTerrainStreamingSourceProbe()
+    {
+        EnsureGeneratedRuntime();
+        TerrainStreamingSourceProbe.Reset();
+        return MarshalHelper.Alloc(new TerrainStreamingSourceProbe());
+    }
+
+    /// <summary>The streaming-source probe's counterpart of <see cref="GetTerrainProbeResult"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "get_terrain_streaming_source_probe_result")]
+    public static unsafe int GetTerrainStreamingSourceProbeResult(float* values, int capacity) =>
+        CopyProbeValues(TerrainStreamingSourceProbe.Values, TerrainStreamingSourceProbe.Flags, values, capacity);
+
+    /// <summary>The streaming-source probe's counterpart of <see cref="GetTerrainProbeError"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "get_terrain_streaming_source_probe_error")]
+    public static unsafe int GetTerrainStreamingSourceProbeError(byte* buffer, int capacity) =>
+        CopyProbeError(TerrainStreamingSourceProbe.Error, buffer, capacity);
+
     private static unsafe int CopyProbeValues(float[] recorded, int flags, float* values, int capacity)
     {
         if (values == null || capacity < recorded.Length)

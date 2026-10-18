@@ -7,7 +7,9 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
-use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
+use acacia_scripting_core::{
+    FfiBool, FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode,
+};
 use acacia_terrain::ffi::{acacia_terrain_sample_normal, acacia_terrain_try_sample_height};
 use acacia_terrain::{
     HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData,
@@ -28,6 +30,8 @@ const READ_CONFIG: i32 = 8;
 mod physics;
 #[path = "terrain_settings.rs"]
 mod settings;
+#[path = "terrain_streaming_source.rs"]
+mod streaming_source;
 
 pub(super) fn retain_exports() {
     use acacia_terrain::ffi as terrain;
@@ -58,6 +62,16 @@ pub(super) fn retain_exports() {
     std::hint::black_box(
         terrain::acacia_terrain_set_settings
             as unsafe extern "C" fn(FfiEntity, *const FfiTerrainSettings) -> StatusCode,
+    );
+    // `TerrainStreamingSource.Enabled`, which the streaming-source probe
+    // reads and writes.
+    std::hint::black_box(
+        acacia_script_cs::ffi::component_probe::acacia_component_get_enabled
+            as unsafe extern "C" fn(FfiEntity, u32, *mut FfiBool) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_script_cs::ffi::component_probe::acacia_component_set_enabled
+            as extern "C" fn(FfiEntity, u32, FfiBool) -> StatusCode,
     );
 }
 

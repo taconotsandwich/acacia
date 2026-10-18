@@ -102,6 +102,14 @@ pub(super) fn exists(
                 .get_component::<acacia_terrain::Terrain3D>(entity)
                 .is_some()
         ),
+        69 => gated_component_exists!(
+            69,
+            feature = "acacia-terrain3d",
+            acacia_terrain::TerrainStreamingSource,
+            world
+                .get_component::<acacia_terrain::TerrainStreamingSource>(entity)
+                .is_some()
+        ),
         _ => None,
     }
 }

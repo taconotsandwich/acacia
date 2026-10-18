@@ -621,6 +621,8 @@
     <Compile Include="Terrain3D/TerrainEditor.cs" />
     <Compile Include="Terrain3D/TerrainLayer.cs" />
     <Compile Include="Terrain3D/TerrainSettings.cs" />
+    <Compile Include="Terrain3D/TerrainStreamingSource.cs" />
+    <Compile Include="Enablement/TerrainStreamingSource.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP'))))">
     <Compile Include="Tilemap2D/Tilemap2D.cs" />

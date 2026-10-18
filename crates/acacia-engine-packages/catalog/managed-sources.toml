@@ -728,6 +728,8 @@ files = [
   "Terrain3D/TerrainEditor.cs",
   "Terrain3D/TerrainLayer.cs",
   "Terrain3D/TerrainSettings.cs",
+  "Terrain3D/TerrainStreamingSource.cs",
+  "Enablement/TerrainStreamingSource.g.cs",
 ]
 
 [[projects.groups]]

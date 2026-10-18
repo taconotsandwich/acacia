@@ -160,7 +160,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "SpriteRenderer" | "Camera2D" => Some("acacia-rendering2d"),
         "Animator2D" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
-        "Terrain3D" => Some("acacia-terrain3d"),
+        "Terrain3D" | "TerrainStreamingSource" => Some("acacia-terrain3d"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-lighting2d")
         }
