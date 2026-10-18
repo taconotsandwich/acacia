@@ -23,7 +23,7 @@ use acacia_render::{
 use glam::{Mat4, Quat, Vec3};
 
 use crate::authored_features::register_authored_feature_constructors;
-use crate::feature::{UiOverlayFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature};
+use crate::feature::{UiOverlayTargetFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature};
 
 /// The fraction of its render target a camera draws into.
 ///
@@ -237,7 +237,7 @@ pub fn install_authored_feature_constructors(world: &mut World) {
 }
 
 /// Put world UI, camera UI and the screen overlay into the world's pipeline,
-/// if it has one, and world and camera UI into the chain 2D cameras draw with.
+/// if it has one, and into the chain 2D cameras draw with.
 ///
 /// A world assembled without a renderer simply has no pipeline, and the UI
 /// still mounts, lays out and paints into its draw lists.
@@ -277,6 +277,7 @@ pub fn insert_ui_features(world: &mut World, overlay_target: &'static str) {
                 FRAME_TARGET_GRAPH_OUTPUT,
                 false,
             )),
+            Box::new(UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)),
         ] {
             if !chain.has_feature(feature.id()) {
                 chain.add_feature(feature);
@@ -287,11 +288,9 @@ pub fn insert_ui_features(world: &mut World, overlay_target: &'static str) {
 
 /// Where the overlay belongs relative to the pass that composites the frame.
 ///
-/// The overlay draws over the frame once every output is drawn, wherever it
-/// sits; the slot only keeps the pipeline's order readable. Drawing to the
-/// graph output means sitting after the composite; drawing to a target the
-/// composite consumes means sitting before it. With neither pass present the
-/// overlay follows the tone map, and failing that it goes last.
+/// Drawing to the graph output means drawing after the composite; drawing to a
+/// target the composite consumes means drawing before it. With neither pass
+/// present the overlay follows the tone map, and failing that it goes last.
 pub(crate) fn insert_overlay_feature_into(
     pipeline: &mut RenderPipeline,
     overlay_target: &'static str,
@@ -315,7 +314,7 @@ pub(crate) fn insert_overlay_feature_into(
                 .map(|index| index + 1)
         })
         .unwrap_or(pipeline.feature_count());
-    pipeline.insert_feature(idx, Box::new(UiOverlayFeature));
+    pipeline.insert_feature(idx, Box::new(UiOverlayTargetFeature::new(overlay_target)));
 }
 
 #[cfg(test)]

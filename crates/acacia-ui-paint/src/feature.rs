@@ -7,7 +7,6 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
     CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace,
-    FRAME_TARGET_GRAPH_OUTPUT,
 };
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Vec4};
@@ -110,9 +109,20 @@ use render::{
     UiEntryRenderInput,
 };
 
-/// Screen-space UI over the whole frame: drawn once into the frame target after
-/// every camera's output, so no camera clears it.
+/// Screen-space UI, drawn once per frame, in the output its render system
+/// plans, so it draws over the cameras that render before it.
 pub struct UiOverlayFeature;
+
+/// [`UiOverlayFeature`] into `target` rather than the LDR target.
+pub struct UiOverlayTargetFeature {
+    target: &'static str,
+}
+
+impl UiOverlayTargetFeature {
+    pub fn new(target: &'static str) -> Self {
+        Self { target }
+    }
+}
 
 impl RenderFeature for UiOverlayFeature {
     fn id(&self) -> &'static str {
@@ -128,18 +138,48 @@ impl RenderFeature for UiOverlayFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
+        vec![PipelineSlot::Color("ldr".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
+        vec![PipelineSlot::Color("ldr".into())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        build_ui_overlay_pass(FRAME_TARGET_GRAPH_OUTPUT, graph, world);
+        build_ui_overlay_pass("ldr", graph, world);
     }
 
-    fn draws_over_frame(&self) -> bool {
+    fn draws_once_per_frame(&self) -> bool {
+        true
+    }
+}
+
+impl RenderFeature for UiOverlayTargetFeature {
+    fn id(&self) -> &'static str {
+        "acacia::ui_overlay"
+    }
+
+    fn name(&self) -> &str {
+        "UI Overlay"
+    }
+
+    fn description(&self) -> &str {
+        "Screen-space UI rendering overlay"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(self.target.into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(self.target.into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        build_ui_overlay_pass(self.target, graph, world);
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
         true
     }
 }

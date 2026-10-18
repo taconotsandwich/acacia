@@ -60,15 +60,35 @@ pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
             .get_resource::<acacia_render::InterleavedCameraJobs>()
             .map(|jobs| *jobs);
         let jobs = camera_render_jobs(world);
-        if jobs.is_empty() {
-            let output = active_camera_settings(world).render_output(None, true, None);
-            frame.render_output(world, output);
-        }
+        let default_output = jobs
+            .is_empty()
+            .then(|| active_camera_settings(world).render_output(None, true, None));
         let others = interleaved
             .map(|interleaved| (interleaved.cameras)(world))
             .unwrap_or_default();
+        let jobs = frame_jobs(jobs, others);
+        let planned = jobs.iter().filter_map(|job| match (job, interleaved) {
+            (FrameJob::Camera3D(job), _) => Some(acacia_render::PlannedOutput::from(
+                &job.settings
+                    .render_output(Some(job.entity), job.is_main, None),
+            )),
+            (FrameJob::Interleaved(entity), Some(interleaved)) => {
+                (interleaved.plan)(world, *entity)
+            }
+            (FrameJob::Interleaved(_), None) => None,
+        });
+        frame.plan(
+            world,
+            default_output
+                .iter()
+                .map(acacia_render::PlannedOutput::from)
+                .chain(planned),
+        );
 
-        for job in frame_jobs(jobs, others) {
+        if let Some(output) = default_output {
+            frame.render_output(world, output);
+        }
+        for job in jobs {
             match (job, interleaved) {
                 (FrameJob::Camera3D(job), _) => {
                     prepare_camera_render_job(world, &job);

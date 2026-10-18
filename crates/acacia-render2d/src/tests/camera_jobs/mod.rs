@@ -287,6 +287,7 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
     world.insert_resource(InterleavedCameraJobs {
         cameras: |_| Vec::new(),
         render: |_, _, _| {},
+        plan: |_, _| None,
     });
     world.insert_resource(current(Some(camera3d), Some(CameraSourceKind::Camera3D)));
     assert_eq!(view(&world), Some(Err((0b10, view_projection))));

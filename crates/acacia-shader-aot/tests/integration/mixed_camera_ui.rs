@@ -1,9 +1,10 @@
 use acacia_app::App;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::{Entity, Phase};
+use acacia_ecs::{Entity, GlobalTransform3D, Phase};
 use acacia_gpu::GpuDevice;
-use acacia_render::{CameraClearMode, FrameTarget};
+use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, ImmediateDrawQueue};
 use acacia_render2d::Camera2D;
+use acacia_render3d::Camera3D;
 use acacia_ui_paint::{
     BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
     UiRectInstance, UiScreenCameraDrawList, UiWorldSpaceDrawList,
@@ -195,4 +196,65 @@ fn ui_canvases_draw_in_the_jobs_of_the_cameras_that_show_them() {
         [Pixel::Reddish, Pixel::Greenish],
     );
     assert!(failures.is_empty(), "{}", failures.join("; "));
+}
+
+#[test]
+fn the_screen_overlay_draws_under_the_immediate_overlay() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, _) = ui_app(&gpu);
+    show(&mut app, Canvas::Overlay, [64.0; 2], [0.0; 2], [64.0; 2]);
+    // The Camera3D shows world x [-64, 0] at z = 0 on the left half.
+    let [a, b, c, d] =
+        [[-64.0, -64.0], [0.0, -64.0], [0.0, 64.0], [-64.0, 64.0]].map(|[x, y]| [x, y, 0.0]);
+    let blue = [0.0, 0.0, 1.0, 1.0];
+    {
+        let queue = app.world.resource_mut::<ImmediateDrawQueue>();
+        queue.push_overlay_triangle(a, b, c, blue);
+        queue.push_overlay_triangle(a, c, d, blue);
+    }
+    let pixels = render(&mut app, &target, &gpu);
+    let got = [16, 48].map(|x| pixel(&pixels, x));
+    assert!(
+        Pixel::Bluish.matches(got[0]) && Pixel::Greenish.matches(got[1]),
+        "got {got:?}, want the immediate overlay on the left over the green overlay canvas"
+    );
+}
+
+#[test]
+fn the_screen_overlay_covers_each_half_of_a_split_screen() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, left) = ui_app(&gpu);
+    let half = |x| CameraViewport {
+        x,
+        width: 0.5,
+        ..CameraViewport::FULL
+    };
+    let camera = app.world.get_component::<Camera3D>(left).unwrap().clone();
+    app.world
+        .get_component_mut::<Camera3D>(left)
+        .unwrap()
+        .viewport = half(0.0);
+    let right = app.world.spawn();
+    app.world.add_component(
+        right,
+        Camera3D {
+            priority: 1,
+            viewport: half(0.5),
+            ..camera
+        },
+    );
+    app.world.add_component(right, GlobalTransform3D::default());
+    show(&mut app, Canvas::Overlay, [64.0; 2], [0.0; 2], [64.0; 2]);
+
+    let pixels = render(&mut app, &target, &gpu);
+
+    let got = [16, 48].map(|x| pixel(&pixels, x));
+    assert!(
+        got.iter().all(|&got| Pixel::Greenish.matches(got)),
+        "got {got:?}, want the green overlay canvas over both halves"
+    );
 }

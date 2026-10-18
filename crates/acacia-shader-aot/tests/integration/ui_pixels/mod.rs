@@ -203,13 +203,8 @@ fn render_prepared(
             dimension: acacia_gpu::TextureDimension::D2,
         },
     );
-    // The overlay draws into the frame target, the other features into LDR.
-    let Some(acacia_render::PipelineSlot::Color(target)) = feature.produces().into_iter().next()
-    else {
-        panic!("a UI feature draws into a color target");
-    };
     let mut graph = RenderGraph::new(width, height);
-    graph.import_texture(&target, output);
+    graph.import_texture("ldr", output);
     let depth_attachment = !matches!(
         mode,
         CanvasMode::World {
@@ -224,13 +219,13 @@ fn render_prepared(
         );
     }
     graph.add_pass("scene", |pass| {
-        pass.write_color(&target, format);
+        pass.write_color("ldr", format);
         if depth_attachment {
             pass.read_depth("depth");
         }
     });
     feature.build(&mut graph, world);
-    graph.set_output(&target);
+    graph.set_output("ldr");
     graph
         .execute_with_world(
             gpu,

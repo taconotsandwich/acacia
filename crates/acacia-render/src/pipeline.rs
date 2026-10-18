@@ -68,6 +68,15 @@ impl std::fmt::Debug for RenderPipeline {
 
 impl Resource for RenderPipeline {}
 
+/// What the features of an output that draw once per frame draw over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OncePerFrameCover {
+    /// The output's view, which the frame composites into its viewport.
+    View,
+    /// The whole frame target, which they draw into themselves.
+    FrameTarget,
+}
+
 impl RenderPipeline {
     pub fn new() -> Self {
         Self {
@@ -189,27 +198,49 @@ impl RenderPipeline {
         }
     }
 
-    /// Build the graph of one output: every active feature, except those that
-    /// draw over the frame.
+    /// Iterate active features and call build() on each.
     pub fn build_graph(&self, graph: &mut RenderGraph, world: &World) {
-        self.build_features(graph, world, false);
+        self.build_output_graph(graph, world, true);
     }
 
-    /// Build the graph drawn over the frame target once every output of the
-    /// frame is drawn: the active features that draw over the frame.
-    pub fn build_frame_overlay(&self, graph: &mut RenderGraph, world: &World) {
-        self.build_features(graph, world, true);
-    }
-
-    fn build_features(&self, graph: &mut RenderGraph, world: &World, over_frame: bool) {
-        for entry in &self.features {
-            if entry.enabled
-                && entry.feature.is_active()
-                && entry.feature.draws_over_frame() == over_frame
-            {
+    /// Build the graph of one output of a frame: every active feature, and
+    /// those that draw once per frame only when `once_per_frame`.
+    pub(crate) fn build_output_graph(
+        &self,
+        graph: &mut RenderGraph,
+        world: &World,
+        once_per_frame: bool,
+    ) {
+        for entry in self.active_features() {
+            if once_per_frame || !entry.feature.draws_once_per_frame() {
                 entry.feature.build(graph, world);
             }
         }
+    }
+
+    /// What the active features that draw once per frame draw over, if there
+    /// are any: the whole frame target when each draws into it, else the
+    /// output's view.
+    pub(crate) fn once_per_frame_cover(&self) -> Option<OncePerFrameCover> {
+        let frame_target = PipelineSlot::Color(crate::FRAME_TARGET_GRAPH_OUTPUT.into());
+        let mut features = self
+            .active_features()
+            .filter(|entry| entry.feature.draws_once_per_frame())
+            .peekable();
+        features.peek()?;
+        Some(
+            if features.all(|entry| entry.feature.produces().contains(&frame_target)) {
+                OncePerFrameCover::FrameTarget
+            } else {
+                OncePerFrameCover::View
+            },
+        )
+    }
+
+    fn active_features(&self) -> impl Iterator<Item = &FeatureEntry> {
+        self.features
+            .iter()
+            .filter(|entry| entry.enabled && entry.feature.is_active())
     }
 
     /// Returns read-only metadata about all features for the editor UI.

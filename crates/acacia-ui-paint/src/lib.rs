@@ -32,8 +32,9 @@ pub use dynamic_source::{
     UiDynamicSourceId, UiDynamicSourceRefusal, UiDynamicTextureFrame,
 };
 pub use feature::{
-    UiOverlayFeature, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget,
-    UiScreenCameraFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature,
+    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
+    UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiScreenCameraTargetFeature,
+    UiWorldSpaceFeature,
 };
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use gradient::{

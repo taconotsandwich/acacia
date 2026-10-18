@@ -9,18 +9,24 @@
 //! variants register the same set.
 
 use acacia_render::config::{RenderFeatureConstructorRegistry, RendererContext};
+use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 
 use crate::{
-    UiOverlayFeature, UiScreenCameraFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature,
+    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraFeature, UiScreenCameraTargetFeature,
+    UiWorldSpaceFeature,
 };
 
 /// Register every `acacia-ui` catalog feature's constructor into `registry`.
 ///
-/// The overlay draws over the frame in either renderer. Camera and world UI
-/// test against the scene depth only a 3D renderer has.
+/// `acacia::ui_overlay` is context-sensitive: a 3D renderer composites the
+/// overlay directly, while a 2D renderer targets the graph output. Camera and
+/// world UI test against the scene depth only a 3D renderer has.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
-    registry.register("acacia::ui_overlay", |_settings, _context| {
-        Ok(Box::new(UiOverlayFeature))
+    registry.register("acacia::ui_overlay", |_settings, context| match context {
+        RendererContext::Renderer3D => Ok(Box::new(UiOverlayFeature)),
+        RendererContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(
+            FRAME_TARGET_GRAPH_OUTPUT,
+        ))),
     });
     registry.register(
         "acacia::ui_screen_camera",

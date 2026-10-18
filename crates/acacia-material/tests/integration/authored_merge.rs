@@ -263,7 +263,9 @@ fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
         "ldr",
     )));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayFeature));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
+        FRAME_TARGET_GRAPH_OUTPUT,
+    )));
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());
 
@@ -314,7 +316,9 @@ fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
         "ldr",
     )));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayFeature));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
+        FRAME_TARGET_GRAPH_OUTPUT,
+    )));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());
@@ -353,14 +357,18 @@ fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries()
     // BrowserQuest shape: a 2D-only composition (render2d + ui, no render3d, no
     // light2d) whose authored 2D renderer lists render2d and ui_overlay with
     // empty settings tables. The plugin-built baseline targets the swapchain
-    // (RenderFeature2D::default). No composite exists in a 2D-only player, so a
-    // render2d reconstructed to the ldr intermediate would never reach it.
+    // (RenderFeature2D::default), matching the real 2D runtime's overlay flavor
+    // (UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
+    // exists in a 2D-only player, so a render2d reconstructed to the ldr
+    // intermediate would leave the swapchain-targeted overlay unsatisfiable.
     // The settings-less entries must keep the plugin-built instances, so render2d
     // stays on the swapchain and the merged pipeline validates.
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::default()));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayFeature));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
+        FRAME_TARGET_GRAPH_OUTPUT,
+    )));
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());
 
@@ -404,8 +412,9 @@ fn additive_2d_config_merges_onto_combined_viewport_pipeline() {
     // pipeline (3D chain + a real ldr-targeting render2d + composite last) hosts
     // an authored 2D-only renderer shaped like the real project (render2d and
     // ui_overlay, both with empty settings). The merge must accept the combined
-    // host, keep render2d on the ldr intermediate, preserve the 3D features, and
-    // leave the pipeline valid.
+    // host, keep render2d on the ldr intermediate, construct ui_overlay as the
+    // mid-chain (ldr) variant rather than the swapchain variant, preserve the 3D
+    // features, and leave the pipeline valid.
     let mut world = World::new();
     world.insert_resource(baseline_combined_pipeline(&full_registry()));
     world.insert_resource(full_registry());
@@ -457,15 +466,26 @@ enabled = true
         render2d.produces
     );
 
-    // ui_overlay draws over the frame target once every output is drawn, so it
-    // needs no mid-chain variant on a combined pipeline.
+    // ui_overlay is the mid-chain (ldr) variant, not the swapchain variant, so it
+    // validates before the final composite instead of demanding an unproduced
+    // swapchain slot mid-chain.
     let overlay = info
         .iter()
         .find(|feature| feature.id == "acacia::ui_overlay")
         .expect("overlay present");
-    assert_eq!(
-        overlay.requires,
-        vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())]
+    assert!(
+        overlay
+            .requires
+            .contains(&PipelineSlot::Color("ldr".into())),
+        "ui_overlay must require the ldr intermediate on a combined pipeline, got {:?}",
+        overlay.requires
+    );
+    assert!(
+        !overlay
+            .requires
+            .contains(&PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())),
+        "ui_overlay must not require the swapchain on a combined pipeline, got {:?}",
+        overlay.requires
     );
 
     world
