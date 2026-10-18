@@ -1,99 +1,108 @@
 use crate::CrateRegistry;
 
 struct PlayerShaderGroup {
-    enabled_by_any: &'static [&'static str],
+    /// Selected when every requirement holds, and a requirement holds when
+    /// any of its packages is enabled.
+    requirements: &'static [&'static [&'static str]],
     registry: CrateRegistry,
 }
 
 const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-rendering"],
+        requirements: &[&["acacia-rendering"]],
         registry: (
             "acacia-render/shared",
             acacia_render::shader_registry::SHARED_VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-rendering3d"],
+        requirements: &[&["acacia-rendering3d"]],
         registry: (
             "acacia-render/render3d",
             acacia_render::shader_registry::RENDER3D_VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-rendering3d"],
+        requirements: &[&["acacia-rendering3d"]],
         registry: (
             "acacia-render3d",
             acacia_render3d::shader_registry::VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-rendering3d"],
+        requirements: &[&["acacia-rendering3d"]],
         registry: (
             "acacia-light3d",
             acacia_light3d::shader_registry::VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-rendering3d"],
+        requirements: &[&["acacia-rendering3d"]],
         registry: ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-rendering3d"],
+        requirements: &[&["acacia-rendering3d"]],
         registry: (
             "acacia-material/render3d",
             acacia_material::shader_registry::RENDER3D_VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-post"],
+        requirements: &[&["acacia-post"]],
         registry: (
             "acacia-post/shared",
             acacia_post::shader_registry::SHARED_VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-rendering3d"],
+        requirements: &[&["acacia-rendering3d"]],
         registry: (
             "acacia-post/post3d",
             acacia_post::shader_registry::POST3D_VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-rendering2d"],
+        requirements: &[&["acacia-rendering2d"]],
         registry: ("acacia-render2d", acacia_render2d::SPRITE_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-lighting2d"],
+        requirements: &[&["acacia-rendering2d"], &["acacia-rendering3d"]],
+        registry: (
+            "acacia-render2d/scene-referred",
+            acacia_render2d::SPRITE_SCENE_REFERRED_SHADER_VARIANTS,
+        ),
+    },
+    PlayerShaderGroup {
+        requirements: &[&["acacia-lighting2d"]],
         registry: (
             "acacia-render2d/light2d",
             acacia_render2d::SPRITE_LIT_SHADER_VARIANTS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-tilemap"],
+        requirements: &[&["acacia-tilemap"]],
         registry: ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-lighting2d"],
+        requirements: &[&["acacia-lighting2d"]],
         registry: (
             "acacia-lighting2d",
             acacia_light2d::shader_registry::VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-terrain3d"],
+        requirements: &[&["acacia-terrain3d"]],
         registry: ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-ui"],
+        requirements: &[&["acacia-ui"]],
         registry: (
             "acacia-ui-paint",
             acacia_ui_paint::shader_registry::VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-particles2d", "acacia-particles3d"],
+        requirements: &[&["acacia-particles2d", "acacia-particles3d"]],
         registry: ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
     },
 ];
@@ -103,10 +112,12 @@ pub fn player_shader_registries<S: AsRef<str>>(enabled_packages: &[S]) -> Vec<Cr
     PLAYER_SHADER_GROUPS
         .iter()
         .filter(|group| {
-            group.enabled_by_any.iter().any(|required| {
-                enabled_packages
-                    .iter()
-                    .any(|enabled| enabled.as_ref() == *required)
+            group.requirements.iter().all(|any_of| {
+                any_of.iter().any(|required| {
+                    enabled_packages
+                        .iter()
+                        .any(|enabled| enabled.as_ref() == *required)
+                })
             })
         })
         .map(|group| group.registry)

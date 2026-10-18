@@ -34,6 +34,25 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
 }
 
 #[test]
+fn scene_referred_sprites_need_both_2d_and_3d_rendering() {
+    let scene_referred = |packages: &[&str]| {
+        set_names(&player_shader_registries(packages)).contains("sprite_scene_referred")
+    };
+    assert!(!scene_referred(&["acacia-rendering", "acacia-rendering2d"]));
+    assert!(!scene_referred(&[
+        "acacia-rendering",
+        "acacia-post",
+        "acacia-rendering3d"
+    ]));
+    assert!(scene_referred(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-post",
+        "acacia-rendering3d",
+    ]));
+}
+
+#[test]
 fn tilemap_package_adds_only_its_shader_to_render2d() {
     let render2d = player_shader_registries(&["acacia-rendering", "acacia-rendering2d"]);
     let tilemap =

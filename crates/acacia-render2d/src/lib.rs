@@ -113,8 +113,8 @@ pub use pipeline::{
 };
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
 pub use pipeline::{
-    RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS, SPRITE_SHADER_SRC,
-    SPRITE_SHADER_VARIANTS,
+    RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS,
+    SPRITE_SCENE_REFERRED_SHADER_VARIANTS, SPRITE_SHADER_SRC, SPRITE_SHADER_VARIANTS,
 };
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;

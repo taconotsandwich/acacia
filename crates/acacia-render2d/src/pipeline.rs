@@ -45,8 +45,9 @@ pub const SPRITE_LIT_SHADER_SRC: &str =
 /// statically enumerable shader variant sets. The lit MRT variant is a separate static module
 /// rather than a define of the base sprite shader (see
 /// [`SPRITE_LIT_SHADER_SRC`]), so both register with no includes: one variant
-/// per atlas alpha mode and target encoding, and for the base shader also per
-/// alpha mode for a 3D camera's scene-referred target.
+/// per atlas alpha mode and target encoding. The base shader's variants for a
+/// 3D camera's scene-referred target register as a set of their own, which
+/// only a player with both 2D and 3D rendering selects.
 ///
 /// `tests/integration/shader_parse.rs` validates every entry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
@@ -59,16 +60,37 @@ pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT];
 pub const SPRITE_LIT_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_LIT_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
-pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT, SPRITE_LIT_VARIANT];
+pub const SPRITE_SCENE_REFERRED_SHADER_VARIANTS: &[ShaderVariantSet] =
+    &[SPRITE_SCENE_REFERRED_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[
+    SPRITE_VARIANT,
+    SPRITE_SCENE_REFERRED_VARIANT,
+    SPRITE_LIT_VARIANT,
+];
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
-    name: "sprite",
+    name: SPRITE_SHADER,
     root_path: "sprite.wgsl",
     root_source: SPRITE_SHADER_SRC,
     includes: &[],
-    define_sets: SPRITE_DEFINE_SETS,
+    define_sets: DISPLAY_DEFINE_SETS,
 };
+
+/// The base sprite shader drawing into a 3D camera's scene-referred light.
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_SCENE_REFERRED_VARIANT: ShaderVariantSet = ShaderVariantSet {
+    name: SPRITE_SCENE_REFERRED_SHADER,
+    root_path: "sprite.wgsl",
+    root_source: SPRITE_SHADER_SRC,
+    includes: &[],
+    define_sets: SCENE_REFERRED_DEFINE_SETS,
+};
+
+const SPRITE_SHADER: &str = "sprite";
+const SPRITE_SCENE_REFERRED_SHADER: &str = "sprite_scene_referred";
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
@@ -91,15 +113,11 @@ const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
     &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
 ];
 
-/// [`DISPLAY_DEFINE_SETS`], and the sets for a scene-referred target, where
-/// `SCENE_REFERRED_TARGET` writes linear light scaled by the view's colour
-/// scale.
+/// Every define set [`sprite_defines`] can produce for a scene-referred
+/// target, where `SCENE_REFERRED_TARGET` writes linear light scaled by the
+/// view's colour scale.
 #[cfg(feature = "shader-authoring")]
-const SPRITE_DEFINE_SETS: &[&[&str]] = &[
-    &[],
-    &["TARGET_NEEDS_SRGB_ENCODE"],
-    &["PREMULTIPLIED_ALPHA"],
-    &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
+const SCENE_REFERRED_DEFINE_SETS: &[&[&str]] = &[
     &["SCENE_REFERRED_TARGET"],
     &["PREMULTIPLIED_ALPHA", "SCENE_REFERRED_TARGET"],
 ];
@@ -201,9 +219,13 @@ pub fn compile_sprite_shader(
     alpha_mode: AlphaMode,
     space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
+    let name = match space {
+        SpriteTargetSpace::Display => SPRITE_SHADER,
+        SpriteTargetSpace::SceneReferred => SPRITE_SCENE_REFERRED_SHADER,
+    };
     let package = shaders
         .package(&VariantKey::new(
-            "sprite",
+            name,
             sprite_defines(color_format, alpha_mode, space),
         ))?
         .clone();
