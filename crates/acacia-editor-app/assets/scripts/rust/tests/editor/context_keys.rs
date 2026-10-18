@@ -3,7 +3,7 @@
 //! release over an item activates it once 300 ms have passed since its menu
 //! opened, and a pointer move takes the highlight back from the keyboard.
 
-use super::menu_keys::{current, focused, hover, is_open, key, quit_requested, wait};
+use super::menu_keys::{current, focused, hover, is_open, key, quit_requested};
 use super::*;
 
 /// Holds `buttons` at `point` for a frame: a press, a drag or a release,
@@ -16,7 +16,7 @@ fn held(app: &mut App, point: [f32; 2], buttons: &[&str]) {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 fn nodes(thread: &SessionThread) -> usize {
@@ -29,7 +29,7 @@ fn nodes(thread: &SessionThread) -> usize {
 fn a_context_menu_takes_the_keys_of_a_menu_bar_menu() {
     let (mut app, thread, entity) = fixture();
     let (first, _) = hierarchy::roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     hierarchy::context(&mut app, entity, &first);
     assert!(hierarchy::menu_open(&app, entity));
     key(&mut app, "ArrowUp");
@@ -138,7 +138,7 @@ fn a_release_over_a_bar_menu_item_activates_it_after_300_ms() {
 fn a_release_over_a_context_menu_item_activates_it_after_300_ms() {
     let (mut app, thread, entity) = fixture();
     let (first, _) = hierarchy::roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = hierarchy::source(&app, entity, &first, "hierarchy-row");
     let at = hierarchy::center(&app, entity, row.element);
     held(&mut app, at, &["RightButton"]);
@@ -167,7 +167,7 @@ fn a_release_over_a_context_menu_item_activates_it_after_300_ms() {
 fn a_pointer_move_after_a_key_highlights_the_item_under_the_pointer() {
     let (mut app, thread, entity) = fixture();
     let (first, _) = hierarchy::roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     hierarchy::context(&mut app, entity, &first);
     let rename = menus::point(&app, entity, "hierarchy-menu", Some("hierarchy-rename"));
     hover(&mut app, rename);
@@ -201,7 +201,7 @@ fn a_pointer_move_after_a_key_highlights_the_item_under_the_pointer() {
 fn an_open_context_menu_keeps_the_scope_keys_and_runs_menu_shortcuts() {
     let (mut app, thread, entity) = fixture();
     let (first, _) = hierarchy::roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     hierarchy::context(&mut app, entity, &first);
     let before = nodes(&thread);
     key(&mut app, "Delete");
@@ -225,7 +225,7 @@ fn a_press_moves_focus_as_slint_does() {
     app.world
         .resource_mut::<acacia_ui::script::UiPresentationCommands>()
         .focus(input.element);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(focused(&app, entity), Some(input.node));
     for control in ["log-clear", "log-info"] {
         let point = menus::point(&app, entity, control, None);

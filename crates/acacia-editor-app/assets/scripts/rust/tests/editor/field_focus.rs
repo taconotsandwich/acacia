@@ -47,7 +47,7 @@ fn type_text(app: &mut App, text: &str) {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 /// Select everything the focused field holds and type `text` over it.
@@ -220,7 +220,7 @@ fn return_in_a_vector_channel_keeps_focus_and_the_typed_text() {
             assert!(session.create_node().is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_return_keeps_focus(
         &mut app,
         &thread,
@@ -259,7 +259,7 @@ fn tab_and_a_click_elsewhere_commit_the_field_and_move_focus() {
             assert!(session.create_node().is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     click_field(&mut app, &thread, entity, "position", "field-channel-0");
     let next = fields::element(&app, entity, &row(&thread, "position"), "field-channel-1");
     retype(&mut app, "3");

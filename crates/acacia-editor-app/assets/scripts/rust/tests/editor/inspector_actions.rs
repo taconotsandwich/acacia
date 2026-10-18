@@ -109,7 +109,7 @@ fn inspector_component_reset_remove_and_native_stale_menu_use_document_history()
         .command(|session| session.undo())
         .unwrap()
         .is_success());
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(value(&thread), Some(original.clone()));
     component_menu(&mut app, &thread, entity);
     let remove = menus::point(
@@ -121,7 +121,7 @@ fn inspector_component_reset_remove_and_native_stale_menu_use_document_history()
     click_at(&mut app, remove);
     assert_eq!(value(&thread), None);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(value(&thread), Some(original.clone()));
 
     app.world
@@ -153,12 +153,12 @@ fn inspector_component_reset_remove_and_native_stale_menu_use_document_history()
             request.id,
             Ok(Some("inspector-remove-component".into())),
         );
-    settle(&mut app);
+    run_until_idle(&mut app);
     thread
         .handle()
         .command(move |session| session.select_node(&original_node))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(value(&thread), Some(original));
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -171,7 +171,7 @@ fn inspector_asset_labels_commit_cancel_and_follow_a_locked_target() {
         .handle()
         .command(|session| session.select_asset_structure_row(""))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let original = fields::panel(&thread).target.id;
     let source = named_source(&app, entity, "inspector-labels");
     type_field(&mut app, entity, &source, "ui, featured");
@@ -203,7 +203,7 @@ fn inspector_asset_labels_commit_cancel_and_follow_a_locked_target() {
             assert!(session.select_asset(&id).is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(fields::panel(&thread).target.id, original);
     let source = named_source(&app, entity, "inspector-labels");
     type_field(&mut app, entity, &source, "locked");
@@ -256,7 +256,7 @@ fn inspector_component_enable_is_undoable() {
     click_at(&mut app, point);
     assert!(!section(&thread).enabled);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(section(&thread).enabled);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -274,7 +274,7 @@ fn inspector_offers_the_enable_check_only_on_enableable_components() {
             assert!(session.attach_component_to_node(&id, "Tag").is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     for (component, offered) in [("Counter", true), ("Tag", false)] {
         let (index, row) = fields::panel(&thread)
             .rows
@@ -321,7 +321,7 @@ fn inspector_script_enable_and_remove_are_undoable() {
             assert!(result.is_success(), "{result:?}");
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let section = |thread: &SessionThread| {
         fields::panel(thread)
             .rows
@@ -334,7 +334,7 @@ fn inspector_script_enable_and_remove_are_undoable() {
     click_at(&mut app, point);
     assert!(!section(&thread).unwrap().enabled);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = section(&thread).unwrap();
     assert!(row.enabled);
     let point = row_point(&app, entity, &row, "field-menu");
@@ -348,7 +348,7 @@ fn inspector_script_enable_and_remove_are_undoable() {
     click_at(&mut app, point);
     assert!(section(&thread).is_none());
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(section(&thread).unwrap().enabled);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -374,7 +374,7 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
             path
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(thread.handle().read().snapshot.selected_is_node_instance);
     let row = fields::panel(&thread)
         .rows
@@ -399,7 +399,7 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
     choose(&mut app, "inspector-revert");
     assert_eq!(value(&thread).unwrap().parse::<f32>().unwrap(), 0.0);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(value(&thread).unwrap().parse::<f32>().unwrap(), 9.0);
     let path = temp.path().join("preview").join(asset_path);
     let before = std::fs::read(&path).unwrap();

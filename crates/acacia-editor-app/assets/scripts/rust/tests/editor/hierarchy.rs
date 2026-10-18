@@ -52,7 +52,7 @@ fn secondary(app: &mut App, point: [f32; 2]) {
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();
     pointer_frame(app, point, false);
-    settle(app);
+    run_until_idle(app);
 }
 
 pub(super) fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
@@ -91,7 +91,7 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
     app.world
         .resource_mut::<acacia_window::WindowMenus>()
         .set_native(true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.len();
     context(&mut app, entity, &first);
     let request = app
@@ -120,10 +120,10 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
             request.id,
             Ok(Some("hierarchy-duplicate".into()))
         ));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before + 1);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     context(&mut app, entity, &first);
     let request = app
         .world
@@ -142,7 +142,7 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
             request.id,
             Ok(Some("hierarchy-delete".into())),
         );
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
     context(&mut app, entity, &first);
     let request = app
@@ -154,7 +154,7 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
     app.world
         .resource_mut::<acacia_window::WindowMenus>()
         .finish_context(request.window, request.id, Ok(None));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -166,7 +166,7 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
 fn a_secondary_press_below_the_rows_opens_no_menu_and_a_click_there_clears_the_selection() {
     let (mut app, thread, entity) = fixture();
     let (_, second) = roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = source(&app, entity, &second, "hierarchy-row");
     let [x, y] = center(&app, entity, row.element);
     let blank = [x, y + 60.0];
@@ -174,7 +174,7 @@ fn a_secondary_press_below_the_rows_opens_no_menu_and_a_click_there_clears_the_s
         app.world
             .resource_mut::<acacia_window::WindowMenus>()
             .set_native(native);
-        settle(&mut app);
+        run_until_idle(&mut app);
         secondary(&mut app, blank);
         assert!(!menu_open(&app, entity), "native: {native}");
         assert!(app
@@ -213,12 +213,12 @@ fn a_secondary_press_on_the_chevron_opens_no_menu_and_keeps_the_selection() {
             (parent, session.snapshot().selected_node_id)
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     for native in [false, true] {
         app.world
             .resource_mut::<acacia_window::WindowMenus>()
             .set_native(native);
-        settle(&mut app);
+        run_until_idle(&mut app);
         let chevron = source(&app, entity, &parent, "hierarchy-disclosure");
         let point = center(&app, entity, chevron.element);
         secondary(&mut app, point);
@@ -236,7 +236,7 @@ fn a_secondary_press_on_the_chevron_opens_no_menu_and_keeps_the_selection() {
     app.world
         .resource_mut::<acacia_window::WindowMenus>()
         .set_native(false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     context(&mut app, entity, &parent);
     assert!(menu_open(&app, entity));
     assert_eq!(
@@ -271,7 +271,7 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
     app.world
         .resource_mut::<acacia_window::WindowMenus>()
         .set_native(true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let expected = |single: bool, mark: &str| {
         let mut rows = vec![
             ("Create Child Node".to_owned(), true),
@@ -305,7 +305,7 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
             request.id,
             Ok(Some("hierarchy-create".into()))
         ));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
 
     context(&mut app, entity, &first);
@@ -317,13 +317,13 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
             request.id,
             Ok(Some("hierarchy-mark".into())),
         );
-    settle(&mut app);
+    run_until_idle(&mut app);
     let selection = vec![first.clone(), second.clone()];
     thread
         .handle()
         .command(move |session| session.select_nodes(&selection))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     context(&mut app, entity, &second);
     let request = native_request(&mut app);
     let snapshot = thread.handle().read().snapshot;
@@ -334,12 +334,12 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
     app.world
         .resource_mut::<acacia_window::WindowMenus>()
         .finish_context(request.window, request.id, Ok(None));
-    settle(&mut app);
+    run_until_idle(&mut app);
 
     app.world
         .resource_mut::<acacia_window::WindowMenus>()
         .set_native(false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     context(&mut app, entity, &first);
     assert!(menu_open(&app, entity));
     command(&mut app, entity, "hierarchy-create");
@@ -355,11 +355,11 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
 fn escape_closes_the_hierarchy_menu_and_keeps_the_selection() {
     let (mut app, thread, entity) = fixture();
     let (first, _) = roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     context(&mut app, entity, &first);
     assert!(menu_open(&app, entity));
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!menu_open(&app, entity));
     assert_eq!(
         thread.handle().read().snapshot.selected_node_ids,
@@ -378,7 +378,7 @@ fn hierarchy_context_preserves_multi_selection_for_duplicate_and_delete() {
         .handle()
         .command(move |session| session.select_nodes(&selection))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     context(&mut app, entity, &first);
     assert_eq!(thread.handle().read().snapshot.selected_node_ids.len(), 2);
@@ -395,7 +395,7 @@ fn hierarchy_context_preserves_multi_selection_for_duplicate_and_delete() {
         .handle()
         .command(move |session| session.select_nodes(&selection))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     context(&mut app, entity, &first);
     command(&mut app, entity, "hierarchy-delete");
     assert_eq!(
@@ -413,7 +413,7 @@ fn hierarchy_context_preserves_multi_selection_for_duplicate_and_delete() {
 fn hierarchy_inline_rename_commits_and_cancels_without_changing_node_identity() {
     let (mut app, thread, entity) = fixture();
     let (first, _) = roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     context(&mut app, entity, &first);
     command(&mut app, entity, "hierarchy-rename");
@@ -467,7 +467,7 @@ fn hierarchy_inline_rename_commits_and_cancels_without_changing_node_identity() 
 fn hierarchy_mark_and_move_uses_history_and_discards_a_stale_context_action() {
     let (mut app, thread, entity) = fixture();
     let (first, second) = roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     context(&mut app, entity, &first);
     command(&mut app, entity, "hierarchy-mark");
@@ -497,7 +497,7 @@ fn hierarchy_mark_and_move_uses_history_and_discards_a_stale_context_action() {
     );
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(thread.handle().read().snapshot.nodes, before);
-    settle(&mut app);
+    run_until_idle(&mut app);
     context(&mut app, entity, &first);
     thread
         .handle()
@@ -553,7 +553,7 @@ fn hierarchy_creation_submenu_uses_registered_node_declarations() {
 fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
     let (mut app, thread, entity) = fixture();
     let (first, _) = roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = source(&app, entity, &first, "hierarchy-row");
     let fill = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
@@ -575,7 +575,7 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
     let on_label = center(&app, entity, label.element);
 
     pointer_frame(&mut app, on_label, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -597,7 +597,7 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
 
     // On the next row down, this one is bare again.
     pointer_frame(&mut app, [on_label[0], on_label[1] + height], false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(fill(&app)[3], 0.0);
     app.shutdown().unwrap();
     thread.stop().unwrap();

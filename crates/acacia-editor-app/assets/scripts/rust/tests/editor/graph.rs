@@ -70,7 +70,7 @@ fn project_fixture_source(
     session.set_graph_viewport([-200.0, -200.0], 1.0);
     let (mut app, thread, entity) = service_fixture_with(session);
     asset_preview::show(&mut app, "viewport", "graph");
-    settle(&mut app);
+    run_until_idle(&mut app);
     (temp, app, thread, entity, source)
 }
 
@@ -182,7 +182,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
         .handle()
         .with_session(|session| session.set_graph_viewport([-200.0, -200.0], 0.5))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -207,8 +207,8 @@ fn graph_controls_rebind_after_document_reload() {
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let property = item(
         &app,
         entity,

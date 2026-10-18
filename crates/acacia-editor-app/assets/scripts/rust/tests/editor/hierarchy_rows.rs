@@ -159,7 +159,7 @@ fn click_with(app: &mut App, point: [f32; 2], modifier: Option<&str>) {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 fn release(app: &mut App, point: [f32; 2]) {
@@ -167,7 +167,7 @@ fn release(app: &mut App, point: [f32; 2]) {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 pub(super) fn type_text(app: &mut App, text: &str) {
@@ -183,7 +183,7 @@ pub(super) fn type_text(app: &mut App, text: &str) {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 /// Slint's row selects on release: a press alone changes nothing, Control
@@ -194,11 +194,11 @@ fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
     let (mut app, thread, entity) = fixture();
     let ids = nodes(&thread, 3);
     let (a, b, c) = (&ids[0], &ids[1], &ids[2]);
-    settle(&mut app);
+    run_until_idle(&mut app);
 
     let point = middle(row(&app, entity, a));
     pointer_frame(&mut app, point, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(selected(&thread).is_empty(), "a press selects nothing");
     release(&mut app, point);
     assert_eq!(selected(&thread), vec![a.clone()]);
@@ -246,7 +246,7 @@ fn escape_clears_the_selection_unless_a_field_has_focus() {
             .unwrap();
     };
     select(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert!(selected(&thread).is_empty());
     assert_eq!(
@@ -258,13 +258,15 @@ fn escape_clears_the_selection_unless_a_field_has_focus() {
         )
     );
 
+    // Selected before the filter takes focus: a selection that changes the
+    // inspector's target parks a focused field, as Slint does
+    // (`inspector/park.rs`).
+    select(&thread);
+    run_until_idle(&mut app);
     let filter = named(&app, entity, "hierarchy-filter");
     let point = middle(rect(&app, entity, filter));
     click_at(&mut app, point);
     assert_eq!(focused(&app), Some(filter));
-    text_input(&mut app, true);
-    select(&thread);
-    settle(&mut app);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert_eq!(selected(&thread), vec![a.clone()]);
     app.shutdown().unwrap();
@@ -278,7 +280,7 @@ fn escape_clears_the_selection_unless_a_field_has_focus() {
 fn tab_after_a_row_click_focuses_the_filter() {
     let (mut app, thread, entity) = fixture();
     let ids = nodes(&thread, 2);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let point = middle(row(&app, entity, &ids[0]));
     click_at(&mut app, point);
     assert_eq!(selected(&thread), vec![ids[0].clone()]);
@@ -306,7 +308,7 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
             (parent, session.snapshot().selected_node_id)
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let first = world_hierarchy_rows(&thread.handle().read().snapshot)[0]
         .id
         .clone();
@@ -370,7 +372,7 @@ fn the_cue_row_shows_only_while_a_node_is_marked() {
     let (mut app, thread, entity) = fixture();
     let ids = nodes(&thread, 2);
     let a = ids[0].clone();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let cue = named(&app, entity, "hierarchy-cue");
     assert!(!visible(&app, entity, cue));
     thread
@@ -380,7 +382,7 @@ fn the_cue_row_shows_only_while_a_node_is_marked() {
             session.mark_reparent_source()
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(visible(&app, entity, cue));
     let (_, mark) = reparent_mark(&thread.handle().read().snapshot);
     assert_eq!(text(&app, entity, cue), mark);
@@ -396,7 +398,7 @@ fn hierarchy_drag_marks_its_zone_and_keeps_tracking_outside_the_panel() {
     let (mut app, thread, entity) = fixture();
     let ids = nodes(&thread, 3);
     let (a, b) = (&ids[0], &ids[1]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let source = middle(row(&app, entity, a));
     let target = row(&app, entity, b);
     let x = source[0];
@@ -406,18 +408,18 @@ fn hierarchy_drag_marks_its_zone_and_keeps_tracking_outside_the_panel() {
 
     pointer_frame(&mut app, source, true);
     pointer_frame(&mut app, [x, target[1] + target[3] / 2.0], true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_fill(&app, entity, target_row, 0xff);
     assert_fill(&app, entity, item(&app, entity, a, "hierarchy-row"), 0x18);
     assert!(!visible(&app, entity, before) && !visible(&app, entity, after));
 
     pointer_frame(&mut app, [x, target[1] + 2.0], true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(visible(&app, entity, before) && !visible(&app, entity, after));
     assert_eq!(fill(&app, entity, target_row)[3], 0.0);
 
     pointer_frame(&mut app, [x, target[1] + target[3] - 2.0], true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!visible(&app, entity, before) && visible(&app, entity, after));
 
     let inspector = rect(&app, entity, named(&app, entity, "inspector-panel"));
@@ -426,7 +428,7 @@ fn hierarchy_drag_marks_its_zone_and_keeps_tracking_outside_the_panel() {
         target[1] + target[3] / 2.0,
     ];
     pointer_frame(&mut app, outside, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_fill(&app, entity, target_row, 0xff);
     // Slint's row gesture ignores keys, so Escape leaves the drag running.
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
@@ -447,7 +449,7 @@ fn hierarchy_drag_marks_its_zone_and_keeps_tracking_outside_the_panel() {
 fn releasing_a_drag_on_its_own_row_changes_nothing() {
     let (mut app, thread, entity) = fixture();
     let ids = nodes(&thread, 2);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot;
     let source = middle(row(&app, entity, &ids[0]));
     let end = [source[0], source[1] + 6.0];
@@ -491,7 +493,7 @@ fn dropping_a_node_onto_its_own_child_changes_nothing() {
             (outer, inner)
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(parent(&thread, &inner).as_deref(), Some(outer.as_str()));
     let source = middle(row(&app, entity, &outer));
     let target = middle(row(&app, entity, &inner));
@@ -519,7 +521,7 @@ fn a_filtered_hierarchy_selects_on_release_but_does_not_drag() {
     let (mut app, thread, entity) = fixture();
     let ids = nodes(&thread, 2);
     let (a, b) = (&ids[0], &ids[1]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let (first, second) = (name(&thread, a), name(&thread, b));
     let filter = first
         .chars()
@@ -543,7 +545,7 @@ fn a_filtered_hierarchy_selects_on_release_but_does_not_drag() {
     let end = middle(row(&app, entity, b));
     pointer_frame(&mut app, source, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(fill(&app, entity, item(&app, entity, b, "hierarchy-row"))[0] < 0.5);
     release(&mut app, end);
     assert_eq!(parent(&thread, a), None);
@@ -566,7 +568,7 @@ fn edit_rename_opens_the_inline_field_with_the_caret_at_the_start() {
         .handle()
         .command(move |session| session.select_node(&selection))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let old = name(&thread, &a);
     menus::open(&mut app, entity, "menu-edit");
     let rename = menus::point(&app, entity, "menu-edit", Some("rename"));
@@ -599,7 +601,7 @@ fn escape_or_enter_in_an_inline_rename_takes_it_down_and_drops_focus() {
         .handle()
         .command(move |session| session.select_node(&selection))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let old = name(&thread, &a);
     let open = |app: &mut App| {
         menus::open(app, entity, "menu-edit");
@@ -607,7 +609,6 @@ fn escape_or_enter_in_an_inline_rename_takes_it_down_and_drops_focus() {
         click_at(app, rename);
         let input = item(app, entity, &a, "hierarchy-rename-input");
         assert_eq!(focused(app), Some(input));
-        text_input(app, true);
         input
     };
     for (key, renamed) in [("Escape", old.clone()), ("Enter", format!("abc{old}"))] {
@@ -615,8 +616,6 @@ fn escape_or_enter_in_an_inline_rename_takes_it_down_and_drops_focus() {
         assert_eq!(text(&app, entity, input), old, "{key}");
         type_text(&mut app, "abc");
         viewport::keys(&mut app, &[(key, true), (key, false)]);
-        let field = focused(&app).is_some();
-        text_input(&mut app, field);
         assert_eq!(name(&thread, &a), renamed, "{key}");
         assert!(!visible(&app, entity, input), "{key}");
         assert_eq!(focused(&app), None, "{key}");

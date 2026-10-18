@@ -45,8 +45,8 @@ pub(super) fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> Ui
 #[test]
 fn a_press_on_a_dock_tab_a_split_handle_or_a_hierarchy_row_leaves_focus_where_it_was() {
     let (mut app, thread, entity) = fixture();
-    let (first, _) = hierarchy::roots(&thread);
-    settle(&mut app);
+    let (_, second) = hierarchy::roots(&thread);
+    run_until_idle(&mut app);
     let filter = focus_the_filter(&mut app, entity);
 
     let tab = item(&app, entity, "dock-tabs", "log", "dock-tab");
@@ -59,10 +59,13 @@ fn a_press_on_a_dock_tab_a_split_handle_or_a_hierarchy_row_leaves_focus_where_it
     click_at(&mut app, at);
     assert_eq!(focused(&app), Some(filter), "a split handle takes no focus");
 
-    let row = item(&app, entity, "hierarchy", &first, "hierarchy-row");
+    // The row of the node the inspector shows already: a row that changed
+    // the inspector's target would park the filter's focus as Slint does
+    // (`inspector/park.rs`), which is not what this press is about.
+    let row = item(&app, entity, "hierarchy", &second, "hierarchy-row");
     let at = hierarchy::center(&app, entity, row);
     click_at(&mut app, at);
-    assert_eq!(thread.handle().read().snapshot.selected_node_id, first);
+    assert_eq!(thread.handle().read().snapshot.selected_node_id, second);
     assert_eq!(
         focused(&app),
         Some(filter),
@@ -86,7 +89,7 @@ fn a_press_on_a_log_row_selects_it_and_leaves_the_command_field_focused() {
         })
         .unwrap();
     activity::show(&mut app, "log");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let field = {
         let store = app.world.resource::<UiDocumentStore>();
         store
@@ -175,7 +178,7 @@ fn a_press_or_drag_on_a_channel_axis_label_leaves_focus_where_it_was() {
         .command(|session| session.create_node())
         .unwrap()
         .is_success());
-    settle(&mut app);
+    run_until_idle(&mut app);
     let filter = focus_the_filter(&mut app, entity);
     let row = fields::panel(&thread)
         .rows
@@ -191,7 +194,7 @@ fn a_press_or_drag_on_a_channel_axis_label_leaves_focus_where_it_was() {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(focused(&app), Some(filter), "an axis label takes no press");
 
     let input = fields::element(&app, entity, &row, "field-channel-0");

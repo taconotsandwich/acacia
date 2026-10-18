@@ -83,7 +83,7 @@ fn wheel(app: &mut App, lines: f32, focus_lost: bool) {
     });
     app.update();
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 fn entries(menu: &acacia_window::WindowMenu) -> Vec<(&str, &str)> {
@@ -104,7 +104,7 @@ fn graph_node_and_port_menus_follow_the_slint_declarations() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
     app.world.resource_mut::<WindowMenus>().set_native(true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let node = item(
         &app,
         entity,
@@ -134,7 +134,7 @@ fn graph_node_and_port_menus_follow_the_slint_declarations() {
             app.update();
         }
         app.world.resource_mut::<WindowInputFrames>().begin_frame();
-        settle(&mut app);
+        run_until_idle(&mut app);
         let request = app
             .world
             .resource_mut::<WindowMenus>()
@@ -147,7 +147,7 @@ fn graph_node_and_port_menus_follow_the_slint_declarations() {
             request.id,
             Ok(None)
         ));
-        settle(&mut app);
+        run_until_idle(&mut app);
     }
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
@@ -166,7 +166,7 @@ fn graph_enum_values_open_in_a_window_popover_with_native_menus() {
     let (_temp, mut app, thread, entity, source) = project_fixture_source(source.as_bytes());
     let before = std::fs::read(&source).unwrap();
     app.world.resource_mut::<WindowMenus>().set_native(true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let field = item(
         &app,
         entity,
@@ -200,7 +200,7 @@ fn graph_enum_values_open_in_a_window_popover_with_native_menus() {
     assert_eq!(field_text(&app, "test.mode.a", "tone"), "current");
     assert_eq!(field_text(&app, "test.mode.b", "tone"), "");
     pointer_frame(&mut app, center(second), false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(field_text(&app, "test.mode.b", "class"), "highlighted");
     assert_eq!(field_text(&app, "test.mode.a", "class"), "");
     click_at(&mut app, center(second));
@@ -225,7 +225,7 @@ fn graph_enum_values_open_in_a_window_popover_with_native_menus() {
     );
     drop(state);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -248,7 +248,7 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
         app.update();
     }
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let command = item(&app, entity, "graph-context", "create", "menu-command");
     let command = center(rect(&app, entity, command));
     click_at(&mut app, command);
@@ -286,7 +286,7 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
     );
     let target = center(rect(&app, entity, hovered));
     pointer_frame(&mut app, target, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         super::super::menu_items::row_text(
             &app,
@@ -315,7 +315,7 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
     assert_eq!(kinds(&thread).len(), 3);
     assert!(kinds(&thread).contains(&rows[1].kind));
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let create = menus::point(&app, entity, "graph-create", None);
     click_at(&mut app, create);
     let filter = menus::point(&app, entity, "graph-create-filter", None);
@@ -328,14 +328,14 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
                 rows[0].kind.clone(),
             )),
         });
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(enabled(&app));
     let target = center(rect(&app, entity, exact));
     click_at(&mut app, target);
     assert_eq!(kinds(&thread).len(), 3);
     assert!(kinds(&thread).contains(&rows[0].kind));
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -349,7 +349,7 @@ fn graph_zoom_readout_is_text_that_takes_no_press() {
         .handle()
         .with_session(|session| session.set_graph_viewport([-200.0, -200.0], 0.5))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let readout = element(&app, entity, "graph-zoom-label");
     {
         let store = app.world.resource::<UiDocumentStore>();
@@ -379,7 +379,7 @@ fn graph_zoom_buttons_step_on_every_click_in_a_frame() {
     }
     app.update();
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(
         (zoom(&thread) - 1.0 / 1.44).abs() < 0.001,
         "{}",
@@ -430,7 +430,7 @@ fn graph_port_tooltip_names_label_and_type_after_its_dwell() {
         app.world
             .resource_mut::<acacia_app::Time>()
             .advance_seconds_before_schedule(seconds);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(
             tooltips::shown(&app, entity).map(|(words, _)| words),
             shown.then(|| expected.clone()),
@@ -490,7 +490,7 @@ fn graph_port_label_press_drags_its_node() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let state = thread.handle().read();
     let graph = state.snapshot.graph_editor.as_ref().unwrap();
     let node = graph
@@ -503,7 +503,7 @@ fn graph_port_label_press_drags_its_node() {
     assert_eq!(graph.document.edges.len(), 1);
     drop(state);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -518,11 +518,11 @@ fn graph_wheel_zooms_as_focus_leaves_and_not_under_the_context_menu() {
     let canvas = rect(&app, entity, element(&app, entity, "graph-canvas"));
     let point = [canvas[0] + canvas[2] - 30.0, canvas[1] + 35.0];
     pointer_frame(&mut app, point, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     wheel(&mut app, -1.0, true);
     assert!((zoom(&thread) - 1.12).abs() < 0.001, "{}", zoom(&thread));
     window_focus(&mut app, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     for buttons in [&["RightButton"][..], &[][..]] {
         let frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
@@ -530,7 +530,7 @@ fn graph_wheel_zooms_as_focus_leaves_and_not_under_the_context_menu() {
         app.update();
     }
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(is_open(&app, entity, "graph-context"));
     wheel(&mut app, -1.0, false);
     assert!((zoom(&thread) - 1.12).abs() < 0.001, "{}", zoom(&thread));

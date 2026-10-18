@@ -64,7 +64,7 @@ fn secondary(app: &mut App, point: [f32; 2]) {
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();
     pointer_frame(app, point, false);
-    settle(app);
+    run_until_idle(app);
 }
 
 fn escape(app: &mut App) {
@@ -105,7 +105,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
         .handle()
         .command(move |session| session.select_nodes(&[first, second]))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         binding(&app, entity, "inspector-title"),
         Some(acacia_ui::UiBindingValue::Text("Multiple Nodes".into()))
@@ -130,7 +130,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
         .handle()
         .command(|session| session.clear_selection())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         binding(&app, entity, "inspector-empty"),
         Some(acacia_ui::UiBindingValue::Boolean(true))
@@ -146,7 +146,7 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
 fn component_picker_escape_leaves_the_search_then_closes_and_clears_the_selection() {
     let (mut app, thread, entity) = fixture();
     let selected = node(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     open_picker(&mut app, &thread, entity);
     let filter = named(&app, entity, "component-filter");
     assert_eq!(focused(&app), Some(filter));
@@ -162,7 +162,7 @@ fn component_picker_escape_leaves_the_search_then_closes_and_clears_the_selectio
     assert!(thread.handle().read().snapshot.selected_node_ids.is_empty());
 
     let selected = node(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     open_picker(&mut app, &thread, entity);
     let close = menus::point(&app, entity, "component-cancel", None);
     click_at(&mut app, close);
@@ -181,7 +181,7 @@ fn component_picker_escape_leaves_the_search_then_closes_and_clears_the_selectio
 fn component_picker_reopens_at_the_top_of_its_list() {
     let (mut app, thread, entity) = fixture();
     node(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     open_picker(&mut app, &thread, entity);
     let options = named(&app, entity, "component-options");
     let offset = |app: &App| {
@@ -194,7 +194,7 @@ fn component_picker_reopens_at_the_top_of_its_list() {
     app.world
         .resource_mut::<acacia_ui::script::UiPresentationCommands>()
         .set_scroll_offset(options, [0.0, 76.0]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(offset(&app) > 0.0, "the list must scroll: {}", offset(&app));
     let close = menus::point(&app, entity, "component-cancel", None);
     click_at(&mut app, close);
@@ -211,7 +211,7 @@ fn component_picker_reopens_at_the_top_of_its_list() {
 fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection_change() {
     let (mut app, thread, entity) = fixture();
     node(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     open_picker(&mut app, &thread, entity);
     let source = {
@@ -249,13 +249,13 @@ fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection
         .contains_key("RenderLayers"));
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(thread.handle().read().snapshot.nodes, before);
-    settle(&mut app);
+    run_until_idle(&mut app);
     open_picker(&mut app, &thread, entity);
     thread
         .handle()
         .command(|session| session.create_node())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!popup_open(&app, entity, "component-picker-popup"));
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -271,7 +271,7 @@ fn a_secondary_press_raises_the_component_menu_from_the_title_only() {
         .handle()
         .command(move |session| session.attach_component_to_node(&id, "RenderLayers"))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let rows = fields::panel(&thread).rows;
     let index = rows
         .iter()
@@ -297,7 +297,7 @@ fn a_secondary_press_raises_the_component_menu_from_the_title_only() {
 fn tab_from_the_name_field_walks_into_the_position_channels() {
     let (mut app, thread, entity) = fixture();
     node(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let name = named(&app, entity, "inspector-name");
     let point = hierarchy::center(&app, entity, name);
     click_at(&mut app, point);
@@ -406,20 +406,18 @@ fn tab_passes_over_inspector_checkboxes_and_dropdowns() {
 fn escape_leaves_an_inspector_field_and_keeps_the_selection() {
     let (mut app, thread, entity) = fixture();
     let selected = node(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let name = named(&app, entity, "inspector-name");
     let point = hierarchy::center(&app, entity, name);
     click_at(&mut app, point);
     tab(&mut app);
     assert!(focused(&app).is_some_and(|element| element != name));
-    text_input(&mut app, true);
     escape(&mut app);
     assert_eq!(focused(&app), None);
     assert_eq!(
         thread.handle().read().snapshot.selected_node_ids,
         vec![selected]
     );
-    text_input(&mut app, false);
     tab(&mut app);
     assert_eq!(focused(&app), Some(named(&app, entity, "hierarchy-filter")));
     app.shutdown().unwrap();
@@ -476,7 +474,7 @@ fn the_inspector_keeps_its_scroll_offset_when_the_target_changes() {
         .handle()
         .command(move |session| session.select_node(&first))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     fields::scroll(&mut app, entity, 120.0);
     let view = named(&app, entity, "inspector-fields");
     let offset = |app: &App| {
@@ -492,7 +490,7 @@ fn the_inspector_keeps_its_scroll_offset_when_the_target_changes() {
         .handle()
         .command(move |session| session.select_node(&second))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(offset(&app), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -507,7 +505,7 @@ fn the_inspector_name_keeps_what_is_typed_and_enter_renames_the_asset() {
         .handle()
         .command(|session| session.select_asset_structure_row(""))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let target = fields::panel(&thread).target;
     assert_eq!(target.target_type, "asset");
     let renamed = format!("New{}", target.name);
@@ -551,7 +549,7 @@ fn a_fieldless_component_shows_its_header_alone() {
             assert!(result.is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let header = |thread: &SessionThread| {
         let rows = fields::panel(thread).rows;
         let kinds: Vec<&str> = rows

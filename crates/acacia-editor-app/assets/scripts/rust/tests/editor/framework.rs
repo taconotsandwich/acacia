@@ -139,7 +139,7 @@ fn framework_drives_editor_inspector_history_and_keyed_hierarchy() {
             assert!(session.create_node().is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let directory = tempfile::tempdir().unwrap();
     let descriptor = acacia_test::native::discover()
         .unwrap()

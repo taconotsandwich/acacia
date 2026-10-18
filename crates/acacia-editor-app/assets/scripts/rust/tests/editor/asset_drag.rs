@@ -28,7 +28,7 @@ fn carry(app: &mut App, start: [f32; 2], end: [f32; 2]) {
     pointer_frame(app, start, true);
     pointer_frame(app, [start[0] + 8.0, start[1]], true);
     pointer_frame(app, end, true);
-    settle(app);
+    run_until_idle(app);
 }
 
 /// A project whose asset browser shows one node asset. Returns the app with
@@ -88,7 +88,7 @@ fn node_asset_drags_use_hierarchy_and_viewport_commands_with_single_step_undo() 
         carry(&mut app, source, target);
         assert_eq!(thread.handle().read().snapshot.nodes, before.nodes);
         pointer_frame(&mut app, target, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         let after = thread.handle().read().snapshot;
         assert_eq!(after.nodes.len(), before.nodes.len() + 1);
         let node = after
@@ -101,7 +101,7 @@ fn node_asset_drags_use_hierarchy_and_viewport_commands_with_single_step_undo() 
         }
         assert_eq!(after.assets, before.assets);
         thread.handle().command(|session| session.undo()).unwrap();
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(thread.handle().read().snapshot.nodes, before.nodes);
     }
     app.shutdown().unwrap();
@@ -127,17 +127,17 @@ fn asset_drags_outlive_their_window_focus() {
         carry(&mut app, source, target);
         if focus_lost_mid_drag {
             window_focus(&mut app, false);
-            settle(&mut app);
+            run_until_idle(&mut app);
         }
         pointer_frame(&mut app, target, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(
             thread.handle().read().snapshot.nodes.len(),
             before + 1,
             "{focus_lost_mid_drag}"
         );
         thread.handle().command(|session| session.undo()).unwrap();
-        settle(&mut app);
+        run_until_idle(&mut app);
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -164,7 +164,7 @@ fn cancelled_and_stale_asset_drags_do_not_create_nodes() {
             id
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     for replace_world in [false, true] {
         let source = point(
             &app,
@@ -185,7 +185,7 @@ fn cancelled_and_stale_asset_drags_do_not_create_nodes() {
         }
         let before = thread.handle().read().snapshot.nodes.clone();
         pointer_frame(&mut app, target, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(thread.handle().read().snapshot.nodes, before);
     }
     app.shutdown().unwrap();
@@ -209,7 +209,7 @@ fn canvas_field(
             node
         })
         .unwrap();
-    settle(app);
+    run_until_idle(app);
     let snapshot = thread.handle().read().snapshot;
     let panel =
         InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
@@ -229,7 +229,7 @@ fn canvas_field(
     app.world
         .resource_mut::<acacia_ui::script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
-    settle(app);
+    run_until_idle(app);
     (node, field)
 }
 
@@ -259,7 +259,7 @@ fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
     let target = point(&app, entity, "inspector-fields", &field.key, "field-picker");
     carry(&mut app, source, target);
     pointer_frame(&mut app, target, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.inspector_target_id, node);
     assert_eq!(current(&thread, &field).raw_value, asset);
     thread.handle().command(|session| session.undo()).unwrap();
@@ -284,7 +284,7 @@ fn an_asset_drop_applies_to_a_field_whose_value_changed_during_the_drag() {
         })
         .unwrap();
     assert!(result.is_success(), "{result:?}");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let source = point(
         &app,
         entity,
@@ -300,10 +300,10 @@ fn an_asset_drop_applies_to_a_field_whose_value_changed_during_the_drag() {
         .command(move |session| session.edit_inspector_field(&stamp, InspectorFieldEdit::Value("")))
         .unwrap();
     assert!(result.is_success(), "{result:?}");
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(current(&thread, &field).raw_value, "");
     pointer_frame(&mut app, target, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(current(&thread, &field).raw_value, asset);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -324,7 +324,7 @@ fn an_asset_drag_selects_nothing_lights_rows_and_drops_during_play() {
             assert!(session.enter_play_mode().unwrap().is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot;
     assert!(before.play_session_state.is_active());
     assert_ne!(before.selected_asset_id, asset);
@@ -349,7 +349,7 @@ fn an_asset_drag_selects_nothing_lights_rows_and_drops_during_play() {
     assert!(!world.iter().any(|class| class == "asset-drop-hover"));
     let row = point(&app, entity, "hierarchy", &parent, "hierarchy-row");
     pointer_frame(&mut app, row, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(super::tree_drag::lit_in(
         &app,
         entity,
@@ -359,7 +359,7 @@ fn an_asset_drag_selects_nothing_lights_rows_and_drops_during_play() {
     ));
     assert_ne!(thread.handle().read().snapshot.selected_asset_id, asset);
     pointer_frame(&mut app, row, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let after = thread.handle().read().snapshot;
     assert_eq!(after.nodes.len(), before.nodes.len() + 1);
     assert_ne!(after.selected_asset_id, asset);
@@ -399,7 +399,7 @@ fn a_refused_asset_drop_logs_a_world_warning() {
         };
         carry(&mut app, source, end);
         pointer_frame(&mut app, end, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         let after = thread.handle().read().snapshot;
         let entry = after.console_entries.last().cloned().unwrap();
         assert_eq!(entry.level, acacia_editor::state::ConsoleLevel::Warn);

@@ -85,7 +85,7 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
             app.world
                 .resource_mut::<acacia_window::WindowInputFrames>()
                 .begin_frame();
-            settle(app);
+            run_until_idle(app);
         };
         if digits {
             type_text(&mut app, "-2.5");
@@ -104,7 +104,7 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
             .unwrap();
         assert_eq!(edited.value, draft);
         thread.handle().command(|session| session.undo()).unwrap();
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(
             panel(&thread)
                 .rows
@@ -252,7 +252,7 @@ fn color_channels_preserve_swatch_values_across_edits_undo_and_virtual_scrolling
         .command(|session| session.undo())
         .unwrap()
         .is_success());
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_swatch(&app, entity, &row);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -268,7 +268,7 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
             session.create_node();
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = panel(&thread)
         .rows
         .into_iter()
@@ -323,7 +323,7 @@ fn fixed_inspector_values_show_their_text_and_take_no_focus() {
             session.set_inspector_debug(true);
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = panel(&thread)
         .rows
         .into_iter()
@@ -353,7 +353,7 @@ fn fixed_inspector_values_show_their_text_and_take_no_focus() {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -387,7 +387,7 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
                 .is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let rows = panel(&thread).rows;
     let index = rows
         .iter()
@@ -409,7 +409,7 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
     };
     type_field(&mut app, entity, &source, "#12345680");
     submit_field(&mut app, entity, source);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let edited = panel(&thread)
         .rows
         .into_iter()
@@ -418,7 +418,7 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
     assert_eq!(edited.value, "#12345680");
     assert_swatch(&app, entity, &edited);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let restored = panel(&thread)
         .rows
         .into_iter()

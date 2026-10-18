@@ -11,7 +11,7 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
         .handle()
         .command(|session| session.create_node())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let selected = thread.handle().read().snapshot.selected_node_id.clone();
     let source = {
         let store = app.world.resource::<UiDocumentStore>();
@@ -64,7 +64,7 @@ fn populated_hierarchy_mounts_records_and_selects_nodes_through_pointer_input() 
         .command(|session| session.create_node())
         .unwrap();
     assert_ne!(thread.handle().read().snapshot.selected_node_id, first);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();

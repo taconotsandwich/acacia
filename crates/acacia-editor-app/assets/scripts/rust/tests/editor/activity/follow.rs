@@ -12,8 +12,8 @@ fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) 
         acacia_ui_api::UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(shown)))
     ));
-    settle(app);
-    settle(app);
+    run_until_idle(app);
+    run_until_idle(app);
 }
 
 /// Wheel the log a tick at a time, `lines` lines a tick, as a reader does,
@@ -44,7 +44,7 @@ fn wheel(app: &mut App, canvas: acacia_core::Entity, ticks: usize, lines: f32) {
     app.world
         .resource_mut::<acacia_app::Time>()
         .advance_seconds_before_schedule(0.3);
-    settle(app);
+    run_until_idle(app);
 }
 
 /// A log wheeled up a line at a time and back down to its newest entry
@@ -72,8 +72,8 @@ fn a_log_wheeled_back_to_its_end_follows_again() {
             session.push_console_entry(ConsoleEntry::warn("Third warning", "test"));
         })
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let (position, extent) = scroll(&app, canvas);
     assert!(extent > 0.0);
     assert_eq!(position, extent);
@@ -92,8 +92,8 @@ fn a_log_wheeled_back_to_its_end_follows_again() {
             session.push_console_entry(ConsoleEntry::info("Later", "test"));
         })
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(rows(&app, canvas, "logs").len(), 37);
     let (position, extent) = scroll(&app, canvas);
     assert!(extent > 0.0);
@@ -124,8 +124,8 @@ fn a_log_pulled_to_its_end_by_a_hidden_level_follows_again() {
             session.push_console_entry(ConsoleEntry::warn("Third warning", "test"));
         })
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let (position, extent) = scroll(&app, canvas);
     assert!(extent > 0.0);
     assert_eq!(position, extent);
@@ -166,8 +166,8 @@ fn a_log_following_its_newest_entry_keeps_it_through_level_toggles() {
             session.push_console_entry(ConsoleEntry::warn("Second warning", "test"));
         })
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let (position, extent) = scroll(&app, canvas);
     assert!(extent > 0.0);
     assert_eq!(position, extent);
@@ -197,7 +197,7 @@ fn a_log_filled_while_it_shows_stays_at_its_newest_entry() {
         .handle()
         .with_session(|session| session.clear_console())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     for step in 0..12 {
         thread
             .handle()
@@ -215,8 +215,8 @@ fn a_log_filled_while_it_shows_stays_at_its_newest_entry() {
             .advance_seconds_before_schedule(0.016);
         app.update();
     }
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(rows(&app, canvas, "logs").len(), 36);
     let (position, extent) = scroll(&app, canvas);
     assert!(extent > 0.0);
@@ -252,8 +252,8 @@ fn a_log_hidden_while_it_follows_shows_its_newest_entry_again() {
             .with_session(|session| session.clear_console())
             .unwrap();
         push(0..30);
-        settle(&mut app);
-        settle(&mut app);
+        run_until_idle(&mut app);
+        run_until_idle(&mut app);
         push(30..40);
         for _ in 0..frames {
             app.world
@@ -263,9 +263,9 @@ fn a_log_hidden_while_it_follows_shows_its_newest_entry_again() {
         }
         show(&mut app, "assets");
         push(40..50);
-        settle(&mut app);
+        run_until_idle(&mut app);
         show(&mut app, "log");
-        settle(&mut app);
+        run_until_idle(&mut app);
         let (position, extent) = scroll(&app, canvas);
         assert!(extent > 0.0);
         assert_eq!(
@@ -304,8 +304,8 @@ fn a_log_shown_again_as_its_hidden_move_is_reported_follows_its_newest_entry() {
             .with_session(|session| session.clear_console())
             .unwrap();
         push(0..30);
-        settle(&mut app);
-        settle(&mut app);
+        run_until_idle(&mut app);
+        run_until_idle(&mut app);
         push(30..40);
         for _ in 0..frames {
             app.update();
@@ -314,8 +314,8 @@ fn a_log_shown_again_as_its_hidden_move_is_reported_follows_its_newest_entry() {
         app.update();
         push(40..50);
         select(&mut app, "log");
-        settle(&mut app);
-        settle(&mut app);
+        run_until_idle(&mut app);
+        run_until_idle(&mut app);
         let (position, extent) = scroll(&app, canvas);
         assert!(extent > 0.0);
         assert_eq!(

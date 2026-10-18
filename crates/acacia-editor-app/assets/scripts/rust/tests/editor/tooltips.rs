@@ -7,7 +7,7 @@ use acacia_editor_ui::dock::EditorDock;
 /// Rest the pointer at `point` in the main window and let it settle.
 pub(super) fn rest(app: &mut App, point: [f32; 2]) {
     pointer_frame(app, point, false);
-    settle(app);
+    run_until_idle(app);
 }
 
 /// The words of the tooltip open on `entity`, and its classes, when one is.
@@ -85,7 +85,7 @@ fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::U
 #[test]
 fn transport_buttons_say_what_they_do_even_when_disabled() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     for (id, words) in [
         ("world-transport-play", "Enter play mode"),
         ("world-transport-pause", "Pause play mode"),
@@ -102,7 +102,7 @@ fn transport_buttons_say_what_they_do_even_when_disabled() {
 #[test]
 fn dock_tabs_name_the_drag_or_the_selection() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let tabs: Vec<_> = app.world.resource::<EditorDock>().frames[&0]
         .leaves
         .iter()
@@ -127,7 +127,7 @@ fn dock_tabs_name_the_drag_or_the_selection() {
 #[test]
 fn a_tab_hint_closes_when_the_pointer_leaves_the_window() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let element = item(&app, entity, "dock-tabs", "log", "dock-tab");
     let point = hierarchy::center(&app, entity, element);
     rest(&mut app, point);
@@ -153,7 +153,7 @@ fn a_tab_hint_closes_when_the_pointer_leaves_the_window() {
 fn a_dragged_tab_hides_its_hint() {
     use acacia_editor_ui::dock::DockAction;
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let element = item(&app, entity, "dock-tabs", "log", "dock-tab");
     let point = hierarchy::center(&app, entity, element);
     rest(&mut app, point);
@@ -172,7 +172,7 @@ fn a_dragged_tab_hides_its_hint() {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
     assert!(matches!(
         requests.last().map(|request| &request.action),
@@ -187,7 +187,7 @@ fn a_dragged_tab_hides_its_hint() {
 #[test]
 fn splitters_offer_to_resize_on_their_own_side() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let splitters: Vec<_> = app.world.resource::<EditorDock>().frames[&0]
         .splitters
         .iter()
@@ -330,7 +330,7 @@ fn hierarchy_chevrons_say_which_way_they_fold() {
             (parent, session.snapshot().selected_node_id)
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let label = hierarchy::source(&app, entity, &parent, "hierarchy-label").element;
     assert_eq!(hint(&mut app, entity, label), None);
     let chevron = hierarchy::source(&app, entity, &parent, "hierarchy-disclosure").element;

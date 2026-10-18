@@ -57,7 +57,7 @@ pub(super) fn show(app: &mut App, old: &str, panel: &str) {
         .find(|leaf| leaf.selected_panel == old)
         .unwrap();
     leaf.selected_panel = panel.into();
-    settle(app);
+    run_until_idle(app);
 }
 
 #[test]
@@ -186,7 +186,7 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
             assert!(session.select_asset(&asset).is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
@@ -205,7 +205,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
     show(&mut app, "viewport", "asset-preview");
     let point = menus::point(&app, entity, "asset-preview-input", None);
     pointer_frame(&mut app, point, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let wheel = |app: &mut App, window| {
         let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
@@ -224,7 +224,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
         app.world
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
-        settle(app);
+        run_until_idle(app);
     };
     let scale = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
@@ -238,7 +238,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
     wheel(&mut app, PRIMARY_WINDOW_ID);
     assert_eq!(scale(&app), "112%");
     pointer_frame(&mut app, [1.0, 1.0], false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     wheel(&mut app, PRIMARY_WINDOW_ID);
     assert_eq!(scale(&app), "112%");
     app.shutdown().unwrap();

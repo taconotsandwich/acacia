@@ -47,8 +47,8 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
                 }),
             },
         });
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().version(), version);
     assert_eq!(rows(&app, canvas, "profiler-frames").len(), 1);
     assert_eq!(rows(&app, canvas, "profiler-phases").len(), 7);
@@ -140,7 +140,7 @@ fn a_profiler_update_republishes_only_the_profiler_panel() {
                 selected_detail: None,
             },
         });
-    settle(&mut app);
+    run_until_idle(&mut app);
 
     assert_eq!(rows(&app, canvas, "profiler-frames").len(), 3);
     assert_eq!(
@@ -231,8 +231,8 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
             gpu_passes: vec![],
         }),
     ));
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     for (phase, share) in [("EarlyUpdate", 1.0), ("FixedUpdate", 0.5), ("Update", 0.0)] {
         let track = item_rect(
             &app,
@@ -340,7 +340,7 @@ fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
                 selected_detail: None,
             },
         });
-    settle(&mut app);
+    run_until_idle(&mut app);
     let bars: Vec<_> = (0..240u64)
         .map(|frame| {
             item_rect(
@@ -372,7 +372,7 @@ fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
 fn detail_columns_grow_from_their_least_widths() {
     let (mut app, thread, canvas) = service_fixture();
     show(&mut app, "profiler");
-    settle(&mut app);
+    run_until_idle(&mut app);
     shares_from(&app, canvas, 132.0);
     app.world
         .resource_mut::<EditorProfiler>()
@@ -397,8 +397,8 @@ fn detail_columns_grow_from_their_least_widths() {
                 }),
             },
         });
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     shares_from(&app, canvas, 120.0);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -437,8 +437,8 @@ fn a_long_duration_shows_whole_from_its_right_edge() {
                 }),
             },
         });
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let [long, short] =
         ["0", "1"].map(|key| item_rect(&app, canvas, "profiler-systems", key, "profiler-duration"));
     assert!(

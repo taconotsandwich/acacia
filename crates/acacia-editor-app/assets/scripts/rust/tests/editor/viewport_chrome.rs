@@ -31,7 +31,7 @@ fn project(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_
     editor.set_project("Chrome", temp.path().display().to_string(), "Loaded");
     editor.new_world("assets/worlds/main.acacia");
     let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
-    settle(&mut app);
+    run_until_idle(&mut app);
     (temp, app, thread, entity)
 }
 
@@ -212,7 +212,7 @@ fn a_project_without_rendering_has_no_view_chips() {
         .command(|session| session.create_node())
         .unwrap()
         .is_success());
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(state(&app, entity, "viewport-frame"), (true, true, false));
     press(&mut app, entity, "viewport-tool-move");
     assert_eq!(
@@ -244,7 +244,7 @@ fn view_chips_follow_the_host_view_even_when_it_refuses_one() {
         "the chip waits for the host"
     );
     app.world.resource_mut::<EditorSurfaces>().viewport_view = (1, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(state(&app, entity, "viewport-view-2d").2);
     assert!(!state(&app, entity, "viewport-view-3d").2);
 
@@ -254,7 +254,7 @@ fn view_chips_follow_the_host_view_even_when_it_refuses_one() {
     pointer_frame(&mut app, point, true);
     manifest(temp.path(), &[]);
     pointer_frame(&mut app, point, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(host_view(&thread), 1, "the host refuses the view");
     assert!(state(&app, entity, "viewport-view-2d").2);
     assert!(!state(&app, entity, "viewport-view-3d").2);
@@ -306,7 +306,7 @@ fn game_view_toolbar_follows_slint() {
 
     let status = "Camera2D | pos (0.00, 0.00) | priority 0 | zoom 1.00";
     app.world.resource_mut::<EditorSurfaces>().camera_status = status.into();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(text(&app, entity, "game-camera-status"), status);
     assert!(
         !state(&app, entity, "game-empty").0,
@@ -381,7 +381,7 @@ fn the_game_stage_letterboxes_the_frame_at_the_players_aspect() {
     ] {
         if let Some(height) = height {
             resize_game_view(&mut app, height);
-            settle(&mut app);
+            run_until_idle(&mut app);
         }
         let stage = rect(&app, entity, "game-stage");
         let frame = rect(&app, entity, "game-input");

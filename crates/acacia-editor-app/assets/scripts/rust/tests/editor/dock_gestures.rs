@@ -54,7 +54,7 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
             }
         }
-        settle(&mut app);
+        run_until_idle(&mut app);
         let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
         assert_eq!(requests.len(), 1, "{interruption}");
         assert!(
@@ -65,7 +65,7 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
             .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
             .dialog_open = false;
         pointer_frame(&mut app, moved, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert!(
             app.world.resource::<EditorDock>().requests.is_empty(),
             "{interruption}"
@@ -91,12 +91,12 @@ fn dock_drags_outlive_their_window_focus() {
         pointer_frame(&mut app, moved, true);
         if focus_lost_mid_drag {
             window_focus(&mut app, false);
-            settle(&mut app);
+            run_until_idle(&mut app);
         }
         pointer_frame(&mut app, further, true);
         pointer_frame(&mut app, further, false);
         app.world.resource_mut::<WindowInputFrames>().begin_frame();
-        settle(&mut app);
+        run_until_idle(&mut app);
         let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
         assert!(
             matches!(requests.first().map(|request| &request.action), Some(DockAction::BeginPanelDrag { panel, .. }) if panel == "log"),
@@ -152,8 +152,8 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
         .resource_mut::<EditorDock>()
         .frames
         .insert(window.0, frame);
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let point = tab_point(&app, entity);
     let outside = [-200.0, 150.0];
     for (point, held) in [(point, true), (outside, true), (outside, false)] {
@@ -167,7 +167,7 @@ fn floating_tab_retains_its_window_and_logical_position_outside_its_bounds() {
         app.update();
     }
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
     assert_eq!(requests.len(), 2);
     assert!(requests.iter().all(|request| request.window == window.0));

@@ -35,7 +35,7 @@ fn build_fixture(
             leaf.selected_panel = "build".into();
         }
     }
-    settle(&mut app);
+    run_until_idle(&mut app);
     (temp, app, thread, entity)
 }
 
@@ -146,7 +146,7 @@ fn platform_choices_and_profiles_update_the_shared_build_settings() {
     click(&mut app, entity, "build-release");
     assert!(thread.handle().read().snapshot.presentation.build.release);
     app.world.resource_mut::<EditorWorkflow>().is_building = true;
-    settle(&mut app);
+    run_until_idle(&mut app);
     for id in [
         "build-target",
         "build-dev",
@@ -159,7 +159,7 @@ fn platform_choices_and_profiles_update_the_shared_build_settings() {
     click(&mut app, entity, "build-dev");
     assert!(thread.handle().read().snapshot.presentation.build.release);
     app.world.resource_mut::<EditorWorkflow>().is_building = false;
-    settle(&mut app);
+    run_until_idle(&mut app);
     click(&mut app, entity, "build-dev");
     assert!(!thread.handle().read().snapshot.presentation.build.release);
     assert_eq!(
@@ -181,7 +181,7 @@ fn build_menu_opens_the_panel_and_build_failures_use_the_shared_error_state() {
         "{}",
         BuildPanel::from_snapshot(&thread.handle().read().snapshot).error
     );
-    settle(&mut app);
+    run_until_idle(&mut app);
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
     assert!(
         matches!(&requests[..], [request] if request.window == 0 && matches!(&request.action, DockAction::Select(panel) if panel == "build"))
@@ -191,7 +191,7 @@ fn build_menu_opens_the_panel_and_build_failures_use_the_shared_error_state() {
         .command(|session| session.set_build_target("web"))
         .unwrap();
     manifest(temp.path(), &["acacia-platform-linux"]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     click(&mut app, entity, "build-player");
     let snapshot = thread.handle().read();
     assert!(snapshot
@@ -245,7 +245,7 @@ fn missing_platform_packages_leave_an_explanation_and_disable_build_actions() {
 fn the_build_footer_status_sits_against_its_buttons_like_slint() {
     let (_temp, mut app, thread, entity) = build_fixture(&["acacia-platform-linux"]);
     app.world.resource_mut::<EditorWorkflow>().is_building = true;
-    settle(&mut app);
+    run_until_idle(&mut app);
     let panel = rect(&app, entity, "build-panel");
     let status = rect(&app, entity, "build-status");
     let run = rect(&app, entity, "build-player-run");

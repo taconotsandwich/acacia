@@ -43,7 +43,7 @@ fn near(a: f32, b: f32) -> bool {
 #[test]
 fn a_split_handle_takes_the_pointer_across_a_12_px_band_centred_on_its_gutter() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let (splitters, area) = {
         let dock = app.world.resource::<EditorDock>();
         (dock.frames[&0].splitters.clone(), dock.bounds[&0])
@@ -74,14 +74,14 @@ fn a_split_handle_takes_the_pointer_across_a_12_px_band_centred_on_its_gutter() 
 #[test]
 fn an_empty_leaf_asks_for_panels_and_a_leaf_with_tabs_does_not() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     {
         let dock = app.world.resource_mut::<EditorDock>();
         let leaf = &mut dock.frames.get_mut(&0).unwrap().leaves[0];
         leaf.tabs.clear();
         leaf.empty = true;
     }
-    settle(&mut app);
+    run_until_idle(&mut app);
     let empty = item(&app, entity, "dock-leaves", "0", "dock-leaf-empty");
     let full = item(&app, entity, "dock-leaves", "1", "dock-leaf-empty");
     assert!(visible(&app, entity, empty));
@@ -99,7 +99,7 @@ fn an_empty_leaf_asks_for_panels_and_a_leaf_with_tabs_does_not() {
 #[test]
 fn a_dragged_tab_shows_its_panel_at_the_pointer_until_the_drag_ends() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let avatar = named(&app, entity, "dock-avatar");
     assert!(!visible(&app, entity, avatar), "no drag, no avatar");
     app.world
@@ -112,7 +112,7 @@ fn a_dragged_tab_shows_its_panel_at_the_pointer_until_the_drag_ends() {
         title: "Log".into(),
         pointer: [400.0, 300.0],
     });
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(visible(&app, entity, avatar));
     // The pointer sits 12 px inside the avatar's top-left corner.
     assert_eq!(rect(&app, entity, avatar), [388.0, 288.0, 72.0, 72.0]);
@@ -122,7 +122,7 @@ fn a_dragged_tab_shows_its_panel_at_the_pointer_until_the_drag_ends() {
         .get_mut(&0)
         .unwrap()
         .avatar = None;
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!visible(&app, entity, avatar));
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -149,7 +149,7 @@ fn set_avatar(app: &mut App, avatar: Option<DockAvatar>) {
 #[test]
 fn a_dragged_tab_keeps_its_drag_and_its_hover_fill_while_its_window_draws_the_avatar() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let tab = item(&app, entity, "dock-tabs", "log", "dock-tab");
     let [x, y, w, h] = rect(&app, entity, tab);
     let point = [x + w / 2.0, y + h / 2.0];
@@ -166,19 +166,19 @@ fn a_dragged_tab_keeps_its_drag_and_its_hover_fill_while_its_window_draws_the_av
             pointer: away,
         }),
     );
-    settle(&mut app);
+    run_until_idle(&mut app);
     let held = red(&app, entity, tab);
     assert!((held - 24.0 / 255.0).abs() < 0.002, "{}", held * 255.0);
     // With the pointer out of the window it draws no avatar, and the tab is
     // back to its resting fill, #0a0a0a.
     set_avatar(&mut app, None);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!((red(&app, entity, tab) - 10.0 / 255.0).abs() < 0.002);
     pointer_frame(&mut app, away, false);
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
     assert!(matches!(
         requests.first().map(|request| &request.action),
@@ -198,7 +198,7 @@ fn a_dragged_tab_keeps_its_drag_and_its_hover_fill_while_its_window_draws_the_av
 #[test]
 fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     // Eight tabs across 600 px are narrower than 88 px: Slint's compact tabs.
     let panel = {
         let dock = app.world.resource_mut::<EditorDock>();
@@ -218,7 +218,7 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
             .panel_id
             .clone()
     };
-    settle(&mut app);
+    run_until_idle(&mut app);
     let tab = item(&app, entity, "dock-tabs", &panel, "dock-tab");
     let title = item(&app, entity, "dock-tabs", &panel, "dock-tab-title");
     let store = app.world.resource::<UiDocumentStore>();

@@ -39,7 +39,7 @@ fn type_at(app: &mut App, position: [f32; 2], value: &str) {
     });
     app.update();
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 fn type_property(app: &mut App, entity: acacia_core::Entity, value: &str) {
@@ -89,7 +89,7 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     let moved = rect(&app, entity, node);
     assert!(
@@ -98,7 +98,7 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
     );
     assert!((moved[1] - original[1] - 53.0).abs() < 1.0);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let after = std::fs::read(&source).unwrap();
     assert_ne!(after, before);
     let state = thread.handle().read();
@@ -114,10 +114,10 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
         .unwrap();
     assert_eq!(node.position, [48.0, 73.0]);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     thread.handle().command(|session| session.redo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), after);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -169,11 +169,11 @@ fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(selection(&thread).is_empty(), "a drag selects on release");
     assert_eq!(border(&app), ("Px(2.0)".into(), [0xff; 3]));
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!selection(&thread).is_empty());
     assert_eq!(border(&app), ("Px(2.0)".into(), [0xff; 3]));
     app.shutdown().unwrap();
@@ -205,13 +205,13 @@ fn graph_node_drags_outlive_their_window_focus() {
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
         app.world.resource_mut::<WindowInputFrames>().begin_frame();
-        settle(&mut app);
+        run_until_idle(&mut app);
         if focus_lost_mid_drag {
             window_focus(&mut app, false);
-            settle(&mut app);
+            run_until_idle(&mut app);
         }
         pointer_frame(&mut app, end, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_ne!(
             std::fs::read(&source).unwrap(),
             before,
@@ -247,10 +247,10 @@ fn graph_property_drafts_commit_on_enter_or_blur_and_reject_invalid_values() {
     let changed = std::fs::read(&source).unwrap();
     assert_ne!(changed, after);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), after);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -273,7 +273,7 @@ fn graph_property_cancel_and_stale_revision_do_not_author_drafts() {
         })
         .unwrap();
     let external = std::fs::read(&source).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
     assert_eq!(std::fs::read(&source).unwrap(), external);
     let store = app.world.resource::<UiDocumentStore>();
@@ -321,7 +321,7 @@ fn graph_vector_channel_shows_the_document_value_once_a_stale_draft_is_dropped()
         })
         .unwrap();
     let external = std::fs::read(&source).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     // The draft was typed against a revision that is gone, so the focused
     // channel gives up what was typed for the value the document has now.
     assert_eq!(text(&app), shown);
@@ -338,7 +338,7 @@ fn graph_palette_creates_at_the_captured_canvas_point_and_is_undoable() {
     let before = std::fs::read(&source).unwrap();
     let create = menus::point(&app, entity, "graph-create", None);
     click_at(&mut app, create);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let filter = menus::point(&app, entity, "graph-create-filter", None);
     type_at(&mut app, filter, "acacia.test.node.new");
     assert_eq!(std::fs::read(&source).unwrap(), before);
@@ -352,7 +352,7 @@ fn graph_palette_creates_at_the_captured_canvas_point_and_is_undoable() {
         .iter()
         .any(|node| node.kind.key.as_str() == "acacia.test.node.new"));
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -367,7 +367,7 @@ fn graph_port_drag_connects_through_the_shared_authoring_service() {
         .handle()
         .command(|session| session.disconnect_graph_port_edges(OUTPUT).0)
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = std::fs::read(&source).unwrap();
     let point = |app: &App, key: &str| {
         let port = item(
@@ -385,10 +385,10 @@ fn graph_port_drag_connects_through_the_shared_authoring_service() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         thread
             .handle()
@@ -403,7 +403,7 @@ fn graph_port_drag_connects_through_the_shared_authoring_service() {
         1
     );
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -462,7 +462,7 @@ fn graph_boolean_and_vector_controls_edit_typed_properties_and_undo() {
     );
     thread.handle().command(|session| session.undo()).unwrap();
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -493,9 +493,9 @@ fn graph_node_drag_cancels_when_its_revision_changes() {
         .unwrap();
     let external = std::fs::read(&source).unwrap();
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), external);
     let state = thread.handle().read();
     assert_eq!(

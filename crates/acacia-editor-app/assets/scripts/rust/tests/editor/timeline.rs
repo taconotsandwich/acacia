@@ -48,7 +48,7 @@ pub(super) fn project_fixture() -> (
         .unwrap();
     let source = source_root.join(&asset.path);
     asset_preview::show(&mut app, "assets", "timeline");
-    settle(&mut app);
+    run_until_idle(&mut app);
     (temp, app, thread, entity, source)
 }
 
@@ -87,7 +87,7 @@ fn add_clip(app: &mut App, entity: acacia_core::Entity) {
         let point = menus::point(app, entity, id, None);
         click_at(app, point);
     }
-    settle(app);
+    run_until_idle(app);
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn timeline_toolbar_and_clip_gestures_use_source_history() {
     let end = [start[0] + scale(&app, entity), start[1]];
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     let preview = thread
         .handle()
@@ -130,7 +130,7 @@ fn timeline_toolbar_and_clip_gestures_use_source_history() {
         .start;
     assert!((preview - 1.0).abs() < 0.001);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let moved = std::fs::read(&source).unwrap();
     assert_ne!(moved, before);
     assert!(thread
@@ -141,10 +141,10 @@ fn timeline_toolbar_and_clip_gestures_use_source_history() {
         .drag
         .is_none());
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     thread.handle().command(|session| session.redo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), moved);
     let grip = clip_rect(&app, &thread, entity, "timeline-clip-end");
     let start = [
@@ -155,7 +155,7 @@ fn timeline_toolbar_and_clip_gestures_use_source_history() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let duration = thread
         .handle()
         .read()
@@ -179,7 +179,7 @@ fn timeline_toolbar_and_clip_gestures_use_source_history() {
         .clips
         .is_empty());
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), trimmed);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -199,7 +199,7 @@ fn cancelling_or_hiding_a_timeline_drag_leaves_source_untouched() {
         let end = [start[0] + scale(&app, entity), start[1]];
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert!(thread
             .handle()
             .read()
@@ -213,7 +213,7 @@ fn cancelling_or_hiding_a_timeline_drag_leaves_source_untouched() {
             viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
         }
         pointer_frame(&mut app, end, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert!(thread
             .handle()
             .read()
@@ -244,10 +244,10 @@ fn timeline_drags_outlive_their_window_focus() {
         let end = [start[0] + scale(&app, entity), start[1]];
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
-        settle(&mut app);
+        run_until_idle(&mut app);
         if focus_lost_mid_drag {
             window_focus(&mut app, false);
-            settle(&mut app);
+            run_until_idle(&mut app);
         }
         assert!(
             thread
@@ -260,7 +260,7 @@ fn timeline_drags_outlive_their_window_focus() {
             "{focus_lost_mid_drag}"
         );
         pointer_frame(&mut app, end, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert!(thread
             .handle()
             .read()
@@ -293,7 +293,7 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
         let end = [start[0] + scale(&app, entity), start[1]];
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert!(thread
             .handle()
             .read()
@@ -321,9 +321,9 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
             }
             _ => unreachable!(),
         }
-        settle(&mut app);
+        run_until_idle(&mut app);
         pointer_frame(&mut app, end, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert!(thread
             .handle()
             .read()
@@ -337,7 +337,7 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
             .handle()
             .with_session(move |session| session.select_asset(&asset))
             .unwrap();
-        settle(&mut app);
+        run_until_idle(&mut app);
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -445,7 +445,7 @@ fn only_a_press_on_another_clip_moves_the_clip_selection() {
         assert_eq!(selected_clip(&thread), clips[0], "{at:?}");
     }
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(selected_clip(&thread), clips[0]);
     let second = clip_body(&app, &thread, entity, 1);
     click_at(&mut app, second);

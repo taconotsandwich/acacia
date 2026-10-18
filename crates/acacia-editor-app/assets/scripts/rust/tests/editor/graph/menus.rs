@@ -23,7 +23,7 @@ fn open_context(app: &mut App, point: [f32; 2]) {
         app.update();
     }
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 fn context_command(app: &mut App, entity: acacia_core::Entity, key: &str) {
@@ -45,7 +45,7 @@ fn context_command(app: &mut App, entity: acacia_core::Entity, key: &str) {
 fn native_graph_menu_preserves_its_target_when_the_authored_popup_closes() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     app.world.resource_mut::<WindowMenus>().set_native(true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = std::fs::read(&source).unwrap();
     let point = node_point(&app, entity);
     open_context(&mut app, point);
@@ -61,7 +61,7 @@ fn native_graph_menu_preserves_its_target_when_the_authored_popup_closes() {
         request.id,
         Ok(Some("duplicate".into())),
     );
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         thread
             .handle()
@@ -76,7 +76,7 @@ fn native_graph_menu_preserves_its_target_when_the_authored_popup_closes() {
         3
     );
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     let point = node_point(&app, entity);
     open_context(&mut app, point);
@@ -100,7 +100,7 @@ fn native_graph_menu_preserves_its_target_when_the_authored_popup_closes() {
         request.id,
         Ok(Some("delete".into())),
     );
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), external);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -132,7 +132,7 @@ fn graph_edit_menu_retains_its_target_and_routes_duplicate_to_the_graph() {
         .world
         .resource_mut::<WindowMenus>()
         .activate(PRIMARY_WINDOW_ID, "undo", false));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     let point = node_point(&app, entity);
     click_at(&mut app, point);
@@ -140,12 +140,12 @@ fn graph_edit_menu_retains_its_target_and_routes_duplicate_to_the_graph() {
         .world
         .resource_mut::<WindowMenus>()
         .activate(PRIMARY_WINDOW_ID, "copy", false));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(app
         .world
         .resource_mut::<WindowMenus>()
         .activate(PRIMARY_WINDOW_ID, "paste", false));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         thread
             .handle()
@@ -191,7 +191,7 @@ fn graph_context_commands_use_the_captured_node_and_reject_a_changed_revision() 
         3
     );
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     let point = node_point(&app, entity);
     open_context(&mut app, point);
@@ -204,7 +204,7 @@ fn graph_context_commands_use_the_captured_node_and_reject_a_changed_revision() 
         })
         .unwrap();
     let external = std::fs::read(&source).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     context_command(&mut app, entity, "delete");
     assert_eq!(std::fs::read(&source).unwrap(), external);
     app.shutdown().unwrap();
@@ -291,7 +291,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     assert!(open(&app));
     // Slint's popovers stay open when their window loses focus.
     window_focus(&mut app, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(open(&app));
     window_focus(&mut app, true);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
@@ -360,7 +360,7 @@ fn a_held_down_steps_the_create_highlight_once_per_press() {
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
     assert_eq!(count(&thread), (6, 2));
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -398,7 +398,7 @@ fn a_held_delete_deletes_once_and_posts_nothing() {
     assert_eq!(nodes(&thread), count - 1);
     assert_eq!(toasts(&app, entity), posted, "a repeat posts nothing");
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -532,7 +532,7 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
         "enum dismissal gives focus back to the canvas it took it from"
     );
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();

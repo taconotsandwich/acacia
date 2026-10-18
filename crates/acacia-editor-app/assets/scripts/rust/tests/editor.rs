@@ -22,12 +22,6 @@ use acacia_window::{WindowState, Windows, PRIMARY_WINDOW_ID};
 mod support;
 use support::*;
 
-fn settle(app: &mut App) {
-    for _ in 0..4 {
-        app.update();
-    }
-}
-
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
@@ -36,26 +30,13 @@ fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
         position,
         if pressed { &["LeftButton"] } else { &[] },
     );
-    app.update();
+    host_frame(app);
 }
 
 fn click_at(app: &mut App, position: [f32; 2]) {
     pointer_frame(app, position, true);
     pointer_frame(app, position, false);
-    app.world
-        .resource_mut::<acacia_window::WindowInputFrames>()
-        .begin_frame();
-    settle(app);
-}
-
-/// Turn the window's text input on or off, as the platform does once a field
-/// takes or gives up the keyboard; a headless frame never does it itself.
-fn text_input(app: &mut App, enabled: bool) {
-    app.world
-        .resource_mut::<Windows>()
-        .get_mut(PRIMARY_WINDOW_ID)
-        .unwrap()
-        .text_input_enabled = enabled;
+    run_until_idle(app);
 }
 
 /// Give the window focus or take it away, as the platform reports either.
@@ -120,7 +101,7 @@ fn type_field(
         acacia_ui_api::UiActionModifiers::EMPTY,
         acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Text(value))
     ));
-    settle(app);
+    run_until_idle(app);
 }
 
 fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui::UiActionSource) {
@@ -148,7 +129,33 @@ fn finish_field(
             }
         ))
     ));
-    settle(app);
+    run_until_idle(app);
+}
+
+/// An editor that asks for the next frame on every update never goes idle.
+/// The driver gives up after 16 frames and says so, rather than settling after
+/// a fixed count and hiding the runaway.
+#[test]
+fn driver_fails_a_runaway_frame_demand_after_16_frames() {
+    let (mut app, thread, _entity) = fixture();
+    let frames = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = frames.clone();
+    app.add_exclusive_system(acacia_ecs::Phase::Update, move |world| {
+        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        world.resource::<acacia_app::FrameDemand>().request_frame();
+    });
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        run_until_idle(&mut app);
+    }))
+    .expect_err("a frame demand that never ends fails the driver");
+    let message = failure
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .unwrap_or_default();
+    assert!(message.contains("after 16 frames"), "{message}");
+    assert_eq!(frames.load(std::sync::atomic::Ordering::SeqCst), 16);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
 }
 
 #[test]
@@ -164,7 +171,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         .command(|session| session.create_node())
         .unwrap()
         .is_success());
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread
         .handle()
         .read()
@@ -237,7 +244,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         before,
         "one undo must restore the entire field edit"
     );
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         acacia_ui::presentation_binding(
             app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
@@ -262,7 +269,7 @@ fn inspector_draft_cannot_edit_a_new_selection() {
         .handle()
         .command(|session| session.create_node())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let original_node = thread.handle().read().snapshot.selected_node_id.clone();
     let source = position_source(&app, &thread, entity);
     type_field(&mut app, entity, &source, "77");
@@ -270,7 +277,7 @@ fn inspector_draft_cannot_edit_a_new_selection() {
         .handle()
         .command(|session| session.create_node())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let selected = thread.handle().read();
     assert_ne!(selected.snapshot.selected_node_id, original_node);
     let before = selected.snapshot.selected_node_position.clone();
@@ -305,7 +312,7 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
             session.create_node();
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let original = fields::panel(&thread).target;
     let name = menus::point(&app, entity, "inspector-name", None);
     click_at(&mut app, name);
@@ -321,16 +328,12 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
         );
         (field, acacia_ui::UiActionSource::new(document, node))
     };
-    text_input(&mut app, true);
     type_field(&mut app, entity, &source, "Parked");
     thread
         .handle()
         .command(|session| session.create_node())
         .unwrap();
-    settle(&mut app);
-    // The park clears focus through the engine, which publishes the blur.
-    text_input(&mut app, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let target = fields::panel(&thread).target;
     assert_ne!(target.id, original.id);
     {

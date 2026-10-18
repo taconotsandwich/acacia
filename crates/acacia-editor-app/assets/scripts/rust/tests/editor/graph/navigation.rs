@@ -45,7 +45,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
     drive(&mut app, start, &["MiddleButton"]);
     drive(&mut app, end, &["MiddleButton"]);
     drive(&mut app, end, &[]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let view = thread
         .handle()
         .read()
@@ -169,12 +169,12 @@ fn graph_pan_cancels_on_escape_hide_and_reload() {
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
-                settle(&mut app);
+                run_until_idle(&mut app);
             }
             _ => unreachable!(),
         }
         drive(&mut app, end, &[]);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(
             thread
                 .handle()
@@ -191,7 +191,7 @@ fn graph_pan_cancels_on_escape_hide_and_reload() {
         if reason == "hide" {
             asset_preview::show(&mut app, "viewport", "graph");
         }
-        settle(&mut app);
+        run_until_idle(&mut app);
     }
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
@@ -254,7 +254,7 @@ fn graph_wheel_zoom_keeps_the_surface_point_under_the_pointer() {
         });
         app.update();
         app.world.resource_mut::<WindowInputFrames>().begin_frame();
-        settle(app);
+        run_until_idle(app);
         thread
             .handle()
             .read()

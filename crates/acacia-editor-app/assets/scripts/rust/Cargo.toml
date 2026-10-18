@@ -39,6 +39,7 @@ toml_edit.workspace = true
 acacia-console = { path = "../../../../acacia-console" }
 acacia-profiler = { path = "../../../../acacia-profiler" }
 acacia-app = { path = "../../../../acacia-app" }
+acacia-ecs = { path = "../../../../acacia-ecs" }
 acacia-input = { path = "../../../../acacia-input" }
 acacia-loader = { path = "../../../../acacia-loader" }
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }

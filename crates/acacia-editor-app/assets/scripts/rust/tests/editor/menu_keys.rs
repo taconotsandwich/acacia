@@ -16,22 +16,11 @@ pub(super) fn hover(app: &mut App, point: [f32; 2]) {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 pub(super) fn key(app: &mut App, name: &str) {
     viewport::keys(app, &[(name, true), (name, false)]);
-}
-
-/// Let `seconds` of script time pass, as a host does between frames.
-pub(super) fn wait(app: &mut App, seconds: f64) {
-    app.world
-        .resource_mut::<acacia_scripting_core::time::TimeResource>()
-        .elapsed += seconds;
-    app.world
-        .resource_mut::<acacia_window::WindowInputFrames>()
-        .begin_frame();
-    settle(app);
 }
 
 pub(super) fn current(app: &App, entity: acacia_core::Entity, group: &str, key: &str) -> bool {
@@ -237,7 +226,7 @@ fn a_press_away_closes_the_menu_without_acting() {
             session.snapshot().selected_node_id
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     menus::open(&mut app, entity, "menu-file");
     let blank = menus::point(&app, entity, "hierarchy-blank", None);
     click_at(&mut app, blank);
@@ -249,7 +238,7 @@ fn a_press_away_closes_the_menu_without_acting() {
     frames.drive_pointer(PRIMARY_WINDOW_ID, blank, &["RightButton"]);
     app.update();
     pointer_frame(&mut app, blank, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!is_open(&app, entity, "menu-edit"));
     assert!(!is_open(&app, entity, "hierarchy-menu"));
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);
@@ -269,7 +258,7 @@ fn closing_a_menu_gives_focus_back_and_its_items_keep_working() {
     app.world
         .resource_mut::<acacia_ui::script::UiPresentationCommands>()
         .focus(input.element);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(focused(&app, entity), Some(input.node));
     menus::open(&mut app, entity, "menu-edit");
     key(&mut app, "Escape");

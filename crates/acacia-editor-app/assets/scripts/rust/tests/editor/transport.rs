@@ -100,7 +100,7 @@ fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThread, acacia_c
         .with_session(move |session| session.install_play_backend(backend))
         .unwrap()
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     (temp, app, thread, entity)
 }
 
@@ -165,16 +165,16 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     );
 
     app.world.resource_mut::<EditorWorkflow>().is_building = true;
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         state(&app, entity, "world-transport-play"),
         (true, false, false)
     );
     app.world.resource_mut::<EditorWorkflow>().is_building = false;
-    settle(&mut app);
+    run_until_idle(&mut app);
 
     enter(&mut app, &thread, entity);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!state(&app, entity, "world-transport-play").0);
     assert_eq!(
         state(&app, entity, "world-transport-stop"),
@@ -283,12 +283,12 @@ fn a_failed_play_action_is_reported_in_the_console() {
     let broken = backend.broken.clone();
     let (_temp, mut app, thread, entity) = project(backend);
     enter(&mut app, &thread, entity);
-    settle(&mut app);
+    run_until_idle(&mut app);
     press(&mut app, entity, "world-transport-pause");
     assert_eq!(play_state(&thread), PlaySessionState::Paused);
     broken.store(true, Ordering::SeqCst);
     press(&mut app, entity, "world-transport-step");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let error = thread
         .handle()
         .read()
