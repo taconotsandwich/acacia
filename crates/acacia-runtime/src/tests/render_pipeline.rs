@@ -90,7 +90,6 @@ fn baked_renderer(name: &str, asset_type: &str, feature: &str) -> acacia_loader:
     let config = acacia_render::PipelineConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path: None,
-        y_sort_scale: None,
         isometric_angle: None,
         features: vec![acacia_render::FeatureConfig {
             id: feature.to_string(),

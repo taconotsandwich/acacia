@@ -329,7 +329,7 @@ fn write_two_family_renderer_project(project_dir: &std::path::Path, packages: &s
     write_settings_file(
         project_dir,
         "assets/rendering/second_renderer.acaciadata",
-        "type = \"AcaciaRendererAsset2D\"\ny_sort_scale = 4.0\nfeature_assets = []\n",
+        "type = \"AcaciaRendererAsset2D\"\nisometric_angle = 30.0\nfeature_assets = []\n",
     );
     write_settings_file(
         project_dir,
@@ -396,7 +396,7 @@ fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
             .expect("the second 2D renderer is baked"),
     )
     .unwrap();
-    assert_eq!(second.y_sort_scale, Some(4.0));
+    assert_eq!(second.isometric_angle, Some(30.0));
     let config_3d = acacia_render::PipelineConfig::from_binary(
         manifest.renderers.pipeline(renderer_3d).unwrap(),
     )

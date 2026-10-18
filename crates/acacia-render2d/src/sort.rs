@@ -192,27 +192,11 @@ impl IsometricProjection {
     }
 }
 
-/// Project-configured scale applied to the world-space depth of `YSort` /
-/// `IsometricSort` entities (see [`sort_depth`]).
-///
-/// Authored as `y_sort_scale` on `AcaciaRendererAsset2D` and installed by
-/// [`apply_sort_settings`] when that renderer is applied.
-#[derive(Debug, Clone, Copy)]
-pub struct YSortScale(pub f32);
-
-impl Default for YSortScale {
-    fn default() -> Self {
-        Self(1.0)
-    }
-}
-
-impl Resource for YSortScale {}
-
 /// The depth `entity` sorts by after its sort layer and order, as Unity's
 /// transparency sort axis does: `-y` of `position` under [`YSort`], the
-/// negated [`IsometricProjection`] under [`IsometricSort`], each times
-/// [`YSortScale`], and `0` otherwise. A larger depth draws later, so under
-/// `+Y` up the lower of two `YSort` sprites draws in front.
+/// negated [`IsometricProjection`] under [`IsometricSort`], and `0`
+/// otherwise. A larger depth draws later, so under `+Y` up the lower of
+/// two `YSort` sprites draws in front.
 ///
 /// `position` is the entity's transform before any parallax offset, so a
 /// parallax layer keeps its order as the camera moves.
@@ -222,22 +206,17 @@ pub fn sort_depth(world: &World, entity: Entity, position: Vec2) -> f32 {
     if !ysort && !isometric {
         return 0.0;
     }
-    let scale = world
-        .get_resource::<YSortScale>()
-        .map(|scale| *scale)
-        .unwrap_or_default()
-        .0;
     if ysort {
         if isometric {
             tracing::error!("entity has both YSort and IsometricSort; preferring YSort");
         }
-        return -position.y * scale;
+        return -position.y;
     }
     let projection = world
         .get_resource::<IsometricProjection>()
         .map(|projection| *projection)
         .unwrap_or_default();
-    -projection.project(position) * scale
+    -projection.project(position)
 }
 
 /// The 2D pass's sort key for one sprite drawn from `atlas`: its sort layer
@@ -269,9 +248,6 @@ pub fn sprite_sort_key(
 
 /// Apply the sort settings carried by a compiled 2D renderer asset.
 pub fn apply_sort_settings(world: &mut World, config: &PipelineConfig) {
-    if let Some(scale) = config.y_sort_scale {
-        world.insert_resource(YSortScale(scale));
-    }
     if let Some(angle) = config.isometric_angle {
         world.insert_resource(IsometricProjection::from_angle_degrees(angle));
     }

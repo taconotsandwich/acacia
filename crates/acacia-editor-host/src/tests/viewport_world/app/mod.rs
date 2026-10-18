@@ -401,7 +401,6 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
     let config = PipelineConfig {
         asset_type: Some("AcaciaRendererAsset3D".to_string()),
         rendering_path: None,
-        y_sort_scale: None,
         isometric_angle: None,
         features: vec![FeatureConfig {
             id: "acacia::bloom".to_string(),

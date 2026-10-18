@@ -8,7 +8,7 @@
 //!   runtime handles (see [`loader::SpriteLoader`])
 //! - Components: [`SpriteRenderer`], [`ParallaxOffset`]
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
-//! - Resources: [`SortLayers`], [`IsometricProjection`], [`YSortScale`], [`PixelsPerUnit`],
+//! - Resources: [`SortLayers`], [`IsometricProjection`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
 //! - [`RenderPlugin2D`] — owns the single painter-ordered 2D render feature
@@ -140,7 +140,7 @@ pub use renderer::{
 #[cfg(feature = "render")]
 pub use sort::{
     apply_sort_settings, sort_depth, sprite_sort_key, IsometricProjection, IsometricSort,
-    ParallaxLayer, SortLayers, UnknownSortLayer, YSort, YSortScale,
+    ParallaxLayer, SortLayers, UnknownSortLayer, YSort,
 };
 #[cfg(feature = "render")]
 pub use sort_key::{

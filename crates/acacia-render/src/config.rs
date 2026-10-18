@@ -44,8 +44,6 @@ pub struct PipelineConfig {
     #[serde(default)]
     pub rendering_path: Option<i64>,
     #[serde(default)]
-    pub y_sort_scale: Option<f32>,
-    #[serde(default)]
     pub isometric_angle: Option<f32>,
     #[serde(default)]
     pub features: Vec<FeatureConfig>,

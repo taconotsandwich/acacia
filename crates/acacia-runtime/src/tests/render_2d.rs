@@ -6,7 +6,6 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
     let pipeline = acacia_render::PipelineConfig {
         asset_type: Some("AcaciaRendererAsset2D".to_string()),
         rendering_path: None,
-        y_sort_scale: Some(100.0),
         isometric_angle: Some(30.0),
         features: Vec::new(),
     };
@@ -57,44 +56,6 @@ fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
         "axis.y mismatch: {} vs {expected_sin}",
         proj.axis.y
     );
-}
-
-#[cfg(feature = "acacia-rendering2d")]
-#[test]
-fn y_sort_scale_from_authored_renderer_is_applied_after_sprite_plugin() {
-    let config = authored_2d_runtime_config();
-    let mut app = app_with_runtime_2d_plugins(&config);
-    apply_project_renderer_merge(&mut app.world, &config)
-        .expect("authored 2D renderer merge succeeds");
-
-    let scale = app
-        .world
-        .get_resource::<acacia_render2d::YSortScale>()
-        .expect("YSortScale resource should be present");
-    assert_eq!(scale.0, 100.0);
-}
-
-#[cfg(feature = "acacia-rendering2d")]
-#[test]
-fn authored_renderer_merge_overwrites_sprite_plugin_y_sort_scale_default() {
-    let config = authored_2d_runtime_config();
-    let mut app = app_with_runtime_2d_plugins(&config);
-
-    let default_scale = app
-        .world
-        .get_resource::<acacia_render2d::YSortScale>()
-        .expect("SpritePlugin should default the YSortScale resource");
-    assert_eq!(default_scale.0, 1.0);
-    drop(default_scale);
-
-    apply_project_renderer_merge(&mut app.world, &config)
-        .expect("authored 2D renderer merge succeeds");
-
-    let authored_scale = app
-        .world
-        .get_resource::<acacia_render2d::YSortScale>()
-        .expect("authored renderer should preserve the YSortScale resource");
-    assert_eq!(authored_scale.0, 100.0);
 }
 
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]

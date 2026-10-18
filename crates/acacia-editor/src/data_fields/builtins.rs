@@ -24,10 +24,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         "AcaciaRendererAsset2D" => Some(renderer_schema(
             type_header,
             "AcaciaRendererAsset2D",
-            vec![
-                field("y_sort_scale", FieldType::F32),
-                field("isometric_angle", FieldType::F32),
-            ],
+            vec![field("isometric_angle", FieldType::F32)],
         )),
         "AcaciaShadowFeature" => Some(feature_schema(
             type_header,

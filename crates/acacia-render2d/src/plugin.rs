@@ -20,9 +20,7 @@ use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::SpriteLoader;
 use crate::parallax::{parallax_offset_system, ParallaxOffset, ParallaxOffsetScratch};
 use crate::renderer::SpriteRenderer;
-use crate::sort::{
-    IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort, YSortScale,
-};
+use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort};
 use crate::sort_serde::{
     register_isometric_sort_descriptor, register_parallax_layer_descriptor,
     register_ysort_descriptor,
@@ -67,9 +65,6 @@ impl Plugin for SpritePlugin {
         }
         if app.world.get_resource::<IsometricProjection>().is_none() {
             app.add_resource(IsometricProjection::default());
-        }
-        if app.world.get_resource::<YSortScale>().is_none() {
-            app.add_resource(YSortScale::default());
         }
         if app.world.get_resource::<PixelsPerUnit>().is_none() {
             app.add_resource(PixelsPerUnit::default());
