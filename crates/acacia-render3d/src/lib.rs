@@ -5,7 +5,6 @@
 pub mod camera3d;
 pub mod camera_selection3d;
 pub mod camera_serde;
-pub mod camera_source3d;
 pub mod components;
 pub mod decal;
 pub mod gpu_cull;
@@ -32,7 +31,6 @@ pub use camera_selection3d::{
     main_camera3d, render_camera3d, select_main_camera3d, ExclusiveCamera3D,
 };
 pub use camera_serde::register_camera_descriptor;
-pub use camera_source3d::{camera3d_render_source, camera3d_sources_into};
 pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};
 pub use decal::{Decal, DecalChannels};
 pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};

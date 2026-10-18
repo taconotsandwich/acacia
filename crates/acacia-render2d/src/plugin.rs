@@ -13,7 +13,7 @@ use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
-use crate::camera2d::{camera2d_sources_into, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera2d_serde::register_camera2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
@@ -77,16 +77,6 @@ impl Plugin for SpritePlugin {
         if app.world.get_resource::<ScreenSize>().is_none() {
             app.add_resource(ScreenSize::default());
         }
-        if app
-            .world
-            .get_resource::<acacia_render::CameraSourceProviders>()
-            .is_none()
-        {
-            app.add_resource(acacia_render::CameraSourceProviders::new());
-        }
-        app.world
-            .resource_mut::<acacia_render::CameraSourceProviders>()
-            .register(camera2d_sources_into);
         if app.world.get_resource::<ParallaxOffsetScratch>().is_none() {
             app.add_resource(ParallaxOffsetScratch::default());
         }

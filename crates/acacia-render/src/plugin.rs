@@ -4,7 +4,6 @@ use acacia_app::plugin::Plugin;
 use acacia_ecs::Phase;
 
 use crate::camera::CameraViewportProviders;
-use crate::camera_source::CameraSourceProviders;
 use crate::graph::RenderGraph;
 #[cfg(feature = "immediate")]
 use crate::immediate::{
@@ -39,9 +38,6 @@ impl Plugin for RenderCorePlugin {
             .is_none()
         {
             app.add_resource(CameraViewportProviders::new());
-        }
-        if app.world.get_resource::<CameraSourceProviders>().is_none() {
-            app.add_resource(CameraSourceProviders::new());
         }
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());

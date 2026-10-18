@@ -32,7 +32,6 @@ fn render_core_plugin_registers_render_pipeline_settings() {
     app.add_plugin(RenderCorePlugin);
 
     let _ = app.world.resource::<RenderPipelineSettings>();
-    let _ = app.world.resource::<CameraSourceProviders>();
     assert!(app.world.get_resource::<VisibilityBitset3D>().is_none());
     assert!(app.world.get_resource::<SkinnedMeshGpuStore>().is_none());
     assert!(app
