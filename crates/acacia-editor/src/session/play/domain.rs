@@ -1,11 +1,13 @@
 use std::path::Path;
 
+use crate::play::frame_ring::FrameRing;
 use crate::play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame,
+    PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame,
     ScriptReloadResult,
 };
 
+use super::frames::PlayFrames;
 use super::{overlay_live_transforms, PlayDomain, PlayFrame, PlayStatus};
 
 impl PlayDomain {
@@ -97,12 +99,36 @@ impl PlayDomain {
     ) -> Result<Vec<PlayLog>, PlayError> {
         self.session_state = PlaySessionState::Starting;
         self.own_loop = None;
+        self.frames = None;
         let backend = self
             .backend
             .as_mut()
             .expect("backend checked before world serialization");
+        // The session learns its ring before it enters, so its first frame
+        // already reaches the Game View. A backend that does not draw its own
+        // frames refuses it, and the editor draws the game instead.
+        let mut logs = Vec::new();
+        match PlayFrames::ring(self.viewport) {
+            Ok((ring, target)) => {
+                if backend.set_present(target).is_ok() {
+                    self.frames = Some(PlayFrames::new(ring, self.viewport.scale_factor));
+                }
+            }
+            Err(error) => logs.push(PlayLog::new(
+                PlayLogLevel::Warn,
+                format!("The editor draws the Game View itself: {error}"),
+                "play",
+            )),
+        }
         let outcome = backend.enter(world, project_root);
-        let result = self.finish_step(outcome, PlaySessionState::Playing)?;
+        let result = match self.finish_step(outcome, PlaySessionState::Playing) {
+            Ok(result) => result,
+            Err(error) => {
+                self.frames = None;
+                return Err(error);
+            }
+        };
+        logs.extend(result.logs);
         // A backend with a loop of its own enters paused, and the next step
         // starts it if Play is still running by then: an error in the enter
         // logs pauses Play first.
@@ -111,7 +137,7 @@ impl PlayDomain {
             .set_run_mode(PlayRunMode::Paused)
             .ok()
             .map(|()| PlayRunMode::Paused);
-        Ok(result.logs)
+        Ok(logs)
     }
 
     pub(super) fn pause(&mut self) -> Result<(), String> {
@@ -142,12 +168,36 @@ impl PlayDomain {
         self.viewport
     }
 
+    /// Send the Game View's size to the session. A session that draws its
+    /// own frames gets a ring of the new size and scale too, and the Game
+    /// View keeps showing the ring before until the session presents into it.
     pub(super) fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), String> {
         self.viewport = viewport;
-        let backend = self.backend_mut()?;
-        backend
-            .set_viewport(viewport)
+        self.backend()?;
+        self.send_viewport(viewport)
             .map_err(|error| format!("Game view update failed: {error}"))
+    }
+
+    fn send_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        let backend = self.backend.as_mut().expect("backend checked above");
+        backend.set_viewport(viewport)?;
+        let Some(frames) = self.frames.as_mut().filter(|frames| !frames.fits(viewport)) else {
+            return Ok(());
+        };
+        let (ring, target) =
+            PlayFrames::ring(viewport).map_err(|error| PlayError::backend(error.to_string()))?;
+        backend.set_present(target)?;
+        frames.replace(ring, viewport.scale_factor);
+        Ok(())
+    }
+
+    /// The ring holding the frame the Game View shows, while a session that
+    /// draws its own frames is active.
+    pub(super) fn frames(&self) -> Option<&FrameRing> {
+        self.frames
+            .as_ref()
+            .filter(|_| self.session_state.is_active())
+            .map(PlayFrames::shown)
     }
 
     /// Advance the session by `frames` frames, or, while Play runs on the
@@ -190,6 +240,9 @@ impl PlayDomain {
                 Err(error) => (Vec::new(), Err(error)),
             }
         };
+        if let Some(frames) = &mut self.frames {
+            frames.settle();
+        }
         let outcome = self
             .finish_step(outcome, resume_state)
             .map_err(|error| format!("Play failed: {error}"));
@@ -228,6 +281,7 @@ impl PlayDomain {
         self.session_state = PlaySessionState::Stopping;
         self.own_loop = None;
         let outcome = self.backend.as_mut().expect("backend checked above").exit();
+        self.frames = None;
         match outcome {
             Ok(()) => {
                 self.session_state = PlaySessionState::Stopped;
@@ -375,6 +429,7 @@ impl PlayDomain {
             .ok_or_else(|| "no play backend is installed".to_string())?;
         backend.exit().map_err(|error| error.to_string())?;
         self.own_loop = None;
+        self.frames = None;
         self.session_state = PlaySessionState::Stopped;
         Ok(())
     }

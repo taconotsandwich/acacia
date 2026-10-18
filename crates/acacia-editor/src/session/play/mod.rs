@@ -6,6 +6,7 @@ use crate::play::{
 
 mod commands;
 mod domain;
+mod frames;
 
 #[derive(Clone)]
 pub struct PlayFrame {
@@ -28,6 +29,9 @@ pub(super) struct PlayDomain {
     /// own, or `None` while the session is advanced by stepping it.
     own_loop: Option<PlayRunMode>,
     viewport: PlayViewport,
+    /// The rings a backend that draws its own frames presents into, or
+    /// `None` while the editor draws the game itself.
+    frames: Option<frames::PlayFrames>,
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,

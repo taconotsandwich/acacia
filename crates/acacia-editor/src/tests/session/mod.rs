@@ -42,6 +42,8 @@ mod jobs_assets;
 mod jobs_build;
 #[path = "play.rs"]
 mod play;
+#[path = "play_frames.rs"]
+mod play_frames;
 #[path = "presets.rs"]
 mod presets;
 #[path = "project_context.rs"]

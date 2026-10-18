@@ -6,6 +6,7 @@ use std::time::Duration;
 use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
 use acacia_core::AssetId;
+use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
@@ -203,6 +204,18 @@ impl ViewportRenderer {
         _surface: acacia_editor::viewport::ViewportSurfaceKind,
     ) -> Presentation {
         Presentation::Unavailable
+    }
+
+    pub fn present_ring_frame(&mut self, _ring: &FrameRing) -> Presentation {
+        Presentation::Unavailable
+    }
+
+    pub fn shows_ring_frame(&self, _ring: &FrameRing) -> bool {
+        false
+    }
+
+    pub fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
+        Err("viewport capture requires the rendering3d editor package".into())
     }
 
     pub fn trim_presentation(&mut self) {}

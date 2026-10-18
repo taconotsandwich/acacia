@@ -471,6 +471,26 @@ fn drive_game_view_surface(
         }
     }
 
+    // A session that draws its own frames is shown as it drew them, and the
+    // renderer draws no game of its own. A hidden view leaves the newest
+    // frame in the ring for when it is shown again.
+    if let Some(ring) = session.play_frames() {
+        let frame = if visible {
+            match renderer.present_ring_frame(ring) {
+                Presentation::Published(surface) => Some(surface),
+                Presentation::Busy | Presentation::Unavailable => None,
+            }
+        } else {
+            keep_presentation(renderer, visible)
+        };
+        return GameViewSurfaceTick {
+            advanced: frame.is_some(),
+            frame,
+            camera_status: None,
+            play_error: None,
+        };
+    }
+
     let requested_frames = *frame_requests;
     let should_render = *measured
         && editor_surface_should_render(

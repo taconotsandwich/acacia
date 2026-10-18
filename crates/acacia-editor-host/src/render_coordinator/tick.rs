@@ -75,11 +75,21 @@ impl RenderCoordinator {
         let shared_game_view_surface =
             game_view_surface_metrics(metrics.game_view, metrics.world, session.game_view_size());
         let mut step_error = None;
+        // A session that draws its own frames shows them in the Game View, so
+        // its world is read only for a scene view that draws it.
+        let reads_world = viewport_visible || session.play_frames().is_none();
         let live_frame = if stepping && (viewport_visible || game_view_visible) {
             let current = session.play_viewport();
             let viewport = shared_game_view_surface.map(|surface| surface.play_viewport(current));
-            match session.step_play_frame(1, viewport) {
-                Ok((_, frame)) => Some(frame),
+            let stepped = if reads_world {
+                session
+                    .step_play_frame(1, viewport)
+                    .map(|(_, frame)| Some(frame))
+            } else {
+                session.step_play_at(1, viewport).map(|_| None)
+            };
+            match stepped {
+                Ok(frame) => frame,
                 Err(error) => {
                     step_error = Some(format!("play stopped: {error}"));
                     None
