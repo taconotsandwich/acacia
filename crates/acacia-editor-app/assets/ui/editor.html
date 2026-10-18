@@ -400,17 +400,6 @@
           <div class="dialog-actions"><button id="new-project-cancel" class="flat-button" data-action="new-project-cancel" data-bind-enabled="new-project-editable" focusable="false"><label>Cancel</label><ui-use component="tooltip" text="Cancel"></ui-use></button><button id="new-project-confirm" class="flat-button prominent" data-action="new-project-confirm" data-bind-enabled="new-project-editable" focusable="false"><label>Create</label><ui-use component="tooltip" text="Create"></ui-use></button></div>
         </div>
       </div>
-      <div id="rebuild-backdrop" class="modal-backdrop" data-bind-visible="rebuild-open" data-action="cancel-rebuild" focusable="false">
-        <div id="rebuild-dialog" class="dialog" data-action="modal-panel" focusable="false">
-          <label id="rebuild-title" class="panel-title" data-bind-text="rebuild-title"></label>
-          <div class="dialog-group"><label class="dialog-message dim" data-bind-text="rebuild-reason"></label><label id="rebuild-question" class="dialog-message">Rebuild before entering Play?</label></div>
-          <div class="dialog-actions">
-            <button class="flat-button" data-action="cancel-rebuild" focusable="false"><label>Cancel</label><ui-use component="tooltip" text="Cancel"></ui-use></button>
-            <button class="flat-button" data-action="play-anyway" focusable="false"><label>Play Anyway</label><ui-use component="tooltip" text="Play Anyway"></ui-use></button>
-            <button class="flat-button prominent" data-action="rebuild" focusable="false"><label>Rebuild and Play</label><ui-use component="tooltip" text="Rebuild and Play"></ui-use></button>
-          </div>
-        </div>
-      </div>
     </div>
     <div id="notifications" data-items="notifications" data-item-template="notification" data-bind-visible="main-window"></div>
     <div id="dock-avatar"><img src="project://assets/ui/icons/squares-2x2.png"><label data-bind-text="dock-avatar-title"></label></div>

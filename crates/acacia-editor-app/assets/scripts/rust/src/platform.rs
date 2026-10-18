@@ -15,6 +15,7 @@ pub enum PlatformRequest {
     CreateProject(acacia_editor_host::new_project::NewProjectDraft),
     OpenRecentProject(std::path::PathBuf),
     Document(acacia_editor_host::document_workflow::DocumentIntent),
+    RebuildBeforePlay(acacia_editor_host::play_builds::PlayBuildPrompt),
 }
 
 #[derive(Default)]

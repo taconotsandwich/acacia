@@ -57,21 +57,6 @@ impl EditorShell {
                 return Some(Ok(()));
             }
         }
-        if let Some(mut workflow) = cx.resource_mut::<EditorWorkflow>() {
-            if workflow.rebuild.is_some() {
-                if let (Some(UiActionPayloadData::Command(command)), Some(metrics)) =
-                    (event.payload(), metrics)
-                {
-                    if ["rebuild", "play-anyway", "cancel-rebuild"]
-                        .iter()
-                        .any(|name| acacia_ui_api::UiActionId::from_name(name) == command.action)
-                    {
-                        return workflow.dispatch(command.action, session, metrics);
-                    }
-                }
-                return Some(Ok(()));
-            }
-        }
         if self.inspector.take_picker_build(event, session) {
             return self.command(
                 acacia_ui_api::UiActionId::from_name("build-scripts"),

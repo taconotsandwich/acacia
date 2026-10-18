@@ -111,8 +111,8 @@ impl EditorShell {
         }
         if let Some(metrics) = metrics {
             if let Some(result) = cx
-                .resource_mut::<EditorWorkflow>()
-                .and_then(|mut workflow| workflow.dispatch(action, session, metrics))
+                .resource::<EditorWorkflow>()
+                .and_then(|workflow| workflow.dispatch(action, session, metrics))
             {
                 return Some(result);
             }

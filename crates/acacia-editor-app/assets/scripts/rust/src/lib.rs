@@ -275,9 +275,6 @@ impl Update for EditorShell {
                 .resource::<EditorPlatform>()
                 .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
                 || self.inspector.picker_open()
-                || cx
-                    .resource::<EditorWorkflow>()
-                    .is_some_and(|workflow| workflow.rebuild.is_some())
             {
                 continue;
             }
@@ -547,10 +544,7 @@ impl Update for EditorShell {
         let modal_open = cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
-            || self.inspector.picker_open()
-            || cx
-                .resource::<EditorWorkflow>()
-                .is_some_and(|workflow| workflow.rebuild.is_some());
+            || self.inspector.picker_open();
         if modal_open {
             self.pending_native_context = None;
             if let Some(mut dock) = cx.resource_mut::<EditorDock>() {

@@ -63,10 +63,16 @@ fn receive(world: &mut World) {
             .resource_mut::<acacia_editor_ui::profiler::EditorProfiler>()
             .receive(profiler);
     }
-    let workflow = world.resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>();
-    workflow.is_building = frame.is_building;
+    world
+        .resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>()
+        .is_building = frame.is_building;
     if let Some(prompt) = frame.rebuild_prompt {
-        workflow.rebuild = Some((prompt.title.to_owned(), prompt.reason));
+        // Actions already queued for this frame wait behind the prompt.
+        let platform = world.resource_mut::<acacia_editor_ui::platform::EditorPlatform>();
+        platform
+            .requests
+            .push(acacia_editor_ui::platform::PlatformRequest::RebuildBeforePlay(prompt));
+        platform.dialog_open = true;
     }
     let frames = world.resource_mut::<SurfaceFrames>();
     frames.receive(

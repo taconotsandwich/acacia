@@ -143,10 +143,7 @@ impl crate::EditorShell {
                 || self.inspector.picker_open()
                 || cx
                     .resource::<crate::platform::EditorPlatform>()
-                    .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
-                || cx
-                    .resource::<crate::workflow::EditorWorkflow>()
-                    .is_some_and(|workflow| workflow.rebuild.is_some());
+                    .is_some_and(|platform| platform.dialog_open || platform.new_project.open);
             let result = if blocked && matches!(result.result, Ok(Some(_))) {
                 Err("The editor state changed; the menu action was discarded.".into())
             } else {

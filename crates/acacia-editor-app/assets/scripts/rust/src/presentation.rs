@@ -86,25 +86,3 @@ pub fn publish_transport(
         },
     );
 }
-
-pub fn publish_workflow(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
-    workflow: &crate::workflow::EditorWorkflow,
-) {
-    flag(
-        commands,
-        document,
-        "rebuild-open",
-        workflow.rebuild.is_some(),
-    );
-    let (title, reason) = workflow
-        .rebuild
-        .as_ref()
-        .map(|(title, reason)| (title.as_str(), reason.as_str()))
-        .unwrap_or_default();
-    for (name, text) in [("rebuild-title", title), ("rebuild-reason", reason)] {
-        let value = commands.text_value(text);
-        commands.set_binding(document, UiBindingId::from_name(name), value);
-    }
-}
