@@ -159,6 +159,36 @@ fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
     assert_ne!(r.editor_camera_2d_position, start_2d);
 }
 
+/// A chosen 2D mode drives 2D navigation even before the scene holds
+/// anything 2D: in an empty scene a pan moves the 2D editor camera, the 2D
+/// view is up, and the 3D rig stays where it was.
+#[test]
+fn chosen_2d_mode_navigates_in_2d_in_an_empty_scene() {
+    let mut r = ViewportRenderer::new(1280, 720);
+    r.set_view_mode(ViewportViewMode::D2);
+    let start_eye = r.editor_camera.eye();
+    let start_target = r.editor_camera.target();
+    let start_2d = r.editor_camera_2d_position;
+
+    r.pan_view(100.0, 0.0);
+
+    assert!(
+        r.editor_2d_view_rect().is_some(),
+        "the empty scene shows the 2D view"
+    );
+    assert!(
+        r.editor_camera_2d_position.x < start_2d.x,
+        "a pan in 2D mode moves the 2D camera, got {:?} from {start_2d:?}",
+        r.editor_camera_2d_position
+    );
+    assert_eq!(
+        r.editor_camera.target(),
+        start_target,
+        "the 3D rig stays put"
+    );
+    assert_eq!(r.editor_camera.eye(), start_eye, "the 3D rig stays put");
+}
+
 #[test]
 fn viewport_defaults_to_2d_for_2d_only_loaded_world_until_user_selects_mode() {
     let mut r = ViewportRenderer::new(1280, 720);

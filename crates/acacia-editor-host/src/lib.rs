@@ -59,6 +59,8 @@ pub mod render_coordinator;
 ))]
 pub mod route_samples;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod scene_view_mode;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod script_build;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod session_thread;

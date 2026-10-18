@@ -4,7 +4,7 @@ use super::ViewportRenderer;
 pub(super) const EDITOR_GIZMO_2D_X: [u8; 4] = [245, 74, 70, 255];
 pub(super) const EDITOR_GIZMO_2D_Y: [u8; 4] = [70, 225, 96, 255];
 const EDITOR_GIZMO_2D_ORIGIN: [u8; 4] = [255, 232, 96, 255];
-const EDITOR_GIZMO_2D_LENGTH_PX: f32 = 58.0;
+pub(super) const EDITOR_GIZMO_2D_LENGTH_PX: f32 = 58.0;
 const EDITOR_GIZMO_2D_TIP_PX: f32 = 6.0;
 
 impl ViewportRenderer {

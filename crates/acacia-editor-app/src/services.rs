@@ -36,8 +36,13 @@ pub fn create(
         game_view: renderer(1, 1),
     };
     let mut thumbnail_renderer = renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE);
-    initialize_renderers(&mut session, &mut renderers, &mut thumbnail_renderer);
     let dock = create_dock();
+    initialize_renderers(
+        &mut session,
+        &mut renderers,
+        &mut thumbnail_renderer,
+        dock.user_paths(),
+    );
     EditorServices::new(EditorServiceInputs {
         session: Rc::new(RefCell::new(session)),
         managed_editor: Rc::default(),
