@@ -338,10 +338,12 @@ pub(super) fn route_step(
                 }
             }
 
-            // Native slider drag: while the primary button is held after pressing on (or
-            // within) a slider, track the pointer across the rail. Because a press
-            // frame is also a held frame, this covers click-on-track too.
-            if pointer.buttons.contains(UiPointerButtons::PRIMARY) {
+            // Native slider drag: after a press on (or within) a slider, the press and each
+            // move while the primary button is held track the pointer across the rail, as
+            // Slint's slider follows `moved`; a pointer at rest leaves a written value alone.
+            let press = pointer.down == Some(UiPointerButton::Primary);
+            let moved = pointer.delta != [0.0, 0.0];
+            if (press || moved) && pointer.buttons.contains(UiPointerButtons::PRIMARY) {
                 if let Some(pressed) = pressed_node {
                     if !is_within_disabled_control(state.view(), pressed) {
                         if let Some(slider) = nearest_interactive_control(state.view(), pressed)

@@ -84,6 +84,40 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
 }
 
+/// A held slider follows its pointer on the press and on every move, as
+/// Slint's follows its touch area's press and `moved`. A pointer that rests
+/// leaves a value written meanwhile alone, so a held slider and whatever
+/// writes its value do not take turns at it every frame.
+#[test]
+fn native_slider_held_still_keeps_a_value_written_meanwhile() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s"></slider></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let s = node_index(&world, entity, "#s");
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.75"));
+
+    crate::systems::controls::set_control_value(
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .unwrap(),
+        s,
+        0.25,
+    );
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.25"));
+    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
+    assert_eq!(
+        canvas(&world, entity).value_at(s, "value"),
+        Some("0.25"),
+        "a pointer at rest moves nothing"
+    );
+    pointer_frame(&mut world, [95.0, 5.0], &["LeftButton"]);
+    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("0.95"));
+}
+
 #[test]
 fn native_slider_pointer_write_stays_finite_for_extreme_f32_endpoints() {
     let doc = r#"<html><head><style>
