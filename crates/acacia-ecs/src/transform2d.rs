@@ -96,8 +96,7 @@ impl GlobalTransform2D {
     /// This is the same composition transform propagation applies (see
     /// [`combine_2d`]), exposed so callers outside this crate (e.g. the
     /// scripting read-through overlay) can recompute a world transform from an
-    /// overlaid local transform without duplicating the affine math. It inherits
-    /// `combine_2d`'s negative-scale caveat verbatim.
+    /// overlaid local transform without duplicating the affine math.
     pub fn combined_with_local(&self, child: &LocalTransform2D) -> GlobalTransform2D {
         combine_2d(self, child)
     }
@@ -112,20 +111,36 @@ impl Default for GlobalTransform2D {
 /// Combine a parent's world-space transform with a child's local-space
 /// transform to produce the child's world-space transform.
 ///
-/// **Lossy under negative scale**: the decomposition `(scale, angle,
-/// translation) <- Affine2` can collapse a horizontal flip (`scale.x < 0`)
-/// into a 180° rotation with `scale.x > 0`. Flip is the renderer's
-/// responsibility via `SpriteRenderer.flip_x` / `flip_y`.
+/// A rotation and scale decompose two ways, `(scale, angle)` and
+/// `(-scale, angle + PI)`. The result keeps each flip on the axis that
+/// carries it: `scale.y` is negative when exactly one of the parent and
+/// the child flips y, and `scale.x` takes the sign the determinant leaves.
 pub(crate) fn combine_2d(
     parent: &GlobalTransform2D,
     child: &LocalTransform2D,
 ) -> GlobalTransform2D {
     let combined = parent.affine() * child.affine();
-    let (scale, angle, translation) = combined.to_scale_angle_translation();
+    let matrix = combined.matrix2;
+    let y_sign = if (parent.scale.y < 0.0) != (child.scale.y < 0.0) {
+        -1.0
+    } else {
+        1.0
+    };
+    let x_sign = if matrix.determinant() < 0.0 {
+        -y_sign
+    } else {
+        y_sign
+    };
+    let y_axis = matrix.y_axis * y_sign;
     GlobalTransform2D {
-        position: translation,
-        rotation: angle,
-        scale,
+        position: combined.translation,
+        // Turned back a quarter, the unflipped y axis points along the
+        // rotation.
+        rotation: Vec2::new(y_axis.y, -y_axis.x).to_angle(),
+        scale: Vec2::new(
+            matrix.x_axis.length() * x_sign,
+            matrix.y_axis.length() * y_sign,
+        ),
     }
 }
 
