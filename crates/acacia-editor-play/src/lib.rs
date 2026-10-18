@@ -21,6 +21,11 @@ pub mod backend_contract;
 // for the trait, so only this direction is free of a dependency cycle.
 pub mod ipc;
 
+// The frames the child renders travel beside that wire, never through it: a
+// shared-memory ring both processes map, so a frame costs no message and
+// neither side waits on the other.
+pub mod frame_ring;
+
 // The host side of that wire: a backend that answers every trait call by asking
 // a child process. It sits beside the trait, not behind a feature, so a host
 // installs an out-of-process backend exactly the way it installs an in-process

@@ -4,6 +4,7 @@ use std::fmt::Debug;
 
 mod backend_contract_suite;
 mod backend_equivalence;
+mod frame_ring;
 mod ipc;
 mod ipc_backend;
 mod play_child;
