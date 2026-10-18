@@ -108,39 +108,52 @@ impl Default for GlobalTransform2D {
     }
 }
 
-/// Combine a parent's world-space transform with a child's local-space
-/// transform to produce the child's world-space transform.
+/// Decompose a 2D affine into `(scale, angle, translation)`, the inverse
+/// of [`Affine2D::from_scale_angle_translation`].
 ///
 /// A rotation and scale decompose two ways, `(scale, angle)` and
-/// `(-scale, angle + PI)`. The result keeps each flip on the axis that
-/// carries it: `scale.y` is negative when exactly one of the parent and
-/// the child flips y, and `scale.x` takes the sign the determinant leaves.
-pub(crate) fn combine_2d(
-    parent: &GlobalTransform2D,
-    child: &LocalTransform2D,
-) -> GlobalTransform2D {
-    let combined = parent.affine() * child.affine();
-    let matrix = combined.matrix2;
-    let y_sign = if (parent.scale.y < 0.0) != (child.scale.y < 0.0) {
-        -1.0
-    } else {
-        1.0
-    };
+/// `(-scale, angle + PI)`. glam's `to_scale_angle_translation` always
+/// puts a flip on x, so a y flip comes back as an x flip plus a half
+/// turn. This keeps the flip on the axis that carries it: `scale.y` is
+/// negative when `flip_y` is set, and `scale.x` takes the sign the
+/// determinant leaves.
+pub fn decompose_affine_2d(affine: Affine2D, flip_y: bool) -> (Vec2, f32, Vec2) {
+    let matrix = affine.matrix2;
+    let y_sign = if flip_y { -1.0 } else { 1.0 };
     let x_sign = if matrix.determinant() < 0.0 {
         -y_sign
     } else {
         y_sign
     };
     let y_axis = matrix.y_axis * y_sign;
-    GlobalTransform2D {
-        position: combined.translation,
-        // Turned back a quarter, the unflipped y axis points along the
-        // rotation.
-        rotation: Vec2::new(y_axis.y, -y_axis.x).to_angle(),
-        scale: Vec2::new(
+    (
+        Vec2::new(
             matrix.x_axis.length() * x_sign,
             matrix.y_axis.length() * y_sign,
         ),
+        // Turned back a quarter, the unflipped y axis points along the
+        // rotation.
+        Vec2::new(y_axis.y, -y_axis.x).to_angle(),
+        affine.translation,
+    )
+}
+
+/// Combine a parent's world-space transform with a child's local-space
+/// transform to produce the child's world-space transform.
+///
+/// The result keeps each flip on the axis that carries it (see
+/// [`decompose_affine_2d`]): `scale.y` is negative when exactly one of
+/// the parent and the child flips y.
+pub(crate) fn combine_2d(
+    parent: &GlobalTransform2D,
+    child: &LocalTransform2D,
+) -> GlobalTransform2D {
+    let flip_y = (parent.scale.y < 0.0) != (child.scale.y < 0.0);
+    let (scale, rotation, position) = decompose_affine_2d(parent.affine() * child.affine(), flip_y);
+    GlobalTransform2D {
+        position,
+        rotation,
+        scale,
     }
 }
 

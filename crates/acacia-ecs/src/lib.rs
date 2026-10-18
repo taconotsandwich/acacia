@@ -90,7 +90,7 @@ pub mod layers;
 pub use layers::{CollisionFilter, RenderLayers};
 pub use tags::{Name, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 #[cfg(feature = "dimension-2d")]
-pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
+pub use transform2d::{decompose_affine_2d, Affine2D, GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
 pub use world::World;

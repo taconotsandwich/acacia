@@ -6,7 +6,7 @@ use smallvec::SmallVec;
 use crate::hierarchy::{Children, Parent};
 use crate::world::World;
 
-use super::{combine_2d, GlobalTransform2D, LocalTransform2D};
+use super::{combine_2d, decompose_affine_2d, GlobalTransform2D, LocalTransform2D};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -395,6 +395,17 @@ fn decomposing_a_flipped_transform_round_trips() {
         assert!(
             transform_approx_eq(round_trip, global),
             "expected {global:?}, got {round_trip:?}"
+        );
+        let (scale, rotation, position) =
+            decompose_affine_2d(global.affine(), global.scale.y < 0.0);
+        let decomposed = GlobalTransform2D {
+            position,
+            rotation,
+            scale,
+        };
+        assert!(
+            transform_approx_eq(decomposed, global),
+            "expected {global:?}, got {decomposed:?}"
         );
     }
 }
