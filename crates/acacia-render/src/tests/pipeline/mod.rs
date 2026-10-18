@@ -1,5 +1,7 @@
 use super::*;
 
+mod rendering_path;
+
 struct TestFeature {
     id: &'static str,
     requires: Vec<PipelineSlot>,

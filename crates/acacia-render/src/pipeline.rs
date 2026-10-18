@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
-use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature};
+use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature, RenderingPath};
 use crate::graph::RenderGraph;
 
 /// Validation error when a feature's dependencies are not satisfied.
@@ -139,6 +139,24 @@ impl RenderPipeline {
         } else {
             false
         }
+    }
+
+    /// Shape this pipeline for `path`: turn off every feature that does not
+    /// draw on it, and turn on every feature it cannot draw without. Returns
+    /// the ids of the features it turned off that were on.
+    pub fn shape_for(&mut self, path: RenderingPath) -> Vec<&'static str> {
+        let mut turned_off = Vec::new();
+        for entry in &mut self.features {
+            if !entry.feature.rendering_paths().contains(path) {
+                if entry.enabled {
+                    turned_off.push(entry.feature.id());
+                }
+                entry.enabled = false;
+            } else if entry.feature.required_by().contains(path) {
+                entry.enabled = true;
+            }
+        }
+        turned_off
     }
 
     /// Move a feature from one position to another (editor drag-and-drop).

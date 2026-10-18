@@ -25,6 +25,7 @@ use glam::{Quat, Vec2, Vec3};
 mod decals;
 mod emissive;
 mod multisampling;
+mod rendering_path;
 mod target_settings;
 mod terrain;
 

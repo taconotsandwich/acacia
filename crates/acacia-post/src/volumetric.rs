@@ -21,7 +21,7 @@ use acacia_gpu::{
     CompareFunction, Extent3d, ShaderArtifactPackage, ShaderStages, TextureDimension, TextureUsages,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
 use glam::{Mat4, UVec3, Vec2};
@@ -65,6 +65,11 @@ include!("volumetric/build.rs");
 impl RenderFeature for VolumetricFeature {
     fn id(&self) -> &'static str {
         "acacia::volumetric"
+    }
+
+    // Only deferred lighting reads the volumetric result.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 
     fn name(&self) -> &str {

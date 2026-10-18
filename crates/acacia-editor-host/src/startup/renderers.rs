@@ -36,15 +36,23 @@ pub fn initialize_renderers(
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     {
         let result = crate::viewport_world::compile_project_renderer(&project).and_then(|config| {
-            config.map_or(Ok(()), |config| {
+            config.map_or(Ok(Vec::new()), |config| {
                 visible.game_view.apply_authored_renderer(&config)
             })
         });
-        if let Err(error) = result {
-            session.push_console_entry(ConsoleEntry::error(
+        match result {
+            Ok(dropped) => {
+                for message in dropped {
+                    session.push_console_entry(ConsoleEntry::error(
+                        format!("game view authored renderer: {message}"),
+                        "game view",
+                    ));
+                }
+            }
+            Err(error) => session.push_console_entry(ConsoleEntry::error(
                 format!("game view authored renderer failed: {error}"),
                 "game view",
-            ));
+            )),
         }
     }
     match load_initial_world(session) {

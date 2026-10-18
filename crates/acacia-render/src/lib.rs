@@ -46,7 +46,7 @@ pub use driver::{
     PrepareRenderOutput, RenderOutputDescriptor, RenderOutputPreparers, RenderPipelineFrame,
 };
 pub use error::RenderGraphError;
-pub use feature::{PipelineSlot, RenderFeature, RenderingPath};
+pub use feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 pub use frame_target::{
     graph_output_format, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
     FRAME_TARGET_GRAPH_OUTPUT,

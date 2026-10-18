@@ -49,6 +49,29 @@ impl RenderingPath {
     }
 }
 
+/// A set of [`RenderingPath`]s.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RenderingPaths(u8);
+
+impl RenderingPaths {
+    pub const NONE: Self = Self(0);
+    pub const ALL: Self = Self(0b111);
+
+    /// The set holding only `path`.
+    pub const fn only(path: RenderingPath) -> Self {
+        Self(1 << path as u8)
+    }
+
+    /// This set with `path` added.
+    pub const fn with(self, path: RenderingPath) -> Self {
+        Self(self.0 | Self::only(path).0)
+    }
+
+    pub const fn contains(self, path: RenderingPath) -> bool {
+        self.0 & Self::only(path).0 != 0
+    }
+}
+
 /// A self-contained unit of rendering work that adds passes to the render graph.
 pub trait RenderFeature: Send + Sync + 'static {
     /// Stable ID for serialization (e.g. "acacia::tonemap").
@@ -85,6 +108,18 @@ pub trait RenderFeature: Send + Sync + 'static {
     /// [`RenderPipelineFrame::plan`](crate::RenderPipelineFrame::plan).
     fn draws_once_per_frame(&self) -> bool {
         false
+    }
+
+    /// The rendering paths this feature draws on. A pipeline shaped for a
+    /// path it is not in turns it off.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::ALL
+    }
+
+    /// The rendering paths that cannot draw without this feature. A pipeline
+    /// shaped for one of them turns it on.
+    fn required_by(&self) -> RenderingPaths {
+        RenderingPaths::NONE
     }
 }
 

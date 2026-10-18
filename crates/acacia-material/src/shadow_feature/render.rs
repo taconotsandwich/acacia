@@ -15,6 +15,12 @@ impl RenderFeature for ShadowFeature {
         "acacia::shadow_csm"
     }
 
+    // Only deferred lighting reads the shadow atlas so far, and a pass whose
+    // writes nobody reads fails the frame.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
+    }
+
     fn name(&self) -> &str {
         "Shadow Maps"
     }

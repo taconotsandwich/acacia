@@ -3,14 +3,9 @@ use acacia_binary::Table;
 use crate::feature::FeatureInfo;
 use crate::{RenderFeature, RenderPipeline};
 
+use super::rendering_path::{authored_rendering_path, shape_for_rendering_path};
 use super::validation::{is_2d_renderer_config, validate_renderer_asset_type};
 use super::{PipelineConfig, RendererContext};
-
-/// Authored 3D rendering paths that the additive merge understands. Mirrors the
-/// managed `AcaciaRendererPath` enum.
-const RENDERING_PATH_FORWARD: i64 = 0;
-const RENDERING_PATH_FORWARD_PLUS: i64 = 1;
-const RENDERING_PATH_DEFERRED: i64 = 2;
 
 /// Canonical pipeline ordering rank for a builtin feature id. Lower ranks sort
 /// earlier. Derived from the same ordering knowledge `validate_authored_pipeline_order`
@@ -153,80 +148,32 @@ fn canonical_replacement_index_in_context(
 /// alongside the 3D chain without being pure 2D. The additive merge derives its
 /// construction context from this predicate (a pure-2D baseline builds
 /// swapchain-targeting variants; any other baseline builds the mid-chain "ldr"
-/// variants), and the 3D arm of [`validate_rendering_path`] uses it only to
-/// label a mismatch.
+/// variants).
 fn baseline_is_pure_2d(info: &[FeatureInfo]) -> bool {
     info.iter().any(|f| f.id == "acacia::render2d")
         && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
         && !info.iter().any(|f| f.id == "acacia::gbuffer")
 }
 
-/// Validate the authored `rendering_path` against the plugin-assembled baseline.
+/// Validate that the live pipeline can host an authored 2D renderer.
 ///
-/// For a 2D renderer config the only invariant the additive merge requires is
-/// that the live pipeline hosts `acacia::render2d`: the baseline need not be a
-/// pure 2D player shape, because a combined editor viewport pipeline is a
-/// legitimate host. For a 3D renderer config the runtime pipeline is always the
-/// deferred(+unlit) shape the plugins build and `rendering_path` selection is not
-/// yet wired to actually reshape it, so any authored path other than the
-/// baseline's is a loud, visible mismatch rather than a silent ignore.
-fn validate_rendering_path(
+/// The only invariant the additive merge requires of it is that the live
+/// pipeline hosts `acacia::render2d`: the baseline need not be a pure 2D player
+/// shape, because a combined editor viewport pipeline is a legitimate host. A
+/// 3D renderer has no such check: the merge shapes the pipeline for the
+/// rendering path it names.
+fn validate_render2d_host(
     config: &PipelineConfig,
     pipeline: &RenderPipeline,
 ) -> Result<(), String> {
-    let info = pipeline.feature_info();
-    if is_2d_renderer_config(config) {
-        return if info.iter().any(|f| f.id == "acacia::render2d") {
-            Ok(())
-        } else {
-            Err(
-                "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
-                 the live pipeline does not host acacia::render2d"
-                    .to_string(),
-            )
-        };
-    }
-
-    let rendering_path = config.rendering_path;
-    let Some(path) = rendering_path else {
+    if !is_2d_renderer_config(config) || pipeline.has_feature("acacia::render2d") {
         return Ok(());
-    };
-
-    let baseline_is_deferred = info.iter().any(|f| f.id == "acacia::gbuffer")
-        && info.iter().any(|f| f.id == "acacia::deferred_lighting");
-    let baseline_is_2d = baseline_is_pure_2d(&info);
-    let baseline_label = if baseline_is_deferred {
-        "deferred"
-    } else if baseline_is_2d {
-        "forward2d"
-    } else {
-        "forward"
-    };
-
-    let path_matches = match path {
-        RENDERING_PATH_DEFERRED => baseline_is_deferred,
-        RENDERING_PATH_FORWARD | RENDERING_PATH_FORWARD_PLUS => {
-            !baseline_is_deferred && !baseline_is_2d
-        }
-        _ => false,
-    };
-
-    if path_matches {
-        Ok(())
-    } else {
-        let path_label = match path {
-            RENDERING_PATH_FORWARD => "Forward".to_string(),
-            RENDERING_PATH_FORWARD_PLUS => "ForwardPlus".to_string(),
-            RENDERING_PATH_DEFERRED => "Deferred".to_string(),
-            other => format!("rendering_path={other}"),
-        };
-        Err(format!(
-            "authored renderer rendering_path '{path_label}' does not match the plugin-assembled \
-             baseline ('{baseline_label}'); rendering-path selection is not yet wired, so the \
-             baseline shape cannot be reselected. Set the renderer asset's rendering_path to match \
-             the baseline."
-        ))
     }
+    Err(
+        "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
+         the live pipeline does not host acacia::render2d"
+            .to_string(),
+    )
 }
 
 /// One resolved merge step, fully validated before any mutation occurs.
@@ -263,10 +210,10 @@ enum MergeOp {
 }
 
 /// Resolve the authored config into an ordered list of merge operations without
-/// touching the pipeline. Every fallible step (rendering-path validation,
-/// feature construction via `build_feature`, canonical-position lookup) runs
-/// here, so a returned `Ok` guarantees the subsequent apply cannot fail partway
-/// and corrupt the live pipeline. Author-first additive semantics:
+/// touching the pipeline. Every fallible step (the 2D host check, feature
+/// construction via `build_feature`, canonical-position lookup) runs here, so
+/// a returned `Ok` guarantees the subsequent apply cannot fail partway and
+/// corrupt the live pipeline. Author-first additive semantics:
 ///   * Plugin-registered features are preserved untouched -- never removed,
 ///     never reordered relative to each other.
 ///   * An authored feature already present with a non-empty settings table:
@@ -283,7 +230,6 @@ enum MergeOp {
 ///     canonical position: constructed and inserted there.
 ///   * An authored feature id `build_feature` rejects, or with no canonical
 ///     home: loud error.
-///   * `rendering_path` mismatch with the baseline: loud error.
 fn plan_authored_merge<F>(
     config: &PipelineConfig,
     pipeline: &RenderPipeline,
@@ -293,7 +239,7 @@ where
     F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
 {
     validate_renderer_asset_type(config)?;
-    validate_rendering_path(config, pipeline)?;
+    validate_render2d_host(config, pipeline)?;
 
     let present_ids: Vec<String> = pipeline
         .feature_info()
@@ -445,9 +391,12 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
 /// Unlike a wholesale replace, this preserves the plugin-assembled baseline and
 /// layers the authored renderer asset's features on top: authored configuration
 /// wins for features already present, absent-but-known features are inserted at
-/// their canonical position, and unknown ids or a `rendering_path` that does not
-/// match the baseline are loud errors. The plugin-defined GPU-cull/terrain passes
-/// a full replace cannot rebuild are carried through untouched.
+/// their canonical position, and unknown ids are loud errors. The plugin-defined
+/// GPU-cull/terrain passes a full replace cannot rebuild are carried through
+/// untouched. A 3D renderer that names a rendering path then has the pipeline
+/// shaped for it (see [`RenderPipeline::shape_for`]): each feature the renderer
+/// turns on that the path draws without comes back as one message, and the
+/// pipeline draws without it.
 ///
 /// `build_feature` constructs the concrete [`RenderFeature`] for an authored
 /// feature id. It is injected because the concrete features live in crates that
@@ -458,12 +407,16 @@ pub fn merge_pipeline_config_into<F>(
     config: &PipelineConfig,
     pipeline: &mut RenderPipeline,
     build_feature: F,
-) -> Result<(), String>
+) -> Result<Vec<String>, String>
 where
     F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
 {
+    let path = authored_rendering_path(config)?;
     let ops = plan_authored_merge(config, pipeline, build_feature)?;
     apply_authored_merge(ops, pipeline);
+    let dropped = path.map_or_else(Vec::new, |path| {
+        shape_for_rendering_path(config, path, pipeline)
+    });
 
     if let Err(errors) = pipeline.validate() {
         let message = errors
@@ -476,7 +429,7 @@ where
         ));
     }
 
-    Ok(())
+    Ok(dropped)
 }
 
 #[cfg(test)]

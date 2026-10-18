@@ -6,6 +6,7 @@ mod catalog;
 mod compiler;
 mod merge;
 mod registry;
+mod rendering_path;
 pub mod settings;
 mod validation;
 
@@ -37,10 +38,11 @@ pub use validation::{
 pub struct PipelineConfig {
     #[serde(rename = "type", default)]
     pub asset_type: Option<String>,
-    /// Authored 3D rendering path (0=Forward, 1=ForwardPlus, 2=Deferred). Only
-    /// consumed for `AcaciaRendererAsset3D` by the additive startup merge, which
-    /// validates it against the plugin-assembled baseline shape. The 2D renderer
-    /// is identified by `type = "AcaciaRendererAsset2D"` instead of a path value.
+    /// Authored 3D rendering path, a [`RenderingPath`](crate::RenderingPath)
+    /// value. Only consumed for `AcaciaRendererAsset3D` by the additive startup
+    /// merge, which shapes the plugin-assembled pipeline for it. The 2D
+    /// renderer is identified by `type = "AcaciaRendererAsset2D"` instead of a
+    /// path value.
     #[serde(default)]
     pub rendering_path: Option<i64>,
     #[serde(default)]

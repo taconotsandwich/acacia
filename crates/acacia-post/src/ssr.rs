@@ -28,7 +28,7 @@ use acacia_gpu::{
 };
 use acacia_light3d::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::context::ComputePassContext;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::render_camera3d;
@@ -92,6 +92,11 @@ impl Default for SsrFeature {
 impl RenderFeature for SsrFeature {
     fn id(&self) -> &'static str {
         "acacia::ssr"
+    }
+
+    // It traces the depth copy and the G-buffer's normals and roughness.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 
     fn name(&self) -> &str {
