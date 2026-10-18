@@ -12,8 +12,8 @@ use std::path::Path;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget,
+    RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 
@@ -170,6 +170,21 @@ impl PlayModeBackend for RecordingBackend {
             mode: ScriptReloadMode::Patch,
             message: format!("patched from {}", project_root.display()),
         })
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let PresentTarget {
+            ring_path,
+            generation,
+            width,
+            height,
+            scale,
+        } = present;
+        self.record(format!(
+            "set_present({}, generation {generation}, {width}x{height}, scale {scale})",
+            ring_path.display()
+        ));
+        Ok(())
     }
 
     fn target_frame_rate(&self) -> Option<u32> {

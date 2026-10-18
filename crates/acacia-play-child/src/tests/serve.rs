@@ -9,7 +9,7 @@ use acacia_editor_play::backend_contract::{minimal_node, minimal_world, ROOT_NOD
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode,
-    PlayViewport, ScriptReloadMode,
+    PlayViewport, PresentTarget, ScriptReloadMode,
 };
 
 use crate::serve;
@@ -125,6 +125,15 @@ fn every_method() -> Vec<Request> {
         Request::ReloadScripts {
             project_root: PROJECT_ROOT.into(),
         },
+        Request::SetPresent {
+            present: PresentTarget {
+                ring_path: "/rings/demo".into(),
+                generation: 4,
+                width: 640,
+                height: 360,
+                scale: 1.5,
+            },
+        },
         Request::SetRunMode {
             mode: PlayRunMode::Paused,
         },
@@ -160,6 +169,7 @@ fn every_method_reaches_the_backend_with_its_arguments() {
             "bake_navmesh(9 floats, 3 indices, radius Some(0.5))",
             "apply_node(ContractRoot, ComponentFields(\"Light\"))",
             "reload_scripts(/projects/demo)",
+            "set_present(/rings/demo, generation 4, 640x360, scale 1.5)",
         ],
         "every mutating call must arrive once, in order, with its arguments"
     );
@@ -178,7 +188,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
 
     assert_eq!(
         envelopes.len(),
-        21,
+        22,
         "one answer per request, shutdown included"
     );
     for (index, envelope) in envelopes.iter().enumerate() {
@@ -260,7 +270,8 @@ fn every_method_answers_on_the_wire_with_its_result() {
         other => panic!("expected a reload result, got {other:?}"),
     }
     expect_ack(&answers[15]);
-    match &answers[16] {
+    expect_ack(&answers[16]);
+    match &answers[17] {
         Response::Progress(Ok(progress)) => {
             assert_eq!(progress.frame, 30, "the frame the last step reached");
             assert!(progress.logs.is_empty());
@@ -268,18 +279,18 @@ fn every_method_answers_on_the_wire_with_its_result() {
         }
         other => panic!("expected the progress since the last poll, got {other:?}"),
     }
-    match &answers[17] {
+    match &answers[18] {
         Response::FrameRate(rate) => assert_eq!(*rate, Some(24)),
         other => panic!("expected the target frame rate, got {other:?}"),
     }
-    match (&answers[18], &answers[19]) {
+    match (&answers[19], &answers[20]) {
         (Response::Flag(active), Response::Flag(scripts_loaded)) => {
             assert!(*active, "is_active must report the backend's own state");
             assert!(!*scripts_loaded, "scripts_loaded must be reported apart");
         }
         other => panic!("expected the two predicates, got {other:?}"),
     }
-    match &answers[20] {
+    match &answers[21] {
         Response::ShutdownAck => {}
         other => panic!("expected a shutdown acknowledgement, got {other:?}"),
     }
@@ -324,6 +335,15 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
             Request::ReloadScripts {
                 project_root: PROJECT_ROOT.into(),
             },
+            Request::SetPresent {
+                present: PresentTarget {
+                    ring_path: "/rings/demo".into(),
+                    generation: 1,
+                    width: 1,
+                    height: 1,
+                    scale: 1.0,
+                },
+            },
             Request::TargetFrameRate,
         ],
         &mut backend,
@@ -334,7 +354,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         .map(|envelope| envelope.response)
         .collect();
 
-    assert_eq!(answers.len(), 11, "every defaulted method must be answered");
+    assert_eq!(answers.len(), 12, "every defaulted method must be answered");
     match &answers[0] {
         Response::UiCanvasSnapshots(Ok(canvases)) => assert!(
             canvases.is_empty(),
@@ -342,11 +362,11 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         ),
         other => panic!("expected an empty canvas list, got {other:?}"),
     }
-    match &answers[10] {
+    match &answers[11] {
         Response::FrameRate(rate) => assert_eq!(*rate, None, "no rate unless the game names one"),
         other => panic!("expected no target frame rate, got {other:?}"),
     }
-    for answer in &answers[1..10] {
+    for answer in &answers[1..11] {
         let message = expect_backend_error(answer);
         assert!(
             message.contains("this play backend does not"),

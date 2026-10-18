@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget, RenderedFrame,
     ScriptReloadResult,
 };
 
@@ -131,6 +131,9 @@ pub enum Request {
     ReloadScripts {
         project_root: PathBuf,
     },
+    SetPresent {
+        present: PresentTarget,
+    },
     SetRunMode {
         mode: PlayRunMode,
     },
@@ -153,8 +156,8 @@ pub enum Request {
 #[derive(Debug, Deserialize, Serialize)]
 pub enum Response {
     /// Answer to the methods that return no value on success:
-    /// `set_viewport`, `exit`, `send_command`, `send_input`, `apply_node` and
-    /// `set_run_mode`.
+    /// `set_viewport`, `exit`, `send_command`, `send_input`, `apply_node`,
+    /// `set_present` and `set_run_mode`.
     Ack(Result<(), PlayError>),
     /// Answer to `enter` and `step`.
     Step(Result<PlayStepResult, PlayError>),

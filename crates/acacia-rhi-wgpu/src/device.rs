@@ -7,7 +7,7 @@ use acacia_rhi::{
     table::Table,
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
     AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
     ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
     OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
     RenderPipelineHandle, RhiDevice, RhiError, RhiFuture, RhiResult, SamplerDescriptor,
@@ -339,8 +339,12 @@ impl RhiDevice for WgpuDevice {
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
         self.serialized(|| self.poll_impl(mode))
     }
-    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        self.serialized(|| self.read_buffer_impl(request))
+    fn map_buffer<'a>(
+        &'a self,
+        request: BufferReadback,
+        visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
+        self.serialized(move || self.map_buffer_impl(request, visit))
     }
     fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {
         self.transfers.snapshot()

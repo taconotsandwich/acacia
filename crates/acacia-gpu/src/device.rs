@@ -1,7 +1,7 @@
+mod buffer_readback;
 mod initialization;
 
 use std::collections::{BTreeMap, HashMap};
-use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -9,14 +9,14 @@ use acacia_ecs::Resource;
 #[cfg(any(feature = "editor-backend", test))]
 use acacia_rhi::RhiBackendFactory;
 use acacia_rhi::{
-    AdapterInfo, BufferReadback, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
-    MemoryIntent, PollMode, RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress,
-    TextureFormat, TextureFormatCapabilities, VideoDecodeProfile, WindowSurfaceTarget,
+    AdapterInfo, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryIntent, PollMode,
+    RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress, TextureFormat,
+    TextureFormatCapabilities, VideoDecodeProfile, WindowSurfaceTarget,
 };
 
 use crate::api::{
     BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor, Buffer,
-    BufferDescriptor, BufferInitDescriptor, BufferUsages, CommandBuffer, CommandEncoder,
+    BufferDescriptor, BufferInitDescriptor, CommandBuffer, CommandEncoder,
     CommandEncoderDescriptor, CommandResources, ComputePipeline, ComputePipelineDescriptor,
     PipelineLayout, PipelineLayoutDescriptor, QuerySet, QuerySetDescriptor, RenderPipeline,
     RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor,
@@ -403,101 +403,6 @@ impl GpuDevice {
         );
         drop(resources);
         result
-    }
-
-    pub async fn read_buffer(
-        &self,
-        buffer: &Buffer,
-        range: Range<u64>,
-        after: Option<SubmissionId>,
-    ) -> Result<Vec<u8>, GpuError> {
-        if range.start > range.end || range.end > buffer.size() {
-            return Err(GpuError::Command(format!(
-                "buffer readback range {:?} exceeds the {}-byte buffer",
-                range,
-                buffer.size()
-            )));
-        }
-        if range.is_empty() {
-            return Ok(Vec::new());
-        }
-        if buffer.usage().contains(BufferUsages::MAP_READ) {
-            let required = after
-                .or(*self.latest_submission.lock().unwrap())
-                .ok_or_else(|| {
-                    GpuError::Command(
-                        "mapped buffer readback requires submitted GPU work".to_string(),
-                    )
-                })?;
-            let result = self
-                .raw
-                .read_buffer(BufferReadback {
-                    buffer: buffer.raw(),
-                    range,
-                    after: required,
-                })
-                .await;
-            return self.checked(result);
-        }
-        if !buffer.usage().contains(BufferUsages::COPY_SRC) {
-            return Err(GpuError::Command(
-                "buffer readback source lacks COPY_SRC usage or a MAP_READ submission dependency"
-                    .to_string(),
-            ));
-        }
-        if !range.start.is_multiple_of(4) {
-            return Err(GpuError::Command(
-                "buffer readback offset must be four-byte aligned".to_string(),
-            ));
-        }
-        if let Some(required) = after {
-            let latest = *self.latest_submission.lock().unwrap();
-            if latest.is_none_or(|latest| latest.get() < required.get()) {
-                return Err(GpuError::Command(format!(
-                    "buffer readback dependency {} has not been submitted",
-                    required.get()
-                )));
-            }
-        }
-
-        let requested_size = range.end - range.start;
-        let copy_size = requested_size
-            .checked_add(3)
-            .map(|size| size & !3)
-            .ok_or_else(|| GpuError::Command("buffer readback size overflows".to_string()))?;
-        let copy_end = range
-            .start
-            .checked_add(copy_size)
-            .ok_or_else(|| GpuError::Command("buffer readback range overflows".to_string()))?;
-        if copy_end > buffer.size() {
-            return Err(GpuError::Command(
-                "unaligned buffer tail cannot be copied for readback".to_string(),
-            ));
-        }
-        let staging = self.create_buffer(&BufferDescriptor {
-            label: Some("buffer readback staging"),
-            size: copy_size,
-            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        })?;
-        let mut encoder = self.create_command_encoder(&CommandEncoderDescriptor {
-            label: Some("buffer readback copy"),
-        });
-        encoder.copy_buffer_to_buffer(buffer, range.start, &staging, 0, copy_size);
-        let copy_submission = self.submit(encoder.finish())?;
-        let result = self
-            .raw
-            .read_buffer(BufferReadback {
-                buffer: staging.raw(),
-                range: 0..copy_size,
-                after: copy_submission,
-            })
-            .await;
-        let mut data = self.checked(result)?;
-        data.truncate(
-            usize::try_from(requested_size)
-                .map_err(|_| GpuError::Command("buffer readback size exceeds usize".to_string()))?,
-        );
-        Ok(data)
     }
 
     pub fn poll(&self) -> Result<SubmissionProgress, GpuError> {

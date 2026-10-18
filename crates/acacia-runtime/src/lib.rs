@@ -31,6 +31,8 @@ mod error;
 mod ffi_exports;
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 mod graphics;
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
+pub use graphics::graphics_backend_override;
 mod logging;
 #[cfg(any(
     not(target_arch = "wasm32"),
@@ -43,6 +45,8 @@ mod logging;
     )
 ))]
 mod managed_scripts;
+mod offscreen_screen;
+pub use offscreen_screen::{set_offscreen_screen, OffscreenScreen, OffscreenScreenPlugin};
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),
     all(
@@ -74,6 +78,10 @@ mod pending_script_diagnostics;
 mod pending_scripts;
 #[cfg(feature = "acacia-persistence")]
 mod persistence;
+mod player_composition;
+#[cfg(not(target_arch = "wasm32"))]
+pub use player_composition::PlayerComposition;
+pub use player_composition::{PlayerGraphics, PlayerOutput};
 mod plugins;
 #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
 pub use boot::build_test_app;

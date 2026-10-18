@@ -72,12 +72,7 @@ pub(super) fn build_render_app(gpu: Option<acacia_gpu::GpuDevice>) -> App {
     // before the render plugins so the headless offscreen route renders
     // geometry and UI overlays instead of a bare clear.
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_plugin(acacia_shader::ShaderPlugin::new(std::sync::Arc::new(
-        acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
-            "ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH"
-        )))
-        .expect("editor runtime shader library must be a valid baked artifact"),
-    )));
+    app.add_plugin(acacia_shader::ShaderPlugin::new(shader_library()));
     // The shared post effects build their fullscreen pipelines from their own
     // package, so the offscreen route composites through them with or without
     // the 3D material plugins.
@@ -97,6 +92,18 @@ pub(super) fn build_render_app(gpu: Option<acacia_gpu::GpuDevice>) -> App {
     app
 }
 
+/// The shader library this crate's build bakes for every backend the editor
+/// can run on.
+#[cfg(feature = "editor-package-acacia-rendering")]
+pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
+    std::sync::Arc::new(
+        acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
+            "ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH"
+        )))
+        .expect("editor runtime shader library must be a valid baked artifact"),
+    )
+}
+
 pub(super) fn build_scripting_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
@@ -107,7 +114,14 @@ pub(super) fn build_scripting_app() -> App {
 
 pub(super) fn install_scripting(app: &mut App) {
     acacia_runtime::retain_managed_pinvoke_exports();
-    app.add_plugin(ScriptingPlugin);
+    // The player's assembly already carries the scripting runtime.
+    if app
+        .world
+        .get_resource::<acacia_scripting_core::dispatch::ScriptDispatcher>()
+        .is_none()
+    {
+        app.add_plugin(ScriptingPlugin);
+    }
     app.add_plugin(ConsolePlugin);
     // The scripting input FFI reads raw device state from an `InputResource`.
     // The backend feeds queued transitions through the production input provider.

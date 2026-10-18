@@ -96,6 +96,56 @@ fn mapped_staging_buffer_reads_without_a_second_copy() {
 }
 
 #[test]
+fn mapped_staging_buffer_is_visited_once_in_place() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let expected = [13_u32, 14, 15, 16];
+    let source = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("visited staging source"),
+            contents: bytemuck::cast_slice(&expected),
+            usage: BufferUsages::COPY_SRC,
+        })
+        .expect("create visited staging source");
+    let staging = gpu
+        .create_buffer(&ApiBufferDescriptor {
+            label: Some("visited staging"),
+            size: 16,
+            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        })
+        .expect("create visited staging buffer");
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("visited staging copy"),
+    });
+    encoder.copy_buffer_to_buffer(&source, 0, &staging, 0, 16);
+    let submission = gpu.submit(encoder.finish()).expect("submit visited copy");
+
+    let mut visits = Vec::new();
+    pollster::block_on(gpu.map_buffer(&staging, 8..16, Some(submission), |bytes| {
+        visits.push(bytes.to_vec())
+    }))
+    .expect("map visited staging buffer");
+    assert_eq!(visits.len(), 1);
+    assert_eq!(bytemuck::cast_slice::<u8, u32>(&visits[0]), &expected[2..]);
+}
+
+#[test]
+fn mapping_a_buffer_the_host_cannot_map_is_refused() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let source = gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("unmappable source"),
+            contents: &[0; 16],
+            usage: BufferUsages::COPY_SRC,
+        })
+        .expect("create unmappable source");
+
+    let mut visited = false;
+    let result = pollster::block_on(gpu.map_buffer(&source, 0..16, None, |_| visited = true));
+    assert!(matches!(result, Err(GpuError::Command(_))), "{result:?}");
+    assert!(!visited);
+}
+
+#[test]
 fn mapped_staging_buffer_uses_the_latest_submission_when_unspecified() {
     let Some(gpu) = try_init_gpu() else { return };
     let expected = [9_u32, 10, 11, 12];

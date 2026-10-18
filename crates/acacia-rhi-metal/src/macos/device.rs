@@ -2,7 +2,7 @@ use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
     table::Table, AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
     ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
     OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
     RenderPipelineHandle, RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle,
@@ -201,8 +201,12 @@ impl RhiDevice for MetalDevice {
         }
     }
 
-    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        self.read_buffer_impl(request)
+    fn map_buffer<'a>(
+        &'a self,
+        request: BufferReadback,
+        visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
+        self.map_buffer_impl(request, visit)
     }
 
     fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {

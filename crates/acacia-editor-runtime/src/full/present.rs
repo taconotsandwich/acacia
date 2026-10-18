@@ -1,0 +1,184 @@
+//! Play drawn the way the built player draws it. A session that presents runs
+//! on the player's own plugin assembly for the project, renders offscreen into
+//! a target the size of the Game View, and every step reads its last frame
+//! back into the ring the editor shows.
+
+use std::path::Path;
+
+use acacia_app::App;
+use acacia_ecs::{Resource, World};
+use acacia_editor_play::frame_ring::FrameRing;
+use acacia_editor_play::{PlayError, PresentTarget};
+use acacia_gpu::{read_texture_rgba8_into, GpuDevice, TextureStore};
+use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
+use acacia_runtime::{PlayerComposition, PlayerGraphics, PlayerOutput};
+
+use super::{app_stack, project_config, RuntimePlayBackend};
+
+/// The ring a presenting session writes its frames into. It lives in the
+/// session's world beside the frame target it reads, and goes with it.
+struct Presenter {
+    ring: FrameRing,
+}
+
+impl Resource for Presenter {}
+
+/// Build the session app on the player's plugin assembly for the project at
+/// `project_root`, drawing with a device of its own on the editor's backend.
+/// The composition still owes the session the project's camera renderers,
+/// which merge once the authored settings are in, as they do in the player.
+pub(super) fn build_player_app(
+    project_root: &Path,
+    managed: bool,
+    screen: acacia_runtime::OffscreenScreen,
+) -> Result<(App, PlayerComposition), PlayError> {
+    let packages = project_config::engine_packages(project_root)?;
+    let renderers = acacia_render::config::compile_project_renderers(
+        project_root,
+        &acacia_asset::ImportTarget::editor(),
+        &packages,
+    )
+    .map_err(|error| {
+        PlayError::backend(format!(
+            "failed to compile the project's camera renderers: {error}"
+        ))
+    })?;
+    let mut config = project_config::graphics_config(project_root)?;
+    if let Some(backend) =
+        acacia_runtime::graphics_backend_override().map_err(PlayError::backend)?
+    {
+        config.backend = backend;
+    }
+    let device = app_stack::create_offscreen_gpu(&config)
+        .map_err(|error| PlayError::backend(format!("no GPU adapter: {error}")))?;
+    let composition = PlayerComposition::new(packages, renderers, PlayerOutput::Offscreen(screen));
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    composition
+        .add_plugins(
+            &mut app,
+            PlayerGraphics::Device {
+                device,
+                shaders: app_stack::shader_library(),
+            },
+        )
+        .map_err(|error| {
+            PlayError::backend(format!("failed to assemble the player's plugins: {error}"))
+        })?;
+    // The editor's input reaches the game through the same provider the
+    // headless session reads.
+    #[cfg(feature = "editor-package-acacia-input")]
+    if app
+        .world
+        .get_resource::<acacia_input::InputResource>()
+        .is_some()
+    {
+        super::input::install_input_resource(&mut app);
+    }
+    if managed {
+        app_stack::install_scripting(&mut app);
+    }
+    Ok((app, composition))
+}
+
+/// Map the ring `present` names and make the game draw into a target of its
+/// size, in place of the ring and target the session presented into before.
+pub(super) fn open(world: &mut World, present: &PresentTarget) -> Result<(), PlayError> {
+    let ring = FrameRing::open(&present.ring_path, present.generation).map_err(|error| {
+        PlayError::backend(format!(
+            "failed to open the frame ring at {}: {error}",
+            present.ring_path.display()
+        ))
+    })?;
+    if (ring.width(), ring.height()) != (present.width, present.height) {
+        return Err(PlayError::backend(format!(
+            "the frame ring at {} holds {}x{} frames, not the {}x{} the Game View shows",
+            present.ring_path.display(),
+            ring.width(),
+            ring.height(),
+            present.width,
+            present.height
+        )));
+    }
+    let previous = world
+        .get_resource::<FrameTarget>()
+        .map(|target| (target.texture, target.width, target.height));
+    let resized =
+        previous.is_none_or(|(_, width, height)| (width, height) != (ring.width(), ring.height()));
+    if resized {
+        let gpu = world
+            .get_resource::<GpuDevice>()
+            .ok_or_else(|| PlayError::backend("the play session has no GPU device"))?
+            .clone();
+        let textures = world
+            .get_resource_mut::<TextureStore>()
+            .ok_or_else(|| PlayError::backend("the play session has no texture store"))?;
+        // Release the store's owner without destroying the texture: a frame
+        // still in flight may hold it until it completes.
+        if let Some((texture, _, _)) = previous {
+            let _ = textures.release(texture);
+        }
+        let target = FrameTargetDescriptor::game_view(ring.width(), ring.height())
+            .with_debug_readback()
+            .create(&gpu, textures);
+        world.insert_resource(target);
+    }
+    world.insert_resource(Presenter { ring });
+    Ok(())
+}
+
+/// Read the frame the last tick drew into a free slot and publish it. With
+/// every slot taken the frame is dropped, and the game keeps its own pace
+/// while the editor shows the newest frame it has.
+pub(super) fn present_frame(world: &World) -> Result<(), PlayError> {
+    let Some(presenter) = world.get_resource::<Presenter>() else {
+        return Ok(());
+    };
+    let Some(mut slot) = presenter.ring.begin_write() else {
+        return Ok(());
+    };
+    let (Some(gpu), Some(target), Some(textures)) = (
+        world.get_resource::<GpuDevice>(),
+        world.get_resource::<FrameTarget>(),
+        world.get_resource::<TextureStore>(),
+    ) else {
+        return Err(PlayError::backend(
+            "the presenting play session has no frame target to read",
+        ));
+    };
+    let texture = textures
+        .texture(target.texture)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
+    pollster::block_on(read_texture_rgba8_into(
+        &gpu,
+        texture,
+        target.width,
+        target.height,
+        slot.bytes_mut(),
+        presenter.ring.row_stride() as usize,
+    ))
+    .map_err(|error| {
+        PlayError::backend(format!("failed to read the presented frame back: {error}"))
+    })?;
+    slot.commit();
+    Ok(())
+}
+
+impl RuntimePlayBackend {
+    /// Present into `present` from the next `enter`, or from the next frame
+    /// of a session that already presents.
+    pub(super) fn present_into(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        if let Some(session) = self.session.as_mut() {
+            if session.app.world.get_resource::<Presenter>().is_none() {
+                return Err(PlayError::backend(
+                    "this play session was entered without a Game View to present into; \
+                     stop and play again to show it",
+                ));
+            }
+            open(&mut session.app.world, &present)?;
+        }
+        self.present = Some(present);
+        self.sync_game_screen();
+        Ok(())
+    }
+}

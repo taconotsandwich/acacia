@@ -159,6 +159,19 @@ impl Default for PlayViewport {
     }
 }
 
+/// Where a play session shows its frames: the [`frame_ring`] the editor created
+/// at `ring_path` for `generation`, holding frames of `width` x `height` pixels
+/// that the editor draws at `scale`. The game sees that size and scale as its
+/// window.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub struct PresentTarget {
+    pub ring_path: PathBuf,
+    pub generation: u64,
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+}
+
 /// Result of entering play or advancing frames.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct PlayStepResult {
@@ -494,6 +507,17 @@ pub trait PlayModeBackend: std::fmt::Debug {
         let _ = project_root;
         Err(PlayError::backend(
             "this play backend does not support script reload",
+        ))
+    }
+
+    /// Show the session's frames through `present`: from the next `enter`, or
+    /// from the next frame when a session is active. A new target replaces the
+    /// one before it, as a resized Game View does; `exit` clears it, because
+    /// the ring it names goes away with the session.
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let _ = present;
+        Err(PlayError::backend(
+            "this play backend does not present frames",
         ))
     }
 

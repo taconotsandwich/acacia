@@ -36,7 +36,7 @@ use crate::ipc::{Request, Response};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    RenderedFrame, ScriptReloadResult,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 use channel::Channel;
@@ -319,6 +319,10 @@ impl PlayModeBackend for IpcPlayBackend {
             Response::ReloadScripts(result) => result,
             other => Err(mismatch("ReloadScripts", &other)),
         }
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        self.ack(Request::SetPresent { present })
     }
 
     fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {

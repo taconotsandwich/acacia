@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use acacia_app::App;
 
 use super::AppBootInfo;
-use crate::{prepare_app_for_execution, AppPreparationError, StartupFailure};
+use crate::{prepare_app_for_execution, AppPreparationError, PlayerGraphics, StartupFailure};
 
 pub(crate) type AppBootHook<'a> =
     Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a>;
@@ -14,6 +14,7 @@ pub(crate) type AppBootHook<'a> =
 pub struct AppBoot<'a> {
     data_dir: Option<PathBuf>,
     prepare: Option<AppBootHook<'a>>,
+    graphics: PlayerGraphics,
 }
 
 impl<'a> AppBoot<'a> {
@@ -22,8 +23,15 @@ impl<'a> AppBoot<'a> {
     pub fn at(data_dir: impl Into<PathBuf>) -> Self {
         Self {
             data_dir: Some(data_dir.into()),
-            prepare: None,
+            ..Self::default()
         }
+    }
+
+    /// Draw with `graphics` in place of the device the project's graphics
+    /// settings would open.
+    pub fn graphics(mut self, graphics: PlayerGraphics) -> Self {
+        self.graphics = graphics;
+        self
     }
 
     /// Install application services after packages, assets, and the startup
@@ -93,7 +101,7 @@ fn assemble_app(
             config
         };
         // Resolve packages before creating the GPU and render pipelines.
-        crate::plugins::add_platform_plugins_for_config(&mut app, &config);
+        crate::plugins::add_platform_plugins_for_config(&mut app, &config, boot.graphics);
         if app.world.get_resource::<StartupFailure>().is_some() {
             return app;
         }

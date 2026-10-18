@@ -22,8 +22,8 @@ use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, PresentTarget,
+    RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 
 /// A play viewport of the given size, otherwise as a fresh window opens.
@@ -157,6 +157,14 @@ fn label(request: &Request) -> String {
         Request::ReloadScripts { project_root } => {
             format!("ReloadScripts {}", project_root.display())
         }
+        Request::SetPresent { present } => format!(
+            "SetPresent {}x{} @ {} generation {} at {}",
+            present.width,
+            present.height,
+            present.scale,
+            present.generation,
+            present.ring_path.display()
+        ),
         Request::SetRunMode { mode } => format!("SetRunMode {mode:?}"),
         Request::Poll => "Poll".to_owned(),
         Request::TargetFrameRate => "TargetFrameRate".to_owned(),
@@ -172,6 +180,7 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
     let response = match request {
         Request::SetViewport { .. }
         | Request::Exit
+        | Request::SetPresent { .. }
         | Request::SetRunMode { .. }
         | Request::SendCommand { .. }
         | Request::Input(_)
@@ -326,6 +335,15 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         ScriptReloadMode::Patch
     );
     backend
+        .set_present(PresentTarget {
+            ring_path: "/rings/game".into(),
+            generation: 7,
+            width: 64,
+            height: 48,
+            scale: 2.0,
+        })
+        .expect("a forwarded present target must be accepted");
+    backend
         .set_run_mode(PlayRunMode::Running)
         .expect("a forwarded run mode must be accepted");
     let progress = backend.poll().expect("a forwarded poll must answer");
@@ -361,13 +379,14 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             "9 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
             "10 ApplyNode ContractRoot",
             "11 ReloadScripts /projects/demo",
-            "12 SetRunMode Running",
-            "13 Poll",
-            "14 TargetFrameRate",
-            "15 IsActive",
-            "16 ScriptsLoaded",
-            "17 Exit",
-            "18 Shutdown",
+            "12 SetPresent 64x48 @ 2 generation 7 at /rings/game",
+            "13 SetRunMode Running",
+            "14 Poll",
+            "15 TargetFrameRate",
+            "16 IsActive",
+            "17 ScriptsLoaded",
+            "18 Exit",
+            "19 Shutdown",
         ],
         "each call must send exactly one request, in order, with a fresh id"
     );

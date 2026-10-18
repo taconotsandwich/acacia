@@ -4,7 +4,8 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferReadback, BufferUsages, PollMode, RhiError, RhiFuture, RhiResult, SubmissionId,
+    BufferReadback, BufferUsages, BufferVisit, PollMode, RhiError, RhiFuture, RhiResult,
+    SubmissionId,
 };
 
 use super::{
@@ -20,16 +21,17 @@ struct ReadbackSpan {
 }
 
 impl VulkanDevice {
-    pub(super) fn read_buffer_impl(
-        &self,
+    pub(super) fn map_buffer_impl<'a>(
+        &'a self,
         request: BufferReadback,
-    ) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        mut visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
         let prepared = self.serialized(|| self.prepare_readback(&request));
-        // The blocking fence waits and the copy stay in one poll, so neither api_gate nor a table
+        // The blocking fence waits and the visit stay in one poll, so neither api_gate nor a table
         // lock can survive an await suspension and admit conflicting Vulkan access.
         Box::pin(async move {
             let (buffer, span, after) = prepared?;
-            self.finish_readback(&buffer, span, after)
+            self.finish_readback(&buffer, span, after, &mut *visit)
         })
     }
 
@@ -50,28 +52,29 @@ impl VulkanDevice {
         Ok((buffer, span, request.after))
     }
 
-    /// Copies `span` out of `buffer` once submission `after`, and every submission that used the
-    /// buffer, has completed. It waits for the GPU holding no lock, then checks and copies under
-    /// api_gate, so no submission or direct write can use the buffer between the check and the
-    /// copy. A submission that used the buffer during the wait is waited for in turn.
+    /// Passes `span` of `buffer` to `visit` once submission `after`, and every submission that
+    /// used the buffer, has completed. It waits for the GPU holding no lock, then checks and visits
+    /// under api_gate, so no submission or direct write can use the buffer between the check and
+    /// the visit. A submission that used the buffer during the wait is waited for in turn.
     fn finish_readback(
         &self,
         buffer: &NativeBuffer,
         span: ReadbackSpan,
         after: SubmissionId,
-    ) -> RhiResult<Vec<u8>> {
+        visit: &mut dyn FnMut(&[u8]),
+    ) -> RhiResult<()> {
         let mut pending = after;
         loop {
             self.wait_for_submission(pending)?;
-            let copied = self.serialized(|| {
+            let visited = self.serialized(|| {
                 let completed = self.poll_impl(PollMode::Poll)?.latest_completed;
                 match SubmissionId::new(buffer.last_submission.load(Ordering::Relaxed)) {
                     Some(last) if !submission_completed(Some(last), completed) => Ok(Err(last)),
-                    _ => map_buffer_bytes(buffer, span).map(Ok),
+                    _ => visit_buffer_bytes(buffer, span, &mut *visit).map(Ok),
                 }
             })?;
-            match copied {
-                Ok(bytes) => return Ok(bytes),
+            match visited {
+                Ok(()) => return Ok(()),
                 Err(last) => pending = last,
             }
         }
@@ -108,7 +111,11 @@ fn validate_submitted_after(
     Ok(())
 }
 
-fn map_buffer_bytes(buffer: &NativeBuffer, span: ReadbackSpan) -> RhiResult<Vec<u8>> {
+fn visit_buffer_bytes(
+    buffer: &NativeBuffer,
+    span: ReadbackSpan,
+    visit: &mut dyn FnMut(&[u8]),
+) -> RhiResult<()> {
     let allocation = buffer
         .allocation
         .as_ref()
@@ -117,7 +124,8 @@ fn map_buffer_bytes(buffer: &NativeBuffer, span: ReadbackSpan) -> RhiResult<Vec<
     // submission that used the buffer complete, so no queue access or direct write overlaps.
     // VMA maps this allocation and aligns invalidation without touching neighboring allocations.
     let mapped = unsafe { allocation.map()? };
-    mapped.read(span.offset, span.length)
+    visit(mapped.read(span.offset, span.length)?);
+    Ok(())
 }
 
 #[cfg(test)]

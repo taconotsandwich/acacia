@@ -1,7 +1,8 @@
 //! Select the project's linked Play executable when its session starts.
 //! Each entry starts a fresh process; stopping or replacing it drops and reaps
-//! the old child through the IPC backend. Viewport settings can arrive before
-//! the project is known and are applied when the child is selected.
+//! the old child through the IPC backend. Viewport and present settings can
+//! arrive before the project is known and are applied when the child is
+//! selected.
 
 use std::path::{Path, PathBuf};
 
@@ -12,7 +13,7 @@ use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    RenderedFrame, ScriptReloadResult,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -20,6 +21,9 @@ use crate::{
 pub struct PlayChild {
     child: Option<IpcPlayBackend>,
     viewport: Option<PlayViewport>,
+    /// Where the session shows its frames. A session restarted for a Rust
+    /// script reload keeps it; only an exit ends it.
+    present: Option<PresentTarget>,
     project_root: Option<PathBuf>,
     /// The mode the host last set, so a session restarted under it -- a Rust
     /// script reload -- keeps running the way the host left it.
@@ -40,13 +44,16 @@ impl PlayChild {
     }
 
     fn start_project(&mut self, project_root: &Path) -> Result<(), PlayError> {
-        if let Err(error) = self.exit() {
+        if let Err(error) = self.stop_child() {
             tracing::warn!("previous Play session ended with an error: {error}");
         }
         let executable = project_executable(project_root)?;
         let mut child = IpcPlayBackend::spawn(&executable)?;
         if let Some(viewport) = self.viewport {
             child.set_viewport(viewport)?;
+        }
+        if let Some(present) = &self.present {
+            child.set_present(present.clone())?;
         }
         self.child = Some(child);
         self.project_root = Some(
@@ -55,6 +62,14 @@ impl PlayChild {
                 .map_err(|error| PlayError::backend(error.to_string()))?,
         );
         Ok(())
+    }
+
+    fn stop_child(&mut self) -> Result<(), PlayError> {
+        self.project_root = None;
+        match self.child.take() {
+            Some(mut child) => child.exit(),
+            None => Ok(()),
+        }
     }
 }
 
@@ -87,11 +102,8 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
-        self.project_root = None;
-        match self.child.take() {
-            Some(mut child) => child.exit(),
-            None => Ok(()),
-        }
+        self.present = None;
+        self.stop_child()
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
@@ -161,6 +173,14 @@ impl PlayModeBackend for PlayChild {
         } else {
             self.proxy_mut()?.reload_scripts(project_root)
         }
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        if let Some(child) = &mut self.child {
+            child.set_present(present.clone())?;
+        }
+        self.present = Some(present);
+        Ok(())
     }
 
     fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {

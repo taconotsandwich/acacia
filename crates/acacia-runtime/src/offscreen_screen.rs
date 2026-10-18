@@ -1,0 +1,151 @@
+//! The screen an offscreen player shows its game. A player without a window
+//! of its own still tells the game the size, scale and focus of the surface
+//! its host presents the frames on, through the resources a windowed player
+//! keeps for its window, so a script reads the same facts either way.
+
+use acacia_app::{plugin::Plugin, App};
+use acacia_ecs::{Resource, World};
+
+/// The surface an offscreen player's host presents its frames on: its size in
+/// pixels, its display scale, and whether it holds focus.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OffscreenScreen {
+    pub width: u32,
+    pub height: u32,
+    pub scale_factor: f64,
+    pub focused: bool,
+}
+
+/// Reports an [`OffscreenScreen`] to the game in place of a window. The first
+/// frame sees the screen as resized, and so does the first frame after the
+/// host reports a new size or scale through [`set_offscreen_screen`].
+pub struct OffscreenScreenPlugin(pub OffscreenScreen);
+
+impl Plugin for OffscreenScreenPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_resource(ReportedScreen {
+            screen: self.0,
+            resize_pending: true,
+        });
+        report(&mut app.world, self.0, true, false);
+        app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, begin_screen_frame);
+    }
+}
+
+/// Report the screen the host now presents on, before the frame that should
+/// see it. A new size or scale reads as a resize on that frame, and a change
+/// of focus arrives as the window's own focus event, the way a platform
+/// reports it. A player that reports no offscreen screen ignores it.
+pub fn set_offscreen_screen(world: &mut World, screen: OffscreenScreen) {
+    let Some(reported) = world.get_resource_mut::<ReportedScreen>() else {
+        return;
+    };
+    let previous = std::mem::replace(&mut reported.screen, screen);
+    reported.resize_pending |= (previous.width, previous.height, previous.scale_factor)
+        != (screen.width, screen.height, screen.scale_factor);
+    let resized = reported.resize_pending;
+    report(world, screen, resized, previous.focused != screen.focused);
+}
+
+/// The screen last reported, and whether the next frame is the first to see
+/// it at its size.
+struct ReportedScreen {
+    screen: OffscreenScreen,
+    resize_pending: bool,
+}
+
+impl Resource for ReportedScreen {}
+
+/// A resize is seen for the one frame after it was reported.
+fn begin_screen_frame(world: &mut World) {
+    let resized = world
+        .get_resource_mut::<ReportedScreen>()
+        .is_some_and(|reported| std::mem::take(&mut reported.resize_pending));
+    #[cfg(feature = "internal-window")]
+    {
+        use acacia_window::{WindowState, Windows, PRIMARY_WINDOW_ID};
+        if let Some(state) = world.get_resource_mut::<WindowState>() {
+            state.resized = resized;
+        }
+        if let Some(state) = world
+            .get_resource_mut::<Windows>()
+            .and_then(|windows| windows.get_mut(PRIMARY_WINDOW_ID))
+        {
+            state.resized = resized;
+        }
+    }
+    #[cfg(not(feature = "internal-window"))]
+    let _ = resized;
+}
+
+fn report(world: &mut World, screen: OffscreenScreen, resized: bool, focus_changed: bool) {
+    let screen = OffscreenScreen {
+        width: screen.width.max(1),
+        height: screen.height.max(1),
+        ..screen
+    };
+    #[cfg(feature = "acacia-rendering")]
+    world.insert_resource(acacia_render::ScreenSize {
+        width: screen.width,
+        height: screen.height,
+    });
+    #[cfg(feature = "internal-window")]
+    report_window(world, screen, resized, focus_changed);
+    #[cfg(not(feature = "internal-window"))]
+    let _ = (world, &screen, resized, focus_changed);
+}
+
+#[cfg(feature = "internal-window")]
+fn report_window(world: &mut World, screen: OffscreenScreen, resized: bool, focus_changed: bool) {
+    use acacia_window::{
+        CurrentRenderWindow, WindowCommands, WindowEventKind, WindowEvents, WindowInputFrames,
+        WindowState, Windows, PRIMARY_WINDOW_ID,
+    };
+
+    if world.get_resource::<WindowState>().is_none() {
+        world.insert_resource(WindowState::default());
+    }
+    if world.get_resource::<Windows>().is_none() {
+        let primary = world.resource::<WindowState>().clone();
+        world.insert_resource(Windows::from_primary(primary));
+    }
+    if world.get_resource::<WindowCommands>().is_none() {
+        world.insert_resource(WindowCommands::default());
+    }
+    if world.get_resource::<WindowEvents>().is_none() {
+        world.insert_resource(WindowEvents::default());
+    }
+    if world.get_resource::<WindowInputFrames>().is_none() {
+        world.insert_resource(WindowInputFrames::default());
+    }
+    world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+
+    let primary = {
+        let state = world.resource_mut::<WindowState>();
+        state.id = PRIMARY_WINDOW_ID;
+        state.width = screen.width;
+        state.height = screen.height;
+        state.scale_factor = screen.scale_factor;
+        state.minimized = false;
+        state.focused = screen.focused;
+        state.resized = resized;
+        state.clone()
+    };
+    world.resource_mut::<Windows>().sync_primary_state(&primary);
+    if focus_changed {
+        world
+            .resource_mut::<WindowEvents>()
+            .push(PRIMARY_WINDOW_ID, WindowEventKind::Focused(screen.focused));
+    }
+    // The application holds focus while any of its windows does.
+    let focused = world.resource::<Windows>().any_focused();
+    if world
+        .get_resource::<acacia_app::ApplicationFocus>()
+        .is_none()
+    {
+        world.insert_resource(acacia_app::ApplicationFocus::default());
+    }
+    world
+        .resource_mut::<acacia_app::ApplicationFocus>()
+        .set_focused(focused);
+}

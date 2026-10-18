@@ -22,7 +22,7 @@ use acacia_node::{NodeData, NodeFile};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
-    RenderedFrame, ScriptReloadResult,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -236,6 +236,16 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         let result = self.backend.reload_scripts(project_root);
         self.note("reload_scripts()".to_owned(), payload(&result));
+        result
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let call = format!(
+            "set_present({}x{} @ {})",
+            present.width, present.height, present.scale
+        );
+        let result = self.backend.set_present(present);
+        self.note(call, ack(&result));
         result
     }
 

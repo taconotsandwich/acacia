@@ -2,8 +2,6 @@ use std::path::Path;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_app::App;
-#[cfg(feature = "editor-package-acacia-rendering")]
-use acacia_editor_play::PlayViewport;
 use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
 #[cfg(feature = "editor-package-acacia-rendering")]
@@ -18,8 +16,8 @@ use acacia_render::frame_target::FrameTargetDescriptor;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 use super::{
-    app_stack, imported_assets, project_config, render_preview, ui_bridge, viewport, world_node,
-    OwnedApp, SCRIPTS_DIR,
+    app_stack, imported_assets, project_config, render_preview, ui_bridge, world_node, OwnedApp,
+    SCRIPTS_DIR,
 };
 
 #[cfg(feature = "editor-package-acacia-rendering")]
@@ -126,12 +124,14 @@ pub(super) fn render_frame(
                         "failed to hydrate imported render assets from the import manifest: {error}"
                     ))
                 })?;
-            let screen = PlayViewport {
-                width,
-                height,
-                ..PlayViewport::default()
-            };
-            viewport::apply_to_world(&mut app.world, screen, true);
+            app.add_plugin(acacia_runtime::OffscreenScreenPlugin(
+                acacia_runtime::OffscreenScreen {
+                    width,
+                    height,
+                    scale_factor: 1.0,
+                    focused: true,
+                },
+            ));
 
             // After hydration, so placeholders stand in only for geometry the
             // import store could not serve.

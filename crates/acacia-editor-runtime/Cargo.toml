@@ -240,6 +240,7 @@ editor-package-acacia-post = [
 editor-package-acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-render",
+    "acacia-render/authoring",
     "dep:acacia-shader",
     "dep:acacia-shader-aot",
     "acacia-gpu/editor-backend",

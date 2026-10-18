@@ -1,23 +1,27 @@
 use acacia_app::App;
 
-use crate::RuntimeConfig;
+use crate::{PlayerGraphics, RuntimeConfig};
 
 use super::{base, render};
 
-pub(crate) fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig) {
+pub(crate) fn add_platform_plugins_for_config(
+    app: &mut App,
+    config: &RuntimeConfig,
+    graphics: PlayerGraphics,
+) {
     #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
     if config.is_2d_only() {
-        add_2d_only_platform_plugins(app, config);
+        add_2d_only_platform_plugins(app, config, graphics);
         return;
     }
 
-    add_standard_platform_plugins(app, config);
+    add_standard_platform_plugins(app, config, graphics);
 }
 
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
-fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig) {
+fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) {
     base::add_platform_plugins_before_gpu(app, config);
-    if !add_gpu_plugin(app, config) {
+    if !add_gpu_plugin(app, config, graphics) {
         return;
     }
     render::add_post_plugins(app, config);
@@ -25,17 +29,17 @@ fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig) {
     super::tail::add_2d_tail_plugins(app, config);
 }
 
-fn add_standard_platform_plugins(app: &mut App, config: &RuntimeConfig) {
+fn add_standard_platform_plugins(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) {
     base::add_platform_plugins_before_gpu(app, config);
-    if !add_gpu_plugin(app, config) {
+    if !add_gpu_plugin(app, config, graphics) {
         return;
     }
     render::add_platform_plugins_after_gpu(app, config);
 }
 
-fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig) -> bool {
+fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) -> bool {
     let _ = &mut *app;
-    let _ = config;
+    let _ = (config, &graphics);
 
     #[cfg(all(
         not(target_arch = "wasm32"),
@@ -43,11 +47,15 @@ fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig) -> bool {
         not(feature = "server")
     ))]
     {
-        if let Err(error) = crate::graphics::install(app, config) {
-            crate::StartupFailure::record(app, format!("graphics startup failed: {error}"));
-            return false;
-        }
-        if let Err(error) = acacia_gpu::GpuPlugin::try_build(app) {
+        let installed = match graphics {
+            PlayerGraphics::Open => crate::graphics::install(app, config).and_then(|()| {
+                acacia_gpu::GpuPlugin::try_build(app).map_err(|error| error.to_string())
+            }),
+            PlayerGraphics::Device { device, shaders } => {
+                crate::graphics::install_device(app, device, shaders)
+            }
+        };
+        if let Err(error) = installed {
             crate::StartupFailure::record(app, format!("graphics startup failed: {error}"));
             return false;
         }

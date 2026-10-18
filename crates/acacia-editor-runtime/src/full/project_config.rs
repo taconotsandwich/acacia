@@ -33,6 +33,16 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
     Ok(manifest)
 }
 
+/// The engine packages the project enables, with every package they require.
+#[cfg(feature = "editor-package-acacia-rendering")]
+pub(super) fn engine_packages(project_root: &Path) -> Result<Vec<String>, PlayError> {
+    let manifest = load_manifest(project_root, "the player's packages")?;
+    let packages = manifest.resolve_engine_packages().map_err(|error| {
+        PlayError::backend(format!("failed to resolve the player's packages: {error}"))
+    })?;
+    Ok(packages.enabled().to_vec())
+}
+
 pub(super) fn configure_fixed_timestep(
     app: &mut App,
     project_root: &Path,

@@ -37,8 +37,8 @@ pub use adapter::{
     GRAPHICS_FEATURE_NAMES,
 };
 pub use backend::{
-    AdapterRequest, BufferReadback, DeviceDescriptor, OpenedDevice, PollMode, RhiBackendFactory,
-    RhiDevice, RhiFuture, SubmissionId, SubmissionProgress,
+    AdapterRequest, BufferReadback, BufferVisit, DeviceDescriptor, OpenedDevice, PollMode,
+    RhiBackendFactory, RhiDevice, RhiFuture, SubmissionId, SubmissionProgress,
 };
 pub use binding::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,

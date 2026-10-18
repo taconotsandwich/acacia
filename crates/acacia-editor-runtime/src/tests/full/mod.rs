@@ -28,6 +28,8 @@ mod enter_hooks;
 mod enter_hydration;
 mod logs;
 mod native_plugins;
+#[cfg(feature = "editor-package-acacia-rendering")]
+mod present;
 mod preview_lifecycle;
 mod stepping;
 #[cfg(all(
