@@ -282,6 +282,14 @@ gpu-material-texture-lifetime:
 gpu-material-light-upload:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib lit_plugin::tests::prepare_lights_ --
 
+# per-camera renderer choice contract
+[group("gpu"), group("mac")]
+[metadata("id=gpu.material-camera-renderer", "timeout=300", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-material-camera-renderer:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib systems::camera_renderer_tests::render3d_pipeline_builds_each_camera_with_its_renderer -- --exact
+
 # material LOD mesh GPU resolution contract
 [group("gpu"), group("general")]
 [metadata("id=gpu.material-lod-mesh", "timeout=300", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

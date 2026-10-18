@@ -54,3 +54,13 @@ gpu-software-ui-view-slots:
 gpu-software-transfer-statistics:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- transfer_statistics::
 
+
+# per-camera renderer choice contract
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.material-camera-renderer", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+gpu-software-material-camera-renderer:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib systems::camera_renderer_tests::render3d_pipeline_builds_each_camera_with_its_renderer -- --exact
+
