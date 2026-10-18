@@ -49,6 +49,21 @@ pub enum DescriptorError {
         field: String,
         reason: String,
     },
+
+    #[error("descriptor '{descriptor}' has icon '{icon}' outside the project assets: {reason}")]
+    InvalidIcon {
+        descriptor: DescriptorKey,
+        icon: String,
+        reason: &'static str,
+    },
+
+    #[error(
+        "descriptor '{descriptor}' has help URL '{url}', which is not an absolute http(s) URL"
+    )]
+    InvalidHelpUrl {
+        descriptor: DescriptorKey,
+        url: String,
+    },
 }
 
 // ---------------------------------------------------------------------------
