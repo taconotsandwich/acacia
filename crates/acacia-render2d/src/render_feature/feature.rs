@@ -188,9 +188,11 @@ impl RenderFeature for RenderFeature2D {
         let job_native = job.map(|_| native);
         // A 3D camera's sprites are hidden behind what it drew nearer. The
         // output can be larger than its depth, so only an intermediate
-        // target reads it.
+        // target reads it. A multisampled depth would make the target
+        // multisampled under the passes that draw into it single-sampled.
         let depth_format = (matches!(view, Some(Render2DView::World3D { .. }))
             && self.target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+            && graph.sample_count() == 1
             && graph.has_resource("depth"))
         .then_some(settings.depth_format);
 
