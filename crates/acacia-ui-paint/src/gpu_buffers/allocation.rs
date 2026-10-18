@@ -32,9 +32,9 @@ impl UiGpuBuffers {
 
     /// Rebuild every cached bind group whose layout has been replaced.
     ///
-    /// `UiPipelineRes` is recreated whenever the render target format changes
+    /// `UiPipelines` is recreated whenever the formats the UI draws into change
     /// -- a project whose authored renderer draws the UI overlay into the graph
-    /// output switches format once the authored pipeline is built -- and a bind
+    /// output adds a format once the authored pipeline is built -- and a bind
     /// group is only valid for the layout it was created from. Buffers and
     /// textures outlive that swap, so without this the next draw binds groups
     /// belonging to a dead layout.

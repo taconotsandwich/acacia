@@ -191,7 +191,7 @@ fn a_canvas_with_no_isolated_layers_builds_the_pass_it_always_did() {
 
 /// The graph a layered canvas builds, run on a real device.
 ///
-/// Nothing is drawn: a pass gives up without a `UiPipelineRes`, and building
+/// Nothing is drawn: a pass gives up without `UiPipelines`, and building
 /// one needs a shader library this crate has no way to compose in a test. What
 /// this proves is everything up to the draw -- that the surfaces the planner
 /// asked for allocate at the sizes it asked for, that the reads it declared

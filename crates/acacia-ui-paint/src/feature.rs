@@ -27,7 +27,7 @@ use crate::layer::{
     ui_canvas_steps, ui_layer_plan, ui_layer_steps, UiFilterPass, UiLayerId, UiLayerPlan,
     UiLayerStep,
 };
-use crate::pipeline::UiPipelineRes;
+use crate::pipeline::{UiPipelineRes, UiPipelines};
 use crate::upload::ui_frame_layer_plans;
 mod stencil;
 use stencil::{batch_pipeline, UiStencilCut};
@@ -179,25 +179,27 @@ impl RenderFeature for UiOverlayTargetFeature {
     }
 }
 
-fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &World) {
-    let format = if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+/// The format of the target a UI pass draws into: the frame target's for the
+/// graph output, else the LDR format.
+pub(crate) fn ui_target_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {
+    let frame_format = if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
         world
             .get_resource::<acacia_render::FrameTarget>()
             .map(|target| target.format)
-            .unwrap_or_else(|| {
-                world
-                    .get_resource::<RenderTargetSettings>()
-                    .map(|settings| *settings)
-                    .unwrap_or_default()
-                    .ldr_format
-            })
     } else {
+        None
+    };
+    frame_format.unwrap_or_else(|| {
         world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
             .unwrap_or_default()
             .ldr_format
-    };
+    })
+}
+
+fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &World) {
+    let format = ui_target_format(world, target);
 
     // Worked out before the passes are added, and shared by all of them, so a
     // surface is written by the pass that owns it and read by the pass that
@@ -248,7 +250,10 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 store: acacia_gpu::StoreOp::Discard,
             });
             b.set_execute_with_world(move |ctx, world, res| {
-                let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+                let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+                    return;
+                };
+                let Some(pipeline_res) = pipelines.for_format(format) else {
                     return;
                 };
                 let Some(draw_list) = world.get_resource::<UiDrawList>() else {
@@ -272,7 +277,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                     &overlay_list.entries,
                     UiEntryRenderInput {
                         draw_list: &draw_list,
-                        pipeline_res: &pipeline_res,
+                        pipeline_res,
                         gpu_buffers: &gpu_buffers,
                         target_size: Some(target_size),
                         depth_attachment: false,
@@ -289,7 +294,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                             res,
                             layer,
                             UiLayerCompositeInput {
-                                pipeline_res: &pipeline_res,
+                                pipeline_res,
                                 gpu_buffers: &gpu_buffers,
                                 clips: &draw_list.clips,
                                 target,
@@ -378,7 +383,10 @@ impl RenderFeature for UiScreenCameraFeature {
                 b.read_depth("depth");
                 b.write_color("ldr", ldr_format);
                 b.set_execute_with_world(move |ctx, world, res| {
-                    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+                    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+                        return;
+                    };
+                    let Some(pipeline_res) = pipelines.for_format(ldr_format) else {
                         return;
                     };
                     let Some(draw_list) = world.get_resource::<UiDrawList>() else {
@@ -407,7 +415,7 @@ impl RenderFeature for UiScreenCameraFeature {
                         &camera_list.entries,
                         UiEntryRenderInput {
                             draw_list: &draw_list,
-                            pipeline_res: &pipeline_res,
+                            pipeline_res,
                             gpu_buffers: &gpu_buffers,
                             target_size: Some(target_size),
                             depth_attachment: true,
@@ -431,7 +439,7 @@ impl RenderFeature for UiScreenCameraFeature {
                                 res,
                                 layer,
                                 UiLayerCompositeInput {
-                                    pipeline_res: &pipeline_res,
+                                    pipeline_res,
                                     gpu_buffers: &gpu_buffers,
                                     clips: &draw_list.clips,
                                     target: "camera",

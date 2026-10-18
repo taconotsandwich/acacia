@@ -1,18 +1,19 @@
 mod layer;
 use std::collections::BTreeSet;
 
-use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use crate::clip::UiClipMaskUniform;
 use crate::instance::UiCompositeUniform;
 
+mod formats;
 mod layouts;
 mod path;
 mod planar;
 mod stencil;
 
+pub use formats::UiPipelines;
 pub use stencil::{UiStencilPipelines, UI_STENCIL_FORMAT};
 
 pub struct UiPipelineRes {
@@ -65,8 +66,6 @@ pub struct UiPipelineRes {
     /// group, never a pipeline or a layout.
     pub sampler_pixelated: acacia_gpu::api::Sampler,
 }
-
-impl Resource for UiPipelineRes {}
 
 /// The size of one [`UiCompositeUniform`], which the composite bind group
 /// layout states as its minimum binding size.
@@ -184,6 +183,19 @@ fn create_ui_pipeline(
     })
 }
 
+/// What a pipeline set binds through, whatever format it draws into. The
+/// upload builds the frame's bind groups against these, so every set that
+/// shares them draws from the same groups.
+struct UiSharedBindings {
+    view_bg_layout: acacia_gpu::api::BindGroupLayout,
+    text_bg_layout: acacia_gpu::api::BindGroupLayout,
+    composite_bg_layout: acacia_gpu::api::BindGroupLayout,
+    clip_mask_bg_layout: acacia_gpu::api::BindGroupLayout,
+    planar_layout: acacia_gpu::api::BindGroupLayout,
+    sampler: acacia_gpu::api::Sampler,
+    sampler_pixelated: acacia_gpu::api::Sampler,
+}
+
 impl UiPipelineRes {
     pub fn new(
         gpu: &GpuDevice,
@@ -191,13 +203,68 @@ impl UiPipelineRes {
         target_format: acacia_gpu::api::TextureFormat,
         depth_format: acacia_gpu::api::TextureFormat,
     ) -> Result<Self, ShaderError> {
+        let shared = UiSharedBindings {
+            view_bg_layout: layouts::view_bg_layout(gpu)?,
+            text_bg_layout: layouts::text_bg_layout(gpu)?,
+            composite_bg_layout: layouts::composite_bg_layout(gpu)?,
+            clip_mask_bg_layout: layouts::clip_mask_bg_layout(gpu)?,
+            planar_layout: planar::source_layout(gpu)?,
+            sampler: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
+                label: Some("ui_atlas_sampler"),
+                mag_filter: acacia_gpu::api::FilterMode::Linear,
+                min_filter: acacia_gpu::api::FilterMode::Linear,
+                ..Default::default()
+            })?,
+            sampler_pixelated: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
+                label: Some("ui_pixelated_sampler"),
+                mag_filter: acacia_gpu::api::FilterMode::Nearest,
+                min_filter: acacia_gpu::api::FilterMode::Nearest,
+                ..Default::default()
+            })?,
+        };
+        Self::build(gpu, shaders, shared, target_format, depth_format)
+    }
+
+    /// The same pipelines drawing into `target_format`. They bind through this
+    /// set's layouts and samplers, so the groups built for one serve both.
+    pub fn with_target_format(
+        &self,
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        target_format: acacia_gpu::api::TextureFormat,
+    ) -> Result<Self, ShaderError> {
+        let shared = UiSharedBindings {
+            view_bg_layout: self.view_bg_layout.clone(),
+            text_bg_layout: self.text_bg_layout.clone(),
+            composite_bg_layout: self.composite_bg_layout.clone(),
+            clip_mask_bg_layout: self.clip_mask_bg_layout.clone(),
+            planar_layout: self.planar.layout.clone(),
+            sampler: self.sampler.clone(),
+            sampler_pixelated: self.sampler_pixelated.clone(),
+        };
+        Self::build(gpu, shaders, shared, target_format, self.depth_format)
+    }
+
+    fn build(
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        shared: UiSharedBindings,
+        target_format: acacia_gpu::api::TextureFormat,
+        depth_format: acacia_gpu::api::TextureFormat,
+    ) -> Result<Self, ShaderError> {
+        let UiSharedBindings {
+            view_bg_layout,
+            text_bg_layout,
+            composite_bg_layout,
+            clip_mask_bg_layout,
+            planar_layout,
+            sampler,
+            sampler_pixelated,
+        } = shared;
         let view_matrix_stride = align_to(
             64,
             u64::from(gpu.limits().min_uniform_buffer_offset_alignment),
         ) as u32;
-
-        let view_bg_layout = layouts::view_bg_layout(gpu)?;
-        let text_bg_layout = layouts::text_bg_layout(gpu)?;
 
         let rect_package = fixed_package(shaders, "ui_rect", target_format)?;
         let text_package = fixed_package(shaders, "ui_text", target_format)?;
@@ -411,9 +478,6 @@ impl UiPipelineRes {
                 acacia_gpu::api::CompareFunction::Always,
             )),
         )?;
-        let composite_bg_layout = layouts::composite_bg_layout(gpu)?;
-        let clip_mask_bg_layout = layouts::clip_mask_bg_layout(gpu)?;
-
         let composite_package = plain_package(shaders, "ui_composite")?;
         let composite_module =
             gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
@@ -471,21 +535,10 @@ impl UiPipelineRes {
             gpu,
             shaders,
             &view_bg_layout,
+            planar_layout,
             target_format,
             depth_format,
         )?;
-        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-            label: Some("ui_atlas_sampler"),
-            mag_filter: acacia_gpu::api::FilterMode::Linear,
-            min_filter: acacia_gpu::api::FilterMode::Linear,
-            ..Default::default()
-        })?;
-        let sampler_pixelated = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-            label: Some("ui_pixelated_sampler"),
-            mag_filter: acacia_gpu::api::FilterMode::Nearest,
-            min_filter: acacia_gpu::api::FilterMode::Nearest,
-            ..Default::default()
-        })?;
 
         let path =
             path::UiPathPipelines::new(gpu, shaders, &view_bg_layout, target_format, depth_format)?;

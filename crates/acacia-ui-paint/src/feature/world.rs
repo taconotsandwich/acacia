@@ -50,18 +50,7 @@ impl RenderFeature for UiWorldSpaceFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let target = self.target;
         let depth_attachment = self.depth_attachment;
-        let settings = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default();
-        let ldr_format = if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-            world
-                .get_resource::<acacia_render::FrameTarget>()
-                .map(|target| target.format)
-                .unwrap_or(settings.ldr_format)
-        } else {
-            settings.ldr_format
-        };
+        let ldr_format = ui_target_format(world, target);
 
         let plans = Arc::new(ui_frame_layer_plans(world));
         let entries = world
@@ -102,7 +91,10 @@ impl RenderFeature for UiWorldSpaceFeature {
                 }
                 b.write_color(target, ldr_format);
                 b.set_execute_with_world(move |ctx, world, res| {
-                    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+                    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+                        return;
+                    };
+                    let Some(pipeline_res) = pipelines.for_format(ldr_format) else {
                         return;
                     };
                     let Some(draw_list) = world.get_resource::<UiDrawList>() else {
@@ -172,7 +164,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                                     res,
                                     layer,
                                     UiLayerCompositeInput {
-                                        pipeline_res: &pipeline_res,
+                                        pipeline_res,
                                         gpu_buffers: &gpu_buffers,
                                         clips: &draw_list.clips,
                                         target: "world",
@@ -190,7 +182,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                                 &draw_list.batches[range],
                                 UiBatchRenderInput {
                                     clips: &draw_list.clips,
-                                    pipeline_res: &pipeline_res,
+                                    pipeline_res,
                                     gpu_buffers: &gpu_buffers,
                                     view_base: view_index,
                                     depth_test: entry.depth_test && depth_attachment,

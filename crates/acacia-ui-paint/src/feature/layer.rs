@@ -23,6 +23,7 @@ fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> Strin
 struct LayerTargets {
     prefix: &'static str,
     root: &'static str,
+    format: acacia_gpu::api::TextureFormat,
 }
 
 pub(super) fn add_ui_layer_passes(
@@ -37,17 +38,17 @@ pub(super) fn add_ui_layer_passes(
     let targets = LayerTargets {
         prefix: target,
         root: root_target,
+        format,
     };
     for (index, plan) in plans.iter().enumerate() {
         if plan.parent == UiLayerId::ROOT && plan.canvas == entry.id() {
-            add_layer(targets, format, graph, plans, layers, entry, index);
+            add_layer(targets, graph, plans, layers, entry, index);
         }
     }
 }
 
 fn add_layer(
     targets: LayerTargets,
-    format: acacia_gpu::api::TextureFormat,
     graph: &mut RenderGraph,
     plans: &Arc<Vec<UiLayerPlan>>,
     layers: &crate::UiLayerTree,
@@ -57,12 +58,13 @@ fn add_layer(
     let plan = &plans[index];
     for (child_index, child) in plans.iter().enumerate() {
         if child.parent == plan.layer {
-            add_layer(targets, format, graph, plans, layers, entry, child_index);
+            add_layer(targets, graph, plans, layers, entry, child_index);
         }
     }
     let LayerTargets {
         prefix: target,
         root: root_target,
+        format,
     } = targets;
     let steps = super::backdrop::source_steps(layers, plans, plan, entry);
     let surface = ui_layer_surface_name(target, plan.layer);
@@ -106,29 +108,27 @@ fn add_layer(
             draw_ui_layer(ctx, world, res, targets, &pass_plans, &pass_entry, index);
         });
     });
-    add_ui_filter_passes(target, format, graph, plans, index);
+    add_ui_filter_passes(targets, graph, plans, index);
 }
 
 fn add_ui_filter_passes(
-    target: &'static str,
-    format: acacia_gpu::api::TextureFormat,
+    targets: LayerTargets,
     graph: &mut RenderGraph,
     plans: &Arc<Vec<UiLayerPlan>>,
     index: usize,
 ) {
     let plan = &plans[index];
     for stage in 0..plan.filters.len() {
-        let from = ui_layer_filter_name(target, plan, stage);
-        let to = ui_layer_filter_name(target, plan, stage + 1);
+        let from = ui_layer_filter_name(targets.prefix, plan, stage);
+        let to = ui_layer_filter_name(targets.prefix, plan, stage + 1);
         let (width, height) = plan.surface;
         let pass_plans = Arc::clone(plans);
-        let source = from.clone();
         let pass_name = to.clone();
         graph.add_pass(&pass_name, |b| {
             b.read(&from);
-            b.write_color_fixed(&to, format, width, height);
+            b.write_color_fixed(&to, targets.format, width, height);
             b.set_execute_with_world(move |ctx, world, res| {
-                draw_ui_layer_filter(ctx, world, res, &source, &pass_plans, index, stage);
+                draw_ui_layer_filter(ctx, world, res, targets, &pass_plans, index, stage);
             });
         });
     }
@@ -147,11 +147,15 @@ fn draw_ui_layer(
     let LayerTargets {
         prefix: target,
         root: root_target,
+        format,
     } = targets;
     let Some(plan) = plans.get(index) else {
         return;
     };
-    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+        return;
+    };
+    let Some(pipeline_res) = pipelines.for_format(format) else {
         return;
     };
     let Some(draw_list) = world.get_resource::<UiDrawList>() else {
@@ -188,7 +192,7 @@ fn draw_ui_layer(
         super::backdrop::capture_root(
             pass,
             res,
-            &pipeline_res,
+            pipeline_res,
             &gpu_buffers,
             root_target,
             entry,
@@ -212,7 +216,7 @@ fn draw_ui_layer(
                 &draw_list.batches[range],
                 UiBatchRenderInput {
                     clips: &draw_list.clips,
-                    pipeline_res: &pipeline_res,
+                    pipeline_res,
                     gpu_buffers: &gpu_buffers,
                     view_base: plan.view_base,
                     depth_test: false,
@@ -233,7 +237,7 @@ fn draw_ui_layer(
                     res,
                     child,
                     UiLayerCompositeInput {
-                        pipeline_res: &pipeline_res,
+                        pipeline_res,
                         gpu_buffers: &gpu_buffers,
                         clips: &draw_list.clips,
                         target,
@@ -257,7 +261,7 @@ fn draw_ui_layer_filter(
     ctx: &mut acacia_render::context::RenderPassContext<'_>,
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
-    source: &str,
+    targets: LayerTargets,
     plans: &[UiLayerPlan],
     index: usize,
     stage: usize,
@@ -265,13 +269,17 @@ fn draw_ui_layer_filter(
     let Some(plan) = plans.get(index) else {
         return;
     };
-    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+        return;
+    };
+    let Some(pipeline_res) = pipelines.for_format(targets.format) else {
         return;
     };
     let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
         return;
     };
-    let Some(view) = graph_texture_view(res, source) else {
+    let source = ui_layer_filter_name(targets.prefix, plan, stage);
+    let Some(view) = graph_texture_view(res, &source) else {
         return;
     };
     let slot = plan.uniform_base + stage + 1;
@@ -297,7 +305,7 @@ fn draw_ui_layer_filter(
     let pass = ctx.pass();
     gpu_buffers.record_composite_at(pass, slot, &uniform);
     let Some(bind_group) =
-        gpu_buffers.composite_bind_group(res.gpu, &pipeline_res, slot, view, None)
+        gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, None)
     else {
         return;
     };

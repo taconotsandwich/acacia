@@ -51,7 +51,7 @@ pub struct UiFrameBuffers {
     pub clip_mask_stride: u32,
 
     /// The layouts the cached bind groups above were created from.
-    /// `UiPipelineRes` is rebuilt whenever the render target format changes,
+    /// `UiPipelines` is rebuilt whenever the formats the UI draws into change,
     /// and a bind group only works with the layout it was created from, so
     /// every group is rebuilt when its layout is replaced.
     bound_view_layout: Option<acacia_gpu::api::BindGroupLayout>,

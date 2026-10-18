@@ -264,6 +264,11 @@ impl CameraRenderers {
     pub fn kind_pipeline(&self, kind: CameraSourceKind) -> Option<&RenderPipeline> {
         self.kinds.get(&kind)
     }
+
+    /// Every renderer's and every kind's pipeline, in no particular order.
+    pub fn pipelines(&self) -> impl Iterator<Item = &RenderPipeline> {
+        self.pipelines.values().chain(self.kinds.values())
+    }
 }
 
 #[cfg(test)]

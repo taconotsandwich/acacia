@@ -25,6 +25,7 @@ mod resize;
 mod shadows;
 mod small_images;
 mod streaming;
+mod target_formats;
 mod texture_sources;
 mod world_entries;
 mod world_text;
@@ -157,7 +158,7 @@ fn configured_world(
     configure(&mut world);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
     assert!(world
-        .get_resource::<acacia_ui_paint::UiPipelineRes>()
+        .get_resource::<acacia_ui_paint::UiPipelines>()
         .is_some());
     if !world.resource::<UiDrawList>().batches.is_empty() {
         assert!(world

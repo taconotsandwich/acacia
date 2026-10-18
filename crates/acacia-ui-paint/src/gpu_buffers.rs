@@ -172,9 +172,9 @@ pub struct UiGpuBuffers {
     /// change, and a catalog image's is never reallocated at all.
     sources: HashMap<UiImageSource, ImageTextureEntry>,
 
-    /// The layout the atlas and image groups were created from. `UiPipelineRes`
-    /// is rebuilt whenever the render target format changes, and a bind group
-    /// only works with the layout it was created from, so every group is
+    /// The layout the atlas and image groups were created from. `UiPipelines`
+    /// is rebuilt whenever the formats the UI draws into change, and a bind
+    /// group only works with the layout it was created from, so every group is
     /// rebuilt when its layout is replaced.
     bound_text_layout: Option<acacia_gpu::api::BindGroupLayout>,
 }
