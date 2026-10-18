@@ -534,27 +534,68 @@ pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectE
     Ok(csproj_path)
 }
 
+/// Pin the project's .NET SDK to the engine's in its `global.json`.
+///
+/// A missing file is created. A file an older engine wrote (the same keys and
+/// policy, an older SDK) is moved up to the engine's pin, the way a newer
+/// engine takes over the project files it generated. A newer engine's pin is
+/// refused and left as it is, and so is any other content, which belongs to
+/// the user.
 pub fn write_dotnet_global_json(project_dir: &Path) -> Result<(), ProjectError> {
     let path = project_dir.join("global.json");
-    match std::fs::read(&path) {
-        Ok(contents) if has_pinned_dotnet_sdk_policy(&contents) => return Ok(()),
-        Ok(_) => {
-            return Err(ProjectError::Other(format!(
-                "existing {} does not match Acacia's pinned .NET SDK configuration; expected:\n{}",
-                path.display(),
-                PINNED_GLOBAL_JSON.trim_end()
-            )))
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+    let stale = match std::fs::read(&path) {
+        Ok(contents) => match classify_project_dotnet_sdk_pin(&contents) {
+            ProjectDotnetSdkPin::Current => return Ok(()),
+            ProjectDotnetSdkPin::Stale { previous, pinned } => Some((previous, pinned)),
+            ProjectDotnetSdkPin::Newer { project, pinned } => {
+                return Err(ProjectError::Other(format!(
+                    "{} pins .NET SDK {project}, newer than this engine's {pinned}: \
+                     the project was pinned by a newer engine",
+                    path.display()
+                )))
+            }
+            ProjectDotnetSdkPin::Foreign => {
+                return Err(ProjectError::Other(format!(
+                    "existing {} does not match Acacia's pinned .NET SDK \
+                     configuration; expected:\n{}",
+                    path.display(),
+                    PINNED_GLOBAL_JSON.trim_end()
+                )))
+            }
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
-    }
+    };
 
+    replace_file_atomically(&path, PINNED_GLOBAL_JSON.as_bytes())?;
+    if let Some((previous, pinned)) = stale {
+        tracing::info!(
+            "moved the .NET SDK pin in {} from {previous} to {pinned}",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+/// Write `bytes` to `path` through a temporary file in the same directory and
+/// a rename, so a reader sees the old file or the new one, never a partial one.
+fn replace_file_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy())
+        .unwrap_or_default();
+    let temporary = path.with_file_name(format!(".{file_name}.{}.tmp", uuid::Uuid::new_v4()));
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(&path)?;
-    file.write_all(PINNED_GLOBAL_JSON.as_bytes())?;
-    Ok(())
+        .open(&temporary)?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    let replaced = written.and_then(|()| std::fs::rename(&temporary, path));
+    if replaced.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    replaced
 }
 
 /// Ensure a `.sln` file exists in the project root. If one already exists it is

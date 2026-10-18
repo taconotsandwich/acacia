@@ -215,6 +215,9 @@ pub fn run_build_scripts_blocking(
     }
     let manifest = ProjectManifest::load(project_dir)?;
     require_csharp_scripting_package(&manifest)?;
+    // On every build, not only when scaffolding a csproj: a pin an older
+    // engine wrote must move to this engine's SDK before `dotnet` reads it.
+    scaffold::write_dotnet_global_json(project_dir)?;
     let packages = managed_packages_for_manifest(&manifest)?;
     let package_defines = acacia_engine_packages::managed_engine_package_defines(&packages);
     // Raw workspace runs rebuild the editor-side .NET projects before compiling
