@@ -27,6 +27,8 @@ pub struct PlayPresentation {
     session: Rc<RefCell<EditorSession>>,
     render: RenderCoordinator,
     dock: Rc<RefCell<DockState>>,
+    /// The tab the Game View took the place of when Play began.
+    replaced_tab: Rc<RefCell<Option<String>>>,
 }
 
 impl PlayPresentation {
@@ -40,6 +42,7 @@ impl PlayPresentation {
             session: Rc::clone(session),
             render: render.clone(),
             dock: Rc::clone(dock),
+            replaced_tab: Rc::default(),
         }
     }
 
@@ -242,24 +245,48 @@ impl PlayPresentation {
             self.render.seed_play_world(world)
         })?;
 
-        // Entering play visibly steers every entry point to Game View. Stop is
-        // deliberately tab-preserving and only refreshes the authoring pixels.
+        // Entering play visibly steers every entry point to Game View, and
+        // stopping gives the tab back to the panel it replaced.
         let mut dock = self.dock.borrow_mut();
+        *self.replaced_tab.borrow_mut() = dock.selected_beside(acacia_editor::panels::GAME_VIEW);
         if dock.select_panel(acacia_editor::panels::GAME_VIEW) {
-            if let Err(error) = dock.save() {
-                tracing::error!("failed to save dock layout: {error}");
-                self.session.borrow_mut().push_console_entry(
-                    acacia_editor::state::ConsoleEntry::error(
-                        format!("Failed to save dock layout: {error}"),
-                        "dock",
-                    ),
-                );
-            }
+            self.save_dock(&dock);
         }
         Ok(result)
     }
 
-    /// Exit through the canonical session command and restore authoring pixels.
+    /// Give the Game View's tab back to the panel Play replaced, once Play has
+    /// stopped. A tab the user picked while it ran stays, as does the Game
+    /// View when Play began on it. Returns whether the dock changed.
+    pub fn restore_tab_after_play(&self) -> bool {
+        if !self.session.borrow().play_session_state().can_enter() {
+            return false;
+        }
+        let Some(panel) = self.replaced_tab.borrow_mut().take() else {
+            return false;
+        };
+        let mut dock = self.dock.borrow_mut();
+        let restored = dock.select_panel_in_place_of(&panel, acacia_editor::panels::GAME_VIEW);
+        if restored {
+            self.save_dock(&dock);
+        }
+        restored
+    }
+
+    fn save_dock(&self, dock: &DockState) {
+        if let Err(error) = dock.save() {
+            tracing::error!("failed to save dock layout: {error}");
+            self.session.borrow_mut().push_console_entry(
+                acacia_editor::state::ConsoleEntry::error(
+                    format!("Failed to save dock layout: {error}"),
+                    "dock",
+                ),
+            );
+        }
+    }
+
+    /// Exit through the canonical session command, restore authoring pixels
+    /// and give back the tab Play replaced.
     pub fn exit(&self) -> Result<EditorCommandResult, String> {
         self.cancel_build_check();
         let result = exit_play(
@@ -268,6 +295,7 @@ impl PlayPresentation {
             |world| self.render.restore_play_world(world),
         )?;
         self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
+        self.restore_tab_after_play();
         Ok(result)
     }
 

@@ -165,3 +165,22 @@ fn dock_floating_panel_returns_panel_to_home_region() {
         other => panic!("unexpected node: {other:?}"),
     }
 }
+
+#[test]
+fn a_panel_takes_the_place_only_of_the_selected_tab_beside_it() {
+    let mut state = DockState::new();
+    assert!(state.select_panel(VIEWPORT));
+    assert_eq!(state.selected_beside(GAME_VIEW).as_deref(), Some(VIEWPORT));
+    assert!(state.select_panel(GAME_VIEW));
+    assert_eq!(state.selected_beside(GAME_VIEW), None);
+
+    // A panel in another leaf takes nobody's place.
+    assert!(!state.select_panel_in_place_of(WORLD_HIERARCHY, GAME_VIEW));
+    assert!(state.is_game_view_visible());
+
+    assert!(state.select_panel_in_place_of(VIEWPORT, GAME_VIEW));
+    assert!(state.is_viewport_visible());
+    // The Game View is no longer shown, so there is no place to take.
+    assert!(!state.select_panel_in_place_of(ASSET_PREVIEW, GAME_VIEW));
+    assert!(state.is_viewport_visible());
+}

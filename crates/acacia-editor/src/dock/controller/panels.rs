@@ -9,6 +9,34 @@ impl DockState {
         self.tree.select_panel(panel)
     }
 
+    /// The panel shown in the leaf that holds `panel`, when that is another
+    /// panel. A floating or closed `panel` has no leaf to look in.
+    pub fn selected_beside(&self, panel: &str) -> Option<String> {
+        let (path, _) = self.tree.find_panel(panel)?;
+        match self.tree.node_at(&path)? {
+            DockNode::Leaf { tabs, selected } => tabs
+                .get(*selected)
+                .filter(|tab| tab.as_str() != panel)
+                .cloned(),
+            DockNode::Split { .. } => None,
+        }
+    }
+
+    /// Select `panel` in place of `shown`, only while `shown` is the selected
+    /// tab of the leaf that holds them both.
+    pub fn select_panel_in_place_of(&mut self, panel: &str, shown: &str) -> bool {
+        let (Some((path, index)), Some((shown_path, _))) =
+            (self.tree.find_panel(panel), self.tree.find_panel(shown))
+        else {
+            return false;
+        };
+        if path != shown_path || !self.tree.is_selected(shown) {
+            return false;
+        }
+        self.tree.select_tab(&path, index);
+        true
+    }
+
     pub fn open_or_select_panel(&mut self, panel: &str) -> bool {
         if self.is_floating(panel) {
             return true;

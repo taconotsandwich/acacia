@@ -220,6 +220,8 @@ impl SessionState {
         services
             .play_presentation()
             .complete_build_update(&mut background.builds, surface);
+        // A script build that stops Play gives the tab back as Stop does.
+        changed |= services.play_presentation().restore_tab_after_play();
         let play_build = services
             .play_presentation()
             .advance_build_check(services.background(), surface)

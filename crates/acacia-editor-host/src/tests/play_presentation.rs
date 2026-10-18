@@ -2,7 +2,7 @@ use super::*;
 use crate::render_coordinator::VisibleRenderers;
 use crate::test_play_backend::{session, Backend};
 use crate::viewport_contract::ViewportRenderer;
-use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
+use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, VIEWPORT};
 use acacia_editor::play::PlaySessionState;
 
 fn controller(backend: Backend) -> PlayPresentation {
@@ -52,6 +52,53 @@ fn play_actions_share_lifecycle_renderer_and_dock_effects() {
     assert!(play.enter(None).unwrap().is_success());
     assert!(play.dock().borrow().is_panel_mounted(GAME_VIEW));
     play.exit().unwrap();
+    play.render.shutdown();
+}
+
+#[test]
+fn stop_gives_the_tab_back_to_the_panel_play_replaced() {
+    let play = controller(Backend::default());
+    play.enter(None).unwrap();
+    assert!(play.dock().borrow().is_game_view_visible());
+    play.exit().unwrap();
+    assert!(play.dock().borrow().is_viewport_visible());
+    assert!(!play.dock().borrow().is_game_view_visible());
+    play.render.shutdown();
+}
+
+#[test]
+fn stop_keeps_the_tab_the_user_picked_during_play() {
+    let play = controller(Backend::default());
+    play.enter(None).unwrap();
+    assert!(play.dock().borrow_mut().select_panel(ASSET_PREVIEW));
+    play.exit().unwrap();
+    assert!(play.dock().borrow().is_asset_preview_visible());
+    assert!(!play.dock().borrow().is_viewport_visible());
+    play.render.shutdown();
+}
+
+#[test]
+fn play_stopped_by_the_session_gives_the_tab_back_on_restore() {
+    let play = controller(Backend::default());
+    play.enter(None).unwrap();
+    assert!(!play.restore_tab_after_play());
+    // A script build stops Play through the session rather than through Stop,
+    // and the session tick gives the tab back.
+    play.session.borrow_mut().exit_play_mode().unwrap();
+    assert!(play.dock().borrow().is_game_view_visible());
+    assert!(play.restore_tab_after_play());
+    assert!(play.dock().borrow().is_viewport_visible());
+    assert!(!play.restore_tab_after_play());
+    play.render.shutdown();
+}
+
+#[test]
+fn play_begun_on_the_game_view_stops_on_it() {
+    let play = controller(Backend::default());
+    play.dock().borrow_mut().select_panel(GAME_VIEW);
+    play.enter(None).unwrap();
+    play.exit().unwrap();
+    assert!(play.dock().borrow().is_game_view_visible());
     play.render.shutdown();
 }
 
