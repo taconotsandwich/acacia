@@ -270,10 +270,10 @@ impl ViewportRenderer {
 impl ViewportRenderer {
     /// Merge a compiled authored renderer into this viewport's live render
     /// pipeline through the shared constructor-registry apply path, giving the
-    /// Game View the same authored-renderer treatment built players apply at
-    /// boot. Additive: the editor-only routing the app installs is preserved.
-    /// Returns the merge's message for each feature the renderer turns on that
-    /// its rendering path draws without.
+    /// scene view and the Game View the same authored-renderer treatment built
+    /// players apply at boot. Additive: the editor-only routing the app
+    /// installs is preserved. Returns the merge's message for each feature the
+    /// renderer turns on that its rendering path draws without.
     pub fn apply_authored_renderer(
         &mut self,
         config: &PipelineConfig,
