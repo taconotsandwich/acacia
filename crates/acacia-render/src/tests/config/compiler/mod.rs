@@ -97,6 +97,18 @@ rendering_path = 2
 }
 
 #[test]
+fn compiles_3d_renderer_without_rendering_path_to_deferred() {
+    let renderer = table(
+        r#"
+type = "AcaciaRendererAsset3D"
+"#,
+    );
+    let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+
+    assert_eq!(config.rendering_path, Some(2));
+}
+
+#[test]
 fn rejects_2d_sort_field_on_3d_renderer() {
     let renderer = table(
         r#"

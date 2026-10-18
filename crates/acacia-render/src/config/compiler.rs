@@ -5,6 +5,7 @@ use acacia_binary::{Table, Value};
 use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
 use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
 use super::{AuthoredFeatureDomain, FeatureConfig, PipelineConfig, RendererContext};
+use crate::RenderingPath;
 
 pub fn compile_authored_renderer<F>(
     renderer: &Table,
@@ -33,11 +34,15 @@ where
     reject_unknown_renderer_fields(renderer, context)?;
 
     let rendering_path = if context == RendererContext::Renderer3D {
-        Some(renderer_integer(renderer, "rendering_path", 0)?)
+        Some(renderer_integer(
+            renderer,
+            "rendering_path",
+            RenderingPath::default().authored(),
+        )?)
     } else {
         None
     };
-    if rendering_path.is_some_and(|path| !(0..=2).contains(&path)) {
+    if rendering_path.is_some_and(|path| RenderingPath::from_authored(path).is_none()) {
         return Err("renderer rendering_path must be 0, 1, or 2".to_string());
     }
     let isometric_angle = if context == RendererContext::Renderer2D {

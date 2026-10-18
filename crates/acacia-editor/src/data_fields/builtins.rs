@@ -19,7 +19,13 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         "AcaciaRendererAsset3D" => Some(renderer_schema(
             type_header,
             "AcaciaRendererAsset3D",
-            vec![field("rendering_path", FieldType::I32)],
+            // A new renderer draws deferred, as a project without one does:
+            // the managed `AcaciaRendererPath.Deferred`.
+            vec![defaulted(
+                "rendering_path",
+                FieldType::I32,
+                toml::Value::Integer(2),
+            )],
         )),
         "AcaciaRendererAsset2D" => Some(renderer_schema(
             type_header,
@@ -179,6 +185,14 @@ fn field(key: &str, ty: FieldType) -> DataFieldDescriptor {
     DataFieldDescriptor {
         key: key.to_string(),
         ty,
+        default: None,
+    }
+}
+
+fn defaulted(key: &str, ty: FieldType, default: toml::Value) -> DataFieldDescriptor {
+    DataFieldDescriptor {
+        default: Some(default),
+        ..field(key, ty)
     }
 }
 

@@ -20,6 +20,35 @@ impl std::fmt::Display for PipelineSlot {
     }
 }
 
+/// How a 3D renderer shades its opaque geometry. The values are the ones an
+/// authored renderer stores, those of the managed `AcaciaRendererPath`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RenderingPath {
+    Forward = 0,
+    ForwardPlus = 1,
+    /// The path a renderer that names none draws with: the one the plugins
+    /// build, and so far the only one with shadows and image-based lighting.
+    #[default]
+    Deferred = 2,
+}
+
+impl RenderingPath {
+    /// The path an authored `rendering_path` value names, if any.
+    pub fn from_authored(value: i64) -> Option<Self> {
+        match value {
+            0 => Some(Self::Forward),
+            1 => Some(Self::ForwardPlus),
+            2 => Some(Self::Deferred),
+            _ => None,
+        }
+    }
+
+    /// The value an authored renderer stores for this path.
+    pub fn authored(self) -> i64 {
+        self as i64
+    }
+}
+
 /// A self-contained unit of rendering work that adds passes to the render graph.
 pub trait RenderFeature: Send + Sync + 'static {
     /// Stable ID for serialization (e.g. "acacia::tonemap").

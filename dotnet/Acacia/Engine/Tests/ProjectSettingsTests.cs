@@ -221,8 +221,8 @@ public partial class ProjectSettingsTests
     {
         var s = new AcaciaRendererAsset3D();
 
-        Assert.Equal(AcaciaRendererPath.Forward, s.rendering_path);
-        Assert.Equal(AcaciaRendererPath.Forward, s.RenderingPath);
+        Assert.Equal(AcaciaRendererPath.Deferred, s.rendering_path);
+        Assert.Equal(AcaciaRendererPath.Deferred, s.RenderingPath);
         Assert.Empty(s.feature_assets);
         Assert.Empty(s.FeatureAssets);
     }
@@ -462,6 +462,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 3");
         var s = new AcaciaRendererAsset3D
         {
+            rendering_path = AcaciaRendererPath.Forward,
             feature_assets = new[]
             {
                 indirectId.ToString(),
@@ -535,6 +536,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 2");
         var s = new AcaciaRendererAsset3D
         {
+            rendering_path = AcaciaRendererPath.Forward,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 

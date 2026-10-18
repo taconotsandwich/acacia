@@ -31,6 +31,7 @@ pub(super) fn decode_managed(text: &str) -> Result<DataAssetManifest, DataManife
                 .map(|field| DataFieldDescriptor {
                     key: field.toml_key,
                     ty: field.ty,
+                    default: None,
                 })
                 .collect(),
         })
@@ -59,6 +60,7 @@ pub(super) fn decode_native(text: &str) -> Result<DataAssetManifest, DataManifes
                 .map(|field| DataFieldDescriptor {
                     key: field.name,
                     ty: field.ty,
+                    default: None,
                 })
                 .collect(),
         })
