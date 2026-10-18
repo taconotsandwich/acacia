@@ -18,7 +18,9 @@ pub struct OffscreenScreen {
 
 /// Reports an [`OffscreenScreen`] to the game in place of a window. The first
 /// frame sees the screen as resized, and so does the first frame after the
-/// host reports a new size or scale through [`set_offscreen_screen`].
+/// host reports a new size or scale through [`set_offscreen_screen`]. Every
+/// frame ends by taking the window commands the game queued, since no window
+/// backend takes them here.
 pub struct OffscreenScreenPlugin(pub OffscreenScreen);
 
 impl Plugin for OffscreenScreenPlugin {
@@ -29,6 +31,11 @@ impl Plugin for OffscreenScreenPlugin {
         });
         report(&mut app.world, self.0, true, false);
         app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, begin_screen_frame);
+        #[cfg(feature = "internal-window")]
+        {
+            app.add_resource(IgnoredWindowCommands::default());
+            app.schedule.add_frame_end_system(take_window_commands);
+        }
     }
 }
 
@@ -148,4 +155,73 @@ fn report_window(world: &mut World, screen: OffscreenScreen, resized: bool, focu
     world
         .resource_mut::<acacia_app::ApplicationFocus>()
         .set_focused(focused);
+}
+
+/// The kinds of window command an offscreen player has said it ignores.
+#[cfg(feature = "internal-window")]
+#[derive(Default)]
+struct IgnoredWindowCommands(Vec<&'static str>);
+
+#[cfg(feature = "internal-window")]
+impl Resource for IgnoredWindowCommands {}
+
+/// Take the window commands the frame queued, so the queue never grows. The
+/// player reaches no clipboard, so a clipboard request is answered as
+/// unavailable rather than left waiting. Every other command asks for
+/// something of a window the host owns, so it is ignored, said once for each
+/// kind.
+#[cfg(feature = "internal-window")]
+fn take_window_commands(world: &mut World) {
+    use acacia_window::{
+        WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands,
+        WindowEventKind, WindowEvents,
+    };
+
+    let Some(queued) = world
+        .get_resource_mut::<WindowCommands>()
+        .map(|commands| std::mem::take(&mut commands.queue))
+    else {
+        return;
+    };
+    for command in queued {
+        let kind = match command {
+            WindowCommand::ReadClipboardText { id, request }
+            | WindowCommand::WriteClipboardText { id, request, .. } => {
+                if let Some(events) = world.get_resource_mut::<WindowEvents>() {
+                    events.push(
+                        id,
+                        WindowEventKind::Clipboard(WindowClipboardResult {
+                            request,
+                            outcome: WindowClipboardOutcome::Unavailable,
+                        }),
+                    );
+                }
+                continue;
+            }
+            WindowCommand::Create { .. } => "Create",
+            WindowCommand::SetTitle { .. } => "SetTitle",
+            WindowCommand::SetSize { .. } => "SetSize",
+            WindowCommand::SetMinSize { .. } => "SetMinSize",
+            WindowCommand::SetMaximized { .. } => "SetMaximized",
+            WindowCommand::SetDocumentEdited { .. } => "SetDocumentEdited",
+            WindowCommand::SetFullscreen { .. } => "SetFullscreen",
+            WindowCommand::SetResizable { .. } => "SetResizable",
+            WindowCommand::SetVsync { .. } => "SetVsync",
+            WindowCommand::SetCursorVisible { .. } => "SetCursorVisible",
+            WindowCommand::SetCursorGrab { .. } => "SetCursorGrab",
+            WindowCommand::SetCursorIcon { .. } => "SetCursorIcon",
+            WindowCommand::SetTextInputEnabled { .. } => "SetTextInputEnabled",
+            WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",
+            WindowCommand::RequestClose { .. } => "RequestClose",
+        };
+        let Some(ignored) = world.get_resource_mut::<IgnoredWindowCommands>() else {
+            continue;
+        };
+        if !ignored.0.contains(&kind) {
+            ignored.0.push(kind);
+            tracing::debug!(
+                "an offscreen player has no window of its own and ignores {kind} window commands"
+            );
+        }
+    }
 }

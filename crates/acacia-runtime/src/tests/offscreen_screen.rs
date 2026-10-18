@@ -1,6 +1,9 @@
 use acacia_app::{App, ApplicationFocus, MinimalPlugins};
 use acacia_ecs::{Phase, Resource, World};
-use acacia_window::{WindowEventKind, WindowEvents, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{
+    WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult, WindowCommand,
+    WindowCommands, WindowEventKind, WindowEvents, WindowState, Windows, PRIMARY_WINDOW_ID,
+};
 
 use super::runtime_config_with_packages;
 use crate::{set_offscreen_screen, OffscreenScreen, PlayerOutput};
@@ -148,4 +151,63 @@ fn offscreen_focus_reaches_the_game_as_the_windows_focus_event() {
     let seen = last_seen(&app);
     assert!(!seen.focused);
     assert!(!seen.resized, "focus alone is not a resize");
+}
+
+/// Retitle the window every frame, as a script showing its score in the
+/// title bar does.
+fn retitle_window(world: &mut World) {
+    let frame = world.resource::<SeenScreens>().0.len();
+    world
+        .resource_mut::<WindowCommands>()
+        .set_title(format!("frame {frame}"));
+}
+
+#[test]
+fn offscreen_player_drains_the_window_commands_a_game_sends_every_frame() {
+    let mut app = offscreen_player();
+    app.add_exclusive_system(Phase::Update, retitle_window);
+    for _ in 0..8 {
+        app.update();
+    }
+    assert_eq!(app.world.resource::<SeenScreens>().0.len(), 8);
+    assert_eq!(
+        app.world.resource::<WindowCommands>().queue,
+        Vec::new(),
+        "an offscreen player let its window commands pile up"
+    );
+}
+
+#[test]
+fn offscreen_player_answers_a_clipboard_request_as_unavailable() {
+    let mut app = offscreen_player();
+    app.update();
+    app.world.resource_mut::<WindowEvents>().clear();
+    let request = WindowClipboardRequestId(7);
+    app.world
+        .resource_mut::<WindowCommands>()
+        .queue
+        .push(WindowCommand::ReadClipboardText {
+            id: PRIMARY_WINDOW_ID,
+            request,
+        });
+
+    app.update();
+    let events = app
+        .world
+        .resource::<WindowEvents>()
+        .queue
+        .iter()
+        .map(|event| (event.id, event.kind.clone()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        events,
+        vec![(
+            PRIMARY_WINDOW_ID,
+            WindowEventKind::Clipboard(WindowClipboardResult {
+                request,
+                outcome: WindowClipboardOutcome::Unavailable,
+            })
+        )],
+        "a player with no clipboard of its own answers the request so it does not wait on it"
+    );
 }
