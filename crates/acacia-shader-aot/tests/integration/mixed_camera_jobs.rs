@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers};
 use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_material::{MaterialStore, UnlitMaterial};
+use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{
     CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings,
@@ -337,21 +337,21 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
 /// A mixed app drawing at `sample_count` samples per pixel, whose Camera3D
 /// looks at the white sprite, put on layer 1, from z = 111, so its 60 degree
 /// view spans world [-64, 64] at z = 0, two world units to a pixel. A blue
-/// box at z = 10 hides the sprite's left half.
-fn world_space_app(gpu: &GpuDevice, sample_count: u32) -> (App, FrameTarget, Entity) {
+/// box at z = 10, drawn in `box_material`, hides the sprite's left half.
+fn world_space_app(
+    gpu: &GpuDevice,
+    sample_count: u32,
+    box_material: impl Material,
+) -> (App, FrameTarget, Entity) {
     let (mut app, target, camera3d) = composed_mixed_app(gpu, false, &[], true, sample_count);
     app.world.register_component::<RenderLayers>("RenderLayers");
     let sprite = spawn_white_sprite(&mut app, gpu);
     app.world.add_component(sprite, RenderLayers(0b10));
     look_at_z0_from_z111(&mut app, camera3d);
     let material = MaterialId(AssetId::new());
-    app.world.resource_mut::<MaterialStore>().insert(
-        material,
-        UnlitMaterial {
-            base_color: [0.0, 0.0, 1.0, 1.0],
-            ..Default::default()
-        },
-    );
+    app.world
+        .resource_mut::<MaterialStore>()
+        .insert(material, box_material);
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world
         .register_component::<MeshRenderer3D>("MeshRenderer3D");
@@ -381,6 +381,14 @@ fn world_space_app(gpu: &GpuDevice, sample_count: u32) -> (App, FrameTarget, Ent
     (app, target, camera3d)
 }
 
+/// The blue the forward path draws the box of [`world_space_app`] in.
+fn unlit_blue() -> UnlitMaterial {
+    UnlitMaterial {
+        base_color: [0.0, 0.0, 1.0, 1.0],
+        ..Default::default()
+    }
+}
+
 /// Put `camera3d` at z = 111 with a 60 degree view, which spans world
 /// [-64, 64] at z = 0, two world units to a pixel.
 pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
@@ -407,7 +415,7 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (mut app, target, camera3d) = world_space_app(&gpu, 1);
+    let (mut app, target, camera3d) = world_space_app(&gpu, 1, unlit_blue());
     let check = |app: &mut App, case: &str, want: [Pixel; 3]| {
         let pixels = render(app, &target, &gpu);
         // Left of the sprite, the box in front of it, then the sprite.
@@ -461,16 +469,38 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
 }
 
 /// The pixels left of the box, on it and on the sprite that the Camera3D of
-/// [`world_space_app`] renders at `samples` per pixel, with the features
-/// `disabled` turned off.
-fn world_space_pixels(gpu: &GpuDevice, samples: u32, disabled: &[&str]) -> [[u8; 4]; 3] {
-    let (mut app, target, _) = world_space_app(gpu, samples);
+/// [`world_space_app`] renders at `samples` per pixel, with the box drawn in
+/// `box_material` and the features `disabled` turned off.
+fn world_space_pixels<M: Material + Clone>(
+    gpu: &GpuDevice,
+    samples: u32,
+    box_material: &M,
+    disabled: &[&str],
+) -> [[u8; 4]; 3] {
+    let (mut app, target, _) = world_space_app(gpu, samples, box_material.clone());
     let pipeline = app.world.resource_mut::<RenderPipeline>();
     for &id in disabled {
         pipeline.set_feature_enabled(id, false);
     }
     let pixels = render(&mut app, &target, gpu);
     [8, 24, 40].map(|x| pixel(&pixels, x))
+}
+
+/// Check that the [`world_space_pixels`] with the box drawn in
+/// `box_material` and the features `disabled` turned off are the same at 4x
+/// as at 1x, where they are `want`.
+fn check_same_under_4x<M: Material + Clone>(
+    gpu: &GpuDevice,
+    box_material: &M,
+    disabled: &[&str],
+    want: [Pixel; 3],
+) {
+    let single = world_space_pixels(gpu, 1, box_material, disabled);
+    assert!(
+        want.iter().zip(single).all(|(want, got)| want.matches(got)),
+        "got {single:?} at 1x, want {want:?}"
+    );
+    assert_eq!(world_space_pixels(gpu, 4, box_material, disabled), single);
 }
 
 #[test]
@@ -486,11 +516,22 @@ fn a_forward_camera3d_renders_the_same_under_4x_multisampling() {
         "acacia::shadow_csm",
         "acacia::render2d",
     ];
-    let single = world_space_pixels(&gpu, 1, &disabled);
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish];
-    assert!(
-        want.iter().zip(single).all(|(want, got)| want.matches(got)),
-        "got {single:?} at 1x, want {want:?}"
-    );
-    assert_eq!(world_space_pixels(&gpu, 4, &disabled), single);
+    check_same_under_4x(&gpu, &unlit_blue(), &disabled, want);
+}
+
+#[test]
+fn a_deferred_camera3d_renders_the_same_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // A black PBR box glowing blue, which the gbuffer pass draws and the
+    // deferred lighting pass shades, and no world sprites.
+    let glowing_blue = PbrMaterial {
+        base_color: [0.0, 0.0, 0.0, 1.0],
+        emissive_color: [0.0, 0.0, 1.0],
+        ..Default::default()
+    };
+    let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish];
+    check_same_under_4x(&gpu, &glowing_blue, &["acacia::render2d"], want);
 }
