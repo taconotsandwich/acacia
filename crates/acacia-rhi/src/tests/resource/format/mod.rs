@@ -8,9 +8,16 @@ struct ExpectedFormatFacts {
     sample_class: TextureSampleClass,
     copy_size: Option<u32>,
     attachment_size: Option<u32>,
+    attachment_alignment: Option<u32>,
 }
 
-const fn color(sample_class: TextureSampleClass, block_size: u32) -> ExpectedFormatFacts {
+/// A colour format whose attachment cost is its texel size, with the given
+/// component alignment.
+const fn color(
+    sample_class: TextureSampleClass,
+    block_size: u32,
+    alignment: u32,
+) -> ExpectedFormatFacts {
     ExpectedFormatFacts {
         compressed: false,
         depth: false,
@@ -18,6 +25,16 @@ const fn color(sample_class: TextureSampleClass, block_size: u32) -> ExpectedFor
         sample_class,
         copy_size: Some(block_size),
         attachment_size: Some(block_size),
+        attachment_alignment: Some(alignment),
+    }
+}
+
+/// A colour format with a 4-byte texel that WebGPU charges 8 bytes as a
+/// render target.
+const fn widened_color(sample_class: TextureSampleClass, alignment: u32) -> ExpectedFormatFacts {
+    ExpectedFormatFacts {
+        attachment_size: Some(8),
+        ..color(sample_class, 4, alignment)
     }
 }
 
@@ -29,6 +46,7 @@ const fn compressed(block_size: u32) -> ExpectedFormatFacts {
         sample_class: TextureSampleClass::Float,
         copy_size: Some(block_size),
         attachment_size: None,
+        attachment_alignment: None,
     }
 }
 
@@ -42,6 +60,7 @@ const fn depth(copy_size: Option<u32>, stencil: bool) -> ExpectedFormatFacts {
         sample_class: TextureSampleClass::Depth,
         copy_size,
         attachment_size: None,
+        attachment_alignment: None,
     }
 }
 
@@ -53,6 +72,7 @@ const fn stencil() -> ExpectedFormatFacts {
         sample_class: TextureSampleClass::Uint,
         copy_size: Some(1),
         attachment_size: None,
+        attachment_alignment: None,
     }
 }
 
@@ -61,22 +81,37 @@ fn expected_facts(format: TextureFormat) -> ExpectedFormatFacts {
     use TextureSampleClass::{Float, Sint, Uint};
 
     match format {
-        R8Unorm | R8Snorm => color(Float, 1),
-        R8Uint => color(Uint, 1),
-        R8Sint => color(Sint, 1),
-        R16Uint | Rg8Uint => color(Uint, 2),
-        R16Sint | Rg8Sint => color(Sint, 2),
-        R16Unorm | R16Snorm | R16Float | Rg8Unorm | Rg8Snorm => color(Float, 2),
-        R32Uint | Rg16Uint | Rgba8Uint | Rgb10a2Uint => color(Uint, 4),
-        R32Sint | Rg16Sint | Rgba8Sint => color(Sint, 4),
-        R32Float | Rg16Unorm | Rg16Snorm | Rg16Float | Rgba8Unorm | Rgba8UnormSrgb | Rgba8Snorm
-        | Bgra8Unorm | Bgra8UnormSrgb | Rgb10a2Unorm | Rg11b10Ufloat => color(Float, 4),
-        Rg32Uint | Rgba16Uint => color(Uint, 8),
-        Rg32Sint | Rgba16Sint => color(Sint, 8),
-        Rg32Float | Rgba16Unorm | Rgba16Snorm | Rgba16Float => color(Float, 8),
-        Rgba32Uint => color(Uint, 16),
-        Rgba32Sint => color(Sint, 16),
-        Rgba32Float => color(Float, 16),
+        R8Unorm | R8Snorm => color(Float, 1, 1),
+        R8Uint => color(Uint, 1, 1),
+        R8Sint => color(Sint, 1, 1),
+        R16Uint => color(Uint, 2, 2),
+        Rg8Uint => color(Uint, 2, 1),
+        R16Sint => color(Sint, 2, 2),
+        Rg8Sint => color(Sint, 2, 1),
+        R16Unorm | R16Snorm | R16Float => color(Float, 2, 2),
+        Rg8Unorm | Rg8Snorm => color(Float, 2, 1),
+        R32Uint => color(Uint, 4, 4),
+        Rg16Uint => color(Uint, 4, 2),
+        Rgba8Uint => color(Uint, 4, 1),
+        Rgb10a2Uint => widened_color(Uint, 4),
+        R32Sint => color(Sint, 4, 4),
+        Rg16Sint => color(Sint, 4, 2),
+        Rgba8Sint => color(Sint, 4, 1),
+        R32Float => color(Float, 4, 4),
+        Rg16Unorm | Rg16Snorm | Rg16Float => color(Float, 4, 2),
+        Rgba8Unorm | Rgba8UnormSrgb | Rgba8Snorm | Bgra8Unorm | Bgra8UnormSrgb => {
+            widened_color(Float, 1)
+        }
+        Rgb10a2Unorm | Rg11b10Ufloat => widened_color(Float, 4),
+        Rg32Uint => color(Uint, 8, 4),
+        Rgba16Uint => color(Uint, 8, 2),
+        Rg32Sint => color(Sint, 8, 4),
+        Rgba16Sint => color(Sint, 8, 2),
+        Rg32Float => color(Float, 8, 4),
+        Rgba16Unorm | Rgba16Snorm | Rgba16Float => color(Float, 8, 2),
+        Rgba32Uint => color(Uint, 16, 4),
+        Rgba32Sint => color(Sint, 16, 4),
+        Rgba32Float => color(Float, 16, 4),
         Stencil8 => stencil(),
         Depth16Unorm => depth(Some(2), false),
         Depth24Plus => depth(None, false),
@@ -220,6 +255,11 @@ fn format_properties_cover_every_variant_and_aspect() {
         assert_eq!(
             format.color_attachment_bytes_per_sample(),
             expected.attachment_size,
+            "{format:?}"
+        );
+        assert_eq!(
+            format.color_attachment_alignment(),
+            expected.attachment_alignment,
             "{format:?}"
         );
 
