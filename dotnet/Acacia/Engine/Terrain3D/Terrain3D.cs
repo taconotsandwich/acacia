@@ -78,19 +78,19 @@ public sealed partial class Terrain3D : Component3D
         }
     }
 
-    /// <summary>Lower bound of the loaded <see cref="TerrainData"/> height range.</summary>
+    /// <summary>Lower bound of the loaded <see cref="TerrainDataAsset"/> height range.</summary>
     public float MinHeight => ReadHeightRange().Min;
 
-    /// <summary>Upper bound of the loaded <see cref="TerrainData"/> height range.</summary>
+    /// <summary>Upper bound of the loaded <see cref="TerrainDataAsset"/> height range.</summary>
     public float MaxHeight => ReadHeightRange().Max;
 
-    /// <summary>Texels per tile edge in the loaded <see cref="TerrainData"/> heightmaps.</summary>
+    /// <summary>Texels per tile edge in the loaded <see cref="TerrainDataAsset"/> heightmaps.</summary>
     public int HeightmapResolution => ReadResolutions().Heightmap;
 
-    /// <summary>Texels per tile edge in the loaded <see cref="TerrainData"/> splatmaps.</summary>
+    /// <summary>Texels per tile edge in the loaded <see cref="TerrainDataAsset"/> splatmaps.</summary>
     public int SplatmapResolution => ReadResolutions().Splatmap;
 
-    /// <summary>Number of material layers on the loaded <see cref="TerrainData"/>.</summary>
+    /// <summary>Number of material layers on the loaded <see cref="TerrainDataAsset"/>.</summary>
     public int LayerCount
     {
         get

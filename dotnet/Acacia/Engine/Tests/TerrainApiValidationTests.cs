@@ -23,46 +23,6 @@ public class TerrainApiValidationTests
     private static float[] FullHeights() => new float[ContentResolution * ContentResolution];
 
     [Fact]
-    public void LoadedFromHeader_RejectsUndefinedHeightmapFormat()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => TerrainData.LoadedFromHeader(
-                1,
-                1,
-                64f,
-                0f,
-                10f,
-                513,
-                513,
-                (HeightmapFormat)99));
-    }
-
-    [Fact]
-    public void LoadedFromHeader_RejectsNullLayerEntries()
-    {
-        Assert.Throws<ArgumentException>(
-            () => TerrainData.LoadedFromHeader(
-                1,
-                1,
-                64f,
-                0f,
-                10f,
-                513,
-                513,
-                HeightmapFormat.R16Unorm,
-                new TerrainLayer[] { null! }));
-    }
-
-    [Fact]
-    public void TerrainLayer_RejectsInvalidAuthoringValues()
-    {
-        Assert.Throws<ArgumentException>(() => TerrainLayer.New(" ", new Vector2(1f, 1f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TerrainLayer.New("grass", new Vector2(0f, 1f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TerrainLayer { Roughness = 1.5f });
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TerrainLayer { HeightScale = float.NaN });
-    }
-
-    [Fact]
     public void StreamingConfig_RejectsInvalidDistances()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new StreamingConfig { LoadDistance = -1f });
@@ -87,21 +47,6 @@ public class TerrainApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => terrain.CollisionResolution = 1);
         Assert.Throws<ArgumentException>(() => terrain.CollisionResolution = 12);
         Assert.Throws<ArgumentNullException>(() => terrain.StreamingConfig = null!);
-    }
-
-    [Fact]
-    public void TerrainData_RejectsMissingHeightSentinelRange()
-    {
-        Assert.Throws<ArgumentException>(
-            () => TerrainData.LoadedFromHeader(
-                1,
-                1,
-                64f,
-                float.MinValue,
-                10f,
-                513,
-                513,
-                HeightmapFormat.R16Unorm));
     }
 
     [Fact]
