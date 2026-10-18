@@ -449,8 +449,10 @@ fn create_decal_pipeline(
                 Some(acacia_gpu::api::ColorTargetState {
                     format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
                     blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                    // The color only: the surface's albedo alpha stays as it
+                    // wrote it.
                     write_mask: if channels.contains(DecalChannels::ALBEDO) {
-                        acacia_gpu::api::ColorWrites::ALL
+                        acacia_gpu::api::ColorWrites::COLOR
                     } else {
                         acacia_gpu::api::ColorWrites::empty()
                     },
@@ -458,8 +460,10 @@ fn create_decal_pipeline(
                 Some(acacia_gpu::api::ColorTargetState {
                     format: acacia_gpu::api::TextureFormat::Rgba16Float,
                     blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                    // The normal only: alpha holds the surface's occlusion,
+                    // which the decal leaves as the surface wrote it.
                     write_mask: if channels.contains(DecalChannels::NORMAL) {
-                        acacia_gpu::api::ColorWrites::ALL
+                        acacia_gpu::api::ColorWrites::COLOR
                     } else {
                         acacia_gpu::api::ColorWrites::empty()
                     },
