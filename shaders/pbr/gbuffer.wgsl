@@ -79,7 +79,9 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         color = color + pbr_light(surface, light_buffer.lights[i], view_dir, in.world_position);
     }
 
-    return vec4<f32>(color + surface.emissive, surface.base_color.a);
+    // Authored emissive is display-referred, so it undoes the camera's
+    // exposure as the deferred lighting pass does.
+    return vec4<f32>(color + surface.emissive * camera.inv_exposure, surface.base_color.a);
 }
 
 // Scene-color snapshot bindings for the forward transmissive pass. The
@@ -172,5 +174,5 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     let btdf = transmitted * surface.base_color.rgb * transmittance * (vec3<f32>(1.0) - fresnel);
     color = color + btdf * surface.transmission * (1.0 - surface.metallic);
 
-    return vec4<f32>(color + surface.emissive, surface.base_color.a);
+    return vec4<f32>(color + surface.emissive * camera.inv_exposure, surface.base_color.a);
 }
