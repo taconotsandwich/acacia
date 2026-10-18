@@ -4,13 +4,15 @@ use acacia_gpu::api::Color;
 use acacia_render::camera::Renderer2DId;
 use acacia_render::{
     CameraClearMode, CameraSourceKind, CameraViewport, CameraViewportPixels, CurrentRenderCamera,
-    RenderOutputDescriptor,
+    CurrentRenderView, InterleavedCameraJobs, RenderOutputDescriptor, RenderViewSpace,
 };
-use glam::Vec2;
+use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::*;
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
-use crate::camera_selection::{active_render_camera2d, render_camera2d, RenderCamera2D};
+use crate::camera_selection::{
+    active_render_camera2d, render2d_view, Render2DView, RenderCamera2D,
+};
 use crate::view_uniform::sprite_view_data;
 
 const BACKGROUND: [f32; 4] = [0.25, 0.5, 0.75, 1.0];
@@ -159,6 +161,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
             view: Some(view),
             renderer: Some(renderer),
             kind: Some(CameraSourceKind::Camera2D),
+            culling_mask: u32::MAX,
         }
     );
 }
@@ -232,7 +235,7 @@ fn camera2d_pass_rect_maps_the_camera_viewport_into_the_pass_target() {
 }
 
 #[test]
-fn render_camera2d_follows_the_camera_being_rendered() {
+fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
     let mut world = world();
     let rendered = spawn_camera(
         &mut world,
@@ -244,30 +247,45 @@ fn render_camera2d_follows_the_camera_being_rendered() {
         camera(1, CameraClearMode::SolidColor),
         Vec2::ZERO,
     );
-    let not_a_camera = world.spawn();
-
-    for (current, expected) in [
-        (Some(rendered), rendered),
-        (Some(not_a_camera), active),
-        (None, active),
-    ] {
-        world.insert_resource(CurrentRenderCamera {
-            entity: current,
-            is_main: false,
-            target_texture: None,
-        });
-        let camera = render_camera2d(&world).expect("a camera renders");
-        assert_eq!(camera.entity, expected, "{current:?}");
-    }
-    world.insert_resource(CurrentRenderCamera {
-        entity: Some(rendered),
-        is_main: false,
+    let view_projection = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
+    world.insert_resource(CurrentRenderView {
+        entity: None,
+        space: RenderViewSpace::World3D,
+        view_projection,
+        camera_rotation: Quat::IDENTITY,
         target_texture: None,
     });
-    assert_eq!(
-        render_camera2d(&world).map(|camera| camera.transform.position),
-        Some(Vec2::new(10.0, 0.0))
-    );
+    let current = |entity, kind| CurrentRenderCamera {
+        entity,
+        is_main: false,
+        target_texture: None,
+        kind,
+        culling_mask: 0b10,
+    };
+    let view = |world: &World| match render2d_view(world) {
+        Some(Render2DView::Camera2D(camera)) => {
+            Some(Ok((camera.entity, camera.transform.position)))
+        }
+        Some(Render2DView::World3D {
+            culling_mask,
+            view_projection,
+        }) => Some(Err((culling_mask, view_projection))),
+        None => None,
+    };
+
+    world.insert_resource(current(Some(rendered), Some(CameraSourceKind::Camera2D)));
+    assert_eq!(view(&world), Some(Ok((rendered, Vec2::new(10.0, 0.0)))));
+    world.insert_resource(current(Some(active), Some(CameraSourceKind::Camera3D)));
+    assert_eq!(view(&world), Some(Err((0b10, view_projection))));
+    world.insert_resource(current(None, None));
+    assert_eq!(view(&world), Some(Ok((active, Vec2::ZERO))));
+    // Each `Camera2D` renders in its own job, so an output with no camera
+    // draws no 2D layer.
+    world.insert_resource(InterleavedCameraJobs {
+        cameras: |_| Vec::new(),
+        render: |_, _, _| {},
+    });
+    assert_eq!(view(&world), None);
 }
 
 #[test]

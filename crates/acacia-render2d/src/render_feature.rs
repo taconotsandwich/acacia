@@ -33,13 +33,10 @@ use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
 use crate::atlas_upload::SpriteAtlasTextures;
-use crate::camera2d::{
-    active_camera2d_background, camera2d_clear_color, camera2d_target_size, viewport_rect,
-    PixelsPerUnit,
-};
+use crate::camera2d::{camera2d_clear_color, camera2d_target_size, viewport_rect, PixelsPerUnit};
 use crate::camera_jobs::{camera2d_clears_color, camera2d_pass_rect};
 use crate::camera_selection::{
-    active_render_camera2d, current_camera2d_job, render_camera2d, RenderCamera2D,
+    active_render_camera2d, current_camera2d_job, render2d_view, Render2DView,
 };
 use crate::effective_sprite::{
     resolve_effective_sprite, snapshot_into, EffectiveSpriteContributor,
@@ -134,14 +131,14 @@ pub(crate) struct SpriteCollectScratch {
 pub fn collect_sprites(world: &World) -> CollectedFrame {
     let mut output = CollectedFrame::default();
     let mut scratch = SpriteCollectScratch::default();
-    let camera = active_render_camera2d(world);
-    collect_sprites_into(world, camera.as_ref(), &mut output, &mut scratch);
+    let view = active_render_camera2d(world).map(Render2DView::Camera2D);
+    collect_sprites_into(world, view.as_ref(), &mut output, &mut scratch);
     output
 }
 
 pub(crate) fn collect_sprites_into(
     world: &World,
-    camera: Option<&RenderCamera2D>,
+    view: Option<&Render2DView>,
     output: &mut CollectedFrame,
     scratch: &mut SpriteCollectScratch,
 ) {
@@ -208,12 +205,19 @@ pub(crate) fn collect_sprites_into(
         canonical.get()
     };
 
-    // 1. The camera the sprites are collected for.
-    let Some(camera) = camera else {
+    // 1. The layers the view sees and, for a `Camera2D`, the world rect it
+    // shows. A 3D camera's view is not culled by bounds.
+    let Some(view) = view else {
         return;
     };
-    let screen = camera2d_target_size(world, &camera.camera);
-    let viewport = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
+    let (culling_mask, viewport) = match view {
+        Render2DView::Camera2D(camera) => {
+            let screen = camera2d_target_size(world, &camera.camera);
+            let viewport = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
+            (camera.camera.culling_mask, Some(viewport))
+        }
+        Render2DView::World3D { culling_mask, .. } => (*culling_mask, None),
+    };
 
     // 2. Collect candidate entities first; we need the full set to build the
     // per-frame atlas index map deterministically.
@@ -232,7 +236,7 @@ pub(crate) fn collect_sprites_into(
             }
             // A sprite without `RenderLayers` sits on the default layer.
             let layers = layers.copied().unwrap_or_default();
-            if !layers.intersects(camera.camera.culling_mask) {
+            if !layers.intersects(culling_mask) {
                 return;
             }
 
@@ -260,7 +264,7 @@ pub(crate) fn collect_sprites_into(
             );
             let half = sprite_size_world.abs() * transform.scale.abs() * 0.5;
             let sprite_bounds = Rect2::from_center_size(effective_position, half * 2.0);
-            if !sprite_bounds.intersects(&viewport) {
+            if viewport.is_some_and(|viewport| !sprite_bounds.intersects(&viewport)) {
                 return;
             }
 

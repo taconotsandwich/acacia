@@ -31,6 +31,12 @@ use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};
 use crate::render_feature::SPRITE_COLOR_TARGET;
 use crate::sprite_asset::AlphaMode;
 
+/// A colour format and the depth format, if any, sprites are drawn with.
+type SpritePipelineFormats = (
+    acacia_gpu::api::TextureFormat,
+    Option<acacia_gpu::api::TextureFormat>,
+);
+
 /// The sprite pipelines that draw into one colour format.
 #[derive(Clone)]
 pub struct SpritePipelines {
@@ -60,6 +66,7 @@ impl SpritePipelines {
         layouts: SpritePipelineLayouts<'_>,
         color_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
+        depth_format: Option<acacia_gpu::api::TextureFormat>,
     ) -> Result<Self, ShaderError> {
         let pipeline = |shader: &acacia_gpu::api::ShaderModule,
                         normal: Option<&acacia_gpu::api::BindGroupLayout>,
@@ -74,6 +81,7 @@ impl SpritePipelines {
                 SpritePipelineDescriptor {
                     color_format,
                     sample_count,
+                    depth_format,
                     alpha_mode,
                     lit,
                 },
@@ -111,6 +119,7 @@ impl SpritePipelines {
                 &shader_premul,
                 color_format,
                 sample_count,
+                depth_format,
                 false,
             )?,
             #[cfg(feature = "lighting-2d")]
@@ -119,6 +128,7 @@ impl SpritePipelines {
                 &shader_premul_lit,
                 color_format,
                 sample_count,
+                depth_format,
                 true,
             )?,
         })
@@ -169,9 +179,10 @@ pub struct SpriteRenderResources {
     #[cfg(feature = "lighting-2d")]
     pub normal_bgl: acacia_gpu::api::BindGroupLayout,
     pipelines: SpritePipelines,
-    /// Pipelines for the other formats of the targets cameras render into,
-    /// built on first use. `None` keeps a format they failed to build for.
-    other_formats: Mutex<HashMap<acacia_gpu::api::TextureFormat, Option<SpritePipelines>>>,
+    /// Pipelines for the other colour and depth formats of the targets
+    /// cameras render into, built on first use. `None` keeps formats they
+    /// failed to build for.
+    other_formats: Mutex<HashMap<SpritePipelineFormats, Option<SpritePipelines>>>,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
@@ -238,6 +249,7 @@ impl SpriteRenderResources {
             },
             color_format,
             sample_count,
+            None,
         )?;
 
         let quad_vertex_buffer =
@@ -346,24 +358,26 @@ impl SpriteRenderResources {
         Ok(bind_group)
     }
 
-    /// The pipelines that draw into a `color_format` target. Those for a
-    /// format other than [`Self::color_format`], such as a camera's target
-    /// texture, are built from `shaders` on first use; `None` when they cannot
-    /// be built.
+    /// The pipelines that draw into a `color_format` target, tested against
+    /// a `depth_format` depth when one is given. Those for other formats than
+    /// [`Self::color_format`] and no depth, such as a camera's target texture,
+    /// are built from `shaders` on first use; `None` when they cannot be
+    /// built.
     pub fn pipelines(
         &self,
         gpu: &GpuDevice,
         shaders: Option<&ShaderLibrary>,
         color_format: acacia_gpu::api::TextureFormat,
+        depth_format: Option<acacia_gpu::api::TextureFormat>,
     ) -> Option<SpritePipelines> {
-        if color_format == self.color_format {
+        if color_format == self.color_format && depth_format.is_none() {
             return Some(self.pipelines.clone());
         }
         let mut formats = self
             .other_formats
             .lock()
             .expect("sprite pipeline cache poisoned");
-        if let Some(pipelines) = formats.get(&color_format) {
+        if let Some(pipelines) = formats.get(&(color_format, depth_format)) {
             return pipelines.clone();
         }
         let layouts = SpritePipelineLayouts {
@@ -372,13 +386,19 @@ impl SpriteRenderResources {
             #[cfg(feature = "lighting-2d")]
             normal: &self.normal_bgl,
         };
-        let pipelines =
-            SpritePipelines::new(gpu, shaders?, layouts, color_format, self.sample_count)
-                .inspect_err(|error| {
-                    tracing::error!(%error, ?color_format, "failed to build sprite pipelines");
-                })
-                .ok();
-        formats.insert(color_format, pipelines.clone());
+        let pipelines = SpritePipelines::new(
+            gpu,
+            shaders?,
+            layouts,
+            color_format,
+            self.sample_count,
+            depth_format,
+        )
+        .inspect_err(|error| {
+            tracing::error!(%error, ?color_format, "failed to build sprite pipelines");
+        })
+        .ok();
+        formats.insert((color_format, depth_format), pipelines.clone());
         pipelines
     }
 

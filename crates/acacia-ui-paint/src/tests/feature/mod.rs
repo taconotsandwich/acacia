@@ -176,6 +176,8 @@ fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
         entity: Some(camera),
         is_main: true,
         target_texture: None,
+        kind: Some(acacia_render::CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
     };
 
     assert!(

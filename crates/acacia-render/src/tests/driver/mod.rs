@@ -209,3 +209,94 @@ fn a_frame_knows_each_target_an_output_drew_into() {
     assert!(frame.has_drawn(None));
     assert!(!frame.has_drawn(Some(7)));
 }
+
+/// The cameras the outputs were prepared for, in order.
+#[derive(Default)]
+struct PreparedCameras(Vec<CurrentRenderCamera>);
+
+impl Resource for PreparedCameras {}
+
+fn record_prepared_camera(world: &mut World) {
+    let camera = *world.resource::<CurrentRenderCamera>();
+    world.resource_mut::<PreparedCameras>().0.push(camera);
+}
+
+/// Adds its pass only to the graph of an output prepared for its camera.
+struct PreparedFeature;
+
+impl crate::feature::RenderFeature for PreparedFeature {
+    fn id(&self) -> &'static str {
+        "prepared"
+    }
+
+    fn name(&self) -> &str {
+        "prepared"
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        let current = world.get_resource::<CurrentRenderCamera>().map(|c| *c);
+        if current.is_some() && world.resource::<PreparedCameras>().0.last() == current.as_ref() {
+            graph.add_pass("prepared", |_| {});
+        }
+    }
+}
+
+#[test]
+fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
+    use crate::camera_source::CameraSourceKind;
+
+    let mut world = World::new();
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(PreparedFeature));
+    world.insert_resource(pipeline);
+    world.insert_resource(PreparedCameras::default());
+    let mut preparers = RenderOutputPreparers::default();
+    preparers.register(record_prepared_camera);
+    world.insert_resource(preparers);
+    let mut graph = RenderGraph::new(64, 64);
+    let target = frame_target();
+    let settings = RenderTargetSettings::default();
+    let mut frame = RenderPipelineFrame {
+        graph: &mut graph,
+        frame_target: &target,
+        target_settings: &settings,
+        drawn_targets: Vec::new(),
+    };
+    let camera = Entity::new(3, 1);
+
+    for output in [
+        RenderOutputDescriptor {
+            camera_entity: Some(camera),
+            kind: Some(CameraSourceKind::Camera3D),
+            culling_mask: 0b10,
+            ..Default::default()
+        },
+        RenderOutputDescriptor::default(),
+    ] {
+        frame.render_output(&mut world, output);
+        assert_eq!(
+            frame.graph.pass(0).map(|pass| pass.name.as_str()),
+            Some("prepared"),
+            "{output:?}"
+        );
+    }
+    assert_eq!(
+        world.resource::<PreparedCameras>().0,
+        [
+            CurrentRenderCamera {
+                entity: Some(camera),
+                is_main: true,
+                target_texture: None,
+                kind: Some(CameraSourceKind::Camera3D),
+                culling_mask: 0b10,
+            },
+            CurrentRenderCamera {
+                entity: None,
+                is_main: true,
+                target_texture: None,
+                kind: None,
+                culling_mask: u32::MAX,
+            },
+        ]
+    );
+}

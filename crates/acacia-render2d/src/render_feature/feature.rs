@@ -148,6 +148,7 @@ impl RenderFeature for RenderFeature2D {
             .unwrap_or_default();
         let format = render2d_target_format(world, graph, &settings, &self.target);
         let lit = light2d_active(world);
+        let view = render2d_view(world);
         let job = current_camera2d_job(world);
 
         // A Camera2D job clears every target it draws into. When its viewport
@@ -173,14 +174,25 @@ impl RenderFeature for RenderFeature2D {
             }
             Some(_) => {}
             None => {
-                if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-                    if let Some(background) = active_camera2d_background(world) {
+                // An output with no camera clears to the background of the
+                // `Camera2D` it draws from.
+                if let Some(Render2DView::Camera2D(camera)) = view {
+                    if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+                        let background = camera.camera.background_color;
                         graph.set_clear_color(camera2d_clear_color(background, format));
                     }
                 }
             }
         }
-        let job_native = job.map(|_| graph.native_output_rect());
+        let native = graph.native_output_rect();
+        let job_native = job.map(|_| native);
+        // A 3D camera's sprites are hidden behind what it drew nearer. The
+        // output can be larger than its depth, so only an intermediate
+        // target reads it.
+        let depth_format = (matches!(view, Some(Render2DView::World3D { .. }))
+            && self.target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+            && graph.has_resource("depth"))
+        .then_some(settings.depth_format);
 
         let target: &str = &self.target;
 
@@ -198,13 +210,16 @@ impl RenderFeature for RenderFeature2D {
             } else {
                 builder.write_color(target, format);
             }
+            if depth_format.is_some() {
+                builder.read_depth("depth");
+            }
             let target_name = target.to_owned();
             builder.set_execute_with_world(move |context, world, resources| {
                 use crate::frame_prep::SpritePreparedFrame;
                 use crate::render_resources::SpriteRenderResources;
                 use acacia_shader::ShaderVariantCache;
 
-                let Some(camera) = render_camera2d(world) else {
+                let Some(view) = view else {
                     return;
                 };
                 let attachment_size = |name: &str| {
@@ -216,12 +231,12 @@ impl RenderFeature for RenderFeature2D {
                 let Some((width, height)) = attachment_size(&target_name) else {
                     return;
                 };
-                let viewport = match job_native {
+                let writes_output = target_name == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+                let viewport = match (view, job_native) {
                     // The driver renders the job into `native`, the part of the
                     // output its viewport selects; an intermediate target
                     // holds just that part.
-                    Some(native) => {
-                        let writes_output = target_name == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+                    (Render2DView::Camera2D(camera), Some(native)) => {
                         let output = if writes_output {
                             Some((width, height))
                         } else {
@@ -242,14 +257,32 @@ impl RenderFeature for RenderFeature2D {
                         };
                         rect
                     }
-                    None => camera.camera.viewport().pixel_rect(width, height),
+                    (Render2DView::Camera2D(camera), None) => {
+                        camera.camera.viewport().pixel_rect(width, height)
+                    }
+                    (Render2DView::World3D { .. }, _) if writes_output => {
+                        let (x, y, width, height) = native;
+                        acacia_render::CameraViewportPixels {
+                            x,
+                            y,
+                            width,
+                            height,
+                        }
+                    }
+                    (Render2DView::World3D { .. }, _) => acacia_render::CameraViewportPixels {
+                        x: 0,
+                        y: 0,
+                        width,
+                        height,
+                    },
                 };
 
                 let shaders = world.get_resource::<ShaderVariantCache>();
                 let shaders = shaders.as_deref().map(|cache| &**cache.library());
-                let sprite_pipelines = world
-                    .get_resource::<SpriteRenderResources>()
-                    .and_then(|sprites| sprites.pipelines(resources.gpu, shaders, format));
+                let sprites = world.get_resource::<SpriteRenderResources>();
+                let sprite_pipelines = sprites.and_then(|sprites| {
+                    sprites.pipelines(resources.gpu, shaders, format, depth_format)
+                });
                 let pass_target = RenderPassTarget2D {
                     color_format: format,
                     lit,
@@ -259,7 +292,9 @@ impl RenderFeature for RenderFeature2D {
                 let mut ordered = Vec::new();
                 let mut contributed = Vec::new();
 
-                if let Some(registry) = registry.as_ref() {
+                // Contributors prepare their draws for a `Camera2D`'s screen.
+                let contributes = matches!(view, Render2DView::Camera2D(_));
+                if let Some(registry) = registry.as_ref().filter(|_| contributes) {
                     for (contributor_index, contributor) in registry.iter().enumerate() {
                         contributed.clear();
                         contributor.collect(world, &mut contributed);

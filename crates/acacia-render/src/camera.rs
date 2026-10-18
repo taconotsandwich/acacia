@@ -8,6 +8,8 @@ use acacia_node::node_component::{field_error, group_key};
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use glam::{Mat4, Quat};
 
+use crate::camera_source::CameraSourceKind;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CameraClearMode {
     #[default]
@@ -402,6 +404,10 @@ pub struct CurrentRenderCamera {
     pub entity: Option<Entity>,
     pub is_main: bool,
     pub target_texture: Option<u64>,
+    /// The kind of camera being rendered, `None` for an output with no camera.
+    pub kind: Option<CameraSourceKind>,
+    /// The layers the camera sees.
+    pub culling_mask: u32,
 }
 
 impl Resource for CurrentRenderCamera {}

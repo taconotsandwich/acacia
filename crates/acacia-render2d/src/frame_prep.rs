@@ -20,7 +20,7 @@ use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, TextureHandle};
 use bytemuck::cast_slice;
 
-use crate::camera_selection::{active_render_camera2d, RenderCamera2D};
+use crate::camera_selection::{active_render_camera2d, Render2DView};
 use crate::instance::SpriteInstance;
 use crate::render_feature::{
     collect_sprites_into, CollectedFrame, CollectedSprite, SpriteCollectScratch,
@@ -192,6 +192,12 @@ struct SpriteFramePrepScratch {
 
 impl Resource for SpriteFramePrepScratch {}
 
+/// The view the sprites in `SpritePreparedFrame` were last prepared for.
+#[derive(Default)]
+pub(crate) struct PreparedRender2DView(pub(crate) Option<Render2DView>);
+
+impl Resource for PreparedRender2DView {}
+
 /// `PreRender` exclusive system: collect sprites, upload instance data,
 /// resolve atlas GPU handles. Stores results in `SpritePreparedFrame` and
 /// `SpriteInstanceBuffer` for the render feature to consume.
@@ -201,19 +207,20 @@ impl Resource for SpriteFramePrepScratch {}
 /// independently checks for the prepared resources and skips drawing when
 /// they're absent.
 pub fn prepare_sprite_frame_system(world: &mut World) {
-    let camera = active_render_camera2d(world);
-    prepare_sprite_frame(world, camera.as_ref());
+    let view = active_render_camera2d(world).map(Render2DView::Camera2D);
+    prepare_sprite_frame(world, view.as_ref());
 }
 
-/// Collect and upload the sprites `camera` sees, so the draws that follow
+/// Collect and upload the sprites `view` sees, so the draws that follow
 /// render them.
-pub(crate) fn prepare_sprite_frame(world: &mut World, camera: Option<&RenderCamera2D>) {
+pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView>) {
     if world.get_resource::<GpuDevice>().is_none() {
         return;
     }
     if world.get_resource::<SpriteRenderResources>().is_none() {
         return;
     }
+    world.insert_resource(PreparedRender2DView(view.copied()));
 
     let mut scratch = world
         .remove_resource::<SpriteFramePrepScratch>()
@@ -222,7 +229,7 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, camera: Option<&RenderCame
     // Phase 1: collect sprites (CPU-side; reads world immutably).
     collect_sprites_into(
         world,
-        camera,
+        view,
         &mut scratch.collected,
         &mut scratch.collect_scratch,
     );

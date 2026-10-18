@@ -6,10 +6,14 @@
 
 use acacia_app::{App, Plugin};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{CameraRenderers, CameraSourceKind, InterleavedCameraJobs, RenderPipeline};
+use acacia_render::{
+    CameraRenderers, CameraSourceKind, InterleavedCameraJobs, RenderOutputPreparers, RenderPipeline,
+};
 
 use crate::atlas_upload::register_atlas_upload_system;
-use crate::camera_jobs::{interleaved_camera2d_jobs, render_interleaved_camera2d};
+use crate::camera_jobs::{
+    interleaved_camera2d_jobs, prepare_render2d_output, render_interleaved_camera2d,
+};
 use crate::frame_prep::register_frame_prep_system;
 use crate::render_feature::{RenderDrawRegistry2D, RenderFeature2D, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
@@ -90,6 +94,12 @@ fn register_sprite_render_prep(app: &mut App) {
     register_view_uniform_system(app);
     register_atlas_upload_system(app);
     register_frame_prep_system(app);
+    if app.world.get_resource::<RenderOutputPreparers>().is_none() {
+        app.add_resource(RenderOutputPreparers::default());
+    }
+    app.world
+        .resource_mut::<RenderOutputPreparers>()
+        .register(prepare_render2d_output);
 }
 
 #[cfg(feature = "lighting-2d")]

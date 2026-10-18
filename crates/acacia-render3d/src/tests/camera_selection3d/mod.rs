@@ -34,6 +34,8 @@ fn draw(world: &mut World, entity: Entity) {
         entity: Some(entity),
         is_main: false,
         target_texture: None,
+        kind: Some(acacia_render::CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
     });
 }
 

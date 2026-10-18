@@ -2,7 +2,11 @@ use std::cmp::Ordering;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, World};
-use acacia_render::CurrentRenderCamera;
+use acacia_render::{
+    CameraSourceKind, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
+    RenderViewSpace,
+};
+use glam::Mat4;
 
 use crate::camera2d::Camera2D;
 
@@ -99,8 +103,11 @@ pub fn active_render_camera2d(world: &World) -> Option<RenderCamera2D> {
 
 /// The `Camera2D` the driver is rendering a job for, if the current job is one.
 pub(crate) fn current_camera2d_job(world: &World) -> Option<RenderCamera2D> {
-    let entity = world.get_resource::<CurrentRenderCamera>()?.entity?;
-    camera2d_job(world, entity)
+    let current = world.get_resource::<CurrentRenderCamera>()?;
+    if current.kind != Some(CameraSourceKind::Camera2D) {
+        return None;
+    }
+    camera2d_job(world, current.entity?)
 }
 
 /// `entity` as a `Camera2D` job, if it is an active camera with a transform.
@@ -114,8 +121,36 @@ pub(crate) fn camera2d_job(world: &World, entity: Entity) -> Option<RenderCamera
     })
 }
 
-/// The `Camera2D` being rendered: the current job's camera, or the active
-/// camera when the job is not a `Camera2D`'s.
-pub fn render_camera2d(world: &World) -> Option<RenderCamera2D> {
-    current_camera2d_job(world).or_else(|| active_render_camera2d(world))
+/// The view the 2D layer draws from in an output.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Render2DView {
+    /// A `Camera2D`'s, in its screen.
+    Camera2D(RenderCamera2D),
+    /// A 3D camera's, which sees the sprites on its layers in its world at
+    /// z = 0.
+    World3D {
+        culling_mask: u32,
+        view_projection: Mat4,
+    },
+}
+
+/// The view the 2D layer draws from in the output being rendered: its
+/// camera's, or for an output with no camera the active `Camera2D`'s, unless
+/// each `Camera2D` renders its own job in this frame.
+pub fn render2d_view(world: &World) -> Option<Render2DView> {
+    let current = world.get_resource::<CurrentRenderCamera>().map(|c| *c);
+    match current.and_then(|current| current.kind.map(|kind| (kind, current.culling_mask))) {
+        Some((CameraSourceKind::Camera2D, _)) => {
+            current_camera2d_job(world).map(Render2DView::Camera2D)
+        }
+        Some((CameraSourceKind::Camera3D, culling_mask)) => {
+            let view = world.get_resource::<CurrentRenderView>()?;
+            (view.space == RenderViewSpace::World3D).then(|| Render2DView::World3D {
+                culling_mask,
+                view_projection: view.view_projection,
+            })
+        }
+        None if world.get_resource::<InterleavedCameraJobs>().is_some() => None,
+        None => active_render_camera2d(world).map(Render2DView::Camera2D),
+    }
 }

@@ -11,6 +11,7 @@ pub(super) struct ActiveCameraSettings {
     pub(super) exposure_multiplier: f32,
     pub(super) target_texture: Option<u64>,
     pub(super) renderer: Option<acacia_core::AssetId>,
+    pub(super) culling_mask: u32,
 }
 
 #[derive(Clone)]
@@ -42,6 +43,7 @@ impl ActiveCameraSettings {
             view,
             renderer: self.renderer,
             kind: camera_entity.map(|_| acacia_render::CameraSourceKind::Camera3D),
+            culling_mask: self.culling_mask,
         }
     }
 }
@@ -80,6 +82,7 @@ pub(super) fn camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
         exposure_multiplier: camera.exposure.exposure_multiplier(),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
+        culling_mask: camera.culling_mask,
     }
 }
 
@@ -94,6 +97,7 @@ pub(super) fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings
         exposure_multiplier: camera.exposure.exposure_multiplier(),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
         renderer: camera.renderer.asset(),
+        culling_mask: camera.culling_mask,
     }
 }
 
@@ -123,6 +127,7 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
             exposure_multiplier: 1.0,
             target_texture: None,
             renderer: None,
+            culling_mask: u32::MAX,
         })
 }
 

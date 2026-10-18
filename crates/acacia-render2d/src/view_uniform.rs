@@ -156,25 +156,9 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
 /// Write `camera`'s view-projection into `SpriteViewBuffer`, so the draws that
 /// follow render from it.
 pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&RenderCamera2D>) {
-    // Phase 1: lazy buffer + bind group creation, gated on GpuDevice + the
-    // sprite pipeline resource being present.
-    let mut created_buffer = false;
-    if sprite_view_buffer_is_stale(world) {
-        let Some(gpu) = world.get_resource::<GpuDevice>() else {
-            return;
-        };
-        let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
-            return;
-        };
-        let Ok(buffer) = SpriteViewBuffer::new(&gpu, &resources.view_bgl) else {
-            tracing::error!("failed to initialize sprite view buffer");
-            return;
-        };
-        drop(resources);
-        drop(gpu);
-        world.insert_resource(buffer);
-        created_buffer = true;
-    }
+    let Some(created_buffer) = ensure_sprite_view_buffer(world) else {
+        return;
+    };
 
     let ppu = world
         .get_resource::<PixelsPerUnit>()
@@ -197,7 +181,43 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
 
     // Phase 3: compute VP and upload via the queue.
     world.insert_resource(current_view);
-    let uniform_key = view_uniform_key(&uniform);
+    upload_sprite_view_uniform(world, &uniform, created_buffer);
+}
+
+/// Write a 3D camera's `view_projection` into `SpriteViewBuffer`, so the
+/// draws that follow render the sprites in its world.
+pub(crate) fn prepare_world_sprite_view_uniform(world: &mut World, view_projection: Mat4) {
+    let Some(created_buffer) = ensure_sprite_view_buffer(world) else {
+        return;
+    };
+    let uniform = ViewUniform {
+        view_projection: view_projection.to_cols_array_2d(),
+    };
+    upload_sprite_view_uniform(world, &uniform, created_buffer);
+}
+
+/// Create `SpriteViewBuffer` if it is missing or stale, once the GPU and the
+/// sprite pipeline resources are present. Returns whether it was created, or
+/// `None` when it cannot be yet.
+fn ensure_sprite_view_buffer(world: &mut World) -> Option<bool> {
+    if !sprite_view_buffer_is_stale(world) {
+        return Some(false);
+    }
+    let gpu = world.get_resource::<GpuDevice>()?;
+    let resources = world.get_resource::<SpriteRenderResources>()?;
+    let Ok(buffer) = SpriteViewBuffer::new(&gpu, &resources.view_bgl) else {
+        tracing::error!("failed to initialize sprite view buffer");
+        return None;
+    };
+    drop(resources);
+    drop(gpu);
+    world.insert_resource(buffer);
+    Some(true)
+}
+
+/// Upload `uniform` into `SpriteViewBuffer` unless it already holds it.
+fn upload_sprite_view_uniform(world: &mut World, uniform: &ViewUniform, created_buffer: bool) {
+    let uniform_key = view_uniform_key(uniform);
     let mut upload_state = world
         .remove_resource::<SpriteViewUniformState>()
         .unwrap_or_default();
@@ -211,7 +231,7 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
         let buffer_res = world.get_resource::<SpriteViewBuffer>();
         match (gpu.as_deref(), buffer_res.as_deref()) {
             (Some(gpu), Some(buffer_res)) => {
-                Some(gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(&uniform)))
+                Some(gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(uniform)))
             }
             _ => None,
         }

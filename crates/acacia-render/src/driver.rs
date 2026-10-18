@@ -36,6 +36,8 @@ pub struct RenderOutputDescriptor {
     /// The kind of camera the output renders, `None` for an output with no
     /// camera.
     pub kind: Option<CameraSourceKind>,
+    /// The layers the camera sees, all of them for an output with no camera.
+    pub culling_mask: u32,
 }
 
 impl Default for RenderOutputDescriptor {
@@ -53,9 +55,31 @@ impl Default for RenderOutputDescriptor {
             view: None,
             renderer: None,
             kind: None,
+            culling_mask: u32::MAX,
         }
     }
 }
+
+/// Prepares what an output draws, such as the buffers holding what its camera
+/// sees, from the current [`CurrentRenderCamera`] and [`CurrentRenderView`].
+/// Each output's graph is submitted before the next output is prepared, so
+/// outputs can share buffers.
+pub type PrepareRenderOutput = fn(&mut World);
+
+/// The [`PrepareRenderOutput`]s run for every output, before its graph is
+/// built.
+#[derive(Default)]
+pub struct RenderOutputPreparers {
+    preparers: Vec<PrepareRenderOutput>,
+}
+
+impl RenderOutputPreparers {
+    pub fn register(&mut self, prepare: PrepareRenderOutput) {
+        self.preparers.push(prepare);
+    }
+}
+
+impl Resource for RenderOutputPreparers {}
 
 /// The render jobs of a camera kind that draws in the frame of another kind's
 /// render system, which orders them among its own jobs by priority.
@@ -97,6 +121,8 @@ impl RenderPipelineFrame<'_> {
             entity: output.camera_entity,
             is_main: output.is_main_camera,
             target_texture: output.target_texture,
+            kind: output.kind,
+            culling_mask: output.culling_mask,
         });
         match output.view {
             Some(view) => world.insert_resource(view),
@@ -145,6 +171,14 @@ impl RenderPipelineFrame<'_> {
             .map(|gpu| gpu.max_multiview_view_count())
             .unwrap_or(0);
         world.insert_resource(crate::MultiviewSupport(multiview_view_count));
+
+        let preparers = world
+            .get_resource::<RenderOutputPreparers>()
+            .map(|preparers| preparers.preparers.clone())
+            .unwrap_or_default();
+        for prepare in preparers {
+            prepare(world);
+        }
 
         let renderers = world.get_resource::<CameraRenderers>();
         let pipeline = renderers.as_deref().and_then(|renderers| {

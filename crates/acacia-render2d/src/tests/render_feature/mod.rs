@@ -6,7 +6,7 @@ use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
 use acacia_loader::Handle;
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
-use crate::camera_selection::RenderCamera2D;
+use crate::camera_selection::{Render2DView, RenderCamera2D};
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
@@ -175,7 +175,7 @@ fn collect_culls_against_the_camera_it_is_given() {
     let mut frame = CollectedFrame::default();
     collect_sprites_into(
         &world,
-        Some(&camera),
+        Some(&Render2DView::Camera2D(camera)),
         &mut frame,
         &mut SpriteCollectScratch::default(),
     );
@@ -215,7 +215,7 @@ fn collect_draws_only_the_layers_in_the_cameras_culling_mask() {
         let mut frame = CollectedFrame::default();
         collect_sprites_into(
             &world,
-            Some(&camera),
+            Some(&Render2DView::Camera2D(camera)),
             &mut frame,
             &mut SpriteCollectScratch::default(),
         );
@@ -256,7 +256,7 @@ fn collect_culls_against_the_cameras_target_texture() {
         let mut frame = CollectedFrame::default();
         collect_sprites_into(
             &world,
-            Some(&camera),
+            Some(&Render2DView::Camera2D(camera)),
             &mut frame,
             &mut SpriteCollectScratch::default(),
         );

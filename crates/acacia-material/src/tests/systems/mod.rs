@@ -364,6 +364,7 @@ fn camera_output_viewport_uses_physical_target_size() {
         exposure_multiplier: 1.0,
         target_texture: None,
         renderer: None,
+        culling_mask: u32::MAX,
     };
 
     let output = settings.render_output(None, true, None);

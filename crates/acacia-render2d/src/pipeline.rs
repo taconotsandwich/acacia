@@ -12,11 +12,12 @@ use std::collections::BTreeSet;
 use acacia_gpu::api::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
     BlendFactor, BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites,
-    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    PrimitiveState, PrimitiveTopology, RenderPipeline, RenderPipelineDescriptor,
-    SamplerBindingType, ShaderModule, ShaderModuleDescriptor, ShaderStages, TextureFormat,
-    TextureSampleType, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat,
-    VertexState, VertexStepMode,
+    CompareFunction, DepthStencilState, FragmentState, MultisampleState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology,
+    RenderPipeline, RenderPipelineDescriptor, SamplerBindingType, ShaderModule,
+    ShaderModuleDescriptor, ShaderStages, StencilState, TextureFormat, TextureSampleType,
+    TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    VertexStepMode,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 #[cfg(feature = "shader-authoring")]
@@ -317,6 +318,9 @@ pub struct SpritePipelineDescriptor {
     /// MSAA sample count (must match the `RenderGraph::sample_count()` of
     /// the consuming graph).
     pub sample_count: u32,
+    /// The format of the depth a 3D camera drew, which the sprites are
+    /// tested against without writing it. `None` draws without depth.
+    pub depth_format: Option<TextureFormat>,
     /// Alpha mode → blend state choice.
     pub alpha_mode: AlphaMode,
     /// Lit variant flag. When `true` the pipeline binds a normal-map
@@ -412,7 +416,7 @@ pub fn create_sprite_pipeline(
             topology: PrimitiveTopology::TriangleList,
             ..PrimitiveState::default()
         },
-        depth_stencil: None,
+        depth_stencil: sprite_depth_state(desc.depth_format),
         multisample: MultisampleState {
             count: desc.sample_count,
             mask: !0,
@@ -431,6 +435,7 @@ pub fn create_sprite_fill_pipeline(
     shader: &ShaderModule,
     color_format: TextureFormat,
     sample_count: u32,
+    depth_format: Option<TextureFormat>,
     lit: bool,
 ) -> Result<RenderPipeline, GpuError> {
     let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -480,7 +485,7 @@ pub fn create_sprite_fill_pipeline(
             topology: PrimitiveTopology::TriangleList,
             ..PrimitiveState::default()
         },
-        depth_stencil: None,
+        depth_stencil: sprite_depth_state(depth_format),
         multisample: MultisampleState {
             count: sample_count,
             mask: !0,
@@ -488,6 +493,16 @@ pub fn create_sprite_fill_pipeline(
         },
         multiview_mask: None,
         cache: None,
+    })
+}
+
+fn sprite_depth_state(depth_format: Option<TextureFormat>) -> Option<DepthStencilState> {
+    depth_format.map(|format| DepthStencilState {
+        format,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(CompareFunction::LessEqual),
+        stencil: StencilState::default(),
+        bias: Default::default(),
     })
 }
 

@@ -1,19 +1,23 @@
+use std::f32::consts::{FRAC_PI_3, PI};
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers};
 use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_material::{MaterialStore, UnlitMaterial};
+use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, Rect2, RenderPlugin2D, Sprite,
     SpritePlugin, SpriteRenderer,
 };
-use acacia_render3d::Camera3D;
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_tilemap::TilemapRenderPlugin;
-use glam::Vec2;
+use glam::{Quat, Vec2, Vec3};
 
 use super::render2d_frame::{
     loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,
@@ -28,6 +32,17 @@ const TEAL_PIXEL: Pixel = Pixel::Is([0, 128, 255, 255]);
 /// clearing red and no Camera2D. A lit app has 2D lighting and a white sprite;
 /// an unlit one has the white tile of the 2D fixtures.
 fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
+    let (mut app, target, _) = bare_mixed_app(gpu, lit);
+    if lit {
+        spawn_white_sprite(&mut app, gpu);
+    } else {
+        spawn_white_tile(&mut app, gpu);
+    }
+    (app, target)
+}
+
+/// The app [`mixed_app`] builds, without its 2D content, and its Camera3D.
+fn bare_mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget, Entity) {
     let registries = [
         (
             "acacia-material",
@@ -79,11 +94,6 @@ fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
     app.add_plugin(InterleavedCamera2DPlugin);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
-    if lit {
-        spawn_white_sprite(&mut app, gpu);
-    } else {
-        spawn_white_tile(&mut app, gpu);
-    }
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .create(gpu, app.world.resource_mut::<TextureStore>());
@@ -99,11 +109,11 @@ fn mixed_app(gpu: &GpuDevice, lit: bool) -> (App, FrameTarget) {
     );
     app.world
         .add_component(camera3d, GlobalTransform3D::default());
-    (app, target)
+    (app, target, camera3d)
 }
 
 /// Spawn one white 64x64 sprite covering world [-32, 32] on both axes.
-fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) {
+fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
     let atlas = white_atlas(app, gpu);
     let sprite = loaded(Sprite::from_atlas(
         atlas,
@@ -115,6 +125,7 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) {
     app.world.add_component(entity, SpriteRenderer::new(sprite));
     app.world
         .add_component(entity, GlobalTransform2D::default());
+    entity
 }
 
 /// Render one frame and read the game view back.
@@ -141,17 +152,25 @@ fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
 enum Pixel {
     /// The 3D clear goes through tone mapping, so red stays only mostly red.
     Reddish,
+    /// So does a blue 3D mesh.
+    Bluish,
     Is([u8; 4]),
 }
 
 impl Pixel {
     fn matches(self, got: [u8; 4]) -> bool {
+        // An opaque pixel whose `main` channel is bright and well above the
+        // other colors.
+        let mostly = |main: usize| {
+            got[3] == 255
+                && got[main] >= 96
+                && (0..3)
+                    .filter(|&other| other != main)
+                    .all(|other| u16::from(got[main]) >= u16::from(got[other]) + 64)
+        };
         match self {
-            Pixel::Reddish => {
-                got[3] == 255
-                    && got[0] >= 96
-                    && (1..3).all(|other| u16::from(got[0]) >= u16::from(got[other]) + 64)
-            }
+            Pixel::Reddish => mostly(0),
+            Pixel::Bluish => mostly(2),
             Pixel::Is(want) => got
                 .iter()
                 .zip(want)
@@ -244,5 +263,124 @@ fn a_lit_camera2d_draws_over_or_clears_the_camera3d_it_follows() {
             (CameraClearMode::DontClear, FULL, 32.0, WHITE, red),
             (CameraClearMode::SolidColor, FULL, 32.0, WHITE, TEAL_PIXEL),
         ],
+    );
+}
+
+/// A mixed app whose Camera3D looks at the white sprite, put on layer 1, from
+/// z = 111, so its 60 degree view spans world [-64, 64] at z = 0, two world
+/// units to a pixel. A blue box at z = 10 hides the sprite's left half.
+fn world_space_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
+    let (mut app, target, camera3d) = bare_mixed_app(gpu, false);
+    app.world.register_component::<RenderLayers>("RenderLayers");
+    let sprite = spawn_white_sprite(&mut app, gpu);
+    app.world.add_component(sprite, RenderLayers(0b10));
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .projection = Projection::Perspective {
+        fov_y: FRAC_PI_3,
+        aspect: 1.0,
+        near: 0.1,
+        far: 1000.0,
+    };
+    *app.world
+        .get_component_mut::<GlobalTransform3D>(camera3d)
+        .unwrap() = GlobalTransform3D {
+        position: Vec3::new(0.0, 0.0, 111.0),
+        rotation: Quat::from_rotation_y(PI),
+        scale: Vec3::ONE,
+    };
+    let material = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(
+        material,
+        UnlitMaterial {
+            base_color: [0.0, 0.0, 1.0, 1.0],
+            ..Default::default()
+        },
+    );
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+    app.world
+        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    let blue_box = app.world.spawn();
+    app.world.add_component(
+        blue_box,
+        MeshFilter3D {
+            mesh: loaded(cube_mesh()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        blue_box,
+        MeshRenderer3D {
+            material,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        blue_box,
+        GlobalTransform3D {
+            position: Vec3::new(-16.0, 0.0, 10.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(32.0, 32.0, 1.0),
+        },
+    );
+    (app, target, camera3d)
+}
+
+#[test]
+fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera3d) = world_space_app(&gpu);
+    let check = |app: &mut App, case: &str, want: [Pixel; 3]| {
+        let pixels = render(app, &target, &gpu);
+        // Left of the sprite, the box in front of it, then the sprite.
+        let got = [8, 24, 40].map(|x| pixel(&pixels, x));
+        assert!(
+            want.iter().zip(got).all(|(want, got)| want.matches(got)),
+            "{case}: got {got:?}, want {want:?}"
+        );
+    };
+    check(
+        &mut app,
+        "a Camera3D seeing layer 1",
+        [Pixel::Reddish, Pixel::Bluish, WHITE],
+    );
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .culling_mask = 0b01;
+    check(
+        &mut app,
+        "a Camera3D not seeing layer 1",
+        [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish],
+    );
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .culling_mask = u32::MAX;
+    // A Camera2D looking at nothing changes neither what the Camera3D draws
+    // nor, since it does not clear, the image.
+    let camera2d = app.world.spawn();
+    app.world.add_component(
+        camera2d,
+        Camera2D {
+            priority: 1,
+            clear_mode: CameraClearMode::DontClear as u8,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        camera2d,
+        GlobalTransform2D {
+            position: Vec2::new(1000.0, 0.0),
+            ..Default::default()
+        },
+    );
+    check(
+        &mut app,
+        "a Camera3D under a Camera2D looking elsewhere",
+        [Pixel::Reddish, Pixel::Bluish, WHITE],
     );
 }

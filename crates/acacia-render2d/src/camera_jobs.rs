@@ -10,11 +10,13 @@ use acacia_render::{
 
 use crate::camera2d::{camera2d_target_size, Camera2D, PixelsPerUnit};
 use crate::camera_selection::{
-    active_render_camera2d, camera2d_job, compare_camera2d_candidates, RenderCamera2D,
+    camera2d_job, compare_camera2d_candidates, render2d_view, Render2DView, RenderCamera2D,
 };
-use crate::frame_prep::prepare_sprite_frame;
+use crate::frame_prep::{prepare_sprite_frame, PreparedRender2DView};
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
-use crate::view_uniform::{prepare_sprite_view_uniform, sprite_view_data};
+use crate::view_uniform::{
+    prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data,
+};
 
 /// Every active `Camera2D` with a transform, in render order.
 pub fn camera2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
@@ -79,6 +81,7 @@ pub(crate) fn camera2d_render_output(
         view: Some(view),
         renderer: camera.camera.renderer.asset(),
         kind: Some(CameraSourceKind::Camera2D),
+        culling_mask: camera.camera.culling_mask,
     }
 }
 
@@ -117,7 +120,7 @@ pub(crate) fn camera2d_pass_rect(
 /// what `PreRender` prepared for the active camera.
 pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
     prepare_sprite_view_uniform(world, Some(camera));
-    prepare_sprite_frame(world, Some(camera));
+    prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)));
     let hooks: Vec<PrepareRenderDraws2D> = world
         .get_resource::<RenderDrawRegistry2D>()
         .map(|registry| {
@@ -132,6 +135,30 @@ pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
     }
 }
 
+/// Prepare what the 2D layer draws in the output being rendered, unless it
+/// was last prepared for the same view. Registered as a
+/// [`acacia_render::PrepareRenderOutput`].
+pub(crate) fn prepare_render2d_output(world: &mut World) {
+    let Some(view) = render2d_view(world) else {
+        return;
+    };
+    let prepared = world
+        .get_resource::<PreparedRender2DView>()
+        .is_some_and(|prepared| prepared.0 == Some(view));
+    if prepared {
+        return;
+    }
+    match view {
+        Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
+        Render2DView::World3D {
+            view_projection, ..
+        } => {
+            prepare_world_sprite_view_uniform(world, view_projection);
+            prepare_sprite_frame(world, Some(&view));
+        }
+    }
+}
+
 /// `Render` system for 2D compositions: renders each active `Camera2D` as its
 /// own job, or the pipeline once with the default output when there is none.
 pub fn render2d_pipeline_system(world: &mut World) {
@@ -141,14 +168,8 @@ pub fn render2d_pipeline_system(world: &mut World) {
             frame.render_output(world, RenderOutputDescriptor::default());
             return;
         }
-        // `PreRender` prepared the active camera, the only job of a frame
-        // with one camera.
-        let prepare = jobs.len() > 1;
         let last = jobs.len() - 1;
         for (index, job) in jobs.iter().enumerate() {
-            if prepare {
-                prepare_camera2d_job(world, job);
-            }
             render_camera2d_job(world, frame, job, index == last);
         }
     });
@@ -163,29 +184,19 @@ pub(crate) fn interleaved_camera2d_jobs(world: &World) -> Vec<(Entity, i32)> {
         .collect()
 }
 
-/// Render `entity`'s job in another kind's frame. The jobs of that kind draw
-/// sprites as `PreRender` prepared them, for the active camera, so any other
-/// camera's job prepares its own and then restores the active camera's.
+/// Render `entity`'s job in another kind's frame.
 pub(crate) fn render_interleaved_camera2d(
     world: &mut World,
     frame: &mut RenderPipelineFrame<'_>,
     entity: Entity,
 ) {
-    let Some(job) = camera2d_job(world, entity) else {
-        return;
-    };
-    let active = active_render_camera2d(world).filter(|active| active.entity != entity);
-    if active.is_some() {
-        prepare_camera2d_job(world, &job);
-    }
-    render_camera2d_job(world, frame, &job, false);
-    if let Some(active) = active {
-        prepare_camera2d_job(world, &active);
+    if let Some(job) = camera2d_job(world, entity) {
+        render_camera2d_job(world, frame, &job, false);
     }
 }
 
-/// Render `job` as prepared, clearing all of its target when it is the first
-/// output there.
+/// Render `job`, clearing all of its target when it is the first output
+/// there.
 fn render_camera2d_job(
     world: &mut World,
     frame: &mut RenderPipelineFrame<'_>,

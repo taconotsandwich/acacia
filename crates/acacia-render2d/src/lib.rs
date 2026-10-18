@@ -84,8 +84,8 @@ pub use camera2d::{
 pub use camera_jobs::{camera2d_render_jobs, prepare_camera2d_job, render2d_pipeline_system};
 #[cfg(feature = "render")]
 pub use camera_selection::{
-    active_camera2d, active_camera2d_with_transform, active_render_camera2d, render_camera2d,
-    select_active_camera2d, RenderCamera2D,
+    active_camera2d, active_camera2d_with_transform, active_render_camera2d, render2d_view,
+    select_active_camera2d, Render2DView, RenderCamera2D,
 };
 #[cfg(feature = "render")]
 pub use effective_sprite::{
