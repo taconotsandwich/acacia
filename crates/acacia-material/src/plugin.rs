@@ -34,6 +34,7 @@ use crate::project_material::{
     prepare_authored_material_gpu, AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore,
     AuthoredMaterialStore,
 };
+use crate::retarget::retarget_material_pipelines;
 use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
 use crate::shadow_feature::{prepare_shadows, ShadowFeature};
 use crate::skybox_feature::SkyboxFeature;
@@ -145,6 +146,13 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(ImmediateOverlayFeature));
 
         // Register PreRender systems (ordered after FrustumCull from RenderPlugin3D)
+        // The pipelines follow the target settings before anything this frame
+        // makes bind groups from their layouts or draws with them.
+        app.schedule.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "RetargetMaterialPipelines",
+            retarget_material_pipelines,
+        );
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "PrepareCameraUniforms",
@@ -200,6 +208,11 @@ impl Plugin for UnlitPlugin {
             .add_exclusive_system(Phase::Render, render3d_pipeline_system);
 
         // Ordering: FrustumCull -> PrepareCameraUniforms -> InvalidateMeshGpuCache -> CollectDrawLists -> PrepareShadows
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "RetargetMaterialPipelines",
+            "PrepareCameraUniforms",
+        );
         app.schedule
             .configure_set_order(Phase::PreRender, "FrustumCull", "PrepareCameraUniforms");
         app.schedule.configure_set_order(

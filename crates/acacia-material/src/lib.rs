@@ -24,6 +24,7 @@ pub mod pbr_features;
 pub mod pbr_plugin;
 pub mod plugin;
 pub mod project_material;
+pub mod retarget;
 pub mod scene_color;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
@@ -96,6 +97,7 @@ pub use project_material::{
     AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore, AuthoredMaterialPipelines,
     AuthoredMaterialPropertyKind, AuthoredMaterialStore,
 };
+pub use retarget::{retarget_material_pipelines, PipelineTarget};
 pub use scene_color::{
     prepare_scene_color_target, SceneColorCopyFeature, SceneColorTarget, SCENE_COLOR_MAX_MIPS,
     SCENE_COLOR_READY,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::retarget::PipelineTarget;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding forward lit render pipeline variants.
@@ -50,6 +51,8 @@ pub struct LitPipelineRes {
     /// `DEFAULT_BINDLESS_CAPACITY`). A `BindlessTextures` of the same capacity is
     /// layout-compatible. `None` mirrors `bindless_pipeline`.
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
+    /// The targets the pipelines above draw into.
+    pub target: PipelineTarget,
 }
 
 impl Resource for LitPipelineRes {}
@@ -62,10 +65,56 @@ impl LitPipelineRes {
         layouts: ForwardPipelineLayouts,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        let hdr_format = target_settings.hdr_format;
-        let depth_format = target_settings.depth_format;
-        let sample_count = target_settings.sample_count;
         let material_bg_layout = LitMaterial::bind_group_layout(gpu, bind_groups);
+        Self::build(
+            gpu,
+            shaders,
+            bind_groups,
+            layouts,
+            material_bg_layout,
+            target_settings,
+        )
+    }
+
+    /// These pipelines rebuilt for the targets of `target_settings`. They
+    /// keep their bind group layouts, so the bind groups made for them stay
+    /// valid.
+    pub fn retargeted(
+        &self,
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        bind_groups: &BindGroupStore,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        let layouts = ForwardPipelineLayouts {
+            camera_bg_layout: self.camera_bg_layout,
+            light_bg_layout: self.light_bg_layout,
+            model_bg_layout: self.model_bg_layout,
+        };
+        Self::build(
+            gpu,
+            shaders,
+            bind_groups,
+            layouts,
+            self.material_bg_layout,
+            target_settings,
+        )
+    }
+
+    fn build(
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        bind_groups: &BindGroupStore,
+        layouts: ForwardPipelineLayouts,
+        material_bg_layout: BindGroupLayoutHandle,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        let target = PipelineTarget::of(target_settings);
+        let PipelineTarget {
+            hdr_format,
+            depth_format,
+            sample_count,
+        } = target;
 
         let shader_package = crate::shader_package::fixed(shaders, "lit_forward")?;
         let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
@@ -371,6 +420,7 @@ impl LitPipelineRes {
             gpu_driven_instance_bgl,
             bindless_pipeline,
             bindless_textures_bgl,
+            target,
         })
     }
 
