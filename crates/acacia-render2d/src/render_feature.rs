@@ -250,17 +250,17 @@ pub(crate) fn collect_sprites_into(
         let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
         let effective_position = transform.position + parallax;
 
-        // Cull: sprite world-space bounds against the viewport. The bounds
-        // computation uses the sprite's rect / ppu and the entity's scale
-        // — ignore rotation here (cheap conservative AABB).
-        let sprite_size_world = Vec2::new(
-            sprite.rect.width() / sprite.pixels_per_unit.max(f32::EPSILON),
-            sprite.rect.height() / sprite.pixels_per_unit.max(f32::EPSILON),
-        );
-        let half = sprite_size_world.abs() * transform.scale.abs() * 0.5;
-        let sprite_bounds = Rect2::from_center_size(effective_position, half * 2.0);
-        if viewport.is_some_and(|viewport| !sprite_bounds.intersects(&viewport)) {
-            return;
+        // Cull: the bounds of the quad the sprite draws against the viewport.
+        if let Some(viewport) = viewport {
+            let affine = compose_affine(
+                effective_position,
+                transform.rotation,
+                transform.scale,
+                sprite_size_world(&sprite),
+            );
+            if !quad_bounds(affine, effective_pivot(renderer, &sprite)).intersects(&viewport) {
+                return;
+            }
         }
 
         if scratch.atlas_seen.insert(sprite.atlas.id()) {
@@ -392,18 +392,9 @@ fn build_instance(
     atlas: &TextureAtlas,
     atlas_index: u32,
 ) -> SpriteInstance {
-    // Effective pivot: asset's pivot if the flag is set, otherwise the override.
-    let pivot = if renderer.flags.get(crate::renderer::FLAG_USE_ASSET_PIVOT) {
-        sprite.pivot
-    } else {
-        renderer.pivot
-    };
-
-    // Sprite size in world units (rect pixels / pixels_per_unit).
-    let ppu = sprite.pixels_per_unit.max(f32::EPSILON);
-    let sprite_size_world = Vec2::new(sprite.rect.width() / ppu, sprite.rect.height() / ppu);
-
-    let (affine_row0, affine_row1) = compose_affine(position, rotation, scale, sprite_size_world);
+    let pivot = effective_pivot(renderer, sprite);
+    let (affine_row0, affine_row1) =
+        compose_affine(position, rotation, scale, sprite_size_world(sprite));
 
     // Region UV in atlas-normalized coords. `sprite.rect` is in atlas pixels;
     // divide by atlas dimensions to get [0, 1] UVs.
@@ -423,6 +414,41 @@ fn build_instance(
         flags_atlas: pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index),
         fill: quantize_color(renderer.fill),
     }
+}
+
+/// The pivot a sprite draws around: the asset's when the renderer uses it,
+/// otherwise the renderer's override, clamped to the unit square the
+/// instance stores it in.
+fn effective_pivot(renderer: &SpriteRenderer, sprite: &Sprite) -> Vec2 {
+    let pivot = if renderer.flags.get(crate::renderer::FLAG_USE_ASSET_PIVOT) {
+        sprite.pivot
+    } else {
+        renderer.pivot
+    };
+    pivot.clamp(Vec2::ZERO, Vec2::ONE)
+}
+
+/// A sprite's size in world units: its rect's pixels over its pixels per
+/// unit.
+fn sprite_size_world(sprite: &Sprite) -> Vec2 {
+    let ppu = sprite.pixels_per_unit.max(f32::EPSILON);
+    Vec2::new(sprite.rect.width() / ppu, sprite.rect.height() / ppu)
+}
+
+/// The world-space box around the quad the shader draws: each corner of
+/// `[0, 1]²` placed at `affine * (corner - pivot)`.
+fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Rect2 {
+    let corners = [Vec2::ZERO, Vec2::X, Vec2::Y, Vec2::ONE].map(|corner| {
+        let local = corner - pivot;
+        Vec2::new(
+            row0[0] * local.x + row0[1] * local.y + row0[2],
+            row1[0] * local.x + row1[1] * local.y + row1[2],
+        )
+    });
+    Rect2::new(
+        corners.into_iter().fold(Vec2::INFINITY, Vec2::min),
+        corners.into_iter().fold(Vec2::NEG_INFINITY, Vec2::max),
+    )
 }
 
 /// Compose the 2×3 row-major affine `T(position) * R(rotation) * S(scale *

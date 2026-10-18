@@ -13,6 +13,7 @@ use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
 
 mod affine;
+mod culling;
 mod sort_order;
 
 fn loaded_atlas() -> Handle<TextureAtlas> {
