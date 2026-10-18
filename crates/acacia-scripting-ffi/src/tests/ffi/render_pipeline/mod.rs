@@ -85,3 +85,4 @@ unsafe fn acacia_render_pipeline_apply_config(
 
 include!("basic.rs");
 include!("configuration.rs");
+include!("rendering_path.rs");

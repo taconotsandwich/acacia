@@ -1,0 +1,108 @@
+/// A forward renderer that turns on a deferred decal chain, with SSAO off.
+const FORWARD_DECAL_RENDERER: &[u8] = br#"type = "AcaciaRendererAsset3D"
+rendering_path = 0
+
+[[features]]
+id = "acacia::gbuffer"
+enabled = true
+
+[[features]]
+id = "acacia::depth_copy"
+enabled = true
+
+[[features]]
+id = "acacia::decals"
+enabled = true
+
+[[features]]
+id = "acacia::ssao"
+enabled = false
+
+[[features]]
+id = "acacia::deferred_lighting"
+enabled = true
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+
+[[features]]
+id = "acacia::tonemap"
+enabled = true
+
+[[features]]
+id = "acacia::composite"
+enabled = true
+"#;
+
+#[test]
+fn apply_config_draws_a_forward_renderer_without_its_deferred_features() {
+    let mut world = setup_empty();
+    set_world_ptr(&mut world as *mut World);
+
+    let status = unsafe {
+        acacia_render_pipeline_apply_config(
+            FORWARD_DECAL_RENDERER.as_ptr(),
+            FORWARD_DECAL_RENDERER.len() as i32,
+        )
+    };
+
+    assert_eq!(status, StatusCode::Ok);
+    let drawn: Vec<(String, u8)> = (0..acacia_render_pipeline_get_feature_count())
+        .map(|index| {
+            (
+                feature_id(index),
+                acacia_render_pipeline_get_feature_enabled(index),
+            )
+        })
+        .collect();
+    let drawn: Vec<(&str, u8)> = drawn.iter().map(|(id, on)| (id.as_str(), *on)).collect();
+    assert_eq!(
+        drawn,
+        [
+            ("acacia::gbuffer", 0),
+            ("acacia::depth_copy", 0),
+            ("acacia::decals", 0),
+            ("acacia::ssao", 0),
+            ("acacia::deferred_lighting", 0),
+            ("acacia::opaque_unlit", 1),
+            ("acacia::tonemap", 1),
+            ("acacia::composite", 1),
+        ]
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn apply_config_reports_each_deferred_feature_a_forward_renderer_turns_on() {
+    let source = std::str::from_utf8(FORWARD_DECAL_RENDERER).unwrap();
+    let value: acacia_binary::Value = toml::from_str(source).unwrap();
+    let config =
+        acacia_render::PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value))
+            .unwrap();
+    let registry = populated_registry();
+
+    let built = super::builder::build_pipeline_from_config(&config, |id, settings, context| {
+        registry.construct(id, settings, context)
+    })
+    .unwrap_or_else(|error| panic!("{error}"));
+
+    // SSAO is off, so only the four the renderer turns on are reported.
+    assert_eq!(built.dropped.len(), 4, "{:?}", built.dropped);
+    for id in [
+        "acacia::gbuffer",
+        "acacia::depth_copy",
+        "acacia::decals",
+        "acacia::deferred_lighting",
+    ] {
+        assert!(
+            built
+                .dropped
+                .iter()
+                .any(|message| message.contains(&format!("\"{id}\"")) && message.contains("Forward")),
+            "{id}: {:?}",
+            built.dropped
+        );
+    }
+}

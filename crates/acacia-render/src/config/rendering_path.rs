@@ -8,9 +8,7 @@ use super::PipelineConfig;
 
 /// The rendering path `config` names, if it is a 3D renderer that names one.
 /// Errors on a value that names no path.
-pub(super) fn authored_rendering_path(
-    config: &PipelineConfig,
-) -> Result<Option<RenderingPath>, String> {
+pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<RenderingPath>, String> {
     if is_2d_renderer_config(config) {
         return Ok(None);
     }
@@ -27,7 +25,7 @@ pub(super) fn authored_rendering_path(
 /// Shape `pipeline` for `path`, or for no path, and return one message for
 /// each feature that `config` turns on and the path draws without. The
 /// pipeline still draws then, without that feature.
-pub(super) fn shape_for_rendering_path(
+pub fn shape_for_rendering_path(
     config: &PipelineConfig,
     path: Option<RenderingPath>,
     pipeline: &mut RenderPipeline,
