@@ -76,8 +76,9 @@ const UI_FEATURE_IDS: [&str; 3] = [
 ];
 
 /// The color formats the UI features of every pipeline the frame may draw
-/// with write into: the live pipeline and each camera renderer. `None` while
-/// one of them writes the frame target and there is none to name its format.
+/// with write into: the live pipeline and each camera renderer. The frame
+/// target's is left out while there is none to name it, and `None` when it
+/// was the only one.
 fn ui_pipeline_target_formats(
     world: &World,
     ldr_format: acacia_gpu::api::TextureFormat,
@@ -90,7 +91,9 @@ fn ui_pipeline_target_formats(
             .into_iter()
             .flat_map(|renderers| renderers.pipelines()),
     );
+    let has_frame_target = world.get_resource::<acacia_render::FrameTarget>().is_some();
     let mut formats = Vec::new();
+    let mut unnamed = false;
     for feature in pipelines.flat_map(|pipeline| pipeline.feature_info()) {
         if !UI_FEATURE_IDS.contains(&feature.id) {
             continue;
@@ -99,10 +102,9 @@ fn ui_pipeline_target_formats(
             let acacia_render::PipelineSlot::Color(target) = slot else {
                 continue;
             };
-            if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT
-                && world.get_resource::<acacia_render::FrameTarget>().is_none()
-            {
-                return None;
+            if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT && !has_frame_target {
+                unnamed = true;
+                continue;
             }
             let format = crate::feature::ui_target_format(world, target);
             if !formats.contains(&format) {
@@ -111,6 +113,9 @@ fn ui_pipeline_target_formats(
         }
     }
     if formats.is_empty() {
+        if unnamed {
+            return None;
+        }
         formats.push(ldr_format);
     }
     Some(formats)
