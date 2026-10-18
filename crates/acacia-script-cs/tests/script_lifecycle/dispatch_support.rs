@@ -82,6 +82,11 @@ fn retain_managed_pinvoke_exports() {
         acacia_script_cs::ffi::hierarchy::acacia_entity_get_parent
             as extern "C" fn(FfiEntity) -> FfiEntity,
     );
+    // `Node.Enabled`'s setter, which the activity toggler calls from Update.
+    std::hint::black_box(
+        acacia_script_cs::ffi::active::acacia_entity_set_active
+            as extern "C" fn(FfiEntity, FfiBool) -> StatusCode,
+    );
     // `Node.Clone` copies the subtree through this one.
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_clone
