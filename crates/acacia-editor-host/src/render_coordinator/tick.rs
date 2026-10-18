@@ -1,7 +1,8 @@
 use std::time::Instant;
 
 use acacia_editor::dock::controller::DockState;
-use acacia_editor::play::PlaySessionState;
+use acacia_editor::panels::{INSPECTOR, WORLD_HIERARCHY};
+use acacia_editor::play::{PlaySessionState, PlayWorldView};
 use acacia_editor::presentation::play::{
     play_should_step_state, viewport_should_consume_play_snapshot,
 };
@@ -38,6 +39,9 @@ pub struct EditorFrameUpdate {
     pub surfaces: VisibleSurfaceTick,
     pub play_state: PlaySessionState,
     pub profiler: Option<ProfilerPanelUpdate>,
+    /// The running world the session holds changed without a step, for a
+    /// panel that came to show it.
+    pub play_world_changed: bool,
 }
 
 impl RenderCoordinator {
@@ -75,29 +79,21 @@ impl RenderCoordinator {
         let shared_game_view_surface =
             game_view_surface_metrics(metrics.game_view, metrics.world, session.game_view_size());
         let mut step_error = None;
-        // A session that draws its own frames shows them in the Game View, so
-        // its world is read only for a scene view that draws it.
-        let reads_world = viewport_visible || session.play_frames().is_none();
-        let live_frame = if stepping && (viewport_visible || game_view_visible) {
+        let mut play_world_changed = false;
+        session.set_play_world_view(play_world_view(session, published, dock));
+        if stepping && (viewport_visible || game_view_visible) {
             let current = session.play_viewport();
             let viewport = shared_game_view_surface.map(|surface| surface.play_viewport(current));
-            let stepped = if reads_world {
-                session
-                    .step_play_frame(1, viewport)
-                    .map(|(_, frame)| Some(frame))
-            } else {
-                session.step_play_at(1, viewport).map(|_| None)
-            };
-            match stepped {
-                Ok(frame) => frame,
-                Err(error) => {
-                    step_error = Some(format!("play stopped: {error}"));
-                    None
-                }
+            if let Err(error) = session.step_play_at(1, viewport) {
+                step_error = Some(format!("play stopped: {error}"));
             }
         } else {
-            None
-        };
+            match session.sync_play_world() {
+                Ok(changed) => play_world_changed = changed,
+                Err(error) => step_error = Some(error),
+            }
+        }
+        let live_frame = session.play_live_frame();
         // A failed step may have stopped the child. Rendering must use the
         // resulting session state to restore authoring content this same tick.
         let play_state = session.play_session_state();
@@ -117,7 +113,6 @@ impl RenderCoordinator {
                 preview_target: shared_game_view_surface,
                 live_frame: live_frame.as_ref(),
                 live_snapshot_enabled,
-                live_frame_available: live_frame.is_some() && live_snapshot_enabled,
                 playing,
             },
             asset_preview: AssetPreviewSurfaceDrive {
@@ -160,10 +155,37 @@ impl RenderCoordinator {
             surfaces,
             play_state,
             profiler,
+            play_world_changed,
         }
     }
+}
+
+/// What the panels shown read of the running world: the Hierarchy its tree,
+/// the Inspector the node it targets, and a view that draws the world its
+/// transforms and UI canvases. A session that draws its own frames shows
+/// them in the Game View, so only a scene view draws its world then.
+fn play_world_view(
+    session: &EditorSession,
+    published: &EditorPanelSnapshot,
+    dock: &DockState,
+) -> Option<PlayWorldView> {
+    let draws_world = dock.is_viewport_visible()
+        || (dock.is_game_view_visible() && session.play_frames().is_none());
+    let inspect = (dock.is_panel_visible(INSPECTOR) && published.inspector_target_type == "node")
+        .then(|| uuid::Uuid::parse_str(&published.inspector_target_id).ok())
+        .flatten();
+    (draws_world || inspect.is_some() || dock.is_panel_visible(WORLD_HIERARCHY)).then_some(
+        PlayWorldView {
+            inspect,
+            ui_canvases: draws_world,
+        },
+    )
 }
 
 #[cfg(test)]
 #[path = "../tests/render_tick.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/render_tick_play_world.rs"]
+mod play_world_tests;

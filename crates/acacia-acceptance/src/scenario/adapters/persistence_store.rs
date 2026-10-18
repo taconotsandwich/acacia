@@ -90,8 +90,7 @@ impl PersistenceStoreAdapter {
             }
         };
         let user_root = scenario_root.join("user");
-        let storage_root =
-            AcaciaPaths::from_root(&user_root).editor_play_user_data_dir(filesystem_root);
+        let storage_root = AcaciaPaths::from_root(&user_root).data_dir().to_owned();
         if !storage_root.starts_with(scenario_root) || storage_root.starts_with(filesystem_root) {
             return Err(format!(
                 "persistence-store root {} is not isolated beside project root {}",

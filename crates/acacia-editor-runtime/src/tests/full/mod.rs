@@ -24,6 +24,8 @@ mod backend_contract;
 mod backend_equivalence;
 mod cleanup;
 mod configuration;
+#[cfg(feature = "editor-package-acacia-window")]
+mod cursor;
 mod enter_hooks;
 mod enter_hydration;
 mod logs;
@@ -37,6 +39,7 @@ mod stepping;
     feature = "editor-package-acacia-ui"
 ))]
 mod viewport;
+mod world_diff;
 
 /// Build a valid one-node world with a dynamic body dropped from `start_y`,
 /// by spawning into a temp world and serializing it. Going through

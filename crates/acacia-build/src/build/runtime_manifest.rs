@@ -31,12 +31,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         .integrity
         .parse::<acacia_storage::PersistenceIntegrity>()
         .map_err(|err| CliError::Other(err.to_string()))?;
-    let persistence_secret_key_env = persistence
-        .secret_key_env
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string);
+    let persistence_secret_key_env = persistence.secret_key_env_name().map(str::to_string);
     if (persistence_encryption != acacia_storage::PersistenceEncryption::None
         || persistence_integrity != acacia_storage::PersistenceIntegrity::None)
         && persistence_secret_key_env.is_none()

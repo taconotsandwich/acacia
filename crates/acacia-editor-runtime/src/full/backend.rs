@@ -2,12 +2,10 @@ use std::path::Path;
 
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget,
-    RenderedFrame, ScriptReloadResult,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
 };
-use acacia_node::{
-    load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
-};
+use acacia_node::{load_node_file_into_world, NodeComponentRegistry, NodeData, NodeFile};
 use acacia_paths::AcaciaPaths;
 use acacia_runtime::PlayerComposition;
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
@@ -16,8 +14,8 @@ use acacia_scripting_ffi::ffi::{
 };
 
 use super::{
-    input, logs, navmesh, offscreen_render, project_config, script_command, script_reload,
-    ui_bridge, world_node, OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
+    input, live_world, logs, navmesh, offscreen_render, project_config, script_command,
+    script_reload, ui_bridge, world_node, OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
 };
 
 impl RuntimePlayBackend {
@@ -337,6 +335,7 @@ impl RuntimePlayBackend {
             pending_input: input::PendingInput::default(),
             frame: 0,
             scripting,
+            sent_world: Default::default(),
             _native_payload: native_payload,
         });
 
@@ -448,13 +447,33 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
-        save_world_node(
+        live_world::snapshot(session)
+    }
+
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        self.ensure_drivable()?;
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        live_world::diff(session, query)
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering")]
+    fn camera_status(&self) -> Option<String> {
+        let session = self.session.as_ref()?;
+        let screen = self.game_screen();
+        Some(super::camera_status::describe(
             &session.app.world,
-            session.node_id,
-            &session.node_name,
-            &session.entities,
-        )
-        .map_err(|err| PlayError::backend(format!("world snapshot failed: {err}")))
+            screen.width,
+            screen.height,
+        ))
+    }
+
+    #[cfg(feature = "editor-package-acacia-window")]
+    fn cursor(&self) -> acacia_editor_play::PlayCursor {
+        self.session
+            .as_ref()
+            .map_or_else(acacia_editor_play::PlayCursor::default, |session| {
+                super::cursor::requested(&session.app.world)
+            })
     }
 
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {

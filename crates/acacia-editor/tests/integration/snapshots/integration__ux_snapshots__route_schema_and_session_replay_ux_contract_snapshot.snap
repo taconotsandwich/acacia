@@ -249,7 +249,7 @@ expression: value
     {
       "api": "Acacia.Editor.EditorApplication.PlayStateSnapshot",
       "arguments": [],
-      "kind": "query",
+      "kind": "command+value",
       "refresh": [],
       "requirements": [
         "runtime-backend",

@@ -85,6 +85,11 @@ struct RenderState {
     active_viewport_preview: Option<ViewportPreviewKey>,
     active_asset_preview: Option<ViewportPreviewKey>,
     timeline_scrub: TimelineScrubState,
+    /// The generation of the running world the Viewport and the Game View
+    /// last drew, so a surface draws a world it has drawn only once, and one
+    /// shown again draws what changed while it was hidden.
+    viewport_play_generation: Option<u64>,
+    game_view_play_generation: Option<u64>,
 }
 
 impl RenderCoordinator {
@@ -109,6 +114,8 @@ impl RenderCoordinator {
                 active_viewport_preview: None,
                 active_asset_preview: None,
                 timeline_scrub: TimelineScrubState::default(),
+                viewport_play_generation: None,
+                game_view_play_generation: None,
             }))),
         }
     }
@@ -355,6 +362,8 @@ impl RenderCoordinator {
             .game_view
             .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
             .map_err(|error| format!("step game view snapshot apply failed: {error}"));
+        state.viewport_play_generation = Some(frame.generation);
+        state.game_view_play_generation = Some(frame.generation);
         request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         request_frames(&mut state.game_view_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         match (viewport, game_view) {
@@ -373,6 +382,8 @@ impl RenderCoordinator {
             .game_view
             .reload_runtime_world(world)
             .map_err(|error| format!("enter-play game view seed failed: {error}"))?;
+        state.viewport_play_generation = None;
+        state.game_view_play_generation = None;
         request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         request_frames(&mut state.game_view_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         Ok(())
@@ -388,6 +399,8 @@ impl RenderCoordinator {
             .game_view
             .reload_runtime_world(world)
             .map_err(|error| format!("exit-play game view reload failed: {error}"))?;
+        state.viewport_play_generation = None;
+        state.game_view_play_generation = None;
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(
             &mut state.game_view_requests,

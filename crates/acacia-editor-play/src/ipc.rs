@@ -25,8 +25,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget, RenderedFrame,
-    ScriptReloadResult,
+    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// A request paired with the id its answer must echo, or with no id when the
@@ -104,6 +104,10 @@ pub enum Request {
     Exit,
     Snapshot,
     UiCanvasSnapshots,
+    SnapshotSince {
+        query: PlayWorldQuery,
+    },
+    CameraStatus,
     InputState,
     SendCommand {
         script: String,
@@ -137,7 +141,9 @@ pub enum Request {
     SetRunMode {
         mode: PlayRunMode,
     },
-    Poll,
+    Poll {
+        world: Option<PlayWorldQuery>,
+    },
     TargetFrameRate,
     IsActive,
     ScriptsLoaded,
@@ -163,6 +169,8 @@ pub enum Response {
     Step(Result<PlayStepResult, PlayError>),
     Snapshot(Result<NodeFile, PlayError>),
     UiCanvasSnapshots(Result<Vec<PlayUiCanvasSnapshot>, PlayError>),
+    WorldDiff(Result<PlayWorldDiff, PlayError>),
+    CameraStatus(Option<String>),
     InputState(Result<PlayInputState, PlayError>),
     RenderFrame(Result<RenderedFrame, PlayError>),
     BakeNavmesh(Result<NavBakeReport, PlayError>),

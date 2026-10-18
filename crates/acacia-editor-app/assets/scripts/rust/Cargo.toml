@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+acacia-app = { path = "../../../../acacia-app" }
 acacia-core = { path = "../../../../acacia-core" }
 acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
 acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false, features = ["editor-package-acacia-editor", "editor-package-acacia-ui", "editor-package-acacia-timeline", "editor-package-acacia-animation2d", "editor-package-acacia-graph"] }
@@ -38,7 +39,6 @@ tempfile.workspace = true
 toml_edit.workspace = true
 acacia-console = { path = "../../../../acacia-console" }
 acacia-profiler = { path = "../../../../acacia-profiler" }
-acacia-app = { path = "../../../../acacia-app" }
 acacia-input = { path = "../../../../acacia-input" }
 acacia-loader = { path = "../../../../acacia-loader" }
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }

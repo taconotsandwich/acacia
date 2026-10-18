@@ -519,6 +519,7 @@ impl EditorSession {
         // Query routes are answered from the published snapshot alone, so every
         // session-owned fact a query reads has to travel with it.
         snapshot.play_session_state = self.play_session_state();
+        snapshot.play_cursor = self.play_cursor();
         snapshot.script_reload_locked = self.script_reload_locked();
         snapshot.console_collapse_enabled = self.console_collapse_enabled();
         snapshot.inspector_editors = self.inspector_editors();

@@ -17,5 +17,6 @@ pub use event_loop::WinitError;
 #[cfg(not(target_arch = "wasm32"))]
 pub use plugin::run_winit;
 pub use plugin::WinitPlugin;
+pub use pointer::capabilities as pointer_capabilities;
 #[cfg(target_os = "android")]
 pub use winit::platform::android::activity::AndroidApp;

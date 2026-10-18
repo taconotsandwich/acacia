@@ -78,6 +78,8 @@ mod pending_script_diagnostics;
 mod pending_scripts;
 #[cfg(feature = "acacia-persistence")]
 mod persistence;
+#[cfg(all(feature = "acacia-persistence", not(target_arch = "wasm32")))]
+pub use persistence::PlayerPersistence;
 mod player_composition;
 #[cfg(not(target_arch = "wasm32"))]
 pub use player_composition::PlayerComposition;

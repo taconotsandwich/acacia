@@ -9,6 +9,9 @@ name = "acacia_editor_play"
 path = "src/lib.rs"
 
 [dependencies]
+# A world diff strips the fields from every component but the inspected
+# node's, which takes the component tables' own value type.
+acacia-binary = { path = "../acacia-binary" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-project = { path = "../acacia-project" }
 # `authoring` carries the hand-written `NodeFile` serde impls, which is what

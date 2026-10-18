@@ -5,6 +5,7 @@ use acacia_ui_api::{UiActionKind, UiElementId};
 
 use crate::elements::Elements;
 
+mod cursor;
 pub(crate) mod game_view;
 mod keyboard;
 mod pointer;
@@ -46,6 +47,7 @@ struct Focus {
 pub(crate) struct Viewport {
     focus: Option<Focus>,
     hovered: Option<(View, u64, UiElementId)>,
+    cursor: cursor::GameCursor,
     pub game: game_view::GameView,
 }
 
@@ -139,6 +141,11 @@ impl Viewport {
             }
             UiActionKind::PointerExit => self.hovered = None,
             UiActionKind::Focus | UiActionKind::PointerDown => {
+                // A click into the Game View gives the game back the cursor
+                // Escape freed.
+                if view == View::Game && matches!(event.kind(), UiActionKind::PointerDown) {
+                    self.cursor.click();
+                }
                 self.focus(view, event, owner?.clone(), session);
                 self.hovered = Some((view, event.window(), event.source()));
             }

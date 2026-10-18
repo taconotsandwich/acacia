@@ -1,0 +1,234 @@
+//! The running world as the Hierarchy and the Inspector show it: read from
+//! the session as diffs, and only while a panel shows it.
+
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use acacia_node::{NodeData, NodeFile};
+use uuid::Uuid;
+
+use crate::play::{
+    PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PlayWorldTracker, PlayWorldView,
+};
+use crate::presentation::hierarchy::world_hierarchy_rows;
+
+use super::play::{inspector, lamp_session};
+use super::EditorSession;
+
+/// The running game's world, which a test changes the way the game would.
+#[derive(Debug, Default)]
+struct Game {
+    nodes: Vec<NodeData>,
+    /// How many times the editor asked for the world.
+    asked: usize,
+}
+
+type SharedGame = Arc<Mutex<Game>>;
+
+#[derive(Debug)]
+struct RunningGame {
+    game: SharedGame,
+    sent: PlayWorldTracker,
+    active: bool,
+}
+
+impl RunningGame {
+    fn new(game: &SharedGame) -> Self {
+        Self {
+            game: Arc::clone(game),
+            sent: PlayWorldTracker::default(),
+            active: false,
+        }
+    }
+}
+
+impl PlayModeBackend for RunningGame {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        world: &NodeFile,
+        _project_root: &Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        self.active = true;
+        self.sent = PlayWorldTracker::default();
+        self.game.lock().unwrap().nodes = world.nodes.clone();
+        Ok(PlayStepResult {
+            frame: 0,
+            logs: Vec::new(),
+        })
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        Ok(PlayStepResult {
+            frame: u64::from(frames),
+            logs: Vec::new(),
+        })
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.active = false;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.game.lock().unwrap().asked += 1;
+        Err(PlayError::backend("the editor reads the world as diffs"))
+    }
+
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        let mut game = self.game.lock().unwrap();
+        game.asked += 1;
+        Ok(self.sent.diff(query, game.nodes.clone(), None))
+    }
+
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+/// The lamp world in Play, its game shared with the test.
+fn playing() -> (EditorSession, SharedGame) {
+    let game = SharedGame::default();
+    let mut session = lamp_session();
+    session
+        .install_play_backend(RunningGame::new(&game))
+        .unwrap();
+    session.enter_play_mode().unwrap();
+    (session, game)
+}
+
+fn hierarchy(session: &EditorSession) -> Vec<String> {
+    world_hierarchy_rows(&session.snapshot())
+        .into_iter()
+        .map(|row| row.name)
+        .collect()
+}
+
+/// A node the game spawns at the root, shaped like the lamp.
+fn spawn(game: &SharedGame, name: &str) -> Uuid {
+    let mut game = game.lock().unwrap();
+    let mut node = game.nodes[0].clone();
+    node.id = Uuid::new_v4();
+    node.name = name.into();
+    node.parent = None;
+    let id = node.id;
+    game.nodes.push(node);
+    id
+}
+
+fn hierarchy_view() -> Option<PlayWorldView> {
+    Some(PlayWorldView::default())
+}
+
+#[test]
+fn a_node_the_game_spawns_shows_in_the_hierarchy_and_leaves_when_destroyed() {
+    let (mut session, game) = playing();
+    session.set_play_world_view(hierarchy_view());
+    session.step_play_mode(1).unwrap();
+    assert_eq!(hierarchy(&session), ["Lamp"]);
+
+    let bullet = spawn(&game, "Bullet");
+    session.step_play_mode(1).unwrap();
+    assert_eq!(hierarchy(&session), ["Lamp", "Bullet"]);
+
+    game.lock().unwrap().nodes.retain(|node| node.id != bullet);
+    session.step_play_mode(1).unwrap();
+    assert_eq!(hierarchy(&session), ["Lamp"]);
+
+    spawn(&game, "Spark");
+    session.step_play_mode(1).unwrap();
+    session.exit_play_mode().unwrap();
+    assert_eq!(
+        hierarchy(&session),
+        ["Lamp"],
+        "a stopped session shows the authored world again"
+    );
+}
+
+#[test]
+fn the_world_is_not_asked_for_while_no_panel_shows_it() {
+    let (mut session, game) = playing();
+
+    for _ in 0..3 {
+        session.step_play_mode(1).unwrap();
+    }
+    session.publish_snapshot();
+    assert_eq!(
+        game.lock().unwrap().asked,
+        0,
+        "neither a step nor a published snapshot asks for a world no panel shows"
+    );
+
+    session.set_play_world_view(hierarchy_view());
+    session.step_play_mode(1).unwrap();
+    assert_eq!(
+        game.lock().unwrap().asked,
+        1,
+        "a shown panel rides on the step"
+    );
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn a_paused_session_is_asked_only_for_what_the_editor_does_not_hold() {
+    let (mut session, game) = playing();
+    session.pause_play_mode().unwrap();
+    session.set_play_world_view(hierarchy_view());
+
+    assert_eq!(session.sync_play_world(), Ok(true));
+    assert_eq!(session.sync_play_world(), Ok(false));
+    assert_eq!(game.lock().unwrap().asked, 1, "the editor holds the world");
+
+    let lamp = game.lock().unwrap().nodes[0].id;
+    session.set_play_world_view(Some(PlayWorldView {
+        inspect: Some(lamp),
+        ui_canvases: false,
+    }));
+    session.sync_play_world().unwrap();
+    session.sync_play_world().unwrap();
+    assert_eq!(
+        game.lock().unwrap().asked,
+        2,
+        "a node to inspect is read once"
+    );
+    session.exit_play_mode().unwrap();
+}
+
+#[test]
+fn the_inspector_shows_the_running_values_of_the_node_it_targets() {
+    let (mut session, game) = playing();
+    let lamp = {
+        let mut game = game.lock().unwrap();
+        let lamp = &mut game.nodes[0];
+        let mut light = acacia_binary::Table::new();
+        light.insert("weight".to_owned(), acacia_binary::Value::Float(0.25));
+        lamp.components
+            .insert("Light".to_owned(), acacia_binary::Value::Table(light));
+        lamp.id
+    };
+    session.set_play_world_view(Some(PlayWorldView {
+        inspect: Some(lamp),
+        ui_canvases: false,
+    }));
+
+    session.step_play_mode(1).unwrap();
+
+    let weight = inspector(&session)
+        .rows
+        .into_iter()
+        .find(|row| row.component == "Light" && row.field_key == "weight")
+        .expect("the Inspector shows the Light's weight");
+    assert_eq!(
+        weight.value, "0.250",
+        "the running weight, not the authored one"
+    );
+    session.exit_play_mode().unwrap();
+}

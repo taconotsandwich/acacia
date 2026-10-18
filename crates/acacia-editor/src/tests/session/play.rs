@@ -10,8 +10,8 @@ use uuid::Uuid;
 
 use crate::{
     play::{
-        LiveNodeEdit, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
-        PlaySessionState, PlayStepResult, PlayViewport,
+        LiveNodeEdit, PlayCursor, PlayCursorLock, PlayError, PlayLog, PlayModeBackend,
+        PlayProgress, PlayRunMode, PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
@@ -199,7 +199,7 @@ impl PlayModeBackend for LoopingBackend {
         Ok(())
     }
 
-    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+    fn poll(&mut self, _world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
         self.record("poll");
         let progress = self
             .next_progress
@@ -259,6 +259,7 @@ fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
         frame: 7,
         logs: vec![PlayLog::info("before the panic")],
         runtime_error: Some("script panic on frame 8: boom".to_string()),
+        ..PlayProgress::default()
     });
     let error = session.step_play_mode(1).unwrap_err();
     assert!(error.contains("script panic on frame 8: boom"), "{error}");
@@ -299,6 +300,57 @@ fn play_status_reports_the_frame_the_game_reached() {
     assert_eq!(session.play_status().frame, 2, "the frame a step reached");
     session.exit_play_mode().unwrap();
     assert_eq!(session.play_status().frame, 0, "no session, no frame");
+}
+
+/// The cursor the game asks for reaches the session with what its own loop
+/// reports, and the shell reads it from the snapshot while a game runs.
+#[test]
+fn play_keeps_the_cursor_the_game_last_asked_for() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("cursor-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let next_progress = Arc::clone(&backend.next_progress);
+    session.install_play_backend(backend).unwrap();
+    assert_eq!(session.play_cursor(), None, "no game asks for a cursor");
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(PlayCursor::default()),
+        "a game that asked for nothing has the free cursor"
+    );
+    let locked = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Locked,
+    };
+    *next_progress.lock().unwrap() = Some(PlayProgress {
+        cursor: Some(locked),
+        ..PlayProgress::default()
+    });
+    session.step_play_mode(1).unwrap();
+    assert_eq!(session.play_cursor(), Some(locked));
+    session.step_play_mode(1).unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(locked),
+        "a poll that reports no change keeps the cursor"
+    );
+    assert_eq!(session.snapshot().play_cursor, Some(locked));
+
+    session.exit_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        None,
+        "a game that ended asks for none"
+    );
+    session.enter_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(PlayCursor::default()),
+        "a new session starts from the free cursor"
+    );
+    session.exit_play_mode().unwrap();
 }
 
 #[test]
@@ -363,7 +415,7 @@ fn settings_edits_report_next_play_only_when_changed_during_active_play() {
 }
 
 /// A world with one 3D node, Lamp, that carries an enableable Light.
-fn lamp_session() -> EditorSession {
+pub(super) fn lamp_session() -> EditorSession {
     let mut light = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Light").unwrap(),
         "Light",
@@ -404,7 +456,7 @@ fn lamp_session() -> EditorSession {
     EditorSession::from_state(state)
 }
 
-fn inspector(session: &EditorSession) -> InspectorPanel {
+pub(super) fn inspector(session: &EditorSession) -> InspectorPanel {
     let snapshot = session.snapshot();
     InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
 }

@@ -2,13 +2,13 @@ use std::path::Path;
 
 use crate::play::frame_ring::FrameRing;
 use crate::play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame,
-    ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
+    PlayLog, PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport,
+    RenderedFrame, ScriptReloadResult,
 };
 
 use super::frames::PlayFrames;
-use super::{overlay_live_transforms, PlayDomain, PlayFrame, PlayStatus};
+use super::{overlay_live_transforms, PlayDomain, PlayStatus};
 
 impl PlayDomain {
     pub(super) fn install_backend<B>(&mut self, backend: B) -> Result<(), String>
@@ -102,6 +102,9 @@ impl PlayDomain {
         self.own_loop = None;
         self.frames = None;
         self.frame = 0;
+        self.cursor = PlayCursor::default();
+        self.viewport_sent = false;
+        self.reset_world();
         let backend = self
             .backend
             .as_mut()
@@ -177,10 +180,15 @@ impl PlayDomain {
     /// own frames gets a ring of the new size and scale too, and the Game
     /// View keeps showing the ring before until the session presents into it.
     pub(super) fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), String> {
-        self.viewport = viewport;
         self.backend()?;
+        if self.viewport_sent && viewport == self.viewport {
+            return Ok(());
+        }
+        self.viewport = viewport;
         self.send_viewport(viewport)
-            .map_err(|error| format!("Game view update failed: {error}"))
+            .map_err(|error| format!("Game view update failed: {error}"))?;
+        self.viewport_sent = true;
+        Ok(())
     }
 
     fn send_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
@@ -218,6 +226,11 @@ impl PlayDomain {
         }
     }
 
+    /// The cursor the game asks its window for, while a session is active.
+    pub(super) fn cursor(&self) -> Option<PlayCursor> {
+        self.session_state.is_active().then_some(self.cursor)
+    }
+
     /// The size a session that draws its own frames draws them at, while it
     /// is active.
     pub(super) fn frame_size(&self) -> Option<(u32, u32)> {
@@ -238,13 +251,14 @@ impl PlayDomain {
 
     /// Advance the session by `frames` frames, or, while Play runs on the
     /// backend's own loop, collect what that loop did since the last call.
-    /// The logs come back even when the session failed, so the console shows
-    /// what the game said before it stopped.
+    /// The world travels with the step while a panel shows it. The logs come
+    /// back even when the session failed, so the console shows what the game
+    /// said before it stopped.
     pub(super) fn step(&mut self, frames: u32) -> (Vec<PlayLog>, Result<(), String>) {
-        let Some(backend) = self.backend.as_ref() else {
+        if self.backend.is_none() {
             return (Vec::new(), Err("No play backend is installed.".to_string()));
-        };
-        if !backend.is_active() {
+        }
+        if !self.session_state.is_active() {
             return (Vec::new(), Err("No active play session.".to_string()));
         }
         let resume_state = match self.session_state {
@@ -259,25 +273,48 @@ impl PlayDomain {
             return (Vec::new(), Err(format!("Play failed: {error}")));
         }
         self.session_state = PlaySessionState::Stepping;
+        let query = self.world_query();
+        let draws_own_frames = self.frames.is_some();
         let backend = self.backend.as_mut().expect("backend checked above");
-        let (logs, outcome) = if self.own_loop == Some(PlayRunMode::Running) {
-            match backend.poll() {
+        let (logs, outcome, world, camera_status) = if self.own_loop == Some(PlayRunMode::Running) {
+            match backend.poll(query) {
                 Ok(progress) => {
                     self.frame = progress.frame;
+                    if let Some(cursor) = progress.cursor {
+                        self.cursor = cursor;
+                    }
                     let outcome = progress
                         .runtime_error
                         .map_or(Ok(()), |error| Err(PlayError::backend(error)));
-                    (progress.logs, outcome)
+                    (
+                        progress.logs,
+                        outcome,
+                        progress.world,
+                        progress.camera_status,
+                    )
                 }
-                Err(error) => (Vec::new(), Err(error)),
+                Err(error) => (Vec::new(), Err(error), None, None),
             }
         } else {
             match backend.step(frames) {
                 Ok(result) => {
                     self.frame = result.frame;
-                    (result.logs, Ok(()))
+                    // A backend with a loop of its own reports its cursor in
+                    // its polls, as it changes.
+                    if self.own_loop.is_none() {
+                        self.cursor = backend.cursor();
+                    }
+                    let world = query.map(|query| {
+                        backend
+                            .snapshot_since(query)
+                            .map_err(|error| error.to_string())
+                    });
+                    // Only a session that draws its own frames knows its
+                    // camera; the editor describes the one it draws with.
+                    let camera_status = draws_own_frames.then(|| backend.camera_status()).flatten();
+                    (result.logs, Ok(()), world, camera_status)
                 }
-                Err(error) => (Vec::new(), Err(error)),
+                Err(error) => (Vec::new(), Err(error), None, None),
             }
         };
         if let Some(frames) = &mut self.frames {
@@ -286,7 +323,13 @@ impl PlayDomain {
         let outcome = self
             .finish_step(outcome, resume_state)
             .map_err(|error| format!("Play failed: {error}"));
-        (logs, outcome)
+        let world = if outcome.is_ok() {
+            self.accept_stepped_world(query, world, camera_status)
+                .map(|_| ())
+        } else {
+            Ok(())
+        };
+        (logs, outcome.and(world))
     }
 
     /// Bring a backend's own loop in line with the session: it runs while
@@ -323,6 +366,8 @@ impl PlayDomain {
         let outcome = self.backend.as_mut().expect("backend checked above").exit();
         self.frames = None;
         self.frame = 0;
+        self.viewport_sent = false;
+        self.reset_world();
         match outcome {
             Ok(()) => {
                 self.session_state = PlaySessionState::Stopped;
@@ -341,26 +386,12 @@ impl PlayDomain {
 
     pub(super) fn snapshot(&self) -> Result<acacia_node::NodeFile, String> {
         let backend = self.backend()?;
-        if !backend.is_active() {
+        if !self.session_state.is_active() {
             return Err("No active play session.".to_string());
         }
         backend
             .snapshot()
             .map_err(|error| format!("Play snapshot failed: {error}"))
-    }
-
-    pub(super) fn frame(&self) -> Result<PlayFrame, String> {
-        let backend = self.backend()?;
-        if !backend.is_active() {
-            return Err("No active play session.".to_string());
-        }
-        let live = backend
-            .snapshot()
-            .map_err(|error| format!("Play snapshot failed: {error}"))?;
-        let ui_canvases = backend
-            .ui_canvas_snapshots()
-            .map_err(|error| format!("Game view UI snapshot failed: {error}"))?;
-        Ok(PlayFrame { live, ui_canvases })
     }
 
     pub(super) fn input_state(&self) -> Result<PlayInputState, String> {
@@ -379,7 +410,9 @@ impl PlayDomain {
         let backend = self.backend_mut()?;
         backend
             .send_command(script, field, value)
-            .map_err(|error| format!("Send command failed: {error}"))
+            .map_err(|error| format!("Send command failed: {error}"))?;
+        self.world_may_change();
+        Ok(())
     }
 
     pub(super) fn send_input(&mut self, input: PlayInput) -> Result<(), String> {
@@ -437,7 +470,9 @@ impl PlayDomain {
             .as_mut()
             .expect("active backend checked above")
             .apply_node(node, edit)
-            .map_err(|error| format!("Live edit skipped: {error}"))
+            .map_err(|error| format!("Live edit skipped: {error}"))?;
+        self.world_may_change();
+        Ok(())
     }
 
     pub(super) fn active_has_scripts(&self) -> bool {
@@ -472,6 +507,12 @@ impl PlayDomain {
             .reload_scripts(project_root)
             .map_err(|error| error.to_string());
         self.unlink_ring();
+        // A reload may restart the session, which then holds neither the
+        // Game View's size nor a record of the world it sent, and the game
+        // asks for its cursor again.
+        self.viewport_sent = false;
+        self.cursor = PlayCursor::default();
+        self.reset_world();
         result
     }
 
@@ -483,6 +524,8 @@ impl PlayDomain {
         backend.exit().map_err(|error| error.to_string())?;
         self.own_loop = None;
         self.frames = None;
+        self.viewport_sent = false;
+        self.reset_world();
         self.session_state = PlaySessionState::Stopped;
         Ok(())
     }

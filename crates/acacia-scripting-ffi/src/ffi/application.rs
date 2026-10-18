@@ -9,7 +9,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::StatusCode;
 
-const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "native-payload";
+const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "play-native-payload";
 
 /// Where the running process staged its native payload, for as long as a play
 /// session is live.
@@ -46,7 +46,8 @@ impl ApplicationNativePayloadPaths {
 /// rather than each rebuilding the path from its own parts.
 pub fn editor_play_native_payload_dir(user_paths: &AcaciaPaths, project_root: &Path) -> PathBuf {
     user_paths
-        .editor_play_user_data_dir(project_root)
+        .project_state_dir(project_root)
+        .join("editor")
         .join(EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY)
 }
 

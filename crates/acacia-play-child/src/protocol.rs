@@ -25,6 +25,8 @@ pub fn handle(request: Request, backend: &mut dyn PlayModeBackend) -> Response {
         Request::Exit => Response::Ack(backend.exit()),
         Request::Snapshot => Response::Snapshot(backend.snapshot()),
         Request::UiCanvasSnapshots => Response::UiCanvasSnapshots(backend.ui_canvas_snapshots()),
+        Request::SnapshotSince { query } => Response::WorldDiff(backend.snapshot_since(query)),
+        Request::CameraStatus => Response::CameraStatus(backend.camera_status()),
         Request::InputState => Response::InputState(backend.input_state()),
         Request::SendCommand {
             script,
@@ -56,7 +58,7 @@ pub fn handle(request: Request, backend: &mut dyn PlayModeBackend) -> Response {
         }
         Request::SetPresent { present } => Response::Ack(backend.set_present(present)),
         Request::SetRunMode { mode } => Response::Ack(backend.set_run_mode(mode)),
-        Request::Poll => Response::Progress(backend.poll()),
+        Request::Poll { world } => Response::Progress(backend.poll(world)),
         Request::TargetFrameRate => Response::FrameRate(backend.target_frame_rate()),
         Request::IsActive => Response::Flag(backend.is_active()),
         Request::ScriptsLoaded => Response::Flag(backend.scripts_loaded()),

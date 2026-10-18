@@ -9,7 +9,7 @@ use acacia_editor_play::backend_contract::{minimal_node, minimal_world, ROOT_NOD
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode,
-    PlayViewport, PresentTarget, ScriptReloadMode,
+    PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget, ScriptReloadMode,
 };
 
 use crate::serve;
@@ -90,6 +90,16 @@ fn every_method() -> Vec<Request> {
         Request::Exit,
         Request::Snapshot,
         Request::UiCanvasSnapshots,
+        Request::SnapshotSince {
+            query: PlayWorldQuery {
+                since: 6,
+                view: PlayWorldView {
+                    inspect: Some(minimal_node().id),
+                    ui_canvases: false,
+                },
+            },
+        },
+        Request::CameraStatus,
         Request::InputState,
         Request::SendCommand {
             script: "EnemyAI".to_owned(),
@@ -137,7 +147,7 @@ fn every_method() -> Vec<Request> {
         Request::SetRunMode {
             mode: PlayRunMode::Paused,
         },
-        Request::Poll,
+        Request::Poll { world: None },
         Request::TargetFrameRate,
         Request::IsActive,
         Request::ScriptsLoaded,
@@ -188,7 +198,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
 
     assert_eq!(
         envelopes.len(),
-        22,
+        24,
         "one answer per request, shutdown included"
     );
     for (index, envelope) in envelopes.iter().enumerate() {
@@ -234,16 +244,30 @@ fn every_method_answers_on_the_wire_with_its_result() {
         other => panic!("expected ui snapshots, got {other:?}"),
     }
     match &answers[6] {
+        Response::WorldDiff(Ok(diff)) => {
+            assert_eq!(diff.revision, 7, "the diff must answer the revision asked");
+            assert_eq!(diff.removed, [minimal_node().id], "the view must arrive");
+            assert_eq!(&*diff.nodes[0].name, ROOT_NODE_NAME);
+        }
+        other => panic!("expected a world diff, got {other:?}"),
+    }
+    match &answers[7] {
+        Response::CameraStatus(status) => {
+            assert_eq!(status.as_deref(), Some("Camera3D | priority 4"));
+        }
+        other => panic!("expected a camera status, got {other:?}"),
+    }
+    match &answers[8] {
         Response::InputState(Ok(state)) => {
             assert_eq!(state.keyboard_text, "typed");
             assert_eq!(state.pending_events, 9);
         }
         other => panic!("expected an input state, got {other:?}"),
     }
-    for answer in &answers[7..11] {
+    for answer in &answers[9..13] {
         expect_ack(answer);
     }
-    match &answers[11] {
+    match &answers[13] {
         Response::RenderFrame(Ok(frame)) => {
             assert_eq!(frame.path.as_os_str(), "/tmp/frame.png");
             assert_eq!((frame.width, frame.height), (640, 360));
@@ -252,7 +276,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
         }
         other => panic!("expected a rendered frame, got {other:?}"),
     }
-    match &answers[12] {
+    match &answers[14] {
         Response::BakeNavmesh(Ok(report)) => {
             assert_eq!(report.polygon_count, 1);
             assert_eq!(report.vertex_count, 3);
@@ -261,36 +285,41 @@ fn every_method_answers_on_the_wire_with_its_result() {
         }
         other => panic!("expected a bake report, got {other:?}"),
     }
-    expect_ack(&answers[13]);
-    match &answers[14] {
+    expect_ack(&answers[15]);
+    match &answers[16] {
         Response::ReloadScripts(Ok(result)) => {
             assert_eq!(result.mode, ScriptReloadMode::Patch);
             assert_eq!(result.message, "patched from /projects/demo");
         }
         other => panic!("expected a reload result, got {other:?}"),
     }
-    expect_ack(&answers[15]);
-    expect_ack(&answers[16]);
-    match &answers[17] {
+    expect_ack(&answers[17]);
+    expect_ack(&answers[18]);
+    match &answers[19] {
         Response::Progress(Ok(progress)) => {
             assert_eq!(progress.frame, 30, "the frame the last step reached");
             assert!(progress.logs.is_empty());
             assert_eq!(progress.runtime_error, None);
+            assert!(progress.world.is_none(), "a poll that asked for no world");
+            assert!(
+                progress.camera_status.is_some(),
+                "a first poll reports the camera status"
+            );
         }
         other => panic!("expected the progress since the last poll, got {other:?}"),
     }
-    match &answers[18] {
+    match &answers[20] {
         Response::FrameRate(rate) => assert_eq!(*rate, Some(24)),
         other => panic!("expected the target frame rate, got {other:?}"),
     }
-    match (&answers[19], &answers[20]) {
+    match (&answers[21], &answers[22]) {
         (Response::Flag(active), Response::Flag(scripts_loaded)) => {
             assert!(*active, "is_active must report the backend's own state");
             assert!(!*scripts_loaded, "scripts_loaded must be reported apart");
         }
         other => panic!("expected the two predicates, got {other:?}"),
     }
-    match &answers[21] {
+    match &answers[23] {
         Response::ShutdownAck => {}
         other => panic!("expected a shutdown acknowledgement, got {other:?}"),
     }
@@ -345,6 +374,10 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
                 },
             },
             Request::TargetFrameRate,
+            Request::SnapshotSince {
+                query: PlayWorldQuery::default(),
+            },
+            Request::CameraStatus,
         ],
         &mut backend,
     );
@@ -354,7 +387,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         .map(|envelope| envelope.response)
         .collect();
 
-    assert_eq!(answers.len(), 12, "every defaulted method must be answered");
+    assert_eq!(answers.len(), 14, "every defaulted method must be answered");
     match &answers[0] {
         Response::UiCanvasSnapshots(Ok(canvases)) => assert!(
             canvases.is_empty(),
@@ -365,6 +398,14 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
     match &answers[11] {
         Response::FrameRate(rate) => assert_eq!(*rate, None, "no rate unless the game names one"),
         other => panic!("expected no target frame rate, got {other:?}"),
+    }
+    match &answers[12] {
+        Response::WorldDiff(Err(PlayError::AlreadyActive)) => {}
+        other => panic!("the defaulted diff is the snapshot's answer, got {other:?}"),
+    }
+    match &answers[13] {
+        Response::CameraStatus(None) => {}
+        other => panic!("expected no camera status, got {other:?}"),
     }
     for answer in &answers[1..11] {
         let message = expect_backend_error(answer);

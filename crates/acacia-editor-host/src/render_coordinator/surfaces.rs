@@ -60,7 +60,6 @@ pub struct WorldViewportSurfaceDrive<'a> {
     pub preview_target: Option<RenderBufferMetrics>,
     pub live_frame: Option<&'a PlayFrame>,
     pub live_snapshot_enabled: bool,
-    pub live_frame_available: bool,
     pub playing: bool,
 }
 
@@ -118,6 +117,8 @@ impl RenderCoordinator {
             active_viewport_preview,
             active_asset_preview,
             timeline_scrub,
+            viewport_play_generation,
+            game_view_play_generation,
             ..
         } = &mut *state;
         let world = drive_world_viewport_surface(
@@ -126,6 +127,7 @@ impl RenderCoordinator {
             viewport_requests,
             viewport_measured,
             active_viewport_preview,
+            viewport_play_generation,
         );
         let asset = drive_asset_preview_surface(
             asset_input,
@@ -139,6 +141,7 @@ impl RenderCoordinator {
             game_view,
             game_view_requests,
             game_view_measured,
+            game_view_play_generation,
             timeline_scrub.is_active(),
         );
         VisibleSurfaceTick {
@@ -205,6 +208,7 @@ fn drive_world_viewport_surface(
     frame_requests: &mut u8,
     measured: &mut bool,
     active_key: &mut Option<ViewportPreviewKey>,
+    drawn_generation: &mut Option<u64>,
 ) -> WorldViewportSurfaceTick {
     let WorldViewportSurfaceDrive {
         session,
@@ -218,11 +222,13 @@ fn drive_world_viewport_surface(
         preview_target,
         live_frame,
         live_snapshot_enabled,
-        live_frame_available,
         playing,
     } = input;
     let content_pending = visible && viewport_needs_startup_render(&renderer.startup_stats());
     let drive_continuously = profiler_drives_render || camera_flying || content_pending;
+    let live_frame = live_frame
+        .filter(|frame| live_snapshot_enabled && Some(frame.generation) != *drawn_generation);
+    let live_frame_available = live_frame.is_some();
     let mut size_changed = false;
 
     let preview_target_changed = if let Some(metrics) = preview_target {
@@ -268,7 +274,8 @@ fn drive_world_viewport_surface(
 
     let mut play_error = None;
     let mut preview_error = None;
-    if let Some(frame) = live_frame.filter(|_| live_snapshot_enabled) {
+    if let Some(frame) = live_frame {
+        *drawn_generation = Some(frame.generation);
         if let Err(err) = renderer.apply_runtime_snapshot(&frame.live, &frame.ui_canvases) {
             play_error = Some(format!("play world snapshot apply failed: {err}"));
         }
@@ -445,6 +452,7 @@ fn drive_game_view_surface(
     renderer: &mut ViewportRenderer,
     frame_requests: &mut u8,
     measured: &mut bool,
+    drawn_generation: &mut Option<u64>,
     scrubbing: bool,
 ) -> GameViewSurfaceTick {
     let GameViewSurfaceDrive {
@@ -457,6 +465,7 @@ fn drive_game_view_surface(
     } = input;
     let content_pending = visible && viewport_needs_startup_render(&renderer.startup_stats());
     let drive_continuously = (stepping && visible) || content_pending;
+    let live_frame = live_frame.filter(|frame| Some(frame.generation) != *drawn_generation);
     let live_frame_available = live_frame.is_some();
     let mut size_changed = false;
 
@@ -486,7 +495,7 @@ fn drive_game_view_surface(
         return GameViewSurfaceTick {
             advanced: frame.is_some(),
             frame,
-            camera_status: None,
+            camera_status: session.play_camera_status().map(str::to_owned),
             play_error: None,
         };
     }
@@ -512,6 +521,7 @@ fn drive_game_view_surface(
 
     let mut play_error = None;
     if let Some(frame) = live_frame {
+        *drawn_generation = Some(frame.generation);
         if let Err(err) = renderer.apply_runtime_snapshot(&frame.live, &frame.ui_canvases) {
             play_error = Some(format!("game view snapshot apply failed: {err}"));
         }

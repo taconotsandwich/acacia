@@ -9,9 +9,9 @@ use super::*;
 /// `acacia-editor-protocol/tests/integration/route_kinds.rs`; it is repeated
 /// here so a route that changes kind fails with a routing message, not just a
 /// count.
-const HOST_QUERY_ROUTES: usize = 49;
+const HOST_QUERY_ROUTES: usize = 48;
 /// Host-bound routes that mutate: every `Command` plus every `CommandValue`.
-const HOST_MUTATING_ROUTES: usize = 104;
+const HOST_MUTATING_ROUTES: usize = 105;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     EditorSession::default().with_launcher(LauncherService::with_recents_path(

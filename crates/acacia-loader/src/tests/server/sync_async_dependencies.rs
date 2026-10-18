@@ -256,13 +256,9 @@ fn sync_and_async_dependency_failure_have_identical_exact_reason() {
                 declared_dependencies: vec!["missing-child".to_string()],
                 state: HandleState::Failed,
                 payload: None,
-                failure: Some(if cfg!(feature = "async-loading") {
-                    "provider error: dependency load failed or could not be started".to_string()
-                } else {
-                    format!(
-                        "provider error: asset not found: asset {missing_child} not in memory"
-                    )
-                }),
+                failure: Some(format!(
+                    "provider error: asset not found: no provider holds asset {missing_child} in group group.bin"
+                )),
             },
             DependencyNodeObservation {
                 name: "missing-child",
@@ -270,7 +266,7 @@ fn sync_and_async_dependency_failure_have_identical_exact_reason() {
                 state: HandleState::Failed,
                 payload: None,
                 failure: Some(format!(
-                    "asset not found: asset {missing_child} not in memory"
+                    "asset not found: no provider holds asset {missing_child} in group group.bin"
                 )),
             },
         ],

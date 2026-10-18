@@ -6,7 +6,7 @@ use super::snapshot::{EditorDirtyState, EditorPanelSnapshot};
 use super::value_format::{
     format_f32_lossless, format_quat_lossless, format_vec2_lossless, format_vec3_lossless,
 };
-use super::{transform_section_title, EditorState, NodeDimension, SelectionState};
+use super::{transform_section_title, EditorState, Node, NodeDimension, SelectionState};
 
 impl EditorState {
     pub fn snapshot(&self) -> EditorPanelSnapshot {
@@ -183,7 +183,8 @@ impl EditorState {
             // The state owns no play session, launcher, import service, project
             // manifest or Graph authoring session either; the session overrides
             // all of these in `EditorSession::snapshot`.
-            play_state_snapshot: Err(String::new()),
+            play_nodes: None,
+            play_cursor: None,
             recent_projects: Vec::new(),
             player_window_size: {
                 let player = acacia_app::PlayerConfig::default();
@@ -220,55 +221,7 @@ impl EditorState {
             .iter()
             .find(|node| node.id == target.node_id)
         {
-            let mut sections =
-                group_fields_into_sections(node.inspector_fields.clone(), &self.collapsed_sections);
-            sections.extend(self.component_inspector_sections(node));
-            sections.extend(group_fields_into_sections(
-                self.script_inspector_fields(node),
-                &self.collapsed_sections,
-            ));
-            for section in &mut sections {
-                match section.kind {
-                    SectionKind::Transform => {
-                        section.title = transform_section_title(node.dimension).to_string();
-                    }
-                    SectionKind::Script => {
-                        section.enableable = true;
-                        section.enabled = node.script_enabled(&section.component);
-                    }
-                    SectionKind::Component => {
-                        section.enableable = self
-                            .find_component_descriptor(&section.component)
-                            .is_some_and(|descriptor| descriptor.enableable);
-                        section.enabled = node
-                            .components
-                            .get(&section.component)
-                            .and_then(acacia_binary::Value::as_table)
-                            .map(acacia_node::component_table_enabled)
-                            .unwrap_or(true);
-                    }
-                    SectionKind::Intrinsic => {}
-                }
-                if let Some(meta) = self.expansion.get(&node.id) {
-                    let baseline_enabled = match section.kind {
-                        SectionKind::Component | SectionKind::Script => {
-                            let owners = if section.kind == SectionKind::Script {
-                                &meta.source_baseline_scripts
-                            } else {
-                                &meta.source_baseline_components
-                            };
-                            owners
-                                .get(&section.component)
-                                .and_then(acacia_binary::Value::as_table)
-                                .map(acacia_node::component_table_enabled)
-                        }
-                        SectionKind::Intrinsic | SectionKind::Transform => None,
-                    };
-                    section.is_modified |=
-                        baseline_enabled.is_some_and(|enabled| enabled != section.enabled);
-                }
-            }
-            return sections;
+            return self.node_inspector_sections(node);
         }
 
         if let Some(asset) = self.assets.iter().find(|asset| asset.id == target.asset_id) {
@@ -279,6 +232,71 @@ impl EditorState {
         }
 
         Vec::new()
+    }
+
+    /// Show `node`, the running node the Inspector targets, in place of the
+    /// authored one.
+    pub fn show_live_node(&self, snapshot: &mut EditorPanelSnapshot, node: &Node) {
+        let sections = self.node_inspector_sections(node);
+        snapshot.inspector_fields = sections
+            .iter()
+            .flat_map(|section| section.fields.iter().cloned())
+            .collect();
+        snapshot.inspector_sections = sections;
+    }
+
+    /// A world node's rows grouped into its Node, Transform, component and
+    /// script sections.
+    fn node_inspector_sections(&self, node: &Node) -> Vec<InspectorSection> {
+        let mut sections =
+            group_fields_into_sections(node.inspector_fields.clone(), &self.collapsed_sections);
+        sections.extend(self.component_inspector_sections(node));
+        sections.extend(group_fields_into_sections(
+            self.script_inspector_fields(node),
+            &self.collapsed_sections,
+        ));
+        for section in &mut sections {
+            match section.kind {
+                SectionKind::Transform => {
+                    section.title = transform_section_title(node.dimension).to_string();
+                }
+                SectionKind::Script => {
+                    section.enableable = true;
+                    section.enabled = node.script_enabled(&section.component);
+                }
+                SectionKind::Component => {
+                    section.enableable = self
+                        .find_component_descriptor(&section.component)
+                        .is_some_and(|descriptor| descriptor.enableable);
+                    section.enabled = node
+                        .components
+                        .get(&section.component)
+                        .and_then(acacia_binary::Value::as_table)
+                        .map(acacia_node::component_table_enabled)
+                        .unwrap_or(true);
+                }
+                SectionKind::Intrinsic => {}
+            }
+            if let Some(meta) = self.expansion.get(&node.id) {
+                let baseline_enabled = match section.kind {
+                    SectionKind::Component | SectionKind::Script => {
+                        let owners = if section.kind == SectionKind::Script {
+                            &meta.source_baseline_scripts
+                        } else {
+                            &meta.source_baseline_components
+                        };
+                        owners
+                            .get(&section.component)
+                            .and_then(acacia_binary::Value::as_table)
+                            .map(acacia_node::component_table_enabled)
+                    }
+                    SectionKind::Intrinsic | SectionKind::Transform => None,
+                };
+                section.is_modified |=
+                    baseline_enabled.is_some_and(|enabled| enabled != section.enabled);
+            }
+        }
+        sections
     }
 
     /// Toggle a section's collapsed state (pure UI state, not undoable).

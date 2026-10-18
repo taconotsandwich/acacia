@@ -88,7 +88,7 @@ impl ViewportRenderer {
 
     pub fn apply_runtime_snapshot(
         &mut self,
-        _live: &NodeFile,
+        _live: &[acacia_node::NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
         if ui_snapshots.is_empty() {

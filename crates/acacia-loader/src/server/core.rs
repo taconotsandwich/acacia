@@ -282,9 +282,9 @@ impl AssetServer {
                     entry.content_group
                 ))
             })?;
-        let provider = self.find_provider(group).ok_or_else(|| {
-            AssetError::Provider(format!(
-                "no provider can serve group {} for asset {id}",
+        let provider = self.find_provider(group, entry).ok_or_else(|| {
+            AssetError::NotFound(format!(
+                "no provider holds asset {id} in group {}",
                 group.file
             ))
         })?;

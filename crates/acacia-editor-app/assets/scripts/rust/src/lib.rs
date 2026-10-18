@@ -2,7 +2,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::{script, ScriptCtx, Update};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
-use acacia_window::{WindowInputFrames, WindowMenus, Windows};
+use acacia_window::{WindowCommands, WindowInputFrames, WindowMenus, Windows};
 use dock::EditorDock;
 use platform::EditorPlatform;
 use profiler::EditorProfiler;
@@ -68,7 +68,8 @@ pub mod workflow;
         EditorDock,
         EditorPlatform,
         EditorThumbnails,
-        WindowMenus
+        WindowMenus,
+        WindowCommands
     ),
     event_read(UiActionEvent)
 ))]
@@ -562,6 +563,9 @@ impl Update for EditorShell {
             changed |= self.open_native_context(cx, &session);
             changed |= self.keyboard(cx, &session, window, text_focused, shortcut);
         }
+        if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
+            self.viewport.hold_cursor(&session, &mut commands);
+        }
         // Read once this frame's events have edited the dialog's draft: the
         // draft read before them would put the text from before this frame's
         // typing back into the field being typed in.
@@ -611,7 +615,8 @@ impl acacia_script_rs::OnDisable for EditorShell {
         if let Some(mut surfaces) = cx.resource_mut::<EditorSurfaces>() {
             surfaces.targets.retain(|target| target.canvas != canvas);
         }
-        if let Some(session) = cx.resource::<SessionHandle>() {
+        let session = cx.resource::<SessionHandle>().map(|handle| handle.clone());
+        if let Some(session) = session {
             self.graph.cancel(&session);
             self.animation.cancel(&session);
             self.notifications
@@ -619,6 +624,9 @@ impl acacia_script_rs::OnDisable for EditorShell {
             self.assets.cancel(&session);
             self.tree_drag.cancel(&session);
             self.viewport.release(&session);
+            if let Some(mut commands) = cx.resource_mut::<WindowCommands>() {
+                self.viewport.hold_cursor(&session, &mut commands);
+            }
         }
     }
 }

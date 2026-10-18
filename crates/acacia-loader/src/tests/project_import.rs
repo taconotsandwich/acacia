@@ -131,3 +131,27 @@ fn an_unimported_target_does_not_mount_another_targets_assets() {
     .unwrap();
     assert!(!server.has_catalog_entry(id));
 }
+
+#[test]
+fn mounted_imports_are_served_behind_a_players_data_directory() {
+    let project = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let target = ImportTarget::default();
+    let (id, _) = publish(project.path(), &target, b"imported data");
+    let mut server = AssetServer::new();
+    // A player mounts its data directory before anything else, and the
+    // directory holds none of the project's imports.
+    server.add_provider(crate::LocalProvider::new(data.path()));
+    mount_project_imports(
+        &mut server,
+        Arc::new(ProjectImportStore::open(project.path()).unwrap()),
+        target,
+    )
+    .unwrap();
+    assert_eq!(
+        server
+            .fetch_raw_bytes(id)
+            .unwrap_or_else(|error| panic!("the import was not served: {error}")),
+        b"imported data"
+    );
+}

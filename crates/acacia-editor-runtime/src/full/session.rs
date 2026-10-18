@@ -2,6 +2,7 @@ use std::ops::{Deref, DerefMut};
 
 use acacia_app::{App, ShutdownFailure};
 use acacia_core::Entity;
+use acacia_editor_play::PlayWorldTracker;
 use acacia_scripting_ffi::ffi::application::EditorPlayNativePayloadGuard;
 use uuid::Uuid;
 
@@ -21,6 +22,8 @@ pub(super) struct PlaySession {
     pub(super) frame: u64,
     /// `Some` when C# scripts are running; tracks the next unread console id.
     pub(super) scripting: Option<ScriptingState>,
+    /// What the editor was last sent of the running world.
+    pub(super) sent_world: PlayWorldTracker,
     /// Held only for its `Drop`: the staged native-payload directory stays
     /// published in process state for exactly as long as this session runs.
     /// It is declared after `app` so managed teardown still sees the paths.

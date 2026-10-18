@@ -3,7 +3,10 @@ use std::path::Path;
 use acacia_node::NodeFile;
 
 use crate::backend_contract;
-use crate::{PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayViewport};
+use crate::{
+    PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PlayWorldTracker,
+};
 
 /// A backend that implements only the required trait methods and leaves every
 /// defaulted one alone, so the defaulted bodies are what the suite observes.
@@ -64,6 +67,7 @@ struct FakeSession {
     world: NodeFile,
     frame: u64,
     scripts_loaded: bool,
+    sent: PlayWorldTracker,
 }
 
 impl PlayModeBackend for StatefulFakeBackend {
@@ -90,6 +94,7 @@ impl PlayModeBackend for StatefulFakeBackend {
             world: world.clone(),
             frame: 0,
             scripts_loaded,
+            sent: PlayWorldTracker::default(),
         });
         Ok(PlayStepResult {
             frame: 0,
@@ -120,6 +125,11 @@ impl PlayModeBackend for StatefulFakeBackend {
             .as_ref()
             .map(|session| session.world.clone())
             .ok_or(PlayError::NotActive)
+    }
+
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        Ok(session.sent.diff(query, session.world.nodes.clone(), None))
     }
 
     fn is_active(&self) -> bool {

@@ -375,6 +375,17 @@ impl Default for PersistenceSection {
     }
 }
 
+impl PersistenceSection {
+    /// The environment variable that holds the save data's secret key, when
+    /// the project names one.
+    pub fn secret_key_env_name(&self) -> Option<&str> {
+        self.secret_key_env
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+    }
+}
+
 fn default_project_name() -> String {
     "untitled".to_string()
 }

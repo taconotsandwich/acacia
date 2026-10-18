@@ -76,7 +76,7 @@ route_group! {
     }
     EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT => EditorApplicationPlayStateSnapshot {
         api: "Acacia.Editor.EditorApplication.PlayStateSnapshot",
-        kind: Query,
+        kind: CommandValue,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Application(ApplicationRoute::EditorApplicationPlayStateSnapshot)),
         description: "Serialize the live play-mode world back to a node-file tree so an agent can read component values the simulation produced. Requires a runtime backend and an active play session.",
         arguments: [
