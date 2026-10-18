@@ -440,7 +440,10 @@ fn stage_bits(value: ShaderStage) -> ShaderStages {
     }
 }
 
-fn needs_array_length(ty: naga::Handle<naga::Type>, arena: &naga::UniqueArena<naga::Type>) -> bool {
+pub(super) fn needs_array_length(
+    ty: naga::Handle<naga::Type>,
+    arena: &naga::UniqueArena<naga::Type>,
+) -> bool {
     match &arena[ty].inner {
         naga::TypeInner::Struct { members, .. } => members.last().is_some_and(|member| {
             matches!(

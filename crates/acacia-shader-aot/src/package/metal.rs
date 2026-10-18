@@ -12,7 +12,7 @@ use acacia_rhi_metal::{
 
 use crate::emit::backends::{assign_msl_resource_slots, emit_msl};
 
-use super::metadata::PreparedVariant;
+use super::metadata::{needs_array_length, PreparedVariant};
 use super::ShaderLibraryBuildError;
 
 pub(super) struct MetalVariantArtifact {
@@ -110,6 +110,31 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
         ));
     }
 
+    // naga declares one `_mslBufferSizes` struct for the whole translation
+    // unit, a member per runtime-sized global in module order, and passes
+    // it whole to every entry point that reads an array length. The sizes
+    // such an entry point receives must fill that struct, members for the
+    // arrays only other entry points bind included.
+    let buffer_size_members = module
+        .global_variables
+        .iter()
+        .filter(|(_, global)| needs_array_length(global.ty, &module.types))
+        .map(|(_, global)| {
+            global
+                .binding
+                .map(|binding| MetalSizedBinding {
+                    group: binding.group,
+                    binding: binding.binding,
+                })
+                .ok_or_else(|| {
+                    format!(
+                        "Metal emission for '{}' sizes an unbound array",
+                        variant.key.shader
+                    )
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
     let mut entry_points = Vec::with_capacity(variant.entries.len());
     for (index, logical) in variant.entries.iter().enumerate() {
         let emitted = &emitted_entries[index];
@@ -141,14 +166,11 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
             });
         }
         bindings.sort_by_key(|binding| (binding.group, binding.binding));
-        let sized_bindings = metadata
-            .sized_bindings
-            .iter()
-            .map(|binding| MetalSizedBinding {
-                group: binding.group,
-                binding: binding.binding,
-            })
-            .collect::<Vec<_>>();
+        let sized_bindings = if metadata.sized_bindings.is_empty() {
+            Vec::new()
+        } else {
+            buffer_size_members.clone()
+        };
         let buffer_binding_requirements = metadata
             .buffer_binding_requirements
             .iter()
@@ -301,3 +323,7 @@ fn require_success(tool: &str, output: Output) -> Result<(), String> {
 #[cfg(all(test, unix))]
 #[path = "../tests/package/metal_control.rs"]
 mod control_tests;
+
+#[cfg(test)]
+#[path = "../tests/package/metal_abi.rs"]
+mod abi_tests;

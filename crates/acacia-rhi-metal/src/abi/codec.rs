@@ -483,14 +483,16 @@ fn validate_binding_maps(
             ));
         }
     }
+    // A sized member the entry point does not bind belongs to another entry
+    // point's array and is written as zero.
     for sized in &extension.sized_bindings {
-        if !extension.bindings.iter().any(|mapping| {
+        if extension.bindings.iter().any(|mapping| {
             mapping.group == sized.group
                 && mapping.binding == sized.binding
-                && mapping.buffer.is_some()
+                && mapping.buffer.is_none()
         }) {
             return Err(MetalAbiError::new(
-                "Metal sized binding does not reference a mapped buffer",
+                "Metal sized binding references a non-buffer binding",
             ));
         }
     }

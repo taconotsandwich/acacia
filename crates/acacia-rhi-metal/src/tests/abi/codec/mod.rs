@@ -159,3 +159,38 @@ fn encoder_rejects_noncanonical_maps_and_baked_constants() {
         PipelineConstantValue::F32(f32::NAN);
     assert!(encode_metal_backend_abi(&abi).is_err());
 }
+
+#[test]
+fn codec_round_trips_a_sized_member_the_entry_point_does_not_bind() {
+    let mut expected = fixture();
+    let extension = &mut expected.shader.entry_points[0].extension;
+    extension.sized_bindings.push(MetalSizedBinding {
+        group: 0,
+        binding: 1,
+    });
+
+    let encoded = encode_metal_backend_abi(&expected).unwrap();
+    assert_eq!(decode_metal_backend_abi(&encoded).unwrap(), expected);
+}
+
+#[test]
+fn encoder_rejects_a_sized_member_mapped_to_a_texture() {
+    let mut abi = fixture();
+    let extension = &mut abi.shader.entry_points[0].extension;
+    extension.bindings.push(MetalBindingMap {
+        group: 0,
+        binding: 1,
+        buffer: None,
+        texture: Some(0),
+        sampler: None,
+    });
+    extension.sized_bindings.push(MetalSizedBinding {
+        group: 0,
+        binding: 1,
+    });
+
+    assert_eq!(
+        encode_metal_backend_abi(&abi).unwrap_err().to_string(),
+        "Metal sized binding references a non-buffer binding"
+    );
+}

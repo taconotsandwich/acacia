@@ -5,7 +5,7 @@ use acacia_rhi::{
 use objc2_metal::MTLCopyAllDevices;
 use objc2_metal::MTLFunctionConstantValues;
 
-use crate::{macos::capabilities::adapter_info, MetalBindingMap};
+use crate::{macos::capabilities::adapter_info, MetalBindingMap, MetalSizedBinding};
 
 use super::*;
 
@@ -111,6 +111,49 @@ fn material_group_counts_are_accepted_by_a_real_device() {
             ShaderStages::VERTEX,
         )
         .expect("the widest advertised group resolves to a native slot");
+}
+
+#[test]
+fn sized_arrays_the_entry_point_does_not_bind_need_no_layout_entry() {
+    let device = open_device();
+    let layout = device
+        .create_bind_group_layout_impl(&BindGroupLayoutDescriptor {
+            label: Some("second only".into()),
+            entries: vec![BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: false },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        })
+        .unwrap();
+    // The translation unit sizes both arrays; this entry point binds only the second.
+    let mut abi = vertex_abi(vec![MetalBindingMap {
+        group: 0,
+        binding: 1,
+        buffer: Some(0),
+        texture: None,
+        sampler: None,
+    }]);
+    abi.stage = ShaderStage::Compute;
+    abi.extension.sizes_buffer_slot = Some(1);
+    abi.extension.sized_bindings = vec![
+        MetalSizedBinding {
+            group: 0,
+            binding: 0,
+        },
+        MetalSizedBinding {
+            group: 0,
+            binding: 1,
+        },
+    ];
+    device
+        .validate_abi_layouts(&[layout], &abi, ShaderStages::COMPUTE)
+        .expect("only the arrays the entry point binds need a storage binding");
 }
 
 #[test]
