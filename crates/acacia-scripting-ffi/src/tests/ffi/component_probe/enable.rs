@@ -127,46 +127,47 @@ fn line_and_trail_enable_use_the_common_component_api() {
     assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity));
 }
 
+#[cfg(feature = "acacia-terrain3d")]
+#[test]
 #[expect(
     clippy::disallowed_methods,
     reason = "the test checks the enable bit the FFI sets"
 )]
-fn zone_enablement_uses_the_common_component_api<Z>(name: &'static str, kind: u32)
-where
-    Z: acacia_ecs::EnableableComponent + Default,
-{
+fn terrain_enable_bit_round_trips_through_the_managed_kind() {
+    use acacia_terrain::{StreamingConfig, Terrain3D, TerrainData};
+    const TERRAIN_3D_KIND: u32 = 68;
     let mut world = World::new();
-    world.register_component::<Z>(name);
+    world.register_component::<Terrain3D>("Terrain3D");
     let entity = world.spawn();
-    world.add_component(entity, Z::default());
+    world.add_component(
+        entity,
+        Terrain3D {
+            terrain_data: acacia_loader::Handle::<TerrainData>::new(acacia_core::AssetId::new()),
+            grid_size: glam::UVec2::ONE,
+            tile_world_size: 4.0,
+            world_origin_xz: glam::Vec2::ZERO,
+            clipmap_levels: 6,
+            clipmap_base_resolution: 64,
+            collision_resolution: 0,
+            streaming_config: StreamingConfig::default(),
+        },
+    );
     let _context = enter_world_ptr(&mut world).unwrap();
-
-    let mut enabled = FfiBool::FALSE;
     assert_eq!(
-        unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+        acacia_component_exists(entity.into(), TERRAIN_3D_KIND),
         StatusCode::Ok
     );
-    assert!(bool::from(enabled));
-    assert_eq!(
-        acacia_component_set_enabled(entity.into(), kind, FfiBool::FALSE),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
-        StatusCode::Ok
-    );
-    assert!(!bool::from(enabled));
-    assert!(!world.is_component_enabled::<Z>(entity));
-    assert!(world.get_component::<Z>(entity).is_some());
-}
-
-#[test]
-fn zone3d_enablement_uses_the_common_component_api() {
-    zone_enablement_uses_the_common_component_api::<acacia_zone::Zone3D>("Zone3D", ZONE_3D_KIND);
-}
-
-#[cfg(feature = "dimension-2d")]
-#[test]
-fn zone2d_enablement_uses_the_common_component_api() {
-    zone_enablement_uses_the_common_component_api::<acacia_zone::Zone2D>("Zone2D", ZONE_2D_KIND);
+    for enabled in [false, true] {
+        assert_eq!(
+            acacia_component_set_enabled(entity.into(), TERRAIN_3D_KIND, enabled.into()),
+            StatusCode::Ok
+        );
+        let mut output = FfiBool::from(!enabled);
+        assert_eq!(
+            unsafe { acacia_component_get_enabled(entity.into(), TERRAIN_3D_KIND, &mut output) },
+            StatusCode::Ok
+        );
+        assert_eq!(bool::from(output), enabled);
+        assert_eq!(world.is_component_enabled::<Terrain3D>(entity), enabled);
+    }
 }

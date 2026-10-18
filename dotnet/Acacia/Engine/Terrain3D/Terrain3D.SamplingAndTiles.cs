@@ -8,11 +8,11 @@
 //
 // ## Entity attachment
 //
-// `Entity` is set by the world loader when this component is
-// instantiated against a real entity. Scripts that construct a
-// `Terrain3D` standalone (rare; for tests or editor scratch work)
-// get an InvalidEntityException from sampling and editor APIs
-// instead of silently querying a dangling entity.
+// The wrapper is created by the native component registry for an
+// entity that carries the Rust component; scripts reach it through
+// `Node.TryGet<Terrain3D>()` or `Terrain3D.Of(entity)`. A wrapper whose
+// entity has died gets an InvalidEntityException from sampling and
+// editor APIs instead of silently querying a dangling entity.
 #nullable enable
 using System.Numerics;
 

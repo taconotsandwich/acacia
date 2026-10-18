@@ -2495,6 +2495,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-storage",
+ "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
  "acacia-ui-api",

@@ -19,7 +19,7 @@ public class TerrainApiValidationTests
     /// </summary>
     private static TerrainComponent ContentTerrain()
     {
-        return new TerrainComponent
+        return new TerrainComponent(default)
         {
             TerrainData = TerrainData.LoadedFromHeader(
                 4, 4, 64f, 0f, 10f, ContentResolution, ContentResolution, HeightmapFormat.R16Unorm),
@@ -84,7 +84,7 @@ public class TerrainApiValidationTests
     [Fact]
     public void TerrainConfiguration_RejectsSilentClampShapes()
     {
-        var terrain = new TerrainComponent();
+        var terrain = new TerrainComponent(default);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => terrain.ClipmapLevels = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => terrain.ClipmapLevels = 17);
@@ -100,7 +100,7 @@ public class TerrainApiValidationTests
     [Fact]
     public void TerrainData_SetterRejectsOversizedCollisionResolution()
     {
-        var terrain = new TerrainComponent
+        var terrain = new TerrainComponent(default)
         {
             CollisionResolution = 16,
         };
@@ -121,7 +121,7 @@ public class TerrainApiValidationTests
     [Fact]
     public void TerrainData_SetterRejectsDirectInvalidData()
     {
-        var terrain = new TerrainComponent();
+        var terrain = new TerrainComponent(default);
 
         Assert.Throws<ArgumentException>(() => terrain.TerrainData = new TerrainData());
     }
@@ -140,7 +140,7 @@ public class TerrainApiValidationTests
                 513,
                 HeightmapFormat.R16Unorm));
 
-        var terrain = new TerrainComponent();
+        var terrain = new TerrainComponent(default);
         var data = new TerrainData
         {
             GridWidth = 1,
@@ -158,7 +158,7 @@ public class TerrainApiValidationTests
     [Fact]
     public void TerrainQueriesRejectInvalidInputsBeforeFfi()
     {
-        var terrain = new TerrainComponent();
+        var terrain = new TerrainComponent(default);
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => terrain.SampleHeight(new Vector3(float.NaN, 0f, 0f)));

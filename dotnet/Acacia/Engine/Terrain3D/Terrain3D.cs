@@ -8,11 +8,11 @@
 //
 // ## Entity attachment
 //
-// `Entity` is set by the world loader when this component is
-// instantiated against a real entity. Scripts that construct a
-// `Terrain3D` standalone (rare; for tests or editor scratch work)
-// get an InvalidEntityException from sampling and editor APIs
-// instead of silently querying a dangling entity.
+// The wrapper is created by the native component registry for an
+// entity that carries the Rust component; scripts reach it through
+// `Node.TryGet<Terrain3D>()` or `Terrain3D.Of(entity)`. A wrapper whose
+// entity has died gets an InvalidEntityException from sampling and
+// editor APIs instead of silently querying a dangling entity.
 #nullable enable
 using System.Numerics;
 
@@ -26,7 +26,7 @@ namespace Acacia.Engine.Terrain3D;
 /// streaming system — they do not appear in the node hierarchy at
 /// authoring time.
 /// </summary>
-public sealed partial class Terrain3D
+public sealed partial class Terrain3D : Component3D
 {
     /// <summary>
     /// Maximum number of material layers a terrain can carry. Matches
@@ -49,13 +49,18 @@ public sealed partial class Terrain3D
     private uint _collisionGroupMembership = 0xFFFFFFFFu;
     private uint _collisionGroupFilter = 0xFFFFFFFFu;
 
-    /// <summary>
-    /// The ECS entity this Terrain3D component is attached to. Set by
-    /// the world loader when the component is materialised against
-    /// a real entity. A standalone-constructed Terrain3D (rare) has
-    /// the dangling default and sampling queries throw before FFI.
-    /// </summary>
-    public EntityRef Entity { get; internal set; }
+    internal Terrain3D(EntityRef entity)
+    {
+        Entity = entity;
+        if (entity.Inner.Bits != 0)
+            Transform3D = Transform3D.For(entity.Inner);
+    }
+
+    /// <summary>Return the entity's native Terrain3D wrapper, throwing if absent.</summary>
+    public static Terrain3D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<Terrain3D>(entity.Inner, out var terrain)
+            ? terrain!
+            : throw new InvalidOperationException("Entity does not have a Terrain3D component.");
 
     /// <summary>
     /// Reference to the terrain's <see cref="TerrainData"/> asset.

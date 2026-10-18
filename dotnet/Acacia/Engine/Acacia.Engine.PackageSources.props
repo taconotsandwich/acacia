@@ -615,6 +615,7 @@
     <Compile Include="Terrain3D/StreamingConfig.cs" />
     <Compile Include="Terrain3D/Terrain3D.SamplingAndTiles.cs" />
     <Compile Include="Terrain3D/Terrain3D.cs" />
+    <Compile Include="Enablement/Terrain3D.g.cs" />
     <Compile Include="Terrain3D/TerrainAssets.cs" />
     <Compile Include="Terrain3D/TerrainData.cs" />
     <Compile Include="Terrain3D/TerrainEditor.cs" />

@@ -96,26 +96,10 @@ pub(super) fn exists(
         ),
         68 => gated_component_exists!(
             68,
-            feature = "acacia-rendering3d",
-            acacia_light3d::RectLight,
+            feature = "acacia-terrain3d",
+            acacia_terrain::Terrain3D,
             world
-                .get_component::<acacia_light3d::RectLight>(entity)
-                .is_some()
-        ),
-        69 => gated_component_exists!(
-            69,
-            feature = "acacia-rendering3d",
-            acacia_light3d::DiscLight,
-            world
-                .get_component::<acacia_light3d::DiscLight>(entity)
-                .is_some()
-        ),
-        70 => gated_component_exists!(
-            70,
-            feature = "acacia-rendering3d",
-            acacia_light3d::ReflectionProbe,
-            world
-                .get_component::<acacia_light3d::ReflectionProbe>(entity)
+                .get_component::<acacia_terrain::Terrain3D>(entity)
                 .is_some()
         ),
         _ => None,
