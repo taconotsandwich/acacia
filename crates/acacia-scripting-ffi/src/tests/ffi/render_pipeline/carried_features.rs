@@ -1,6 +1,11 @@
-/// A 3D pipeline in the order the material plugin registers it, the passes a
-/// config cannot name between the builtin ones `BUILTIN_RENDERER` names.
-const PLUGIN_BASELINE: [&str; 15] = [
+/// The pass the 2D render plugin draws a 3D camera's sprites in.
+const WORLD_SPRITES: &str = "acacia::world_sprites";
+
+/// A 3D pipeline in the order the material and 2D render plugins register
+/// it, the passes a config cannot name between the builtin ones
+/// `BUILTIN_RENDERER` names. The 2D render plugin inserts the world sprites
+/// at their canonical rank, before the tone map.
+const PLUGIN_BASELINE: [&str; 16] = [
     "acacia::skinned_mesh_deform",
     "acacia::shadow_csm",
     "acacia::gbuffer",
@@ -13,6 +18,7 @@ const PLUGIN_BASELINE: [&str; 15] = [
     "acacia::forward_transmissive",
     "acacia::transparent",
     "acacia::immediate_depth",
+    WORLD_SPRITES,
     "acacia::tonemap",
     "acacia::composite",
     "acacia::immediate_overlay",
@@ -59,12 +65,19 @@ enabled = true
 fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     clear_world_ptr();
     let mut baseline = RenderPipeline::new();
-    for id in PLUGIN_BASELINE {
+    for id in PLUGIN_BASELINE.into_iter().filter(|&id| id != WORLD_SPRITES) {
         baseline.add_feature(Box::new(TestFeature {
             id,
             display_name: id,
         }));
     }
+    acacia_render::config::insert_feature_in_canonical_order(
+        &mut baseline,
+        Box::new(TestFeature {
+            id: WORLD_SPRITES,
+            display_name: WORLD_SPRITES,
+        }),
+    );
     let registry = populated_registry();
     let source = std::str::from_utf8(BUILTIN_RENDERER).unwrap();
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
