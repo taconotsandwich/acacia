@@ -7,12 +7,12 @@ use crate::camera_selection::RenderCamera2D;
 /// One draw submitted by a package that extends the shared 2D painter stream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RenderDraw2D {
-    pub sort_key: u64,
+    pub sort_key: u128,
     pub item_index: usize,
 }
 
 impl RenderDraw2D {
-    pub const fn new(sort_key: u64, item_index: usize) -> Self {
+    pub const fn new(sort_key: u128, item_index: usize) -> Self {
         Self {
             sort_key,
             item_index,

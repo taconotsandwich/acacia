@@ -47,7 +47,7 @@ fn sprite_matches_batch(
     sprite: &CollectedSprite,
     atlas_asset: AssetId,
     normal_texture: Option<TextureHandle>,
-    sort_key: u64,
+    sort_key: u128,
     lit: bool,
 ) -> bool {
     sprite.sort_key == sort_key
@@ -57,7 +57,7 @@ fn sprite_matches_batch(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct OrderedRenderDraw2D {
-    sort_key: u64,
+    sort_key: u128,
     kind: OrderedRenderDrawKind2D,
 }
 

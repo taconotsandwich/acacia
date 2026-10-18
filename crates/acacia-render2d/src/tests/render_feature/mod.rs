@@ -9,9 +9,11 @@ use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera_selection::{Render2DView, RenderCamera2D};
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
+use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
 
 mod affine;
+mod sort_order;
 
 fn loaded_atlas() -> Handle<TextureAtlas> {
     let atlas = TextureAtlas {
@@ -354,42 +356,9 @@ fn collect_applies_ysort_marker() {
 
     let frame = collect_sprites(&world);
     // Bottom of screen (y = -1) renders in front (later in sort order)
-    // because YSort derives `order = -position.y * scale` and higher
-    // `order` → later in the sort key.
+    // because YSort sorts by `-position.y` and a larger depth sorts later.
     assert_eq!(frame.sprites.len(), 2);
     assert!(frame.sprites[0].sort_key < frame.sprites[1].sort_key);
-}
-
-#[test]
-fn ysort_scale_resource_resolves_sub_unit_depth() {
-    // Two YSort entities 0.5 world units apart: at the default scale of
-    // 1.0 their orders quantize to the same i16, so the resolved order
-    // must differ only once a project-configured YSortScale spreads the
-    // depth across the i16 range.
-    let order_gap = |world: &World| {
-        let frame = collect_sprites(world);
-        assert_eq!(frame.sprites.len(), 2);
-        let a = crate::sort_key::decode_order(frame.sprites[0].sort_key);
-        let b = crate::sort_key::decode_order(frame.sprites[1].sort_key);
-        (a, b)
-    };
-
-    let mut world = world_with_camera((800, 600));
-    let atlas = loaded_atlas();
-    let sprite = loaded_sprite(atlas);
-    for y in [0.2, 0.7] {
-        let e = world.spawn();
-        world.add_component(e, SpriteRenderer::new(sprite.clone()));
-        world.add_component(e, make_global(Vec2::new(0.0, y)));
-        world.add_component(e, YSort);
-    }
-
-    let (a, b) = order_gap(&world);
-    assert_eq!(a, b, "depths 0.5 apart should collapse at scale 1.0");
-
-    world.insert_resource(crate::sort::YSortScale(100.0));
-    let (a, b) = order_gap(&world);
-    assert_ne!(a, b, "YSortScale(100) should resolve 0.5-unit depth");
 }
 
 /// Stand-in for a downstream package's animation component (the real one is
@@ -546,43 +515,5 @@ fn collect_breaks_sort_key_ties_by_entity() {
     assert_eq!(
         frame.sprites[1].instance.affine2_row0[2], 1.0,
         "second sprite should be the second-spawned entity (b, at x=+1.0)"
-    );
-}
-
-#[test]
-fn iso_projection_resource_used_for_sort_key() {
-    // Confirm that a custom IsometricProjection resource changes which
-    // entity sorts "in front". With 30-degree projection:
-    //   entity A at (10, 0): depth = cos(30°) * 10 ≈ 8.66
-    //   entity B at (0, 10): depth = sin(30°) * 10 ≈ 5.0
-    // Entity B has smaller depth → smaller sort key → renders first
-    // (further from viewer). The sort key encodes -depth * scale so a
-    // larger depth means a more negative order_override → smaller sort key.
-    // We verify using the math directly so the test does not require GPU
-    // resources (consistent with the other unit tests in this module).
-    let iso = crate::sort::IsometricProjection::from_angle_degrees(30.0);
-    let depth_a = iso.project(Vec2::new(10.0, 0.0));
-    let depth_b = iso.project(Vec2::new(0.0, 10.0));
-    assert!(
-        (depth_a - 30_f32.to_radians().cos() * 10.0).abs() < 1e-5,
-        "depth_a mismatch: {depth_a}"
-    );
-    assert!(
-        (depth_b - 30_f32.to_radians().sin() * 10.0).abs() < 1e-5,
-        "depth_b mismatch: {depth_b}"
-    );
-    // A larger depth means the entity is rendered later (in front).
-    assert!(
-        depth_a > depth_b,
-        "entity at (10,0) should project deeper than (0,10) at 30°"
-    );
-    // Verify the sort-key polarity: higher depth → more negative order
-    // override → sorts earlier in the ascending sort key list → drawn on
-    // top because the encode packs order in the key's sign.
-    let order_a = clamp_to_i16(-depth_a * crate::sort::YSortScale::default().0);
-    let order_b = clamp_to_i16(-depth_b * crate::sort::YSortScale::default().0);
-    assert!(
-        order_a < order_b,
-        "entity A (deeper) should have a more-negative order ({order_a}) than B ({order_b})"
     );
 }

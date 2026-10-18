@@ -263,7 +263,7 @@ fn sort_key_carries_layer_order_atlas() {
     let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
     let result =
         prepare_tilemap(&tilemap, &tileset, &atlas, 9, Vec2::ZERO, 100.0, viewport).unwrap();
-    let expected = acacia_render2d::sort_key::encode(4, false, -2, 9, 0);
+    let expected = acacia_render2d::sort_key::encode(4, false, -2, 0.0, 9, 0);
     assert_eq!(result.sort_key, expected);
     assert_eq!(result.atlas_index, 9);
 }

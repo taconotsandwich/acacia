@@ -183,7 +183,7 @@ pub struct TilemapGeometryTableKey {
 /// `sort_unstable_by_key(|c| c.sort_key)` alongside `CollectedSprite`s.
 #[derive(Debug, Clone)]
 pub struct CollectedTilemap {
-    pub sort_key: u64,
+    pub sort_key: u128,
     pub info: TilemapInfo,
     /// Visible-tile storage buffer payload, one `[tile_id, flags]` pair per
     /// visible cell in draw order. For orthogonal layers this is row-major over the

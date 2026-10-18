@@ -101,7 +101,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let prepared = &frame.tilemaps[0];
 
     // Sort key matches the spec encoding: layer=1, opaque, order=5, atlas_index=0.
-    let expected_sort = acacia_render2d::sort_key::encode(1, false, 5, 0, 0);
+    let expected_sort = acacia_render2d::sort_key::encode(1, false, 5, 0.0, 0, 0);
     assert_eq!(prepared.sort_key, expected_sort);
 
     // Tile buffer is row-major over the full 2x2 grid (camera covers it all).

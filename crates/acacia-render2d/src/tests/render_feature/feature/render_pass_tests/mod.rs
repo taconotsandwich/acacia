@@ -1,6 +1,6 @@
 use super::*;
 
-fn sprite(sort_key: u64, atlas: AssetId) -> CollectedSprite {
+fn sprite(sort_key: u128, atlas: AssetId) -> CollectedSprite {
     CollectedSprite {
         sort_key,
         instance: crate::instance::SpriteInstance {

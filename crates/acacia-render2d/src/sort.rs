@@ -4,7 +4,7 @@
 //! system (`parallax.rs`) turns `ParallaxLayer` into a `ParallaxOffset` that
 //! the sprite feature applies when it emits instances.
 
-use acacia_core::Resource;
+use acacia_core::{Entity, Resource};
 use acacia_ecs::{Component, World};
 use acacia_render::PipelineConfig;
 use glam::Vec2;
@@ -189,14 +189,7 @@ impl IsometricProjection {
 }
 
 /// Project-configured scale applied to the world-space depth of `YSort` /
-/// `IsometricSort` entities before the renderer quantizes it to an `i16`
-/// order override (`clamp_to_i16(-depth * scale)`).
-///
-/// The scale sets the sorting granularity: at the default `1.0`, entities
-/// whose depths differ by less than one world unit collapse to the same
-/// order. Projects whose meaningful depth differences are sub-unit (e.g.
-/// 100-pixels-per-unit isometric maps) should raise it accordingly —
-/// `100.0` resolves differences of a hundredth of a unit.
+/// `IsometricSort` entities (see [`sort_depth`]).
 ///
 /// Authored as `y_sort_scale` on `AcaciaRendererAsset2D` and installed by
 /// [`apply_sort_settings`] when that renderer is applied.
@@ -210,6 +203,38 @@ impl Default for YSortScale {
 }
 
 impl Resource for YSortScale {}
+
+/// The depth `entity` sorts by after its sort layer and order, as Unity's
+/// transparency sort axis does: `-y` of `position` under [`YSort`], the
+/// negated [`IsometricProjection`] under [`IsometricSort`], each times
+/// [`YSortScale`], and `0` otherwise. A larger depth draws later, so under
+/// `+Y` up the lower of two `YSort` sprites draws in front.
+///
+/// `position` is the entity's transform before any parallax offset, so a
+/// parallax layer keeps its order as the camera moves.
+pub fn sort_depth(world: &World, entity: Entity, position: Vec2) -> f32 {
+    let ysort = world.get_component::<YSort>(entity).is_some();
+    let isometric = world.get_component::<IsometricSort>(entity).is_some();
+    if !ysort && !isometric {
+        return 0.0;
+    }
+    let scale = world
+        .get_resource::<YSortScale>()
+        .map(|scale| *scale)
+        .unwrap_or_default()
+        .0;
+    if ysort {
+        if isometric {
+            tracing::error!("entity has both YSort and IsometricSort; preferring YSort");
+        }
+        return -position.y * scale;
+    }
+    let projection = world
+        .get_resource::<IsometricProjection>()
+        .map(|projection| *projection)
+        .unwrap_or_default();
+    -projection.project(position) * scale
+}
 
 /// Apply the sort settings carried by a compiled 2D renderer asset.
 pub fn apply_sort_settings(world: &mut World, config: &PipelineConfig) {

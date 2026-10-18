@@ -5,9 +5,10 @@
 //! the effective sprite (via a registered `EffectiveSpriteContributor` such as
 //! `acacia-animation2d`'s animator override, if present), applies the
 //! `ParallaxOffset` (if present) at instance-emit time, derives the sort key
-//! (with `YSort` / `IsometricSort` markers interpreted here, *not* via a
-//! separate system that mutates the renderer's `order_in_layer`), and packs
-//! the result into a `Vec<CollectedSprite>` ready for sort + upload.
+//! (with the `YSort` / `IsometricSort` depth breaking ties after the layer
+//! and order, *not* via a separate system that mutates the renderer's
+//! `order_in_layer`), and packs the result into a `Vec<CollectedSprite>`
+//! ready for sort + upload.
 //!
 //! Atlas indices are assigned per-frame from a deterministic ordering of
 //! `AssetId(TextureAtlas)` (sorted), so identical scenes produce identical
@@ -47,7 +48,7 @@ use crate::instance::{
 use crate::parallax::ParallaxOffset;
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
-use crate::sort::{IsometricProjection, IsometricSort, YSort, YSortScale};
+use crate::sort::sort_depth;
 use crate::sort_key::{encode, MAX_ATLAS_INDEX};
 use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
 use acacia_ecs::Active;
@@ -63,8 +64,8 @@ pub use contributor::{
 /// right texture and pipeline without re-walking the world.
 #[derive(Debug, Clone)]
 pub struct CollectedSprite {
-    /// u64 sort key (see [`crate::sort_key`]).
-    pub sort_key: u64,
+    /// Sort key (see [`crate::sort_key`]).
+    pub sort_key: u128,
     /// The GPU-ready instance struct.
     pub instance: SpriteInstance,
     /// AssetId of the atlas this sprite renders against.
@@ -102,7 +103,7 @@ struct Candidate {
     position: Vec2,
     rotation: f32,
     scale: Vec2,
-    order_override: Option<i16>,
+    depth: f32,
 }
 
 #[derive(Default)]
@@ -125,7 +126,7 @@ pub(crate) struct SpriteCollectScratch {
 ///    a. Compute effective world position (with `ParallaxOffset` if present).
 ///    b. Cull against the viewport using sprite bounds.
 ///    c. Resolve effective sprite handle (via a registered override if present).
-///    d. Derive `order_in_layer` (YSort / IsometricSort interpreted here).
+///    d. Derive the sort depth (YSort / IsometricSort interpreted here).
 ///    e. Build the `SpriteInstance` and `sort_key`.
 /// 4. Sort by `sort_key` ascending with `sort_unstable_by_key`.
 pub fn collect_sprites(world: &World) -> CollectedFrame {
@@ -154,11 +155,6 @@ pub(crate) fn collect_sprites_into(
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default();
-    let y_sort_scale = world
-        .get_resource::<YSortScale>()
-        .map(|scale| *scale)
-        .unwrap_or_default()
-        .0;
     let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
     let asset_server = world.get_resource::<acacia_loader::AssetServer>();
 
@@ -226,91 +222,66 @@ pub(crate) fn collect_sprites_into(
         &SpriteRenderer,
         &GlobalTransform2D,
         Option<&ParallaxOffset>,
-        Option<&YSort>,
-        Option<&IsometricSort>,
         Option<&RenderLayers>,
-    ), Active, ()>(
-        |(entity, renderer, transform, parallax, ysort, isometric, layers)| {
-            if !renderer.is_visible() {
-                return;
-            }
-            // A sprite without `RenderLayers` sits on the default layer.
-            let layers = layers.copied().unwrap_or_default();
-            if !layers.intersects(culling_mask) {
-                return;
-            }
+    ), Active, ()>(|(entity, renderer, transform, parallax, layers)| {
+        if !renderer.is_visible() {
+            return;
+        }
+        // A sprite without `RenderLayers` sits on the default layer.
+        let layers = layers.copied().unwrap_or_default();
+        if !layers.intersects(culling_mask) {
+            return;
+        }
 
-            // Resolve the effective sprite handle (registered override or
-            // authored), and check it's loaded.
-            let sprite_handle = resolve_effective_sprite(&scratch.sprite_overrides, world, entity)
-                .unwrap_or_else(|| renderer.sprite.clone());
-            let Some(sprite) = resolve_sprite(&sprite_handle) else {
-                return;
-            };
-            let Some(atlas) = resolve_atlas(&sprite.atlas) else {
-                return;
-            };
+        // Resolve the effective sprite handle (registered override or
+        // authored), and check it's loaded.
+        let sprite_handle = resolve_effective_sprite(&scratch.sprite_overrides, world, entity)
+            .unwrap_or_else(|| renderer.sprite.clone());
+        let Some(sprite) = resolve_sprite(&sprite_handle) else {
+            return;
+        };
+        let Some(atlas) = resolve_atlas(&sprite.atlas) else {
+            return;
+        };
 
-            // Effective world position (with parallax offset, if present).
-            let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
-            let effective_position = transform.position + parallax;
+        // Effective world position (with parallax offset, if present).
+        let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
+        let effective_position = transform.position + parallax;
 
-            // Cull: sprite world-space bounds against the viewport. The bounds
-            // computation uses the sprite's rect / ppu and the entity's scale
-            // — ignore rotation here (cheap conservative AABB).
-            let sprite_size_world = Vec2::new(
-                sprite.rect.width() / sprite.pixels_per_unit.max(f32::EPSILON),
-                sprite.rect.height() / sprite.pixels_per_unit.max(f32::EPSILON),
-            );
-            let half = sprite_size_world.abs() * transform.scale.abs() * 0.5;
-            let sprite_bounds = Rect2::from_center_size(effective_position, half * 2.0);
-            if viewport.is_some_and(|viewport| !sprite_bounds.intersects(&viewport)) {
-                return;
-            }
+        // Cull: sprite world-space bounds against the viewport. The bounds
+        // computation uses the sprite's rect / ppu and the entity's scale
+        // — ignore rotation here (cheap conservative AABB).
+        let sprite_size_world = Vec2::new(
+            sprite.rect.width() / sprite.pixels_per_unit.max(f32::EPSILON),
+            sprite.rect.height() / sprite.pixels_per_unit.max(f32::EPSILON),
+        );
+        let half = sprite_size_world.abs() * transform.scale.abs() * 0.5;
+        let sprite_bounds = Rect2::from_center_size(effective_position, half * 2.0);
+        if viewport.is_some_and(|viewport| !sprite_bounds.intersects(&viewport)) {
+            return;
+        }
 
-            // Sort-derivation: YSort/IsometricSort markers interpreted here.
-            // Pre-parallax world position used so parallax backgrounds don't
-            // shuffle their order as the camera moves.
-            let has_ysort = ysort.is_some();
-            let has_iso = isometric.is_some();
-            let order_override = if has_ysort && has_iso {
-                // Mutually exclusive: log once, prefer YSort.
-                tracing::error!(
-                    "RenderFeature2D: entity has both YSort and IsometricSort; preferring YSort"
-                );
-                Some(clamp_to_i16(-transform.position.y * y_sort_scale))
-            } else if has_ysort {
-                Some(clamp_to_i16(-transform.position.y * y_sort_scale))
-            } else if has_iso {
-                let iso = world
-                    .get_resource::<IsometricProjection>()
-                    .map(|projection| *projection)
-                    .unwrap_or_default();
-                Some(clamp_to_i16(
-                    -iso.project(transform.position) * y_sort_scale,
-                ))
-            } else {
-                None
-            };
+        // Pre-parallax position, so parallax backgrounds don't shuffle
+        // their order as the camera moves.
+        let depth = sort_depth(world, entity, transform.position);
 
-            if scratch.atlas_seen.insert(sprite.atlas.id()) {
-                output.atlases.push(sprite.atlas.id());
-            }
-            scratch.candidates.push(Candidate {
-                renderer: renderer.clone(),
-                effective_sprite: sprite_handle,
-                entity,
-                position: effective_position,
-                rotation: transform.rotation,
-                scale: transform.scale,
-                order_override,
-            });
-            // Drop the local refs explicitly so we don't hold them while we
-            // re-enter the world for the next entity.
-            let _ = sprite;
-            let _ = atlas;
-        },
-    );
+        if scratch.atlas_seen.insert(sprite.atlas.id()) {
+            output.atlases.push(sprite.atlas.id());
+        }
+        scratch.candidates.push(Candidate {
+            renderer: renderer.clone(),
+            effective_sprite: sprite_handle,
+            entity,
+            position: effective_position,
+            rotation: transform.rotation,
+            scale: transform.scale,
+            depth,
+        });
+        // Drop the local refs explicitly so we don't hold them while we
+        // re-enter the world for the next entity.
+        let _ = sprite;
+        let _ = atlas;
+    });
 
     // 3. Per-frame atlas index map. Sort by the underlying `Uuid` so the
     // same scene produces the same `(asset → index)` mapping across runs
@@ -358,11 +329,11 @@ pub(crate) fn collect_sprites_into(
             AlphaMode::Premultiplied | AlphaMode::Straight
         ) && (c.renderer.color[3] < 1.0 - f32::EPSILON);
 
-        let order = c.order_override.unwrap_or(c.renderer.order_in_layer);
         let sort_key = encode(
             c.renderer.sort_layer,
             translucent,
-            order,
+            c.renderer.order_in_layer,
+            c.depth,
             atlas_index,
             0, // tag reserved
         );
@@ -495,13 +466,6 @@ pub(crate) fn compose_affine(
     let row0 = [cos_r * sx, -sin_r * sy, position.x];
     let row1 = [sin_r * sx, cos_r * sy, position.y];
     (row0, row1)
-}
-
-fn clamp_to_i16(value: f32) -> i16 {
-    if !value.is_finite() {
-        return 0;
-    }
-    value.clamp(i16::MIN as f32, i16::MAX as f32) as i16
 }
 
 /// Graph-resource name the lit sprite pass writes its second (normal) color

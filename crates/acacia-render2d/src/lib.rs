@@ -139,13 +139,13 @@ pub use renderer::{
 };
 #[cfg(feature = "render")]
 pub use sort::{
-    apply_sort_settings, IsometricProjection, IsometricSort, ParallaxLayer, SortLayers,
+    apply_sort_settings, sort_depth, IsometricProjection, IsometricSort, ParallaxLayer, SortLayers,
     UnknownSortLayer, YSort, YSortScale,
 };
 #[cfg(feature = "render")]
 pub use sort_key::{
-    bias_order, decode_atlas, decode_layer, decode_order, decode_tag, decode_translucent, encode,
-    MAX_ATLAS_INDEX,
+    bias_order, decode_atlas, decode_depth, decode_layer, decode_order, decode_tag,
+    decode_translucent, encode, MAX_ATLAS_INDEX,
 };
 pub use sprite_asset::{
     AlphaMode, AtlasSpriteEntry, ColorSpace, FilterMode, Sprite, SpriteFilter, SpriteMesh,
