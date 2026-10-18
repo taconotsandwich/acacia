@@ -21,8 +21,9 @@ use crate::backend_contract::{minimal_node, minimal_world, WORLD_NAME};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{configured_child, IpcPlayBackend, CHILD_PATH_VAR, REQUEST_TIMEOUT};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayInputState, PlayLog, PlayModeBackend,
-    PlayStepResult, PlayViewport, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayInput, PlayInputState, PlayLog,
+    PlayModeBackend, PlayStepResult, PlayViewport, RenderedFrame, ScriptReloadMode,
+    ScriptReloadResult,
 };
 
 /// A play viewport of the given size, otherwise as a fresh window opens.
@@ -64,7 +65,8 @@ fn connect(answer: Answer) -> (IpcPlayBackend, Peer) {
 }
 
 /// Read requests until the stream ends or a shutdown is asked for, answering
-/// each one with `answer` and recording what arrived.
+/// each call with `answer` and recording what arrived. A one-way message is
+/// recorded under `-` and never answered, as the play child treats it.
 fn serve_peer(peer: UnixStream, answer: Answer) -> Vec<String> {
     let mut writer = peer.try_clone().expect("the peer end must clone");
     let mut reader = BufReader::new(peer);
@@ -77,14 +79,18 @@ fn serve_peer(peer: UnixStream, answer: Answer) -> Vec<String> {
         }
         let envelope: RequestEnvelope =
             ipc::decode(&line).expect("the proxy must send request frames");
-        seen.push(format!("{} {}", envelope.id, label(&envelope.request)));
+        let Some(id) = envelope.id else {
+            seen.push(format!("- {}", label(&envelope.request)));
+            continue;
+        };
+        seen.push(format!("{id} {}", label(&envelope.request)));
 
         // Shutdown is answered by the peer itself, not by the case's script, so
         // that dropping a backend always ends the thread.
         let reply = if matches!(envelope.request, Request::Shutdown) {
-            ResponseEnvelope::to(envelope.id, Response::ShutdownAck)
+            ResponseEnvelope::to(id, Response::ShutdownAck)
         } else {
-            match answer(envelope.id, &envelope.request) {
+            match answer(id, &envelope.request) {
                 Some(reply) => reply,
                 None => return seen,
             }
@@ -120,10 +126,10 @@ fn label(request: &Request) -> String {
             field,
             value,
         } => format!("SendCommand {script}.{field}={value}"),
-        Request::SendInput { keys } => format!("SendInput {}", keys.join("+")),
-        Request::SendText { text } => format!("SendText {text}"),
-        Request::SendPointer { x, y, buttons } => {
-            format!("SendPointer {x},{y} {}", buttons.join("+"))
+        Request::Input(PlayInput::Keys(keys)) => format!("Input keys {}", keys.join("+")),
+        Request::Input(PlayInput::Text(text)) => format!("Input text {text}"),
+        Request::Input(PlayInput::Pointer { x, y, buttons }) => {
+            format!("Input pointer {x},{y} {}", buttons.join("+"))
         }
         Request::RenderFrame {
             world,
@@ -164,9 +170,7 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         Request::SetViewport { .. }
         | Request::Exit
         | Request::SendCommand { .. }
-        | Request::SendInput { .. }
-        | Request::SendText { .. }
-        | Request::SendPointer { .. }
+        | Request::Input(_)
         | Request::ApplyNode { .. } => Response::Ack(Ok(())),
         Request::Enter { .. } => Response::Step(Ok(PlayStepResult {
             frame: 0,
@@ -270,14 +274,21 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         .send_command("Chess", "move", "e2e4")
         .expect("a forwarded command must be accepted");
     backend
-        .send_input(&["Space".to_owned(), "ArrowLeft".to_owned()])
-        .expect("forwarded keys must be accepted");
+        .send_input(PlayInput::Keys(vec![
+            "Space".to_owned(),
+            "ArrowLeft".to_owned(),
+        ]))
+        .expect("forwarded keys must be queued");
     backend
-        .send_text("hello")
-        .expect("forwarded text must be accepted");
+        .send_input(PlayInput::Text("hello".to_owned()))
+        .expect("forwarded text must be queued");
     backend
-        .send_pointer(4.5, 8.25, &["LeftButton".to_owned()])
-        .expect("a forwarded pointer must be accepted");
+        .send_input(PlayInput::Pointer {
+            x: 4.5,
+            y: 8.25,
+            buttons: vec!["LeftButton".to_owned()],
+        })
+        .expect("a forwarded pointer must be queued");
     let frame = backend
         .render_frame(&world, project_root, 64, 32, Path::new("/frames/one.png"))
         .expect("a forwarded render must answer");
@@ -323,19 +334,59 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             "5 UiCanvasSnapshots",
             "6 InputState",
             "7 SendCommand Chess.move=e2e4",
-            "8 SendInput Space+ArrowLeft",
-            "9 SendText hello",
-            "10 SendPointer 4.5,8.25 LeftButton",
-            "11 RenderFrame BackendContractWorld from /projects/demo at 64x32 to /frames/one.png",
-            "12 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
-            "13 ApplyNode ContractRoot",
-            "14 ReloadScripts /projects/demo",
-            "15 IsActive",
-            "16 ScriptsLoaded",
-            "17 Exit",
-            "18 Shutdown",
+            "- Input keys Space+ArrowLeft",
+            "- Input text hello",
+            "- Input pointer 4.5,8.25 LeftButton",
+            "8 RenderFrame BackendContractWorld from /projects/demo at 64x32 to /frames/one.png",
+            "9 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
+            "10 ApplyNode ContractRoot",
+            "11 ReloadScripts /projects/demo",
+            "12 IsActive",
+            "13 ScriptsLoaded",
+            "14 Exit",
+            "15 Shutdown",
         ],
         "each call must send exactly one request, in order, with a fresh id"
+    );
+}
+
+#[test]
+fn one_way_input_is_never_answered_and_leaves_the_ids_in_step() {
+    let (mut backend, peer) = connect(answer_well);
+
+    backend
+        .send_input(PlayInput::Keys(vec!["Space".to_owned()]))
+        .expect("keys must be queued");
+    assert_eq!(
+        backend
+            .step(2)
+            .expect("the step behind an input must answer")
+            .frame,
+        2,
+        "the step must read its own answer, not one for the input"
+    );
+    for text in ["a", "b"] {
+        backend
+            .send_input(PlayInput::Text(text.to_owned()))
+            .expect("text must be queued");
+    }
+    assert!(
+        backend.is_active(),
+        "the predicate must read its own answer"
+    );
+
+    drop(backend);
+    assert_eq!(
+        peer.conversation(),
+        vec![
+            "- Input keys Space",
+            "1 Step 2",
+            "- Input text a",
+            "- Input text b",
+            "2 IsActive",
+            "3 Shutdown",
+        ],
+        "inputs must travel in order, without ids, between the calls"
     );
 }
 

@@ -63,6 +63,17 @@ impl Channel {
         Ok(envelope.response)
     }
 
+    /// Queue a request the child never answers. It takes no id, so the ids of
+    /// the calls around it stay in step with their answers.
+    pub(super) fn send_oneway(&mut self, request: Request) -> Result<(), PlayError> {
+        let frame = ipc::encode(&RequestEnvelope::oneway(request)).map_err(|error| {
+            PlayError::backend(format!("a play request could not be encoded: {error}"))
+        })?;
+        self.transport
+            .send_oneway(frame)
+            .map_err(PlayError::backend)
+    }
+
     pub(super) fn close(&mut self) -> Result<Option<ExitStatus>, PlayError> {
         let shutdown = self.encode(Request::Shutdown)?;
         self.transport
@@ -80,7 +91,7 @@ impl Channel {
 
     fn encode(&mut self, request: Request) -> Result<String, PlayError> {
         let id = self.next_id;
-        let frame = ipc::encode(&RequestEnvelope { id, request }).map_err(|error| {
+        let frame = ipc::encode(&RequestEnvelope::call(id, request)).map_err(|error| {
             PlayError::backend(format!("a play request could not be encoded: {error}"))
         })?;
         self.next_id += 1;

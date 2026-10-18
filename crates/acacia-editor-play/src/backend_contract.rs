@@ -18,7 +18,8 @@ use std::rc::Rc;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, NODE_FILE_FORMAT};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, PlayError, PlayModeBackend, PlayStepResult, PlayViewport,
+    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayModeBackend, PlayStepResult,
+    PlayViewport,
 };
 
 pub use transcript::{difference, Recording, Step, Steps, Transcript};
@@ -323,8 +324,6 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
 ) {
     let world = minimal_world();
     let node = minimal_node();
-    let keys = vec!["Space".to_owned()];
-    let buttons = vec!["LeftButton".to_owned()];
 
     assert!(
         backend
@@ -344,16 +343,8 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
         "this play backend does not support command injection",
     );
     assert_backend_error(
-        backend.send_input(&keys),
+        backend.send_input(PlayInput::Keys(vec!["Space".to_owned()])),
         "this play backend does not support input injection",
-    );
-    assert_backend_error(
-        backend.send_text("hello"),
-        "this play backend does not support text input injection",
-    );
-    assert_backend_error(
-        backend.send_pointer(12.0, 24.0, &buttons),
-        "this play backend does not support pointer injection",
     );
     assert_backend_error(
         backend.render_frame(

@@ -168,6 +168,26 @@ pub struct PlayStepResult {
     pub logs: Vec<PlayLog>,
 }
 
+/// One input event for a live play session.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub enum PlayInput {
+    /// Exactly these keys are held: bare control names (e.g. `"Space"`,
+    /// `"ArrowLeft"`, `"A"`) matching the engine's `Key` enum. Empty releases
+    /// all keys.
+    Keys(Vec<String>),
+    /// Text inserted into the keyboard, read through
+    /// `Keyboard.Current.ReadText()` rather than as physical key names, so
+    /// text-entry UI and held-key controls stay independent.
+    Text(String),
+    /// The cursor at `(x, y)` with exactly `buttons` held: bare names under
+    /// `Mouse/` (e.g. `"LeftButton"`). Empty releases all buttons.
+    Pointer {
+        x: f32,
+        y: f32,
+        buttons: Vec<String>,
+    },
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct PlayInputState {
     pub keyboard_down: Vec<String>,
@@ -366,56 +386,26 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
-    /// Drive the live session's keyboard so that, for the next
-    /// [`step`](Self::step), exactly `keys` are held — the headless "input" path
-    /// for real-time, input-driven games. The backend acts as a virtual keyboard
+    /// Queue one input event for the next [`step`](Self::step), behind every
+    /// event queued before it -- the headless "input" path for real-time,
+    /// input-driven games. The backend acts as a virtual keyboard and mouse
     /// feeding raw device state, so a script reading the normal
     /// `Keyboard.Current.IsPressed(..)` API receives input with no window: the
     /// agent *is* the player. This is the action-game counterpart to
     /// [`send_command`](Self::send_command)'s command-driven channel.
     ///
-    /// `keys` are bare control names (e.g. `"Space"`, `"ArrowLeft"`, `"A"`),
-    /// matching the `Key` enum the engine's keyboard API uses; passing an empty
-    /// slice releases all keys. State persists until the next call, so an agent
-    /// holds a key by repeating it each step and releases it by omitting it.
-    /// Errors if not active.
+    /// Held keys and buttons persist until the next event of the same kind, so
+    /// an agent holds a key by repeating it each step and releases it by
+    /// omitting it. A backend in another process takes the event without
+    /// answering; an event the game refuses is reported in the logs of the next
+    /// step instead. Errors if not active.
     ///
     /// The default implementation reports that input injection is unsupported,
     /// so observe-only backends and test doubles need not implement it.
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        let _ = keys;
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        let _ = input;
         Err(PlayError::backend(
             "this play backend does not support input injection",
-        ))
-    }
-
-    /// Send text inserted into the live session's keyboard for the next
-    /// [`step`](Self::step). This feeds `Keyboard.Current.ReadText()` rather
-    /// than pretending inserted text is a physical key name, so text-entry UI and
-    /// held-key gameplay controls can be handled independently.
-    ///
-    /// The default implementation reports that text injection is unsupported.
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        let _ = text;
-        Err(PlayError::backend(
-            "this play backend does not support text input injection",
-        ))
-    }
-
-    /// Drive the live session's mouse so that, for the next [`step`](Self::step),
-    /// the cursor is at `(x, y)` and exactly `buttons` are held — the pointer
-    /// counterpart to [`send_input`](Self::send_input). `buttons` are bare names
-    /// under `Mouse/` (e.g. `"LeftButton"`); an empty slice releases all. This is
-    /// what the editor's play viewport forwards a real click to, and what an
-    /// agent uses to click in a running game with no window. Errors if not
-    /// active.
-    ///
-    /// The default implementation reports that pointer injection is unsupported,
-    /// so observe-only backends and test doubles need not implement it.
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        let _ = (x, y, buttons);
-        Err(PlayError::backend(
-            "this play backend does not support pointer injection",
         ))
     }
 

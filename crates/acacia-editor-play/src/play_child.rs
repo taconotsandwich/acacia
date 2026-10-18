@@ -10,8 +10,9 @@ use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    ScriptReloadResult,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -105,16 +106,8 @@ impl PlayModeBackend for PlayChild {
         self.proxy_mut()?.send_command(script, field, value)
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_input(keys)
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_text(text)
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_pointer(x, y, buttons)
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.proxy_mut()?.send_input(input)
     }
 
     fn render_frame(

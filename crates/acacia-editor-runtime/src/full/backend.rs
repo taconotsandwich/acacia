@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
     PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
     ScriptReloadResult,
 };
@@ -486,22 +486,16 @@ impl PlayModeBackend for RuntimePlayBackend {
         script_command::send(session, script, field, value)
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
+    fn send_input(&mut self, play_input: PlayInput) -> Result<(), PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        input::queue_keyboard_held(session, keys)
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.ensure_drivable()?;
-        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        input::queue_keyboard_text(session, text)
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.ensure_drivable()?;
-        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        input::queue_pointer_held(session, x, y, buttons)
+        match play_input {
+            PlayInput::Keys(keys) => input::queue_keyboard_held(session, &keys),
+            PlayInput::Text(text) => input::queue_keyboard_text(session, &text),
+            PlayInput::Pointer { x, y, buttons } => {
+                input::queue_pointer_held(session, x, y, &buttons)
+            }
+        }
     }
 
     fn render_frame(

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
     PlayModeBackend, PlaySessionState, PlayStepResult, PlayViewport, RenderedFrame,
     ScriptReloadResult,
 };
@@ -228,30 +228,11 @@ impl PlayDomain {
             .map_err(|error| format!("Send command failed: {error}"))
     }
 
-    pub(super) fn send_input(&mut self, keys: &[String]) -> Result<(), String> {
+    pub(super) fn send_input(&mut self, input: PlayInput) -> Result<(), String> {
         let backend = self.backend_mut()?;
         backend
-            .send_input(keys)
+            .send_input(input)
             .map_err(|error| format!("Send input failed: {error}"))
-    }
-
-    pub(super) fn send_text(&mut self, text: &str) -> Result<(), String> {
-        let backend = self.backend_mut()?;
-        backend
-            .send_text(text)
-            .map_err(|error| format!("Game view text input failed: {error}"))
-    }
-
-    pub(super) fn send_pointer(
-        &mut self,
-        x: f32,
-        y: f32,
-        buttons: &[String],
-    ) -> Result<(), String> {
-        let backend = self.backend_mut()?;
-        backend
-            .send_pointer(x, y, buttons)
-            .map_err(|error| format!("Send pointer failed: {error}"))
     }
 
     pub(super) fn require_backend(&self) -> Result<(), String> {

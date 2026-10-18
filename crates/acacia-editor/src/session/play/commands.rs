@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     play::{
-        LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
+        LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
         PlayLogLevel, PlayModeBackend, PlaySessionState, PlayViewport, RenderedFrame,
         ScriptReloadResult,
     },
@@ -153,7 +153,7 @@ impl EditorSession {
     }
 
     pub fn send_play_input(&mut self, keys: &[String]) -> Result<EditorCommandResult, String> {
-        self.play.send_input(keys)?;
+        self.play.send_input(PlayInput::Keys(keys.to_vec()))?;
         let message = if keys.is_empty() {
             "Released all keys.".to_string()
         } else {
@@ -167,7 +167,7 @@ impl EditorSession {
     }
 
     pub fn send_play_text(&mut self, text: &str) -> Result<EditorCommandResult, String> {
-        self.play.send_text(text)?;
+        self.play.send_input(PlayInput::Text(text.to_owned()))?;
         Ok(EditorCommandResult::succeeded(
             format!("Queued text: {text}"),
             "editor",
@@ -181,7 +181,11 @@ impl EditorSession {
         y: f32,
         buttons: &[String],
     ) -> Result<EditorCommandResult, String> {
-        self.play.send_pointer(x, y, buttons)?;
+        self.play.send_input(PlayInput::Pointer {
+            x,
+            y,
+            buttons: buttons.to_vec(),
+        })?;
         let message = if buttons.is_empty() {
             format!("Pointer at ({x:.1}, {y:.1}), no buttons.")
         } else {

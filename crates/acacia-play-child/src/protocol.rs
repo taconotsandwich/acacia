@@ -31,11 +31,7 @@ pub fn handle(request: Request, backend: &mut dyn PlayModeBackend) -> Response {
             field,
             value,
         } => Response::Ack(backend.send_command(&script, &field, &value)),
-        Request::SendInput { keys } => Response::Ack(backend.send_input(&keys)),
-        Request::SendText { text } => Response::Ack(backend.send_text(&text)),
-        Request::SendPointer { x, y, buttons } => {
-            Response::Ack(backend.send_pointer(x, y, &buttons))
-        }
+        Request::Input(input) => Response::Ack(backend.send_input(input)),
         Request::RenderFrame {
             world,
             project_root,

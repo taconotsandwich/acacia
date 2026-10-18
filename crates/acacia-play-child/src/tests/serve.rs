@@ -7,7 +7,8 @@ use std::io::Cursor;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, PlayError, PlayModeBackend, PlayViewport, ScriptReloadMode,
+    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayViewport,
+    ScriptReloadMode,
 };
 
 use crate::serve;
@@ -23,11 +24,8 @@ fn drive(requests: Vec<Request>, backend: &mut dyn PlayModeBackend) -> Vec<Respo
         .into_iter()
         .enumerate()
         .map(|(index, request)| {
-            ipc::encode(&RequestEnvelope {
-                id: index as u64 + 1,
-                request,
-            })
-            .expect("a request must encode")
+            ipc::encode(&RequestEnvelope::call(index as u64 + 1, request))
+                .expect("a request must encode")
         })
         .collect();
     drive_lines(&input, backend)
@@ -97,17 +95,13 @@ fn every_method() -> Vec<Request> {
             field: "NextMove".to_owned(),
             value: "e2e4".to_owned(),
         },
-        Request::SendInput {
-            keys: vec!["Space".to_owned(), "A".to_owned()],
-        },
-        Request::SendText {
-            text: "hello".to_owned(),
-        },
-        Request::SendPointer {
+        Request::Input(PlayInput::Keys(vec!["Space".to_owned(), "A".to_owned()])),
+        Request::Input(PlayInput::Text("hello".to_owned())),
+        Request::Input(PlayInput::Pointer {
             x: 12.5,
             y: -3.25,
             buttons: vec!["LeftButton".to_owned()],
-        },
+        }),
         Request::RenderFrame {
             world: minimal_world(),
             project_root: PROJECT_ROOT.into(),
@@ -284,15 +278,13 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
                 field: "F".to_owned(),
                 value: "V".to_owned(),
             },
-            Request::SendInput { keys: Vec::new() },
-            Request::SendText {
-                text: String::new(),
-            },
-            Request::SendPointer {
+            Request::Input(PlayInput::Keys(Vec::new())),
+            Request::Input(PlayInput::Text(String::new())),
+            Request::Input(PlayInput::Pointer {
                 x: 0.0,
                 y: 0.0,
                 buttons: Vec::new(),
-            },
+            }),
             Request::RenderFrame {
                 world: minimal_world(),
                 project_root: PROJECT_ROOT.into(),
@@ -338,15 +330,104 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
     }
 }
 
+/// Frame `envelopes` as they are, one-way messages included.
+fn frames(envelopes: Vec<RequestEnvelope>) -> String {
+    envelopes
+        .iter()
+        .map(|envelope| ipc::encode(envelope).expect("a request must encode"))
+        .collect()
+}
+
+#[test]
+fn one_way_input_is_never_answered_and_reaches_the_backend_in_order() {
+    let mut backend = RecordingBackend {
+        active: true,
+        ..RecordingBackend::default()
+    };
+    let input = frames(vec![
+        RequestEnvelope::oneway(Request::Input(PlayInput::Keys(vec!["A".to_owned()]))),
+        RequestEnvelope::oneway(Request::Input(PlayInput::Text("hi".to_owned()))),
+        RequestEnvelope::call(1, Request::Step { frames: 1 }),
+        RequestEnvelope::oneway(Request::Input(PlayInput::Pointer {
+            x: 1.0,
+            y: 2.0,
+            buttons: Vec::new(),
+        })),
+        RequestEnvelope::call(2, Request::IsActive),
+    ]);
+
+    let envelopes = drive_lines(&input, &mut backend);
+
+    let ids: Vec<Option<u64>> = envelopes.iter().map(|envelope| envelope.id).collect();
+    assert_eq!(ids, [Some(1), Some(2)], "only the calls may be answered");
+    assert_eq!(
+        backend.calls,
+        [
+            "send_input(A)",
+            "send_text(hi)",
+            "step(1)",
+            "send_pointer(1, 2, )"
+        ],
+        "inputs must reach the backend in order, before the step behind them"
+    );
+}
+
+#[test]
+fn a_refused_one_way_input_is_reported_by_the_next_answer_with_logs() {
+    let mut backend = RecordingBackend {
+        refuse_input: true,
+        ..RecordingBackend::default()
+    };
+    let input = frames(vec![
+        RequestEnvelope::oneway(Request::Input(PlayInput::Text("hi".to_owned()))),
+        RequestEnvelope::call(1, Request::IsActive),
+        RequestEnvelope::call(
+            2,
+            Request::Enter {
+                world: minimal_world(),
+                project_root: PROJECT_ROOT.into(),
+            },
+        ),
+        RequestEnvelope::call(3, Request::Step { frames: 1 }),
+    ]);
+
+    let envelopes = drive_lines(&input, &mut backend);
+
+    assert_eq!(envelopes.len(), 3, "the refused input must not be answered");
+    match &envelopes[1].response {
+        Response::Step(Ok(result)) => {
+            let logs: Vec<(PlayLogLevel, &str)> = result
+                .logs
+                .iter()
+                .map(|log| (log.level, log.message.as_str()))
+                .collect();
+            assert_eq!(
+                logs,
+                [
+                    (PlayLogLevel::Warn, "this session takes no input"),
+                    (PlayLogLevel::Info, "entered"),
+                ],
+                "the refusal must come first, as it happened first"
+            );
+        }
+        other => panic!("expected the enter result, got {other:?}"),
+    }
+    match &envelopes[2].response {
+        Response::Step(Ok(result)) => assert!(
+            result.logs.is_empty(),
+            "a refusal is reported once, got {:?}",
+            result.logs
+        ),
+        other => panic!("expected the step result, got {other:?}"),
+    }
+}
+
 #[test]
 fn a_line_that_is_not_a_request_is_answered_and_the_loop_keeps_serving() {
     let mut backend = RecordingBackend::default();
 
-    let valid = ipc::encode(&RequestEnvelope {
-        id: 7,
-        request: Request::Step { frames: 2 },
-    })
-    .expect("a request must encode");
+    let valid = ipc::encode(&RequestEnvelope::call(7, Request::Step { frames: 2 }))
+        .expect("a request must encode");
     let input = format!("not json\n\n{{\"id\":1}}\n{valid}");
 
     let envelopes = drive_lines(&input, &mut backend);
@@ -381,11 +462,8 @@ fn a_line_that_is_not_a_request_is_answered_and_the_loop_keeps_serving() {
 #[test]
 fn bytes_that_are_not_text_are_answered_and_the_loop_keeps_serving() {
     let mut backend = RecordingBackend::default();
-    let valid = ipc::encode(&RequestEnvelope {
-        id: 5,
-        request: Request::IsActive,
-    })
-    .expect("a request must encode");
+    let valid =
+        ipc::encode(&RequestEnvelope::call(5, Request::IsActive)).expect("a request must encode");
 
     let mut input = b"\xff\xfe\n".to_vec();
     input.extend_from_slice(valid.as_bytes());
@@ -417,11 +495,8 @@ fn end_of_input_ends_the_loop_without_an_answer() {
 fn a_final_frame_without_its_newline_is_still_served() {
     let mut backend = RecordingBackend::default();
 
-    let frame = ipc::encode(&RequestEnvelope {
-        id: 3,
-        request: Request::Step { frames: 1 },
-    })
-    .expect("a request must encode");
+    let frame = ipc::encode(&RequestEnvelope::call(3, Request::Step { frames: 1 }))
+        .expect("a request must encode");
 
     let envelopes = drive_lines(frame.trim_end(), &mut backend);
 

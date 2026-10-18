@@ -10,9 +10,9 @@ use acacia_node::NodeFile;
 use crate::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME, WORLD_NAME};
 use crate::ipc::{decode, encode, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog, PlayLogLevel,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadMode,
-    ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
+    PlayLogLevel, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    ScriptReloadMode, ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
@@ -60,18 +60,29 @@ fn assert_single_line(frame: &str) {
 }
 
 fn round_trip_request(request: Request) -> Request {
-    let frame = encode(&RequestEnvelope {
-        id: REQUEST_ID,
-        request,
-    })
-    .expect("a request must encode");
+    let frame = encode(&RequestEnvelope::call(REQUEST_ID, request)).expect("a request must encode");
     assert_single_line(&frame);
     let decoded: RequestEnvelope = decode(&frame).expect("a request frame must decode");
     assert_eq!(
-        decoded.id, REQUEST_ID,
+        decoded.id,
+        Some(REQUEST_ID),
         "the request id must survive framing"
     );
     decoded.request
+}
+
+#[test]
+fn one_way_input_travels_without_an_id() {
+    let input = PlayInput::Text("line one\nline two".to_owned());
+    let frame = encode(&RequestEnvelope::oneway(Request::Input(input.clone())))
+        .expect("a one-way request must encode");
+    assert_single_line(&frame);
+    let decoded: RequestEnvelope = decode(&frame).expect("a one-way frame must decode");
+    assert_eq!(decoded.id, None, "a one-way message must carry no id");
+    match decoded.request {
+        Request::Input(decoded) => assert_eq!(decoded, input),
+        other => panic!("expected an input message, got {other:?}"),
+    }
 }
 
 fn round_trip_response(response: Response) -> Response {
@@ -265,33 +276,19 @@ fn injection_requests_round_trip() {
         other => panic!("expected a command request, got {other:?}"),
     }
 
-    match round_trip_request(Request::SendInput {
-        keys: vec!["Space".to_owned(), "ArrowLeft".to_owned()],
-    }) {
-        Request::SendInput { keys } => assert_eq!(keys, ["Space", "ArrowLeft"]),
-        other => panic!("expected an input request, got {other:?}"),
-    }
-
-    match round_trip_request(Request::SendText {
-        text: "line one\nline two".to_owned(),
-    }) {
-        Request::SendText { text } => assert_eq!(
-            text, "line one\nline two",
-            "an embedded newline must not break framing"
-        ),
-        other => panic!("expected a text request, got {other:?}"),
-    }
-
-    match round_trip_request(Request::SendPointer {
-        x: 10.5,
-        y: -4.25,
-        buttons: vec!["LeftButton".to_owned()],
-    }) {
-        Request::SendPointer { x, y, buttons } => {
-            assert_eq!((x, y), (10.5, -4.25));
-            assert_eq!(buttons, ["LeftButton"]);
+    for input in [
+        PlayInput::Keys(vec!["Space".to_owned(), "ArrowLeft".to_owned()]),
+        PlayInput::Text("line one\nline two".to_owned()),
+        PlayInput::Pointer {
+            x: 10.5,
+            y: -4.25,
+            buttons: vec!["LeftButton".to_owned()],
+        },
+    ] {
+        match round_trip_request(Request::Input(input.clone())) {
+            Request::Input(decoded) => assert_eq!(decoded, input),
+            other => panic!("expected an input request, got {other:?}"),
         }
-        other => panic!("expected a pointer request, got {other:?}"),
     }
 }
 

@@ -5,7 +5,8 @@
 //! one answer frame back, in order, over one pair of pipes, so a backend reached
 //! through this type is the backend the child owns -- including its refusals,
 //! which travel as ordinary [`PlayError`] values rather than being reinterpreted
-//! here.
+//! here. Input alone goes out one-way, behind the frames queued before it, so a
+//! busy game never holds up the editor that feeds it.
 //!
 //! What the proxy does own is the child's fate. A play child runs an engine, and
 //! an engine can crash: every transport failure therefore ends in the child's
@@ -33,8 +34,9 @@ use acacia_process_supervisor::LineChannel;
 
 use crate::ipc::{Request, Response};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    ScriptReloadResult,
 };
 
 use channel::Channel;
@@ -256,24 +258,12 @@ impl PlayModeBackend for IpcPlayBackend {
         })
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        self.ack(Request::SendInput {
-            keys: keys.to_vec(),
-        })
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.ack(Request::SendText {
-            text: text.to_owned(),
-        })
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.ack(Request::SendPointer {
-            x,
-            y,
-            buttons: buttons.to_vec(),
-        })
+    /// Queue an input for the child and return without waiting on it.
+    ///
+    /// A refusal cannot come back here; the child reports it in the logs of the
+    /// next call that answers with logs.
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.channel.get_mut().send_oneway(Request::Input(input))
     }
 
     fn render_frame(

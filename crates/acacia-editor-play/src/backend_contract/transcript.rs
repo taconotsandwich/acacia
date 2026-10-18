@@ -20,8 +20,9 @@ use std::rc::Rc;
 use acacia_node::{NodeData, NodeFile};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
+    ScriptReloadResult,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -183,24 +184,10 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        let result = self.backend.send_input(keys);
-        self.note(format!("send_input({})", keys.join("+")), ack(&result));
-        result
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        let result = self.backend.send_text(text);
-        self.note(format!("send_text({text})"), ack(&result));
-        result
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        let result = self.backend.send_pointer(x, y, buttons);
-        self.note(
-            format!("send_pointer({x},{y} {})", buttons.join("+")),
-            ack(&result),
-        );
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        let call = format!("send_input({input:?})");
+        let result = self.backend.send_input(input);
+        self.note(call, ack(&result));
         result
     }
 

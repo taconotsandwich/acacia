@@ -1,16 +1,18 @@
 //! The `PlayModeBackend` service loop behind the IPC protocol.
 //!
-//! One line in is one line out, in order, flushed per answer: the host may block
-//! on the answer to the call it just wrote. The loop is deliberately hard to
-//! kill from the outside -- a line that is not a request is answered as such and
-//! the loop continues, so a host that garbles one frame does not lose the live
-//! world behind it. Only end of input or an explicit
+//! One call in is one line out, in order, flushed per answer: the host may block
+//! on the answer to the call it just wrote. A one-way message -- an envelope
+//! without an id -- is acted on and never answered; what it is refused travels
+//! as a warning in the logs of the next answer that carries logs. The loop is
+//! deliberately hard to kill from the outside -- a line that is not a request is
+//! answered as such and the loop continues, so a host that garbles one frame does
+//! not lose the live world behind it. Only end of input or an explicit
 //! [`Request::Shutdown`](acacia_editor_play::ipc::Request::Shutdown) stops it.
 
 use std::io::{self, BufRead, Write};
 
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayLog, PlayLogLevel, PlayModeBackend};
 
 use crate::protocol;
 
@@ -26,6 +28,7 @@ pub fn run(
     backend: &mut dyn PlayModeBackend,
 ) -> io::Result<()> {
     let mut line = Vec::new();
+    let mut refused = Vec::new();
     loop {
         line.clear();
         if reader.read_until(b'\n', &mut line)? == 0 {
@@ -39,8 +42,20 @@ pub fn run(
         let (answer, stop) = match ipc::decode::<RequestEnvelope>(&text) {
             Ok(envelope) => {
                 let stop = matches!(envelope.request, Request::Shutdown);
-                let response = protocol::handle(envelope.request, backend);
-                (ResponseEnvelope::to(envelope.id, response), stop)
+                let mut response = protocol::handle(envelope.request, backend);
+                let Some(id) = envelope.id else {
+                    if let Response::Ack(Err(error)) = response {
+                        refused.push(PlayLog::new(PlayLogLevel::Warn, error.to_string(), "input"));
+                    }
+                    if stop {
+                        return Ok(());
+                    }
+                    continue;
+                };
+                if let Response::Step(Ok(result)) = &mut response {
+                    result.logs.splice(0..0, refused.drain(..));
+                }
+                (ResponseEnvelope::to(id, response), stop)
             }
             Err(error) => (ResponseEnvelope::invalid(error.to_string()), false),
         };
