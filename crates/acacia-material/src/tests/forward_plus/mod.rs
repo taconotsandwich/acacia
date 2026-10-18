@@ -1,4 +1,7 @@
 use super::*;
+use acacia_ecs::GlobalTransform3D;
+use acacia_render::CurrentRenderCamera;
+use acacia_render3d::{Camera3D, Projection};
 
 #[test]
 fn config_is_sanitized() {
@@ -23,6 +26,45 @@ fn feature_metadata() {
     assert!(feature
         .produces()
         .contains(&PipelineSlot::Buffer("forward_plus_clusters".into())));
+}
+
+#[test]
+fn clusters_span_the_render_cameras_clip_planes() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let spawn_camera = |world: &mut World, priority: i32, near: f32, far: f32| {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera3D {
+                projection: Projection::Perspective {
+                    fov_y: 1.0,
+                    aspect: 1.0,
+                    near,
+                    far,
+                },
+                priority,
+                ..Camera3D::default()
+            },
+        );
+        world.add_component(entity, GlobalTransform3D::identity());
+        entity
+    };
+    spawn_camera(&mut world, 10, 0.1, 1000.0);
+    let drawn = spawn_camera(&mut world, 0, 0.5, 5000.0);
+    world.insert_resource(CurrentRenderCamera {
+        entity: Some(drawn),
+        is_main: false,
+        target_texture: None,
+        kind: Some(acacia_render::CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
+    });
+
+    let params = ForwardPlusLightingFeature::new().cluster_params(64, 32, &world);
+
+    assert_eq!((params.near_plane, params.far_plane), (0.5, 5000.0));
+    assert_eq!((params.tile_count_x, params.tile_count_y), (4, 2));
 }
 
 #[test]

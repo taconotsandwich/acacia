@@ -1,6 +1,7 @@
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
+use acacia_render3d::render_camera3d;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::{LightBuffer3D, MAX_LIGHTS_3D};
@@ -70,6 +71,32 @@ impl ForwardPlusLightingFeature {
     pub fn config(&self) -> &ForwardPlusConfig {
         &self.config
     }
+
+    /// The cluster grid for a `viewport_width` x `viewport_height` view. Its
+    /// depth slices span the clip planes of the camera `world` renders from,
+    /// the planes its depth buffer and camera uniforms use.
+    fn cluster_params(
+        &self,
+        viewport_width: u32,
+        viewport_height: u32,
+        world: &World,
+    ) -> ForwardPlusParamsGpu {
+        let (near_plane, far_plane) = camera_clip_planes(world);
+        ForwardPlusParamsGpu {
+            tile_size: self.config.tile_size,
+            tile_count_x: div_ceil(viewport_width, self.config.tile_size).max(1),
+            tile_count_y: div_ceil(viewport_height, self.config.tile_size).max(1),
+            cluster_count_z: self.config.cluster_count_z,
+            max_lights_per_cluster: self.config.max_lights_per_cluster,
+            light_count: MAX_LIGHTS_3D as u32,
+            viewport_width,
+            viewport_height,
+            near_plane,
+            far_plane,
+            _pad0: 0,
+            _pad1: 0,
+        }
+    }
 }
 
 impl Default for ForwardPlusLightingFeature {
@@ -113,28 +140,12 @@ impl RenderFeature for ForwardPlusLightingFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let viewport_width = graph.viewport_width();
-        let viewport_height = graph.viewport_height();
-        let tile_count_x = div_ceil(viewport_width, self.config.tile_size).max(1);
-        let tile_count_y = div_ceil(viewport_height, self.config.tile_size).max(1);
-        let cluster_count = tile_count_x
-            .saturating_mul(tile_count_y)
-            .saturating_mul(self.config.cluster_count_z)
+        let params = self.cluster_params(graph.viewport_width(), graph.viewport_height(), world);
+        let cluster_count = params
+            .tile_count_x
+            .saturating_mul(params.tile_count_y)
+            .saturating_mul(params.cluster_count_z)
             .max(1);
-        let params = ForwardPlusParamsGpu {
-            tile_size: self.config.tile_size,
-            tile_count_x,
-            tile_count_y,
-            cluster_count_z: self.config.cluster_count_z,
-            max_lights_per_cluster: self.config.max_lights_per_cluster,
-            light_count: MAX_LIGHTS_3D as u32,
-            viewport_width,
-            viewport_height,
-            near_plane: 0.1,
-            far_plane: 1000.0,
-            _pad0: 0,
-            _pad1: 0,
-        };
         let clusters_size = u64::from(cluster_count)
             .saturating_mul(std::mem::size_of::<ForwardPlusClusterGpu>() as u64);
         let indices_size = u64::from(cluster_count)
@@ -293,6 +304,15 @@ impl RenderFeature for ForwardPlusLightingFeature {
             });
         });
     }
+}
+
+/// The near and far planes of the camera `world` renders from, or those of a
+/// default camera when there is none.
+fn camera_clip_planes(world: &World) -> (f32, f32) {
+    let camera = render_camera3d(world)
+        .map(|(_, camera, _)| camera)
+        .unwrap_or_default();
+    (camera.near(), camera.far())
 }
 
 fn sanitize_config(config: ForwardPlusConfig) -> ForwardPlusConfig {
