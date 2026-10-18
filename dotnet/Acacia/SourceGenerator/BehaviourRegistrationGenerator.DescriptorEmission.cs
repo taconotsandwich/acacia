@@ -253,15 +253,15 @@ namespace Acacia.SourceGenerator
             sb.Append(']');
         }
 
-        private static void AppendRequiredDescriptorRefsJson(StringBuilder sb, List<string> requiredComponentNames)
+        private static void AppendRequiredDescriptorRefsJson(StringBuilder sb, List<RequiredComponentInfo> requiredComponents)
         {
             sb.Append('[');
-            for (int i = 0; i < requiredComponentNames.Count; i++)
+            for (int i = 0; i < requiredComponents.Count; i++)
             {
                 if (i > 0)
                     sb.Append(',');
 
-                string key = DefaultDescriptorKeyForComponent(requiredComponentNames[i]);
+                string key = requiredComponents[i].DescriptorKey;
                 sb.Append('{');
                 AppendJsonProperty(sb, "id", DescriptorIdForKey(key));
                 sb.Append(',');

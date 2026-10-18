@@ -151,3 +151,41 @@ fn script_menu_arguments_parse() {
         assert!(error.contains(message), "`{attr}`: {error}");
     }
 }
+
+#[test]
+fn script_requires_parses() {
+    let script = |attr: TokenStream| {
+        ScriptInput::parse(
+            attr,
+            quote!(
+                struct Health;
+            ),
+        )
+    };
+
+    let requiring = script(quote!(requires(Armor, game::Stamina), menu_order = 1)).unwrap();
+    let names = requiring
+        .requires
+        .iter()
+        .map(|path| path.to_token_stream().to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["Armor", "game :: Stamina"]);
+    assert!(script(TokenStream::new()).unwrap().requires.is_empty());
+
+    for (attr, message) in [
+        (quote!(requires()), "names one or more"),
+        (quote!(requires(Armor, Armor)), "names `Armor` twice"),
+        (
+            quote!(requires(Armor), requires(Stamina)),
+            "duplicate `requires`",
+        ),
+        (quote!(requires = Armor), "unknown `#[script]` argument"),
+        (quote!(requires("Armor")), "expected identifier"),
+    ] {
+        let error = match script(attr.clone()) {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("`{attr}` must fail"),
+        };
+        assert!(error.contains(message), "`{attr}`: {error}");
+    }
+}

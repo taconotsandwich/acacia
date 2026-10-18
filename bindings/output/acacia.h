@@ -2022,6 +2022,7 @@ acacia_status_code acacia_script_set_enabled(acacia_entity entity, acacia_script
 acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_id, int32_t order);
 acacia_status_code acacia_script_set_lifecycle_descriptor(acacia_script_type_id type_id, uint16_t callback_bit, uint8_t access_mode, const uint64_t* read_keys, int32_t read_key_count, const uint64_t* write_keys, int32_t write_key_count);
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
+acacia_status_code acacia_script_set_required_native_components(acacia_script_type_id type_id, const uint8_t* keys_ptr, int32_t keys_len);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_script_get_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t* out_enabled);
 acacia_status_code acacia_script_register_rpc(acacia_script_type_id script_type, uint64_t method, uint64_t signature, uint8_t direction, uint8_t require_owner, uint8_t predict);

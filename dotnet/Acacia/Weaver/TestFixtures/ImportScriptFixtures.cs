@@ -15,9 +15,10 @@ public sealed class SampleRequiredComponent : Component
 
 /// <summary>
 /// Abstract base script (excluded from registration) that already implements a
-/// callback interface, so a derived concrete script inherits the callback and
-/// the weaver must collect it from the base chain.
+/// callback interface and requires a component, so a derived concrete script
+/// inherits both and the weaver must collect them from the base chain.
 /// </summary>
+[RequireComponent(typeof(SampleRequiredComponent))]
 public abstract class ImportedScriptBase : AcaciaScript, IUpdate
 {
     public void Update()
@@ -27,12 +28,13 @@ public abstract class ImportedScriptBase : AcaciaScript, IUpdate
 
 /// <summary>
 /// Full-surface concrete script: several callbacks, an execution order, a
-/// and a required component. It is intentionally fieldless:
+/// required component and a required script. It is intentionally fieldless:
 /// import weaving may register fieldless scripts, while focused tests inject a
 /// serialized field into a staged copy to exercise the fail-closed boundary.
 /// </summary>
 [ExecutionOrder(42)]
 [RequireComponent(typeof(SampleRequiredComponent))]
+[RequireComponent(typeof(ImportedSpinner))]
 public sealed class ImportedPlayerController : AcaciaScript, IStart, IUpdate, IOnDestroy
 {
     public void Start()

@@ -5,6 +5,7 @@ use super::component_tables::seed_script_table;
 use super::console::ConsoleEntry;
 use super::field_values::invalid_script_field;
 use super::node_validation::{attached_script_key, normalize_script_name};
+use super::requirements::with_requirements;
 use super::script_model::{script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry};
 use super::{dimension_label, EditorState, EditorStateError};
 
@@ -93,17 +94,25 @@ impl EditorState {
         // omitted, and the renderer falls back to the field-type default for it.
         // The whole seeded table is captured by the undo command below, so undo
         // reverts the attach including these values.
-        let seed = self
+        let behavior = self
             .script_behaviors
             .iter()
             .find(|behavior| behavior.full_name == script_name)
-            .map(seed_script_table)
-            .unwrap_or_default();
+            .cloned();
+        let seed = behavior.as_ref().map(seed_script_table).unwrap_or_default();
 
         let mut next_node = self.nodes[index].clone();
         next_node
             .scripts
             .insert(script_name.clone(), acacia_binary::Value::Table(seed));
+        // What the script requires and the node lacks goes on in this same
+        // command, so one undo takes the script and its requirements off again.
+        let added = match &behavior {
+            Some(behavior) => {
+                self.add_missing_requirements(&mut next_node, &behavior.descriptor)?
+            }
+            None => Vec::new(),
+        };
         self.sweep_unreachable_references(&mut next_node)
             .map_err(|message| invalid_script_field(&script_name, "", "", message))?;
         next_node.refresh_inspector_fields();
@@ -112,7 +121,10 @@ impl EditorState {
         let mut after = self.current_world_state();
         after.nodes[index] = next_node;
         after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!("Attached script {script_name} to {label_name}.");
+        after.viewport_status = format!(
+            "Attached script {script_name} to {label_name}{}.",
+            with_requirements(&added)
+        );
 
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
@@ -130,6 +142,7 @@ impl EditorState {
         script_name: &str,
     ) -> Result<(), EditorStateError> {
         let script_name = normalize_script_name(script_name)?;
+        self.refuse_removal_while_required(node_id, &script_name)?;
         if self.try_detach_instance_script_with_reference_graph(node_id, &script_name)? {
             return Ok(());
         }

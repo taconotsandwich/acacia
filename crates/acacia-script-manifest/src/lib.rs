@@ -78,6 +78,10 @@ pub struct ScriptJson {
     /// Whether the script is left out of the Add Component menu.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub hide_in_menu: bool,
+    /// The names of the scripts and engine components the script requires on
+    /// its entity, in declaration order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requires: Vec<String>,
 }
 
 fn is_zero(value: &i32) -> bool {

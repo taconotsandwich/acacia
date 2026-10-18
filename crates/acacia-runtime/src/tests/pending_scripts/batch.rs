@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
@@ -19,6 +19,7 @@ static OBSERVED: Mutex<Vec<(ScriptDispatchControl, u64)>> = Mutex::new(Vec::new(
 static FREED_HANDLES: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 static FAIL_ON_AWAKE: AtomicBool = AtomicBool::new(false);
 static FAIL_ON_BIND: AtomicBool = AtomicBool::new(false);
+static RESPONSE_LEN: AtomicUsize = AtomicUsize::new(0);
 
 const TYPE_A: &str = "Game.A";
 const TYPE_B: &str = "Game.B";
@@ -58,9 +59,9 @@ unsafe extern "C" fn create_two_scripts(
         next_handle += 1;
     }
     let count = response.len() / MANAGED_PLAY_RESPONSE_RECORD_SIZE;
-    let ptr = response.as_mut_ptr();
     let len = response.len();
-    std::mem::forget(response);
+    RESPONSE_LEN.store(len, Ordering::Release);
+    let ptr = Box::into_raw(response.into_boxed_slice()).cast::<u8>();
     unsafe {
         *out_buf_ptr = ptr;
         *out_buf_len = len as i32;
@@ -72,7 +73,8 @@ unsafe extern "C" fn free_two_script_response(ptr: *mut u8) {
     if ptr.is_null() {
         return;
     }
-    let response = unsafe { Vec::from_raw_parts(ptr, 64, 64) };
+    let len = RESPONSE_LEN.load(Ordering::Acquire);
+    let response = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) };
     let handles = response
         .as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()
         .0
@@ -330,6 +332,119 @@ fn pending_batch_response_releases_every_handle_after_partial_bind_fatal() {
     assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
     assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_B))));
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .is_some());
+}
+
+/// A native component a script can require, added by the node registry.
+struct Listener;
+
+impl acacia_ecs::Component for Listener {
+    fn name() -> &'static str {
+        "Listener"
+    }
+}
+
+const LISTENER_KEY: &str = "acacia.component.Listener";
+
+fn register_listener(world: &mut acacia_ecs::World) {
+    world.register_component::<Listener>("Listener");
+    let mut registry = acacia_node::NodeComponentRegistry::new();
+    registry.register_custom(acacia_node::NodeComponentDescriptor::new(
+        "Listener",
+        acacia_core::ComponentTypeId::of::<Listener>(),
+        std::sync::Arc::new(
+            |world: &mut acacia_ecs::World,
+             entity: acacia_core::Entity,
+             _: &acacia_binary::Value| {
+                world.add_component(entity, Listener);
+                Ok(())
+            },
+        ),
+        Vec::new(),
+    ));
+    world.insert_resource(registry);
+}
+
+#[test]
+fn runtime_attach_adds_a_missing_required_script() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    let mut world = test_world();
+    let a = ScriptTypeId(script_type_id_from_name(TYPE_A));
+    let b = ScriptTypeId(script_type_id_from_name(TYPE_B));
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .set_required_components(b, vec![a]);
+    let entity = world.spawn();
+    add_pending(&mut world, entity, TYPE_B);
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!(
+        (report.attached, report.failed),
+        (2, 0),
+        "{:?}",
+        report.failed_details
+    );
+    let store = world.resource::<ManagedScriptStore>();
+    assert!(store.contains(entity, a));
+    assert!(store.contains(entity, b));
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .is_none());
+}
+
+#[test]
+fn runtime_attach_adds_a_missing_required_native_component() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    let mut world = test_world();
+    register_listener(&mut world);
+    let b = ScriptTypeId(script_type_id_from_name(TYPE_B));
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .set_required_native_components(b, vec![LISTENER_KEY.to_owned()]);
+    let entity = world.spawn();
+    add_pending(&mut world, entity, TYPE_A);
+    add_pending(&mut world, entity, TYPE_B);
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!(
+        (report.attached, report.failed),
+        (2, 0),
+        "{:?}",
+        report.failed_details
+    );
+    assert!(world.get_component::<Listener>(entity).is_some());
+    assert!(world.resource::<ManagedScriptStore>().contains(entity, b));
+}
+
+#[test]
+fn runtime_attach_fails_a_script_whose_requirement_cannot_be_added() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    let mut world = test_world();
+    register_listener(&mut world);
+    let b = ScriptTypeId(script_type_id_from_name(TYPE_B));
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .set_required_native_components(b, vec!["acacia.component.Missing".to_owned()]);
+    let entity = world.spawn();
+    add_pending(&mut world, entity, TYPE_B);
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!(
+        (report.attempted, report.attached, report.failed),
+        (1, 0, 1)
+    );
+    assert_eq!(report.missing_scripts, 0);
+    assert!(
+        report.failed_details[0].contains("acacia.component.Missing"),
+        "{:?}",
+        report.failed_details
+    );
+    assert!(OBSERVED.lock().unwrap().is_empty());
     assert!(world
         .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
         .is_some());

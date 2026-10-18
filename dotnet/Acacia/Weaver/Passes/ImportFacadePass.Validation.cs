@@ -260,8 +260,7 @@ public sealed partial class ImportFacadePass
     {
         public ScriptModel(
             TypeDefinition type, MethodDefinition ctor, string fullName, ulong typeId, ushort callbackMask,
-            int executionOrder, List<ulong> requiredComponents,
-            List<string> requiredComponentNames, string dimension)
+            int executionOrder, List<RequiredComponent> requiredComponents, string dimension)
         {
             Type = type;
             Ctor = ctor;
@@ -270,7 +269,6 @@ public sealed partial class ImportFacadePass
             CallbackMask = callbackMask;
             ExecutionOrder = executionOrder;
             RequiredComponents = requiredComponents;
-            RequiredComponentNames = requiredComponentNames;
             Dimension = dimension;
         }
 
@@ -280,10 +278,13 @@ public sealed partial class ImportFacadePass
         public ulong TypeId { get; }
         public ushort CallbackMask { get; }
         public int ExecutionOrder { get; }
-        public List<ulong> RequiredComponents { get; }
-        public List<string> RequiredComponentNames { get; }
+        public List<RequiredComponent> RequiredComponents { get; }
         public string Dimension { get; }
     }
+
+    // One [RequireComponent] of a script: the descriptor key of what it names
+    // and, when that is a script, its type id.
+    private sealed record RequiredComponent(string DescriptorKey, ulong? ScriptTypeId);
 
     // Imported references to the engine's ScriptRuntime registration API plus the
     // per-script Func<T> constructor, all resolved once per weave.
@@ -304,6 +305,8 @@ public sealed partial class ImportFacadePass
                 m => m.Parameters.Count == 2);
             SetScriptRequiredComponents = Import(module, scriptRuntime, "SetScriptRequiredComponents",
                 m => m.Parameters.Count == 2);
+            SetScriptRequiredNativeComponents = Import(module, scriptRuntime, "SetScriptRequiredNativeComponents",
+                m => m.Parameters.Count == 2);
 
             // Reference System.Func`1 through the module's own core-library scope so
             // no new (implementation) assembly reference is introduced.
@@ -315,6 +318,7 @@ public sealed partial class ImportFacadePass
         public MethodReference RegisterManagedScriptFactoryGeneric { get; }
         public MethodReference SetScriptExecutionOrder { get; }
         public MethodReference SetScriptRequiredComponents { get; }
+        public MethodReference SetScriptRequiredNativeComponents { get; }
 
         // `Func<T>::.ctor(object, native int)` for the delegate-creation sequence.
         public MethodReference FuncCtor(TypeReference argument)

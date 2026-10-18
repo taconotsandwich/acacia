@@ -176,6 +176,97 @@ fn attach_with_required_component_present_succeeds() {
     clear_world_ptr();
 }
 
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+struct TestListener {
+    volume: f32,
+}
+
+const TEST_LISTENER_KEY: &str = "acacia.component.TestListener";
+
+fn world_with_test_listener() -> World {
+    let mut world = setup_world();
+    world.register_component::<TestListener>("TestListener");
+    let mut registry = acacia_node::NodeComponentRegistry::new();
+    registry.register_runtime_with_default::<TestListener>("TestListener");
+    world.insert_resource(registry);
+    world
+}
+
+fn require_test_listener(type_id: FfiScriptTypeId) -> StatusCode {
+    unsafe {
+        acacia_script_set_required_native_components(
+            type_id,
+            TEST_LISTENER_KEY.as_ptr(),
+            TEST_LISTENER_KEY.len() as i32,
+        )
+    }
+}
+
+#[test]
+fn set_required_native_components_stores_each_key() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    register_type(TYPE_ID);
+
+    let keys = "acacia.audio.AudioListener3D\nacacia.physics3d.Collider3D";
+    let status = unsafe {
+        acacia_script_set_required_native_components(TYPE_ID, keys.as_ptr(), keys.len() as i32)
+    };
+    assert_eq!(status, StatusCode::Ok);
+    let padded = "acacia.audio.AudioListener3D\n";
+    let status = unsafe {
+        acacia_script_set_required_native_components(TYPE_ID, padded.as_ptr(), padded.len() as i32)
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
+    assert_eq!(
+        world
+            .resource::<ScriptTypeMap>()
+            .required_native_components(tid),
+        [
+            "acacia.audio.AudioListener3D",
+            "acacia.physics3d.Collider3D"
+        ]
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_succeeds_when_the_required_native_component_is_present() {
+    let mut world = world_with_test_listener();
+    set_world_ptr(&mut world as *mut World);
+    register_type(TYPE_ID);
+    assert_eq!(require_test_listener(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    world.add_component(acacia_core::Entity::from(entity), TestListener::default());
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_refuses_while_the_required_native_component_is_missing() {
+    let mut world = world_with_test_listener();
+    set_world_ptr(&mut world as *mut World);
+    register_type(TYPE_ID);
+    assert_eq!(require_test_listener(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::MissingRequiredComponent
+    );
+
+    clear_world_ptr();
+}
+
 // --- Script handle lookup (`acacia_script_collect_handles`) ---
 //
 // The native lookup that replaced the managed `ManagedComponentStore`: it reads

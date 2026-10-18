@@ -3,6 +3,7 @@ use super::component_tables::component_default_table;
 use super::console::ConsoleEntry;
 use super::field_path::default_value_for_type;
 use super::field_values::invalid_component_input;
+use super::requirements::with_requirements;
 use super::{
     component_attaches_to, component_dimension_label, dimension_label, EditorState,
     EditorStateError, NodeDimension,
@@ -62,6 +63,7 @@ impl EditorState {
             descriptor.name.clone(),
             acacia_binary::Value::Table(component_default_table(&descriptor)),
         );
+        let added = self.add_missing_requirements(&mut next_node, &descriptor)?;
         self.sweep_unreachable_references(&mut next_node)
             .map_err(|message| invalid_component_input(&descriptor.name, "", "", message))?;
         next_node.refresh_inspector_fields();
@@ -70,7 +72,11 @@ impl EditorState {
         let mut after = self.current_world_state();
         after.nodes[index] = next_node;
         after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!("Attached {} to {label_name}.", descriptor.display_name);
+        after.viewport_status = format!(
+            "Attached {} to {label_name}{}.",
+            descriptor.display_name,
+            with_requirements(&added)
+        );
 
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
@@ -90,6 +96,7 @@ impl EditorState {
             .find_component_descriptor(component)
             .cloned()
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        self.refuse_removal_while_required(node_id, &descriptor.name)?;
         if self.try_remove_instance_component_with_reference_graph(node_id, &descriptor.name)? {
             return Ok(());
         }

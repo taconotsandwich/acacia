@@ -158,11 +158,38 @@ fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescrip
     let mut descriptor = ComponentDescriptor::new(key, name, ComponentDimension::Any)
         .with_authoring(display_name, category, classification);
     descriptor.menu_order = script.menu_order;
+    descriptor.required = script
+        .requires
+        .iter()
+        .map(|required| {
+            required_ref(required).ok_or_else(|| {
+                format!(
+                    "{}: requires {required:?}, not a component name",
+                    script.name
+                )
+            })
+        })
+        .collect::<Result<_, _>>()?;
     descriptor.fields = document_fields(&script.fields, &script.name)?;
     descriptor
         .validate()
         .map_err(|error| format!("{}: {error}", script.name))?;
     Ok(descriptor)
+}
+
+/// What one name a script requires refers to: a derived `<crate>::<Type>`
+/// name is that Rust script, and a plain identifier is the engine component
+/// registered under it, keyed the way the node registry keys it.
+fn required_ref(name: &str) -> Option<DescriptorRef> {
+    if name.contains("::") {
+        return DescriptorKey::new(format!("{SCRIPT_KEY_PREFIX}{name}"))
+            .ok()
+            .map(DescriptorRef::new);
+    }
+    let identifier = !name.is_empty()
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    identifier.then(|| acacia_node::default_descriptor_ref_for_component(name))
 }
 
 /// The category and display name a script's menu path places it under:

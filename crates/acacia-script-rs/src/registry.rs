@@ -212,6 +212,7 @@ pub struct ScriptTypeEntry {
     field_access: Option<crate::field_access::ScriptFieldAccess>,
     layout_claims: Vec<DeclaredLayoutClaim>,
     presentation: ScriptPresentation,
+    requires: Vec<String>,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
 }
@@ -246,6 +247,12 @@ impl ScriptTypeEntry {
     /// Where the script sits in the editor's Add Component menu.
     pub fn presentation(&self) -> ScriptPresentation {
         self.presentation
+    }
+
+    /// The names of the scripts and engine components the script requires on
+    /// its entity, in declaration order.
+    pub fn requires(&self) -> &[String] {
+        &self.requires
     }
 
     /// `size_of` the script type (blob-column stride).

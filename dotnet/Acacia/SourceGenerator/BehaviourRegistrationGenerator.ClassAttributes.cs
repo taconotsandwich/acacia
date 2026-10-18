@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -82,6 +84,43 @@ namespace Acacia.SourceGenerator
                 menuPath = null;
             }
             return new ScriptPresentationInfo(menuPath, menuOrder, hide != null);
+        }
+
+        /// <summary>
+        /// Reads <c>[RequireComponent]</c> on the script and on every base class,
+        /// since the attribute is inherited, once per descriptor key. A required
+        /// script carries the type id it registers under, so the runtime can stage
+        /// it before the dependent; a native component is named by its key alone.
+        /// </summary>
+        private static List<RequiredComponentInfo> ReadRequiredComponents(INamedTypeSymbol symbol)
+        {
+            var required = new List<RequiredComponentInfo>();
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            for (INamedTypeSymbol? current = symbol; current != null; current = current.BaseType)
+            {
+                foreach (AttributeData attr in current.GetAttributes())
+                {
+                    if (!IsExactEngineType(attr.AttributeClass, "RequireComponentAttribute") ||
+                        attr.ConstructorArguments.Length != 1 ||
+                        attr.ConstructorArguments[0].Value is not INamedTypeSymbol requiredType)
+                    {
+                        continue;
+                    }
+                    string key = DescriptorKeyForComponentType(requiredType);
+                    if (!keys.Add(key))
+                        continue;
+                    ulong? scriptTypeId = null;
+                    if (InheritsFrom(requiredType, BehaviourName))
+                    {
+                        string name = requiredType
+                            .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                            .Replace("global::", string.Empty);
+                        scriptTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
+                    }
+                    required.Add(new RequiredComponentInfo(key, scriptTypeId));
+                }
+            }
+            return required;
         }
 
         /// <summary>

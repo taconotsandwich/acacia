@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
@@ -292,6 +293,69 @@ public partial class SourceGeneratorTests
 
         foreach (string mapping in removedMappings)
             Assert.DoesNotContain(mapping, source);
+    }
+
+    [Fact]
+    public void RequireComponent_SplitsScriptsFromNativeComponentsAndReadsBaseClasses()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+            using Acacia.Engine.Navigation3D;
+
+            namespace MyGame
+            {
+                public sealed partial class Armor : AcaciaScript
+                {
+                }
+
+                [RequireComponent(typeof(NavMeshAgent3D))]
+                public abstract class Walker : AcaciaScript
+                {
+                }
+
+                [RequireComponent(typeof(Armor))]
+                [RequireComponent(typeof(NavMeshAgent3D))]
+                public sealed partial class Health : Walker
+                {
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRequireComponentSplitTest",
+            new[] { tree },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string registration = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "ScriptRegistration.g.cs")
+            .SourceText.ToString();
+        ulong health = XxHash64.Hash(Encoding.UTF8.GetBytes("MyGame.Health"));
+        ulong armor = XxHash64.Hash(Encoding.UTF8.GetBytes("MyGame.Armor"));
+        Assert.Contains(
+            $"ScriptRuntime.SetScriptRequiredComponents(0x{health:X16}UL, new ulong[] {{ 0x{armor:X16}UL }});",
+            registration,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            $"ScriptRuntime.SetScriptRequiredNativeComponents(0x{health:X16}UL, new string[] {{ \"acacia.navigation3d.NavMeshAgent3D\" }});",
+            registration,
+            StringComparison.Ordinal);
+
+        string source = string.Join(
+            "\n",
+            result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
+        Assert.Contains("script://GameAssembly/MyGame.Armor", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("acacia.component.Armor", source, StringComparison.Ordinal);
     }
 
     [Fact]

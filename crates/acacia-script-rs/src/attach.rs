@@ -6,19 +6,23 @@
 //! the node loader stages per entity - and, for each script name registered in
 //! the host [`NativeScriptRegistry`], it:
 //!
-//! 1. **Default-constructs** an owned script value (the record's
+//! 1. **Meets what the script requires** (`#[script(requires(..))]`): a
+//!    required Rust script the entity lacks is attached beside it with its
+//!    field defaults, ahead of it, and a required engine component the entity
+//!    lacks is added with its defaults,
+//! 2. **Default-constructs** an owned script value (the record's
 //!    construct thunk),
-//! 2. **Deserializes** the authored `#[field]` values onto it (the record's
+//! 3. **Deserializes** the authored `#[field]` values onto it (the record's
 //!    deserialize thunk) - so the instance is *fully initialized before it ever
 //!    enters its column*,
-//! 3. **Moves** the initialized value into the entity's typed script column,
-//! 4. **Consumes** the name from `PendingScriptFields` - the router is
+//! 4. **Moves** the initialized value into the entity's typed script column,
+//! 5. **Consumes** the name from `PendingScriptFields` - the router is
 //!    *single-owner*, so the managed (C#) pass never sees a name a native script
 //!    claimed,
-//! 5. **Seeds the instance's lifecycle bookkeeping** from the authored `enabled`
+//! 6. **Seeds the instance's lifecycle bookkeeping** from the authored `enabled`
 //!    flag ([`crate::lifecycle`]) - *before* any callback runs, so a callback
 //!    that toggles its own instance writes into a live entry,
-//! 6. **Fires the attach-time callbacks** - `Awake` then `OnEnable`, in that
+//! 7. **Fires the attach-time callbacks** - `Awake` then `OnEnable`, in that
 //!    order, gated exactly as the managed attach gates them (see
 //!    [`run_attach_callbacks`]).
 //!
@@ -48,12 +52,15 @@ use crate::registry::records::DeserializeStatus;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 use crate::transitions::{self, ColumnTransitions};
 
+mod requirements;
+
 /// The outcome of one native attach pass.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct NativeAttachReport {
     /// How many native script instances were initialized and attached.
     pub attached: usize,
-    /// Per-script failures (deserialization errors, or missing columns).
+    /// Per-script failures (deserialization errors, missing columns, or
+    /// requirements that cannot be met).
     pub failures: Vec<NativeAttachFailure>,
 }
 
@@ -81,7 +88,7 @@ pub struct NativeAttachFailure {
 }
 
 /// Why a native attach failed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NativeAttachError {
     /// The deserialize thunk rejected the authored payload with this status. The
     /// name is consumed (single-owner) and no instance is attached.
@@ -91,6 +98,10 @@ pub enum NativeAttachError {
     /// the column exists, can attach it. Unreachable when boot orders the passes
     /// correctly; recorded rather than panicked so a mis-ordering is visible.
     ColumnNotRegistered,
+    /// Something the script requires is missing and cannot be added; the
+    /// detail names it and why. The name is consumed (single-owner) and no
+    /// instance is attached, and neither is whatever requires this script.
+    UnmetRequirement(String),
     #[cfg(feature = "replication")]
     MissingExistingStorage,
 }
@@ -129,13 +140,21 @@ pub fn attach_pending_native_scripts(
     if staged.is_empty() {
         return report;
     }
-    // Deterministic attach order (HashMap iteration is not): by entity, then name.
+    // Deterministic attach order (HashMap iteration is not): by entity, then
+    // name, except that a script follows the scripts it requires.
     staged.sort_by(|a, b| {
         a.entity
             .index()
             .cmp(&b.entity.index())
             .then_with(|| a.name.cmp(&b.name))
     });
+    for failure in requirements::complete_requirements(world, registry, &mut staged) {
+        consume_name(world, failure.entity, pending_id, &failure.script);
+        report.failures.push(failure);
+    }
+    if staged.is_empty() {
+        return report;
+    }
 
     // Attach-time callbacks need a context; build the timing and a fresh resolver
     // once for the whole pass.

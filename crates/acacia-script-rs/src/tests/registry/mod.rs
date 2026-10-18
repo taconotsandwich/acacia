@@ -77,6 +77,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         field_defaults: &[],
         layout_claims: &[],
         presentation: crate::registry::records::ScriptPresentation::NONE,
+        requires: &[],
     }
 }
 

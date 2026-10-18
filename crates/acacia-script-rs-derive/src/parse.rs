@@ -73,6 +73,7 @@ struct ScriptArgs {
     execution_order: i32,
     network_contract: Option<syn::LitStr>,
     menu: MenuPlacement,
+    requires: Vec<Path>,
 }
 
 /// A fully parsed, validated `#[script]` application.
@@ -90,6 +91,9 @@ pub struct ScriptInput {
     pub network_contract: Option<syn::LitStr>,
     /// Where the script sits in the Add Component menu.
     pub menu: MenuPlacement,
+    /// The scripts and components named in `requires(..)`: attaching the
+    /// script adds whichever the node lacks.
+    pub requires: Vec<Path>,
     /// Members marked `#[field]`: the authored fields the attach router reads
     /// and assigns from node-file data at attach time.
     pub fields: Vec<FieldSpec>,
@@ -112,6 +116,7 @@ impl ScriptInput {
             execution_order: args.execution_order,
             network_contract: args.network_contract,
             menu: args.menu,
+            requires: args.requires,
             fields: parsed.fields,
         })
     }
@@ -218,6 +223,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
     let mut menu = MenuPlacement::default();
     let mut menu_order: Option<i32> = None;
     let mut hide_in_menu: Option<Path> = None;
+    let mut requires: Option<Vec<Path>> = None;
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
@@ -282,6 +288,12 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                 }
                 hide_in_menu = Some(path);
             }
+            Meta::List(list) if list.path.is_ident("requires") => {
+                if requires.is_some() {
+                    return Err(syn::Error::new_spanned(&list.path, "duplicate `requires`"));
+                }
+                requires = Some(parse_requires(&list)?);
+            }
             Meta::List(list) if list.path.is_ident("access") => {
                 access = parse_access(list.tokens)?;
             }
@@ -298,8 +310,8 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                 return Err(syn::Error::new_spanned(
                     other,
                     "unknown `#[script]` argument; expected `access(..)`, \
-                     `execution_order(..)`, `network_contract`, `menu`, `menu_order` or \
-                     `hide_in_menu`",
+                     `execution_order(..)`, `network_contract`, `menu`, `menu_order`, \
+                     `hide_in_menu` or `requires(..)`",
                 ));
             }
         }
@@ -320,7 +332,32 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
         execution_order: execution_order.unwrap_or(0),
         network_contract,
         menu,
+        requires: requires.unwrap_or_default(),
     })
+}
+
+/// Parse `requires(A, path::B, ..)`: one or more distinct script or component
+/// types.
+fn parse_requires(list: &syn::MetaList) -> syn::Result<Vec<Path>> {
+    let paths = Punctuated::<Path, Token![,]>::parse_terminated.parse2(list.tokens.clone())?;
+    if paths.is_empty() {
+        return Err(syn::Error::new_spanned(
+            list,
+            "`requires` names one or more script or component types, e.g. `requires(Armor)`",
+        ));
+    }
+    let mut seen = Vec::<String>::new();
+    for path in &paths {
+        let spelled = path.to_token_stream().to_string();
+        if seen.contains(&spelled) {
+            return Err(syn::Error::new_spanned(
+                path,
+                format!("`requires` names `{spelled}` twice"),
+            ));
+        }
+        seen.push(spelled);
+    }
+    Ok(paths.into_iter().collect())
 }
 
 /// Why `path` is not an Add Component menu path (one or more `/`-separated

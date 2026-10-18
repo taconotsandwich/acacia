@@ -256,3 +256,76 @@ fn attach_script_to_node_writes_and_detach_removes() {
         .scripts
         .contains_key("Game.SampleBehaviour"));
 }
+
+/// A world whose `Game.Health` script requires the `Game.Motor` script and the
+/// native AudioListener, both still absent from the node.
+fn world_with_health_requirements() -> (EditorState, String) {
+    let (mut state, node_id) = world_with_script_behaviors(&[]);
+    state.set_component_manifest(audio_listener_manifest());
+    let motor = script_behavior("Game.Motor");
+    let mut health = script_behavior("Game.Health");
+    health.descriptor.required = vec![
+        acacia_api_desc::DescriptorRef::new(motor.descriptor.key.clone()),
+        acacia_api_desc::DescriptorRef::new(
+            DescriptorKey::new("acacia.audio.AudioListener").unwrap(),
+        ),
+    ];
+    state.set_script_behavior_manifest(vec![health, motor], None);
+    (state, node_id)
+}
+
+#[test]
+fn attach_script_adds_required_components_in_one_undo_step() {
+    let (mut state, node_id) = world_with_health_requirements();
+
+    state
+        .attach_script_to_node(&node_id, "Game.Health")
+        .unwrap();
+
+    let node = &state.to_node_file().unwrap().nodes[0];
+    assert!(node.scripts.contains_key("Game.Health"));
+    assert!(node.scripts.contains_key("Game.Motor"));
+    assert!(node.components.contains_key("AudioListener"));
+
+    state.undo().expect("the attach is undoable");
+    let node = &state.to_node_file().unwrap().nodes[0];
+    assert!(node.scripts.is_empty(), "{:?}", node.scripts.keys());
+    assert!(node.components.is_empty(), "{:?}", node.components.keys());
+    assert!(state.undo().is_none(), "the attach took more than one step");
+
+    state.redo().expect("the attach is redoable");
+    let node = &state.to_node_file().unwrap().nodes[0];
+    assert_eq!(node.scripts.len(), 2);
+    assert!(node.components.contains_key("AudioListener"));
+}
+
+#[test]
+fn removing_what_an_attached_script_requires_is_refused() {
+    let (mut state, node_id) = world_with_health_requirements();
+    state
+        .attach_script_to_node(&node_id, "Game.Health")
+        .unwrap();
+
+    assert!(matches!(
+        state.detach_script_from_node(&node_id, "Game.Motor"),
+        Err(EditorStateError::RequiredByAttached { required, dependent })
+            if required == "Game.Motor" && dependent == "Game.Health"
+    ));
+    assert!(matches!(
+        state.remove_component_from_node(&node_id, "AudioListener"),
+        Err(EditorStateError::RequiredByAttached { required, dependent })
+            if required == "AudioListener" && dependent == "Game.Health"
+    ));
+
+    state
+        .detach_script_from_node(&node_id, "Game.Health")
+        .unwrap();
+    state
+        .detach_script_from_node(&node_id, "Game.Motor")
+        .unwrap();
+    state
+        .remove_component_from_node(&node_id, "AudioListener")
+        .unwrap();
+    let node = &state.to_node_file().unwrap().nodes[0];
+    assert!(node.scripts.is_empty() && node.components.is_empty());
+}

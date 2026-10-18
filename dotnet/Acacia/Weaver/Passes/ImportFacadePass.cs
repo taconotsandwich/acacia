@@ -220,8 +220,6 @@ public sealed partial class ImportFacadePass : IWeaverPass
         ushort mask = ComputeCallbackMask(script);
 
         int executionOrder = 0;
-        var requiredComponents = new List<ulong>();
-        var requiredComponentNames = new List<string>();
         foreach (CustomAttribute attr in script.CustomAttributes)
         {
             if (IsEngineType(attr.AttributeType, ExecutionOrderAttributeFullName) &&
@@ -230,19 +228,67 @@ public sealed partial class ImportFacadePass : IWeaverPass
             {
                 executionOrder = order;
             }
-            else if (IsEngineType(attr.AttributeType, RequireComponentAttributeFullName) &&
-                attr.ConstructorArguments.Count == 1 &&
-                attr.ConstructorArguments[0].Value is TypeReference reqType)
-            {
-                string reqFqn = reqType.FullName.Replace('/', '.');
-                requiredComponents.Add(XxHash64.Hash(Encoding.UTF8.GetBytes(reqFqn)));
-                requiredComponentNames.Add(reqType.Name);
-            }
         }
 
         return new ScriptModel(
             script, ctor, fullName, typeId, mask, executionOrder,
-            requiredComponents, requiredComponentNames, ScriptDimension(script));
+            ReadRequiredComponents(script), ScriptDimension(script));
+    }
+
+    // [RequireComponent] on the script and on every base class above it, since
+    // the attribute is inherited, once per descriptor key. A required script
+    // carries the type id it registers under, the same as the generator gives
+    // it; a native component is named by its descriptor key alone.
+    private static List<RequiredComponent> ReadRequiredComponents(TypeDefinition script)
+    {
+        var required = new List<RequiredComponent>();
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        for (TypeDefinition? current = script; current is not null; current = ResolveGameBase(current))
+        {
+            foreach (CustomAttribute attr in current.CustomAttributes)
+            {
+                if (!IsEngineType(attr.AttributeType, RequireComponentAttributeFullName) ||
+                    attr.ConstructorArguments.Count != 1 ||
+                    attr.ConstructorArguments[0].Value is not TypeReference requiredType)
+                {
+                    continue;
+                }
+                string requiredName = requiredType.FullName.Replace('/', '.');
+                bool isScript = TryResolve(requiredType) is { } definition &&
+                    InheritsEngineType(definition, ManagedTypeNames.AcaciaScript);
+                string key = isScript
+                    ? "script://GameAssembly/" + requiredName
+                    : DefaultDescriptorKeyForComponent(requiredType.Name);
+                if (!keys.Add(key))
+                    continue;
+                required.Add(new RequiredComponent(
+                    key,
+                    isScript ? XxHash64.Hash(Encoding.UTF8.GetBytes(requiredName)) : null));
+            }
+        }
+        return required;
+    }
+
+    // The base class of `type` while it is still game code; the engine's own
+    // script bases carry no requirements.
+    private static TypeDefinition? ResolveGameBase(TypeDefinition type)
+    {
+        TypeDefinition? baseType = type.BaseType is null ? null : TryResolve(type.BaseType);
+        return baseType is null || baseType.Module.Assembly.Name.Name == EngineAssemblyName
+            ? null
+            : baseType;
+    }
+
+    private static TypeDefinition? TryResolve(TypeReference type)
+    {
+        try
+        {
+            return type.Resolve();
+        }
+        catch (AssemblyResolutionException)
+        {
+            return null;
+        }
     }
 
     private static string ScriptDimension(TypeDefinition script)

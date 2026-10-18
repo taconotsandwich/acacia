@@ -94,6 +94,8 @@ mod node_transforms;
 mod node_validation;
 #[path = "state/reference_field_commands.rs"]
 mod reference_field_commands;
+#[path = "state/requirements.rs"]
+mod requirements;
 #[path = "state/revised.rs"]
 mod revised;
 #[path = "state/script_commands.rs"]

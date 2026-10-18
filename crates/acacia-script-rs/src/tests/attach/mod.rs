@@ -131,3 +131,4 @@ fn script<T: 'static>(
 
 mod command_scopes;
 mod lifecycle;
+mod requirements;

@@ -63,6 +63,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
     let execution_order = input.execution_order;
     let presentation = presentation(&input.menu);
+    let (requires_static, requires_assign) = requires(&input.requires);
 
     let (probe_traits, slots) = callback_slots(ident);
 
@@ -110,6 +111,8 @@ pub fn script(input: &ScriptInput) -> TokenStream {
 
             #claims_static
 
+            #requires_static
+
             // Assemble the record at runtime: the probes below only resolve at a
             // concrete type, which `const` context cannot express - and the
             // concrete type, which `const` context cannot express.
@@ -129,6 +132,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                     ::core::marker::PhantomData)).behavior_slot();
                 __acacia_record.execution_order = #execution_order;
                 __acacia_record.presentation = #presentation;
+                #requires_assign
                 __acacia_record.network_type_id =
                     ::acacia_script_rs::ScriptTypeId::from_name(#network_name).0;
                 let (__acacia_rpc_methods, __acacia_rpc_thunk) =
@@ -223,6 +227,26 @@ fn presentation(menu: &MenuPlacement) -> TokenStream {
             hide_in_menu: #hidden,
         }
     }
+}
+
+/// The record's `requires`: one name thunk per type `#[script(requires(..))]`
+/// lists, each the `Component` name that type registers its column under, so
+/// a Rust script and an engine component resolve the same way. Nothing is
+/// emitted when the script requires nothing.
+fn requires(required: &[syn::Path]) -> (TokenStream, TokenStream) {
+    if required.is_empty() {
+        return (TokenStream::new(), TokenStream::new());
+    }
+    let count = required.len();
+    let statics = quote! {
+        static __ACACIA_REQUIRES: [fn() -> &'static ::core::primitive::str; #count] = [
+            #( <#required as ::acacia_script_rs::__private::Component>::name, )*
+        ];
+    };
+    let assign = quote! {
+        __acacia_record.requires = &__ACACIA_REQUIRES;
+    };
+    (statics, assign)
 }
 
 /// A declared type's identity name derived from `CARGO_CRATE_NAME` and its

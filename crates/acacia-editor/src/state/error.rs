@@ -145,6 +145,16 @@ pub enum EditorStateError {
         reason: &'static str,
     },
 
+    #[error("'{dependent}' requires '{required}', which {reason}")]
+    UnresolvedRequirement {
+        dependent: String,
+        required: String,
+        reason: String,
+    },
+
+    #[error("cannot remove '{required}' while '{dependent}' on the same node requires it")]
+    RequiredByAttached { required: String, dependent: String },
+
     #[error(
         "a general node has no transform of any kind, so it cannot be created with \
          a transform; create a 2D or 3D node to place it"

@@ -34,6 +34,9 @@ pub struct ScriptTypeInfo {
     /// Script types that must be present on an entity when this script is attached.
     /// Each entry is the `ScriptTypeId` of a required script type.
     pub required_components: Vec<ScriptTypeId>,
+    /// Native components that must be present on an entity when this script is
+    /// attached, by descriptor key. A key naming a group is met by any member.
+    pub required_native_components: Vec<String>,
     pub network_type_id: u64,
     pub rpc_methods: Vec<crate::script_rpc::ScriptRpcMethod>,
 }
@@ -221,6 +224,7 @@ impl ScriptTypeMap {
                         || info.field_blob_alignment != candidate.field_blob_alignment
                         || info.user_field_size != candidate.user_field_size
                         || info.required_components != candidate.required_components
+                        || info.required_native_components != candidate.required_native_components
                         || info.rpc_methods != candidate.rpc_methods
                 })
             })
@@ -318,6 +322,7 @@ impl ScriptTypeMap {
                     field_blob_alignment,
                     user_field_size,
                     required_components: Vec::new(),
+                    required_native_components: Vec::new(),
                     network_type_id: script_type_id.0,
                     rpc_methods: Vec::new(),
                 },
@@ -351,6 +356,7 @@ impl ScriptTypeMap {
                     field_blob_alignment: 1,
                     user_field_size: 0,
                     required_components: Vec::new(),
+                    required_native_components: Vec::new(),
                     network_type_id: script_type_id.0,
                     rpc_methods: Vec::new(),
                 },
@@ -449,6 +455,39 @@ impl ScriptTypeMap {
         self.type_map
             .get(&script_type_id)
             .map_or(&[], |i| &i.required_components)
+    }
+
+    /// Set the native components, by descriptor key, a registered script type
+    /// requires.
+    pub fn set_required_native_components(
+        &mut self,
+        script_type_id: ScriptTypeId,
+        components: Vec<String>,
+    ) {
+        if let Some(staged) = self.staged.as_mut() {
+            if let Some(info) = staged.type_map.get_mut(&script_type_id) {
+                info.required_native_components = components;
+            }
+            return;
+        }
+        let changed = self.type_map.get_mut(&script_type_id).is_some_and(|info| {
+            if info.required_native_components == components {
+                return false;
+            }
+            info.required_native_components = components;
+            true
+        });
+        if changed {
+            self.advance_active_revision();
+        }
+    }
+
+    /// Get the native components, by descriptor key, a registered script type
+    /// requires.
+    pub fn required_native_components(&self, script_type_id: ScriptTypeId) -> &[String] {
+        self.type_map
+            .get(&script_type_id)
+            .map_or(&[], |i| &i.required_native_components)
     }
 
     /// Register fixed-field storage metadata for a script type.

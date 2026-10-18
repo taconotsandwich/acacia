@@ -131,7 +131,17 @@ params = [
     { name = "component_ids", type = "*const u64" },
     { name = "count", type = "i32" },
 ]
-doc = "Set the required component type IDs for a script type."
+doc = "Set the required script type IDs for a script type."
+
+[[functions]]
+name = "acacia_script_set_required_native_components"
+returns = "StatusCode"
+params = [
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "keys_ptr", type = "*const u8" },
+    { name = "keys_len", type = "i32" },
+]
+doc = "Set the native components a script type requires, as newline-separated UTF-8 descriptor keys."
 
 [[functions]]
 name = "acacia_field_map_load"

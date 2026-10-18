@@ -154,6 +154,10 @@ public partial class SourceGeneratorTests
             $"SetScriptRequiredComponents(0x{identityTypeId:X16}UL",
             registrationSource,
             StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            $"SetScriptRequiredNativeComponents(0x{identityTypeId:X16}UL",
+            registrationSource,
+            StringComparison.Ordinal);
 
         string fieldMetadataSource = Assert.Single(
                 result.GeneratedSources,

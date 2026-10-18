@@ -365,7 +365,7 @@ namespace Acacia.SourceGenerator
                     ? ",\"classification\":{\"authoring\":false,\"runtimeOnly\":false,\"hidden\":true,\"serializable\":true,\"scriptVisible\":true}"
                     : ",\"classification\":{\"authoring\":true,\"runtimeOnly\":false,\"hidden\":false,\"serializable\":true,\"scriptVisible\":true}");
                 sb.Append(",\"required\":");
-                AppendRequiredDescriptorRefsJson(sb, behaviour.RequiredComponentNames);
+                AppendRequiredDescriptorRefsJson(sb, behaviour.RequiredComponents);
                 sb.Append(",\"fields\":");
                 AppendDescriptorFieldsJson(sb, behaviour.SerializableFields);
                 sb.Append('}');

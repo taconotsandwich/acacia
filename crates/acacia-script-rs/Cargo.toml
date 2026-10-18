@@ -44,9 +44,16 @@ replication = ["std", "acacia-scripting-core/managed-data"]
 assets = [
     "std",
     "dep:acacia-loader",
-    "dep:acacia-node",
+    "node-components",
+    "acacia-node/script-spawn",
     "acacia-scripting-core/assets",
 ]
+# What a script requires (`#[script(requires(..))]`) from the engine: with this
+# on, the attach adds a missing engine component with its defaults through the
+# node component registry, and a member of a component group satisfies a
+# requirement on the group. Without it the attach can only find an engine
+# component by its exact name and fails a script whose requirement is missing.
+node-components = ["dep:acacia-node"]
 dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node?/dimension-2d",
@@ -59,7 +66,7 @@ dimension-3d = [
 ]
 
 [dependencies]
-acacia-node = { path = "../acacia-node", default-features = false, features = ["script-spawn"], optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }

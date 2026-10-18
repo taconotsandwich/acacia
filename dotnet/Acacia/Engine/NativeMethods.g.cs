@@ -17992,7 +17992,7 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Set the required component type IDs for a script type.</summary>
+    /// <summary>Set the required script type IDs for a script type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_required_components")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_script_set_required_components_native(ScriptTypeId type_id, IntPtr component_ids, int count);
@@ -18011,6 +18011,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_script_set_required_components", __ffiStart);
+        }
+    }
+
+    /// <summary>Set the native components a script type requires, as newline-separated UTF-8 descriptor keys.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_required_native_components")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_set_required_native_components_native(ScriptTypeId type_id, IntPtr keys_ptr, int keys_len);
+
+    internal static StatusCode acacia_script_set_required_native_components(ScriptTypeId type_id, IntPtr keys_ptr, int keys_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_set_required_native_components_native(type_id, keys_ptr, keys_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_set_required_native_components_native(type_id, keys_ptr, keys_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_script_set_required_native_components", __ffiStart);
         }
     }
 

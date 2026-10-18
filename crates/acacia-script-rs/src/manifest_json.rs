@@ -181,6 +181,7 @@ fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
         menu: entry.presentation().menu.map(str::to_owned),
         menu_order: entry.presentation().menu_order,
         hide_in_menu: entry.presentation().hide_in_menu,
+        requires: entry.requires().to_vec(),
     }
 }
 

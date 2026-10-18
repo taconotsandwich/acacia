@@ -32,6 +32,7 @@ pub use registry::{
     acacia_script_register_type, acacia_script_registration_begin,
     acacia_script_registration_commit, acacia_script_set_execution_order,
     acacia_script_set_lifecycle_descriptor, acacia_script_set_required_components,
+    acacia_script_set_required_native_components,
 };
 
 pub(crate) fn remove_script_packet_entity(

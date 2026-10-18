@@ -1,4 +1,4 @@
-error: unknown `#[script]` argument; expected `access(..)`, `execution_order(..)`, `network_contract`, `menu`, `menu_order` or `hide_in_menu`
+error: unknown `#[script]` argument; expected `access(..)`, `execution_order(..)`, `network_contract`, `menu`, `menu_order`, `hide_in_menu` or `requires(..)`
  --> tests/fixtures/scripting/fail/script_unknown_argument.rs:3:10
   |
 3 | #[script(unknown)]

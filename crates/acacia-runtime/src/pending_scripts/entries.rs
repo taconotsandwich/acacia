@@ -1,4 +1,5 @@
 use super::ordering::{order_pending_script_entries, PendingScriptOrderingFailure};
+use super::requirements::PendingRequirementFailure;
 use super::ManagedScriptAttachReport;
 use acacia_ecs::IncludeInactive;
 
@@ -15,8 +16,11 @@ pub(super) struct PendingScriptRecordKey {
     pub(super) script_name: String,
 }
 
+/// Every pending script except those in `excluded`, ordered so what a script
+/// requires attaches before it.
 pub(super) fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
+    excluded: &[PendingRequirementFailure],
 ) -> (
     Vec<PendingManagedScriptEntry>,
     Vec<PendingScriptOrderingFailure>,
@@ -27,6 +31,11 @@ pub(super) fn collect_pending_managed_script_entries(
         |entity, pending| {
             let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
             for (script_name, field_payload) in &pending.scripts {
+                if excluded.iter().any(|failure| {
+                    failure.entity_bits == entity_bits && failure.script_name == *script_name
+                }) {
+                    continue;
+                }
                 entries.push(PendingManagedScriptEntry {
                     entity_bits,
                     script_name: script_name.clone(),

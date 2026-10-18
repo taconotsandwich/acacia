@@ -233,3 +233,50 @@ fn animator_descriptor_keys_match_the_shared_managed_fixture() {
         assert_eq!(default_descriptor_key_for_component(name).as_str(), key);
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]
+#[serde(default)]
+struct TestMotor {
+    speed: u32,
+}
+
+impl Default for TestMotor {
+    fn default() -> Self {
+        Self { speed: 7 }
+    }
+}
+
+#[test]
+fn add_default_component_adds_the_defaults_and_refuses_a_group() {
+    let mut world = World::new();
+    world.register_component::<TestMotor>("TestMotor");
+    let mut registry = NodeComponentRegistry::new();
+    let mut motor = component_descriptor(
+        DescriptorKey::new("acacia.test.Motor").unwrap(),
+        "TestMotor",
+        ComponentDimension::Any,
+    );
+    let group = DescriptorKey::new("acacia.test.Drive").unwrap();
+    motor.groups.push(DescriptorRef::new(group.clone()));
+    registry.register_with_component_descriptor::<TestMotor>("TestMotor", motor);
+    world.insert_resource(registry);
+    let entity = world.spawn();
+
+    assert!(!has_component_by_key(&world, entity, "acacia.test.Drive"));
+    assert!(matches!(
+        add_default_component(&mut world, entity, "acacia.test.Drive"),
+        Err(NodeError::ComponentGroup { .. })
+    ));
+    assert!(matches!(
+        add_default_component(&mut world, entity, "acacia.test.Missing"),
+        Err(NodeError::UnknownComponent(key)) if key == "acacia.test.Missing"
+    ));
+
+    assert_eq!(
+        add_default_component(&mut world, entity, "acacia.test.Motor").unwrap(),
+        "TestMotor"
+    );
+    assert_eq!(world.get_component::<TestMotor>(entity).unwrap().speed, 7);
+    assert!(has_component_by_key(&world, entity, "acacia.test.Motor"));
+    assert!(has_component_by_key(&world, entity, "acacia.test.Drive"));
+}

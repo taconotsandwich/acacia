@@ -237,8 +237,7 @@ namespace Acacia.SourceGenerator
         public List<SerializableFieldInfo> SerializableFields { get; }
         public List<AggregateFieldInfo> AggregateFields { get; }
         public Location? Location { get; }
-        public List<ulong> RequiredComponentTypeIds { get; }
-        public List<string> RequiredComponentNames { get; }
+        public List<RequiredComponentInfo> RequiredComponents { get; }
         public bool IsPartial { get; }
         public IReadOnlyList<ReferenceTypeInfo> ReferenceTypes { get; }
         public IReadOnlyList<ReferenceViolation> ReferenceViolations { get; }
@@ -246,7 +245,7 @@ namespace Acacia.SourceGenerator
         public ScriptPresentationInfo Presentation { get; }
         public IReadOnlyList<ClassAttributeViolation> ClassAttributeViolations { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, ushort callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null, ScriptPresentationInfo? presentation = null, IReadOnlyList<ClassAttributeViolation>? classAttributeViolations = null)
+        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, ushort callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<RequiredComponentInfo>? requiredComponents = null, IReadOnlyList<ReferenceTypeInfo>? referenceTypes = null, IReadOnlyList<ReferenceViolation>? referenceViolations = null, IReadOnlyList<ReplicatedFieldViolation>? replicationViolations = null, ScriptPresentationInfo? presentation = null, IReadOnlyList<ClassAttributeViolation>? classAttributeViolations = null)
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
@@ -260,8 +259,7 @@ namespace Acacia.SourceGenerator
             SerializableFields = serializableFields;
             AggregateFields = aggregateFields;
             Location = location;
-            RequiredComponentTypeIds = requiredComponentTypeIds ?? new List<ulong>();
-            RequiredComponentNames = requiredComponentNames ?? new List<string>();
+            RequiredComponents = requiredComponents ?? new List<RequiredComponentInfo>();
             IsPartial = isPartial;
             ReferenceTypes = referenceTypes ?? Array.Empty<ReferenceTypeInfo>();
             ReferenceViolations = referenceViolations ?? Array.Empty<ReferenceViolation>();
@@ -294,6 +292,22 @@ namespace Acacia.SourceGenerator
     }
 
     /// <summary>A class attribute whose arguments the script cannot carry.</summary>
+    /// <summary>
+    /// One <c>[RequireComponent]</c> of a script: the descriptor key of what it
+    /// names and, when that is a script, its type id.
+    /// </summary>
+    internal sealed class RequiredComponentInfo
+    {
+        public string DescriptorKey { get; }
+        public ulong? ScriptTypeId { get; }
+
+        public RequiredComponentInfo(string descriptorKey, ulong? scriptTypeId)
+        {
+            DescriptorKey = descriptorKey;
+            ScriptTypeId = scriptTypeId;
+        }
+    }
+
     internal sealed class ClassAttributeViolation
     {
         public string Reason { get; }

@@ -80,6 +80,7 @@ fn mover() -> ScriptJson {
         menu: None,
         menu_order: 0,
         hide_in_menu: false,
+        requires: Vec::new(),
     }
 }
 
@@ -113,6 +114,46 @@ fn native_script_entry_carries_its_classification() {
     let parsed: acacia_api_desc::ComponentDescriptor =
         serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
+}
+
+#[test]
+fn native_script_requires_lowers_to_required_descriptors() {
+    let descriptor = behavior_descriptor(ScriptJson {
+        requires: vec![
+            "project::Armor".into(),
+            "NavMeshAgent3D".into(),
+            "Listener".into(),
+        ],
+        ..mover()
+    })
+    .unwrap();
+    let keys = descriptor["required"]
+        .as_array()
+        .expect("a script that requires something lists it")
+        .iter()
+        .map(|required| required["key"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        keys,
+        [
+            "script://Rust/project::Armor",
+            "acacia.navigation3d.NavMeshAgent3D",
+            "acacia.component.Listener",
+        ]
+    );
+    assert!(behavior_descriptor(mover())
+        .unwrap()
+        .get("required")
+        .is_none());
+
+    for name in ["", "Bad Name", "acacia.core.Transform3D", "9Lives"] {
+        let error = behavior_descriptor(ScriptJson {
+            requires: vec![name.into()],
+            ..mover()
+        })
+        .unwrap_err();
+        assert!(error.contains("not a component name"), "{name:?}: {error}");
+    }
 }
 
 #[test]
