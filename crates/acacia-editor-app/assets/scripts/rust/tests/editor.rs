@@ -360,6 +360,60 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
     thread.stop().unwrap();
 }
 
+/// A key typed after the press that focuses a field, before the frame that
+/// handles the press, belongs to the field. It edits the name, and the
+/// window's shortcut scope, which deletes the selection on Backspace, leaves
+/// it: the scope reads that the window takes text in the same frame focus
+/// moved in, not a frame later.
+#[test]
+fn key_in_the_focusing_frame_types_and_fires_no_shortcut() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    let nodes = shortcut_scope::node_count(&thread);
+    let shown = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let field = document.element_handle("inspector-name").unwrap();
+        acacia_ui::presentation_text(document, field).unwrap()
+    };
+    let name = shown(&app);
+    let point = menus::point(&app, entity, "inspector-name", None);
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["LeftButton"]);
+    for pressed in [true, false] {
+        frames.ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::KeyboardInput {
+                control_path: "Keyboard/Backspace".to_owned(),
+                pressed,
+            },
+        });
+    }
+    host_frame(&mut app);
+    pointer_frame(&mut app, point, false);
+    run_until_idle(&mut app);
+    assert_eq!(
+        shortcut_scope::node_count(&thread),
+        nodes,
+        "the scope leaves the key to the field"
+    );
+    assert_eq!(
+        shown(&app),
+        name[..name.len() - 1],
+        "the key edits the field it was typed into"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[path = "editor/dock.rs"]
 mod dock;
 #[path = "editor/dock_gestures.rs"]
