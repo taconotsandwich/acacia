@@ -7,6 +7,7 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::lit::LitPipelineRes;
 use crate::pbr::{DeferredLightingPipelineRes, PbrPipelineRes};
+use crate::skybox_feature::SkyboxPipelineRes;
 use crate::stylized::StylizedPipelineRes;
 use crate::unlit::UnlitPipelineRes;
 
@@ -68,6 +69,12 @@ pub fn retarget_material_pipelines(world: &mut World) {
         &settings,
         |res: &DeferredLightingPipelineRes| res.target,
         |_, gpu, shaders, _, settings| DeferredLightingPipelineRes::new(gpu, shaders, settings),
+    );
+    retarget(
+        world,
+        &settings,
+        |res: &SkyboxPipelineRes| res.target,
+        |res, gpu, shaders, _, settings| res.retargeted(gpu, shaders, settings),
     );
 }
 

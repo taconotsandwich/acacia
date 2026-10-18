@@ -8,6 +8,7 @@ use acacia_render3d::skybox::Skybox;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;
+use crate::retarget::PipelineTarget;
 
 /// Cubemap skybox rendered at the far plane as a fullscreen triangle.
 pub struct SkyboxFeature;
@@ -121,6 +122,10 @@ pub struct SkyboxPipelineRes {
     pub bind_group: acacia_gpu::api::BindGroup,
     pub bg_layout: acacia_gpu::api::BindGroupLayout,
     pub params_buffer: acacia_gpu::api::Buffer,
+    /// The camera uniform bind group layout the pipeline reads group 0 by.
+    pub camera_bg_layout: acacia_gpu::api::BindGroupLayout,
+    /// The targets the pipeline is built for.
+    pub target: PipelineTarget,
 }
 
 impl Resource for SkyboxPipelineRes {}
@@ -154,8 +159,6 @@ impl SkyboxPipelineRes {
         intensity: f32,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        let hdr_format = target_settings.hdr_format;
-        let depth_format = target_settings.depth_format;
         let bg_layout =
             gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
                 label: Some("skybox"),
@@ -232,53 +235,44 @@ impl SkyboxPipelineRes {
             ],
         })?;
 
-        let shader_package = crate::shader_package::fixed(shaders, "skybox")?;
-        let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-            label: Some("skybox_shader"),
-            package: &shader_package,
-        })?;
-
-        let pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("skybox_pipeline"),
-                bind_group_layouts: &[Some(camera_bg_layout_ref), Some(&bg_layout)],
-                immediate_size: 0,
-            })?;
-
-        let pipeline = gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-            label: Some("skybox_pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: acacia_gpu::api::VertexState {
-                module: &shader_module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(acacia_gpu::api::FragmentState {
-                module: &shader_module,
-                entry_point: Some("fs_main"),
-                targets: &[Some(acacia_gpu::api::ColorTargetState {
-                    format: hdr_format,
-                    blend: None,
-                    write_mask: acacia_gpu::api::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: acacia_gpu::api::PrimitiveState {
-                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                ..Default::default()
-            },
-            depth_stencil: Some(skybox_depth_stencil(depth_format)),
-            multisample: skybox_multisample_state(target_settings),
-            multiview_mask: None,
-            cache: None,
-        })?;
-
         Ok(Self {
-            pipeline,
+            pipeline: skybox_pipeline(
+                gpu,
+                shaders,
+                camera_bg_layout_ref,
+                &bg_layout,
+                target_settings,
+            )?,
             bind_group,
             bg_layout,
             params_buffer,
+            camera_bg_layout: camera_bg_layout_ref.clone(),
+            target: PipelineTarget::of(target_settings),
+        })
+    }
+
+    /// This skybox's pipeline rebuilt for the targets of `target_settings`.
+    /// It keeps its bind group layouts, so its bind group and the camera's
+    /// stay valid.
+    pub fn retargeted(
+        &self,
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        Ok(Self {
+            pipeline: skybox_pipeline(
+                gpu,
+                shaders,
+                &self.camera_bg_layout,
+                &self.bg_layout,
+                target_settings,
+            )?,
+            bind_group: self.bind_group.clone(),
+            bg_layout: self.bg_layout.clone(),
+            params_buffer: self.params_buffer.clone(),
+            camera_bg_layout: self.camera_bg_layout.clone(),
+            target: PipelineTarget::of(target_settings),
         })
     }
 
@@ -297,6 +291,60 @@ impl SkyboxPipelineRes {
         gpu.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params))?;
         Ok(())
     }
+}
+
+/// The skybox pipeline reading the camera by `camera_bg_layout` and the
+/// cubemap by `bg_layout`, drawing into the targets of `target_settings`.
+fn skybox_pipeline(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+    camera_bg_layout: &acacia_gpu::api::BindGroupLayout,
+    bg_layout: &acacia_gpu::api::BindGroupLayout,
+    target_settings: &RenderTargetSettings,
+) -> Result<acacia_gpu::api::RenderPipeline, ShaderError> {
+    let shader_package = crate::shader_package::fixed(shaders, "skybox")?;
+    let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+        label: Some("skybox_shader"),
+        package: &shader_package,
+    })?;
+
+    let pipeline_layout =
+        gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("skybox_pipeline"),
+            bind_group_layouts: &[Some(camera_bg_layout), Some(bg_layout)],
+            immediate_size: 0,
+        })?;
+
+    Ok(
+        gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+            label: Some("skybox_pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: acacia_gpu::api::VertexState {
+                module: &shader_module,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(acacia_gpu::api::FragmentState {
+                module: &shader_module,
+                entry_point: Some("fs_main"),
+                targets: &[Some(acacia_gpu::api::ColorTargetState {
+                    format: target_settings.hdr_format,
+                    blend: None,
+                    write_mask: acacia_gpu::api::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: acacia_gpu::api::PrimitiveState {
+                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                ..Default::default()
+            },
+            depth_stencil: Some(skybox_depth_stencil(target_settings.depth_format)),
+            multisample: skybox_multisample_state(target_settings),
+            multiview_mask: None,
+            cache: None,
+        })?,
+    )
 }
 
 // Compile-time size assertion for SkyboxParams (must be 16 bytes / vec4 aligned)

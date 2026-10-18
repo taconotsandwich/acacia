@@ -13,6 +13,7 @@ use acacia_render3d::MaterialId;
 use acacia_shader::ShaderVariantCache;
 
 use crate::draw::{DefaultMaterialBindGroups, MaterialBindGroupStore, UploadColorSpace};
+use crate::retarget::PipelineTarget;
 use crate::{LitPipelineRes, MaterialPassPhase, MaterialTextureColorSpace};
 
 use super::pipeline::{create_material_layout, create_surface_pipeline, surface_passes};
@@ -42,6 +43,8 @@ pub struct AuthoredMaterialGpu {
 #[derive(Clone)]
 struct ShaderGpuEntry {
     descriptor_digest: [u8; 32],
+    /// The targets the pipelines are built for.
+    target: PipelineTarget,
     layout: BindGroupLayoutHandle,
     module: ShaderModuleHandle,
     pipelines: AuthoredMaterialPipelines,
@@ -259,6 +262,7 @@ impl AuthoredMaterialGpuStore {
     ) -> Result<ShaderGpuEntry, String> {
         if let Some(entry) = self.shaders.get(&shader_id).cloned() {
             if entry.descriptor_digest == asset.shader.descriptor_digest
+                && entry.target == PipelineTarget::of(&target)
                 && shader_modules.get(entry.module).is_ok()
                 && entry.pipelines.all_valid(pipelines)
             {
@@ -304,6 +308,7 @@ impl AuthoredMaterialGpuStore {
         }
         let entry = ShaderGpuEntry {
             descriptor_digest: asset.shader.descriptor_digest,
+            target: PipelineTarget::of(&target),
             layout,
             module,
             pipelines: AuthoredMaterialPipelines {
