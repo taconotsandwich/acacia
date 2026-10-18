@@ -37,8 +37,7 @@ pub use camera::{
     RenderViewSpace, Renderer2DId, Renderer3DId,
 };
 pub use camera_source::{
-    collect_camera_sources, CameraRenderSource, CameraSourceKind, CameraSourceProvider,
-    CameraSourceProviders,
+    CameraRenderSource, CameraSourceKind, CameraSourceProvider, CameraSourceProviders,
 };
 pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};

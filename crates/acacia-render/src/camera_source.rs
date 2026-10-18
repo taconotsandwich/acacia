@@ -51,23 +51,3 @@ impl CameraSourceProviders {
         }
     }
 }
-
-/// Collect all active authored camera sources for compositor planning.
-///
-/// Base cameras sort by priority. Overlay cameras are collected too, but their
-/// exact attachment to base cameras remains the job of `CameraOverlayStack`.
-pub fn collect_camera_sources(world: &World) -> Vec<CameraRenderSource> {
-    let mut sources = Vec::new();
-    if let Some(providers) = world.get_resource::<CameraSourceProviders>() {
-        providers.collect(world, &mut sources);
-    }
-    sources.sort_by_key(|source| {
-        (
-            source.target_texture.unwrap_or(0),
-            source.priority,
-            source.render_type as u8,
-            source.entity.index(),
-        )
-    });
-    sources
-}
