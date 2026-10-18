@@ -185,6 +185,30 @@ gpu-tilemap-frame-upload:
 gpu-downlevel-storage-buffer-contract:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five -- --exact --nocapture
 
+# Camera2D and Camera3D jobs sharing one frame
+[group("gpu"), group("mac")]
+[metadata("id=gpu.mixed-camera-jobs", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-mixed-camera-jobs:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_jobs::
+
+# UI canvases drawn in the jobs of the cameras that show them
+[group("gpu"), group("mac")]
+[metadata("id=gpu.mixed-camera-ui", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-mixed-camera-ui:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_ui::
+
+# per-Camera2D job pixel contracts
+[group("gpu"), group("mac")]
+[metadata("id=gpu.render2d-camera-jobs", "timeout=600", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-render2d-camera-jobs:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render2d_camera_jobs::
+
 # 2D frame preparation and viewport pixel contracts
 [group("gpu"), group("general")]
 [metadata("id=gpu.render2d-frame", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

@@ -64,3 +64,31 @@ gpu-software-transfer-statistics:
 gpu-software-material-camera-renderer:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib systems::camera_renderer_tests::render3d_pipeline_builds_each_camera_with_its_renderer -- --exact
 
+
+# Camera2D and Camera3D jobs sharing one frame
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.mixed-camera-jobs", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+gpu-software-mixed-camera-jobs:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_jobs::
+
+# UI canvases drawn in the jobs of the cameras that show them
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.mixed-camera-ui", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+gpu-software-mixed-camera-ui:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_ui::
+
+# per-Camera2D job pixel contracts
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.render2d-camera-jobs", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+gpu-software-render2d-camera-jobs:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render2d_camera_jobs::
+
