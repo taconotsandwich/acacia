@@ -38,12 +38,15 @@ pub static BUILD_COUNT: AtomicU64 = AtomicU64::new(0);
 /// vs `alias hf = f32`) and is constant per device. `target_format` is the color
 /// attachment format a render pipeline writes (the session's HDR format for
 /// bloom/color-grading); compute-only features that have no variable format pass
-/// a fixed placeholder. Both are stable in normal operation, so the cache builds
-/// exactly once; keying on them keeps the result correct if either changes.
+/// a fixed placeholder. `sample_count` is the sample count of that attachment,
+/// which is multisampled when a pass that tests the depth writes it too. All
+/// are stable in normal operation, so the cache builds exactly once; keying on
+/// them keeps the result correct if any changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PostPipelineKey {
     pub supports_f16: bool,
     pub target_format: TextureFormat,
+    pub sample_count: u32,
 }
 
 impl PostPipelineKey {
@@ -56,6 +59,7 @@ impl PostPipelineKey {
             // formats, not a variable color attachment, so the format never
             // participates in their pipeline identity.
             target_format: TextureFormat::Rgba16Float,
+            sample_count: 1,
         }
     }
 }

@@ -57,6 +57,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs",
     "crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs.rs",
+    "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/multisampling.rs",
     "crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs",
     "crates/acacia-shader-aot/tests/integration/render2d_camera_jobs.rs",
     "crates/acacia-shader-aot/tests/integration/render2d_frame.rs",
@@ -152,6 +153,10 @@ const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs", &["gpu.wgpu-timestamps", "gpu-software.wgpu-timestamps"]),
     ("crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs", &["gpu.scripting-ffi-readback"]),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs.rs", &["gpu.mixed-camera-jobs", "gpu-software.mixed-camera-jobs"]),
+    (
+        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/multisampling.rs",
+        &["gpu.mixed-camera-jobs", "gpu-software.mixed-camera-jobs"],
+    ),
     ("crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs", &["gpu.mixed-camera-ui", "gpu-software.mixed-camera-ui"]),
     ("crates/acacia-shader-aot/tests/integration/render2d_camera_jobs.rs", &["gpu.render2d-camera-jobs", "gpu-software.render2d-camera-jobs"]),
     ("crates/acacia-shader-aot/tests/integration/render2d_frame.rs", &["gpu.render2d-frame"]),
