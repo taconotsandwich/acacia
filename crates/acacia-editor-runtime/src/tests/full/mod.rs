@@ -24,6 +24,8 @@ mod backend_contract;
 mod backend_equivalence;
 mod cleanup;
 mod configuration;
+#[cfg(feature = "editor-package-acacia-window")]
+mod cursor;
 mod enter_hooks;
 mod enter_hydration;
 mod logs;

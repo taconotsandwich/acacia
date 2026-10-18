@@ -1,6 +1,8 @@
 use acacia_input_core::pointer::{PointerAction, PointerCapabilities, PointerOperation};
 
-pub(crate) const fn capabilities() -> PointerCapabilities {
+/// The pointer operations this backend applies on the platform it was built
+/// for.
+pub const fn capabilities() -> PointerCapabilities {
     let desktop_pointer = !cfg!(any(target_os = "ios", target_os = "android"));
     PointerCapabilities {
         visibility: desktop_pointer,

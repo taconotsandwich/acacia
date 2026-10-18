@@ -73,73 +73,21 @@ impl AcaciaApp {
             tracing::error!(window = id.0, ?operation, %error, "pointer command failed");
             return;
         }
-        self.update_window_state(id, |state| record_pointer_command(state, command));
+        self.update_window_state(id, |state| state.record_pointer_command(command));
     }
 
     fn apply_cursor_state(&mut self) {
         if !self.windows.contains_key(&PRIMARY_WINDOW_ID) {
             return;
         }
-        let (lock_mode, visible) = {
-            let Some(cursor) = self.app.world.get_resource_mut::<CursorState>() else {
-                return;
-            };
-            if !cursor.dirty {
-                return;
-            }
-            cursor.dirty = false;
-            (cursor.lock_mode, cursor.visible)
+        let Some(commands) =
+            acacia_window::take_input_cursor_request(&mut self.app.world, PRIMARY_WINDOW_ID)
+        else {
+            return;
         };
-        let mode = match lock_mode {
-            InputCursorLockMode::None => CursorLockMode::None,
-            InputCursorLockMode::Locked => CursorLockMode::Locked,
-            InputCursorLockMode::Confined => CursorLockMode::Confined,
-        };
-        self.apply_pointer_command(
-            PRIMARY_WINDOW_ID,
-            &WindowCommand::SetCursorGrab {
-                id: PRIMARY_WINDOW_ID,
-                mode,
-            },
-        );
-        self.apply_pointer_command(
-            PRIMARY_WINDOW_ID,
-            &WindowCommand::SetCursorVisible {
-                id: PRIMARY_WINDOW_ID,
-                visible,
-            },
-        );
-        // A rejected request must not persist as if it were applied. The next
-        // input request starts from the last successful native state.
-        if let Some((visible, grab)) = self
-            .app
-            .world
-            .get_resource::<WindowState>()
-            .map(|state| (state.cursor_visible, state.cursor_grab))
-        {
-            let cursor = self.app.world.resource_mut::<CursorState>();
-            cursor.visible = visible;
-            cursor.lock_mode = match grab {
-                CursorLockMode::None => InputCursorLockMode::None,
-                CursorLockMode::Locked => InputCursorLockMode::Locked,
-                CursorLockMode::Confined => InputCursorLockMode::Confined,
-            };
+        for command in &commands {
+            self.apply_pointer_command(PRIMARY_WINDOW_ID, command);
         }
-    }
-}
-
-fn record_pointer_command(state: &mut WindowState, command: &WindowCommand) {
-    match command {
-        WindowCommand::SetCursorVisible { visible, .. } => state.cursor_visible = *visible,
-        WindowCommand::SetCursorGrab { mode, .. } => state.cursor_grab = *mode,
-        WindowCommand::SetCursorIcon { icon, .. } => {
-            if *icon == WindowCursorIcon::Hidden {
-                state.cursor_visible = false;
-            } else if state.cursor_icon == WindowCursorIcon::Hidden {
-                state.cursor_visible = true;
-            }
-            state.cursor_icon = *icon;
-        }
-        _ => unreachable!("non-pointer command"),
+        acacia_window::report_input_cursor(&mut self.app.world);
     }
 }

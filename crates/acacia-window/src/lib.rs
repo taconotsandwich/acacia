@@ -26,7 +26,10 @@ pub use accessibility::{
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
 pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
-pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCursorIcon};
+pub use cursor::{
+    pointer_grab, report_input_cursor, take_input_cursor_request, PointerCapabilities,
+    PointerOperation, WindowCursorIcon,
+};
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
     WindowKeyPress, WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId,

@@ -20,7 +20,7 @@ use std::rc::Rc;
 use acacia_node::{NodeData, NodeFile};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
     PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
 };
@@ -182,6 +182,12 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         let status = self.backend.camera_status();
         self.note("camera_status()".to_owned(), format!("{status:?}"));
         status
+    }
+
+    fn cursor(&self) -> PlayCursor {
+        let cursor = self.backend.cursor();
+        self.note("cursor()".to_owned(), format!("{cursor:?}"));
+        cursor
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {

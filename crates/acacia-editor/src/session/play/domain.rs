@@ -2,9 +2,9 @@ use std::path::Path;
 
 use crate::play::frame_ring::FrameRing;
 use crate::play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame,
-    ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
+    PlayLog, PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionState, PlayViewport,
+    RenderedFrame, ScriptReloadResult,
 };
 
 use super::frames::PlayFrames;
@@ -102,6 +102,7 @@ impl PlayDomain {
         self.own_loop = None;
         self.frames = None;
         self.frame = 0;
+        self.cursor = PlayCursor::default();
         self.viewport_sent = false;
         self.reset_world();
         let backend = self
@@ -225,6 +226,11 @@ impl PlayDomain {
         }
     }
 
+    /// The cursor the game asks its window for, while a session is active.
+    pub(super) fn cursor(&self) -> Option<PlayCursor> {
+        self.session_state.is_active().then_some(self.cursor)
+    }
+
     /// The size a session that draws its own frames draws them at, while it
     /// is active.
     pub(super) fn frame_size(&self) -> Option<(u32, u32)> {
@@ -274,6 +280,9 @@ impl PlayDomain {
             match backend.poll(query) {
                 Ok(progress) => {
                     self.frame = progress.frame;
+                    if let Some(cursor) = progress.cursor {
+                        self.cursor = cursor;
+                    }
                     let outcome = progress
                         .runtime_error
                         .map_or(Ok(()), |error| Err(PlayError::backend(error)));
@@ -290,6 +299,11 @@ impl PlayDomain {
             match backend.step(frames) {
                 Ok(result) => {
                     self.frame = result.frame;
+                    // A backend with a loop of its own reports its cursor in
+                    // its polls, as it changes.
+                    if self.own_loop.is_none() {
+                        self.cursor = backend.cursor();
+                    }
                     let world = query.map(|query| {
                         backend
                             .snapshot_since(query)
@@ -494,8 +508,10 @@ impl PlayDomain {
             .map_err(|error| error.to_string());
         self.unlink_ring();
         // A reload may restart the session, which then holds neither the
-        // Game View's size nor a record of the world it sent.
+        // Game View's size nor a record of the world it sent, and the game
+        // asks for its cursor again.
         self.viewport_sent = false;
+        self.cursor = PlayCursor::default();
         self.reset_world();
         result
     }

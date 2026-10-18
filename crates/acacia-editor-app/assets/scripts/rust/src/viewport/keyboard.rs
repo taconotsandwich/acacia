@@ -53,6 +53,15 @@ impl Viewport {
         };
         let keys = frame.key_transitions().to_vec();
         let text = frame.committed_text().to_owned();
+        // Escape frees the cursor the Game View holds for the game, and it
+        // still reaches the game, as in Unity.
+        if focus.view == View::Game
+            && keys
+                .iter()
+                .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
+        {
+            self.cursor.escape();
+        }
         if keys.is_empty() && text.is_empty() {
             return;
         }

@@ -12,7 +12,7 @@ use super::{
 };
 #[cfg(feature = "editor-package-acacia-graph")]
 use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption};
-use crate::play::PlaySessionState;
+use crate::play::{PlayCursor, PlaySessionState};
 use crate::recent::RecentProjectEntry;
 use crate::session::InspectorEditorDescriptor;
 
@@ -127,6 +127,9 @@ pub struct EditorPanelSnapshot {
     /// The running world as the Hierarchy lists it while Play runs, as the
     /// editor last heard of it, or `None` while it holds none. Session-owned.
     pub play_nodes: Option<Arc<Vec<Node>>>,
+    /// The cursor the running game asks its window for, or `None` while no
+    /// game runs. Session-owned.
+    pub play_cursor: Option<PlayCursor>,
     /// The launcher's recent projects, newest first. Session-owned.
     pub recent_projects: Vec<RecentProjectEntry>,
     /// The window size the project's player settings give the built player,

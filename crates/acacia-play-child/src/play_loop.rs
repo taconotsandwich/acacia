@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
-    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlayWorldQuery,
+    PlayCursor, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode,
+    PlayWorldQuery,
 };
 
 use crate::protocol;
@@ -30,6 +31,9 @@ pub(crate) struct PlayLoop {
     /// The camera status the last poll reported, so a poll reports it only
     /// when it changed.
     camera_status: Option<String>,
+    /// The cursor the last poll reported, so a poll reports it only when it
+    /// changed. A session starts from the free cursor the editor assumes.
+    cursor: PlayCursor,
     /// When the next tick is due, while the game runs.
     next_tick: Option<Instant>,
 }
@@ -57,6 +61,12 @@ impl PlayLoop {
                     self.set_mode(PlayRunMode::Paused);
                     self.runtime_error = None;
                     self.camera_status = None;
+                    self.cursor = PlayCursor::default();
+                }
+                // A reload may start the game over, so the editor starts over
+                // from the free cursor too and hears the game's again.
+                if matches!(request, Request::ReloadScripts { .. }) {
+                    self.cursor = PlayCursor::default();
                 }
                 let mut response = protocol::handle(request, backend);
                 if let Response::Step(Ok(result)) = &mut response {
@@ -137,12 +147,18 @@ impl PlayLoop {
             self.camera_status.clone_from(&camera_status);
             camera_status
         };
+        let cursor = backend.cursor();
+        let cursor = (cursor != self.cursor).then(|| {
+            self.cursor = cursor;
+            cursor
+        });
         PlayProgress {
             frame: self.frame,
             logs: std::mem::take(&mut self.logs),
             runtime_error: self.runtime_error.take(),
             world,
             camera_status,
+            cursor,
         }
     }
 }

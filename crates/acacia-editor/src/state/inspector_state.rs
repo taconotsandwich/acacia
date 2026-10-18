@@ -184,6 +184,7 @@ impl EditorState {
             // manifest or Graph authoring session either; the session overrides
             // all of these in `EditorSession::snapshot`.
             play_nodes: None,
+            play_cursor: None,
             recent_projects: Vec::new(),
             player_window_size: {
                 let player = acacia_app::PlayerConfig::default();

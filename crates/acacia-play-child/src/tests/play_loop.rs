@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_play::backend_contract::{minimal_world, ROOT_NODE_NAME};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport,
-    PlayWorldQuery,
+    PlayCursor, PlayCursorLock, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
+    PlayStepResult, PlayViewport, PlayWorldQuery,
 };
 use acacia_node::NodeFile;
 
@@ -32,6 +32,8 @@ struct TickingBackend {
     frame_rate: Option<u32>,
     /// The camera the game draws with.
     camera: Option<String>,
+    /// The cursor the game asks its window for.
+    cursor: PlayCursor,
 }
 
 impl PlayModeBackend for TickingBackend {
@@ -86,6 +88,10 @@ impl PlayModeBackend for TickingBackend {
 
     fn camera_status(&self) -> Option<String> {
         self.camera.clone()
+    }
+
+    fn cursor(&self) -> PlayCursor {
+        self.cursor
     }
 
     fn target_frame_rate(&self) -> Option<u32> {
@@ -355,6 +361,33 @@ fn a_poll_carries_the_world_it_asks_for_and_a_changed_camera_once() {
         served.poll().camera_status.as_deref(),
         Some("Camera2D"),
         "a new session reports its camera"
+    );
+    served.finish();
+}
+
+#[test]
+fn a_poll_reports_the_cursor_the_game_asks_for_once_it_changes() {
+    let locked = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Locked,
+    };
+    let mut served = Served::start(TickingBackend {
+        cursor: locked,
+        ..TickingBackend::default()
+    });
+    served.enter();
+
+    assert_eq!(served.poll().cursor, Some(locked));
+    assert_eq!(
+        served.poll().cursor,
+        None,
+        "an unchanged cursor is not reported again"
+    );
+    served.enter_again();
+    assert_eq!(
+        served.poll().cursor,
+        Some(locked),
+        "a new session reports its cursor"
     );
     served.finish();
 }

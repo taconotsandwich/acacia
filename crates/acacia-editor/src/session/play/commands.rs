@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     play::{
-        frame_ring::FrameRing, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
-        PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend, PlaySessionState, PlayViewport,
-        PlayWorldView, RenderedFrame, ScriptReloadResult,
+        frame_ring::FrameRing, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError,
+        PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend, PlaySessionState,
+        PlayViewport, PlayWorldView, RenderedFrame, ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
@@ -146,6 +146,12 @@ impl EditorSession {
     /// it, once the editor holds one.
     pub fn play_live_frame(&self) -> Option<PlayFrame> {
         self.play.live_frame()
+    }
+
+    /// The cursor the game asks its window for, while a session is active,
+    /// which the Game View holds for it while it has the keyboard.
+    pub fn play_cursor(&self) -> Option<PlayCursor> {
+        self.play.cursor()
     }
 
     /// The camera a session that draws its own frames draws with, as it

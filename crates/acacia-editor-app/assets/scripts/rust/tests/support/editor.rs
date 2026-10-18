@@ -107,6 +107,7 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
     app.add_resource(acacia_window::WindowMenus::default());
     NativeScriptHost::expose_resource::<acacia_window::WindowMenus>(&mut app).unwrap();
     NativeScriptHost::expose_resource::<Windows>(&mut app).unwrap();
+    NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();
     app.add_resource(acacia_window::WindowInputFrames::default());
     NativeScriptHost::expose_resource::<acacia_window::WindowInputFrames>(&mut app).unwrap();
     app.add_resource(acacia_input::InputResource::new());

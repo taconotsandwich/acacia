@@ -10,8 +10,8 @@ use uuid::Uuid;
 
 use crate::{
     play::{
-        LiveNodeEdit, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
-        PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
+        LiveNodeEdit, PlayCursor, PlayCursorLock, PlayError, PlayLog, PlayModeBackend,
+        PlayProgress, PlayRunMode, PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
@@ -300,6 +300,57 @@ fn play_status_reports_the_frame_the_game_reached() {
     assert_eq!(session.play_status().frame, 2, "the frame a step reached");
     session.exit_play_mode().unwrap();
     assert_eq!(session.play_status().frame, 0, "no session, no frame");
+}
+
+/// The cursor the game asks for reaches the session with what its own loop
+/// reports, and the shell reads it from the snapshot while a game runs.
+#[test]
+fn play_keeps_the_cursor_the_game_last_asked_for() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("cursor-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let next_progress = Arc::clone(&backend.next_progress);
+    session.install_play_backend(backend).unwrap();
+    assert_eq!(session.play_cursor(), None, "no game asks for a cursor");
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(PlayCursor::default()),
+        "a game that asked for nothing has the free cursor"
+    );
+    let locked = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Locked,
+    };
+    *next_progress.lock().unwrap() = Some(PlayProgress {
+        cursor: Some(locked),
+        ..PlayProgress::default()
+    });
+    session.step_play_mode(1).unwrap();
+    assert_eq!(session.play_cursor(), Some(locked));
+    session.step_play_mode(1).unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(locked),
+        "a poll that reports no change keeps the cursor"
+    );
+    assert_eq!(session.snapshot().play_cursor, Some(locked));
+
+    session.exit_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        None,
+        "a game that ended asks for none"
+    );
+    session.enter_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        Some(PlayCursor::default()),
+        "a new session starts from the free cursor"
+    );
+    session.exit_play_mode().unwrap();
 }
 
 #[test]

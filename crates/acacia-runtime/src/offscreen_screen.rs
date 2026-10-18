@@ -1,7 +1,9 @@
 //! The screen an offscreen player shows its game. A player without a window
 //! of its own still tells the game the size, scale and focus of the surface
 //! its host presents the frames on, through the resources a windowed player
-//! keeps for its window, so a script reads the same facts either way.
+//! keeps for its window, so a script reads the same facts either way. The
+//! cursor the game asks its window for is held there too, for the host to
+//! show over the surface.
 
 use acacia_app::{plugin::Plugin, App};
 use acacia_ecs::{Resource, World};
@@ -20,7 +22,7 @@ pub struct OffscreenScreen {
 /// frame sees the screen as resized, and so does the first frame after the
 /// host reports a new size or scale through [`set_offscreen_screen`]. Every
 /// frame ends by taking the window commands the game queued, since no window
-/// backend takes them here.
+/// backend takes them here, and the cursor it asked for stays on its window.
 pub struct OffscreenScreenPlugin(pub OffscreenScreen);
 
 impl Plugin for OffscreenScreenPlugin {
@@ -33,6 +35,15 @@ impl Plugin for OffscreenScreenPlugin {
         app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, begin_screen_frame);
         #[cfg(feature = "internal-window")]
         {
+            // The host shows the game in a window of its own platform, so the
+            // game may ask the pointer for what that platform's windows do.
+            if app
+                .world
+                .get_resource::<acacia_window::PointerCapabilities>()
+                .is_none()
+            {
+                app.add_resource(acacia_winit::pointer_capabilities());
+            }
             app.add_resource(IgnoredWindowCommands::default());
             app.schedule.add_frame_end_system(take_window_commands);
         }
@@ -167,22 +178,21 @@ impl Resource for IgnoredWindowCommands {}
 
 /// Take the window commands the frame queued, so the queue never grows. The
 /// player reaches no clipboard, so a clipboard request is answered as
-/// unavailable rather than left waiting. Every other command asks for
-/// something of a window the host owns, so it is ignored, said once for each
-/// kind.
+/// unavailable rather than left waiting. A pointer command, and the cursor
+/// the input API asks for, are held on the game's window, where the host
+/// reads them. Every other command asks for something of a window the host
+/// owns, so it is ignored, said once for each kind.
 #[cfg(feature = "internal-window")]
 fn take_window_commands(world: &mut World) {
     use acacia_window::{
         WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands,
-        WindowEventKind, WindowEvents,
+        WindowEventKind, WindowEvents, PRIMARY_WINDOW_ID,
     };
 
-    let Some(queued) = world
+    let queued = world
         .get_resource_mut::<WindowCommands>()
         .map(|commands| std::mem::take(&mut commands.queue))
-    else {
-        return;
-    };
+        .unwrap_or_default();
     for command in queued {
         let kind = match command {
             WindowCommand::ReadClipboardText { id, request }
@@ -198,6 +208,12 @@ fn take_window_commands(world: &mut World) {
                 }
                 continue;
             }
+            WindowCommand::SetCursorVisible { id, .. }
+            | WindowCommand::SetCursorGrab { id, .. }
+            | WindowCommand::SetCursorIcon { id, .. } => {
+                hold_pointer(world, id, &command);
+                continue;
+            }
             WindowCommand::Create { .. } => "Create",
             WindowCommand::SetTitle { .. } => "SetTitle",
             WindowCommand::SetSize { .. } => "SetSize",
@@ -207,9 +223,6 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetFullscreen { .. } => "SetFullscreen",
             WindowCommand::SetResizable { .. } => "SetResizable",
             WindowCommand::SetVsync { .. } => "SetVsync",
-            WindowCommand::SetCursorVisible { .. } => "SetCursorVisible",
-            WindowCommand::SetCursorGrab { .. } => "SetCursorGrab",
-            WindowCommand::SetCursorIcon { .. } => "SetCursorIcon",
             WindowCommand::SetTextInputEnabled { .. } => "SetTextInputEnabled",
             WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",
             WindowCommand::RequestClose { .. } => "RequestClose",
@@ -222,6 +235,47 @@ fn take_window_commands(world: &mut World) {
             tracing::debug!(
                 "an offscreen player has no window of its own and ignores {kind} window commands"
             );
+        }
+    }
+    if let Some(commands) = acacia_window::take_input_cursor_request(world, PRIMARY_WINDOW_ID) {
+        for command in &commands {
+            hold_pointer(world, PRIMARY_WINDOW_ID, command);
+        }
+        acacia_window::report_input_cursor(world);
+    }
+}
+
+/// Hold a pointer command on window `id`, as a windowed player's backend
+/// keeps what it applied. What the host's windows cannot do is refused, as
+/// it is there.
+#[cfg(feature = "internal-window")]
+fn hold_pointer(
+    world: &mut World,
+    id: acacia_window::WindowId,
+    command: &acacia_window::WindowCommand,
+) {
+    use acacia_window::{PointerCapabilities, WindowState, Windows, PRIMARY_WINDOW_ID};
+
+    let Some(operation) = command.pointer_operation() else {
+        return;
+    };
+    let capabilities = world
+        .get_resource::<PointerCapabilities>()
+        .map(|capabilities| *capabilities)
+        .unwrap_or_default();
+    if let Err(error) = capabilities.action(operation) {
+        tracing::error!(window = id.0, ?operation, %error, "pointer command failed");
+        return;
+    }
+    if let Some(state) = world
+        .get_resource_mut::<Windows>()
+        .and_then(|windows| windows.get_mut(id))
+    {
+        state.record_pointer_command(command);
+    }
+    if id == PRIMARY_WINDOW_ID {
+        if let Some(state) = world.get_resource_mut::<WindowState>() {
+            state.record_pointer_command(command);
         }
     }
 }

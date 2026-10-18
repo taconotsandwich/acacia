@@ -42,6 +42,8 @@ mod backend;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod camera_status;
 mod clock;
+#[cfg(feature = "editor-package-acacia-window")]
+mod cursor;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod imported_assets;
 mod input;

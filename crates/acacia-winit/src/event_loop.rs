@@ -22,7 +22,7 @@ use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::{Surface, SurfaceAlpha, SurfaceFrame};
 use acacia_gpu::{Extent3d, TextureStore, TextureUsages};
 use acacia_input_core::control_path::DeviceId;
-use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
+use acacia_input_core::cursor::CursorState;
 use acacia_input_core::pointer::PointerOperation;
 use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]

@@ -37,10 +37,15 @@ pub mod ipc_backend;
 // each carrying a copy of it.
 mod play_child;
 
+// The cursor a game asks for travels with what its loop did, and the Game
+// View holds it for the game.
+mod cursor;
+
 // The running world travels to the editor as what changed since the editor
 // last heard, and only while one of its panels shows it.
 mod world_diff;
 
+pub use cursor::{PlayCursor, PlayCursorLock};
 pub use play_child::PlayChild;
 pub use world_diff::{
     PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView,
@@ -214,6 +219,9 @@ pub struct PlayProgress {
     /// The camera the game draws with, described for the Game View, when it
     /// changed since the last poll.
     pub camera_status: Option<String>,
+    /// The cursor the game asks its window for, when it changed since the
+    /// last poll.
+    pub cursor: Option<PlayCursor>,
 }
 
 /// One input event for a live play session.
@@ -431,6 +439,11 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// View, or `None` when it draws none.
     fn camera_status(&self) -> Option<String> {
         None
+    }
+
+    /// The cursor the game asks its window for.
+    fn cursor(&self) -> PlayCursor {
+        PlayCursor::default()
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {

@@ -467,6 +467,15 @@ impl PlayModeBackend for RuntimePlayBackend {
         ))
     }
 
+    #[cfg(feature = "editor-package-acacia-window")]
+    fn cursor(&self) -> acacia_editor_play::PlayCursor {
+        self.session
+            .as_ref()
+            .map_or_else(acacia_editor_play::PlayCursor::default, |session| {
+                super::cursor::requested(&session.app.world)
+            })
+    }
+
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
