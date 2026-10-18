@@ -169,3 +169,89 @@ fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
         "the 2D view should show the 3D world it covers"
     );
 }
+
+/// Writes a project manifest enabling `packages`.
+fn write_manifest(project: &std::path::Path, packages: &[&str]) {
+    let enabled = packages
+        .iter()
+        .map(|package| format!("\"{package}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    std::fs::write(
+        project.join("acacia.toml"),
+        format!(
+            "[project]\nname = \"scene-view-2d\"\n[engine]\nversion = \"0.1.0\"\n\n\
+             [engine.packages]\nenabled = [{enabled}]\n"
+        ),
+    )
+    .unwrap();
+}
+
+/// The 2D view of a project enabling `packages`, showing the green square of
+/// [`camera_and_sprite_world`] over a green background: the square's pixel
+/// and the background's, or `None` without a GPU.
+fn square_and_background(packages: &[&str]) -> Option<([u8; 4], [u8; 4])> {
+    let project = tempfile::tempdir().unwrap();
+    write_manifest(project.path(), packages);
+    let sprite_id = publish_green_sprite(project.path());
+    let mut renderer = ViewportRenderer::new(64, 64);
+    if !gpu_ready_or_skip(renderer.gpu_ready()) {
+        return None;
+    }
+    crate::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path())
+        .unwrap();
+    let mut world = camera_and_sprite_world(sprite_id);
+    let camera = world
+        .nodes
+        .iter_mut()
+        .find_map(|node| node.components.get_mut("Camera2D"))
+        .unwrap();
+    *camera = toml::from_str(
+        "Zoom = 1.0\nBackgroundR = 0.0\nBackgroundG = 1.0\nBackgroundB = 0.0\n\
+         BackgroundA = 1.0\nPriority = 0",
+    )
+    .unwrap();
+    renderer.set_world(&world).unwrap();
+    renderer.set_view_mode(ViewportViewMode::D2);
+
+    let pixels = renderer
+        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(5))
+        .unwrap();
+    let pixel = |x: usize, y: usize| pixels.as_chunks::<4>().0[y * 64 + x];
+    // The square spans x 40..56 and rows 8..24.
+    Some((pixel(48, 16), pixel(8, 56)))
+}
+
+/// A 2D-only player with post effects draws its 2D layer into `hdr`, which
+/// its Camera2D's background clears, and tone-maps both. The scene view
+/// draws the layer there too, so a square of the background's colour
+/// matches it.
+#[test]
+fn a_2d_only_project_with_post_effects_tone_maps_its_2d_layer() {
+    let Some((square, background)) = square_and_background(&["acacia-rendering2d", "acacia-post"])
+    else {
+        return;
+    };
+    assert!(
+        square
+            .iter()
+            .zip(background)
+            .all(|(a, b)| a.abs_diff(b) <= 2),
+        "the square {square:?} should be tone-mapped as the background {background:?} is"
+    );
+}
+
+/// A 2D player without post effects, and a 3D chain's Camera2D layer, draw
+/// the 2D layer over what the tone map wrote, as the scene view does.
+#[test]
+fn other_projects_draw_their_2d_layer_over_the_tone_map() {
+    for packages in [
+        &["acacia-rendering2d"][..],
+        &["acacia-rendering2d", "acacia-rendering3d"][..],
+    ] {
+        let Some((square, _)) = square_and_background(packages) else {
+            return;
+        };
+        assert_eq!(square, [0, 255, 0, 255], "the square of {packages:?}");
+    }
+}

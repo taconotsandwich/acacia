@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::FrameTarget;
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::MeshRenderer3D;
-use acacia_render3d::{Camera3D, ExclusiveCamera3D, Projection};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection};
 
 use super::camera::{perspective_projection, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
@@ -198,6 +198,7 @@ impl ViewportRenderer {
                 // Render from the editor cameras alone: the authored runtime
                 // cameras keep their enable state for the Game View.
                 let clear_color = self.editor_clear_color();
+                let exposure = self.editor_camera_exposure();
                 self.app
                     .world
                     .insert_resource(ExclusiveCamera3D(self.camera));
@@ -208,6 +209,7 @@ impl ViewportRenderer {
                 if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
                     camera.clear_mode = CameraClearMode::SolidColor;
                     camera.clear_color = clear_color;
+                    camera.exposure = exposure;
                 }
                 self.set_editor_overlay_renderers(true);
                 self.update_screen_camera_authoring_preview();
@@ -354,6 +356,29 @@ impl ViewportRenderer {
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn editor_clear_color(&self) -> [f32; 4] {
         EDITOR_CAMERA_CLEAR_COLOR
+    }
+
+    /// The 2D view of a project whose player tone-maps its 2D layer renders
+    /// as that player's `Camera2D` does, without a photometric exposure, so
+    /// the tone map returns the colours the layer draws.
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn editor_camera_exposure(&self) -> ExposureSettings {
+        if self.editor_2d_view_active()
+            && crate::viewport_world::camera2d_layer_tone_mapped(&self.app)
+        {
+            // 2^compensation / (1.2 * 2^ev100) = 1.
+            ExposureSettings {
+                ev100: 0.0,
+                compensation: 1.2_f32.log2(),
+            }
+        } else {
+            ExposureSettings::default()
+        }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn editor_camera_exposure(&self) -> ExposureSettings {
+        ExposureSettings::default()
     }
 
     fn set_editor_overlay_renderers(&mut self, visible: bool) {
