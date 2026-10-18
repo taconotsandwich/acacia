@@ -168,7 +168,7 @@ acacia-lighting2d = [
     "acacia-render2d/lighting-2d",
 ]
 acacia-terrain3d = [
-    "acacia-rendering3d",
+    "dimension-3d",
     "dep:acacia-terrain",
 ]
 acacia-tweening = ["acacia-core"]

@@ -13,6 +13,7 @@ const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../../acacia-runtime/Ca
 const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../../acacia-script-cs/Cargo.toml");
 const ACACIA_SCRIPTING_FFI_CARGO_TOML: &str =
     include_str!("../../../acacia-scripting-ffi/Cargo.toml");
+const ACACIA_TERRAIN_CARGO_TOML: &str = include_str!("../../../acacia-terrain/Cargo.toml");
 const ACACIA_TILEMAP_CARGO_TOML: &str = include_str!("../../../acacia-tilemap/Cargo.toml");
 
 fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {
@@ -68,4 +69,5 @@ fn catalog_features(context: CargoFeatureContext) -> BTreeSet<&'static str> {
 include!("tests_resolution.rs");
 include!("tests_requested_roots.rs");
 include!("tests_catalog.rs");
+include!("tests_terrain.rs");
 include!("tests_tilemap.rs");

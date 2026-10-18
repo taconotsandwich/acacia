@@ -280,6 +280,7 @@ internal-server-terrain = [
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/runtime",
     "dimension-3d",
+    "acacia-script-cs?/acacia-terrain3d",
 ]
 internal-server-cloth = [
     "dep:acacia-cloth-runtime",

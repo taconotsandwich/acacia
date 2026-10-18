@@ -128,7 +128,7 @@ acacia-lighting2d = [
     "acacia-scripting-ffi/acacia-lighting2d",
 ]
 acacia-terrain3d = [
-    "acacia-rendering3d",
+    "dimension-3d",
     "acacia-scripting-ffi/acacia-terrain3d",
 ]
 acacia-tweening = [
