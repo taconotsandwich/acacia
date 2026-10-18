@@ -1,5 +1,3 @@
-use std::borrow::Cow;
-
 use acacia_rhi::{
     BufferDataLayout, Extent3d, RhiError, RhiResult, TextureAspect, TextureCopyView,
     TextureDimension,
@@ -72,14 +70,35 @@ fn clamp_to_logical_extent(
     }
 }
 
-pub(super) fn repack_texture_upload(
-    data: &[u8],
+/// Where an upload's bytes go in the staging buffer Metal blits from.
+///
+/// Metal wants each row of a blit that spans rows at a multiple of 256 bytes,
+/// so rows laid out otherwise are repacked as they are staged, in the same
+/// copy that stages them.
+#[derive(Clone, Copy)]
+pub(super) struct StagedTextureUpload {
+    /// The upload as the caller laid it out.
+    source: TextureBufferCopy,
+    /// The copy the blit makes from the staging buffer.
+    pub(super) copy: TextureBufferCopy,
+    /// The bytes the staging buffer holds.
+    pub(super) len: usize,
+    repacked: bool,
+}
+
+pub(super) fn stage_texture_upload(
+    data_len: usize,
     copy: TextureBufferCopy,
-) -> RhiResult<(Cow<'_, [u8]>, TextureBufferCopy)> {
+) -> RhiResult<StagedTextureUpload> {
     if (copy.height_blocks <= 1 && copy.size.depth_or_array_layers <= 1)
         || copy.bytes_per_row.is_multiple_of(256)
     {
-        return Ok((Cow::Borrowed(data), copy));
+        return Ok(StagedTextureUpload {
+            source: copy,
+            copy,
+            len: data_len,
+            repacked: false,
+        });
     }
     let bytes_per_row = copy
         .minimum_row
@@ -104,37 +123,18 @@ pub(super) fn repack_texture_upload(
             object: "write texture",
             reason: "aligned upload byte range overflowed".to_string(),
         })?;
-    let mut packed = vec![
-        0;
-        usize::try_from(packed_end).map_err(|_| {
-            RhiError::ResourceExhausted {
-                reason: "aligned texture upload exceeds addressable memory".to_string(),
-            }
-        })?
-    ];
-    let row_bytes = usize::try_from(copy.minimum_row).expect("validated Metal row fits usize");
-    for layer in 0..layers {
-        for row in 0..copy.height_blocks {
-            let source_offset =
-                copy.layout.offset + layer * copy.bytes_per_image + row * copy.bytes_per_row;
-            let destination_offset = layer * bytes_per_image + row * bytes_per_row;
-            let source_offset =
-                usize::try_from(source_offset).expect("validated source range fits usize");
-            let destination_offset = usize::try_from(destination_offset)
-                .expect("allocated destination range fits usize");
-            packed[destination_offset..destination_offset + row_bytes]
-                .copy_from_slice(&data[source_offset..source_offset + row_bytes]);
-        }
-    }
+    let len = usize::try_from(packed_end).map_err(|_| RhiError::ResourceExhausted {
+        reason: "aligned texture upload exceeds addressable memory".to_string(),
+    })?;
     let bytes_per_row_u32 =
         u32::try_from(bytes_per_row).map_err(|_| RhiError::InvalidDescriptor {
             object: "write texture",
             reason: "aligned upload row exceeds the RHI layout range".to_string(),
         })?;
     let height_blocks_u32 = u32::try_from(copy.height_blocks).expect("texture extent uses u32");
-    Ok((
-        Cow::Owned(packed),
-        TextureBufferCopy {
+    Ok(StagedTextureUpload {
+        source: copy,
+        copy: TextureBufferCopy {
             layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(bytes_per_row_u32),
@@ -144,7 +144,36 @@ pub(super) fn repack_texture_upload(
             bytes_per_image,
             ..copy
         },
-    ))
+        len,
+        repacked: true,
+    })
+}
+
+impl StagedTextureUpload {
+    /// Copy the upload's bytes into `staging`, which is `len` bytes long.
+    pub(super) fn write(&self, data: &[u8], staging: &mut [u8]) {
+        if !self.repacked {
+            staging.copy_from_slice(data);
+            return;
+        }
+        let (source, copy) = (self.source, self.copy);
+        let row_bytes =
+            usize::try_from(source.minimum_row).expect("validated Metal row fits usize");
+        for layer in 0..u64::from(source.size.depth_or_array_layers) {
+            for row in 0..source.height_blocks {
+                let source_offset = source.layout.offset
+                    + layer * source.bytes_per_image
+                    + row * source.bytes_per_row;
+                let destination_offset = layer * copy.bytes_per_image + row * copy.bytes_per_row;
+                let source_offset =
+                    usize::try_from(source_offset).expect("validated source range fits usize");
+                let destination_offset = usize::try_from(destination_offset)
+                    .expect("staged destination range fits usize");
+                staging[destination_offset..destination_offset + row_bytes]
+                    .copy_from_slice(&data[source_offset..source_offset + row_bytes]);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

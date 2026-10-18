@@ -267,7 +267,7 @@ fn live_shutdown_frees_cached_blocks_before_the_logical_device() {
                     commands: vec![TransferCommand::WriteBuffer {
                         buffer,
                         offset: 0,
-                        data: vec![17; 512],
+                        data: vec![17; 512].into(),
                     }],
                 })],
             }],

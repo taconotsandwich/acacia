@@ -18,11 +18,11 @@ fn at(operation: usize, command: usize) -> CommandPosition {
     }
 }
 
-fn write(buffer: BufferHandle, offset: u64, data: Vec<u8>) -> TransferCommand {
+fn write(buffer: BufferHandle, offset: u64, data: Vec<u8>) -> TransferCommand<'static> {
     TransferCommand::WriteBuffer {
         buffer,
         offset,
-        data,
+        data: data.into(),
     }
 }
 

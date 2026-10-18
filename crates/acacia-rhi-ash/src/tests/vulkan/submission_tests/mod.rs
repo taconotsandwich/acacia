@@ -217,7 +217,7 @@ fn live_buffer_copy_submits_and_waits() {
                     TransferCommand::WriteBuffer {
                         buffer: source,
                         offset: 0,
-                        data: vec![7; 16],
+                        data: vec![7; 16].into(),
                     },
                     TransferCommand::CopyBufferToBuffer {
                         source,
@@ -246,7 +246,7 @@ fn live_buffer_copy_submits_and_waits() {
 fn storage_dispatch(
     device: &VulkanDevice,
     buffer: BufferHandle,
-) -> (FrameOperation, Vec<ObjectHandle>) {
+) -> (FrameOperation<'static>, Vec<ObjectHandle>) {
     let layout = device
         .create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: None,
@@ -371,17 +371,17 @@ fn last_submission(device: &VulkanDevice, buffer: BufferHandle) -> u64 {
         .load(Ordering::Relaxed)
 }
 
-fn write(buffer: BufferHandle) -> TransferCommand {
+fn write(buffer: BufferHandle) -> TransferCommand<'static> {
     TransferCommand::WriteBuffer {
         buffer,
         offset: 0,
-        data: vec![9; 16],
+        data: vec![9; 16].into(),
     }
 }
 
 /// A use of both buffers that, unlike a write the host may apply itself,
 /// always runs on the GPU.
-fn copy(source: BufferHandle, destination: BufferHandle) -> TransferCommand {
+fn copy(source: BufferHandle, destination: BufferHandle) -> TransferCommand<'static> {
     TransferCommand::CopyBufferToBuffer {
         source,
         source_offset: 0,

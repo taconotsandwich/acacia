@@ -297,7 +297,7 @@ fn hold_in_flight(device: &VulkanDevice, buffers: &[BufferHandle]) {
     }
 }
 
-fn writes(buffers: &[BufferHandle]) -> OrderedSubmission {
+fn writes(buffers: &[BufferHandle]) -> OrderedSubmission<'static> {
     OrderedSubmission {
         label: None,
         packets: vec![CommandPacket {
@@ -310,7 +310,7 @@ fn writes(buffers: &[BufferHandle]) -> OrderedSubmission {
                     .map(|(index, buffer)| TransferCommand::WriteBuffer {
                         buffer: *buffer,
                         offset: 0,
-                        data: vec![index as u8 + 7; 512],
+                        data: vec![index as u8 + 7; 512].into(),
                     })
                     .collect(),
             })],
@@ -337,7 +337,7 @@ fn live_submissions_retain_allocations_until_fence_retirement() {
     assert_eq!(device.owner.memory_statistics().unwrap().allocations, 1);
 }
 
-fn write_submission(writes: &[(BufferHandle, Vec<u8>)]) -> OrderedSubmission {
+fn write_submission(writes: &[(BufferHandle, Vec<u8>)]) -> OrderedSubmission<'static> {
     OrderedSubmission {
         label: None,
         packets: vec![CommandPacket {
@@ -349,7 +349,7 @@ fn write_submission(writes: &[(BufferHandle, Vec<u8>)]) -> OrderedSubmission {
                     .map(|(buffer, data)| TransferCommand::WriteBuffer {
                         buffer: *buffer,
                         offset: 0,
-                        data: data.clone(),
+                        data: data.clone().into(),
                     })
                     .collect(),
             })],

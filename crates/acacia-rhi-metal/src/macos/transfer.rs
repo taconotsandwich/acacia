@@ -131,10 +131,13 @@ impl MetalDevice {
             } => {
                 let texture = self.textures.lock().get(destination.texture)?.clone();
                 let copy = texture_copy_layout(&texture.descriptor, *destination, *layout, *size)?;
-                let (upload, copy) = repack_texture_upload(data, copy)?;
-                let source = self.make_staging_buffer(&upload, "RHI write-texture staging")?;
+                let staged = stage_texture_upload(data.len(), copy)?;
+                let source =
+                    self.make_staging_buffer(staged.len, "RHI write-texture staging", |staging| {
+                        staged.write(data, staging)
+                    })?;
                 self.transfers.staged_texture_write(data.len() as u64);
-                encode_buffer_to_texture(encoder, &source.value, &texture, copy)?;
+                encode_buffer_to_texture(encoder, &source.value, &texture, staged.copy)?;
                 staging.push(source);
             }
             TransferCommand::CopyBufferToBuffer {
@@ -242,21 +245,27 @@ impl MetalDevice {
         Ok(())
     }
 
-    pub(crate) fn make_staging_buffer(&self, data: &[u8], label: &str) -> RhiResult<NativeBuffer> {
-        if data.is_empty() {
+    /// A staging buffer of `len` bytes that `fill` writes straight into the
+    /// shared memory Metal blits from.
+    fn make_staging_buffer(
+        &self,
+        len: usize,
+        label: &str,
+        fill: impl FnOnce(&mut [u8]),
+    ) -> RhiResult<NativeBuffer> {
+        if len == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "staging buffer",
                 reason: "staging data must not be empty".to_string(),
             });
         }
-        let buffer = self.acquire_staging_buffer(data.len(), label)?;
-        unsafe {
-            ptr::copy_nonoverlapping(
-                data.as_ptr(),
-                buffer.value.contents().as_ptr().cast::<u8>(),
-                data.len(),
-            );
-        }
+        let buffer = self.acquire_staging_buffer(len, label)?;
+        // SAFETY: the buffer is shared storage at least `len` bytes long, and
+        // no command reads it until the caller encodes a blit from it.
+        let contents = unsafe {
+            std::slice::from_raw_parts_mut(buffer.value.contents().as_ptr().cast::<u8>(), len)
+        };
+        fill(contents);
         Ok(buffer)
     }
 
@@ -320,7 +329,7 @@ impl MetalDevice {
 }
 
 fn packed_buffer_upload_size<'a>(
-    commands: impl IntoIterator<Item = &'a TransferCommand>,
+    commands: impl IntoIterator<Item = &'a TransferCommand<'a>>,
 ) -> RhiResult<usize> {
     let mut size = 0_usize;
     for command in commands {

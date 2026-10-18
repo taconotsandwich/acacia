@@ -52,7 +52,9 @@ pub fn take_direct_writes<'a>(
     direct
 }
 
-fn buffer_writes(submission: &OrderedSubmission) -> impl Iterator<Item = DirectWrite<'_>> {
+fn buffer_writes<'a>(
+    submission: &'a OrderedSubmission<'a>,
+) -> impl Iterator<Item = DirectWrite<'a>> {
     submission
         .packets
         .iter()

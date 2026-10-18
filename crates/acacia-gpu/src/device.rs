@@ -1,6 +1,7 @@
 mod buffer_readback;
 mod initialization;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -336,7 +337,7 @@ impl GpuDevice {
                     commands: vec![acacia_rhi::TransferCommand::WriteBuffer {
                         buffer: buffer.raw(),
                         offset,
-                        data: data.to_vec(),
+                        data: Cow::Borrowed(data),
                     }],
                 },
             )],
@@ -360,7 +361,7 @@ impl GpuDevice {
                         destination: destination.to_rhi(),
                         layout: layout.to_rhi(),
                         size,
-                        data: data.to_vec(),
+                        data: Cow::Borrowed(data),
                     }],
                 },
             )],
@@ -498,7 +499,10 @@ impl GpuDevice {
         matched.into_iter().map(|(_, frame)| frame).collect()
     }
 
-    fn submit_packet(&self, packet: acacia_rhi::CommandPacket) -> Result<SubmissionId, GpuError> {
+    fn submit_packet(
+        &self,
+        packet: acacia_rhi::CommandPacket<'_>,
+    ) -> Result<SubmissionId, GpuError> {
         let label = packet.label.clone();
         self.submit_submission(acacia_rhi::OrderedSubmission {
             label,
@@ -508,7 +512,7 @@ impl GpuDevice {
 
     fn submit_submission(
         &self,
-        submission: acacia_rhi::OrderedSubmission,
+        submission: acacia_rhi::OrderedSubmission<'_>,
     ) -> Result<SubmissionId, GpuError> {
         let submission = self.checked(self.raw.submit(submission))?;
         let mut latest = self.latest_submission.lock().unwrap();
@@ -520,7 +524,7 @@ impl GpuDevice {
 
     fn submit_submission_with_present(
         &self,
-        submission: acacia_rhi::OrderedSubmission,
+        submission: acacia_rhi::OrderedSubmission<'_>,
         surface_frames: &[acacia_rhi::SurfaceFrameHandle],
     ) -> Result<SubmissionId, GpuError> {
         let submission = self.checked(self.raw.submit_with_present(submission, surface_frames))?;

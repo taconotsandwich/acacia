@@ -124,12 +124,12 @@ pub trait RhiDevice: Send + Sync {
     /// until every earlier submission that used it has completed.
     fn destroy(&self, object: ObjectHandle) -> RhiResult<()>;
 
-    fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId>;
+    fn submit(&self, submission: OrderedSubmission<'_>) -> RhiResult<SubmissionId>;
     /// Submit commands and, when supported by the backend, schedule acquired
     /// surface frames on the same native queue submission.
     fn submit_with_present(
         &self,
-        submission: OrderedSubmission,
+        submission: OrderedSubmission<'_>,
         surface_frames: &[crate::SurfaceFrameHandle],
     ) -> RhiResult<SubmissionId> {
         let _ = surface_frames;
