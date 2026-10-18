@@ -171,6 +171,12 @@ impl AcaciaPaths {
             .join("dock-layout.toml")
     }
 
+    pub fn scene_view_file(&self, project_root: &Path) -> PathBuf {
+        self.project_state_dir(project_root)
+            .join("editor")
+            .join("scene-view.toml")
+    }
+
     pub fn editor_play_user_data_dir(&self, project_root: &Path) -> PathBuf {
         self.project_state_dir(project_root)
             .join("editor")

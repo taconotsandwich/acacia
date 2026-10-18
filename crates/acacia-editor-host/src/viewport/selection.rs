@@ -85,7 +85,7 @@ impl ViewportRenderer {
         let Some(center) = self.world_position_of(entity) else {
             return false;
         };
-        if self.editor_2d_view_requested() && self.has_2d_editor_surface() {
+        if self.editor_2d_view_requested() {
             self.editor_camera_2d_position = Vec2::new(center.x, center.y);
             self.seed_editor_camera_2d();
             return true;

@@ -1,9 +1,11 @@
 use crate::render_coordinator::VisibleRenderers;
+use crate::scene_view_mode;
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_startup::{
     configure_viewport_project_assets, load_initial_world, project_supports_render,
 };
 use acacia_editor::{session::EditorSession, state::ConsoleEntry};
+use acacia_paths::AcaciaPaths;
 
 /// Native renderer construction belongs to the frontend; all four render
 /// domains then receive the same project configuration through this path.
@@ -11,6 +13,7 @@ pub fn initialize_renderers(
     session: &mut EditorSession,
     visible: &mut VisibleRenderers,
     thumbnails: &mut ViewportRenderer,
+    user_paths: Option<&AcaciaPaths>,
 ) {
     crate::viewport_input::apply_active_tool(
         &mut visible.viewport,
@@ -33,6 +36,24 @@ pub fn initialize_renderers(
             session.push_console_entry(ConsoleEntry::error(error, source));
         }
     }
+    // The scene view opens in the user's last pick for the project, else in
+    // the mode the project renders. Only the user changes it from here on.
+    let saved = match user_paths
+        .map(|paths| scene_view_mode::load(paths, &project))
+        .transpose()
+    {
+        Ok(saved) => saved.flatten(),
+        Err(error) => {
+            session.push_console_entry(ConsoleEntry::error(
+                format!("Rejected scene view mode: {error}"),
+                "viewport",
+            ));
+            None
+        }
+    };
+    visible
+        .viewport
+        .set_view_mode(saved.unwrap_or_else(|| scene_view_mode::project_default(&project)));
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     {
         let result = crate::viewport_world::compile_project_renderer(&project).and_then(|config| {

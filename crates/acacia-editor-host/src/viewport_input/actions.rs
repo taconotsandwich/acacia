@@ -1,11 +1,13 @@
 use super::ViewportInput;
 use crate::editor_services::EditorServices;
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
+use crate::scene_view_mode;
 use crate::viewport_contract::ViewportViewMode;
 use acacia_editor::project_capabilities::{
     navigation_overlay_capability_for_project, render_authoring_capabilities_for_project,
 };
 use acacia_editor::session::{EditorCommandResult, EditorSession};
+use acacia_editor::state::ConsoleEntry;
 
 impl EditorServices {
     pub fn activate_transform_tool(&self, requested: i32) -> EditorCommandResult {
@@ -34,7 +36,26 @@ impl EditorServices {
         self.render().set_viewport_view_mode(mode);
         self.render()
             .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        self.save_scene_view_mode(mode);
         Ok(mode)
+    }
+
+    /// Keep the user's pick for the open project, reporting a failed save.
+    fn save_scene_view_mode(&self, mode: ViewportViewMode) {
+        let Some(root) = self.project_root() else {
+            return;
+        };
+        let Some(paths) = self.dock().borrow().user_paths().cloned() else {
+            return;
+        };
+        if let Err(error) = scene_view_mode::save(&paths, &root, mode) {
+            self.session()
+                .borrow_mut()
+                .push_console_entry(ConsoleEntry::error(
+                    format!("Scene view mode was not saved: {error}"),
+                    "viewport",
+                ));
+        }
     }
 
     pub fn set_navigation_overlay_visible(&self, visible: bool) -> bool {

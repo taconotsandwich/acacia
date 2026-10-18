@@ -65,7 +65,7 @@ impl ViewportRenderer {
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn configure_editor_camera_2d(&mut self) {
-        if !self.has_2d_editor_surface() {
+        if !self.editor_2d_view_requested() {
             self.disable_editor_camera_2d();
             return;
         }

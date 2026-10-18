@@ -58,6 +58,12 @@ impl DockState {
         self.floating.clone()
     }
 
+    /// The global user state paths the editor keeps per-project view state
+    /// under, or `None` when persistence is off (e.g. in tests).
+    pub fn user_paths(&self) -> Option<&acacia_paths::AcaciaPaths> {
+        self.user_paths.as_ref()
+    }
+
     /// Persist the current layout, returning failures for the host to report.
     pub fn save(&self) -> std::io::Result<()> {
         if let (Some(paths), Some(root)) = (&self.user_paths, &self.layout_root) {
