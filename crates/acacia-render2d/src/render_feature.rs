@@ -48,9 +48,9 @@ use crate::instance::{
 use crate::parallax::ParallaxOffset;
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
-use crate::sort::sort_depth;
-use crate::sort_key::{encode, MAX_ATLAS_INDEX};
-use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
+use crate::sort::sprite_sort_key;
+use crate::sort_key::MAX_ATLAS_INDEX;
+use crate::sprite_asset::{Sprite, TextureAtlas};
 use acacia_ecs::Active;
 
 mod contributor;
@@ -103,7 +103,9 @@ struct Candidate {
     position: Vec2,
     rotation: f32,
     scale: Vec2,
-    depth: f32,
+    /// The position the sprite sorts by: before any parallax offset, so
+    /// parallax backgrounds keep their order as the camera moves.
+    sort_position: Vec2,
 }
 
 #[derive(Default)]
@@ -261,10 +263,6 @@ pub(crate) fn collect_sprites_into(
             return;
         }
 
-        // Pre-parallax position, so parallax backgrounds don't shuffle
-        // their order as the camera moves.
-        let depth = sort_depth(world, entity, transform.position);
-
         if scratch.atlas_seen.insert(sprite.atlas.id()) {
             output.atlases.push(sprite.atlas.id());
         }
@@ -275,7 +273,7 @@ pub(crate) fn collect_sprites_into(
             position: effective_position,
             rotation: transform.rotation,
             scale: transform.scale,
-            depth,
+            sort_position: transform.position,
         });
         // Drop the local refs explicitly so we don't hold them while we
         // re-enter the world for the next entity.
@@ -324,18 +322,13 @@ pub(crate) fn collect_sprites_into(
             .atlas_index_by_id
             .get(&sprite.atlas.id())
             .unwrap_or(&0);
-        let translucent = matches!(
-            atlas.alpha_mode,
-            AlphaMode::Premultiplied | AlphaMode::Straight
-        ) && (c.renderer.color[3] < 1.0 - f32::EPSILON);
-
-        let sort_key = encode(
-            c.renderer.sort_layer,
-            translucent,
-            c.renderer.order_in_layer,
-            c.depth,
+        let sort_key = sprite_sort_key(
+            world,
+            c.entity,
+            &c.renderer,
+            c.sort_position,
+            &atlas,
             atlas_index,
-            0, // tag reserved
         );
 
         let instance = build_instance(

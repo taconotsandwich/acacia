@@ -9,6 +9,10 @@ use acacia_ecs::{Component, World};
 use acacia_render::PipelineConfig;
 use glam::Vec2;
 
+use crate::renderer::SpriteRenderer;
+use crate::sort_key::encode;
+use crate::sprite_asset::{AlphaMode, TextureAtlas};
+
 /// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
 /// sort layer. Under Acacia's `+Y up` convention, smaller y is "lower on
 /// screen" and renders in front.
@@ -234,6 +238,33 @@ pub fn sort_depth(world: &World, entity: Entity, position: Vec2) -> f32 {
         .map(|projection| *projection)
         .unwrap_or_default();
     -projection.project(position) * scale
+}
+
+/// The 2D pass's sort key for one sprite drawn from `atlas`: its sort layer
+/// and order, the [`sort_depth`] of `position`, whether it draws
+/// translucent, then `atlas_index`. The renderer orders its sprite draws by
+/// this key and editor picking orders its hits by it, so both agree on
+/// which sprite is on top.
+pub fn sprite_sort_key(
+    world: &World,
+    entity: Entity,
+    renderer: &SpriteRenderer,
+    position: Vec2,
+    atlas: &TextureAtlas,
+    atlas_index: u32,
+) -> u128 {
+    let translucent = matches!(
+        atlas.alpha_mode,
+        AlphaMode::Premultiplied | AlphaMode::Straight
+    ) && (renderer.color[3] < 1.0 - f32::EPSILON);
+    encode(
+        renderer.sort_layer,
+        translucent,
+        renderer.order_in_layer,
+        sort_depth(world, entity, position),
+        atlas_index,
+        0, // tag reserved
+    )
 }
 
 /// Apply the sort settings carried by a compiled 2D renderer asset.

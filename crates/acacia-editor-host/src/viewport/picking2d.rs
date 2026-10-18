@@ -12,25 +12,15 @@ use super::picking2d_geometry::tilemap_world_hit;
 use super::ViewportRenderer;
 
 /// Draw-order key for 2D picking. Larger means drawn later (visually on top),
-/// so picking the maximum key returns the topmost hit. Mirrors the sprite +
-/// tilemap sort encoding (`acacia_render2d::sort_key`): `sort_layer` dominates,
-/// then `order`; the entity id is a deterministic final tiebreak for hits that
-/// share a layer and order.
+/// so picking the maximum key returns the topmost hit.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Pick2dKey {
-    layer: u8,
-    order: i32,
-    entity: Entity,
-}
-
-impl Pick2dKey {
-    fn new(layer: u8, order: impl Into<i32>, entity: Entity) -> Self {
-        Self {
-            layer,
-            order: order.into(),
-            entity,
-        }
-    }
+enum Pick2dKey {
+    /// A sprite or tilemap, by the sort key the 2D pass draws it in. Picking
+    /// has no frame's atlas table, so it encodes atlas index 0.
+    Painter(u128),
+    /// A world-space canvas, which the UI draws after the 2D pass.
+    #[cfg(feature = "editor-package-acacia-ui")]
+    Canvas(i32),
 }
 
 pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Option<String> {
@@ -53,13 +43,12 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
     let world_pt =
         acacia_render2d::screen_to_world(&camera, cam_position, Vec2::new(x, y), &screen, &ppu);
 
-    // Topmost-wins: track the hit with the largest draw-order key. The key
-    // mirrors the sprite/tilemap sort encoding (layer, then order) so the
-    // entity that renders on top is the one that picks; the entity id is the
+    // Topmost-wins: track the hit with the largest draw-order key, so the
+    // entity that renders on top is the one that picks. The entity is the
     // final, deterministic tiebreak.
     let mut best: Option<(Pick2dKey, Entity)> = None;
     let mut consider = |key: Pick2dKey, entity: Entity| {
-        if best.is_none_or(|(best_key, _)| key > best_key) {
+        if best.is_none_or(|best| (key, entity) > best) {
             best = Some((key, entity));
         }
     };
@@ -79,6 +68,9 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
                 return;
             };
             let Some(sprite) = resolve_pick_sprite(renderer, entity, sprite_renderer) else {
+                return;
+            };
+            let Some(atlas) = resolve_loaded_handle(renderer, &sprite.atlas) else {
                 return;
             };
             // Effective pivot follows the render path: the asset's baked pivot when
@@ -102,14 +94,15 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
                 sprite_size_world,
                 pivot,
             ) {
-                consider(
-                    Pick2dKey::new(
-                        sprite_renderer.sort_layer,
-                        sprite_renderer.order_in_layer,
-                        entity,
-                    ),
+                let sort_key = acacia_render2d::sprite_sort_key(
+                    &renderer.app.world,
                     entity,
+                    sprite_renderer,
+                    transform.position,
+                    &atlas,
+                    0,
                 );
+                consider(Pick2dKey::Painter(sort_key), entity);
             }
         });
 
@@ -142,10 +135,12 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
                 tile_size,
                 ppu.0.abs().max(f32::EPSILON),
             ) {
-                consider(
-                    Pick2dKey::new(tilemap.sort_layer, tilemap.sort_order, entity),
-                    entity,
+                let sort_key = acacia_tilemap::encode_tilemap_sort_key(
+                    tilemap.sort_layer,
+                    tilemap.sort_order,
+                    0,
                 );
+                consider(Pick2dKey::Painter(sort_key), entity);
             }
         });
 
@@ -164,7 +159,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
                     return;
                 };
                 if canvas2d_world_hit(world_pt, &transform, canvas.world_size) {
-                    consider(Pick2dKey::new(u8::MAX, canvas.sort_order, entity), entity);
+                    consider(Pick2dKey::Canvas(canvas.sort_order), entity);
                 }
             });
     }
@@ -177,7 +172,8 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
 /// feature: an `Animator2D` frame override takes precedence over the renderer's
 /// authored sprite, and bare world handles fall back through the `AssetServer`'s
 /// canonical table / catalog. Returns `None` when the sprite is not loaded —
-/// invisible content must not pick.
+/// invisible content must not pick, and the caller skips an unloaded atlas
+/// for the same reason.
 fn resolve_pick_sprite(
     renderer: &ViewportRenderer,
     entity: Entity,
