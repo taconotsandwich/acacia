@@ -5,6 +5,8 @@ use serde::Serialize;
 mod catalog;
 mod compiler;
 mod merge;
+#[cfg(feature = "authoring")]
+mod project_renderers;
 mod registry;
 pub mod settings;
 mod validation;
@@ -16,6 +18,8 @@ pub use catalog::{
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
 pub use merge::merge_pipeline_config_into;
+#[cfg(feature = "authoring")]
+pub use project_renderers::compile_project_renderers;
 pub use registry::{
     apply_authored_pipeline, compose_camera_renderer, RenderFeatureConstructorRegistry,
 };

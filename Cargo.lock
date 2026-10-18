@@ -2015,11 +2015,13 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-asset",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-loader",
  "acacia-node",
  "acacia-profiler",
  "acacia-rhi",
