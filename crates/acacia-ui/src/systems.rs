@@ -28,6 +28,7 @@ pub(crate) mod scroll;
 pub(crate) mod selection_actions;
 mod semantics;
 pub(crate) mod style;
+mod surface;
 mod text;
 pub(crate) mod transitions;
 
@@ -130,6 +131,7 @@ use style::resolve_styles_for_canvas;
 pub use style::{
     ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, UiMediaPreferences,
 };
+pub use surface::ui_surface_layout_system;
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
 #[cfg(test)]
 use transitions::tick_transitions_for_canvas;
