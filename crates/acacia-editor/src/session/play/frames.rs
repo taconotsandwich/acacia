@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::play::frame_ring::{FrameRing, FrameRingError};
+use crate::play::frame_ring::{ring_directory, FrameRing, FrameRingError};
 use crate::play::{PlayViewport, PresentTarget};
 
 /// Every ring this editor makes has a generation of its own, so a target the
@@ -32,7 +32,7 @@ impl PlayFrames {
         viewport: PlayViewport,
     ) -> Result<(FrameRing, PresentTarget), FrameRingError> {
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-        let ring_path = std::env::temp_dir().join(format!(
+        let ring_path = ring_directory().join(format!(
             "play-frames-{}-{generation}-{}.ring",
             std::process::id(),
             uuid::Uuid::new_v4().simple()
@@ -46,6 +46,13 @@ impl PlayFrames {
             scale: viewport.scale_factor,
         };
         Ok((ring, target))
+    }
+
+    /// Let the file of the ring the session presents into go, now the
+    /// session maps it, so a crash on either side leaves none behind. A file
+    /// that cannot go now goes with the ring.
+    pub(super) fn unlink(&mut self) {
+        let _ = self.current.unlink();
     }
 
     /// The size the session presents at.

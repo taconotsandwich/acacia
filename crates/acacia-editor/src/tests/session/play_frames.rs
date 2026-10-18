@@ -1,6 +1,7 @@
 //! A play session that draws its own frames presents them into a ring the
 //! session makes for the Game View's size and scale, and the ring goes with
-//! the session.
+//! the session. A ring's file goes as soon as the session maps it, so a crash
+//! leaves none behind.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -9,9 +10,10 @@ use acacia_editor_protocol::EditorHostRequest;
 use acacia_node::NodeFile;
 
 use crate::host::EditorHost;
-use crate::play::frame_ring::FrameRing;
+use crate::play::frame_ring::{ring_directory, FrameRing};
 use crate::play::{
     PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget, RenderedFrame,
+    ScriptReloadMode, ScriptReloadResult,
 };
 
 use super::EditorSession;
@@ -31,6 +33,7 @@ struct PresentingBackend {
     targets: Targets,
     rendered: Rendered,
     fail_enter: bool,
+    scripts: bool,
 }
 
 impl PlayModeBackend for PresentingBackend {
@@ -83,7 +86,30 @@ impl PlayModeBackend for PresentingBackend {
     }
 
     fn scripts_loaded(&self) -> bool {
-        false
+        self.scripts
+    }
+
+    /// A reload restarts the session, as the play child does for Rust
+    /// scripts, and the new session maps the ring it was last told about by
+    /// its path.
+    fn reload_scripts(&mut self, _root: &Path) -> Result<ScriptReloadResult, PlayError> {
+        let present = self
+            .targets
+            .lock()
+            .unwrap()
+            .last()
+            .cloned()
+            .ok_or_else(|| PlayError::backend("reloaded without a ring to present into"))?;
+        let ring = FrameRing::open(&present.ring_path, present.generation).map_err(|error| {
+            PlayError::backend(format!(
+                "the restarted session cannot map its ring: {error}"
+            ))
+        })?;
+        self.ring = Some(ring);
+        Ok(ScriptReloadResult {
+            mode: ScriptReloadMode::Full,
+            message: "Restarted Play".to_owned(),
+        })
     }
 
     fn render_frame(
@@ -122,6 +148,11 @@ fn viewport(width: u32, height: u32, scale_factor: f64) -> PlayViewport {
     }
 }
 
+/// The generation of the ring the Game View shows.
+fn shown(session: &EditorSession) -> Option<u64> {
+    session.play_frames().map(FrameRing::generation)
+}
+
 fn target(targets: &Targets, index: usize) -> PresentTarget {
     let targets = targets.lock().unwrap();
     targets.get(index).cloned().unwrap_or_else(|| {
@@ -148,7 +179,12 @@ fn play_presents_into_a_ring_the_size_and_scale_of_the_game_view() {
         (entered.width, entered.height, entered.scale),
         (64, 32, 2.0)
     );
-    assert!(entered.ring_path.exists());
+    assert_eq!(entered.ring_path.parent(), Some(ring_directory().as_path()));
+    assert!(
+        !entered.ring_path.exists(),
+        "the ring's file outlived the session mapping it"
+    );
+    assert_eq!(shown(&session), Some(entered.generation));
     session.set_play_viewport(viewport(64, 32, 2.0)).unwrap();
     assert_eq!(
         targets.lock().unwrap().len(),
@@ -157,10 +193,7 @@ fn play_presents_into_a_ring_the_size_and_scale_of_the_game_view() {
     );
 
     session.exit_play_mode().unwrap();
-    assert!(
-        !entered.ring_path.exists(),
-        "the ring stayed behind the session"
-    );
+    assert_eq!(shown(&session), None, "the ring stayed behind the session");
 }
 
 #[test]
@@ -179,20 +212,57 @@ fn a_resized_game_view_shows_the_ring_before_until_play_presents_at_the_new_size
     assert_eq!((resized.width, resized.height), (96, 48));
     assert!(resized.generation > first.generation);
     assert!(
-        first.ring_path.exists(),
+        !resized.ring_path.exists(),
+        "the new ring's file outlived the session mapping it"
+    );
+    assert_eq!(
+        shown(&session),
+        Some(first.generation),
         "the frame shown so far went before one at the new size came"
     );
     session.step_play_mode(1).unwrap();
-    assert!(
-        !first.ring_path.exists(),
+    assert_eq!(
+        shown(&session),
+        Some(resized.generation),
         "the old ring stayed once the new one held a frame"
     );
 
     session.set_play_viewport(viewport(96, 48, 2.0)).unwrap();
     let rescaled = target(&targets, 2);
     assert_eq!(rescaled.scale, 2.0, "a new scale names a new ring");
+    assert!(!rescaled.ring_path.exists());
     session.exit_play_mode().unwrap();
-    assert!(!resized.ring_path.exists() && !rescaled.ring_path.exists());
+    assert_eq!(shown(&session), None);
+}
+
+#[test]
+fn a_reload_that_restarts_the_session_gets_a_ring_it_can_map() {
+    let targets = Targets::default();
+    let (_temp, mut session) = presenting_session(PresentingBackend {
+        targets: Arc::clone(&targets),
+        scripts: true,
+        ..PresentingBackend::default()
+    });
+    session.set_play_viewport(viewport(64, 32, 1.0)).unwrap();
+    session.enter_play_mode().unwrap();
+    session.step_play_mode(1).unwrap();
+
+    session
+        .reload_active_play_scripts()
+        .expect("the restarted session maps a ring");
+
+    let (entered, reloaded) = (target(&targets, 0), target(&targets, 1));
+    assert!(reloaded.generation > entered.generation);
+    assert_eq!(
+        (reloaded.width, reloaded.height),
+        (entered.width, entered.height)
+    );
+    assert!(
+        !reloaded.ring_path.exists(),
+        "the ring's file outlived the restarted session mapping it"
+    );
+    session.step_play_mode(1).unwrap();
+    assert_eq!(shown(&session), Some(reloaded.generation));
 }
 
 #[test]

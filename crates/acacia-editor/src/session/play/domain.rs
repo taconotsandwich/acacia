@@ -129,6 +129,8 @@ impl PlayDomain {
             }
         };
         logs.extend(result.logs);
+        // The session mapped its ring as it entered.
+        self.unlink_ring();
         // A backend with a loop of its own enters paused, and the next step
         // starts it if Play is still running by then: an error in the enter
         // logs pauses Play first.
@@ -181,7 +183,23 @@ impl PlayDomain {
     fn send_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
         let backend = self.backend.as_mut().expect("backend checked above");
         backend.set_viewport(viewport)?;
-        let Some(frames) = self.frames.as_mut().filter(|frames| !frames.fits(viewport)) else {
+        if self
+            .frames
+            .as_ref()
+            .is_some_and(|frames| !frames.fits(viewport))
+        {
+            self.present_new_ring(viewport)?;
+            // The session mapped the new ring before it answered.
+            self.unlink_ring();
+        }
+        Ok(())
+    }
+
+    /// Hand a session that draws its own frames a new ring of `viewport`'s
+    /// size and scale. Its file stays until the caller knows the session
+    /// maps it.
+    fn present_new_ring(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
+        let (Some(backend), Some(frames)) = (self.backend.as_mut(), self.frames.as_mut()) else {
             return Ok(());
         };
         let (ring, target) =
@@ -189,6 +207,12 @@ impl PlayDomain {
         backend.set_present(target)?;
         frames.replace(ring, viewport.scale_factor);
         Ok(())
+    }
+
+    fn unlink_ring(&mut self) {
+        if let Some(frames) = &mut self.frames {
+            frames.unlink();
+        }
     }
 
     /// The size a session that draws its own frames draws them at, while it
@@ -428,9 +452,19 @@ impl PlayDomain {
         if !backend.scripts_loaded() {
             return Err("the active play session has no loaded managed scripts".to_string());
         }
-        backend
+        // A reload may restart the session in a new process, which maps the
+        // ring by its path, so it gets a ring whose file stays until the
+        // reload is done.
+        self.present_new_ring(self.viewport)
+            .map_err(|error| error.to_string())?;
+        let result = self
+            .backend
+            .as_mut()
+            .expect("backend checked above")
             .reload_scripts(project_root)
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string());
+        self.unlink_ring();
+        result
     }
 
     pub(super) fn stop_for_script_reload(&mut self) -> Result<(), String> {

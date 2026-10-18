@@ -1,7 +1,8 @@
 //! Play in the editor shows the game the play child draws: the Game View's
 //! capture, read from the ring the child presents into, is the frame the
 //! built player renders of the same world, byte for byte, and so is the
-//! frame a RenderFrame in Play answers with.
+//! frame a RenderFrame in Play answers with. The ring leaves no file behind
+//! once the child maps it.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,7 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorState;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use acacia_editor_host::viewport_contract::ViewportRenderer;
+use acacia_editor_play::frame_ring::ring_directory;
 use acacia_editor_play::ipc_backend::CHILD_PATH_VAR;
 use acacia_editor_play::PlayChild;
 use acacia_gpu::GpuDevice;
@@ -134,6 +136,11 @@ impl Parity {
         session
             .enter_play_mode()
             .unwrap_or_else(|error| panic!("enter play: {error}"));
+        assert_eq!(
+            ring_files(),
+            Vec::<PathBuf>::new(),
+            "a ring's file outlived the play child mapping it"
+        );
 
         let shown = settle("the Game View", || {
             session.step_play_mode(1).expect("step play");
@@ -152,4 +159,21 @@ impl Parity {
         render.shutdown();
         result
     }
+}
+
+/// The ring files this editor process has in the directory it makes rings in.
+fn ring_files() -> Vec<PathBuf> {
+    let prefix = format!("play-frames-{}-", std::process::id());
+    let Ok(entries) = std::fs::read_dir(ring_directory()) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with(&prefix))
+        })
+        .collect()
 }

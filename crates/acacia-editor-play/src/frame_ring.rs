@@ -1,7 +1,9 @@
 //! The shared-memory ring that carries rendered frames from the play child to
 //! the editor, beside the line-framed control wire rather than through it.
 //!
-//! The editor creates the ring file and both processes map it. The header --
+//! The editor creates the ring file, readable by its user alone, and both
+//! processes map it; the file goes once both have, so a crash leaves none
+//! behind. The header --
 //! identity, frame shape and one atomic state and sequence per slot -- sits on
 //! its own page, apart from the slot storage, so a ring whose slots become
 //! shared GPU textures keeps the same header and the same handshake. Neither
@@ -94,11 +96,32 @@ struct RingHeader {
 
 const _: () = assert!(size_of::<RingHeader>() <= STORAGE_OFFSET);
 
+/// The directory the editor makes rings in: on Linux the user's runtime
+/// directory when the session has one, which only the user can enter and
+/// which lives in memory, and the temporary directory otherwise.
+pub fn ring_directory() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    if let Some(directory) = runtime_directory(std::env::var_os("XDG_RUNTIME_DIR")) {
+        return directory;
+    }
+    std::env::temp_dir()
+}
+
+/// The runtime directory `XDG_RUNTIME_DIR` names. The spec has a relative
+/// one ignored.
+#[cfg(target_os = "linux")]
+pub(crate) fn runtime_directory(value: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    value
+        .map(PathBuf::from)
+        .filter(|directory| directory.is_absolute())
+}
+
 /// One side's mapping of a ring.
 ///
 /// Exactly one producer (the child) and one consumer (the editor) use a ring.
-/// The mapping that created the file removes it when dropped; a peer that
-/// still maps it keeps its pages until it drops its own mapping.
+/// The mapping that created the file removes it once the peer maps the ring
+/// too, or when dropped; a peer that still maps it keeps its pages until it
+/// drops its own mapping.
 #[derive(Debug)]
 pub struct FrameRing {
     map: MmapRaw,
@@ -121,11 +144,12 @@ impl FrameRing {
     ) -> Result<Self, FrameRingError> {
         let (row_stride, slot_len) = layout(width, height)?;
         let len = STORAGE_OFFSET + slot_len * FRAME_RING_SLOTS;
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .open(path)?;
+        let mut options = OpenOptions::new();
+        options.read(true).write(true).create_new(true);
+        // Only the user the editor runs as may read the frames or write them.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let file = options.open(path)?;
         file.set_len(len as u64)?;
         let map = MmapRaw::map_raw(&file)?;
         let header = RingHeader {
@@ -209,6 +233,17 @@ impl FrameRing {
             map,
             created: None,
         })
+    }
+
+    /// Removes the file of a ring this mapping created, once the peer maps
+    /// the ring too. Both mappings keep the ring. A file that cannot go now
+    /// goes when this mapping drops.
+    pub fn unlink(&mut self) -> io::Result<()> {
+        if let Some(path) = &self.created {
+            std::fs::remove_file(path)?;
+            self.created = None;
+        }
+        Ok(())
     }
 
     pub fn generation(&self) -> u64 {

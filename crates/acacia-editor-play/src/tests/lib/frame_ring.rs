@@ -266,3 +266,59 @@ fn ring_refuses_to_replace_an_existing_file() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), b"keep");
 }
+
+#[cfg(unix)]
+#[test]
+fn only_the_user_who_made_a_ring_can_read_or_write_its_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = ring_path(&dir, "ring");
+    let _editor = FrameRing::create(&path, 1, 8, 4).unwrap();
+
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "the ring file's mode is {mode:o}");
+}
+
+#[test]
+fn an_unlinked_ring_leaves_no_file_and_both_sides_keep_their_mappings() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = ring_path(&dir, "ring");
+    let mut editor = FrameRing::create(&path, 1, 8, 4).unwrap();
+    let child = FrameRing::open(&path, 1).unwrap();
+
+    editor.unlink().unwrap();
+
+    assert!(!path.exists(), "the ring file outlived the unlink");
+    publish(&child, 7);
+    let read = editor
+        .begin_read(0)
+        .expect("the frame the child wrote after the unlink");
+    assert!(read.bytes().iter().all(|byte| *byte == 7));
+    drop(read);
+    std::fs::write(&path, b"another file").unwrap();
+    drop(editor);
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        b"another file",
+        "a ring removed its file twice"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn rings_live_in_the_runtime_directory_the_session_names() {
+    use crate::frame_ring::runtime_directory;
+
+    assert_eq!(
+        runtime_directory(Some("/run/user/1000".into())),
+        Some(std::path::PathBuf::from("/run/user/1000"))
+    );
+    assert_eq!(
+        runtime_directory(Some("relative/run".into())),
+        None,
+        "the spec has a relative runtime directory ignored"
+    );
+    assert_eq!(runtime_directory(Some("".into())), None);
+    assert_eq!(runtime_directory(None), None);
+}
