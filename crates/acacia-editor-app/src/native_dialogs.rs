@@ -14,12 +14,14 @@ use acacia_editor_host::{
     document_workflow::{DocumentIntent, DocumentRequest, DocumentUpdate, SaveDecision},
     editor_services::EditorServices,
     file_selection::FileSelection,
+    play_presentation::RebuildDecision,
     session_thread::SessionHandle,
 };
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 use acacia_window::{WindowCloseRequests, WindowCommands, PRIMARY_WINDOW_ID};
 
 mod projects;
+mod rebuild;
 mod requests;
 #[cfg(test)]
 #[path = "tests/native_dialogs/mod.rs"]
@@ -36,12 +38,14 @@ enum DialogKind {
     MoveAsset(FileSelection),
     SaveChanges,
     World,
+    Rebuild,
 }
 
 enum DialogResponse {
     Acknowledged,
     File(Option<PathBuf>),
     SaveChanges(SaveDecision),
+    Rebuild(RebuildDecision),
 }
 
 #[derive(Default)]
@@ -143,6 +147,9 @@ fn update(world: &mut World) {
                     });
                     pending = present_document_update(world, &session, update);
                 }
+                (DialogKind::Rebuild, DialogResponse::Rebuild(decision)) => {
+                    rebuild::decide(world, &session, decision);
+                }
                 _ => unreachable!("native dialog response must match its request"),
             }
         }
@@ -216,6 +223,7 @@ fn update(world: &mut World) {
                         FileAction::Save,
                     )
                 }),
+            PlatformRequest::RebuildBeforePlay(prompt) => Some(rebuild::prompt(world, prompt)),
             PlatformRequest::Document(intent) => {
                 let update = transition(&session, move |services| {
                     services

@@ -10,52 +10,27 @@ use acacia_ui_api::UiActionId;
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct EditorWorkflow {
     pub is_building: bool,
-    pub rebuild: Option<(String, String)>,
 }
 impl Resource for EditorWorkflow {}
 
 impl EditorWorkflow {
     pub fn dispatch(
-        &mut self,
+        &self,
         action: UiActionId,
         session: &SessionHandle,
         metrics: EditorSurfaceMetrics,
     ) -> Option<Result<(), String>> {
-        let name = [
-            "play",
-            "pause",
-            "stop",
-            "step",
-            "build-scripts",
-            "rebuild",
-            "play-anyway",
-            "cancel-rebuild",
-        ]
-        .into_iter()
-        .find(|name| UiActionId::from_name(name) == action)?;
-        if matches!(name, "rebuild" | "play-anyway" | "cancel-rebuild") {
-            self.rebuild = None;
-        }
-        Some(
-            session
-                .with_services(move |services| {
-                    let result = Self::run(name, services, metrics);
-                    // Slint reports a failed play or build action in the
-                    // console, where the Log and the Debugger read it.
-                    if let Err(message) = result {
-                        let source = if name == "build-scripts" {
-                            "build"
-                        } else {
-                            "play"
-                        };
-                        services
-                            .session()
-                            .borrow_mut()
-                            .push_console_entry(ConsoleEntry::error(message, source));
-                    }
-                })
-                .ok_or_else(|| "The editor services are unavailable.".to_owned()),
-        )
+        let name = ["play", "pause", "stop", "step", "build-scripts"]
+            .into_iter()
+            .find(|name| UiActionId::from_name(name) == action)?;
+        let source = if name == "build-scripts" {
+            "build"
+        } else {
+            "play"
+        };
+        Some(report(session, source, move |services| {
+            Self::run(name, services, metrics)
+        }))
     }
 
     fn run(
@@ -85,18 +60,42 @@ impl EditorWorkflow {
                     Err(result.message)
                 }
             }
-            decision => play
-                .decide_rebuild(
-                    match decision {
-                        "rebuild" => RebuildDecision::Build,
-                        "play-anyway" => RebuildDecision::PlayAnyway,
-                        _ => RebuildDecision::Cancel,
-                    },
-                    services.background(),
-                    surface,
-                )
-                .map(|_| ())
-                .map_err(|error| error.to_string()),
+            _ => unreachable!("dispatch runs only the workflow's actions"),
         }
     }
+}
+
+/// Answer the question the build check asked before entering Play.
+pub fn decide_rebuild(
+    decision: RebuildDecision,
+    session: &SessionHandle,
+    metrics: EditorSurfaceMetrics,
+) -> Result<(), String> {
+    report(session, "play", move |services| {
+        let play = services.play_presentation();
+        let surface =
+            game_view_surface_metrics(metrics.game_view, metrics.world, play.game_view_size());
+        play.decide_rebuild(decision, services.background(), surface)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    })
+}
+
+fn report(
+    session: &SessionHandle,
+    source: &'static str,
+    action: impl FnOnce(&EditorServices) -> Result<(), String> + Send + 'static,
+) -> Result<(), String> {
+    session
+        .with_services(move |services| {
+            // Slint reports a failed play or build action in the console,
+            // where the Log and the Debugger read it.
+            if let Err(message) = action(services) {
+                services
+                    .session()
+                    .borrow_mut()
+                    .push_console_entry(ConsoleEntry::error(message, source));
+            }
+        })
+        .ok_or_else(|| "The editor services are unavailable.".to_owned())
 }

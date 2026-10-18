@@ -167,32 +167,6 @@ fn authored_editor_mounts_and_tracks_the_session() {
 }
 
 #[test]
-fn asynchronous_rebuild_prompt_updates_without_a_session_mutation() {
-    let (mut app, thread, entity) = fixture();
-    let version = thread.handle().version();
-    app.world
-        .resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>()
-        .rebuild = Some((
-        "Rebuild Plugins".to_owned(),
-        "A Rust script changed.".to_owned(),
-    ));
-    app.update();
-    app.update();
-    assert_eq!(thread.handle().version(), version);
-    {
-        let store = app.world.resource::<UiDocumentStore>();
-        let document = store.get(entity).unwrap();
-        let title = document.element_handle("rebuild-title").unwrap();
-        assert_eq!(
-            acacia_ui::presentation_text(document, title).unwrap(),
-            "Rebuild Plugins"
-        );
-    }
-    app.shutdown().unwrap();
-    thread.stop().unwrap();
-}
-
-#[test]
 fn panel_text_follows_the_editor_type_scale() {
     let (mut app, thread, entity) = fixture();
     settle(&mut app);
@@ -220,7 +194,6 @@ fn panel_text_follows_the_editor_type_scale() {
             ("#profiler-status", 11.0),
             (".timeline-toolbar > label", 11.0),
             ("#animation-key-duration", 11.0),
-            ("#rebuild-title", 15.0),
             ("#status-selection", 11.0),
         ] {
             let node = document.dom().query_selector(selector).unwrap();

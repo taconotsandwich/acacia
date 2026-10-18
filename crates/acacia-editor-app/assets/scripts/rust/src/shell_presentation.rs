@@ -114,7 +114,6 @@ impl EditorShell {
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
             || self.inspector.picker_open()
-            || workflow.rebuild.is_some()
         {
             for menu in &mut menu_model {
                 menu.enabled = false;
@@ -259,7 +258,6 @@ impl EditorShell {
             &mut self.collections,
             &self.elements,
         );
-        presentation::publish_workflow(&mut commands, document, &workflow);
         presentation::publish_transport(&mut commands, document, &snapshot.snapshot, &workflow);
         self.build.publish(
             &mut commands,

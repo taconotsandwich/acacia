@@ -34,59 +34,9 @@ fn has_class(fixture: &Fixture, element: acacia_ui_api::UiElementId, class: &str
         .any(|token| token == class)
 }
 
-fn label(fixture: &Fixture, id: &str) -> String {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
-    let mounted = store.get(fixture.canvas).unwrap();
-    text(
-        mounted.view(),
-        mounted.resolve(fixture.element(id)).unwrap(),
-    )
-}
-
 fn input(fixture: &Fixture, id: &str) -> String {
     let store = fixture.app.world.resource::<UiDocumentStore>();
     acacia_ui::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id)).unwrap()
-}
-
-/// Slint's delete banner asks only what it offers: Trash for a project in the
-/// root, Remove or Trash for an external one, and Remove for a missing one.
-#[test]
-fn delete_banner_asks_what_it_offers() {
-    let mut fixture = Fixture::new();
-    let first = create(&mut fixture, "first");
-    select(&mut fixture, &first);
-    fixture.click(fixture.element("delete-project"));
-    assert_eq!(label(&fixture, "delete-prompt"), "Move first to Trash?");
-    fixture.click(fixture.element("cancel-delete"));
-
-    let outside = fixture.directory.path().join("outside");
-    fs::create_dir(&outside).unwrap();
-    let moved = outside.join("first");
-    fs::rename(&first, &moved).unwrap();
-    {
-        let state = fixture.app.world.resource_mut::<LauncherState>();
-        state.controller.register(moved.clone()).unwrap();
-        state.revision += 1;
-    }
-    fixture.settle();
-    select(&mut fixture, &moved);
-    let name = fixture.state().controller.selection().unwrap().name.clone();
-    fixture.click(fixture.element("delete-project"));
-    assert_eq!(
-        label(&fixture, "delete-prompt"),
-        format!("Remove {name} from the list, or move it to Trash?")
-    );
-    fixture.click(fixture.element("cancel-delete"));
-
-    fs::rename(&moved, outside.join("gone")).unwrap();
-    fixture.click(fixture.element("refresh"));
-    select(&mut fixture, &moved);
-    let name = fixture.state().controller.selection().unwrap().name.clone();
-    fixture.click(fixture.element("delete-project"));
-    assert_eq!(
-        label(&fixture, "delete-prompt"),
-        format!("Remove {name} from the list?")
-    );
 }
 
 /// Slint dims the detail status only for create mode and a valid selection,
@@ -126,22 +76,6 @@ fn create_form_warns_about_an_empty_name_and_a_failed_create() {
     assert!(!fixture.state().create_error.is_empty());
     assert!(has_class(&fixture, caption, "warn"));
     assert!(!has_class(&fixture, name_box, "invalid"));
-}
-
-/// Slint reports a failed Move to Trash as a failed delete. The folder leaves
-/// before the confirmation, so nothing reaches the Trash.
-#[test]
-fn a_failed_trash_says_delete_failed() {
-    let mut fixture = Fixture::new();
-    let first = create(&mut fixture, "first");
-    select(&mut fixture, &first);
-    fixture.click(fixture.element("delete-project"));
-    let gone = fixture.directory.path().join("gone");
-    fs::rename(&first, &gone).unwrap();
-    fixture.click(fixture.element("trash-project"));
-    let status = fixture.state().status.clone();
-    assert!(status.starts_with("Delete failed:"), "{status}");
-    assert!(gone.is_dir());
 }
 
 /// Slint redraws the project list after a selection and after every root

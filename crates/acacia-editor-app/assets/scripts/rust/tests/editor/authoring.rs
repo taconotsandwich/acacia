@@ -78,7 +78,7 @@ fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
 }
 
 #[test]
-fn a_rebuild_prompt_blocks_an_already_queued_creation() {
+fn an_open_native_dialog_blocks_an_already_queued_creation() {
     let (mut app, thread, _) = service_fixture();
     thread
         .handle()
@@ -92,8 +92,8 @@ fn a_rebuild_prompt_blocks_an_already_queued_creation() {
         false
     ));
     app.world
-        .resource_mut::<acacia_editor_ui::workflow::EditorWorkflow>()
-        .rebuild = Some(("Rebuild".into(), "Scripts changed".into()));
+        .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
+        .dialog_open = true;
     settle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     assert!(!app.world.resource_mut::<WindowMenus>().activate(

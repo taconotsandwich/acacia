@@ -41,3 +41,42 @@ fn asset_source_logs_name_the_project_path() {
         );
     }
 }
+
+/// The rebuild prompt answers with the label of the button pressed, on
+/// NSAlert and on zenity alike; any other answer is a prompt that failed to
+/// open or closed without one, which leaves Play unentered.
+#[test]
+fn the_rebuild_prompt_decides_by_the_button_pressed() {
+    use acacia_editor_host::play_presentation::RebuildDecision;
+    use rfd::MessageDialogResult;
+    let decided = |response| match rebuild::decision(response) {
+        RebuildDecision::Build => "build",
+        RebuildDecision::PlayAnyway => "play anyway",
+        RebuildDecision::Cancel => "cancel",
+    };
+    for (response, decision) in [
+        (
+            MessageDialogResult::Custom("Rebuild and Play".into()),
+            "build",
+        ),
+        (
+            MessageDialogResult::Custom("Play Anyway".into()),
+            "play anyway",
+        ),
+        (MessageDialogResult::Custom("Cancel".into()), "cancel"),
+        (MessageDialogResult::Cancel, "cancel"),
+        (MessageDialogResult::Yes, "cancel"),
+    ] {
+        assert_eq!(decided(response.clone()), decision, "{response:?}");
+    }
+}
+
+/// The prompt asks Slint's question under the reason the build check gave
+/// (`script_rebuild_dialog.slint` 12-60).
+#[test]
+fn the_rebuild_prompt_asks_under_its_reason() {
+    assert_eq!(
+        rebuild::description("A Rust script changed."),
+        "A Rust script changed.\n\nRebuild before entering Play?"
+    );
+}

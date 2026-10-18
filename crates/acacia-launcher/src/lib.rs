@@ -21,9 +21,9 @@ use objc2_foundation::{NSFileManager, NSURL};
 pub enum LauncherError {
     #[error("no project selected")]
     NoProjectSelected,
-    #[error("no project removal is awaiting confirmation")]
-    NoPendingProjectRemoval,
-    #[error("this removal action is unavailable for the selected project")]
+    #[error("no project is listed at {0}")]
+    ProjectNotListed(String),
+    #[error("this removal action is unavailable for the project")]
     ProjectRemovalUnavailable,
 
     #[error("user home directory is unavailable")]

@@ -467,8 +467,6 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .dialog .panel-title { height: auto; padding: 0; background-color: transparent; font-size: 15px; line-height: 1.32; }
 .dialog-group { display: flex; flex-direction: column; gap: 4px; }
 .dialog-label { line-height: 1.32; color: #9a9a9a; font-size: 12px; }
-.dialog-message { line-height: 1.32; font-size: 11px; }
-.dialog-message.dim { color: #9a9a9a; }
 .dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; }
 .dialog .flat-button:active { background-color: #2b2b2b; }
 .dialog-actions .flat-button.prominent { padding: 0 7px; }

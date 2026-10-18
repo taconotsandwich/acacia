@@ -13,6 +13,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-window = { path = "../acacia-window" }
 acacia-launcher = { path = "../acacia-launcher" }
 rfd = "=0.17.2"
+tracing = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

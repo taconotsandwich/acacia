@@ -23,9 +23,6 @@ const COMMANDS: &[&str] = &[
     "open-editor",
     "reveal",
     "delete-project",
-    "cancel-delete",
-    "trash-project",
-    "unregister-project",
     "project-select",
 ];
 
