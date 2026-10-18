@@ -31,10 +31,12 @@ use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};
 use crate::render_feature::SPRITE_COLOR_TARGET;
 use crate::sprite_asset::AlphaMode;
 
-/// A colour format and the depth format, if any, sprites are drawn with.
-type SpritePipelineFormats = (
+/// A colour format, the depth format, if any, and the sample count of the
+/// target sprites are drawn into.
+type SpritePipelineTarget = (
     acacia_gpu::api::TextureFormat,
     Option<acacia_gpu::api::TextureFormat>,
+    u32,
 );
 
 /// The sprite pipelines that draw into one colour format.
@@ -178,11 +180,13 @@ pub struct SpriteRenderResources {
     pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
     #[cfg(feature = "lighting-2d")]
     pub normal_bgl: acacia_gpu::api::BindGroupLayout,
+    /// The pipelines for a single-sampled [`Self::color_format`] target with
+    /// no depth.
     pipelines: SpritePipelines,
-    /// Pipelines for the other colour and depth formats of the targets
-    /// cameras render into, built on first use. `None` keeps formats they
-    /// failed to build for.
-    other_formats: Mutex<HashMap<SpritePipelineFormats, Option<SpritePipelines>>>,
+    /// Pipelines for the other targets cameras render into, by colour and
+    /// depth format and sample count, built on first use. `None` keeps
+    /// targets they failed to build for.
+    other_targets: Mutex<HashMap<SpritePipelineTarget, Option<SpritePipelines>>>,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
@@ -193,8 +197,6 @@ pub struct SpriteRenderResources {
     /// Color format the frame's pipelines were built against. The lazy-init
     /// system rebuilds the resources when the frame target's format changes.
     pub color_format: acacia_gpu::api::TextureFormat,
-    /// MSAA sample count the pipelines were built against.
-    pub sample_count: u32,
     #[cfg(feature = "lighting-2d")]
     pub default_normal_texture: TextureHandle,
     atlas_bind_groups: Mutex<HashMap<TextureHandle, acacia_gpu::api::BindGroup>>,
@@ -217,17 +219,15 @@ impl SpriteRenderResources {
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        settings: &RenderTargetSettings,
         color_format: acacia_gpu::api::TextureFormat,
         textures: &mut TextureStore,
     ) -> Result<Self, ShaderError> {
-        Self::build_inner(gpu, shaders, settings, color_format, textures)
+        Self::build_inner(gpu, shaders, color_format, textures)
     }
 
     fn build_inner(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        settings: &RenderTargetSettings,
         color_format: acacia_gpu::api::TextureFormat,
         textures: &mut TextureStore,
     ) -> Result<Self, ShaderError> {
@@ -237,7 +237,6 @@ impl SpriteRenderResources {
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
         #[cfg(feature = "lighting-2d")]
         let normal_bgl = normal_bind_group_layout(gpu)?;
-        let sample_count = settings.sample_count();
         let pipelines = SpritePipelines::new(
             gpu,
             shaders,
@@ -248,7 +247,7 @@ impl SpriteRenderResources {
                 normal: &normal_bgl,
             },
             color_format,
-            sample_count,
+            1,
             None,
         )?;
 
@@ -281,12 +280,11 @@ impl SpriteRenderResources {
             #[cfg(feature = "lighting-2d")]
             normal_bgl,
             pipelines,
-            other_formats: Mutex::new(HashMap::new()),
+            other_targets: Mutex::new(HashMap::new()),
             quad_vertex_buffer,
             quad_index_buffer,
             sampler,
             color_format,
-            sample_count,
             #[cfg(feature = "lighting-2d")]
             default_normal_texture,
             atlas_bind_groups: Mutex::new(HashMap::new()),
@@ -358,26 +356,29 @@ impl SpriteRenderResources {
         Ok(bind_group)
     }
 
-    /// The pipelines that draw into a `color_format` target, tested against
-    /// a `depth_format` depth when one is given. Those for other formats than
-    /// [`Self::color_format`] and no depth, such as a camera's target texture,
-    /// are built from `shaders` on first use; `None` when they cannot be
-    /// built.
+    /// The pipelines that draw into a `color_format` target of
+    /// `sample_count` samples, tested against a `depth_format` depth when one
+    /// is given. Those for other targets than a single-sampled
+    /// [`Self::color_format`] with no depth, such as a camera's target texture
+    /// or a multisampled 3D colour, are built from `shaders` on first use;
+    /// `None` when they cannot be built.
     pub fn pipelines(
         &self,
         gpu: &GpuDevice,
         shaders: Option<&ShaderLibrary>,
         color_format: acacia_gpu::api::TextureFormat,
+        sample_count: u32,
         depth_format: Option<acacia_gpu::api::TextureFormat>,
     ) -> Option<SpritePipelines> {
-        if color_format == self.color_format && depth_format.is_none() {
+        if color_format == self.color_format && sample_count == 1 && depth_format.is_none() {
             return Some(self.pipelines.clone());
         }
-        let mut formats = self
-            .other_formats
+        let target = (color_format, depth_format, sample_count);
+        let mut targets = self
+            .other_targets
             .lock()
             .expect("sprite pipeline cache poisoned");
-        if let Some(pipelines) = formats.get(&(color_format, depth_format)) {
+        if let Some(pipelines) = targets.get(&target) {
             return pipelines.clone();
         }
         let layouts = SpritePipelineLayouts {
@@ -391,33 +392,34 @@ impl SpriteRenderResources {
             shaders?,
             layouts,
             color_format,
-            self.sample_count,
+            sample_count,
             depth_format,
         )
         .inspect_err(|error| {
-            tracing::error!(%error, ?color_format, "failed to build sprite pipelines");
+            tracing::error!(
+                %error,
+                ?color_format,
+                sample_count,
+                "failed to build sprite pipelines"
+            );
         })
         .ok();
-        formats.insert((color_format, depth_format), pipelines.clone());
+        targets.insert(target, pipelines.clone());
         pipelines
     }
 
-    /// True if the cached pipelines match `target_format` and the sample
-    /// count in `settings`. The lazy-init system uses this to detect a
-    /// stale cache after a runtime `RenderTargetSettings` change.
-    pub fn matches(
-        &self,
-        target_format: acacia_gpu::api::TextureFormat,
-        settings: &RenderTargetSettings,
-    ) -> bool {
-        self.color_format == target_format && self.sample_count == settings.sample_count()
+    /// True if the cached pipelines match `target_format`. The lazy-init
+    /// system uses this to detect a stale cache after the frame target's
+    /// format changed.
+    pub fn matches(&self, target_format: acacia_gpu::api::TextureFormat) -> bool {
+        self.color_format == target_format
     }
 }
 
 /// PreRender system: if `SpriteRenderResources` is missing or stale (the
-/// cached color format or sample count no longer matches the current frame
-/// target / `RenderTargetSettings`), rebuild it. Idempotent and cheap once
-/// the cache is fresh — a single `matches()` check after the initial probe.
+/// cached color format no longer matches the current frame target /
+/// `RenderTargetSettings`), rebuild it. Idempotent and cheap once the cache
+/// is fresh — a single `matches()` check after the initial probe.
 ///
 /// Format selection: prefers the active `FrameTarget` format (the swapchain
 /// on a windowed runtime) so a 2D-only pipeline whose `RenderFeature2D`
@@ -437,7 +439,7 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
     let target_format = sprite_target_format(world, &settings);
 
     if let Some(existing) = world.get_resource::<SpriteRenderResources>() {
-        if existing.matches(target_format, &settings) {
+        if existing.matches(target_format) {
             return;
         }
     }
@@ -457,7 +459,7 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
     };
     let resources = {
         let gpu = world.get_resource::<GpuDevice>().unwrap();
-        SpriteRenderResources::new(&gpu, &shaders, &settings, target_format, &mut textures)
+        SpriteRenderResources::new(&gpu, &shaders, target_format, &mut textures)
     };
     world.insert_resource(textures);
     match resources {

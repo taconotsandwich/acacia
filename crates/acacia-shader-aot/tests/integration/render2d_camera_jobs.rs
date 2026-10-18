@@ -6,7 +6,9 @@ use acacia_gpu::{
     BufferPool, BufferStore, GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat,
     TextureHandle, TexturePool, TextureStore,
 };
-use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph};
+use acacia_render::{
+    CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
+};
 use acacia_render2d::{render2d_pipeline_system, Camera2D};
 use acacia_tilemap::Tilemap2D;
 use glam::Vec2;
@@ -301,6 +303,40 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
             (10, 16, [255, 0, 0, 255]),
             (20, 16, [255, 0, 0, 255]),
             (28, 16, [0, 128, 255, 255]),
+        ],
+    );
+}
+
+#[test]
+fn camera2d_jobs_draw_into_their_single_sampled_targets_under_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, output) = camera_app(&gpu);
+    // A 2D frame tests no depth, so its targets stay single-sampled.
+    app.world
+        .resource_mut::<RenderTargetSettings>()
+        .sample_count = 4;
+    // The second camera fills its viewport and the first draws the tile.
+    spawn_camera(
+        &mut app,
+        camera(0, [0.0, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, RED),
+        Vec2::new(-40.0, 0.0),
+    );
+    spawn_camera(
+        &mut app,
+        camera(1, [0.5, 0.0, 0.5, 1.0], CameraClearMode::SolidColor, TEAL),
+        Vec2::splat(1000.0),
+    );
+
+    let pixels = render(&mut app, &gpu, output);
+
+    assert_pixels(
+        &pixels,
+        &[
+            (20, 32, [255, 0, 0, 255]),
+            (28, 32, [255; 4]),
+            (60, 32, [0, 128, 255, 255]),
         ],
     );
 }

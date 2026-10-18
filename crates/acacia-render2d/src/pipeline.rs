@@ -315,8 +315,8 @@ pub fn blend_state_for(alpha_mode: AlphaMode) -> BlendState {
 pub struct SpritePipelineDescriptor {
     /// Output color format (e.g., `Rgba8UnormSrgb` for the swapchain).
     pub color_format: TextureFormat,
-    /// MSAA sample count (must match the `RenderGraph::sample_count()` of
-    /// the consuming graph).
+    /// MSAA sample count (must match the sample count of the target the
+    /// pipeline draws into).
     pub sample_count: u32,
     /// The format of the depth a 3D camera drew, which the sprites are
     /// tested against without writing it. `None` draws without depth.
