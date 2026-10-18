@@ -8,7 +8,7 @@ use acacia_asset::ProjectImportStore;
 
 pub mod counting_alloc;
 
-pub use counting_alloc::{allocations_during, ThreadCountingAllocator};
+pub use counting_alloc::{allocations_during, bytes_allocated_during, ThreadCountingAllocator};
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
 const SAMPLE_IDS: [&str; 5] = [

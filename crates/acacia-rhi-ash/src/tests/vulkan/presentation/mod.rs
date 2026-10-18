@@ -78,7 +78,7 @@ fn submission(operations: Vec<FrameOperation>) -> OrderedSubmission {
     }
 }
 
-fn clear(device: &VulkanDevice, frame: &SurfaceFrame, color: Color) -> FrameOperation {
+fn clear(device: &VulkanDevice, frame: &SurfaceFrame, color: Color) -> FrameOperation<'static> {
     let view = device
         .create_texture_view(frame.texture, &TextureViewDescriptor::default())
         .unwrap();
@@ -102,7 +102,7 @@ fn clear(device: &VulkanDevice, frame: &SurfaceFrame, color: Color) -> FrameOper
     })
 }
 
-fn copy(frame: &SurfaceFrame, destination: BufferHandle) -> FrameOperation {
+fn copy(frame: &SurfaceFrame, destination: BufferHandle) -> FrameOperation<'static> {
     FrameOperation::Transfer(TransferPacket {
         label: None,
         commands: vec![TransferCommand::CopyTextureToBuffer {

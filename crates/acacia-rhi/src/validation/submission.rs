@@ -5,7 +5,7 @@ use super::{
     resolver::ValidationResolver, transfer::validate_transfer,
 };
 
-impl CommandPacket {
+impl CommandPacket<'_> {
     pub fn validate(
         &self,
         capabilities: &GraphicsCapabilities,
@@ -44,7 +44,7 @@ impl CommandPacket {
     }
 }
 
-impl OrderedSubmission {
+impl OrderedSubmission<'_> {
     pub fn validate(
         &self,
         capabilities: &GraphicsCapabilities,

@@ -21,6 +21,11 @@ pub mod backend_contract;
 // for the trait, so only this direction is free of a dependency cycle.
 pub mod ipc;
 
+// The frames the child renders travel beside that wire, never through it: a
+// shared-memory ring both processes map, so a frame costs no message and
+// neither side waits on the other.
+pub mod frame_ring;
+
 // The host side of that wire: a backend that answers every trait call by asking
 // a child process. It sits beside the trait, not behind a feature, so a host
 // installs an out-of-process backend exactly the way it installs an in-process
@@ -154,6 +159,19 @@ impl Default for PlayViewport {
     }
 }
 
+/// Where a play session shows its frames: the [`frame_ring`] the editor created
+/// at `ring_path` for `generation`, holding frames of `width` x `height` pixels
+/// that the editor draws at `scale`. The game sees that size and scale as its
+/// window.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub struct PresentTarget {
+    pub ring_path: PathBuf,
+    pub generation: u64,
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+}
+
 /// Result of entering play or advancing frames.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct PlayStepResult {
@@ -161,6 +179,48 @@ pub struct PlayStepResult {
     pub frame: u64,
     /// Logs produced during this call, in order.
     pub logs: Vec<PlayLog>,
+}
+
+/// Whether a session's own loop advances the game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub enum PlayRunMode {
+    /// The loop ticks the game once per frame of the player's frame rate.
+    Running,
+    /// The game advances only by [`PlayModeBackend::step`].
+    #[default]
+    Paused,
+}
+
+/// What a session's own loop did since the last [`PlayModeBackend::poll`].
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct PlayProgress {
+    /// Total frames advanced since `enter`.
+    pub frame: u64,
+    /// Logs produced since the last poll, in order.
+    pub logs: Vec<PlayLog>,
+    /// Why the loop stopped ticking, reported once: a script panic ends the
+    /// session the way a failed [`PlayModeBackend::step`] does.
+    pub runtime_error: Option<String>,
+}
+
+/// One input event for a live play session.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub enum PlayInput {
+    /// Exactly these keys are held: bare control names (e.g. `"Space"`,
+    /// `"ArrowLeft"`, `"A"`) matching the engine's `Key` enum. Empty releases
+    /// all keys.
+    Keys(Vec<String>),
+    /// Text inserted into the keyboard, read through
+    /// `Keyboard.Current.ReadText()` rather than as physical key names, so
+    /// text-entry UI and held-key controls stay independent.
+    Text(String),
+    /// The cursor at `(x, y)` with exactly `buttons` held: bare names under
+    /// `Mouse/` (e.g. `"LeftButton"`). Empty releases all buttons.
+    Pointer {
+        x: f32,
+        y: f32,
+        buttons: Vec<String>,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -323,7 +383,9 @@ pub trait PlayModeBackend: std::fmt::Debug {
     fn enter(&mut self, world: &NodeFile, project_root: &Path)
         -> Result<PlayStepResult, PlayError>;
 
-    /// Advance `frames` deterministic fixed-step frames. Errors if not active.
+    /// Advance `frames` deterministic fixed-step frames. Errors if not active,
+    /// and while the session's own loop is running (see
+    /// [`set_run_mode`](Self::set_run_mode)).
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError>;
 
     /// Stop the session and tear down the live world. No-op if not active.
@@ -361,56 +423,26 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
-    /// Drive the live session's keyboard so that, for the next
-    /// [`step`](Self::step), exactly `keys` are held — the headless "input" path
-    /// for real-time, input-driven games. The backend acts as a virtual keyboard
+    /// Queue one input event for the next [`step`](Self::step), behind every
+    /// event queued before it -- the headless "input" path for real-time,
+    /// input-driven games. The backend acts as a virtual keyboard and mouse
     /// feeding raw device state, so a script reading the normal
     /// `Keyboard.Current.IsPressed(..)` API receives input with no window: the
     /// agent *is* the player. This is the action-game counterpart to
     /// [`send_command`](Self::send_command)'s command-driven channel.
     ///
-    /// `keys` are bare control names (e.g. `"Space"`, `"ArrowLeft"`, `"A"`),
-    /// matching the `Key` enum the engine's keyboard API uses; passing an empty
-    /// slice releases all keys. State persists until the next call, so an agent
-    /// holds a key by repeating it each step and releases it by omitting it.
-    /// Errors if not active.
+    /// Held keys and buttons persist until the next event of the same kind, so
+    /// an agent holds a key by repeating it each step and releases it by
+    /// omitting it. A backend in another process takes the event without
+    /// answering; an event the game refuses is reported in the logs of the next
+    /// step instead. Errors if not active.
     ///
     /// The default implementation reports that input injection is unsupported,
     /// so observe-only backends and test doubles need not implement it.
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        let _ = keys;
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        let _ = input;
         Err(PlayError::backend(
             "this play backend does not support input injection",
-        ))
-    }
-
-    /// Send text inserted into the live session's keyboard for the next
-    /// [`step`](Self::step). This feeds `Keyboard.Current.ReadText()` rather
-    /// than pretending inserted text is a physical key name, so text-entry UI and
-    /// held-key gameplay controls can be handled independently.
-    ///
-    /// The default implementation reports that text injection is unsupported.
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        let _ = text;
-        Err(PlayError::backend(
-            "this play backend does not support text input injection",
-        ))
-    }
-
-    /// Drive the live session's mouse so that, for the next [`step`](Self::step),
-    /// the cursor is at `(x, y)` and exactly `buttons` are held — the pointer
-    /// counterpart to [`send_input`](Self::send_input). `buttons` are bare names
-    /// under `Mouse/` (e.g. `"LeftButton"`); an empty slice releases all. This is
-    /// what the editor's play viewport forwards a real click to, and what an
-    /// agent uses to click in a running game with no window. Errors if not
-    /// active.
-    ///
-    /// The default implementation reports that pointer injection is unsupported,
-    /// so observe-only backends and test doubles need not implement it.
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        let _ = (x, y, buttons);
-        Err(PlayError::backend(
-            "this play backend does not support pointer injection",
         ))
     }
 
@@ -476,6 +508,43 @@ pub trait PlayModeBackend: std::fmt::Debug {
         Err(PlayError::backend(
             "this play backend does not support script reload",
         ))
+    }
+
+    /// Show the session's frames through `present`: from the next `enter`, or
+    /// from the next frame when a session is active. A new target replaces the
+    /// one before it, as a resized Game View does; `exit` clears it, because
+    /// the ring it names goes away with the session.
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let _ = present;
+        Err(PlayError::backend(
+            "this play backend does not present frames",
+        ))
+    }
+
+    /// Let the session's own loop tick the game (`Running`), or hold it for
+    /// [`step`](Self::step) (`Paused`). A session starts paused.
+    ///
+    /// The default implementation reports that the backend has no loop of its
+    /// own, so a host that gets this refusal advances the game by stepping it.
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        let _ = mode;
+        Err(PlayError::backend(
+            "this play backend has no loop of its own",
+        ))
+    }
+
+    /// What the session's own loop did since the last poll: the frame it has
+    /// reached, the logs it produced, and the error that stopped it, if one did.
+    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+        Err(PlayError::backend(
+            "this play backend has no loop of its own",
+        ))
+    }
+
+    /// The frame rate the session's player settings ask for, when they name
+    /// one. A loop that ticks this backend paces itself by it.
+    fn target_frame_rate(&self) -> Option<u32> {
+        None
     }
 
     /// Whether a play session is currently active.

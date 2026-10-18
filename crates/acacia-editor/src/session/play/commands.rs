@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     play::{
-        LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
-        PlayLogLevel, PlayModeBackend, PlaySessionState, PlayViewport, RenderedFrame,
-        ScriptReloadResult,
+        frame_ring::FrameRing, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
+        PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend, PlaySessionState, PlayViewport,
+        RenderedFrame, ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel},
@@ -98,8 +98,9 @@ impl EditorSession {
     }
 
     pub fn step_play_mode(&mut self, frames: u32) -> Result<EditorCommandResult, String> {
-        let logs = self.play.step(frames)?;
+        let (logs, outcome) = self.play.step(frames);
         self.forward_play_logs(logs);
+        outcome?;
         self.publish_snapshot();
         Ok(project_console_command(&format!(
             "Stepped {frames} frame(s)."
@@ -120,15 +121,38 @@ impl EditorSession {
         self.play.frame()
     }
 
+    /// The ring holding the newest frame a session that draws its own frames
+    /// presented, which the Game View shows in place of drawing the game. It
+    /// is `None` while the editor draws the game itself.
+    pub fn play_frames(&self) -> Option<&FrameRing> {
+        self.play.frames()
+    }
+
+    /// The size a session that draws its own frames draws them at, which a
+    /// frame rendered in Play is drawn at too. It is `None` while the editor
+    /// draws the game itself.
+    pub fn play_frame_size(&self) -> Option<(u32, u32)> {
+        self.play.frame_size()
+    }
+
+    /// Step the session, at `viewport` when the Game View has a new one.
+    pub fn step_play_at(
+        &mut self,
+        frames: u32,
+        viewport: Option<PlayViewport>,
+    ) -> Result<EditorCommandResult, String> {
+        if let Some(viewport) = viewport {
+            self.set_play_viewport(viewport)?;
+        }
+        self.step_play_mode(frames)
+    }
+
     pub fn step_play_frame(
         &mut self,
         frames: u32,
         viewport: Option<PlayViewport>,
     ) -> Result<(EditorCommandResult, PlayFrame), String> {
-        if let Some(viewport) = viewport {
-            self.set_play_viewport(viewport)?;
-        }
-        let result = self.step_play_mode(frames)?;
+        let result = self.step_play_at(frames, viewport)?;
         let frame = self.play_frame()?;
         Ok((result, frame))
     }
@@ -153,7 +177,7 @@ impl EditorSession {
     }
 
     pub fn send_play_input(&mut self, keys: &[String]) -> Result<EditorCommandResult, String> {
-        self.play.send_input(keys)?;
+        self.play.send_input(PlayInput::Keys(keys.to_vec()))?;
         let message = if keys.is_empty() {
             "Released all keys.".to_string()
         } else {
@@ -167,7 +191,7 @@ impl EditorSession {
     }
 
     pub fn send_play_text(&mut self, text: &str) -> Result<EditorCommandResult, String> {
-        self.play.send_text(text)?;
+        self.play.send_input(PlayInput::Text(text.to_owned()))?;
         Ok(EditorCommandResult::succeeded(
             format!("Queued text: {text}"),
             "editor",
@@ -181,7 +205,11 @@ impl EditorSession {
         y: f32,
         buttons: &[String],
     ) -> Result<EditorCommandResult, String> {
-        self.play.send_pointer(x, y, buttons)?;
+        self.play.send_input(PlayInput::Pointer {
+            x,
+            y,
+            buttons: buttons.to_vec(),
+        })?;
         let message = if buttons.is_empty() {
             format!("Pointer at ({x:.1}, {y:.1}), no buttons.")
         } else {

@@ -1,7 +1,8 @@
 //! Select the project's linked Play executable when its session starts.
 //! Each entry starts a fresh process; stopping or replacing it drops and reaps
-//! the old child through the IPC backend. Viewport settings can arrive before
-//! the project is known and are applied when the child is selected.
+//! the old child through the IPC backend. Viewport and present settings can
+//! arrive before the project is known and are applied when the child is
+//! selected.
 
 use std::path::{Path, PathBuf};
 
@@ -10,8 +11,9 @@ use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -19,7 +21,13 @@ use crate::{
 pub struct PlayChild {
     child: Option<IpcPlayBackend>,
     viewport: Option<PlayViewport>,
+    /// Where the session shows its frames. A session restarted for a Rust
+    /// script reload keeps it; only an exit ends it.
+    present: Option<PresentTarget>,
     project_root: Option<PathBuf>,
+    /// The mode the host last set, so a session restarted under it -- a Rust
+    /// script reload -- keeps running the way the host left it.
+    run_mode: PlayRunMode,
 }
 
 impl PlayChild {
@@ -36,13 +44,16 @@ impl PlayChild {
     }
 
     fn start_project(&mut self, project_root: &Path) -> Result<(), PlayError> {
-        if let Err(error) = self.exit() {
+        if let Err(error) = self.stop_child() {
             tracing::warn!("previous Play session ended with an error: {error}");
         }
         let executable = project_executable(project_root)?;
         let mut child = IpcPlayBackend::spawn(&executable)?;
         if let Some(viewport) = self.viewport {
             child.set_viewport(viewport)?;
+        }
+        if let Some(present) = &self.present {
+            child.set_present(present.clone())?;
         }
         self.child = Some(child);
         self.project_root = Some(
@@ -51,6 +62,14 @@ impl PlayChild {
                 .map_err(|error| PlayError::backend(error.to_string()))?,
         );
         Ok(())
+    }
+
+    fn stop_child(&mut self) -> Result<(), PlayError> {
+        self.project_root = None;
+        match self.child.take() {
+            Some(mut child) => child.exit(),
+            None => Ok(()),
+        }
     }
 }
 
@@ -69,6 +88,7 @@ impl PlayModeBackend for PlayChild {
         project_root: &Path,
     ) -> Result<PlayStepResult, PlayError> {
         self.start_project(project_root)?;
+        self.run_mode = PlayRunMode::Paused;
         let result = self.proxy_mut()?.enter(world, project_root);
         if result.is_err() {
             self.child.take();
@@ -82,11 +102,8 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
-        self.project_root = None;
-        match self.child.take() {
-            Some(mut child) => child.exit(),
-            None => Ok(()),
-        }
+        self.present = None;
+        self.stop_child()
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
@@ -105,16 +122,8 @@ impl PlayModeBackend for PlayChild {
         self.proxy_mut()?.send_command(script, field, value)
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_input(keys)
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_text(text)
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.proxy_mut()?.send_pointer(x, y, buttons)
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.proxy_mut()?.send_input(input)
     }
 
     fn render_frame(
@@ -154,7 +163,9 @@ impl PlayModeBackend for PlayChild {
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         if project_has_rust_scripts(project_root)? {
             let world = self.proxy()?.snapshot()?;
+            let run_mode = self.run_mode;
             self.enter(&world, project_root)?;
+            self.set_run_mode(run_mode)?;
             Ok(ScriptReloadResult {
                 mode: crate::ScriptReloadMode::Full,
                 message: "Restarted Play with the project's compiled Rust scripts".to_owned(),
@@ -162,6 +173,30 @@ impl PlayModeBackend for PlayChild {
         } else {
             self.proxy_mut()?.reload_scripts(project_root)
         }
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        if let Some(child) = &mut self.child {
+            child.set_present(present.clone())?;
+        }
+        self.present = Some(present);
+        Ok(())
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        self.proxy_mut()?.set_run_mode(mode)?;
+        self.run_mode = mode;
+        Ok(())
+    }
+
+    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+        self.proxy_mut()?.poll()
+    }
+
+    fn target_frame_rate(&self) -> Option<u32> {
+        self.child
+            .as_ref()
+            .and_then(|child| child.target_frame_rate())
     }
 
     fn is_active(&self) -> bool {

@@ -10,8 +10,8 @@ use uuid::Uuid;
 
 use crate::{
     play::{
-        LiveNodeEdit, PlayError, PlayLog, PlayModeBackend, PlaySessionState, PlayStepResult,
-        PlayViewport,
+        LiveNodeEdit, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
+        PlaySessionState, PlayStepResult, PlayViewport,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
@@ -136,6 +136,169 @@ fn session_owns_play_lifecycle_and_console_preferences() {
     session.exit_play_mode().unwrap();
     assert_eq!(session.play_session_state(), PlaySessionState::Stopped);
     assert!(!session.play_backend_active());
+}
+
+/// The calls a backend received, in order.
+type Calls = Arc<Mutex<Vec<String>>>;
+
+/// A backend that runs the game on a loop of its own, as the play child does.
+#[derive(Debug, Default)]
+struct LoopingBackend {
+    active: bool,
+    world: Option<NodeFile>,
+    calls: Calls,
+    /// What the next poll reports.
+    next_progress: Arc<Mutex<Option<PlayProgress>>>,
+}
+
+impl LoopingBackend {
+    fn record(&self, call: impl Into<String>) {
+        self.calls.lock().unwrap().push(call.into());
+    }
+}
+
+impl PlayModeBackend for LoopingBackend {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        world: &NodeFile,
+        _project_root: &Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        self.record("enter");
+        self.active = true;
+        self.world = Some(world.clone());
+        Ok(PlayStepResult {
+            frame: 0,
+            logs: Vec::new(),
+        })
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        self.record(format!("step({frames})"));
+        Ok(PlayStepResult {
+            frame: u64::from(frames),
+            logs: Vec::new(),
+        })
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.record("exit");
+        self.active = false;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        self.world.clone().ok_or(PlayError::NotActive)
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        self.record(format!("set_run_mode({mode:?})"));
+        Ok(())
+    }
+
+    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+        self.record("poll");
+        let progress = self
+            .next_progress
+            .lock()
+            .unwrap()
+            .take()
+            .unwrap_or_default();
+        if progress.runtime_error.is_some() {
+            self.active = false;
+        }
+        Ok(progress)
+    }
+
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+/// A backend that ticks the game itself is started while Play runs and
+/// stopped while it is paused, and the session collects what it did rather
+/// than stepping it.
+#[test]
+fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("loop-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let calls = Arc::clone(&backend.calls);
+    let next_progress = Arc::clone(&backend.next_progress);
+    session.install_play_backend(backend).unwrap();
+    let take_calls = || std::mem::take(&mut *calls.lock().unwrap());
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(take_calls(), ["enter", "set_run_mode(Paused)"]);
+
+    session.step_play_mode(1).unwrap();
+    session.step_play_mode(1).unwrap();
+    assert_eq!(
+        take_calls(),
+        ["set_run_mode(Running)", "poll", "poll"],
+        "a running loop is polled, never stepped"
+    );
+
+    session.pause_play_mode().unwrap();
+    session.step_play_mode(2).unwrap();
+    assert_eq!(take_calls(), ["set_run_mode(Paused)", "step(2)"]);
+    assert_eq!(session.play_session_state(), PlaySessionState::Paused);
+
+    session.resume_play_mode().unwrap();
+    assert_eq!(take_calls(), ["set_run_mode(Running)"]);
+
+    *next_progress.lock().unwrap() = Some(PlayProgress {
+        frame: 7,
+        logs: vec![PlayLog::info("before the panic")],
+        runtime_error: Some("script panic on frame 8: boom".to_string()),
+    });
+    let error = session.step_play_mode(1).unwrap_err();
+    assert!(error.contains("script panic on frame 8: boom"), "{error}");
+    assert_eq!(session.play_session_state(), PlaySessionState::Failed);
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "before the panic"),
+        "the logs of the frames before the panic still reach the console"
+    );
+    assert_eq!(take_calls(), ["poll"]);
+}
+
+/// The session reports the frame the game last said it reached, whether its
+/// own loop ran it there or a step did.
+#[test]
+fn play_status_reports_the_frame_the_game_reached() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("frame-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let next_progress = Arc::clone(&backend.next_progress);
+    session.install_play_backend(backend).unwrap();
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(session.play_status().frame, 0, "Play enters on frame 0");
+    *next_progress.lock().unwrap() = Some(PlayProgress {
+        frame: 5,
+        ..PlayProgress::default()
+    });
+    session.step_play_mode(1).unwrap();
+    assert_eq!(session.play_status().frame, 5, "the frame the loop reached");
+    session.pause_play_mode().unwrap();
+    // This backend answers a step with the frames it was asked for.
+    session.step_play_mode(2).unwrap();
+    assert_eq!(session.play_status().frame, 2, "the frame a step reached");
+    session.exit_play_mode().unwrap();
+    assert_eq!(session.play_status().frame, 0, "no session, no frame");
 }
 
 #[test]

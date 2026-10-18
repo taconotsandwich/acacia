@@ -9,6 +9,9 @@ default = []
 authoring = [
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
+    "dep:acacia-asset",
+    "acacia-asset/authoring",
+    "dep:acacia-loader",
     "dep:toml",
     "acacia-binary/authoring",
     "acacia-node/authoring",
@@ -31,11 +34,13 @@ server = ["acacia-gpu/server"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-asset = { path = "../acacia-asset", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-shader = { path = "../acacia-shader" }

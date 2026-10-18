@@ -201,6 +201,22 @@ impl AssetServer {
         }
     }
 
+    /// Whether a load this server started has yet to finish: a handle still
+    /// loading, or a decoded asset still waiting on its dependencies.
+    pub fn has_loads_in_flight(&self) -> bool {
+        self.pending_rx.len() != 0
+            || !self
+                .pending_completions
+                .lock()
+                .expect("pending_completions lock poisoned")
+                .is_empty()
+            || self
+                .handles
+                .snapshot()
+                .iter()
+                .any(|(_, handle)| handle.state() == crate::handle::HandleState::Loading)
+    }
+
     /// Process pending dependency loads. Called each frame by the tick system.
     ///
     /// 1. Drains newly completed loads that have unresolved dependencies,

@@ -70,7 +70,9 @@ impl acacia_editor::play::PlayModeBackend for Backend {
     }
 }
 
-pub(crate) fn session(backend: Backend) -> EditorSession {
+pub(crate) fn session(
+    backend: impl acacia_editor::play::PlayModeBackend + Send + 'static,
+) -> EditorSession {
     let mut state = acacia_editor::state::EditorState::default();
     state.new_world("assets/worlds/main.acacia");
     let mut session = EditorSession::from_state(state);

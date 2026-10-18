@@ -276,7 +276,11 @@ impl RhiDevice for TimestampDevice {
         })
     }
 
-    fn read_buffer(&self, _: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+    fn map_buffer<'a>(
+        &'a self,
+        _: BufferReadback,
+        _: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
         self.state().buffer_reads += 1;
         panic!("timestamp collection attempted general buffer readback")
     }

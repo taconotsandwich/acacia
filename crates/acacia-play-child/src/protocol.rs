@@ -31,11 +31,7 @@ pub fn handle(request: Request, backend: &mut dyn PlayModeBackend) -> Response {
             field,
             value,
         } => Response::Ack(backend.send_command(&script, &field, &value)),
-        Request::SendInput { keys } => Response::Ack(backend.send_input(&keys)),
-        Request::SendText { text } => Response::Ack(backend.send_text(&text)),
-        Request::SendPointer { x, y, buttons } => {
-            Response::Ack(backend.send_pointer(x, y, &buttons))
-        }
+        Request::Input(input) => Response::Ack(backend.send_input(input)),
         Request::RenderFrame {
             world,
             project_root,
@@ -58,6 +54,10 @@ pub fn handle(request: Request, backend: &mut dyn PlayModeBackend) -> Response {
         Request::ReloadScripts { project_root } => {
             Response::ReloadScripts(backend.reload_scripts(&project_root))
         }
+        Request::SetPresent { present } => Response::Ack(backend.set_present(present)),
+        Request::SetRunMode { mode } => Response::Ack(backend.set_run_mode(mode)),
+        Request::Poll => Response::Progress(backend.poll()),
+        Request::TargetFrameRate => Response::FrameRate(backend.target_frame_rate()),
         Request::IsActive => Response::Flag(backend.is_active()),
         Request::ScriptsLoaded => Response::Flag(backend.scripts_loaded()),
         Request::Shutdown => Response::ShutdownAck,

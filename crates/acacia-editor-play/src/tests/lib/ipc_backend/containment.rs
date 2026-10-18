@@ -45,7 +45,9 @@ fn a_blocked_request_write_is_bounded_by_the_same_deadline() {
     let mut backend =
         IpcPlayBackend::spawn_command(&mut child, Duration::from_millis(150)).unwrap();
     let start = Instant::now();
-    let failure = backend.send_text(&"x".repeat(1024 * 1024)).unwrap_err();
+    let failure = backend
+        .send_command("Game", "field", &"x".repeat(1024 * 1024))
+        .unwrap_err();
     assert!(failure.to_string().contains("did not answer"), "{failure}");
     assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
     assert!(start.elapsed() < Duration::from_secs(2));

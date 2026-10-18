@@ -1,8 +1,8 @@
-use std::{ptr, sync::Arc};
+use std::{slice, sync::Arc};
 
 use acacia_rhi::{
-    AccessPlan, BufferHandle, BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiDevice,
-    RhiError, RhiFuture, RhiResult, SubmissionId, SubmissionProgress,
+    AccessPlan, BufferHandle, BufferReadback, BufferUsages, BufferVisit, MemoryIntent, PollMode,
+    RhiDevice, RhiError, RhiFuture, RhiResult, SubmissionId, SubmissionProgress,
 };
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -54,14 +54,19 @@ impl MetalDevice {
         })
     }
 
-    pub(crate) fn read_buffer_impl(
-        &self,
+    pub(crate) fn map_buffer_impl<'a>(
+        &'a self,
         request: BufferReadback,
-    ) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        Box::pin(async move { self.read_buffer_sync(request) })
+        mut visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>> {
+        Box::pin(async move { self.map_buffer_sync(request, &mut *visit) })
     }
 
-    fn read_buffer_sync(&self, request: BufferReadback) -> RhiResult<Vec<u8>> {
+    fn map_buffer_sync(
+        &self,
+        request: BufferReadback,
+        visit: &mut dyn FnMut(&[u8]),
+    ) -> RhiResult<()> {
         self.poll(PollMode::WaitFor(request.after))?;
         let source = self.serialized(|| self.buffers.lock().get(request.buffer).cloned())?;
         if !source
@@ -88,7 +93,8 @@ impl MetalDevice {
             });
         }
         if size == 0 {
-            return Ok(Vec::new());
+            visit(&[]);
+            return Ok(());
         }
         match source.value.storageMode() {
             MTLStorageMode::Shared => {
@@ -99,7 +105,8 @@ impl MetalDevice {
                 {
                     self.poll(PollMode::WaitFor(wait_for))?;
                 }
-                return Ok(copy_buffer_bytes(&source, request.range.start, size));
+                visit(buffer_bytes(&source, request.range.start, size));
+                return Ok(());
             }
             MTLStorageMode::Managed => {
                 let command_buffer = self.serialized(|| {
@@ -128,7 +135,8 @@ impl MetalDevice {
                 })?;
                 command_buffer.waitUntilCompleted();
                 check_command_buffer(&command_buffer)?;
-                return Ok(copy_buffer_bytes(&source, request.range.start, size));
+                visit(buffer_bytes(&source, request.range.start, size));
+                return Ok(());
             }
             _ => {}
         }
@@ -181,7 +189,8 @@ impl MetalDevice {
         })?;
         command_buffer.waitUntilCompleted();
         check_command_buffer(&command_buffer)?;
-        Ok(copy_buffer_bytes(&destination, 0, size))
+        visit(buffer_bytes(&destination, 0, size));
+        Ok(())
     }
 
     pub(crate) fn check_lost(&self) -> RhiResult<()> {
@@ -266,21 +275,21 @@ pub(crate) fn submission_completed(
     last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
 }
 
-fn copy_buffer_bytes(buffer: &NativeBuffer, offset: u64, size: u64) -> Vec<u8> {
-    let mut result = vec![0; size as usize];
+/// The CPU-visible bytes of a range the GPU has finished writing.
+fn buffer_bytes(buffer: &NativeBuffer, offset: u64, size: u64) -> &[u8] {
+    // SAFETY: the caller checked the range against the buffer and waited for every submission
+    // that could write it, so the contents stay unchanged while the slice borrows the buffer.
     unsafe {
-        ptr::copy_nonoverlapping(
+        slice::from_raw_parts(
             buffer
                 .value
                 .contents()
                 .as_ptr()
                 .cast::<u8>()
                 .add(offset as usize),
-            result.as_mut_ptr(),
             size as usize,
-        );
+        )
     }
-    result
 }
 
 fn check_command_buffer(

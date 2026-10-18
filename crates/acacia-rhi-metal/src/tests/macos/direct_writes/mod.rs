@@ -25,15 +25,15 @@ fn open_device() -> MetalDevice {
     MetalDevice::new(native, queue, info)
 }
 
-fn write(buffer: BufferHandle, offset: u64, data: Vec<u8>) -> TransferCommand {
+fn write(buffer: BufferHandle, offset: u64, data: Vec<u8>) -> TransferCommand<'static> {
     TransferCommand::WriteBuffer {
         buffer,
         offset,
-        data,
+        data: data.into(),
     }
 }
 
-fn copy(source: BufferHandle, destination: BufferHandle, size: u64) -> TransferCommand {
+fn copy(source: BufferHandle, destination: BufferHandle, size: u64) -> TransferCommand<'static> {
     TransferCommand::CopyBufferToBuffer {
         source,
         source_offset: 0,

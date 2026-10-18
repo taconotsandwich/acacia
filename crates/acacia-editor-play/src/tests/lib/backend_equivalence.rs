@@ -21,9 +21,11 @@
 //! built is a run that proved nothing, so it fails and says how to build one.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use crate::backend_contract::{self, Transcript};
 use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
+use crate::{PlayModeBackend, PlayRunMode};
 
 use super::backend_contract_suite::StatefulFakeBackend;
 
@@ -59,6 +61,48 @@ fn the_play_child_exits_cleanly_after_the_contract_lifecycle() {
         status.success(),
         "the play child must leave its service loop cleanly, got {status}"
     );
+    std::fs::remove_dir_all(&project).ok();
+}
+
+/// While Play runs, the child ticks the game on its own loop: frames advance
+/// with no step from the host, a step waits until the host pauses, and the
+/// child still leaves cleanly when it is told to.
+#[test]
+fn the_play_child_runs_the_game_on_its_own_loop() {
+    let project = scratch_project("own-loop");
+    let mut backend = spawn_child();
+    backend
+        .enter(&backend_contract::minimal_world(), &project)
+        .expect("the contract world must enter");
+
+    backend
+        .set_run_mode(PlayRunMode::Running)
+        .expect("the child has a loop of its own");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut frame = 0;
+    while frame < 3 {
+        assert!(
+            Instant::now() < deadline,
+            "the child's loop stalled at frame {frame}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+        frame = backend.poll().expect("a running child answers polls").frame;
+    }
+    assert!(
+        backend.step(1).is_err(),
+        "a step while the child's loop runs must be refused"
+    );
+
+    backend.set_run_mode(PlayRunMode::Paused).unwrap();
+    let paused_at = backend.poll().unwrap().frame;
+    let stepped = backend.step(2).expect("a paused child steps");
+    assert_eq!(stepped.frame, paused_at + 2);
+
+    let status = backend
+        .shutdown()
+        .expect("play child cleanup must succeed")
+        .expect("shutting the backend down must reap the play child");
+    assert!(status.success(), "got {status}");
     std::fs::remove_dir_all(&project).ok();
 }
 

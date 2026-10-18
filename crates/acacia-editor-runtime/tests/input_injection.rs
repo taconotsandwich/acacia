@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
-use acacia_editor_play::PlayModeBackend;
+use acacia_editor_play::{PlayInput, PlayModeBackend};
 use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
@@ -125,20 +125,28 @@ fn fstr<'a>(world: &'a NodeFile, name: &str) -> &'a str {
 /// Hold `keys` for one tick, advance one frame, and read the probe back.
 fn drive(backend: &mut RuntimePlayBackend, keys: &[&str]) -> NodeFile {
     let owned: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
-    backend.send_input(&owned).unwrap();
+    backend.send_input(PlayInput::Keys(owned)).unwrap();
     backend.step(1).unwrap();
     backend.snapshot().unwrap()
 }
 
 fn drive_text(backend: &mut RuntimePlayBackend, text: &str) -> NodeFile {
-    backend.send_text(text).unwrap();
+    backend
+        .send_input(PlayInput::Text(text.to_owned()))
+        .unwrap();
     backend.step(1).unwrap();
     backend.snapshot().unwrap()
 }
 
 fn drive_pointer(backend: &mut RuntimePlayBackend, x: f32, y: f32, buttons: &[&str]) -> NodeFile {
     let owned: Vec<String> = buttons.iter().map(|button| button.to_string()).collect();
-    backend.send_pointer(x, y, &owned).unwrap();
+    backend
+        .send_input(PlayInput::Pointer {
+            x,
+            y,
+            buttons: owned,
+        })
+        .unwrap();
     backend.step(1).unwrap();
     backend.snapshot().unwrap()
 }
@@ -248,9 +256,19 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     assert_eq!(fint(&s, "TextEvents"), 1, "empty text is not a new event");
 
     backend
-        .send_pointer(320.0, 240.0, &["LeftButton".to_string()])
+        .send_input(PlayInput::Pointer {
+            x: 320.0,
+            y: 240.0,
+            buttons: vec!["LeftButton".to_string()],
+        })
         .unwrap();
-    backend.send_pointer(320.0, 240.0, &[]).unwrap();
+    backend
+        .send_input(PlayInput::Pointer {
+            x: 320.0,
+            y: 240.0,
+            buttons: Vec::new(),
+        })
+        .unwrap();
     backend.step(1).unwrap();
     let s = backend.snapshot().unwrap();
     assert!(

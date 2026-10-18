@@ -6,26 +6,11 @@ mod managed_engine_test_fixture;
 
 use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{App, ConsolePlugin, MinimalPlugins};
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_ecs::GlobalTransform3D;
-#[cfg(feature = "editor-package-acacia-rendering")]
-use acacia_gpu::GpuPlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_line::LinePlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_material::UnlitPlugin;
 use acacia_node::NodePlugin;
 #[cfg(feature = "editor-package-acacia-physics2d")]
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    not(feature = "editor-package-acacia-rendering3d")
-))]
-use acacia_render::RenderCorePlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_render3d::RenderPlugin3D;
 use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 
@@ -52,49 +37,16 @@ mod gpu;
 #[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) use gpu::create_offscreen_gpu;
 
+/// The shader library this crate's build bakes for every backend the editor
+/// can run on.
 #[cfg(feature = "editor-package-acacia-rendering")]
-pub(super) fn build_render_app(gpu: Option<acacia_gpu::GpuDevice>) -> App {
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.add_plugin(NodePlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(RenderPlugin3D);
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    app.add_plugin(RenderCorePlugin);
-    // The offscreen render app embeds a shader library baked for the target's
-    // native backend, the one its device runs. Absent a device the caller
-    // reports "no GPU adapter" and skips gracefully.
-    if let Some(gpu) = gpu {
-        GpuPlugin::insert_device(&mut app, gpu);
-    }
-    // The material and UI GPU pipelines require a `ShaderVariantCache` (routed
-    // through Acacia RHI). Install the asset server and baked shader library
-    // before the render plugins so the headless offscreen route renders
-    // geometry and UI overlays instead of a bare clear.
-    app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_plugin(acacia_shader::ShaderPlugin::new(std::sync::Arc::new(
+pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
+    std::sync::Arc::new(
         acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
             "ACACIA_EDITOR_RUNTIME_SHADER_LIBRARY_PATH"
         )))
         .expect("editor runtime shader library must be a valid baked artifact"),
-    )));
-    // The shared post effects build their fullscreen pipelines from their own
-    // package, so the offscreen route composites through them with or without
-    // the 3D material plugins.
-    #[cfg(feature = "editor-package-acacia-post")]
-    acacia_post::install_fullscreen_pipelines(&mut app.world);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(UnlitPlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(LinePlugin);
-    #[cfg(feature = "editor-package-acacia-video")]
-    app.add_plugin(acacia_video::VideoPlugin);
-    #[cfg(feature = "editor-package-acacia-ui")]
-    app.add_plugin(acacia_ui::UiPlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
-    app
+    )
 }
 
 pub(super) fn build_scripting_app() -> App {
@@ -107,7 +59,14 @@ pub(super) fn build_scripting_app() -> App {
 
 pub(super) fn install_scripting(app: &mut App) {
     acacia_runtime::retain_managed_pinvoke_exports();
-    app.add_plugin(ScriptingPlugin);
+    // The player's assembly already carries the scripting runtime.
+    if app
+        .world
+        .get_resource::<acacia_scripting_core::dispatch::ScriptDispatcher>()
+        .is_none()
+    {
+        app.add_plugin(ScriptingPlugin);
+    }
     app.add_plugin(ConsolePlugin);
     // The scripting input FFI reads raw device state from an `InputResource`.
     // The backend feeds queued transitions through the production input provider.

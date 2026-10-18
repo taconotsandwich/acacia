@@ -92,3 +92,13 @@ gpu-software-mixed-camera-ui:
 gpu-software-render2d-camera-jobs:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render2d_camera_jobs::
 
+
+# GPU texture uploads copy their bytes once
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.upload-copies", "timeout=450", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+gpu-software-upload-copies:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- upload_copies::
+

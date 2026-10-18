@@ -3,10 +3,12 @@
 //!
 //! One trait call is one frame in each direction: the host writes a
 //! [`RequestEnvelope`] as a single line of compact JSON, the child answers with
-//! a single-line [`ResponseEnvelope`] echoing the request id. Line framing keeps
-//! the transport a plain pair of pipes -- no length prefixes, no shared memory --
-//! and keeps a stalled or crashed child observable as a missing line rather than
-//! a half-read message.
+//! a single-line [`ResponseEnvelope`] echoing the request id. Input is the one
+//! exception: it travels one-way, in an envelope without an id, and is never
+//! answered. Line framing keeps the transport a plain pair of pipes -- no length
+//! prefixes, and no pixels: frames go through [`crate::frame_ring`] -- and keeps
+//! a stalled or crashed child observable as a missing line rather than a
+//! half-read message.
 //!
 //! Every method of the trait, including the defaulted ones, has a request
 //! variant. A backend reached through this wire is therefore the same backend as
@@ -22,18 +24,37 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayStepResult,
-    PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress,
+    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget, RenderedFrame,
+    ScriptReloadResult,
 };
 
-/// A request paired with the id its answer must echo.
+/// A request paired with the id its answer must echo, or with no id when the
+/// host wants no answer at all.
 ///
 /// Ids are the host's to choose; the child only copies them back, so a host that
-/// keeps one outstanding call at a time may simply count.
+/// keeps one outstanding call at a time may simply count. An envelope without an
+/// id is a one-way message: the child acts on it and writes nothing, so it can
+/// never be mistaken for the answer to the call behind it.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct RequestEnvelope {
-    pub id: u64,
+    pub id: Option<u64>,
     pub request: Request,
+}
+
+impl RequestEnvelope {
+    /// A call whose answer must echo `id`.
+    pub fn call(id: u64, request: Request) -> Self {
+        Self {
+            id: Some(id),
+            request,
+        }
+    }
+
+    /// A message the child never answers.
+    pub fn oneway(request: Request) -> Self {
+        Self { id: None, request }
+    }
 }
 
 /// An answer, tagged with the id of the request that produced it.
@@ -89,17 +110,8 @@ pub enum Request {
         field: String,
         value: String,
     },
-    SendInput {
-        keys: Vec<String>,
-    },
-    SendText {
-        text: String,
-    },
-    SendPointer {
-        x: f32,
-        y: f32,
-        buttons: Vec<String>,
-    },
+    /// Sent one-way: the editor never waits on the game to take an input.
+    Input(PlayInput),
     RenderFrame {
         world: NodeFile,
         project_root: PathBuf,
@@ -119,6 +131,14 @@ pub enum Request {
     ReloadScripts {
         project_root: PathBuf,
     },
+    SetPresent {
+        present: PresentTarget,
+    },
+    SetRunMode {
+        mode: PlayRunMode,
+    },
+    Poll,
+    TargetFrameRate,
     IsActive,
     ScriptsLoaded,
     /// Leave the service loop. The child answers [`Response::ShutdownAck`] and
@@ -136,8 +156,8 @@ pub enum Request {
 #[derive(Debug, Deserialize, Serialize)]
 pub enum Response {
     /// Answer to the methods that return no value on success:
-    /// `set_viewport`, `exit`, `send_command`, `send_input`, `send_text`,
-    /// `send_pointer` and `apply_node`.
+    /// `set_viewport`, `exit`, `send_command`, `send_input`, `apply_node`,
+    /// `set_present` and `set_run_mode`.
     Ack(Result<(), PlayError>),
     /// Answer to `enter` and `step`.
     Step(Result<PlayStepResult, PlayError>),
@@ -147,6 +167,8 @@ pub enum Response {
     RenderFrame(Result<RenderedFrame, PlayError>),
     BakeNavmesh(Result<NavBakeReport, PlayError>),
     ReloadScripts(Result<ScriptReloadResult, PlayError>),
+    Progress(Result<PlayProgress, PlayError>),
+    FrameRate(Option<u32>),
     /// Answer to the infallible predicates `is_active` and `scripts_loaded`.
     Flag(bool),
     ShutdownAck,

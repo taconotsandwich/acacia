@@ -133,6 +133,20 @@ impl LineChannel {
         }
     }
 
+    // A frame the far end never answers. It returns once the frame is queued;
+    // the worker writes it behind every frame queued before it.
+    pub fn send_oneway(&mut self, frame: String) -> Result<(), String> {
+        if let Some(failure) = &self.failure {
+            return Err(failure.clone());
+        }
+        self.transport.send(frame, false).map_err(|error| {
+            self.retire(
+                format!("sending a one-way message to the child failed: {error}"),
+                true,
+            )
+        })
+    }
+
     pub fn exchange(&mut self, frame: String) -> Result<(String, bool), String> {
         if let Some(failure) = &self.failure {
             return Err(failure.clone());
@@ -146,7 +160,7 @@ impl LineChannel {
         if let Some(reason) = self.interrupted(deadline) {
             return Err(self.retire(reason, false));
         }
-        if let Err(error) = self.transport.send(frame) {
+        if let Err(error) = self.transport.send(frame, true) {
             return Err(self.retire(
                 format!("sending a process request to the child failed: {error}"),
                 true,

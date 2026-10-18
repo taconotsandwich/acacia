@@ -240,6 +240,7 @@ editor-package-acacia-post = [
 editor-package-acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-render",
+    "acacia-render/authoring",
     "dep:acacia-shader",
     "dep:acacia-shader-aot",
     "acacia-gpu/editor-backend",
@@ -418,15 +419,23 @@ uuid = { workspace = true }
 
 [build-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-# Bakes the shader library embedded by the render-capable play backend's
-# offscreen render app (`build_render_app`). Mirrors the editor shell's bake so
-# the headless `render_frame` path has the `ShaderVariantCache` the material and
-# UI GPU pipelines require.
+# Bakes the shader library the play backend's offscreen player assembly embeds.
+# Mirrors the editor shell's bake so Play and the headless `render_frame` path
+# have the `ShaderVariantCache` the material and UI GPU pipelines require.
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 
 [dev-dependencies]
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
+# The Game View test runs the editor's own Game View over the real play
+# child, so it needs the host's renderers for what the parity fixture draws.
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = [
+    "editor-package-acacia-editor",
+    "editor-package-acacia-rendering2d",
+    "editor-package-acacia-rendering3d",
+    "editor-package-acacia-ui",
+    "editor-package-acacia-window",
+] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-fbx = { path = "../acacia-fbx", features = ["mesh", "animation"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }

@@ -348,12 +348,12 @@ fn execute_data_path(device: &Arc<dyn RhiDevice>, workgroups: u32) -> Vec<u32> {
                             TransferCommand::WriteBuffer {
                                 buffer: compute_buffer,
                                 offset: 0,
-                                data: words_as_bytes(&COMPUTE_WORDS),
+                                data: words_as_bytes(&COMPUTE_WORDS).into(),
                             },
                             TransferCommand::WriteBuffer {
                                 buffer: staging_buffer,
                                 offset: 0,
-                                data: words_as_bytes(&STAGING_WORDS),
+                                data: words_as_bytes(&STAGING_WORDS).into(),
                             },
                         ],
                     }),

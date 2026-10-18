@@ -61,7 +61,7 @@ fn live_written_buffer_reads_back_the_submitted_bytes() {
                 commands: vec![TransferCommand::WriteBuffer {
                     buffer,
                     offset: 0,
-                    data: vec![7; 16],
+                    data: vec![7; 16].into(),
                 }],
             })],
         }],

@@ -1,57 +1,36 @@
 use std::path::Path;
 
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
-    ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget,
+    RenderedFrame, ScriptReloadResult,
 };
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
 };
 use acacia_paths::AcaciaPaths;
+use acacia_runtime::PlayerComposition;
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 use acacia_scripting_ffi::ffi::{
     application::install_editor_play_native_payload_paths, debug::set_current_frame,
 };
 
-#[cfg(feature = "editor-package-acacia-rendering")]
-use super::viewport;
 use super::{
     input, logs, navmesh, offscreen_render, project_config, script_command, script_reload,
     ui_bridge, world_node, OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
 };
 
 impl RuntimePlayBackend {
-    fn build_session_app(&self, managed: bool, _root: &Path) -> Result<acacia_app::App, PlayError> {
-        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
-        let graphics = self
-            .test_host
-            .map(|_| {
-                let mut config = project_config::graphics_config(_root)?;
-                if let Some(adapter) = self.test_gpu_adapter {
-                    config.adapter.software = match adapter {
-                        acacia_test::TestGpuAdapter::Hardware => {
-                            acacia_gpu::SoftwareAdapterPolicy::Forbid
-                        }
-                        acacia_test::TestGpuAdapter::Software => {
-                            acacia_gpu::SoftwareAdapterPolicy::Require
-                        }
-                    };
-                }
-                Ok::<_, PlayError>(config)
-            })
-            .transpose()?;
-        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
-        if self.test_offscreen {
-            let config = graphics.expect("offscreen test has a test host");
-            let gpu = super::app_stack::create_offscreen_gpu(&config)
-                .map_err(|error| PlayError::backend(error.to_string()))?;
-            let mut app = super::app_stack::build_render_app(Some(gpu));
-            app.add_resource(config);
-            if managed {
-                super::app_stack::install_scripting(&mut app);
-            }
-            return Ok(app);
+    fn build_session_app(
+        &self,
+        managed: bool,
+        _root: &Path,
+    ) -> Result<(acacia_app::App, Option<PlayerComposition>), PlayError> {
+        #[cfg(feature = "editor-package-acacia-rendering")]
+        if let Some(graphics) = self.player_graphics(_root)? {
+            let (app, composition) =
+                super::present::build_player_app(_root, managed, self.game_screen(), &graphics)?;
+            return Ok((app, Some(composition)));
         }
         #[allow(unused_mut)]
         let mut app = if managed {
@@ -60,10 +39,44 @@ impl RuntimePlayBackend {
             Self::build_app()
         };
         #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
-        if let Some(config) = graphics {
+        if let Some(config) = self.test_graphics(_root)? {
             app.add_resource(config);
         }
-        Ok(app)
+        Ok((app, None))
+    }
+
+    /// The graphics of a session that draws the game through the player's
+    /// own assembly: one presenting into the Game View, or a project test
+    /// that captures offscreen.
+    #[cfg(feature = "editor-package-acacia-rendering")]
+    fn player_graphics(
+        &self,
+        root: &Path,
+    ) -> Result<Option<acacia_gpu::GraphicsConfig>, PlayError> {
+        if self.present.is_some() {
+            return super::present::graphics_config(root).map(Some);
+        }
+        #[cfg(feature = "project-tests")]
+        if self.test_offscreen {
+            return self.test_graphics(root);
+        }
+        Ok(None)
+    }
+
+    /// The project's graphics on the adapter a project test asks for.
+    #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
+    fn test_graphics(&self, root: &Path) -> Result<Option<acacia_gpu::GraphicsConfig>, PlayError> {
+        if self.test_host.is_none() {
+            return Ok(None);
+        }
+        let mut config = project_config::graphics_config(root)?;
+        if let Some(adapter) = self.test_gpu_adapter {
+            config.adapter.software = match adapter {
+                acacia_test::TestGpuAdapter::Hardware => acacia_gpu::SoftwareAdapterPolicy::Forbid,
+                acacia_test::TestGpuAdapter::Software => acacia_gpu::SoftwareAdapterPolicy::Require,
+            };
+        }
+        Ok(Some(config))
     }
 
     pub(super) fn enter_with(
@@ -126,7 +139,8 @@ impl RuntimePlayBackend {
             )));
         }
 
-        let mut app = OwnedApp::new(self.build_session_app(want_scripts, project_root)?);
+        let (session_app, player) = self.build_session_app(want_scripts, project_root)?;
+        let mut app = OwnedApp::new(session_app);
         // A world scripted only in Rust runs on the plain app (there is no C#
         // host to build a scripting app around), but its scripts read the same
         // `InputResource` the managed ones do and the editor's input channel
@@ -172,19 +186,11 @@ impl RuntimePlayBackend {
             {
                 app.add_plugin(acacia_loader::AssetLoaderPlugin);
             }
-            Self::apply_project_engine_packages(&mut app, project_root)?;
-            acacia_loader::development::mount_project_imports(
-                app.world.resource_mut::<acacia_loader::AssetServer>(),
-                std::sync::Arc::new(
-                    acacia_asset::ProjectImportStore::open(project_root).map_err(|error| {
-                        PlayError::backend(format!("failed to open Play imports: {error}"))
-                    })?,
-                ),
-                acacia_asset::ImportTarget::editor(),
-            )
-            .map_err(|error| {
-                PlayError::backend(format!("failed to mount imported Play assets: {error}"))
-            })?;
+            // A presenting session already runs the player's own packages.
+            if player.is_none() {
+                Self::apply_project_engine_packages(&mut app, project_root)?;
+            }
+            project_config::mount_project_imports(&mut app, project_root)?;
 
             // Apply the project's authored settings before the world loads, exactly as
             // a real `acacia run` does in `boot_project`: the authored-settings loader runs each
@@ -208,6 +214,19 @@ impl RuntimePlayBackend {
             Self::configure_play_persistence(&mut app, project_root, self.user_paths.as_ref())?;
             if let Some(clock) = self.controlled_clock {
                 super::clock::install(&mut app, clock, project_root)?;
+            }
+            // The rest of the player's own boot before its world loads: with
+            // the authored settings in, the fixed step follows the project's
+            // physics rate and the camera renderers merge onto the pipelines.
+            if let Some(player) = player.as_ref() {
+                if self.controlled_clock.is_none() {
+                    project_config::configure_fixed_timestep(&mut app, project_root)?;
+                }
+                player.apply_renderers(&mut app).map_err(|error| {
+                    PlayError::backend(format!(
+                        "failed to merge the project's camera renderers: {error}"
+                    ))
+                })?;
             }
 
             // Translate the editor's authoring world (components keyed by name) into
@@ -242,8 +261,15 @@ impl RuntimePlayBackend {
             )?;
             install(&mut app)?;
 
+            // The game sees the Game View as its window. The player's own
+            // assembly already reports the screen it was built for.
+            if player.is_none() {
+                app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
+            }
             #[cfg(feature = "editor-package-acacia-rendering")]
-            viewport::apply_to_world(&mut app.world, self.viewport, true);
+            if let Some(present) = self.present.as_ref() {
+                super::present::open(&mut app.world, present)?;
+            }
 
             let entity_count = load.all_entities.len();
             logs.push(PlayLog::info(format!(
@@ -325,25 +351,29 @@ impl RuntimePlayBackend {
 impl PlayModeBackend for RuntimePlayBackend {
     fn set_viewport(&mut self, requested: PlayViewport) -> Result<(), PlayError> {
         self.ensure_drivable()?;
-        let next = PlayViewport {
+        self.viewport = PlayViewport {
             width: requested.width.max(1),
             height: requested.height.max(1),
             ..requested
         };
-        // A new display scale changes the window's size in points just as a
-        // new pixel size does, so the game sees either one as a resize.
-        let resized = next.width != self.viewport.width
-            || next.height != self.viewport.height
-            || next.scale_factor != self.viewport.scale_factor;
-        self.viewport = next;
-        self.viewport_resized_pending |= resized;
-        if let Some(session) = self.session.as_mut() {
-            #[cfg(feature = "editor-package-acacia-rendering")]
-            viewport::apply_to_world(&mut session.app.world, next, resized);
-            #[cfg(not(feature = "editor-package-acacia-rendering"))]
-            let _ = session;
-        }
+        self.sync_game_screen();
         Ok(())
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        self.ensure_drivable()?;
+        #[cfg(not(feature = "editor-package-acacia-rendering"))]
+        {
+            let _ = present;
+            Err(PlayError::backend(
+                "this play backend was built without rendering, so it cannot present frames",
+            ))
+        }
+
+        #[cfg(feature = "editor-package-acacia-rendering")]
+        {
+            self.present_into(present)
+        }
     }
 
     fn enter(
@@ -358,13 +388,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.ensure_drivable()?;
         let controlled_clock = self.controlled_clock;
         for _ in 0..frames {
-            #[cfg(feature = "editor-package-acacia-rendering")]
-            let current = self.viewport;
-            #[cfg(feature = "editor-package-acacia-rendering")]
-            let resized = std::mem::take(&mut self.viewport_resized_pending);
             let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-            #[cfg(feature = "editor-package-acacia-rendering")]
-            viewport::apply_to_world(&mut session.app.world, current, resized);
             if let Some(clock) = controlled_clock {
                 super::clock::advance(&mut session.app, clock);
             }
@@ -381,27 +405,19 @@ impl PlayModeBackend for RuntimePlayBackend {
             #[cfg(feature = "project-tests")]
             super::testing::capture_logs(&mut session.app.world);
             if let Err(panic) = outcome {
-                let panic_error = format!("script panic on frame {frame_no}: {}", panic.message);
-                let mut failed_session = self
-                    .session
-                    .take()
-                    .expect("panicking play session remains available for cleanup");
-                let scripts_loaded = failed_session.scripting.is_some();
-                if let Err(finish_error) = failed_session.app.finish() {
-                    return Err(self.handle_finish_failure(
-                        failed_session.app,
-                        scripts_loaded,
-                        panic_error,
-                        finish_error,
-                    ));
-                }
-                return Err(PlayError::backend(panic_error));
+                return Err(self.end_panicked_session(format!(
+                    "script panic on frame {frame_no}: {}",
+                    panic.message
+                )));
             }
             session.frame += 1;
-            #[cfg(feature = "editor-package-acacia-rendering")]
-            viewport::clear_resize_flag(&mut session.app.world);
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        // The editor shows the frame the last tick drew.
+        #[cfg(feature = "editor-package-acacia-rendering")]
+        if frames > 0 {
+            super::present::present_frame(&mut session.app.world)?;
+        }
         let logs = logs::drain_session_logs(session);
         Ok(PlayStepResult {
             frame: session.frame,
@@ -410,6 +426,7 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
+        self.present = None;
         if self.cleanup_pending.is_some() {
             return self.retry_pending_cleanup();
         }
@@ -486,22 +503,16 @@ impl PlayModeBackend for RuntimePlayBackend {
         script_command::send(session, script, field, value)
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
+    fn send_input(&mut self, play_input: PlayInput) -> Result<(), PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        input::queue_keyboard_held(session, keys)
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.ensure_drivable()?;
-        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        input::queue_keyboard_text(session, text)
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.ensure_drivable()?;
-        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        input::queue_pointer_held(session, x, y, buttons)
+        match play_input {
+            PlayInput::Keys(keys) => input::queue_keyboard_held(session, &keys),
+            PlayInput::Text(text) => input::queue_keyboard_text(session, &text),
+            PlayInput::Pointer { x, y, buttons } => {
+                input::queue_pointer_held(session, x, y, &buttons)
+            }
+        }
     }
 
     fn render_frame(
@@ -513,6 +524,16 @@ impl PlayModeBackend for RuntimePlayBackend {
         output: &Path,
     ) -> Result<RenderedFrame, PlayError> {
         self.ensure_drivable()?;
+        // A session that presents answers with the frame it drew last, which
+        // is the frame the Game View shows.
+        #[cfg(feature = "editor-package-acacia-rendering")]
+        if let Some(session) = self.session.as_ref() {
+            if let Some(frame) =
+                super::present::save_presented_frame(&session.app.world, width, height, output)?
+            {
+                return Ok(frame);
+            }
+        }
         offscreen_render::render_frame(node_file, project_root, width, height, output)
     }
 
@@ -523,6 +544,19 @@ impl PlayModeBackend for RuntimePlayBackend {
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
         navmesh::bake(vertices, indices, params)
+    }
+
+    /// The player settings' target frame rate. A rate that is not positive
+    /// leaves the pace to the loop, as it leaves it to vsync in the player.
+    fn target_frame_rate(&self) -> Option<u32> {
+        let session = self.session.as_ref()?;
+        let config = session
+            .app
+            .world
+            .get_resource::<acacia_app::PlayerConfig>()?;
+        u32::try_from(config.target_frame_rate)
+            .ok()
+            .filter(|rate| *rate > 0)
     }
 
     fn is_active(&self) -> bool {

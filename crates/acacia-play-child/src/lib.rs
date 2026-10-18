@@ -24,6 +24,8 @@ pub mod emit;
 
 mod entry;
 #[cfg(feature = "play-backend")]
+mod play_loop;
+#[cfg(feature = "play-backend")]
 mod protocol;
 #[cfg(feature = "play-backend")]
 pub mod serve;

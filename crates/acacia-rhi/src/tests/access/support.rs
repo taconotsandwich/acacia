@@ -320,14 +320,14 @@ pub(super) fn submission(operations: Vec<FrameOperation>) -> OrderedSubmission {
 pub(super) fn render(
     descriptor: RenderPassDescriptor,
     commands: Vec<RenderCommand>,
-) -> FrameOperation {
+) -> FrameOperation<'static> {
     FrameOperation::Render(RenderPassPacket {
         descriptor,
         commands,
     })
 }
 
-pub(super) fn compute(commands: Vec<ComputeCommand>) -> FrameOperation {
+pub(super) fn compute(commands: Vec<ComputeCommand>) -> FrameOperation<'static> {
     FrameOperation::Compute(ComputePassPacket {
         label: None,
         timestamp_writes: None,

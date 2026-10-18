@@ -1,25 +1,15 @@
 use std::path::{Component, Path, PathBuf};
 
 use acacia_app::{SettingsProvider, SettingsScope};
-use acacia_asset::{AssetRegistry, ProjectImportStore};
 use acacia_audio::AudioConfig;
-use acacia_binary::Table;
-use acacia_core::AssetId;
 use acacia_engine_packages::{package_spec, EnginePackageDomain};
-use acacia_loader::{
-    BakedRenderer, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
-    SoftwareAdapterPolicy,
-};
+use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
 use acacia_navigation_core::NavigationConfig;
 use acacia_physics2d::PhysicsConfig2D;
 use acacia_physics3d::PhysicsConfig3D;
 use acacia_project::manifest::load_persistence_settings;
-use acacia_render::camera_source::CameraSourceKind;
-use acacia_render::config::{
-    authored_feature_required_package, compile_authored_renderer, PipelineConfig,
-};
+use acacia_render::config::compile_project_renderers;
 use acacia_render::settings::RenderPipelineSettings;
-use acacia_render::{Renderer2DId, Renderer3DId};
 
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
@@ -77,189 +67,16 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         persistence_secret_key_env,
         embedded_native_plugins: ctx.embedded_native_plugins.clone(),
         native_plugins: sorted_native_plugins(&ctx.native_plugin_outputs),
-        renderers: compile_project_renderers(ctx)?,
+        renderers: compile_project_renderers(
+            &ctx.project_dir,
+            &ctx.import_target()?,
+            ctx.engine_packages.enabled(),
+        )
+        .map_err(CliError::Other)?,
     };
     let bytes = acacia_loader::binary_manifest::encode(&manifest);
     std::fs::write(data_dir.join("runtime.bin"), bytes)?;
     Ok(())
-}
-
-/// Compile every camera renderer this build can draw with into the binary
-/// pipeline payloads the runtime selects per camera. A camera may name any
-/// renderer the project registers, from its scene or from a script, so each
-/// registered renderer of a camera kind the build draws is baked, together
-/// with the kind's default from the `render_pipeline` project settings. Each
-/// renderer and its feature assets resolve through the project asset registry
-/// and go through the render crate's authoring compiler. A kind with no
-/// default bakes none, and the runtime keeps its plugin-assembled default
-/// pipeline for it.
-fn compile_project_renderers(ctx: &BuildContext) -> Result<RendererManifest, CliError> {
-    let settings_path = ctx
-        .project_dir
-        .join("settings/project/render_pipeline.acaciadata");
-    let settings = if settings_path.is_file() {
-        let settings_table = read_data_table(&settings_path)?;
-        RenderPipelineSettings::from_value_table(&settings_table).map_err(|error| {
-            CliError::Other(format!("invalid render_pipeline settings: {error}"))
-        })?
-    } else {
-        RenderPipelineSettings::default()
-    };
-    let store = ProjectImportStore::open(&ctx.project_dir).map_err(|error| {
-        CliError::Other(format!("failed to load project import store: {error}"))
-    })?;
-
-    let mut manifest = RendererManifest::default();
-    let mut ids = Vec::new();
-    for source in [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D] {
-        if !build_draws(ctx, source) {
-            continue;
-        }
-        let asset_type = match source {
-            CameraSourceKind::Camera3D => Renderer3DId::ASSET_TYPE,
-            CameraSourceKind::Camera2D => Renderer2DId::ASSET_TYPE,
-        };
-        ids.extend(
-            store
-                .registry()
-                .all_entries()
-                .iter()
-                .filter(|entry| short_type_name(entry.type_name()) == asset_type)
-                .map(|entry| entry.id()),
-        );
-        let default = settings.default_renderer_for_source(source).trim();
-        if default.is_empty() {
-            continue;
-        }
-        let default = parse_asset_reference(default)?;
-        ids.push(default);
-        match source {
-            CameraSourceKind::Camera3D => manifest.default_camera3d = Some(default),
-            CameraSourceKind::Camera2D => manifest.default_camera2d = Some(default),
-        }
-    }
-    ids.sort_by_key(|id| id.uuid());
-    ids.dedup();
-    if ids.is_empty() {
-        return Ok(manifest);
-    }
-
-    let target = ctx.import_target()?;
-    if store.manifest(&target).is_none() {
-        return Err(CliError::Other(format!(
-            "project import store has no manifest for target '{}'",
-            target.cache_key()
-        )));
-    }
-    for id in ids {
-        let pipeline = compile_project_renderer(ctx, store.registry(), id)?;
-        manifest.renderers.push(BakedRenderer { id, pipeline });
-    }
-    Ok(manifest)
-}
-
-/// Compile renderer `id` and its feature assets to a binary pipeline payload.
-fn compile_project_renderer(
-    ctx: &BuildContext,
-    registry: &AssetRegistry,
-    id: AssetId,
-) -> Result<Vec<u8>, CliError> {
-    let renderer_table = registered_asset_table(registry, &ctx.project_dir, id)?;
-    let config = compile_authored_renderer(&renderer_table, |feature_ref| {
-        parse_asset_reference(feature_ref)
-            .and_then(|feature| registered_asset_table(registry, &ctx.project_dir, feature))
-            .map_err(|error| error.to_string())
-    })
-    .map_err(|error| {
-        CliError::Other(format!(
-            "failed to compile project renderer '{id}': {error}"
-        ))
-    })?;
-    validate_renderer_packages(ctx, &config, id)?;
-    config.to_binary().map_err(|error| {
-        CliError::Other(format!(
-            "failed to encode compiled project renderer '{id}': {error}"
-        ))
-    })
-}
-
-/// Reject a compiled renderer this build cannot honor at runtime, before its
-/// payload is baked into the manifest.
-///
-/// Every authored feature's concrete `RenderFeature` is implemented by exactly
-/// one engine package (the render catalog records which). If the build has not
-/// enabled that package, the runtime's boot-time feature builder has no way to
-/// construct the feature -- the authored renderer would fail at player startup
-/// rather than at build. So catch it here with an actionable message.
-fn validate_renderer_packages(
-    ctx: &BuildContext,
-    config: &PipelineConfig,
-    renderer: AssetId,
-) -> Result<(), CliError> {
-    for feature in &config.features {
-        let Some(required) = authored_feature_required_package(&feature.id) else {
-            continue;
-        };
-        if !ctx.engine_packages.contains(required) {
-            return Err(CliError::Other(format!(
-                "project renderer '{renderer}' authors feature '{feature_id}', whose \
-                 implementation ships in the '{required}' engine package, but this build does \
-                 not enable it. Either add the '{required}' package to the build, or remove \
-                 '{feature_id}' from the authored renderer.",
-                feature_id = feature.id,
-            )));
-        }
-    }
-    Ok(())
-}
-
-/// Whether a build draws cameras of kind `source`: Camera2D when it enables the
-/// 2D render package, Camera3D unless it enables that package without the 3D
-/// one. This mirrors the runtime's `RuntimeConfig::is_2d_only`, so the
-/// renderers baked match the pipelines the player assembles.
-fn build_draws(ctx: &BuildContext, source: CameraSourceKind) -> bool {
-    let enabled = ctx.engine_packages.enabled();
-    let has = |id: &str| enabled.iter().any(|package| package == id);
-    match source {
-        CameraSourceKind::Camera2D => has("acacia-rendering2d"),
-        CameraSourceKind::Camera3D => has("acacia-rendering3d") || !has("acacia-rendering2d"),
-    }
-}
-
-/// A registry type name without the managed namespace authored data may carry.
-fn short_type_name(type_name: &str) -> &str {
-    type_name
-        .strip_prefix("Acacia.Engine.")
-        .unwrap_or(type_name)
-}
-
-fn parse_asset_reference(reference: &str) -> Result<AssetId, CliError> {
-    reference.parse::<AssetId>().map_err(|_| {
-        CliError::Other(format!(
-            "renderer asset reference '{reference}' is not a valid asset id"
-        ))
-    })
-}
-
-/// Resolve an asset through the project registry to its `.acaciadata` file and
-/// parse it into a binary value table for the renderer compiler.
-fn registered_asset_table(
-    registry: &AssetRegistry,
-    project_dir: &Path,
-    id: AssetId,
-) -> Result<Table, CliError> {
-    let entry = registry.lookup(id).ok_or_else(|| {
-        CliError::Other(format!(
-            "renderer asset '{id}' is not registered in the project import registry"
-        ))
-    })?;
-    read_data_table(&project_dir.join(entry.path()))
-}
-
-fn read_data_table(path: &Path) -> Result<Table, CliError> {
-    let text = std::fs::read_to_string(path)?;
-    toml::from_str(&text)
-        .map_err(|error| CliError::Other(format!("failed to parse {}: {error}", path.display())))
 }
 
 fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {

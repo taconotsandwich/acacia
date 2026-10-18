@@ -32,7 +32,7 @@ use std::path::Path;
 use acacia_app::App;
 #[cfg(test)]
 use acacia_editor_play::PlayModeBackend;
-use acacia_editor_play::{PlayError, PlayViewport};
+use acacia_editor_play::{PlayError, PlayViewport, PresentTarget};
 #[cfg(test)]
 use acacia_node::{save_world_node, NodeComponentRegistry, NodeFile};
 use acacia_paths::AcaciaPaths;
@@ -49,6 +49,8 @@ mod logs;
 mod native_play;
 mod navmesh;
 mod offscreen_render;
+#[cfg(feature = "editor-package-acacia-rendering")]
+mod present;
 mod project_config;
 mod render_preview;
 mod script_command;
@@ -57,7 +59,6 @@ mod session;
 #[cfg(feature = "project-tests")]
 mod testing;
 mod ui_bridge;
-mod viewport;
 mod world_node;
 
 pub use clock::ControlledClock;
@@ -68,6 +69,7 @@ use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession,
 const SCRIPTS_DIR: &str = "builds/editor/debug/scripts-native";
 
 /// An [`acacia_editor_play::PlayModeBackend`] backed by a live headless engine `App`.
+#[derive(Default)]
 pub struct RuntimePlayBackend {
     session: Option<PlaySession>,
     user_paths: Option<AcaciaPaths>,
@@ -87,7 +89,9 @@ pub struct RuntimePlayBackend {
     ))]
     test_editor_viewport: Option<std::rc::Weak<std::cell::RefCell<testing::EditorViewport>>>,
     viewport: PlayViewport,
-    viewport_resized_pending: bool,
+    /// Where play shows its frames. A session entered with it draws through
+    /// the player's own plugin assembly; `exit` clears it.
+    present: Option<PresentTarget>,
 }
 
 impl std::fmt::Debug for RuntimePlayBackend {
@@ -99,32 +103,6 @@ impl std::fmt::Debug for RuntimePlayBackend {
             )
             .field("cleanup_pending", &self.cleanup_pending.is_some())
             .finish()
-    }
-}
-
-impl Default for RuntimePlayBackend {
-    fn default() -> Self {
-        Self {
-            session: None,
-            user_paths: None,
-            cleanup_pending: None,
-            controlled_clock: None,
-            #[cfg(feature = "project-tests")]
-            test_session: None,
-            #[cfg(feature = "project-tests")]
-            test_offscreen: false,
-            #[cfg(feature = "project-tests")]
-            test_host: None,
-            #[cfg(feature = "project-tests")]
-            test_gpu_adapter: None,
-            #[cfg(all(
-                feature = "project-tests",
-                feature = "editor-package-acacia-rendering3d"
-            ))]
-            test_editor_viewport: None,
-            viewport: PlayViewport::default(),
-            viewport_resized_pending: true,
-        }
     }
 }
 
@@ -156,6 +134,34 @@ impl RuntimePlayBackend {
     #[must_use]
     pub const fn controlled_clock(&self) -> Option<ControlledClock> {
         self.controlled_clock
+    }
+
+    /// The screen the game sees in place of a window. A session presenting
+    /// into the Game View's ring sees the ring's size and scale, which only a
+    /// new present target changes; its focus follows `set_viewport` either way.
+    fn game_screen(&self) -> acacia_runtime::OffscreenScreen {
+        let (width, height, scale_factor) = match &self.present {
+            Some(present) => (present.width, present.height, present.scale),
+            None => (
+                self.viewport.width,
+                self.viewport.height,
+                self.viewport.scale_factor,
+            ),
+        };
+        acacia_runtime::OffscreenScreen {
+            width: width.max(1),
+            height: height.max(1),
+            scale_factor,
+            focused: self.viewport.focused,
+        }
+    }
+
+    /// Report the screen the game sees to the running session, if any.
+    fn sync_game_screen(&mut self) {
+        let screen = self.game_screen();
+        if let Some(session) = self.session.as_mut() {
+            acacia_runtime::set_offscreen_screen(&mut session.app.world, screen);
+        }
     }
 
     fn ensure_drivable(&self) -> Result<(), PlayError> {
@@ -197,6 +203,20 @@ impl RuntimePlayBackend {
             ),
             OwnedAppFinishError::Shutdown(error) => {
                 PlayError::backend(format!("{context}; application shutdown failed: {error}"))
+            }
+        }
+    }
+
+    /// End the session a system panicked in, for the reason `error` gives.
+    fn end_panicked_session(&mut self, error: String) -> PlayError {
+        let Some(mut session) = self.session.take() else {
+            return PlayError::backend(error);
+        };
+        let scripts_loaded = session.scripting.is_some();
+        match session.app.finish() {
+            Ok(()) => PlayError::backend(error),
+            Err(finish_error) => {
+                self.handle_finish_failure(session.app, scripts_loaded, error, finish_error)
             }
         }
     }
@@ -249,19 +269,6 @@ impl RuntimePlayBackend {
     /// `FixedUpdate` runs once per frame for deterministic stepping.
     fn build_app() -> App {
         app_stack::build_physics_app()
-    }
-
-    /// Build a windowless render-capable `App`: the node runtime plus the
-    /// offscreen render stack (render graph, GPU device + stores, unlit
-    /// pipeline). No winit/surface — frames are rendered to a texture and read
-    /// back. Used by [`render_frame`](PlayModeBackend::render_frame) to produce a
-    /// headless screenshot of a world.
-    #[cfg(all(test, feature = "editor-package-acacia-rendering"))]
-    fn build_render_app() -> App {
-        app_stack::build_render_app(
-            app_stack::create_offscreen_gpu(&acacia_gpu::test_helpers::gpu_test_graphics_config())
-                .ok(),
-        )
     }
 
     /// Build the scripting-enabled `App`: physics plus the managed scripting

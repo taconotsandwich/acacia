@@ -86,7 +86,7 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
                     commands: vec![TransferCommand::WriteBuffer {
                         buffer: target,
                         offset: 0,
-                        data: vec![EARLIER_PATTERN; TARGET_SIZE as usize],
+                        data: vec![EARLIER_PATTERN; TARGET_SIZE as usize].into(),
                     }],
                 })],
             }],
@@ -123,7 +123,7 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
     commands.push(TransferCommand::WriteBuffer {
         buffer: target,
         offset: 0,
-        data: vec![LATEST_PATTERN; TARGET_SIZE as usize],
+        data: vec![LATEST_PATTERN; TARGET_SIZE as usize].into(),
     });
     let second = device
         .submit(OrderedSubmission {
@@ -243,16 +243,16 @@ fn transfer(commands: Vec<TransferCommand>) -> OrderedSubmission {
     }
 }
 
-fn write(buffer: BufferHandle) -> TransferCommand {
+fn write(buffer: BufferHandle) -> TransferCommand<'static> {
     TransferCommand::WriteBuffer {
         buffer,
         offset: 0,
-        data: vec![9; 16],
+        data: vec![9; 16].into(),
     }
 }
 
 /// GPU work on `buffer`; a write to an idle buffer would be applied by the host instead.
-fn clear(buffer: BufferHandle) -> TransferCommand {
+fn clear(buffer: BufferHandle) -> TransferCommand<'static> {
     TransferCommand::ClearBuffer {
         buffer,
         offset: 0,

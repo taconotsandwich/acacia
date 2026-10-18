@@ -15,6 +15,37 @@ fn enter_loads_world_and_reports_logs() {
     assert!((body_y(&readback) - 10.0).abs() < 1e-4);
 }
 
+#[test]
+fn enter_reports_the_player_settings_target_frame_rate() {
+    let world = falling_body_world(10.0);
+    let unpaced = tempfile::tempdir().unwrap();
+    write_test_manifest(unpaced.path(), &[], "");
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, unpaced.path()).unwrap();
+    assert_eq!(
+        backend.target_frame_rate(),
+        None,
+        "no authored rate, no pace"
+    );
+    backend.exit().unwrap();
+
+    let paced = tempfile::tempdir().unwrap();
+    write_test_manifest(paced.path(), &[], "");
+    write_test_setting(
+        paced.path(),
+        "settings/player/player.acaciadata",
+        "target_frame_rate = 30\n",
+    );
+    backend.enter(&world, paced.path()).unwrap();
+    assert_eq!(backend.target_frame_rate(), Some(30));
+    backend.exit().unwrap();
+    assert_eq!(
+        backend.target_frame_rate(),
+        None,
+        "a closed session has no pace"
+    );
+}
+
 /// The bytes an import writes for `markup`. Play mounts the compiled document
 /// the importer staged, so the fixture stages exactly that.
 fn compiled_ui_document(markup: &str) -> Vec<u8> {

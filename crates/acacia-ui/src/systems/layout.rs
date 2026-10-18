@@ -185,7 +185,7 @@ fn compute_canvas_layout(
     });
 }
 
-fn layout_size_changed(last: Option<[f32; 2]>, width: f32, height: f32) -> bool {
+pub(super) fn layout_size_changed(last: Option<[f32; 2]>, width: f32, height: f32) -> bool {
     match last {
         Some([last_width, last_height]) => {
             (last_width - width).abs() > f32::EPSILON || (last_height - height).abs() > f32::EPSILON

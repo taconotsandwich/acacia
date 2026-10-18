@@ -4,6 +4,7 @@ use std::fmt::Debug;
 
 mod backend_contract_suite;
 mod backend_equivalence;
+mod frame_ring;
 mod ipc;
 mod ipc_backend;
 mod play_child;
@@ -244,8 +245,6 @@ fn default_backend_optional_capabilities_report_specific_errors() {
     let mut backend = DefaultOnlyBackend;
     let world = empty_world();
     let node = empty_node();
-    let keys = vec!["Space".to_owned()];
-    let buttons = vec!["LeftButton".to_owned()];
 
     assert_backend_error(
         backend.input_state(),
@@ -256,16 +255,8 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         "this play backend does not support command injection",
     );
     assert_backend_error(
-        backend.send_input(&keys),
+        backend.send_input(PlayInput::Keys(vec!["Space".to_owned()])),
         "this play backend does not support input injection",
-    );
-    assert_backend_error(
-        backend.send_text("hello"),
-        "this play backend does not support text input injection",
-    );
-    assert_backend_error(
-        backend.send_pointer(12.0, 24.0, &buttons),
-        "this play backend does not support pointer injection",
     );
     assert_backend_error(
         backend.render_frame(
@@ -289,4 +280,10 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         backend.reload_scripts(Path::new("/project")),
         "this play backend does not support script reload",
     );
+    assert_backend_error(
+        backend.set_run_mode(PlayRunMode::Running),
+        "this play backend has no loop of its own",
+    );
+    assert_backend_error(backend.poll(), "this play backend has no loop of its own");
+    assert_eq!(backend.target_frame_rate(), None);
 }

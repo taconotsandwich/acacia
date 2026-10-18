@@ -129,7 +129,7 @@ fn every_transfer_command_reports_its_resource_roles_in_recorded_order() {
         TransferCommand::WriteBuffer {
             buffer: written_buffer,
             offset: 12,
-            data: vec![1; 20],
+            data: vec![1; 20].into(),
         },
         TransferCommand::WriteTexture {
             destination: copy_view(written_texture, 1),
@@ -139,7 +139,7 @@ fn every_transfer_command_reports_its_resource_roles_in_recorded_order() {
                 height: 4,
                 depth_or_array_layers: 3,
             },
-            data: vec![0; 256],
+            data: vec![0; 256].into(),
         },
         TransferCommand::CopyBufferToBuffer {
             source: copied_buffer_source,

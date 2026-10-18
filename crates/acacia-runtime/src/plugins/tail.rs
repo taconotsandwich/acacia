@@ -23,7 +23,7 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(all(feature = "internal-window", not(feature = "server")))]
     if config.has_window_output() {
-        app.add_plugin(acacia_winit::WinitPlugin);
+        add_window_output(app, config);
     }
 }
 
@@ -46,6 +46,18 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(feature = "internal-window")]
     if config.has_window_output() {
-        app.add_plugin(acacia_winit::WinitPlugin);
+        add_window_output(app, config);
     }
+}
+
+/// The player's window, or for a player its host runs offscreen, the screen
+/// the host presents its frames on, reported to the game as that window.
+#[cfg(all(feature = "internal-window", not(feature = "server")))]
+fn add_window_output(app: &mut App, config: &RuntimeConfig) {
+    match config.output {
+        crate::PlayerOutput::Window => app.add_plugin(acacia_winit::WinitPlugin),
+        crate::PlayerOutput::Offscreen(screen) => {
+            app.add_plugin(crate::OffscreenScreenPlugin(screen))
+        }
+    };
 }

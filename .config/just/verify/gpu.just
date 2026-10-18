@@ -32,7 +32,8 @@ gpu-project-tests-viewport-capture:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-gpu-runtime-offscreen-render:
+[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+gpu-runtime-offscreen-render: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
 
 # GPU texture readback tests
@@ -51,6 +52,14 @@ gpu-texture-readback:
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-transfer-statistics:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- transfer_statistics::
+
+# GPU texture uploads copy their bytes once
+[group("gpu"), group("mac")]
+[metadata("id=gpu.upload-copies", "timeout=450", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-upload-copies:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- upload_copies::
 
 # GPU ordered compute-copy-readback contract
 [group("gpu"), group("gpu-readback"), group("mac")]

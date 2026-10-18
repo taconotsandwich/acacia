@@ -211,19 +211,19 @@ impl CommandResources {
 
 #[derive(Debug)]
 pub struct CommandBuffer {
-    packet: acacia_rhi::CommandPacket,
+    packet: acacia_rhi::CommandPacket<'static>,
     resources: CommandResources,
 }
 
 impl CommandBuffer {
-    pub(crate) fn into_parts(self) -> (acacia_rhi::CommandPacket, CommandResources) {
+    pub(crate) fn into_parts(self) -> (acacia_rhi::CommandPacket<'static>, CommandResources) {
         (self.packet, self.resources)
     }
 }
 
 #[derive(Debug)]
 pub struct CommandEncoder {
-    packet: acacia_rhi::CommandPacket,
+    packet: acacia_rhi::CommandPacket<'static>,
     resources: CommandResources,
 }
 
@@ -363,7 +363,7 @@ impl CommandEncoder {
         self.transfer(acacia_rhi::TransferCommand::WriteBuffer {
             buffer: buffer.raw(),
             offset,
-            data,
+            data: data.into(),
         });
     }
 
@@ -379,7 +379,7 @@ impl CommandEncoder {
             destination: destination.to_rhi(),
             layout: layout.to_rhi(),
             size,
-            data: data.to_vec(),
+            data: data.to_vec().into(),
         });
     }
 
@@ -471,7 +471,7 @@ impl CommandEncoder {
         }
     }
 
-    fn transfer(&mut self, command: acacia_rhi::TransferCommand) {
+    fn transfer(&mut self, command: acacia_rhi::TransferCommand<'static>) {
         match self.packet.operations.last_mut() {
             Some(acacia_rhi::FrameOperation::Transfer(packet)) => packet.commands.push(command),
             _ => self

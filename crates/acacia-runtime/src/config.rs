@@ -100,6 +100,14 @@ pub(crate) struct RuntimeConfig {
         allow(dead_code)
     )]
     pub(crate) renderers: acacia_loader::RendererManifest,
+    /// Where the player's frames go. A packed player opens its window; a host
+    /// running the player's assembly offscreen reads the frames back itself
+    /// and reports the screen it presents them on in place of the window.
+    #[cfg_attr(
+        any(not(feature = "internal-window"), feature = "server"),
+        allow(dead_code)
+    )]
+    pub(crate) output: crate::PlayerOutput,
 }
 
 impl RuntimeGraphicsConfig {
@@ -128,6 +136,7 @@ impl Default for RuntimeConfig {
             embedded_native_plugins: Vec::new(),
             native_plugins: std::collections::HashMap::new(),
             renderers: acacia_loader::RendererManifest::default(),
+            output: crate::PlayerOutput::Window,
         }
     }
 }
@@ -204,6 +213,7 @@ impl RuntimeConfig {
             embedded_native_plugins: manifest.embedded_native_plugins,
             native_plugins: manifest.native_plugins.into_iter().collect(),
             renderers: manifest.renderers,
+            output: crate::PlayerOutput::Window,
         }
     }
 

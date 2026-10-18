@@ -52,15 +52,13 @@ pub struct RenderPlugin3D;
 
 impl Plugin for RenderPlugin3D {
     fn build(&self, app: &mut App) {
-        // Idempotency guard. `App::add_plugin` does not deduplicate, and the
-        // editor's offscreen render backend builds one app through two paths
-        // that both add this plugin: `build_render_app` (the base stack) and,
-        // when the project manifest selects the rendering package,
-        // `apply_engine_packages`. Resource installs below already guard
-        // themselves, but a second `build` would push every PreRender system
-        // into its set again and cull, LOD-select, and extract instances twice
-        // per frame. `MeshGpuEvictionTick` is private to this plugin, so its
-        // presence means the plugin has already run.
+        // Idempotency guard. `App::add_plugin` does not deduplicate, so an
+        // app assembled from more than one plugin list can add this plugin
+        // twice. Resource installs below already guard themselves, but a
+        // second `build` would push every PreRender system into its set again
+        // and cull, LOD-select, and extract instances twice per frame.
+        // `MeshGpuEvictionTick` is private to this plugin, so its presence
+        // means the plugin has already run.
         if app.world.get_resource::<MeshGpuEvictionTick>().is_some() {
             return;
         }

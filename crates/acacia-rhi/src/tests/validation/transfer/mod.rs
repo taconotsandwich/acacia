@@ -43,7 +43,7 @@ fn buffer_uploads_require_portable_copy_alignment() {
         vec![TransferCommand::WriteBuffer {
             buffer,
             offset: 2,
-            data: vec![0; 4],
+            data: vec![0; 4].into(),
         }],
     );
     assert!(error.contains("buffer write offset"));
@@ -59,7 +59,7 @@ fn buffer_writes_reject_ranges_past_the_resolved_size() {
         vec![TransferCommand::WriteBuffer {
             buffer,
             offset: 8,
-            data: vec![0; 12],
+            data: vec![0; 12].into(),
         }],
     );
     assert!(error.contains("buffer write range"));
@@ -67,7 +67,7 @@ fn buffer_writes_reject_ranges_past_the_resolved_size() {
     assert!(transfer(vec![TransferCommand::WriteBuffer {
         buffer,
         offset: 4,
-        data: vec![0; 12],
+        data: vec![0; 12].into(),
     }])
     .validate(&capabilities(), &resolver)
     .is_ok());
@@ -83,7 +83,7 @@ fn transfers_reject_a_buffer_missing_its_copy_usage() {
         vec![TransferCommand::WriteBuffer {
             buffer,
             offset: 0,
-            data: vec![0; 4],
+            data: vec![0; 4].into(),
         }],
     );
     assert!(error.contains("lacks its required usage"));
@@ -99,7 +99,7 @@ fn transfers_reject_a_buffer_with_an_active_readback() {
         vec![TransferCommand::WriteBuffer {
             buffer,
             offset: 0,
-            data: vec![0; 4],
+            data: vec![0; 4].into(),
         }],
     );
     assert!(error.contains("active readback"));
@@ -219,7 +219,7 @@ fn texture_uploads_reject_a_region_past_the_mip() {
                 height: 8,
                 depth_or_array_layers: 1,
             },
-            data: vec![0; 256],
+            data: vec![0; 256].into(),
         }],
     );
     assert!(error.contains("out of bounds"));
@@ -281,7 +281,7 @@ fn multi_row_copies_require_an_explicit_row_stride() {
         },
         layout,
         size,
-        data: vec![0; 16],
+        data: vec![0; 16].into(),
     };
 
     let error = reject(
@@ -333,7 +333,7 @@ fn compressed_upload_extent_must_describe_complete_blocks() {
                 height: 2,
                 depth_or_array_layers: 1,
             },
-            data: vec![0; 16],
+            data: vec![0; 16].into(),
         }],
     );
     assert!(error.contains("block aligned"));

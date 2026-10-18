@@ -5,7 +5,8 @@
 //! one answer frame back, in order, over one pair of pipes, so a backend reached
 //! through this type is the backend the child owns -- including its refusals,
 //! which travel as ordinary [`PlayError`] values rather than being reinterpreted
-//! here.
+//! here. Input alone goes out one-way, behind the frames queued before it, so a
+//! busy game never holds up the editor that feeds it.
 //!
 //! What the proxy does own is the child's fate. A play child runs an engine, and
 //! an engine can crash: every transport failure therefore ends in the child's
@@ -33,8 +34,9 @@ use acacia_process_supervisor::LineChannel;
 
 use crate::ipc::{Request, Response};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 use channel::Channel;
@@ -256,24 +258,12 @@ impl PlayModeBackend for IpcPlayBackend {
         })
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        self.ack(Request::SendInput {
-            keys: keys.to_vec(),
-        })
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.ack(Request::SendText {
-            text: text.to_owned(),
-        })
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.ack(Request::SendPointer {
-            x,
-            y,
-            buttons: buttons.to_vec(),
-        })
+    /// Queue an input for the child and return without waiting on it.
+    ///
+    /// A refusal cannot come back here; the child reports it in the logs of the
+    /// next call that answers with logs.
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.channel.get_mut().send_oneway(Request::Input(input))
     }
 
     fn render_frame(
@@ -329,6 +319,33 @@ impl PlayModeBackend for IpcPlayBackend {
             Response::ReloadScripts(result) => result,
             other => Err(mismatch("ReloadScripts", &other)),
         }
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        self.ack(Request::SetPresent { present })
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        self.ack(Request::SetRunMode { mode })
+    }
+
+    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+        match self.call(Request::Poll)? {
+            Response::Progress(result) => result,
+            other => Err(mismatch("Progress", &other)),
+        }
+    }
+
+    /// The child's frame rate, `None` when it cannot be reached -- see
+    /// [`is_active`](Self::is_active).
+    fn target_frame_rate(&self) -> Option<u32> {
+        let failure = match self.call(Request::TargetFrameRate) {
+            Ok(Response::FrameRate(rate)) => return rate,
+            Ok(other) => mismatch("FrameRate", &other),
+            Err(error) => error,
+        };
+        self.channel.borrow_mut().remember(failure.to_string());
+        None
     }
 
     /// Whether the child reports an active session.
@@ -390,6 +407,8 @@ fn variant_name(response: &Response) -> &'static str {
         Response::RenderFrame(_) => "RenderFrame",
         Response::BakeNavmesh(_) => "BakeNavmesh",
         Response::ReloadScripts(_) => "ReloadScripts",
+        Response::Progress(_) => "Progress",
+        Response::FrameRate(_) => "FrameRate",
         Response::Flag(_) => "Flag",
         Response::ShutdownAck => "ShutdownAck",
         Response::Invalid(_) => "Invalid",

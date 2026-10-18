@@ -20,10 +20,10 @@ fn main() {
     }
 }
 
-// Bake the shader library the render-capable play backend embeds in its
-// offscreen render app (`build_render_app`). The material and UI GPU pipelines
-// require a `ShaderVariantCache`, so the headless `render_frame` route needs a
-// baked library exactly like the editor shell's viewport does. Its device runs
+// Bake the shader library the play backend embeds in its offscreen player
+// assembly. The material and UI GPU pipelines require a `ShaderVariantCache`,
+// so Play and the headless `render_frame` route need a baked library exactly
+// like the editor shell's viewport does. Its device runs
 // the target's native backend or wgpu, whichever the editor was launched on,
 // so the library holds both backends' artifacts.
 #[cfg(feature = "editor-package-acacia-rendering")]

@@ -20,8 +20,9 @@ use std::rc::Rc;
 use acacia_node::{NodeData, NodeFile};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    PresentTarget, RenderedFrame, ScriptReloadResult,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -183,24 +184,10 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        let result = self.backend.send_input(keys);
-        self.note(format!("send_input({})", keys.join("+")), ack(&result));
-        result
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        let result = self.backend.send_text(text);
-        self.note(format!("send_text({text})"), ack(&result));
-        result
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        let result = self.backend.send_pointer(x, y, buttons);
-        self.note(
-            format!("send_pointer({x},{y} {})", buttons.join("+")),
-            ack(&result),
-        );
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        let call = format!("send_input({input:?})");
+        let result = self.backend.send_input(input);
+        self.note(call, ack(&result));
         result
     }
 
@@ -250,6 +237,38 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         let result = self.backend.reload_scripts(project_root);
         self.note("reload_scripts()".to_owned(), payload(&result));
         result
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let call = format!(
+            "set_present({}x{} @ {})",
+            present.width, present.height, present.scale
+        );
+        let result = self.backend.set_present(present);
+        self.note(call, ack(&result));
+        result
+    }
+
+    fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
+        let result = self.backend.set_run_mode(mode);
+        self.note(format!("set_run_mode({mode:?})"), ack(&result));
+        result
+    }
+
+    fn poll(&mut self) -> Result<PlayProgress, PlayError> {
+        let result = self.backend.poll();
+        let outcome = match &result {
+            Ok(progress) => format!("frame {}", progress.frame),
+            Err(error) => failure(error),
+        };
+        self.note("poll()".to_owned(), outcome);
+        result
+    }
+
+    fn target_frame_rate(&self) -> Option<u32> {
+        let rate = self.backend.target_frame_rate();
+        self.note("target_frame_rate()".to_owned(), format!("{rate:?}"));
+        rate
     }
 
     fn is_active(&self) -> bool {

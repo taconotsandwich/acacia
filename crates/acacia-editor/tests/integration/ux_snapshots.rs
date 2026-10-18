@@ -9,7 +9,7 @@ use acacia_api_desc::{
 };
 use acacia_editor::{
     host::EditorHost,
-    play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport},
+    play::{PlayError, PlayInput, PlayModeBackend, PlayStepResult, PlayViewport},
     protocol::{
         dispatch_session_line, record_session_line, replay_session_log, SessionReplayLog,
         SessionReplayOptions,
@@ -158,11 +158,7 @@ impl PlayModeBackend for SnapshotInputBackend {
         Err(PlayError::NotActive)
     }
 
-    fn send_input(&mut self, _keys: &[String]) -> Result<(), PlayError> {
-        Ok(())
-    }
-
-    fn send_pointer(&mut self, _x: f32, _y: f32, _buttons: &[String]) -> Result<(), PlayError> {
+    fn send_input(&mut self, _input: PlayInput) -> Result<(), PlayError> {
         Ok(())
     }
 

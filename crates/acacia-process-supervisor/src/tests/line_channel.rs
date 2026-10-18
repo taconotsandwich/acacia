@@ -45,6 +45,43 @@ fn final_partial_frame_is_returned_for_the_callers_protocol_validation() {
 }
 
 #[test]
+#[cfg(unix)]
+fn one_way_frames_get_no_answer_and_leave_the_next_exchange_paired() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg(
+        "IFS= read -r first; IFS= read -r second; IFS= read -r request; \
+         printf '%s+%s+%s\\n' \"$first\" \"$second\" \"$request\"; \
+         IFS= read -r last; printf '%s\\n' \"$last\"; exit 0",
+    );
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(2)).unwrap();
+    channel.send_oneway("first\n".to_owned()).unwrap();
+    channel.send_oneway("second\n".to_owned()).unwrap();
+    assert_eq!(
+        channel.exchange("request\n".to_owned()).unwrap(),
+        ("first+second+request\n".to_owned(), true)
+    );
+    assert_eq!(
+        channel.exchange("last\n".to_owned()).unwrap(),
+        ("last\n".to_owned(), true)
+    );
+    assert!(channel.close(None).unwrap().unwrap().success());
+}
+
+#[test]
+#[cfg(unix)]
+fn a_one_way_frame_never_waits_on_the_child() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg("exec sleep 30");
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(20)).unwrap();
+    let start = std::time::Instant::now();
+    channel.send_oneway("x".repeat(1024 * 1024) + "\n").unwrap();
+    channel.send_oneway("again\n".to_owned()).unwrap();
+    assert!(start.elapsed() < Duration::from_secs(1));
+    channel.abort().unwrap();
+    assert!(channel.send_oneway("late\n".to_owned()).is_err());
+}
+
+#[test]
 fn unterminated_response_flood_is_bounded_and_retires_the_channel() {
     let mut channel = LineChannel::over_transport(
         std::io::repeat(b'x'),

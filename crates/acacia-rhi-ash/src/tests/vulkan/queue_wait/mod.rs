@@ -62,11 +62,11 @@ fn submit(device: &VulkanDevice, commands: Vec<TransferCommand>) -> SubmissionId
         .unwrap()
 }
 
-fn write(buffer: BufferHandle, data: Vec<u8>) -> TransferCommand {
+fn write(buffer: BufferHandle, data: Vec<u8>) -> TransferCommand<'static> {
     TransferCommand::WriteBuffer {
         buffer,
         offset: 0,
-        data,
+        data: data.into(),
     }
 }
 

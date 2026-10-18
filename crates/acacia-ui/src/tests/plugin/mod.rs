@@ -15,6 +15,7 @@ use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas
 use crate::CompiledUiDocument;
 
 mod commands;
+mod render_only;
 
 #[test]
 fn plugin_installs_the_image_seam_paint_owns() {

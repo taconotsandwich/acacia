@@ -11,9 +11,9 @@ use std::path::Path;
 
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInputState, PlayLog,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
+    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget,
+    RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 
@@ -23,6 +23,9 @@ pub struct RecordingBackend {
     pub calls: Vec<String>,
     pub active: bool,
     pub scripts_loaded: bool,
+    /// Refuse every input after recording it, as a session without scripts does.
+    pub refuse_input: bool,
+    pub frame_rate: Option<u32>,
 }
 
 impl RecordingBackend {
@@ -99,18 +102,17 @@ impl PlayModeBackend for RecordingBackend {
         Ok(())
     }
 
-    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        self.record(format!("send_input({})", keys.join("+")));
-        Ok(())
-    }
-
-    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        self.record(format!("send_text({text})"));
-        Ok(())
-    }
-
-    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        self.record(format!("send_pointer({x}, {y}, {})", buttons.join("+")));
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.record(match input {
+            PlayInput::Keys(keys) => format!("send_input({})", keys.join("+")),
+            PlayInput::Text(text) => format!("send_text({text})"),
+            PlayInput::Pointer { x, y, buttons } => {
+                format!("send_pointer({x}, {y}, {})", buttons.join("+"))
+            }
+        });
+        if self.refuse_input {
+            return Err(PlayError::backend("this session takes no input"));
+        }
         Ok(())
     }
 
@@ -168,6 +170,25 @@ impl PlayModeBackend for RecordingBackend {
             mode: ScriptReloadMode::Patch,
             message: format!("patched from {}", project_root.display()),
         })
+    }
+
+    fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
+        let PresentTarget {
+            ring_path,
+            generation,
+            width,
+            height,
+            scale,
+        } = present;
+        self.record(format!(
+            "set_present({}, generation {generation}, {width}x{height}, scale {scale})",
+            ring_path.display()
+        ));
+        Ok(())
+    }
+
+    fn target_frame_rate(&self) -> Option<u32> {
+        self.frame_rate
     }
 
     fn is_active(&self) -> bool {

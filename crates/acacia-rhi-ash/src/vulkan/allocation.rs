@@ -180,18 +180,16 @@ impl MappedAllocation<'_> {
             .map_err(|error| resource_error("failed to flush Vulkan allocation", error))
     }
 
-    pub fn read(&self, offset: usize, length: usize) -> RhiResult<Vec<u8>> {
+    /// The mapped bytes of a range, made visible to the host.
+    pub fn read(&self, offset: usize, length: usize) -> RhiResult<&[u8]> {
         self.validate_range(offset, length)?;
         self.owner
             .allocator()
             .invalidate_allocation(&self.allocation, offset as u64, length as u64)
             .map_err(|error| resource_error("failed to invalidate Vulkan allocation", error))?;
-        let mut bytes = vec![0; length];
-        // SAFETY: the validated range is in this mapped allocation, and bytes is disjoint storage.
-        unsafe {
-            std::ptr::copy_nonoverlapping(self.pointer.add(offset), bytes.as_mut_ptr(), length)
-        };
-        Ok(bytes)
+        // SAFETY: the validated range is in this mapped allocation, and writing through this
+        // guard needs it borrowed mutably, so the slice cannot alias a host write.
+        Ok(unsafe { std::slice::from_raw_parts(self.pointer.add(offset), length) })
     }
 
     fn validate_range(&self, offset: usize, length: usize) -> RhiResult<()> {

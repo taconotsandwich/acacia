@@ -1,4 +1,4 @@
-use std::{any::Any, future::Future, ops::Range, pin::Pin, sync::Arc};
+use std::{any::Any, cell::RefCell, future::Future, ops::Range, pin::Pin, rc::Rc, sync::Arc};
 
 use crate::{
     AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
@@ -11,6 +11,9 @@ use crate::{
 };
 
 pub type RhiFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
+
+/// Called once with the bytes of a mapped buffer range.
+pub type BufferVisit<'a> = Box<dyn FnMut(&[u8]) + 'a>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceDescriptor {
@@ -121,19 +124,42 @@ pub trait RhiDevice: Send + Sync {
     /// until every earlier submission that used it has completed.
     fn destroy(&self, object: ObjectHandle) -> RhiResult<()>;
 
-    fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId>;
+    fn submit(&self, submission: OrderedSubmission<'_>) -> RhiResult<SubmissionId>;
     /// Submit commands and, when supported by the backend, schedule acquired
     /// surface frames on the same native queue submission.
     fn submit_with_present(
         &self,
-        submission: OrderedSubmission,
+        submission: OrderedSubmission<'_>,
         surface_frames: &[crate::SurfaceFrameHandle],
     ) -> RhiResult<SubmissionId> {
         let _ = surface_frames;
         self.submit(submission)
     }
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress>;
-    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>>;
+
+    /// Maps `request.range` once its submission has completed and calls `visit` once with the
+    /// mapped bytes. `visit` may run while the backend holds its own locks, so it must not call
+    /// back into this device.
+    fn map_buffer<'a>(
+        &'a self,
+        request: BufferReadback,
+        visit: BufferVisit<'a>,
+    ) -> RhiFuture<'a, RhiResult<()>>;
+
+    /// Copies `request.range` out once its submission has completed. The mapping starts before
+    /// this returns, as a backend may look the buffer up when `map_buffer` is called.
+    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        let bytes = Rc::new(RefCell::new(Vec::new()));
+        let sink = Rc::clone(&bytes);
+        let mapped = self.map_buffer(
+            request,
+            Box::new(move |mapped: &[u8]| sink.borrow_mut().extend_from_slice(mapped)),
+        );
+        Box::pin(async move {
+            mapped.await?;
+            Ok(bytes.take())
+        })
+    }
 
     /// How the CPU writes submitted so far reached their destinations.
     fn transfer_statistics(&self) -> crate::TransferStatistics;

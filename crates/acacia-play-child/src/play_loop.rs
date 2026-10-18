@@ -1,0 +1,133 @@
+//! The game's own loop: while Play runs, the child ticks the game at the
+//! player's frame rate instead of once per host call.
+//!
+//! [`PlayLoop`] is the state the service loop keeps beside the backend. It
+//! answers the requests that are about the loop itself -- the run mode and the
+//! progress since the last poll -- and passes every other request to the
+//! backend. Whatever the game reports between two answers, the logs a tick
+//! produced and the refusal of a one-way input above all, waits here until the
+//! next answer that carries logs, so nothing the game says is lost and nothing
+//! is said twice.
+
+use std::time::{Duration, Instant};
+
+use acacia_editor_play::ipc::{Request, Response};
+use acacia_editor_play::{
+    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode,
+};
+
+use crate::protocol;
+
+/// The rate a running game ticks at when its player settings name none.
+const DEFAULT_FRAME_RATE: u32 = 60;
+
+#[derive(Debug, Default)]
+pub(crate) struct PlayLoop {
+    mode: PlayRunMode,
+    frame: u64,
+    logs: Vec<PlayLog>,
+    runtime_error: Option<String>,
+    /// When the next tick is due, while the game runs.
+    next_tick: Option<Instant>,
+}
+
+impl PlayLoop {
+    /// Answer one request, against the loop or against `backend`.
+    pub(crate) fn handle(
+        &mut self,
+        request: Request,
+        backend: &mut dyn PlayModeBackend,
+    ) -> Response {
+        match request {
+            Request::SetRunMode { mode } => {
+                self.set_mode(mode);
+                Response::Ack(Ok(()))
+            }
+            Request::Poll => Response::Progress(Ok(self.progress())),
+            Request::Step { .. } if self.mode == PlayRunMode::Running => Response::Step(Err(
+                PlayError::backend("Step is valid only while Play is paused"),
+            )),
+            request => {
+                // A session starts paused, and an error belongs to the session
+                // it ended.
+                if matches!(request, Request::Enter { .. } | Request::Exit) {
+                    self.set_mode(PlayRunMode::Paused);
+                    self.runtime_error = None;
+                }
+                let mut response = protocol::handle(request, backend);
+                if let Response::Step(Ok(result)) = &mut response {
+                    self.frame = result.frame;
+                    result.logs.splice(0..0, self.logs.drain(..));
+                }
+                response
+            }
+        }
+    }
+
+    /// Act on a request the host wants no answer to. A refusal is kept as a
+    /// warning for the next answer that carries logs.
+    pub(crate) fn take(&mut self, request: Request, backend: &mut dyn PlayModeBackend) {
+        if let Response::Ack(Err(error)) = self.handle(request, backend) {
+            self.logs
+                .push(PlayLog::new(PlayLogLevel::Warn, error.to_string(), "input"));
+        }
+    }
+
+    /// Tick the game once if it runs and a frame is due, and say how long the
+    /// loop may sleep before the next one. `None` means the game is not running
+    /// and only a request can wake the loop.
+    pub(crate) fn tick_if_due(&mut self, backend: &mut dyn PlayModeBackend) -> Option<Duration> {
+        if self.mode != PlayRunMode::Running || !backend.is_active() {
+            self.next_tick = None;
+            return None;
+        }
+        let now = Instant::now();
+        let due = *self.next_tick.get_or_insert(now);
+        if now < due {
+            return Some(due - now);
+        }
+        self.tick(backend);
+        if self.mode != PlayRunMode::Running {
+            self.next_tick = None;
+            return None;
+        }
+        // A loop that fell behind does not race to catch up: it counts its
+        // frames on from now.
+        let next = (due + frame_interval(backend.target_frame_rate())).max(now);
+        self.next_tick = Some(next);
+        Some(next.saturating_duration_since(Instant::now()))
+    }
+
+    fn tick(&mut self, backend: &mut dyn PlayModeBackend) {
+        match backend.step(1) {
+            Ok(result) => {
+                self.frame = result.frame;
+                self.logs.extend(result.logs);
+            }
+            Err(error) => {
+                self.set_mode(PlayRunMode::Paused);
+                self.runtime_error = Some(error.to_string());
+            }
+        }
+    }
+
+    fn set_mode(&mut self, mode: PlayRunMode) {
+        self.mode = mode;
+        self.next_tick = None;
+    }
+
+    fn progress(&mut self) -> PlayProgress {
+        PlayProgress {
+            frame: self.frame,
+            logs: std::mem::take(&mut self.logs),
+            runtime_error: self.runtime_error.take(),
+        }
+    }
+}
+
+fn frame_interval(target_frame_rate: Option<u32>) -> Duration {
+    let rate = target_frame_rate
+        .filter(|rate| *rate > 0)
+        .unwrap_or(DEFAULT_FRAME_RATE);
+    Duration::from_secs_f64(1.0 / f64::from(rate))
+}

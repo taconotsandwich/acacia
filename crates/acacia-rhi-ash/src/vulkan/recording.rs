@@ -25,7 +25,7 @@ struct PositionedCommand<'a> {
 
 #[derive(Clone, Copy)]
 enum SubmissionCommand<'a> {
-    Transfer(&'a TransferCommand),
+    Transfer(&'a TransferCommand<'a>),
     Compute {
         operation: usize,
         command: &'a ComputeCommand,
@@ -198,7 +198,7 @@ pub(super) fn record_submission(
     ))
 }
 
-fn positioned_commands(submission: &OrderedSubmission) -> Vec<PositionedCommand<'_>> {
+fn positioned_commands<'a>(submission: &'a OrderedSubmission<'a>) -> Vec<PositionedCommand<'a>> {
     let mut commands = Vec::new();
     let mut operation = 0;
     for packet in &submission.packets {
