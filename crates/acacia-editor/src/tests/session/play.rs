@@ -274,6 +274,33 @@ fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
     assert_eq!(take_calls(), ["poll"]);
 }
 
+/// The session reports the frame the game last said it reached, whether its
+/// own loop ran it there or a step did.
+#[test]
+fn play_status_reports_the_frame_the_game_reached() {
+    let temp = tempfile::tempdir().unwrap();
+    let (mut session, _) =
+        EditorSession::create_project(temp.path().join("frame-project"), None).unwrap();
+    let backend = LoopingBackend::default();
+    let next_progress = Arc::clone(&backend.next_progress);
+    session.install_play_backend(backend).unwrap();
+
+    session.enter_play_mode().unwrap();
+    assert_eq!(session.play_status().frame, 0, "Play enters on frame 0");
+    *next_progress.lock().unwrap() = Some(PlayProgress {
+        frame: 5,
+        ..PlayProgress::default()
+    });
+    session.step_play_mode(1).unwrap();
+    assert_eq!(session.play_status().frame, 5, "the frame the loop reached");
+    session.pause_play_mode().unwrap();
+    // This backend answers a step with the frames it was asked for.
+    session.step_play_mode(2).unwrap();
+    assert_eq!(session.play_status().frame, 2, "the frame a step reached");
+    session.exit_play_mode().unwrap();
+    assert_eq!(session.play_status().frame, 0, "no session, no frame");
+}
+
 #[test]
 fn installing_a_backend_cannot_replace_the_running_backend() {
     let temp = tempfile::tempdir().unwrap();

@@ -19,6 +19,9 @@ pub struct PlayStatus {
     pub state: PlaySessionState,
     pub backend_active: bool,
     pub scripts_loaded: bool,
+    /// The frame the game last reported it reached: 0 from when it enters
+    /// until it first advances, and 0 while no session runs.
+    pub frame: u64,
 }
 
 #[derive(Debug, Default)]
@@ -29,6 +32,8 @@ pub(super) struct PlayDomain {
     /// own, or `None` while the session is advanced by stepping it.
     own_loop: Option<PlayRunMode>,
     viewport: PlayViewport,
+    /// The frame the game last reported it reached.
+    frame: u64,
     /// The rings a backend that draws its own frames presents into, or
     /// `None` while the editor draws the game itself.
     frames: Option<frames::PlayFrames>,

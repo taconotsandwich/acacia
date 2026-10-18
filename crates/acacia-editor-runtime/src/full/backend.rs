@@ -405,21 +405,10 @@ impl PlayModeBackend for RuntimePlayBackend {
             #[cfg(feature = "project-tests")]
             super::testing::capture_logs(&mut session.app.world);
             if let Err(panic) = outcome {
-                let panic_error = format!("script panic on frame {frame_no}: {}", panic.message);
-                let mut failed_session = self
-                    .session
-                    .take()
-                    .expect("panicking play session remains available for cleanup");
-                let scripts_loaded = failed_session.scripting.is_some();
-                if let Err(finish_error) = failed_session.app.finish() {
-                    return Err(self.handle_finish_failure(
-                        failed_session.app,
-                        scripts_loaded,
-                        panic_error,
-                        finish_error,
-                    ));
-                }
-                return Err(PlayError::backend(panic_error));
+                return Err(self.end_panicked_session(format!(
+                    "script panic on frame {frame_no}: {}",
+                    panic.message
+                )));
             }
             session.frame += 1;
         }

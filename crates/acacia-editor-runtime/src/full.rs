@@ -207,6 +207,20 @@ impl RuntimePlayBackend {
         }
     }
 
+    /// End the session a system panicked in, for the reason `error` gives.
+    fn end_panicked_session(&mut self, error: String) -> PlayError {
+        let Some(mut session) = self.session.take() else {
+            return PlayError::backend(error);
+        };
+        let scripts_loaded = session.scripting.is_some();
+        match session.app.finish() {
+            Ok(()) => PlayError::backend(error),
+            Err(finish_error) => {
+                self.handle_finish_failure(session.app, scripts_loaded, error, finish_error)
+            }
+        }
+    }
+
     fn finish_failed_enter(
         &mut self,
         mut app: OwnedApp,

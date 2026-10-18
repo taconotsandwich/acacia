@@ -179,6 +179,56 @@ mod screen {
         assert!(!step_and_see(&mut backend).resized);
         backend.exit().unwrap();
     }
+
+    #[test]
+    fn a_new_present_target_shows_the_current_frame_without_ticking_the_game() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = presenting_project(temp.path(), &["acacia-rendering", "acacia-window"]);
+        let (_ring, present) = present_target(temp.path(), 1, 64, 48, 1.0);
+        let mut backend = RuntimePlayBackend::new()
+            .with_user_paths(AcaciaPaths::from_root(temp.path().join("user")));
+        backend.set_present(present).unwrap();
+        if !enter_presenting(&mut backend, &project, |app| {
+            app.add_resource(SeenWindows::default());
+            app.add_exclusive_system(acacia_ecs::Phase::Update, see_window);
+            Ok(())
+        }) {
+            return;
+        }
+        step_and_see(&mut backend);
+
+        let mut rings = Vec::new();
+        for (generation, scale) in [(2, 1.0), (3, 2.0)] {
+            let (ring, present) = present_target(temp.path(), generation, 96, 64, scale);
+            backend.set_present(present).unwrap();
+            assert!(
+                ring.newest_sequence() > 0,
+                "a new present target at 96x64 @ {scale} shows no frame"
+            );
+            assert_eq!(
+                backend.step(0).unwrap().frame,
+                1,
+                "a new present target advanced the game"
+            );
+            let world = &backend.session.as_ref().unwrap().app.world;
+            assert!(
+                world.resource::<SeenWindows>().0.is_empty(),
+                "a new present target ran the game's update"
+            );
+            rings.push(ring);
+        }
+        assert_eq!(
+            step_and_see(&mut backend),
+            SeenWindow {
+                width: 96,
+                height: 64,
+                scale_factor: 2.0,
+                resized: true,
+            },
+            "the next frame still sees the resize"
+        );
+        backend.exit().unwrap();
+    }
 }
 
 #[cfg(feature = "editor-package-acacia-audio")]

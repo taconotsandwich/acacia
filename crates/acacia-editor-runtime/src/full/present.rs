@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_ecs::{Resource, World};
+use acacia_ecs::{FrameExecution, Resource, World};
 use acacia_editor_play::frame_ring::FrameRing;
 use acacia_editor_play::{PlayError, PresentTarget, RenderedFrame};
 use acacia_gpu::{read_texture_rgba8_into, GpuDevice, GraphicsConfig, TextureStore};
@@ -209,20 +209,46 @@ pub(super) fn save_presented_frame(
 }
 
 impl RuntimePlayBackend {
-    /// Present into `present` from the next `enter`, or from the next frame
-    /// of a session that already presents.
+    /// Present into `present` from the next `enter`, or at once in a session
+    /// that already presents: a paused Game View repaints the current world
+    /// at its new size and scale without the game advancing, as a running
+    /// one does until its next frame. A session that has not run a frame yet
+    /// draws its first one when it does.
     pub(super) fn present_into(&mut self, present: PresentTarget) -> Result<(), PlayError> {
-        if let Some(session) = self.session.as_mut() {
-            if session.app.world.get_resource::<Presenter>().is_none() {
-                return Err(PlayError::backend(
-                    "this play session was entered without a Game View to present into; \
-                     stop and play again to show it",
-                ));
+        let presenting = match self.session.as_mut() {
+            Some(session) => {
+                if session.app.world.get_resource::<Presenter>().is_none() {
+                    return Err(PlayError::backend(
+                        "this play session was entered without a Game View to present into; \
+                         stop and play again to show it",
+                    ));
+                }
+                open(&mut session.app.world, &present)?;
+                true
             }
-            open(&mut session.app.world, &present)?;
-        }
+            None => false,
+        };
         self.present = Some(present);
         self.sync_game_screen();
+        if presenting {
+            self.redraw()?;
+        }
         Ok(())
+    }
+
+    /// Draw the world as it is now into the ring, without running the game's
+    /// update, so the frame number stays where it is.
+    fn redraw(&mut self) -> Result<(), PlayError> {
+        let Some(session) = self.session.as_mut().filter(|session| session.frame > 0) else {
+            return Ok(());
+        };
+        let frame = session.frame;
+        if let Err(panic) = session.app.run_frame_guarded(FrameExecution::RenderOnly) {
+            return Err(self.end_panicked_session(format!(
+                "panic redrawing frame {frame}: {}",
+                panic.message
+            )));
+        }
+        present_frame(&mut session.app.world)
     }
 }

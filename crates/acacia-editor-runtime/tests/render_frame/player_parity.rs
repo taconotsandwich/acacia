@@ -73,9 +73,13 @@ fn play_child_presents_the_frame_the_built_player_renders() {
     let temp = tempfile::tempdir().expect("tempdir");
     let (project, assets) = stage_project(temp.path());
 
-    let Some(rendered) =
-        render_in_built_player(&world, &project, &assets, &temp.path().join("data"))
-    else {
+    let Some(rendered) = render_in_built_player(
+        &world,
+        &project,
+        &assets,
+        &temp.path().join("data"),
+        (WIDTH, HEIGHT),
+    ) else {
         return;
     };
     let presented = present_in_play_child(&world, &project, temp.path());
@@ -92,9 +96,13 @@ fn render_frame_shows_the_frame_the_built_player_renders() {
     let temp = tempfile::tempdir().expect("tempdir");
     let (project, assets) = stage_project(temp.path());
 
-    let Some(rendered) =
-        render_in_built_player(&world, &project, &assets, &temp.path().join("data"))
-    else {
+    let Some(rendered) = render_in_built_player(
+        &world,
+        &project,
+        &assets,
+        &temp.path().join("data"),
+        (WIDTH, HEIGHT),
+    ) else {
         return;
     };
     let output = temp.path().join("frame.png");
@@ -136,12 +144,14 @@ pub(super) fn stage_project(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
 /// Fail at the first pixel `frame` differs from the built player's.
 pub(super) fn assert_same_frame(side: &str, frame: &[u8], rendered: &[u8]) {
     assert_eq!(frame.len(), rendered.len(), "frame sizes differ");
+    // Every frame compared is HEIGHT rows tall, whatever its width.
+    let width = frame.len() / 4 / HEIGHT as usize;
     if let Some(byte) = frame.iter().zip(rendered).position(|(a, b)| a != b) {
         let pixel = byte / 4;
         panic!(
             "{side} differs from the built player's at pixel ({}, {}): {:?} != {:?}",
-            pixel % WIDTH as usize,
-            pixel / WIDTH as usize,
+            pixel % width,
+            pixel / width,
             &frame[pixel * 4..pixel * 4 + 4],
             &rendered[pixel * 4..pixel * 4 + 4],
         );
@@ -438,14 +448,15 @@ fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u
 }
 
 /// Boot the player the way a packed build does, from runtime data naming the
-/// project's packages and baked renderers, in a window the size of the Game
-/// View, and tick until the frame it renders offscreen settles. A machine
+/// project's packages and baked renderers, in a window of `size`, as the Game
+/// View is, and tick until the frame it renders offscreen settles. A machine
 /// with no adapter skips the test here, before either side draws.
 pub(super) fn render_in_built_player(
     world: &NodeFile,
     project: &Path,
     assets: &[ImportedAsset],
     data: &Path,
+    (width, height): (u32, u32),
 ) -> Option<Vec<u8>> {
     let manifest =
         acacia_project::manifest::ProjectManifest::load(project).expect("load project manifest");
@@ -510,21 +521,18 @@ pub(super) fn render_in_built_player(
                     .map_err(|error| error.to_string())?;
                 let primary = {
                     let window = app.world.resource_mut::<WindowState>();
-                    window.width = WIDTH;
-                    window.height = HEIGHT;
+                    window.width = width;
+                    window.height = height;
                     window.clone()
                 };
                 app.world
                     .resource_mut::<Windows>()
                     .sync_primary_state(&primary);
-                app.world.insert_resource(ScreenSize {
-                    width: WIDTH,
-                    height: HEIGHT,
-                });
+                app.world.insert_resource(ScreenSize { width, height });
                 let target = {
                     let gpu = app.world.resource::<GpuDevice>().clone();
                     let textures = app.world.resource_mut::<TextureStore>();
-                    FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
+                    FrameTargetDescriptor::game_view(width, height)
                         .with_debug_readback()
                         .create(&gpu, textures)
                 };
@@ -542,7 +550,7 @@ pub(super) fn render_in_built_player(
         let texture = textures
             .texture(target.texture)
             .expect("frame target texture");
-        pollster::block_on(read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT))
+        pollster::block_on(read_texture_rgba8(&gpu, texture, width, height))
     });
     Some(pixels)
 }

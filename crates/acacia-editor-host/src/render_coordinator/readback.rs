@@ -56,8 +56,9 @@ impl super::RenderCoordinator {
         let at_size = |ring: &FrameRing| {
             (ring.width(), ring.height()) == (width, height) && ring.newest_sequence() > 0
         };
-        // A session presents only as it advances, so a paused one advances a
-        // frame to present one at the new size.
+        // A session draws its current frame into a new ring as it gets one,
+        // so only one that has not drawn its first frame yet advances, to
+        // draw it.
         if !session.play_frames().is_some_and(at_size) {
             session.step_play_mode(1)?;
         }

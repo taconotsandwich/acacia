@@ -56,6 +56,7 @@ impl PlayDomain {
                 .backend
                 .as_ref()
                 .is_some_and(|backend| backend.scripts_loaded()),
+            frame: self.frame,
         }
     }
 
@@ -100,6 +101,7 @@ impl PlayDomain {
         self.session_state = PlaySessionState::Starting;
         self.own_loop = None;
         self.frames = None;
+        self.frame = 0;
         let backend = self
             .backend
             .as_mut()
@@ -128,6 +130,7 @@ impl PlayDomain {
                 return Err(error);
             }
         };
+        self.frame = result.frame;
         logs.extend(result.logs);
         // The session mapped its ring as it entered.
         self.unlink_ring();
@@ -260,6 +263,7 @@ impl PlayDomain {
         let (logs, outcome) = if self.own_loop == Some(PlayRunMode::Running) {
             match backend.poll() {
                 Ok(progress) => {
+                    self.frame = progress.frame;
                     let outcome = progress
                         .runtime_error
                         .map_or(Ok(()), |error| Err(PlayError::backend(error)));
@@ -269,7 +273,10 @@ impl PlayDomain {
             }
         } else {
             match backend.step(frames) {
-                Ok(result) => (result.logs, Ok(())),
+                Ok(result) => {
+                    self.frame = result.frame;
+                    (result.logs, Ok(()))
+                }
                 Err(error) => (Vec::new(), Err(error)),
             }
         };
@@ -315,6 +322,7 @@ impl PlayDomain {
         self.own_loop = None;
         let outcome = self.backend.as_mut().expect("backend checked above").exit();
         self.frames = None;
+        self.frame = 0;
         match outcome {
             Ok(()) => {
                 self.session_state = PlaySessionState::Stopped;

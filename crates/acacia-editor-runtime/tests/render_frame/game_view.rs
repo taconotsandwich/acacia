@@ -2,7 +2,9 @@
 //! capture, read from the ring the child presents into, is the frame the
 //! built player renders of the same world, byte for byte, and so is the
 //! frame a RenderFrame in Play answers with. The ring leaves no file behind
-//! once the child maps it.
+//! once the child maps it. Paused, the Game View redraws the current frame at
+//! a new size or scale, as a resize or a capture asks, and the game stays on
+//! the frame it was paused on.
 
 use std::path::{Path, PathBuf};
 
@@ -20,7 +22,8 @@ use acacia_node::NodeFile;
 
 use super::one_render_at_a_time;
 use super::player_parity::{
-    assert_same_frame, parity_world, render_in_built_player, settle, stage_project, HEIGHT, WIDTH,
+    assert_same_frame, parity_world, render_in_built_player, settle, stage_project, ImportedAsset,
+    HEIGHT, WIDTH,
 };
 
 #[test]
@@ -31,7 +34,7 @@ fn the_game_view_in_play_shows_the_frame_the_built_player_renders() {
         return;
     };
 
-    let shown = parity.play_in_editor(|_, shown| shown);
+    let shown = parity.play_in_editor(|_, _, shown| shown);
 
     assert_same_frame("the Game View's capture", &shown, &parity.rendered);
 }
@@ -45,7 +48,7 @@ fn render_frame_in_play_answers_with_the_frame_the_game_view_shows() {
     };
     let output = temp.path().join("frame.png");
 
-    let (answered, refused) = parity.play_in_editor(|session, _| {
+    let (answered, refused) = parity.play_in_editor(|session, _, _| {
         let frame = session
             .render_play_frame(&output, WIDTH, HEIGHT)
             .unwrap_or_else(|error| panic!("render a frame in play: {error}"));
@@ -72,11 +75,97 @@ fn render_frame_in_play_answers_with_the_frame_the_game_view_shows() {
     );
 }
 
+#[test]
+fn a_paused_game_view_redraws_at_a_new_size_or_scale_without_advancing_the_game() {
+    let _guard = one_render_at_a_time();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let Some(parity) = stage_parity(temp.path()) else {
+        return;
+    };
+
+    parity.play_in_editor(|session, _, _| {
+        session.pause_play_mode().expect("pause play");
+        let paused = frame_now(session);
+        for (width, height, scale_factor) in [(WIDTH * 2, HEIGHT, 1.0), (WIDTH * 2, HEIGHT, 2.0)] {
+            session
+                .set_play_viewport(PlayViewport {
+                    width,
+                    height,
+                    scale_factor,
+                    ..session.play_viewport()
+                })
+                .expect("resize the Game View");
+            let ring = session
+                .play_frames()
+                .expect("the play child presents its frames");
+            assert_eq!((ring.width(), ring.height()), (width, height));
+            assert!(
+                ring.newest_sequence() > 0,
+                "the paused Game View shows no frame at {width}x{height} @ {scale_factor}"
+            );
+        }
+        assert_eq!(
+            frame_now(session),
+            paused,
+            "a paused resize advanced the game"
+        );
+    });
+}
+
+#[test]
+fn a_paused_game_view_capture_at_a_new_size_leaves_the_game_on_its_frame() {
+    let _guard = one_render_at_a_time();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let Some(parity) = stage_parity(temp.path()) else {
+        return;
+    };
+
+    let wide = (WIDTH * 2, HEIGHT);
+    let Some(rendered_wide) = parity.render_in_built_player(&temp.path().join("data-wide"), wide)
+    else {
+        return;
+    };
+
+    let (resized, restored, advanced) = parity.play_in_editor(|session, render, _| {
+        session.pause_play_mode().expect("pause play");
+        let paused = frame_now(session);
+        let mut capture = |width, height| {
+            let (pixels, captured_width, captured_height) = render
+                .capture_session_game_view(session, Some(width), Some(height))
+                .unwrap_or_else(|error| panic!("capture the paused Game View: {error}"));
+            assert_eq!((captured_width, captured_height), (width, height));
+            pixels
+        };
+        let resized = capture(wide.0, wide.1);
+        let restored = capture(WIDTH, HEIGHT);
+        (resized, restored, frame_now(session) - paused)
+    });
+
+    assert_eq!(advanced, 0, "a paused capture advanced the game");
+    assert_same_frame(
+        "the paused Game View's capture at a new size",
+        &resized,
+        &rendered_wide,
+    );
+    assert_same_frame(
+        "the paused Game View's capture at its own size again",
+        &restored,
+        &parity.rendered,
+    );
+}
+
+/// The frame the game is on, as the play child reports it.
+fn frame_now(session: &mut EditorSession) -> u64 {
+    session.step_play_mode(0).expect("ask Play for its frame");
+    session.play_status().frame
+}
+
 /// The parity project staged for Play, the frame the built player renders
 /// of it, and a device for the editor's renderers.
 struct Parity {
     world: NodeFile,
     project: PathBuf,
+    assets: Vec<ImportedAsset>,
     rendered: Vec<u8>,
     gpu: GpuDevice,
 }
@@ -86,7 +175,13 @@ struct Parity {
 fn stage_parity(temp: &Path) -> Option<Parity> {
     let world = parity_world();
     let (project, assets) = stage_project(temp);
-    let rendered = render_in_built_player(&world, &project, &assets, &temp.join("data"))?;
+    let rendered = render_in_built_player(
+        &world,
+        &project,
+        &assets,
+        &temp.join("data"),
+        (WIDTH, HEIGHT),
+    )?;
     let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
     let gpu = gpu_or_skip(GpuDevice::new_with_config(&config))?;
     assert!(
@@ -98,17 +193,28 @@ fn stage_parity(temp: &Path) -> Option<Parity> {
     Some(Parity {
         world,
         project,
+        assets,
         rendered,
         gpu,
     })
 }
 
 impl Parity {
+    /// The frame the built player renders of the parity world at `size`,
+    /// booted from runtime data in `data`.
+    fn render_in_built_player(&self, data: &Path, size: (u32, u32)) -> Option<Vec<u8>> {
+        render_in_built_player(&self.world, &self.project, &self.assets, data, size)
+    }
+
     /// Open the project in an editor whose Game View renders on the parity
     /// device, enter Play with the play child the editor spawns, capture the
     /// Game View as the editor's ticks step Play until the frame settles,
-    /// and hand the session and that frame to `then` before Play stops.
-    fn play_in_editor<T>(&self, then: impl FnOnce(&mut EditorSession, Vec<u8>) -> T) -> T {
+    /// and hand the session, the editor's renderers and that frame to `then`
+    /// before Play stops.
+    fn play_in_editor<T>(
+        &self,
+        then: impl FnOnce(&mut EditorSession, &RenderCoordinator, Vec<u8>) -> T,
+    ) -> T {
         let mut state = EditorState::default();
         let root = self.project.to_str().expect("the project path is UTF-8");
         state.set_project("PlayerParity", root, "");
@@ -154,7 +260,7 @@ impl Parity {
             assert_eq!((width, height), (WIDTH, HEIGHT));
             pixels
         });
-        let result = then(&mut session, shown);
+        let result = then(&mut session, &render, shown);
         session.exit_play_mode().expect("exit play");
         render.shutdown();
         result
