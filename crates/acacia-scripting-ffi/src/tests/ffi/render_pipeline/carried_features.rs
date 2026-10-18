@@ -1,0 +1,98 @@
+/// A 3D pipeline in the order the material plugin registers it, the passes a
+/// config cannot name between the builtin ones `BUILTIN_RENDERER` names.
+const PLUGIN_BASELINE: [&str; 15] = [
+    "acacia::skinned_mesh_deform",
+    "acacia::shadow_csm",
+    "acacia::gbuffer",
+    "acacia::deferred_lighting",
+    "acacia::unlit_gpu_cull",
+    "acacia::opaque_unlit",
+    "acacia::forward_opaque_pbr",
+    "acacia::skybox",
+    "acacia::scene_color_copy",
+    "acacia::forward_transmissive",
+    "acacia::transparent",
+    "acacia::immediate_depth",
+    "acacia::tonemap",
+    "acacia::composite",
+    "acacia::immediate_overlay",
+];
+
+/// A deferred renderer naming every builtin feature of `PLUGIN_BASELINE`.
+const BUILTIN_RENDERER: &[u8] = br#"type = "AcaciaRendererAsset3D"
+rendering_path = 2
+
+[[features]]
+id = "acacia::shadow_csm"
+enabled = true
+
+[[features]]
+id = "acacia::gbuffer"
+enabled = true
+
+[[features]]
+id = "acacia::deferred_lighting"
+enabled = true
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+
+[[features]]
+id = "acacia::skybox"
+enabled = true
+
+[[features]]
+id = "acacia::transparent"
+enabled = true
+
+[[features]]
+id = "acacia::tonemap"
+enabled = true
+
+[[features]]
+id = "acacia::composite"
+enabled = true
+"#;
+
+#[test]
+fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
+    clear_world_ptr();
+    let mut baseline = RenderPipeline::new();
+    for id in PLUGIN_BASELINE {
+        baseline.add_feature(Box::new(TestFeature {
+            id,
+            display_name: id,
+        }));
+    }
+    let registry = populated_registry();
+    let source = std::str::from_utf8(BUILTIN_RENDERER).unwrap();
+    let value: acacia_binary::Value = toml::from_str(source).unwrap();
+    let config =
+        acacia_render::PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value))
+            .unwrap();
+    let mut merged = baseline.clone();
+    acacia_render::config::merge_pipeline_config_into(
+        &config,
+        &mut merged,
+        |id, settings, context| registry.construct(id, settings, context),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
+
+    let mut world = World::new();
+    world.insert_resource(baseline);
+    world.insert_resource(registry);
+    set_world_ptr(&mut world as *mut World);
+    let status = unsafe {
+        acacia_render_pipeline_apply_config(BUILTIN_RENDERER.as_ptr(), BUILTIN_RENDERER.len() as i32)
+    };
+    let replaced: Vec<String> = (0..acacia_render_pipeline_get_feature_count())
+        .map(feature_id)
+        .collect();
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    let merged: Vec<&str> = merged.feature_info().iter().map(|f| f.id).collect();
+    assert_eq!(merged, PLUGIN_BASELINE);
+    assert_eq!(replaced, PLUGIN_BASELINE);
+}

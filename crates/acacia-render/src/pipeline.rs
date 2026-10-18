@@ -47,9 +47,15 @@ impl std::fmt::Display for PipelineValidationError {
 /// camera renderer composed from the plugin baseline keeps the plugin
 /// instances it does not reconfigure.
 #[derive(Clone)]
-struct FeatureEntry {
+pub(crate) struct FeatureEntry {
     feature: Arc<dyn RenderFeature>,
     enabled: bool,
+}
+
+impl FeatureEntry {
+    pub(crate) fn id(&self) -> &'static str {
+        self.feature.id()
+    }
 }
 
 /// Ordered list of rendering features. ECS Resource.
@@ -100,16 +106,14 @@ impl RenderPipeline {
         });
     }
 
-    /// Keep only the features whose id `keep` accepts, in order.
-    pub fn retain_features(&mut self, mut keep: impl FnMut(&str) -> bool) {
-        self.features.retain(|entry| keep(entry.feature.id()));
+    /// The features, in order, each with its enabled state.
+    pub(crate) fn into_entries(self) -> Vec<FeatureEntry> {
+        self.features
     }
 
-    /// Move every feature of `other`, with its enabled state, to the end of
-    /// this pipeline. Lets config application carry plugin-registered features
-    /// over into a freshly built pipeline.
-    pub fn append(&mut self, mut other: RenderPipeline) {
-        self.features.append(&mut other.features);
+    /// Insert a feature with its enabled state at a specific position.
+    pub(crate) fn insert_entry(&mut self, index: usize, entry: FeatureEntry) {
+        self.features.insert(index, entry);
     }
 
     /// Insert a feature at a specific position.

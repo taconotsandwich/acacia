@@ -431,6 +431,41 @@ where
     Ok(dropped)
 }
 
+/// Carry the features of `previous` that `carry` accepts, each with its
+/// enabled state, into `pipeline`, which a wholesale replace built in its
+/// place. Each lands at its rank the way the merge inserts a feature. One the
+/// canonical table ranks takes its own rank. One it does not, a pass a
+/// plugin registered, takes the rank of the last ranked feature before it in
+/// `previous`, so it lands between the same two builtin passes again, and
+/// the ones that followed the same feature keep their order. The ranks are
+/// read for `pipeline`'s shape, as the merge reads them for the pipeline it
+/// merges into.
+pub fn carry_over_features(
+    pipeline: &mut RenderPipeline,
+    previous: RenderPipeline,
+    mut carry: impl FnMut(&str) -> bool,
+) {
+    let context = if baseline_is_pure_2d(&pipeline.feature_info()) {
+        RendererContext::Renderer2D
+    } else {
+        RendererContext::Renderer3D
+    };
+    // Below every canonical rank, for the features before all of them.
+    let mut rank = 0;
+    for entry in previous.into_entries() {
+        let id = entry.id();
+        if let Some(own) = canonical_feature_rank_in_context(id, context) {
+            rank = own;
+        }
+        if carry(id) {
+            let info = pipeline.feature_info();
+            let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
+            let index = canonical_insert_index_in_context(&ids, rank, context);
+            pipeline.insert_entry(index, entry);
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/config/merge/mod.rs"]
 mod tests;

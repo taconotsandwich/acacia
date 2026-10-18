@@ -186,24 +186,6 @@ fn a_cloned_pipeline_is_edited_apart_from_its_source() {
 }
 
 #[test]
-fn retained_features_append_with_their_enabled_state() {
-    let mut previous = RenderPipeline::new();
-    previous.add_feature(test_feature("native", vec![], vec![]));
-    previous.add_feature_enabled(test_feature("plugin", vec![], vec![]), false);
-    previous.retain_features(|id| id != "native");
-
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(test_feature("built", vec![], vec![]));
-    pipeline.append(previous);
-
-    let info = pipeline.feature_info();
-    assert_eq!(
-        info.iter().map(|f| (f.id, f.enabled)).collect::<Vec<_>>(),
-        [("built", true), ("plugin", false)]
-    );
-}
-
-#[test]
 fn insert_feature_at_position() {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(test_feature("a", vec![], vec![]));

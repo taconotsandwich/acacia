@@ -7,6 +7,7 @@ use acacia_light3d::shadow::{ShadowConfig, ShadowUniformBuffer};
 use acacia_material::{
     DefaultMaterialBindGroups, MaterialBindGroupStore, ShadowDepthPipelineRes, SkyboxCubemapConfig,
 };
+use acacia_render::config::carry_over_features;
 use acacia_render::RenderPipeline;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_render::RenderTargetSettings;
@@ -182,11 +183,10 @@ pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> S
     // The config vocabulary only covers the built-in features; anything
     // a plugin registered directly (terrain, tilemap, ...) would be
     // silently dropped by the wholesale replace, so carry those entries
-    // over in their original relative order.
+    // over, each at its rank among the built-in ones.
     let mut pipeline = built.pipeline;
-    if let Some(mut previous) = world.remove_resource::<RenderPipeline>() {
-        previous.retain_features(|id| !is_native_feature(id));
-        pipeline.append(previous);
+    if let Some(previous) = world.remove_resource::<RenderPipeline>() {
+        carry_over_features(&mut pipeline, previous, |id| !is_native_feature(id));
     }
     world.insert_resource(pipeline);
     StatusCode::Ok

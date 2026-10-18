@@ -419,3 +419,55 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
         ]
     );
 }
+
+#[test]
+fn carried_features_land_at_their_ranks_with_their_enabled_state() {
+    let mut previous = RenderPipeline::new();
+    for (id, enabled) in [
+        ("plugin::first", true),
+        ("acacia::shadow_csm", true),
+        ("plugin::cull", false),
+        ("acacia::opaque_unlit", true),
+        ("acacia::ssr", true),
+        ("acacia::composite", true),
+        ("plugin::last", true),
+    ] {
+        let feature = Box::new(TaggedFeature {
+            id,
+            tag: "previous",
+        });
+        previous.add_feature_enabled(feature, enabled);
+    }
+    let mut pipeline = RenderPipeline::new();
+    for id in [
+        "acacia::shadow_csm",
+        "acacia::opaque_unlit",
+        "acacia::transparent",
+        "acacia::tonemap",
+        "acacia::composite",
+    ] {
+        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "built" }));
+    }
+
+    // `acacia::ssr` is carried though the canonical table ranks it, so it
+    // takes its own rank rather than that of the feature before it.
+    carry_over_features(&mut pipeline, previous, |id| {
+        id.starts_with("plugin::") || id == "acacia::ssr"
+    });
+
+    let info = pipeline.feature_info();
+    assert_eq!(
+        info.iter().map(|f| (f.id, f.enabled)).collect::<Vec<_>>(),
+        [
+            ("plugin::first", true),
+            ("acacia::shadow_csm", true),
+            ("plugin::cull", false),
+            ("acacia::opaque_unlit", true),
+            ("acacia::transparent", true),
+            ("acacia::ssr", true),
+            ("acacia::tonemap", true),
+            ("acacia::composite", true),
+            ("plugin::last", true),
+        ]
+    );
+}
