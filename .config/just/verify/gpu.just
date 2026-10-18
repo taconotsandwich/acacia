@@ -266,6 +266,15 @@ gpu-render2d-frame:
 gpu-render3d-bindings:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render3d_bindings::
 
+# 3D scene lights uploaded with and without shadows
+[group("gpu"), group("unix-desktop")]
+[metadata("id=gpu.render3d-lights", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-render3d-lights:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render3d_lights::
+
 # UI composition, text, and atlas pixel contracts
 [group("gpu"), group("general")]
 [metadata("id=gpu.ui-pixels", "timeout=600", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

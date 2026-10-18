@@ -1,14 +1,15 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D, Phase};
+use acacia_ecs::{Active, Entity, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
-use acacia_light3d::{luminous_intensity, DirectionalLight3D, PointLight3D, SpotLight3D};
+use acacia_light3d::{
+    luminous_intensity, DirectionalLight3D, PointLight3D, ShadowState, SpotLight3D,
+};
 use acacia_render::RenderPipeline;
 use glam::Vec3;
 
 use crate::gpu_driven_lit::{build_gpu_driven_lit_batches, GpuDrivenLitConfig, LitGpuCullFeature};
 use crate::light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
-use crate::shadow_feature::ShadowDepthPipelineRes;
 
 /// Lit rendering plugin. Registers the `prepare_lights` system that uploads
 /// active scene lights to the GPU light buffer each frame, plus the GPU-driven
@@ -18,14 +19,14 @@ pub struct LitPlugin;
 
 impl Plugin for LitPlugin {
     fn build(&self, app: &mut App) {
-        // Register the prepare_lights system in PreRender, ordered after
-        // transform propagation but before draw list collection.
+        // Register the prepare_lights system in PreRender. It is the only
+        // system that uploads the 3D lights, and it writes the shadow slots
+        // the shadow pass reserved this frame into them, so it runs after
+        // PrepareShadows.
         app.schedule
             .add_system_to_set(Phase::PreRender, "PrepareLights", prepare_lights);
-
-        // PrepareLights runs before CollectDrawLists
         app.schedule
-            .configure_set_order(Phase::PreRender, "PrepareLights", "CollectDrawLists");
+            .configure_set_order(Phase::PreRender, "PrepareShadows", "PrepareLights");
 
         // GPU-driven lit toggle (default on). Standing in for a render-wide
         // config flag, like `GpuDrivenUnlitConfig`. When enabled (and the frame
@@ -61,79 +62,91 @@ impl Plugin for LitPlugin {
 }
 
 /// Runs in PreRender. Queries all enabled lights, packs them into GpuLight3D
-/// array, and uploads to the light buffer resource.
+/// array, and uploads to the light buffer resource. A light the shadow pass
+/// reserved shadow slots for this frame carries them; every other light is
+/// unshadowed.
 pub fn prepare_lights(
-    dir_lights: Query<'_, (&DirectionalLight3D, &GlobalTransform3D), Active>,
-    point_lights: Query<'_, (&PointLight3D, &GlobalTransform3D), Active>,
-    spot_lights: Query<'_, (&SpotLight3D, &GlobalTransform3D), Active>,
+    dir_lights: Query<'_, (Entity, &DirectionalLight3D, &GlobalTransform3D), Active>,
+    point_lights: Query<'_, (Entity, &PointLight3D, &GlobalTransform3D), Active>,
+    spot_lights: Query<'_, (Entity, &SpotLight3D, &GlobalTransform3D), Active>,
     buffers: Option<Res<BufferStore>>,
     uploads: Option<ResMut<FrameUploadBatch>>,
     light_buf: Option<ResMut<LightBuffer3D>>,
-    shadow_pipeline: Option<Res<ShadowDepthPipelineRes>>,
+    shadows: Option<Res<ShadowState>>,
 ) {
-    if shadow_pipeline.is_some() {
-        return;
-    }
-
     let (Some(buffers), Some(mut uploads), Some(mut light_buf)) = (buffers, uploads, light_buf)
     else {
         return;
     };
 
+    let shadow_slots = |light: Entity| shadows.as_deref().and_then(|state| state.slots_of(light));
+    let with_shadow = |light: Entity, record: GpuLight3D| match shadow_slots(light) {
+        Some(slots) => record.with_shadow_slot(slots.start, slots.count),
+        None => record.without_shadow(),
+    };
     let mut lights = Vec::with_capacity(MAX_LIGHTS_3D);
 
     // Directional lights
-    for (light, transform) in dir_lights.iter() {
+    for (entity, light, transform) in dir_lights.iter() {
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
         // Forward direction is +Z in local space, rotated by the entity's rotation
         let direction = transform.rotation * Vec3::Z;
-        lights.push(GpuLight3D {
-            position_range: [0.0, 0.0, 0.0, 0.0],
-            direction_type: [direction.x, direction.y, direction.z, 0.0],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-            spot_angles: [0.0, 0.0, 0.0, 0.0],
-        });
+        lights.push(with_shadow(
+            entity,
+            GpuLight3D {
+                position_range: [0.0, 0.0, 0.0, 0.0],
+                direction_type: [direction.x, direction.y, direction.z, 0.0],
+                color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+                spot_angles: [0.0, 0.0, 0.0, 0.0],
+            },
+        ));
     }
 
     // Point lights
-    for (light, transform) in point_lights.iter() {
+    for (entity, light, transform) in point_lights.iter() {
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
         let pos = transform.position;
-        lights.push(GpuLight3D {
-            position_range: [pos.x, pos.y, pos.z, light.range],
-            direction_type: [0.0, 0.0, 0.0, 1.0],
-            color_intensity: [
-                light.color.x,
-                light.color.y,
-                light.color.z,
-                luminous_intensity(light.intensity, -1.0),
-            ],
-            spot_angles: [0.0, 0.0, 0.0, 0.0],
-        });
+        lights.push(with_shadow(
+            entity,
+            GpuLight3D {
+                position_range: [pos.x, pos.y, pos.z, light.range],
+                direction_type: [0.0, 0.0, 0.0, 1.0],
+                color_intensity: [
+                    light.color.x,
+                    light.color.y,
+                    light.color.z,
+                    luminous_intensity(light.intensity, -1.0),
+                ],
+                spot_angles: [0.0, 0.0, 0.0, 0.0],
+            },
+        ));
     }
 
     // Spot lights
-    for (light, transform) in spot_lights.iter() {
+    for (entity, light, transform) in spot_lights.iter() {
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
         let pos = transform.position;
         let direction = transform.rotation * Vec3::Z;
-        lights.push(GpuLight3D {
-            position_range: [pos.x, pos.y, pos.z, light.range],
-            direction_type: [direction.x, direction.y, direction.z, 2.0],
-            color_intensity: [
-                light.color.x,
-                light.color.y,
-                light.color.z,
-                luminous_intensity(light.intensity, light.outer_angle.cos()),
-            ],
-            spot_angles: [light.inner_angle.cos(), light.outer_angle.cos(), 0.0, 0.0],
-        });
+        lights.push(with_shadow(
+            entity,
+            GpuLight3D {
+                position_range: [pos.x, pos.y, pos.z, light.range],
+                direction_type: [direction.x, direction.y, direction.z, 2.0],
+                color_intensity: [
+                    light.color.x,
+                    light.color.y,
+                    light.color.z,
+                    luminous_intensity(light.intensity, light.outer_angle.cos()),
+                ],
+                spot_angles: [light.inner_angle.cos(), light.outer_angle.cos(), 0.0, 0.0],
+            },
+        ));
     }
 
     light_buf.upload_lights(&mut uploads, &buffers, &lights);

@@ -30,30 +30,33 @@ pub(super) fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
 }
 
 /// System that runs in `Phase::PreRender` after camera uniforms are uploaded.
-/// Computes cascade data from the active camera and primary directional light.
+/// Computes cascade data from the active camera and primary directional light,
+/// and reserves the shadow slots of every shadowed light in
+/// [`ShadowState::light_slots`]. `prepare_lights` runs after it and writes
+/// those slots into the lights it uploads.
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_shadows(
     cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
-    directional_lights: Query<'_, (&DirectionalLight3D, &GlobalTransform3D), Active>,
-    point_lights: Query<'_, (&PointLight3D, &GlobalTransform3D), Active>,
-    spot_lights: Query<'_, (&SpotLight3D, &GlobalTransform3D), Active>,
+    directional_lights: Query<'_, (Entity, &DirectionalLight3D, &GlobalTransform3D), Active>,
+    point_lights: Query<'_, (Entity, &PointLight3D, &GlobalTransform3D), Active>,
+    spot_lights: Query<'_, (Entity, &SpotLight3D, &GlobalTransform3D), Active>,
     config: Option<Res<ShadowConfig>>,
     state: Option<ResMut<ShadowState>>,
     shadow_pipeline: Option<ResMut<ShadowDepthPipelineRes>>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     uploads: Option<ResMut<FrameUploadBatch>>,
-    light_buffer: Option<ResMut<LightBuffer3D>>,
 ) {
-    let (
-        Some(config),
-        Some(mut state),
-        Some(mut shadow_pipeline),
-        Some(gpu),
-        Some(buffers),
-        Some(mut uploads),
-    ) = (config, state, shadow_pipeline, gpu, buffers, uploads)
+    let Some(mut state) = state else {
+        return;
+    };
+    // Slots left from an earlier frame would point lights at shadow maps
+    // this frame does not render.
+    state.light_slots.clear();
+
+    let (Some(config), Some(mut shadow_pipeline), Some(gpu), Some(buffers), Some(mut uploads)) =
+        (config, shadow_pipeline, gpu, buffers, uploads)
     else {
         return;
     };
@@ -123,7 +126,8 @@ pub fn prepare_shadows(
     let layout = compute_shadow_atlas_layout(atlas_size, atlas_tile_offset + planned_local_slots);
     let cascade_resolution = cascade_array_resolution(&config, shadow_cascade_count.max(1));
 
-    if let (Some((camera, cam_transform)), Some((_, light_transform))) = (active_camera, csm_light)
+    if let (Some((camera, cam_transform)), Some((_, _, light_transform))) =
+        (active_camera, csm_light)
     {
         let light_dir = (light_transform.rotation * Vec3::Z).normalize();
         state.light_direction = light_dir;
@@ -173,50 +177,35 @@ pub fn prepare_shadows(
         }
     }
 
-    let mut gpu_lights = Vec::with_capacity(MAX_LIGHTS_3D);
-    let mut assigned_directional_shadow = false;
-
-    for (light, transform) in directional_lights.iter() {
-        if gpu_lights.len() >= MAX_LIGHTS_3D {
-            break;
+    // The cascades belong to the primary directional light.
+    if cascade_count > 0 {
+        if let Some((sun, _, _)) = csm_light {
+            state.light_slots.push(LightShadowSlots {
+                light: sun,
+                start: 0,
+                count: shadow_cascade_count,
+            });
         }
-
-        let direction = transform.rotation * Vec3::Z;
-        let mut gpu_light = GpuLight3D {
-            position_range: [0.0, 0.0, 0.0, 0.0],
-            direction_type: [direction.x, direction.y, direction.z, 0.0],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-            spot_angles: [0.0, 0.0, 0.0, 0.0],
-        }
-        .without_shadow();
-
-        if !assigned_directional_shadow && cascade_count > 0 {
-            gpu_light = gpu_light.with_shadow_slot(0, shadow_cascade_count);
-            assigned_directional_shadow = true;
-        }
-
-        gpu_lights.push(gpu_light);
     }
+
+    // `prepare_lights` packs the directional, point and spot lights in this
+    // order and stops at `MAX_LIGHTS_3D`, so `light_count` follows each
+    // light's index there and no slot goes to a light it leaves out.
+    let mut light_count = directional_lights.iter().count().min(MAX_LIGHTS_3D);
 
     let mut next_local_shadow_slot = 0u32;
     let mut next_point_cube_index = 0u32;
     let mut next_spot_array_index = 0u32;
     // Spot VPs accumulated per multiview window for upload (array path only).
     let mut spot_window_vps: Vec<Vec<Mat4>> = vec![Vec::new(); SPOT_MULTIVIEW_WINDOWS as usize];
-    for (light, transform) in point_lights.iter() {
-        if gpu_lights.len() >= MAX_LIGHTS_3D {
+    for (entity, light, transform) in point_lights.iter() {
+        if light_count >= MAX_LIGHTS_3D {
             break;
         }
 
-        let light_index = gpu_lights.len() as u32;
+        let light_index = light_count as u32;
+        light_count += 1;
         let position = transform.position;
-        let mut gpu_light = GpuLight3D {
-            position_range: [position.x, position.y, position.z, light.range],
-            direction_type: [0.0, 0.0, 0.0, 1.0],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-            spot_angles: [0.0, 0.0, 0.0, 0.0],
-        }
-        .without_shadow();
 
         // The cube path budgets `MAX_POINT_SHADOWS` lights (six layers each); the
         // atlas path budgets `MAX_LOCAL_SHADOW_SLOTS` face tiles. Each point light
@@ -266,7 +255,11 @@ pub fn prepare_shadows(
                 });
             }
             next_local_shadow_slot += POINT_SHADOW_FACE_COUNT;
-            gpu_light = gpu_light.with_shadow_slot(slot_start, POINT_SHADOW_FACE_COUNT);
+            state.light_slots.push(LightShadowSlots {
+                light: entity,
+                start: slot_start,
+                count: POINT_SHADOW_FACE_COUNT,
+            });
 
             if use_point_cube_array {
                 // Upload this light's six cube-convention face VPs into its
@@ -281,25 +274,17 @@ pub fn prepare_shadows(
                 next_point_cube_index += 1;
             }
         }
-
-        gpu_lights.push(gpu_light);
     }
 
-    for (light, transform) in spot_lights.iter() {
-        if gpu_lights.len() >= MAX_LIGHTS_3D {
+    for (entity, light, transform) in spot_lights.iter() {
+        if light_count >= MAX_LIGHTS_3D {
             break;
         }
 
-        let light_index = gpu_lights.len() as u32;
+        let light_index = light_count as u32;
+        light_count += 1;
         let position = transform.position;
         let direction = transform.rotation * Vec3::Z;
-        let mut gpu_light = GpuLight3D {
-            position_range: [position.x, position.y, position.z, light.range],
-            direction_type: [direction.x, direction.y, direction.z, 2.0],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
-            spot_angles: [light.inner_angle.cos(), light.outer_angle.cos(), 0.0, 0.0],
-        }
-        .without_shadow();
 
         // The array path budgets `MAX_SPOT_SHADOWS` spot layers; the atlas path
         // budgets `MAX_LOCAL_SHADOW_SLOTS` tiles (shared with point faces). Each
@@ -349,7 +334,11 @@ pub fn prepare_shadows(
                 spot_array_index: spot_layer,
             });
             next_local_shadow_slot += 1;
-            gpu_light = gpu_light.with_shadow_slot(slot_start, 1);
+            state.light_slots.push(LightShadowSlots {
+                light: entity,
+                start: slot_start,
+                count: 1,
+            });
 
             if use_spot_array {
                 // Accumulate this spot's VP into its multiview window (window-local
@@ -359,8 +348,6 @@ pub fn prepare_shadows(
                 next_spot_array_index += 1;
             }
         }
-
-        gpu_lights.push(gpu_light);
     }
 
     if use_spot_array {
@@ -377,10 +364,6 @@ pub fn prepare_shadows(
                 vps,
             );
         }
-    }
-
-    if let Some(mut light_buffer) = light_buffer {
-        light_buffer.upload_lights(&mut uploads, &buffers, &gpu_lights);
     }
 
     shadow_pipeline.upload_shadow_uniforms(

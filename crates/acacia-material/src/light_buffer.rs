@@ -75,8 +75,11 @@ impl LightBuffer3D {
             &acacia_gpu::BufferDescriptor {
                 label: "light_buffer",
                 size: BUFFER_SIZE,
+                // COPY_SRC lets tests and debug captures read back the lights
+                // the frame uploaded.
                 usage: acacia_gpu::api::BufferUsages::STORAGE
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
+                    | acacia_gpu::api::BufferUsages::COPY_DST
+                    | acacia_gpu::api::BufferUsages::COPY_SRC,
             },
         );
 

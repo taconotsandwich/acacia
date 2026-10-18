@@ -1,4 +1,4 @@
-use acacia_ecs::Resource;
+use acacia_ecs::{Entity, Resource};
 use acacia_gpu::api::{Texture, TextureView};
 use acacia_gpu::BufferHandle;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
@@ -173,11 +173,32 @@ pub struct LocalShadowData {
     pub spot_array_index: u32,
 }
 
+/// The run of shadow slots the shadow pass reserved for one light this frame.
+/// The light upload writes it into that light's GPU record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LightShadowSlots {
+    pub light: Entity,
+    pub start: u32,
+    pub count: u32,
+}
+
 /// Per-frame shadow state computed from the camera and directional light.
 pub struct ShadowState {
     pub cascades: Vec<CascadeData>,
     pub local_shadows: Vec<LocalShadowData>,
     pub light_direction: Vec3,
+    /// The lights that cast a shadow this frame and the slots each one owns.
+    pub light_slots: Vec<LightShadowSlots>,
+}
+
+impl ShadowState {
+    /// The shadow slots reserved for `light` this frame, if it casts one.
+    pub fn slots_of(&self, light: Entity) -> Option<LightShadowSlots> {
+        self.light_slots
+            .iter()
+            .find(|slots| slots.light == light)
+            .copied()
+    }
 }
 
 impl Default for ShadowState {
@@ -186,6 +207,7 @@ impl Default for ShadowState {
             cascades: Vec::new(),
             local_shadows: Vec::new(),
             light_direction: Vec3::NEG_Y,
+            light_slots: Vec::new(),
         }
     }
 }
