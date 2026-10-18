@@ -65,6 +65,11 @@ pub(super) fn describe(world: &World, width: u32, height: u32) -> String {
     let camera3d_count = count::<Camera3D>(world);
     #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
     let camera3d_count = 0;
+    #[cfg(not(any(
+        feature = "editor-package-acacia-rendering2d",
+        feature = "editor-package-acacia-rendering3d"
+    )))]
+    let _ = world;
     format!(
         "No enabled runtime camera | Camera2D {camera2d_count} | Camera3D {camera3d_count} | output {output}"
     )
