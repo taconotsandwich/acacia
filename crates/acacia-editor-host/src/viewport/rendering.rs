@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::FrameTarget;
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::MeshRenderer3D;
-use acacia_render3d::{Camera3D, ExclusiveCamera3D};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D, Projection};
 
 use super::camera::{perspective_projection, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
@@ -294,18 +294,24 @@ impl ViewportRenderer {
         self.aim_editor_camera3d();
     }
 
-    /// Points the editor's Camera3D the way the scene view looks. While the
-    /// 2D view is active it looks orthographically at the part of the z = 0
-    /// plane the 2D view shows, so the 3D world lies under the 2D layer
+    /// The pose and projection the scene view draws its 3D world from. While
+    /// the 2D view is active it looks orthographically at the part of the
+    /// z = 0 plane the 2D view shows, so the 3D world lies under the 2D layer
     /// there; otherwise it looks from the orbit camera, in perspective.
-    pub(in crate::viewport) fn aim_editor_camera3d(&mut self) {
+    /// Picking and the overlay take the same camera.
+    pub(in crate::viewport) fn editor_view_camera3d(&self) -> (GlobalTransform3D, Projection) {
         let aspect = self.width as f32 / self.height.max(1) as f32;
-        let (transform, projection) = self.editor_2d_view_camera3d().unwrap_or_else(|| {
+        self.editor_2d_view_camera3d().unwrap_or_else(|| {
             (
                 self.editor_camera.global_transform(),
                 perspective_projection(aspect),
             )
-        });
+        })
+    }
+
+    /// Points the editor's Camera3D the way the scene view looks.
+    pub(in crate::viewport) fn aim_editor_camera3d(&mut self) {
+        let (transform, projection) = self.editor_view_camera3d();
         if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
             camera.projection = projection;
         }

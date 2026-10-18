@@ -62,6 +62,38 @@ pub(super) fn sprite_world_hit(
     (0.0..=1.0).contains(&q_x) && (0.0..=1.0).contains(&q_y)
 }
 
+/// A sprite quad as the render path places it: `transform` scales
+/// `size`, the quad's world size, and `pivot` is the point of the unit quad
+/// at the transform's position.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SpriteQuad {
+    pub(super) transform: GlobalTransform2D,
+    pub(super) size: Vec2,
+    pub(super) pivot: Vec2,
+}
+
+impl SpriteQuad {
+    pub(super) fn contains(&self, world_pt: Vec2) -> bool {
+        sprite_world_hit(
+            world_pt,
+            self.transform.position,
+            self.transform.rotation,
+            self.transform.scale,
+            self.size,
+            self.pivot,
+        )
+    }
+
+    /// The quad's world corners, counter-clockwise from the unit quad's
+    /// origin.
+    pub(super) fn corners(&self) -> [Vec2; 4] {
+        let rotation = Vec2::from_angle(self.transform.rotation);
+        let scale = self.transform.scale * self.size;
+        [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y]
+            .map(|corner| self.transform.position + rotation.rotate((corner - self.pivot) * scale))
+    }
+}
+
 /// Map a world-space point to the in-bounds grid cell that owns it, for either
 /// tilemap projection. This is the single inverse of the render path's
 /// cell-to-world placement, shared by every world-to-cell consumer.

@@ -1,10 +1,9 @@
 use acacia_ecs::{Active, GlobalTransform3D};
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
-use acacia_render3d::{Camera3D, Projection};
-use glam::camera::rh::proj::directx::perspective;
-use glam::camera::rh::view::look_at_mat4;
+use acacia_render3d::Camera3D;
 use glam::{Mat4, Vec3};
 
+use super::camera::view_projection;
 use super::drawing::{project_world_point, OverlayMarks};
 use super::ViewportRenderer;
 
@@ -23,32 +22,10 @@ const LIGHT_ICON_RADIUS: f32 = 0.35;
 const LIGHT_DIRECTION_LENGTH: f32 = 0.8;
 
 impl ViewportRenderer {
-    pub(super) fn editor_view_projection_3d(&self) -> Option<Mat4> {
-        let width = self.width.max(1) as f32;
-        let height = self.height.max(1) as f32;
-        let aspect = width / height;
-        let camera_transform = self.editor_camera.global_transform();
-        let camera = self.app.world.get_component::<Camera3D>(self.camera);
-        let projection = match camera.as_ref() {
-            Some(camera) => match &camera.projection {
-                Projection::Perspective {
-                    fov_y, near, far, ..
-                } => perspective(*fov_y, aspect, *near, *far),
-                _ => camera.projection_matrix(),
-            },
-            None => perspective(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
-        };
-        let view = camera
-            .as_ref()
-            .map(|camera| camera.view_matrix(&camera_transform))
-            .unwrap_or_else(|| {
-                look_at_mat4(
-                    camera_transform.position,
-                    self.editor_camera.target(),
-                    camera_transform.rotation * Vec3::Y,
-                )
-            });
-        Some(projection * view)
+    /// The view-projection the scene view draws its 3D world with.
+    pub(super) fn editor_view_projection_3d(&self) -> Mat4 {
+        let (transform, projection) = self.editor_view_camera3d();
+        view_projection(&transform, projection)
     }
 
     #[cfg(feature = "editor-package-acacia-ui")]
@@ -137,9 +114,7 @@ impl ViewportRenderer {
             return;
         }
 
-        let Some(view_proj) = self.editor_view_projection_3d() else {
-            return;
-        };
+        let view_proj = self.editor_view_projection_3d();
         let width = self.width.max(1) as f32;
         let height = self.height.max(1) as f32;
         let selected = self.selected_entity();

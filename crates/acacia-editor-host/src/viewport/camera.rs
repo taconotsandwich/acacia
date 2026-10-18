@@ -3,8 +3,8 @@ use acacia_core::Entity;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
-use acacia_render3d::Projection;
-use glam::{Quat, Vec3};
+use acacia_render3d::{Camera3D, Projection};
+use glam::{Mat4, Quat, Vec3};
 
 /// Editor world-view camera: an orbit rig with WASD freelook, driven by the
 /// Unity navigation bindings. The eye position is *derived* from
@@ -159,8 +159,29 @@ impl EditorCamera {
     /// Frame a world-space sphere (center + radius), e.g. the world bounds.
     pub fn frame(&mut self, center: Vec3, radius: f32) {
         self.pivot = center;
-        self.distance = (radius * 2.5).max(MIN_DISTANCE);
+        self.distance = framing_distance(radius);
     }
+}
+
+/// How far from its centre the 3D view frames a sphere of `radius`.
+fn framing_distance(radius: f32) -> f32 {
+    (radius * 2.5).max(MIN_DISTANCE)
+}
+
+/// The height of the z = 0 plane the 2D view shows to frame a sphere of
+/// `radius`: what the 3D view shows at the sphere's centre when it frames it.
+pub(super) fn framed_view_height(radius: f32) -> f32 {
+    2.0 * framing_distance(radius) * (EDITOR_CAMERA_FOV_Y * 0.5).tan()
+}
+
+/// The view-projection of a camera at `transform` with `projection`, as
+/// `Camera3D` draws it.
+pub(super) fn view_projection(transform: &GlobalTransform3D, projection: Projection) -> Mat4 {
+    let camera = Camera3D {
+        projection,
+        ..Camera3D::default()
+    };
+    camera.projection_matrix() * camera.view_matrix(transform)
 }
 
 /// The editor camera's projection in the 3D view.

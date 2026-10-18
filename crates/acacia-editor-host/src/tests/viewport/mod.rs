@@ -126,6 +126,7 @@ mod runtime_ui;
     feature = "editor-package-acacia-ui"
 ))]
 mod scene_view_2d;
+mod scene_view_picking;
 mod sprite_picking;
 mod texture_presentation;
 #[cfg(feature = "editor-package-acacia-tilemap")]

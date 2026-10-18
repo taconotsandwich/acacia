@@ -1,8 +1,11 @@
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D};
 use acacia_render3d::components::MeshFilter3D;
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 
+use super::camera::framed_view_height;
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+use super::picking2d;
 use super::ViewportRenderer;
 
 /// The editor's canonical viewport selection accent (amber). Single source of
@@ -82,35 +85,64 @@ impl ViewportRenderer {
         else {
             return false;
         };
-        let Some(center) = self.world_position_of(entity) else {
+        let Some(position) = self.world_position_of(entity) else {
             return false;
         };
+        let bounds = self.framing_bounds(entity);
+        let center = bounds.map_or(position, |(center, _)| center);
         if self.editor_2d_view_requested() && self.has_2d_editor_surface() {
-            self.editor_camera_2d_position = Vec2::new(center.x, center.y);
-            self.seed_editor_camera_2d();
+            self.frame_in_2d_view(center, bounds.map(|(_, radius)| radius));
             return true;
         }
-        let mesh_bounds = self
+        self.editor_camera
+            .frame(center, bounds.map_or(1.0, |(_, radius)| radius));
+        true
+    }
+
+    /// The world centre and radius of `entity`'s mesh bounds or sprite quad.
+    fn framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+        self.mesh_framing_bounds(entity)
+            .or_else(|| self.sprite_framing_bounds(entity))
+    }
+
+    fn mesh_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+        let filter = self.app.world.get_component::<MeshFilter3D>(entity)?;
+        let mesh = filter.mesh.get()?;
+        let transform = self
             .app
             .world
-            .get_component::<MeshFilter3D>(entity)
-            .and_then(|filter| filter.mesh.get())
-            .map(|mesh| (mesh.bounds.min, mesh.bounds.max));
-        let radius = mesh_bounds
-            .map(|(min, max)| {
-                let min = Vec3::from_array(min);
-                let max = Vec3::from_array(max);
-                let extents = (max - min) * 0.5;
-                let scale = self
-                    .app
-                    .world
-                    .get_component::<GlobalTransform3D>(entity)
-                    .map(|t| t.scale.abs())
-                    .unwrap_or(Vec3::ONE);
-                (extents * scale).length().max(0.5)
-            })
-            .unwrap_or(1.0);
-        self.editor_camera.frame(center, radius);
-        true
+            .get_component::<GlobalTransform3D>(entity)
+            .map(|transform| *transform)?;
+        let min = Vec3::from_array(mesh.bounds.min);
+        let max = Vec3::from_array(mesh.bounds.max);
+        let center =
+            transform.position + transform.rotation * ((min + max) * 0.5 * transform.scale);
+        let radius = ((max - min) * 0.5 * transform.scale.abs())
+            .length()
+            .max(0.5);
+        Some((center, radius))
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn sprite_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+        let corners = picking2d::sprite_corners(self, entity)?;
+        let center = (corners[0] + corners[2]) * 0.5;
+        Some((center.extend(0.0), corners[0].distance(corners[2]) * 0.5))
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn sprite_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+        let _ = entity;
+        None
+    }
+
+    /// Centre the 2D view on `center` and, for known bounds, zoom it to show
+    /// them as the 3D view frames them.
+    fn frame_in_2d_view(&mut self, center: Vec3, radius: Option<f32>) {
+        self.seed_editor_camera_2d();
+        self.editor_camera_2d_position = center.truncate();
+        if let Some(radius) = radius {
+            self.editor_camera_2d_world_height = Some(framed_view_height(radius));
+        }
     }
 }

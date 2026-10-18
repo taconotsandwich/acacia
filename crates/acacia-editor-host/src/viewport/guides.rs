@@ -56,9 +56,7 @@ impl ViewportRenderer {
             return;
         }
 
-        let Some(view_proj) = self.editor_view_projection_3d() else {
-            return;
-        };
+        let view_proj = self.editor_view_projection_3d();
         self.app
             .world
             .for_each_instance::<Camera3D>(Active, |entity, camera| {
@@ -107,15 +105,12 @@ impl ViewportRenderer {
                             }
                             return;
                         }
-                        if let (Some(view_proj), Some(transform)) = (
-                            self.editor_view_projection_3d(),
-                            self.canvas_world_placement_transform_3d(canvas),
-                        ) {
+                        if let Some(transform) = self.canvas_world_placement_transform_3d(canvas) {
                             self.draw_canvas3d_rect(
                                 marks,
                                 &transform,
                                 canvas.world_size,
-                                view_proj,
+                                self.editor_view_projection_3d(),
                                 color,
                             );
                         }
