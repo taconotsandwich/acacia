@@ -11,7 +11,10 @@ use acacia_terrain::{
 };
 use glam::{UVec2, Vec2};
 
-use super::{fill_green, glowing_blue, loaded, pixel, render, world_space_app, Extra, Pixel, SIZE};
+use super::{
+    check_same_under_4x, fill_green, glowing_blue, loaded, pixel, render, world_space_app, Extra,
+    Pixel, SIZE,
+};
 
 /// The width of the terrain's one tile, which is also how far its one
 /// clipmap ring reaches across.
@@ -130,4 +133,13 @@ fn a_terrain_draws_its_lod_overlay() {
     // The finest band of the overlay, in the target's sRGB.
     let want = Pixel::Is([249, 149, 149, 255]);
     assert!(want.matches(got), "got {got:?}, want {want:?}");
+}
+
+#[test]
+fn a_terrain_draws_into_the_g_buffer_the_same_under_4x_multisampling() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let want = [Pixel::Reddish, Pixel::Bluish, Pixel::Reddish];
+    check_same_under_4x(&gpu, &glowing_blue(), &["acacia::render2d"], TERRAIN, want);
 }

@@ -50,7 +50,9 @@ use crate::components::Terrain3D;
 use crate::data::TerrainData;
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::TerrainGpuStorage;
-use crate::pipeline::{LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform};
+use crate::pipeline::{
+    GBufferTargets, LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform,
+};
 use crate::render_resources::TerrainRenderResources;
 use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
 
@@ -58,7 +60,7 @@ use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
 /// Centralised here so a rename never drifts between the
 /// gbuffer / shadow / debug passes.
 pub mod resources {
-    /// Albedo color attachment (RGBA8 sRGB).
+    /// Albedo color attachment (RGBA8).
     pub const ALBEDO: &str = "albedo";
     /// World-space normal attachment (RGBA16F).
     pub const NORMAL: &str = "normal";
@@ -107,18 +109,18 @@ impl RenderFeature for TerrainGBufferFeature {
             .map(|settings| *settings)
             .map(|s| s.depth_format)
             .unwrap_or(TextureFormat::Depth32Float);
-        // GBuffer color formats are fixed by the spec; see
-        // `GBufferTargets::default`.
-        let albedo_format = TextureFormat::Rgba8UnormSrgb;
-        let normal_format = TextureFormat::Rgba16Float;
-        let mr_format = TextureFormat::Rg8Unorm;
+        // The color formats the GBuffer pipeline is built for.
+        let targets = GBufferTargets::default();
 
         let depth_already_present = graph.has_resource(resources::DEPTH);
 
         graph.add_pass(TERRAIN_GBUFFER_PASS, |b| {
-            b.write_color(resources::ALBEDO, albedo_format);
-            b.write_color(resources::NORMAL, normal_format);
-            b.write_color(resources::METALLIC_ROUGHNESS, mr_format);
+            b.write_color(resources::ALBEDO, targets.albedo_format);
+            b.write_color(resources::NORMAL, targets.normal_format);
+            b.write_color(
+                resources::METALLIC_ROUGHNESS,
+                targets.metallic_roughness_format,
+            );
             // Compose with `acacia-material::GBufferFeature`: read
             // the existing depth target if it has already been
             // written, otherwise create it. Either way, terrain
