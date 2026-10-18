@@ -88,8 +88,7 @@ public class ApplicationApiTests
             "projects",
             "alias-key",
             "editor",
-            "play-user-data",
-            "native-payload");
+            "play-native-payload");
         Assert.False(Directory.Exists(expected));
 
         string actual = Application.ReadNativeDirectory(NativeString(expected));

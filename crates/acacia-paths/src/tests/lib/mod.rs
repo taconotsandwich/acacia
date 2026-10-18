@@ -136,12 +136,12 @@ fn per_project_user_files_are_outside_the_project() {
     let paths = AcaciaPaths::from_root(&user_root);
 
     let overrides = paths.package_overrides_file(&project);
-    let play_data = paths.editor_play_user_data_dir(&project);
+    let state = paths.project_state_dir(&project);
 
     assert!(overrides.starts_with(user_root.join("settings/projects")));
-    assert!(play_data.starts_with(user_root.join("state/projects")));
+    assert!(state.starts_with(user_root.join("state/projects")));
     assert!(!overrides.starts_with(&project));
-    assert!(!play_data.starts_with(&project));
+    assert!(!state.starts_with(&project));
 }
 
 /// The three machine-local roots are siblings under one ignorable directory,

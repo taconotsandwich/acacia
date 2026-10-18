@@ -171,12 +171,6 @@ impl AcaciaPaths {
             .join("dock-layout.toml")
     }
 
-    pub fn editor_play_user_data_dir(&self, project_root: &Path) -> PathBuf {
-        self.project_state_dir(project_root)
-            .join("editor")
-            .join("play-user-data")
-    }
-
     pub fn package_overrides_file(&self, project_root: &Path) -> PathBuf {
         self.settings_dir
             .join("projects")

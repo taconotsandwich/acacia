@@ -178,7 +178,8 @@ fn editor_play_returns_the_staging_path_when_no_payload_exists() {
     let project_root = temp.path().join("Alias");
     let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
     let expected = user_paths
-        .editor_play_user_data_dir(&project_root)
+        .project_state_dir(&project_root)
+        .join("editor")
         .join(EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY);
 
     let installed =

@@ -1,5 +1,5 @@
-//! Editor play stages a project's `[bundle]` payload into the play session's
-//! user-data directory, and the managed `Application.NativeLibraryDirectory`
+//! Editor play stages a project's `[bundle]` payload into the project's
+//! editor state directory, and the managed `Application.NativeLibraryDirectory`
 //! has to name that same directory.
 //!
 //! This drives the real `enter()` instead of the FFI in isolation because the
@@ -23,8 +23,8 @@ use acacia_scripting_ffi::ffi::application::{
     acacia_application_native_library_directory, acacia_application_native_resource_directory,
 };
 
-/// Where `enter` stages the payload, relative to the session's user-data dir.
-const NATIVE_PAYLOAD_DIRECTORY: &str = "native-payload";
+/// Where `enter` stages the payload, relative to the project's editor state.
+const NATIVE_PAYLOAD_DIRECTORY: &str = "play-native-payload";
 
 const RESOURCE_FILE: &str = "Segmenter.mlmodelc";
 
@@ -105,7 +105,8 @@ fn play_publishes_the_directory_it_staged_the_payload_into() {
 
     let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
     let payload_dir = user_paths
-        .editor_play_user_data_dir(&project)
+        .project_state_dir(&project)
+        .join("editor")
         .join(NATIVE_PAYLOAD_DIRECTORY);
 
     let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);

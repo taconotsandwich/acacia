@@ -109,6 +109,42 @@ fn the_play_child_runs_the_game_on_its_own_loop() {
     std::fs::remove_dir_all(&project).ok();
 }
 
+/// Play keeps the built player's save data, protected as the player protects
+/// it, and the player reads that protection's key from its environment. The
+/// child is started with the editor's environment, so a key the editor sees
+/// opens Play's saves as well.
+#[test]
+fn the_play_child_protects_saves_with_the_key_the_editor_sees() {
+    let project = scratch_project("protected-saves");
+    let key_env = format!("ACACIA_TEST_PLAY_CHILD_SAVE_KEY_{}", std::process::id());
+    std::env::set_var(&key_env, "play-child-secret");
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[engine.packages]\nenabled = [\"acacia-persistence\"]\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(project.join("settings/player")).unwrap();
+    std::fs::write(
+        project.join("settings/player/persistence.acaciadata"),
+        format!(
+            "encryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"{key_env}\"\n"
+        ),
+    )
+    .unwrap();
+    let mut backend = spawn_child();
+
+    let entered = backend.enter(&backend_contract::minimal_world(), &project);
+    std::env::remove_var(&key_env);
+    entered.expect("the child must open save data protected as the player's");
+
+    let status = backend
+        .shutdown()
+        .expect("play child cleanup must succeed")
+        .expect("shutting the backend down must reap the play child");
+    assert!(status.success(), "got {status}");
+    std::fs::remove_dir_all(&project).ok();
+}
+
 /// Fail with the first step the two runs disagree on, or with the fact that
 /// there were no steps at all: two empty transcripts are equal, and equality
 /// that observed nothing is not agreement.
