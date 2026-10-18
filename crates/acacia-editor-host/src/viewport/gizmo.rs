@@ -6,7 +6,7 @@ use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::{Camera3D, Projection};
 use glam::{Quat, Vec3};
 
-use super::gizmo_drag::{hit_test_axis, GizmoCamera, GizmoDrag};
+use super::gizmo_drag::{GizmoCamera, GizmoDrag};
 use super::ViewportRenderer;
 use crate::viewport_contract::TransformValues;
 use acacia_ecs::GlobalTransform3D;
@@ -90,9 +90,18 @@ impl ViewportRenderer {
         }
     }
 
-    /// Camera parameters in the form the gizmo math wants: eye, look-at target,
-    /// and vertical FOV — the same no-roll view the renderer draws with.
+    /// The camera the view draws the gizmo with: the 2D editor camera while
+    /// the 2D view is up (the overlay draws the 2D handles from its rect),
+    /// else the 3D editor camera's eye, look-at target and vertical FOV.
     fn gizmo_camera(&self) -> GizmoCamera {
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        if let Some(rect) = self.editor_2d_view_rect() {
+            return GizmoCamera::Flat {
+                rect,
+                width: self.width,
+                height: self.height,
+            };
+        }
         let eye = self.editor_camera.eye();
         let target = self.editor_camera.target();
         let fov = match self.app.world.get_component::<Camera3D>(self.camera) {
@@ -102,7 +111,7 @@ impl ViewportRenderer {
             },
             None => std::f64::consts::FRAC_PI_4,
         };
-        GizmoCamera {
+        GizmoCamera::Perspective {
             eye: [eye.x as f64, eye.y as f64, eye.z as f64],
             target: [target.x as f64, target.y as f64, target.z as f64],
             fov,
@@ -122,7 +131,7 @@ impl ViewportRenderer {
         let Some(origin) = self.selected_world_position() else {
             return GizmoAxis::None;
         };
-        hit_test_axis(origin, &self.gizmo_camera(), x, y)
+        self.gizmo_camera().hit_test(origin, x, y)
     }
 
     /// Hit-test the gizmo at `(x, y)` and, if an axis handle is grabbed, begin a
