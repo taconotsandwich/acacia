@@ -19,13 +19,8 @@ public static partial class TestHelper
     /// returns its flags, or -1 when <paramref name="capacity"/> is too small.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "get_terrain_probe_result")]
-    public static unsafe int GetTerrainProbeResult(float* values, int capacity)
-    {
-        if (values == null || capacity < TerrainProbe.Values.Length)
-            return -1;
-        TerrainProbe.Values.CopyTo(new Span<float>(values, capacity));
-        return TerrainProbe.Flags;
-    }
+    public static unsafe int GetTerrainProbeResult(float* values, int capacity) =>
+        CopyProbeValues(TerrainProbe.Values, TerrainProbe.Flags, values, capacity);
 
     /// <summary>
     /// Writes the exception the probe caught as UTF-8 into
@@ -33,9 +28,38 @@ public static partial class TestHelper
     /// not fit.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "get_terrain_probe_error")]
-    public static unsafe int GetTerrainProbeError(byte* buffer, int capacity)
+    public static unsafe int GetTerrainProbeError(byte* buffer, int capacity) =>
+        CopyProbeError(TerrainProbe.Error, buffer, capacity);
+
+    [UnmanagedCallersOnly(EntryPoint = "create_terrain_settings_probe")]
+    public static ulong CreateTerrainSettingsProbe()
     {
-        var bytes = Encoding.UTF8.GetBytes(TerrainProbe.Error);
+        EnsureGeneratedRuntime();
+        TerrainSettingsProbe.Reset();
+        return MarshalHelper.Alloc(new TerrainSettingsProbe());
+    }
+
+    /// <summary>The settings probe's counterpart of <see cref="GetTerrainProbeResult"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "get_terrain_settings_probe_result")]
+    public static unsafe int GetTerrainSettingsProbeResult(float* values, int capacity) =>
+        CopyProbeValues(TerrainSettingsProbe.Values, TerrainSettingsProbe.Flags, values, capacity);
+
+    /// <summary>The settings probe's counterpart of <see cref="GetTerrainProbeError"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "get_terrain_settings_probe_error")]
+    public static unsafe int GetTerrainSettingsProbeError(byte* buffer, int capacity) =>
+        CopyProbeError(TerrainSettingsProbe.Error, buffer, capacity);
+
+    private static unsafe int CopyProbeValues(float[] recorded, int flags, float* values, int capacity)
+    {
+        if (values == null || capacity < recorded.Length)
+            return -1;
+        recorded.CopyTo(new Span<float>(values, capacity));
+        return flags;
+    }
+
+    private static unsafe int CopyProbeError(string error, byte* buffer, int capacity)
+    {
+        var bytes = Encoding.UTF8.GetBytes(error);
         if (buffer == null || bytes.Length > capacity)
             return -1;
         bytes.CopyTo(new Span<byte>(buffer, capacity));

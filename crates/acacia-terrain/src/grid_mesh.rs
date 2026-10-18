@@ -40,22 +40,7 @@
 
 use acacia_gpu::{GpuDevice, GpuError};
 
-/// Hard lower bound on `base_resolution`.
-///
-/// A single cell (one quad) is the minimum useful ring; values below
-/// `2` produce no triangles. Constructors clamp inputs up to this
-/// floor so a malformed `terrain.toml` cannot turn the draw loop
-/// into a no-op silently.
-pub const MIN_BASE_RESOLUTION: u32 = 2;
-
-/// Hard upper bound on `base_resolution`.
-///
-/// `1024 * 1024 = ~1M` vertices per ring is already past any sane
-/// clipmap configuration (the spec defaults to 64). Capping at this
-/// limit bounds the worst-case index buffer to ~24 MiB (`u32` * 6 *
-/// 1023^2). Constructors clamp inputs down so a malformed or
-/// adversarial asset cannot drive an OOM-class allocation.
-pub const MAX_BASE_RESOLUTION: u32 = 1024;
+use crate::{MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
 
 /// Threshold below which a `u16` index buffer is sufficient. Values
 /// at-or-below this resolution keep every index in `[0, 0xFFFF]`.

@@ -1617,6 +1617,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_get_resolutions();
         #[cfg(feature = "acacia-terrain3d")]
+        fn acacia_terrain_get_settings();
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_get_tile_state();
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_get_tile_world_size();
@@ -1632,6 +1634,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_terrain_sample_normal();
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_sample_splat();
+        #[cfg(feature = "acacia-terrain3d")]
+        fn acacia_terrain_set_settings();
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_try_sample_height();
         #[cfg(feature = "acacia-terrain3d")]
@@ -3544,6 +3548,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_get_resolutions as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
+    black_box(acacia_terrain_get_settings as *const () as usize);
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_get_tile_state as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_get_tile_world_size as *const () as usize);
@@ -3559,6 +3565,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_terrain_sample_normal as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_sample_splat as *const () as usize);
+    #[cfg(feature = "acacia-terrain3d")]
+    black_box(acacia_terrain_set_settings as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_try_sample_height as *const () as usize);
     #[cfg(feature = "acacia-terrain3d")]

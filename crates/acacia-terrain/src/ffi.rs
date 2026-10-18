@@ -2,7 +2,8 @@
 //!
 //! Spec the design notes §12 "C# API". Wraps the entity-aware queries
 //! that scripts need at runtime: height sampling, normal sampling,
-//! hole-mask probes, and the cached `Terrain3D` configuration accessors.
+//! hole-mask probes, the cached `Terrain3D` configuration accessors, and
+//! the script-settable clipmap, collision and streaming settings.
 //!
 //! ## Shape
 //!
@@ -70,6 +71,9 @@ pub use metadata::{
     acacia_terrain_get_resolutions, acacia_terrain_get_tile_world_size,
 };
 
+mod settings;
+pub use settings::{acacia_terrain_get_settings, acacia_terrain_set_settings};
+
 mod tile_content;
 
 pub use tile_content::{
@@ -97,6 +101,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_terrain_get_height_range,
         acacia_terrain_get_layer_count,
         acacia_terrain_get_resolutions,
+        acacia_terrain_get_settings,
         acacia_terrain_get_tile_state,
         acacia_terrain_get_tile_world_size,
         acacia_terrain_is_hole,
@@ -105,6 +110,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_terrain_release_tile,
         acacia_terrain_sample_normal,
         acacia_terrain_sample_splat,
+        acacia_terrain_set_settings,
         acacia_terrain_try_sample_height,
         acacia_terrain_update_tile,
         acacia_terrain_write_heights,

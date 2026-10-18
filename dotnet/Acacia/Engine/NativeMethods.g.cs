@@ -18705,6 +18705,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>Read the Terrain3D clipmap, collision and streaming settings.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_settings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain_get_settings_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_terrain_get_settings(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_settings_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_settings_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_settings", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+    /// <summary>Write the Terrain3D clipmap, collision and streaming settings.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_set_settings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_terrain_set_settings_native(Entity entity, IntPtr settings);
+
+    internal static StatusCode acacia_terrain_set_settings(Entity entity, IntPtr settings)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_set_settings_native(entity, settings);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_set_settings_native(entity, settings);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_set_settings", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Set terrain height inside an editor brush footprint.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_set_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

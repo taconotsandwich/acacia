@@ -388,6 +388,12 @@ fn ffi_types_are_package_guarded() {
             csharp_name = "FfiAudioSidechain"
             kind = "struct"
             fields = [{ name = "ratio", type = "f32" }]
+
+            [[types]]
+            name = "TerrainSettings"
+            csharp_name = "FfiTerrainSettings"
+            kind = "struct"
+            fields = [{ name = "mip_streaming", type = "u8" }]
         "#,
     )
     .unwrap();
@@ -422,6 +428,9 @@ fn ffi_types_are_package_guarded() {
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\npublic enum BodyType3D : byte"
+        ));
+    assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiTerrainSettings"
         ));
 }
 

@@ -2,14 +2,12 @@
 //
 // Spec the design notes §12 "C# API" and §6 "Streaming". This is a
 // plain-old-data record carrying the load/unload distances and GPU
-// memory budget the streaming system reads each frame. Mirrors the
-// Rust struct field-for-field so a future FFI bindgen pass can
-// generate the round-trip glue without touching the public surface.
+// memory budget the streaming system reads each tick.
 //
-// `StreamingConfig` is consumed by `Terrain3D.StreamingConfig` (see
-// `Terrain3D.cs`). The runtime uses the Rust-side struct directly;
-// this type exists to give scripts and the editor a CLR-native
-// shape to read and write.
+// `Terrain3D.StreamingConfig` (see `Terrain3D.cs`) reads it from the
+// native component and writes it back through the FFI. The Rust
+// struct's editor-only `auto_save` flag is not exposed here, and a
+// write leaves it unchanged.
 #nullable enable
 
 namespace Acacia.Engine.Terrain3D;

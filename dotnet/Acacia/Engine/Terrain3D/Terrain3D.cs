@@ -2,10 +2,11 @@
 //
 // Spec the design notes §12 "C# API". Exposes the terrain root
 // component to scripts: read-only configuration (read through the FFI
-// from the component and its loaded `TerrainData` asset) plus the
-// CPU-side sampling queries (`SampleHeight`, `SampleNormal`,
-// `SampleSplat`, `IsHole`, `Raycast`) wired to the generated Rust FFI
-// exports.
+// from the component and its loaded `TerrainData` asset), the
+// clipmap, collision and streaming settings (read and written through
+// the FFI on the component), plus the CPU-side sampling queries
+// (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`, `Raycast`)
+// wired to the generated Rust FFI exports.
 //
 // ## Entity attachment
 //
@@ -40,10 +41,6 @@ public sealed partial class Terrain3D : Component3D
     /// </summary>
     public const int MaxLayers = 16;
 
-    private StreamingConfig _streamingConfig = StreamingConfig.Default;
-    private int _clipmapLevels = 6;
-    private int _clipmapBaseResolution = 64;
-    private int _collisionResolution;
     private float _friction = 1.0f;
     private float _restitution;
     private uint _collisionGroupMembership = 0xFFFFFFFFu;
@@ -153,33 +150,43 @@ public sealed partial class Terrain3D : Component3D
         return (checked((int)heightmap), checked((int)splatmap));
     }
 
+    // The clipmap, collision and streaming settings below read and write
+    // the native component, so they always match what the renderer, the
+    // physics sync and the streaming system use.
+
     /// <summary>
     /// Number of clipmap LOD rings. Spec default: 6. Higher values
-    /// extend the visible terrain at the cost of vertex count.
+    /// extend the visible terrain at the cost of vertex count. A write
+    /// takes effect on the next rendered frame.
     /// </summary>
     public int ClipmapLevels
     {
-        get => _clipmapLevels;
+        get => checked((int)ReadSettings().ClipmapLevels);
         set
         {
             if (value < 1 || value > 16)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapLevels must be in [1, 16].");
-            _clipmapLevels = value;
+            var settings = ReadSettings();
+            settings.ClipmapLevels = (uint)value;
+            WriteSettings(settings);
         }
     }
 
     /// <summary>
     /// Vertices per ring edge for the shared clipmap grid mesh.
-    /// Spec default: 64.
+    /// Spec default: 64. A write takes effect on the next rendered
+    /// frame.
     /// </summary>
     public int ClipmapBaseResolution
     {
-        get => _clipmapBaseResolution;
+        get => checked((int)ReadSettings().ClipmapBaseResolution);
         set
         {
-            if (value < 1)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapBaseResolution must be positive.");
-            _clipmapBaseResolution = value;
+            if (value < 2 || value > 1024)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapBaseResolution must be in [2, 1024].");
+            var settings = ReadSettings();
+            settings.ClipmapBaseResolution = (uint)value;
+            WriteSettings(settings);
         }
     }
 
@@ -193,24 +200,28 @@ public sealed partial class Terrain3D : Component3D
     /// Accepted values:
     /// <list type="bullet">
     ///   <item><description><c>0</c> (the default) -> "auto": the
-    ///     Rust physics layer resolves it to
-    ///     <see cref="HeightmapResolution"/> / 2 at collider-build
-    ///     time.</description></item>
+    ///     collider uses the terrain asset's collision resolution, or
+    ///     <see cref="HeightmapResolution"/> / 2 when the asset leaves
+    ///     it at 0.</description></item>
     ///   <item><description>A power-of-2 in
     ///     <c>[8, HeightmapResolution]</c>.</description></item>
     /// </list>
     ///
     /// Out-of-envelope values throw at the API boundary so a
     /// misconfigured script cannot silently build a different
-    /// collider resolution than requested.
+    /// collider resolution than requested. A write applies to tile
+    /// colliders built after it; colliders already in the physics
+    /// world keep their resolution.
     /// </summary>
     public int CollisionResolution
     {
-        get => _collisionResolution;
+        get => checked((int)ReadSettings().CollisionResolution);
         set
         {
             ValidateCollisionResolution(value);
-            _collisionResolution = value;
+            var settings = ReadSettings();
+            settings.CollisionResolution = (uint)value;
+            WriteSettings(settings);
         }
     }
 
@@ -317,19 +328,60 @@ public sealed partial class Terrain3D : Component3D
     }
 
     /// <summary>
-    /// Per-terrain streaming configuration. Mirrors the
-    /// Rust-side <c>StreamingConfig</c> the streaming system reads
-    /// each frame.
+    /// Per-terrain streaming configuration: a snapshot of the native
+    /// <c>StreamingConfig</c> the streaming system reads each tick.
+    /// Assigning a new value writes it back and takes effect on the
+    /// next streaming tick.
     /// </summary>
     public StreamingConfig StreamingConfig
     {
-        get => _streamingConfig;
+        get
+        {
+            var settings = ReadSettings();
+            return new StreamingConfig
+            {
+                LoadDistance = settings.LoadDistance,
+                HysteresisMargin = settings.HysteresisMargin,
+                MemoryBudgetMb = settings.MemoryBudgetMb,
+                MaxConcurrentLoads = settings.MaxConcurrentLoads,
+                MipStreaming = settings.MipStreaming != 0,
+            };
+        }
         set
         {
             ArgumentNullException.ThrowIfNull(value);
             value.Validate();
-            _streamingConfig = value;
+            var settings = ReadSettings();
+            settings.LoadDistance = value.LoadDistance;
+            settings.HysteresisMargin = value.HysteresisMargin;
+            settings.MemoryBudgetMb = value.MemoryBudgetMb;
+            settings.MaxConcurrentLoads = value.MaxConcurrentLoads;
+            settings.MipStreaming = value.MipStreaming ? (byte)1 : (byte)0;
+            WriteSettings(settings);
         }
+    }
+
+    private FfiTerrainSettings ReadSettings()
+    {
+        EnsureAttached();
+        FfiTerrainSettings settings = default;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_settings(Entity.Inner, (nint)(&settings));
+        }
+        ThrowIfContentFailed(status, "Settings");
+        return settings;
+    }
+
+    private void WriteSettings(FfiTerrainSettings settings)
+    {
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_set_settings(Entity.Inner, (nint)(&settings));
+        }
+        ThrowIfContentFailed(status, "Settings");
     }
 
     // --- Queries (FFI-backed) -------------------------------------------

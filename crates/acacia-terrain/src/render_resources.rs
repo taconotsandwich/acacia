@@ -237,10 +237,8 @@ impl TerrainRenderResources {
         gpu: &GpuDevice,
         base_resolution: u32,
     ) -> Result<&ClipmapGridMesh, GpuError> {
-        let resolution = base_resolution.clamp(
-            crate::grid_mesh::MIN_BASE_RESOLUTION,
-            crate::grid_mesh::MAX_BASE_RESOLUTION,
-        );
+        let resolution =
+            base_resolution.clamp(crate::MIN_BASE_RESOLUTION, crate::MAX_BASE_RESOLUTION);
         if let std::collections::hash_map::Entry::Vacant(entry) = self.grid_meshes.entry(resolution)
         {
             entry.insert(ClipmapGridMesh::build(gpu, resolution)?);

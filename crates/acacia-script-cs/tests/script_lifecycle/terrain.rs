@@ -6,13 +6,15 @@ use super::*;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_script_cs::hosting::runtime::CoreClrRuntime;
+use acacia_scripting_core::{FfiEntity, FfiTerrainSettings, StatusCode};
 use acacia_terrain::ffi::{acacia_terrain_sample_normal, acacia_terrain_try_sample_height};
 use acacia_terrain::{
     HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData,
     TileState,
 };
 use glam::{UVec2, Vec2};
+use std::ffi::c_void;
 
 const RESOLUTION: u32 = 4;
 const PROBE_X: f32 = 2.0;
@@ -21,6 +23,9 @@ const FOUND: i32 = 1;
 const SAME_AS_OF: i32 = 2;
 const SAMPLED: i32 = 4;
 const READ_CONFIG: i32 = 8;
+
+#[path = "terrain_settings.rs"]
+mod settings;
 
 pub(super) fn retain_exports() {
     use acacia_terrain::ffi as terrain;
@@ -39,6 +44,14 @@ pub(super) fn retain_exports() {
     );
     std::hint::black_box(
         terrain::acacia_terrain_get_tile_world_size as extern "C" fn(FfiEntity) -> f32,
+    );
+    std::hint::black_box(
+        terrain::acacia_terrain_get_settings
+            as unsafe extern "C" fn(FfiEntity, *mut FfiTerrainSettings) -> StatusCode,
+    );
+    std::hint::black_box(
+        terrain::acacia_terrain_set_settings
+            as unsafe extern "C" fn(FfiEntity, *const FfiTerrainSettings) -> StatusCode,
     );
 }
 
@@ -80,27 +93,35 @@ fn sloped_tile() -> TileData {
     }
 }
 
-/// A 3D node carrying a loaded `Terrain3D` with one active tile child.
-fn spawn_terrain_node(world: &mut World) -> Entity {
+/// A 3D node carrying the `Terrain3D` that `terrain` builds around a
+/// loaded handle to `data`.
+fn spawn_terrain_root(
+    world: &mut World,
+    data: TerrainData,
+    terrain: impl FnOnce(Handle<TerrainData>) -> Terrain3D,
+) -> Entity {
     world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
-    let data = Handle::<TerrainData>::new(AssetId::new());
-    assert!(data.set_loading());
-    assert!(data.set_loaded(terrain_data()));
-    let terrain = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
-    world.add_component(
-        terrain,
-        Terrain3D {
-            terrain_data: data,
-            grid_size: UVec2::ONE,
-            tile_world_size: 4.0,
-            world_origin_xz: Vec2::ZERO,
-            streaming_config: StreamingConfig::default(),
-            clipmap_levels: 6,
-            clipmap_base_resolution: 64,
-            collision_resolution: 0,
-        },
-    );
+    let handle = Handle::<TerrainData>::new(AssetId::new());
+    assert!(handle.set_loading());
+    assert!(handle.set_loaded(data));
+    let node = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
+    world.add_component(node, terrain(handle));
+    node
+}
+
+/// A 3D node carrying a loaded `Terrain3D` with one active tile child.
+fn spawn_terrain_node(world: &mut World) -> Entity {
+    let terrain = spawn_terrain_root(world, terrain_data(), |terrain_data| Terrain3D {
+        terrain_data,
+        grid_size: UVec2::ONE,
+        tile_world_size: 4.0,
+        world_origin_xz: Vec2::ZERO,
+        streaming_config: StreamingConfig::default(),
+        clipmap_levels: 6,
+        clipmap_base_resolution: 64,
+        collision_resolution: 0,
+    });
 
     let tile_data = Handle::<TileData>::new(AssetId::new());
     assert!(tile_data.set_loading());
@@ -145,57 +166,79 @@ fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
     (height, normal)
 }
 
+type CreateProbeFn = extern "C" fn() -> u64;
+type ProbeResultFn = unsafe extern "C" fn(*mut f32, i32) -> i32;
+type ProbeErrorFn = unsafe extern "C" fn(*mut u8, i32) -> i32;
+
+/// The `Create…`, `Get…Result` and `Get…Error` exports a probe script's
+/// `TestHelper` entries provide.
+struct ProbeExports {
+    create: CreateProbeFn,
+    result: ProbeResultFn,
+    error: ProbeErrorFn,
+}
+
+impl ProbeExports {
+    fn resolve(runtime: &CoreClrRuntime, assembly_dll: &Path, probe: &str) -> Self {
+        let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+        let pointer = |name: String| {
+            runtime
+                .get_function_pointer(assembly_dll, helper_type, &name)
+                .unwrap_or_else(|error| panic!("{name} must be resolvable: {error:?}"))
+        };
+        // SAFETY: each pointer is the `UnmanagedCallersOnly` export of the
+        // same name, whose signature the field's type matches.
+        unsafe {
+            Self {
+                create: std::mem::transmute::<*mut c_void, CreateProbeFn>(pointer(format!(
+                    "Create{probe}"
+                ))),
+                result: std::mem::transmute::<*mut c_void, ProbeResultFn>(pointer(format!(
+                    "Get{probe}Result"
+                ))),
+                error: std::mem::transmute::<*mut c_void, ProbeErrorFn>(pointer(format!(
+                    "Get{probe}Error"
+                ))),
+            }
+        }
+    }
+
+    /// Attach a fresh probe to `node` as `script_name` and run one update,
+    /// which starts it. Probes implement only `IStart`.
+    fn run_on(&self, world: &mut World, node: Entity, script_name: &str) {
+        let probe_type = managed_script_type_id(&format!("ScriptTestAssembly.{script_name}"));
+        let mask = CallbackMask(CallbackMask::CB_START);
+        register_script_type(world, probe_type, script_name, mask);
+        let probe = (self.create)();
+        assert_ne!(probe, 0);
+        add_script_slot(world, node, probe_type, probe, mask, false, true);
+        script_update(world, 0.016);
+    }
+
+    /// The probe's flags, recorded values and caught exception message.
+    fn read<const N: usize>(&self) -> (i32, [f32; N], String) {
+        let mut values = [0.0f32; N];
+        // SAFETY: the export writes at most `values.len()` floats into `values`.
+        let flags = unsafe { (self.result)(values.as_mut_ptr(), values.len() as i32) };
+        let mut message = vec![0u8; 1024];
+        // SAFETY: the export writes at most `message.len()` bytes into `message`.
+        let length = unsafe { (self.error)(message.as_mut_ptr(), message.len() as i32) };
+        let message = std::str::from_utf8(&message[..usize::try_from(length).unwrap_or(0)])
+            .expect("the probe error is UTF-8")
+            .to_owned();
+        (flags, values, message)
+    }
+}
+
 #[test]
 fn script_samples_its_nodes_terrain_through_the_native_component() {
     let (assembly_dll, _) = build_and_get_paths();
-    let _serial = serial();
-    let runtime = shared_host().runtime();
-    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-    let pointer = |name: &str| {
-        runtime
-            .get_function_pointer(&assembly_dll, helper_type, name)
-            .unwrap_or_else(|error| panic!("{name} must be resolvable: {error:?}"))
-    };
-    // SAFETY: each pointer is the `UnmanagedCallersOnly` export of the same
-    // name, whose signature the binding's type matches.
-    let (create, result, error) = unsafe {
-        let create: extern "C" fn() -> u64 = std::mem::transmute(pointer("CreateTerrainProbe"));
-        let result: unsafe extern "C" fn(*mut f32, i32) -> i32 =
-            std::mem::transmute(pointer("GetTerrainProbeResult"));
-        let error: unsafe extern "C" fn(*mut u8, i32) -> i32 =
-            std::mem::transmute(pointer("GetTerrainProbeError"));
-        (create, result, error)
-    };
-
-    let mut world = World::new();
-    insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
-    world.insert_resource(ScriptTypeMap::new());
+    let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
+    let probe = ProbeExports::resolve(shared_host().runtime(), &assembly_dll, "TerrainProbe");
     let terrain = spawn_terrain_node(&mut world);
-    let probe_type = managed_script_type_id("ScriptTestAssembly.TerrainProbe");
-    register_script_type(&mut world, probe_type, "TerrainProbe", CallbackMask::ALL);
-    let probe = create();
-    assert_ne!(probe, 0);
-    add_script_slot(
-        &mut world,
-        terrain,
-        probe_type,
-        probe,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
+    probe.run_on(&mut world, terrain, "TerrainProbe");
 
-    script_update(&mut world, 0.016);
-
-    let mut values = [0.0f32; 11];
-    // SAFETY: the export writes at most `values.len()` floats into `values`.
-    let flags = unsafe { result(values.as_mut_ptr(), values.len() as i32) };
-    let mut message = vec![0u8; 1024];
-    // SAFETY: the export writes at most `message.len()` bytes into `message`.
-    let length = unsafe { error(message.as_mut_ptr(), message.len() as i32) };
-    let message = std::str::from_utf8(&message[..usize::try_from(length).unwrap_or(0)])
-        .expect("the probe error is UTF-8")
-        .to_owned();
+    let (flags, values, message) = probe.read::<11>();
     let expected = FOUND | SAME_AS_OF | SAMPLED | READ_CONFIG;
     assert_eq!(
         flags, expected,
