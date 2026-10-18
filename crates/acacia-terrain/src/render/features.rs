@@ -44,14 +44,11 @@ impl RenderFeature for TerrainShadowFeature {
             // validation ("not a color format") the moment this pass
             // actually executes against a real adapter.
             b.read_depth(resources::SHADOW_ATLAS);
-            b.set_execute_with_world(|ctx, world, _res| {
+            b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                     return;
                 };
-                let Some(gpu) = world.get_resource::<GpuDevice>() else {
-                    return;
-                };
-                draw_terrain_shadow(ctx, world, &resources, &gpu);
+                draw_terrain_shadow(ctx, world, &resources, res.gpu);
             });
         });
     }
@@ -176,18 +173,15 @@ impl RenderFeature for TerrainDebugLodFeature {
         graph.add_pass(TERRAIN_DEBUG_LOD_PASS, |b| {
             // Over what the camera drew into its output before.
             b.write_to(FRAME_TARGET_GRAPH_OUTPUT);
-            b.set_execute_with_world(|ctx, world, _res| {
+            b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
-                    return;
-                };
-                let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
                 draw_terrain_passes(
                     ctx,
                     world,
                     &resources,
-                    &gpu,
+                    res.gpu,
                     TerrainPassKind::Debug,
                     None,
                     None,

@@ -11,7 +11,7 @@ use acacia_terrain::{
 };
 use glam::{UVec2, Vec2};
 
-use super::{fill_green, glowing_blue, loaded, pixel, render, world_space_app, Extra, Pixel};
+use super::{fill_green, glowing_blue, loaded, pixel, render, world_space_app, Extra, Pixel, SIZE};
 
 /// The width of the terrain's one tile, which is also how far its one
 /// clipmap ring reaches across.
@@ -116,4 +116,18 @@ fn the_terrain_lod_overlay_draws_over_the_image_of_the_camera() {
         want.iter().zip(got).all(|(want, got)| want.matches(got)),
         "got {got:?}, want {want:?}"
     );
+}
+
+#[test]
+fn a_terrain_draws_its_lod_overlay() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let pixels = overlay_image(&gpu);
+    // The middle of a row well below the middle one.
+    let start = ((56 * SIZE + SIZE / 2) * 4) as usize;
+    let got: [u8; 4] = pixels[start..start + 4].try_into().unwrap();
+    // The finest band of the overlay, in the target's sRGB.
+    let want = Pixel::Is([249, 149, 149, 255]);
+    assert!(want.matches(got), "got {got:?}, want {want:?}");
 }

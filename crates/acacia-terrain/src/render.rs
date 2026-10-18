@@ -129,18 +129,15 @@ impl RenderFeature for TerrainGBufferFeature {
             } else {
                 b.write_depth(resources::DEPTH, depth_format);
             }
-            b.set_execute_with_world(|ctx, world, _res| {
+            b.set_execute_with_world(|ctx, world, res| {
                 let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
-                    return;
-                };
-                let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
                 draw_terrain_passes(
                     ctx,
                     world,
                     &resources,
-                    &gpu,
+                    res.gpu,
                     TerrainPassKind::GBuffer,
                     None,
                     None,
