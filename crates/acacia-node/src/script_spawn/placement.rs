@@ -119,7 +119,9 @@ pub(super) fn root_placement(
         crate::NodeDimension::General => Ok(None),
         #[cfg(feature = "dimension-2d")]
         crate::NodeDimension::D2 => {
-            use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+            use acacia_ecs::transform2d::{
+                decompose_affine_2d, GlobalTransform2D, LocalTransform2D,
+            };
             let pose = match placement {
                 Some(NodeRootPlacement::D2(pose)) => pose,
                 _ => crate::load::local_transform_2d_from_data(
@@ -143,8 +145,13 @@ pub(super) fn root_placement(
                     "spawn parent world pose is singular",
                 ));
             }
-            let (scale, rotation, position) =
-                (affine.inverse() * pose.affine()).to_scale_angle_translation();
+            // The local flips y when exactly one of the parent and the
+            // pose does, so composing it under the parent gives back the
+            // pose's own flips.
+            let (scale, rotation, position) = decompose_affine_2d(
+                affine.inverse() * pose.affine(),
+                (parent_pose.scale.y < 0.0) != (pose.scale.y < 0.0),
+            );
             let local = crate::load::validate_root_transform_2d_override(
                 root.id,
                 LocalTransform2D {
