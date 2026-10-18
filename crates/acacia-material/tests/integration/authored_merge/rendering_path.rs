@@ -84,12 +84,31 @@ id = "acacia::forward_plus_lighting"
 enabled = true
 "#,
     );
-    apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
+    let dropped = apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
+    assert!(dropped.is_empty(), "{dropped:?}");
     let enabled = enabled_ids(&world);
     assert!(enabled.contains(&"acacia::forward_plus_lighting"));
     assert!(!enabled.contains(&"acacia::gbuffer"));
     assert!(!enabled.contains(&"acacia::shadow_csm"));
+}
+
+#[test]
+fn a_forward_plus_renderer_without_its_clustered_lights_reports_it_draws_as_forward() {
+    let mut world = world_with_baseline();
+    let config = config_from_toml(
+        r#"type = "AcaciaRendererAsset3D"
+rendering_path = 1
+"#,
+    );
+    let dropped = apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
+
+    assert_eq!(dropped.len(), 1, "{dropped:?}");
+    assert!(
+        dropped[0].contains("\"acacia::forward_plus_lighting\"")
+            && dropped[0].contains("draws as Forward"),
+        "{dropped:?}"
+    );
 }
 
 #[test]

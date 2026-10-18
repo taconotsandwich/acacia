@@ -6,6 +6,9 @@ use crate::{RenderPipeline, RenderingPath};
 use super::validation::is_2d_renderer_config;
 use super::PipelineConfig;
 
+/// The feature that lights a ForwardPlus pipeline.
+const FORWARD_PLUS_LIGHTING: &str = "acacia::forward_plus_lighting";
+
 /// The rendering path `config` names, if it is a 3D renderer that names one.
 /// Errors on a value that names no path.
 pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<RenderingPath>, String> {
@@ -24,7 +27,8 @@ pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<Renderi
 
 /// Shape `pipeline` for `path`, or for no path, and return one message for
 /// each feature that `config` turns on and the path draws without. The
-/// pipeline still draws then, without that feature.
+/// pipeline still draws then, without that feature. A ForwardPlus pipeline
+/// without the clustered lighting draws as Forward, which is reported too.
 pub fn shape_for_rendering_path(
     config: &PipelineConfig,
     path: Option<RenderingPath>,
@@ -34,7 +38,7 @@ pub fn shape_for_rendering_path(
     let Some(path) = path else {
         return Vec::new();
     };
-    turned_off
+    let mut messages: Vec<String> = turned_off
         .into_iter()
         .filter(|id| {
             config
@@ -48,5 +52,12 @@ pub fn shape_for_rendering_path(
                  renderer draws without it"
             )
         })
-        .collect()
+        .collect();
+    if path == RenderingPath::ForwardPlus && !pipeline.has_feature(FORWARD_PLUS_LIGHTING) {
+        messages.push(format!(
+            "the ForwardPlus rendering path lights through \"{FORWARD_PLUS_LIGHTING}\", which \
+             the pipeline does not have; the renderer draws as Forward"
+        ));
+    }
+    messages
 }
