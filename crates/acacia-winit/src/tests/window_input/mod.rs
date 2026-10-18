@@ -428,3 +428,79 @@ fn a_window_that_asked_for_no_text_input_captures_none() {
         WindowTextCapture::default()
     );
 }
+
+/// A backend whose update does what a press on a text field does to the
+/// window: the UI asks for text input there and for the text cursor.
+#[derive(Default)]
+struct PressOnField {
+    commands: acacia_window::WindowCommands,
+    text_input_enabled: bool,
+    ime_allowed: bool,
+    cursor: acacia_window::WindowCursorIcon,
+    steps: Vec<&'static str>,
+}
+
+impl PressOnField {
+    /// Whether the window still holds work only another frame would carry
+    /// out.
+    fn has_frame_work(&self) -> bool {
+        !self.commands.queue.is_empty()
+    }
+}
+
+impl FrameSteps for PressOnField {
+    type Drawn = ();
+
+    fn update(&mut self) -> bool {
+        self.steps.push("update");
+        self.commands
+            .set_text_input_enabled_for(PRIMARY_WINDOW_ID, true);
+        self.commands
+            .set_cursor_icon_for(PRIMARY_WINDOW_ID, acacia_window::WindowCursorIcon::Text);
+        true
+    }
+
+    fn draw(&mut self) {
+        self.steps.push("draw");
+    }
+
+    fn present(&mut self, (): ()) -> bool {
+        self.steps.push("present");
+        true
+    }
+
+    fn apply_window_work(&mut self) {
+        self.steps.push("window work");
+        for command in self.commands.queue.drain(..) {
+            match command {
+                acacia_window::WindowCommand::SetTextInputEnabled { enabled, .. } => {
+                    self.text_input_enabled = enabled;
+                }
+                acacia_window::WindowCommand::SetCursorIcon { icon, .. } => self.cursor = icon,
+                _ => {}
+            }
+        }
+        self.ime_allowed = text_capture_for(true, self.text_input_enabled, None).ime_allowed;
+    }
+}
+
+#[test]
+fn window_commands_apply_without_a_second_frame() {
+    let mut window = PressOnField::default();
+    assert!(run_frame_steps(&mut window, true));
+    assert!(
+        window.ime_allowed,
+        "the field the press focused has the platform capturing text after one frame"
+    );
+    assert_eq!(
+        window.cursor,
+        acacia_window::WindowCursorIcon::Text,
+        "and the window shows the cursor the press asked for"
+    );
+    assert!(!window.has_frame_work(), "nothing waits for a second frame");
+    assert_eq!(
+        window.steps,
+        ["update", "draw", "present", "window work"],
+        "the window work comes after present, so no resize lands between layout and render"
+    );
+}

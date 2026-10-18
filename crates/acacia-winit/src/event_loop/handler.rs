@@ -51,6 +51,9 @@ impl AcaciaApp {
         if !self.create_native_window(event_loop, PRIMARY_WINDOW_ID, &descriptor) {
             event_loop.exit();
         } else {
+            // What the app asked of its windows while it was set up, before
+            // there was a window, is carried out on the window it asked of.
+            self.process_window_commands(event_loop, 0);
             self.request_frame();
         }
 

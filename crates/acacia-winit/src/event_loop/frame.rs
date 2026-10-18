@@ -76,94 +76,26 @@ impl AcaciaApp {
             for (id, seconds) in waits {
                 self.update_window_state(id, |state| state.presentation_wait_seconds = seconds);
             }
-            if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
-                ws.resized = false;
-            }
-            if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
-                for state in windows.states.values_mut() {
-                    state.resized = false;
-                }
-            }
             self.advance_window_input_frames();
             self.route_menu_shortcuts();
         }
 
-        self.process_window_commands(event_loop);
-        self.sync_native_menu();
-        self.sync_native_contexts();
-        self.apply_cursor_state();
-
-        // Simulation/input are independent of native drawable availability.
-        // Only render schedules require an imported swapchain target.
-        if execution.updates() {
+        // Every window command an update queues is carried out once its frame
+        // is presented, so one already waiting was queued between frames.
+        let queued_between_frames = self
+            .app
+            .world
+            .get_resource::<WindowCommands>()
+            .map_or(0, |commands| commands.queue.len());
+        let mut steps = RedrawSteps {
+            host: self,
+            event_loop,
+            execution,
+            queued_between_frames,
             #[cfg(not(target_arch = "wasm32"))]
-            self.app.run_frame(FrameExecution::UpdateOnly);
-            #[cfg(target_arch = "wasm32")]
-            if let Err(err) = self.app.run_frame_guarded(FrameExecution::UpdateOnly) {
-                set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
-                event_loop.exit();
-                return;
-            }
-            self.request_frame_for_window_work();
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        self.sync_primary_canvas_backing_size();
-
-        let frames = if execution.renders() {
-            self.acquire_window_frames()
-        } else {
-            Vec::new()
+            started: frame_started,
         };
-
-        // A frame that updated but does not render still ends: the systems a
-        // rendered frame runs at PostRender run once after its update half.
-        #[cfg(not(target_arch = "wasm32"))]
-        if !frames.is_empty() {
-            self.render_window_frames(&frames);
-        } else if execution.updates() {
-            self.app.end_unrendered_frame();
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(started) = frame_started {
-            tracing::trace!(target: "acacia_winit::frame", elapsed_us = started.elapsed().as_micros() as u64,
-                updates = execution.updates(), renders = frames.len(), "frame schedule complete");
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        let update_failed = if !frames.is_empty() {
-            !self.render_window_frames(&frames)
-        } else if execution.updates() {
-            if let Err(err) = self.app.end_unrendered_frame_guarded() {
-                set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
-                true
-            } else {
-                false
-            }
-        } else {
-            false
-        };
-
-        // The frame that just ran settled what every window means; the
-        // platform hears about it before this frame is presented.
-        #[cfg(feature = "accessibility")]
-        self.publish_accessibility();
-
-        if !frames.is_empty() {
-            if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
-                for frame in &frames {
-                    let _ = textures.remove_imported(frame.target.texture);
-                }
-            }
-            self.app.world.remove_resource::<FrameTarget>();
-        }
-        for frame in frames {
-            self.present_window_frame(frame, event_loop);
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        if update_failed {
-            event_loop.exit();
+        if !crate::window_input::run_frame_steps(&mut steps, execution.updates()) {
             return;
         }
 
@@ -180,25 +112,15 @@ impl AcaciaApp {
         }
     }
 
-    /// The window commands and cursor changes an update leaves behind are
-    /// carried out at the start of the next frame, so that frame is asked for.
-    fn request_frame_for_window_work(&self) {
-        let commands_queued = self
-            .app
-            .world
-            .get_resource::<WindowCommands>()
-            .is_some_and(|commands| !commands.queue.is_empty());
-        let cursor_changed = self
-            .app
-            .world
-            .get_resource::<CursorState>()
-            .is_some_and(|cursor| cursor.dirty);
-        if commands_queued || cursor_changed {
-            self.request_frame();
-        }
-    }
-
-    fn process_window_commands(&mut self, event_loop: &ActiveEventLoop) {
+    /// Carry out the queued window commands, the first `queued_between_frames`
+    /// of which were queued between frames rather than by the frame that just
+    /// ran: those waited for the end of a frame they had nothing to do with,
+    /// so whatever queued them should queue them from an update instead.
+    fn process_window_commands(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        queued_between_frames: usize,
+    ) {
         let mut drained = std::mem::take(&mut self.window_command_scratch);
         {
             let Some(cmds) = self.app.world.get_resource_mut::<WindowCommands>() else {
@@ -208,12 +130,20 @@ impl AcaciaApp {
             };
             drain_window_commands_into_scratch(cmds, &mut drained);
         }
+        debug_assert!(
+            queued_between_frames == 0,
+            "window commands queued between frames waited for the end of the next one: {:?}",
+            &drained[..queued_between_frames.min(drained.len())],
+        );
 
         for cmd in drained.drain(..) {
             match cmd {
                 WindowCommand::Create { id, descriptor } => {
                     self.ensure_window_state_from_descriptor(id, &descriptor);
-                    if !self.create_native_window(event_loop, id, &descriptor) {
+                    if self.create_native_window(event_loop, id, &descriptor) {
+                        // A window just made has not been drawn yet.
+                        self.request_frame();
+                    } else {
                         self.remove_window_state(id);
                     }
                 }
@@ -504,6 +434,123 @@ impl AcaciaApp {
             return false;
         };
         capture.on_frame(&gpu, &frame.texture)
+    }
+}
+
+/// One redraw of the app's windows, step by step, in the order
+/// [`crate::window_input::run_frame_steps`] runs the steps.
+struct RedrawSteps<'a> {
+    host: &'a mut AcaciaApp,
+    event_loop: &'a ActiveEventLoop,
+    execution: FrameExecution,
+    /// How many window commands were waiting when the frame started.
+    queued_between_frames: usize,
+    #[cfg(not(target_arch = "wasm32"))]
+    started: Option<Instant>,
+}
+
+impl crate::window_input::FrameSteps for RedrawSteps<'_> {
+    /// The frames the windows were drawn into, and whether drawing failed.
+    type Drawn = (Vec<WindowFrame>, bool);
+
+    // Simulation/input are independent of native drawable availability.
+    // Only render schedules require an imported swapchain target.
+    fn update(&mut self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.host.app.run_frame(FrameExecution::UpdateOnly);
+        #[cfg(target_arch = "wasm32")]
+        if let Err(err) = self.host.app.run_frame_guarded(FrameExecution::UpdateOnly) {
+            set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
+            self.event_loop.exit();
+            return false;
+        }
+        // The update has read what resized since the last one. What resizes
+        // from here on, the window commands it queued included, is the next
+        // update's to read.
+        if let Some(state) = self.host.app.world.get_resource_mut::<WindowState>() {
+            state.resized = false;
+        }
+        if let Some(windows) = self.host.app.world.get_resource_mut::<Windows>() {
+            for state in windows.states.values_mut() {
+                state.resized = false;
+            }
+        }
+        true
+    }
+
+    fn draw(&mut self) -> Self::Drawn {
+        let host = &mut *self.host;
+        let updates = self.execution.updates();
+        #[cfg(target_arch = "wasm32")]
+        host.sync_primary_canvas_backing_size();
+
+        let frames = if self.execution.renders() {
+            host.acquire_window_frames()
+        } else {
+            Vec::new()
+        };
+
+        // A frame that updated but does not render still ends: the systems a
+        // rendered frame runs at PostRender run once after its update half.
+        #[cfg(not(target_arch = "wasm32"))]
+        let failed = {
+            if !frames.is_empty() {
+                host.render_window_frames(&frames);
+            } else if updates {
+                host.app.end_unrendered_frame();
+            }
+            if let Some(started) = self.started {
+                tracing::trace!(target: "acacia_winit::frame", elapsed_us = started.elapsed().as_micros() as u64,
+                    updates, renders = frames.len(), "frame schedule complete");
+            }
+            false
+        };
+        #[cfg(target_arch = "wasm32")]
+        let failed = if !frames.is_empty() {
+            !host.render_window_frames(&frames)
+        } else if updates {
+            if let Err(err) = host.app.end_unrendered_frame_guarded() {
+                set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+
+        // The frame that just ran settled what every window means; the
+        // platform hears about it before this frame is presented.
+        #[cfg(feature = "accessibility")]
+        host.publish_accessibility();
+
+        if !frames.is_empty() {
+            if let Some(textures) = host.app.world.get_resource_mut::<TextureStore>() {
+                for frame in &frames {
+                    let _ = textures.remove_imported(frame.target.texture);
+                }
+            }
+            host.app.world.remove_resource::<FrameTarget>();
+        }
+        (frames, failed)
+    }
+
+    fn present(&mut self, (frames, failed): Self::Drawn) -> bool {
+        for frame in frames {
+            self.host.present_window_frame(frame, self.event_loop);
+        }
+        if failed {
+            self.event_loop.exit();
+        }
+        !failed
+    }
+
+    fn apply_window_work(&mut self) {
+        self.host
+            .process_window_commands(self.event_loop, self.queued_between_frames);
+        self.host.sync_native_menu();
+        self.host.sync_native_contexts();
+        self.host.apply_cursor_state();
     }
 }
 
