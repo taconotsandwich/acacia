@@ -319,3 +319,44 @@ fn cube_face_view_proj_matches_hardware_cube_uv() {
         );
     }
 }
+
+fn sample_cascade_corners() -> [Vec3; 8] {
+    [
+        Vec3::new(-10.0, -10.0, -1.0),
+        Vec3::new(10.0, -10.0, -1.0),
+        Vec3::new(-10.0, 10.0, -1.0),
+        Vec3::new(10.0, 10.0, -1.0),
+        Vec3::new(-20.0, -20.0, -50.0),
+        Vec3::new(20.0, -20.0, -50.0),
+        Vec3::new(-20.0, 20.0, -50.0),
+        Vec3::new(20.0, 20.0, -50.0),
+    ]
+}
+
+/// The depth pass clips anything outside NDC z in [0, 1] and the lit shader
+/// treats a receiver outside it as unshadowed, so the slice the cascade covers
+/// has to land inside the clip volume.
+#[test]
+fn cascade_view_proj_keeps_the_slice_inside_the_clip_volume() {
+    let corners = sample_cascade_corners();
+    for light_dir in [
+        Vec3::new(-0.5, -1.0, -0.3).normalize(),
+        Vec3::NEG_Y,
+        Vec3::new(0.2, -0.4, 0.9).normalize(),
+    ] {
+        let vp = compute_cascade_view_proj(light_dir, &corners);
+        for corner in corners {
+            let clip = vp * corner.extend(1.0);
+            let ndc = clip.truncate() / clip.w;
+            assert!(
+                ndc.x.abs() <= 1.0 + 1e-4 && ndc.y.abs() <= 1.0 + 1e-4,
+                "light {light_dir:?}: corner {corner:?} lands outside the map at {ndc:?}"
+            );
+            assert!(
+                (-1e-4..=1.0 + 1e-4).contains(&ndc.z),
+                "light {light_dir:?}: corner {corner:?} has depth {} outside [0, 1]",
+                ndc.z
+            );
+        }
+    }
+}

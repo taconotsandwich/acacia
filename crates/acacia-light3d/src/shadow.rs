@@ -355,11 +355,15 @@ pub fn compute_cascade_view_proj(light_dir: Vec3, frustum_corners: &[Vec3; 8]) -
         max_z = max_z.max(v.z);
     }
 
-    // Extend Z range to capture shadow casters behind the frustum
-    let z_margin = (max_z - min_z) * 0.5;
-    min_z -= z_margin;
+    // The light view looks down -Z, so the projection takes the slice's
+    // depth range as positive distances along the light direction. The near
+    // plane moves toward the light so casters between the light and the
+    // slice still land in the map.
+    let near = -max_z;
+    let far = -min_z;
+    let caster_margin = (far - near) * 0.5;
 
-    let light_proj = orthographic(min_x, max_x, min_y, max_y, min_z, max_z);
+    let light_proj = orthographic(min_x, max_x, min_y, max_y, near - caster_margin, far);
 
     light_proj * light_view
 }
