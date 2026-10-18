@@ -1,0 +1,27 @@
+[package]
+name = "acacia-zone"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Zones are regions whose profiles hold typed overrides owned by other engine
+# systems. The core knows no renderer, no audio backend and no physics: the
+# dependency contract in acacia-dev fails the build if one reaches this graph.
+
+[features]
+default = []
+# The saving half of the Zone3D node registration, for the editor and the
+# build tool.
+authoring = ["acacia-api-desc/authoring", "acacia-node/authoring"]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
+glam.workspace = true
+
+[dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d", "authoring"] }

@@ -17,6 +17,7 @@ members = [
     "crates/acacia-behavior",
     "crates/acacia-mesh",
     "crates/acacia-world-hydrate",
+    "crates/acacia-zone",
     "crates/acacia-image",
     "crates/acacia-shader",
     "crates/acacia-shader-aot",

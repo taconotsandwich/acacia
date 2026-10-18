@@ -1,0 +1,426 @@
+use super::*;
+
+fn sphere(radius: f32, blend_distance: f32, density: f32) -> Zone3D {
+    Zone3D {
+        sphere_radius: radius,
+        blend_distance,
+        ..zone(ZoneShape::Sphere, ZoneProfile::new().with(fog(density)))
+    }
+}
+
+fn cube(size: Vec3, blend_distance: f32, density: f32) -> Zone3D {
+    Zone3D {
+        box_size: size,
+        blend_distance,
+        ..zone(ZoneShape::Box, ZoneProfile::new().with(fog(density)))
+    }
+}
+
+#[test]
+fn global_zone_applies_everywhere() {
+    let mut world = world();
+    spawn(&mut world, global(1.0), None);
+
+    assert_eq!(
+        evaluate(&world, Vec3::ZERO),
+        fog_result(1.0, Vec3::ONE, true)
+    );
+    assert_eq!(density_at(&world, Vec3::new(1.0e4, -3.0, 7.0)), 1.0);
+}
+
+#[test]
+fn box_zone_applies_inside_and_not_outside() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        cube(Vec3::splat(2.0), 0.0, 1.0),
+        Some(transform(Vec3::new(10.0, 0.0, 0.0))),
+    );
+
+    assert_eq!(density_at(&world, Vec3::new(10.5, 0.9, -0.9)), 1.0);
+    assert_eq!(
+        density_at(&world, Vec3::new(11.0, 0.0, 0.0)),
+        1.0,
+        "on the face"
+    );
+    assert_eq!(density_at(&world, Vec3::new(11.5, 0.0, 0.0)), 0.0);
+    assert_eq!(density_at(&world, Vec3::ZERO), 0.0);
+}
+
+#[test]
+fn box_zone_follows_rotation_and_scale() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        cube(Vec3::new(4.0, 1.0, 1.0), 0.0, 1.0),
+        Some(GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+            scale: Vec3::new(1.0, 1.0, 3.0),
+        }),
+    );
+
+    // The long local X axis now runs along world Z, and the local Z scale of
+    // 3 widens the box along world X to 3.
+    assert_eq!(density_at(&world, Vec3::new(0.0, 0.0, 1.9)), 1.0);
+    assert_eq!(density_at(&world, Vec3::new(1.4, 0.0, 0.0)), 1.0);
+    assert_eq!(density_at(&world, Vec3::new(0.0, 0.0, 2.1)), 0.0);
+    assert_eq!(density_at(&world, Vec3::new(1.6, 0.0, 0.0)), 0.0);
+}
+
+#[test]
+fn sphere_zone_applies_inside_and_not_outside_scaled_by_largest_axis() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        sphere(1.0, 0.0, 1.0),
+        Some(GlobalTransform3D {
+            scale: Vec3::new(1.0, 2.0, 1.0),
+            ..transform(Vec3::new(0.0, 0.0, 10.0))
+        }),
+    );
+
+    assert_eq!(density_at(&world, Vec3::new(0.0, 0.0, 10.0)), 1.0);
+    assert_eq!(density_at(&world, Vec3::new(1.9, 0.0, 10.0)), 1.0);
+    assert_eq!(density_at(&world, Vec3::new(2.1, 0.0, 10.0)), 0.0);
+    assert_eq!(density_at(&world, Vec3::ZERO), 0.0);
+}
+
+#[test]
+fn blend_distance_fades_the_zone_out_to_its_edge() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        sphere(1.0, 2.0, 1.0),
+        Some(transform(Vec3::ZERO)),
+    );
+
+    assert_eq!(density_at(&world, Vec3::new(0.5, 0.0, 0.0)), 1.0, "inside");
+    assert_eq!(density_at(&world, Vec3::new(1.0, 0.0, 0.0)), 1.0, "surface");
+    assert_eq!(density_at(&world, Vec3::new(2.0, 0.0, 0.0)), 0.5, "halfway");
+    assert_eq!(density_at(&world, Vec3::new(2.5, 0.0, 0.0)), 0.25);
+    assert_eq!(
+        density_at(&world, Vec3::new(3.0, 0.0, 0.0)),
+        0.0,
+        "blend edge"
+    );
+    assert_eq!(density_at(&world, Vec3::new(9.0, 0.0, 0.0)), 0.0, "beyond");
+}
+
+#[test]
+fn box_blend_measures_distance_to_the_nearest_point_of_the_box() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        cube(Vec3::splat(2.0), 1.0, 1.0),
+        Some(transform(Vec3::ZERO)),
+    );
+
+    assert_eq!(density_at(&world, Vec3::new(1.5, 0.0, 0.0)), 0.5);
+    assert_eq!(density_at(&world, Vec3::new(0.0, -1.25, 0.0)), 0.75);
+    // Past the corner the distance is diagonal: sqrt(2) > 1.
+    assert_eq!(density_at(&world, Vec3::new(2.0, 2.0, 0.0)), 0.0);
+}
+
+#[test]
+fn zero_blend_distance_is_a_hard_edge() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        sphere(1.0, 0.0, 1.0),
+        Some(transform(Vec3::ZERO)),
+    );
+
+    assert_eq!(density_at(&world, Vec3::new(1.0, 0.0, 0.0)), 1.0);
+    assert_eq!(density_at(&world, Vec3::new(1.001, 0.0, 0.0)), 0.0);
+}
+
+#[test]
+fn zones_apply_in_ascending_priority() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        Zone3D {
+            priority: 5,
+            ..global(0.25)
+        },
+        None,
+    );
+    spawn(
+        &mut world,
+        Zone3D {
+            priority: 1,
+            ..global(0.75)
+        },
+        None,
+    );
+
+    assert_eq!(
+        density_at(&world, Vec3::ZERO),
+        0.25,
+        "the higher priority applies last"
+    );
+
+    // A half-weight zone on top lerps halfway from what is below it.
+    spawn(
+        &mut world,
+        Zone3D {
+            priority: 9,
+            weight: 0.5,
+            ..global(0.75)
+        },
+        None,
+    );
+    assert_eq!(density_at(&world, Vec3::ZERO), 0.5);
+}
+
+#[test]
+fn priority_ties_apply_global_zones_first() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        cube(Vec3::splat(2.0), 0.0, 0.3),
+        Some(transform(Vec3::ZERO)),
+    );
+    spawn(&mut world, global(0.9), None);
+
+    assert_eq!(
+        density_at(&world, Vec3::ZERO),
+        0.3,
+        "the box applies after the global zone"
+    );
+    assert_eq!(density_at(&world, Vec3::splat(5.0)), 0.9);
+}
+
+#[test]
+fn priority_ties_between_global_zones_apply_in_entity_order() {
+    let mut world = world();
+    let first = world.spawn();
+    let second = world.spawn();
+    assert!(first < second);
+    // The second entity's archetype is created first, so the query visits it
+    // before the first entity: the order must come from the sort.
+    world.add_component(second, global(0.6));
+    world.add_component(first, global(0.4));
+    world.add_component(first, transform(Vec3::ZERO));
+
+    assert_eq!(density_at(&world, Vec3::ZERO), 0.6);
+}
+
+#[test]
+fn zones_on_other_layers_are_skipped() {
+    let mut world = world();
+    spawn(
+        &mut world,
+        Zone3D {
+            layers: 0b10,
+            ..global(1.0)
+        },
+        None,
+    );
+
+    let at = |layers| {
+        Zones::evaluate(&world, Vec3::ZERO, layers, base())
+            .density
+            .value
+    };
+    assert_eq!(at(0b10), 1.0);
+    assert_eq!(at(0b11), 1.0);
+    assert_eq!(at(0b01), 0.0);
+    assert_eq!(at(0), 0.0);
+}
+
+#[test]
+fn weight_scales_the_zone_and_zero_weight_has_no_effect() {
+    let mut world = world();
+    let quarter = spawn(
+        &mut world,
+        Zone3D {
+            weight: 0.25,
+            ..global(1.0)
+        },
+        None,
+    );
+    assert_eq!(
+        evaluate(&world, Vec3::ZERO),
+        fog_result(0.25, Vec3::splat(0.25), false)
+    );
+
+    world.add_component(
+        quarter,
+        Zone3D {
+            weight: 0.0,
+            ..global(1.0)
+        },
+    );
+    assert_eq!(evaluate(&world, Vec3::ZERO), base());
+
+    world.add_component(
+        quarter,
+        Zone3D {
+            weight: 4.0,
+            ..global(1.0)
+        },
+    );
+    assert_eq!(density_at(&world, Vec3::ZERO), 1.0, "weight clamps to 1");
+}
+
+#[test]
+fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
+    let mut world = world();
+    let entity = spawn(
+        &mut world,
+        Zone3D {
+            weight: 0.49,
+            ..global(1.0)
+        },
+        None,
+    );
+    let below = evaluate(&world, Vec3::ZERO);
+    assert_eq!(below.density.value, 0.49);
+    assert_eq!(below.color.value, Vec3::splat(0.49));
+    assert!(
+        !below.enabled.value,
+        "a step parameter waits for half strength"
+    );
+
+    world.add_component(
+        entity,
+        Zone3D {
+            weight: 0.5,
+            ..global(1.0)
+        },
+    );
+    let half = evaluate(&world, Vec3::ZERO);
+    assert_eq!(half.density.value, 0.5);
+    assert!(half.enabled.value);
+
+    // A stepped bool also switches an effect off.
+    let on = Fog {
+        enabled: ZoneValue::inherit(true),
+        ..base()
+    };
+    let off = Fog {
+        enabled: ZoneValue::set(false),
+        ..fog(1.0)
+    };
+    world.add_component(
+        entity,
+        zone(ZoneShape::Global, ZoneProfile::new().with(off)),
+    );
+    assert!(
+        !Zones::evaluate(&world, Vec3::ZERO, u32::MAX, on)
+            .enabled
+            .value
+    );
+}
+
+#[test]
+fn parameters_a_zone_does_not_override_keep_the_running_value() {
+    let mut world = world();
+    spawn(&mut world, global(0.7), None);
+    let partial = Fog {
+        density: ZoneValue::inherit(5.0),
+        color: ZoneValue::set(Vec3::X),
+        enabled: ZoneValue::inherit(false),
+    };
+    spawn(
+        &mut world,
+        Zone3D {
+            priority: 1,
+            ..zone(ZoneShape::Global, ZoneProfile::new().with(partial))
+        },
+        None,
+    );
+
+    let value = evaluate(&world, Vec3::ZERO);
+    assert_eq!(value.density.value, 0.7);
+    assert_eq!(value.color.value, Vec3::X);
+    assert!(value.enabled.value);
+    assert!(
+        !value.density.overrides,
+        "the result keeps the base's flags"
+    );
+}
+
+#[test]
+fn disabled_zones_and_inactive_nodes_do_not_take_part() {
+    let mut world = world();
+    spawn(&mut world, global(0.3), None);
+    let disabled = spawn(
+        &mut world,
+        Zone3D {
+            priority: 1,
+            ..global(0.9)
+        },
+        None,
+    );
+    let inactive = spawn(
+        &mut world,
+        Zone3D {
+            priority: 2,
+            ..global(0.6)
+        },
+        None,
+    );
+    world.set_component_enabled::<Zone3D>(disabled, false);
+    world.set_active(inactive, false);
+
+    assert_eq!(density_at(&world, Vec3::ZERO), 0.3);
+
+    world.set_component_enabled::<Zone3D>(disabled, true);
+    assert_eq!(density_at(&world, Vec3::ZERO), 0.9);
+}
+
+#[test]
+fn zones_without_the_override_a_loaded_profile_or_a_placement_are_skipped() {
+    let mut world = world();
+    spawn(&mut world, global(0.3), None);
+    let wind_only = ZoneProfile::new().with(Wind {
+        speed: ZoneValue::set(2.0),
+    });
+    spawn(
+        &mut world,
+        Zone3D {
+            priority: 1,
+            ..zone(ZoneShape::Global, wind_only)
+        },
+        None,
+    );
+    spawn(
+        &mut world,
+        Zone3D {
+            priority: 2,
+            profile: Handle::new(AssetId::new()),
+            ..global(0.9)
+        },
+        None,
+    );
+    spawn(
+        &mut world,
+        Zone3D {
+            priority: 3,
+            ..sphere(100.0, 0.0, 0.9)
+        },
+        None,
+    );
+
+    assert_eq!(density_at(&world, Vec3::ZERO), 0.3);
+}
+
+#[test]
+fn an_unregistered_override_type_returns_the_base() {
+    let mut world = World::new();
+    install(&mut world);
+    spawn(&mut world, global(1.0), None);
+
+    assert_eq!(evaluate(&world, Vec3::ZERO), base());
+}
+
+fn fog_result(density: f32, color: Vec3, enabled: bool) -> Fog {
+    Fog {
+        density: ZoneValue::inherit(density),
+        color: ZoneValue::inherit(color),
+        enabled: ZoneValue::inherit(enabled),
+    }
+}

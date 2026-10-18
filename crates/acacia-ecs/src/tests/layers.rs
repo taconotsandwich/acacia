@@ -21,9 +21,12 @@ fn collision_filters_require_mutual_agreement() {
     assert!(CollisionFilter::default().allows(CollisionFilter::default()));
 }
 #[test]
-fn render_and_physics_names_are_independent() {
+fn render_physics_and_zone_names_are_independent() {
     let render = RenderLayerNames::from_csv("Default,UI");
     let physics = PhysicsLayerNames::from_csv("Default,Enemy");
+    let zone = ZoneLayerNames::from_csv("Default,Water");
     assert_eq!(render.get(1), Some("UI"));
     assert_eq!(physics.get(1), Some("Enemy"));
+    assert_eq!(zone.get(1), Some("Water"));
+    assert_eq!(zone.index_of("Enemy"), None);
 }

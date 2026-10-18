@@ -150,7 +150,8 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-video-vulkan"
         | "acacia-window"
         | "acacia-winit"
-        | "acacia-world-hydrate" => Ok(true),
+        | "acacia-world-hydrate"
+        | "acacia-zone" => Ok(true),
         _ => Err(format!(
             "feature coverage has no platform classification for {package}"
         )),
