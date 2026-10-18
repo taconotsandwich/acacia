@@ -6,26 +6,11 @@ mod managed_engine_test_fixture;
 
 use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{App, ConsolePlugin, MinimalPlugins};
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_ecs::GlobalTransform3D;
-#[cfg(feature = "editor-package-acacia-rendering")]
-use acacia_gpu::GpuPlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_line::LinePlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_material::UnlitPlugin;
 use acacia_node::NodePlugin;
 #[cfg(feature = "editor-package-acacia-physics2d")]
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    not(feature = "editor-package-acacia-rendering3d")
-))]
-use acacia_render::RenderCorePlugin;
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_render3d::RenderPlugin3D;
 use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 
@@ -51,46 +36,6 @@ pub(super) fn build_physics_app() -> App {
 mod gpu;
 #[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) use gpu::create_offscreen_gpu;
-
-#[cfg(feature = "editor-package-acacia-rendering")]
-pub(super) fn build_render_app(gpu: Option<acacia_gpu::GpuDevice>) -> App {
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.add_plugin(NodePlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(RenderPlugin3D);
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    app.add_plugin(RenderCorePlugin);
-    // The offscreen render app embeds a shader library baked for the target's
-    // native backend, the one its device runs. Absent a device the caller
-    // reports "no GPU adapter" and skips gracefully.
-    if let Some(gpu) = gpu {
-        GpuPlugin::insert_device(&mut app, gpu);
-    }
-    // The material and UI GPU pipelines require a `ShaderVariantCache` (routed
-    // through Acacia RHI). Install the asset server and baked shader library
-    // before the render plugins so the headless offscreen route renders
-    // geometry and UI overlays instead of a bare clear.
-    app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_plugin(acacia_shader::ShaderPlugin::new(shader_library()));
-    // The shared post effects build their fullscreen pipelines from their own
-    // package, so the offscreen route composites through them with or without
-    // the 3D material plugins.
-    #[cfg(feature = "editor-package-acacia-post")]
-    acacia_post::install_fullscreen_pipelines(&mut app.world);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(UnlitPlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.add_plugin(LinePlugin);
-    #[cfg(feature = "editor-package-acacia-video")]
-    app.add_plugin(acacia_video::VideoPlugin);
-    #[cfg(feature = "editor-package-acacia-ui")]
-    app.add_plugin(acacia_ui::UiPlugin);
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
-    app
-}
 
 /// The shader library this crate's build bakes for every backend the editor
 /// can run on.

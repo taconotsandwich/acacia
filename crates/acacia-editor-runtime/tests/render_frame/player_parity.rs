@@ -10,7 +10,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_editor_play::frame_ring::FrameRing;
 use acacia_editor_play::{PlayModeBackend, PresentTarget};
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_gpu::{read_texture_rgba8, GpuDevice, SoftwareAdapterPolicy, TextureStore};
+use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_loader::{
     GraphicsManifest, GraphicsPreference, RuntimeManifest,
@@ -25,7 +25,7 @@ use acacia_render::ScreenSize;
 use acacia_render2d::{Rect2, StoredSprite, StoredTextureAtlas};
 use acacia_window::{WindowState, Windows};
 
-use super::{compiled_ui_document, one_render_at_a_time};
+use super::{compiled_ui_document, one_render_at_a_time, project_manifest};
 
 pub(super) const WIDTH: u32 = 64;
 pub(super) const HEIGHT: u32 = 48;
@@ -83,12 +83,51 @@ fn play_child_presents_the_frame_the_built_player_renders() {
     assert_same_frame("the presented frame", &presented, &rendered);
 }
 
+/// Out of Play, a RenderFrame draws the world with the same assembly the
+/// player runs for the project, so it shows the frame the player renders.
+#[test]
+fn render_frame_shows_the_frame_the_built_player_renders() {
+    let _guard = one_render_at_a_time();
+    let world = parity_world();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (project, assets) = stage_project(temp.path());
+
+    let Some(rendered) =
+        render_in_built_player(&world, &project, &assets, &temp.path().join("data"))
+    else {
+        return;
+    };
+    let output = temp.path().join("frame.png");
+    let frame = RuntimePlayBackend::new()
+        .render_frame(&world, &project, WIDTH, HEIGHT, &output)
+        .unwrap_or_else(|error| panic!("render the frame: {error}"));
+    assert_eq!((frame.width, frame.height), (WIDTH, HEIGHT));
+    let written = image::open(&output)
+        .expect("open the frame")
+        .to_rgba8()
+        .into_raw();
+
+    assert_same_frame("the frame RenderFrame wrote", &written, &rendered);
+}
+
 /// The parity project under `root`: its manifest, and the imports of
 /// everything the world names.
 pub(super) fn stage_project(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
     let project = root.join("project");
     std::fs::create_dir_all(&project).expect("create project");
-    std::fs::write(project.join("acacia.toml"), project_manifest()).expect("write manifest");
+    std::fs::write(
+        project.join("acacia.toml"),
+        project_manifest(
+            "player-parity",
+            &[
+                "acacia-rendering",
+                "acacia-rendering2d",
+                "acacia-ui",
+                "acacia-window",
+            ],
+        ),
+    )
+    .expect("write manifest");
     let assets = fixture_assets();
     publish(&project, &assets);
     (project, assets)
@@ -107,29 +146,6 @@ pub(super) fn assert_same_frame(side: &str, frame: &[u8], rendered: &[u8]) {
             &rendered[pixel * 4..pixel * 4 + 4],
         );
     }
-}
-
-fn project_manifest() -> String {
-    let software_adapter =
-        if acacia_gpu::test_helpers::gpu_test_adapter_policy() == SoftwareAdapterPolicy::Require {
-            "require"
-        } else {
-            "forbid"
-        };
-    format!(
-        r#"[project]
-name = "player-parity"
-
-[engine]
-version = "test-engine"
-
-[engine.packages]
-enabled = ["acacia-rendering", "acacia-rendering2d", "acacia-ui", "acacia-window"]
-
-[graphics]
-software_adapter = "{software_adapter}"
-"#
-    )
 }
 
 /// A 2D camera, a textured sprite in the middle of its view, and a HUD

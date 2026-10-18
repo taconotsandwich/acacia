@@ -1,12 +1,24 @@
 use super::*;
 
+/// A world holding the renderer components and the material store the
+/// placeholders write into.
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+fn preview_world() -> acacia_ecs::World {
+    let mut world = acacia_ecs::World::new();
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<acacia_render3d::SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.insert_resource(MaterialStore::new());
+    world
+}
+
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn unresolved_renderers_get_preview_placeholder_geometry() {
-    let mut app = RuntimePlayBackend::build_render_app();
-    let entity = app.world.spawn();
+    let mut world = preview_world();
+    let entity = world.spawn();
     let material = MaterialId(AssetId::new());
-    app.world.add_component(
+    world.add_component(
         entity,
         MeshRenderer3D {
             material,
@@ -14,49 +26,44 @@ fn unresolved_renderers_get_preview_placeholder_geometry() {
         },
     );
 
-    super::render_preview::inject_placeholder_geometry(&mut app.world);
+    super::render_preview::inject_placeholder_geometry(&mut world);
 
-    let filter = app
-        .world
+    let filter = world
         .get_component::<MeshFilter3D>(entity)
         .expect("placeholder mesh filter should be added");
     assert!(filter.mesh.get().is_some());
-    let store = app
-        .world
+    let store = world
         .get_resource::<MaterialStore>()
-        .expect("render app should register a material store");
+        .expect("the world has a material store");
     assert!(store.contains(material));
 }
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn unresolved_skinned_renderers_lose_the_skinned_marker() {
-    let mut app = RuntimePlayBackend::build_render_app();
-    let entity = app.world.spawn();
+    let mut world = preview_world();
+    let entity = world.spawn();
     let material = MaterialId(AssetId::new());
-    app.world.add_component(
+    world.add_component(
         entity,
         MeshRenderer3D {
             material,
             ..Default::default()
         },
     );
-    app.world
-        .add_component(entity, acacia_render3d::SkinnedMeshRenderer3D::default());
+    world.add_component(entity, acacia_render3d::SkinnedMeshRenderer3D::default());
 
-    super::render_preview::inject_placeholder_geometry(&mut app.world);
+    super::render_preview::inject_placeholder_geometry(&mut world);
 
     // Draw-list collection sends anything carrying `SkinnedMeshRenderer3D` down
     // the skinned path only, and that path drops the entity unless the skin's
     // influences match the mesh vertex for vertex. The placeholder cube never
     // will, so leaving the marker on would make the entity vanish instead of
     // standing in.
-    assert!(app
-        .world
+    assert!(world
         .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
         .is_none());
-    let filter = app
-        .world
+    let filter = world
         .get_component::<MeshFilter3D>(entity)
         .expect("placeholder mesh filter should be added");
     assert!(filter.mesh.get().is_some());

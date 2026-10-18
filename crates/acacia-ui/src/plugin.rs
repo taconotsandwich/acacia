@@ -34,10 +34,10 @@ pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        // Idempotency guard, matching `PhysicsPlugin3D`. The editor's offscreen
-        // render backend adds this plugin from `build_render_app` and again
-        // from `apply_engine_packages` when the project declares `acacia-ui`;
-        // a second `build` would push every UI system into its set twice.
+        // Idempotency guard, matching `PhysicsPlugin3D`. `App::add_plugin`
+        // does not deduplicate, so an app assembled from more than one plugin
+        // list can add this plugin twice, and a second `build` would push
+        // every UI system into its set twice.
         // Only the default-target plugin guards -- `UiPluginWithOverlayTarget`
         // is an explicit re-target and must still run.
         if app.world.get_resource::<UiFrameContext>().is_some() {

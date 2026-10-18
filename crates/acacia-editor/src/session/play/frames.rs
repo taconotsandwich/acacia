@@ -48,10 +48,14 @@ impl PlayFrames {
         Ok((ring, target))
     }
 
+    /// The size the session presents at.
+    pub(super) fn size(&self) -> (u32, u32) {
+        (self.current.width(), self.current.height())
+    }
+
     /// Whether the session already presents at `viewport`'s size and scale.
     pub(super) fn fits(&self, viewport: PlayViewport) -> bool {
-        (self.current.width(), self.current.height()) == (viewport.width, viewport.height)
-            && self.scale == viewport.scale_factor
+        self.size() == (viewport.width, viewport.height) && self.scale == viewport.scale_factor
     }
 
     /// Present into `ring` from now on. The ring shown so far stays until

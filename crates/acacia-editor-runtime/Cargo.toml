@@ -419,10 +419,9 @@ uuid = { workspace = true }
 
 [build-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-# Bakes the shader library embedded by the render-capable play backend's
-# offscreen render app (`build_render_app`). Mirrors the editor shell's bake so
-# the headless `render_frame` path has the `ShaderVariantCache` the material and
-# UI GPU pipelines require.
+# Bakes the shader library the play backend's offscreen player assembly embeds.
+# Mirrors the editor shell's bake so Play and the headless `render_frame` path
+# have the `ShaderVariantCache` the material and UI GPU pipelines require.
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 
 [dev-dependencies]

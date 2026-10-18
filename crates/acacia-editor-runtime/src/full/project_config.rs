@@ -56,6 +56,21 @@ pub(super) fn configure_fixed_timestep(
     acacia_runtime::configure_fixed_timestep(app, packages.enabled()).map_err(PlayError::backend)
 }
 
+/// Serve the project's imported assets to `app`, which already carries an
+/// asset server, from the import store the editor writes.
+pub(super) fn mount_project_imports(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    acacia_loader::development::mount_project_imports(
+        app.world.resource_mut::<acacia_loader::AssetServer>(),
+        std::sync::Arc::new(
+            acacia_asset::ProjectImportStore::open(project_root).map_err(|error| {
+                PlayError::backend(format!("failed to open Play imports: {error}"))
+            })?,
+        ),
+        acacia_asset::ImportTarget::editor(),
+    )
+    .map_err(|error| PlayError::backend(format!("failed to mount imported Play assets: {error}")))
+}
+
 /// Mirror the project's `[bundle]` declarations into the editor-play native
 /// payload directory before the play world boots.
 ///

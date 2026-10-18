@@ -106,17 +106,20 @@ pub(super) fn render_frame(
     else {
         return invalid("RenderFrame requires a 'path' string argument (the output image file).");
     };
+    // In Play, a session that draws its own frames answers with the frame
+    // the Game View shows, at the Game View's size.
+    let (default_width, default_height) = session.play_frame_size().unwrap_or((640, 360));
     let width = request
         .arguments
         .get("width")
         .and_then(EditorHostValue::as_u64)
-        .unwrap_or(640)
+        .unwrap_or(default_width.into())
         .clamp(1, 8192) as u32;
     let height = request
         .arguments
         .get("height")
         .and_then(EditorHostValue::as_u64)
-        .unwrap_or(360)
+        .unwrap_or(default_height.into())
         .clamp(1, 8192) as u32;
     match session.render_play_frame(&PathBuf::from(path), width, height) {
         Ok(frame) => EditorHostResponse::success(Some(render_frame_value(&frame))),

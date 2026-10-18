@@ -257,19 +257,6 @@ impl RuntimePlayBackend {
         app_stack::build_physics_app()
     }
 
-    /// Build a windowless render-capable `App`: the node runtime plus the
-    /// offscreen render stack (render graph, GPU device + stores, unlit
-    /// pipeline). No winit/surface — frames are rendered to a texture and read
-    /// back. Used by [`render_frame`](PlayModeBackend::render_frame) to produce a
-    /// headless screenshot of a world.
-    #[cfg(all(test, feature = "editor-package-acacia-rendering"))]
-    fn build_render_app() -> App {
-        app_stack::build_render_app(
-            app_stack::create_offscreen_gpu(&acacia_gpu::test_helpers::gpu_test_graphics_config())
-                .ok(),
-        )
-    }
-
     /// Build the scripting-enabled `App`: physics plus the managed scripting
     /// runtime (`MinimalPlugins` supplies `Time` so scripts see a frame delta),
     /// native script API plugins, and the console plugin so C# `Debug.Log`

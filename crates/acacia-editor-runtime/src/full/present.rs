@@ -8,29 +8,43 @@ use std::path::Path;
 use acacia_app::App;
 use acacia_ecs::{Resource, World};
 use acacia_editor_play::frame_ring::FrameRing;
-use acacia_editor_play::{PlayError, PresentTarget};
-use acacia_gpu::{read_texture_rgba8_into, GpuDevice, TextureStore};
+use acacia_editor_play::{PlayError, PresentTarget, RenderedFrame};
+use acacia_gpu::{read_texture_rgba8_into, GpuDevice, GraphicsConfig, TextureStore};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_runtime::{PlayerComposition, PlayerGraphics, PlayerOutput};
 
-use super::{app_stack, project_config, RuntimePlayBackend};
+use super::{app_stack, offscreen_render, project_config, RuntimePlayBackend};
 
 /// The ring a presenting session writes its frames into. It lives in the
 /// session's world beside the frame target it reads, and goes with it.
 struct Presenter {
     ring: FrameRing,
+    /// Whether the target holds a frame the game drew at the ring's size.
+    drawn: bool,
 }
 
 impl Resource for Presenter {}
 
-/// Build the session app on the player's plugin assembly for the project at
-/// `project_root`, drawing with a device of its own on the editor's backend.
-/// The composition still owes the session the project's camera renderers,
-/// which merge once the authored settings are in, as they do in the player.
+/// The project's graphics settings, on the backend the editor runs.
+pub(super) fn graphics_config(project_root: &Path) -> Result<GraphicsConfig, PlayError> {
+    let mut config = project_config::graphics_config(project_root)?;
+    if let Some(backend) =
+        acacia_runtime::graphics_backend_override().map_err(PlayError::backend)?
+    {
+        config.backend = backend;
+    }
+    Ok(config)
+}
+
+/// Build an app on the player's plugin assembly for the project at
+/// `project_root`, drawing with a device of its own opened from `graphics`.
+/// The composition still owes the app the project's camera renderers, which
+/// merge once the authored settings are in, as they do in the player.
 pub(super) fn build_player_app(
     project_root: &Path,
     managed: bool,
     screen: acacia_runtime::OffscreenScreen,
+    graphics: &GraphicsConfig,
 ) -> Result<(App, PlayerComposition), PlayError> {
     let packages = project_config::engine_packages(project_root)?;
     let renderers = acacia_render::config::compile_project_renderers(
@@ -43,13 +57,7 @@ pub(super) fn build_player_app(
             "failed to compile the project's camera renderers: {error}"
         ))
     })?;
-    let mut config = project_config::graphics_config(project_root)?;
-    if let Some(backend) =
-        acacia_runtime::graphics_backend_override().map_err(PlayError::backend)?
-    {
-        config.backend = backend;
-    }
-    let device = app_stack::create_offscreen_gpu(&config)
+    let device = app_stack::create_offscreen_gpu(graphics)
         .map_err(|error| PlayError::backend(format!("no GPU adapter: {error}")))?;
     let composition = PlayerComposition::new(packages, renderers, PlayerOutput::Offscreen(screen));
     let mut app = App::new();
@@ -105,6 +113,10 @@ pub(super) fn open(world: &mut World, present: &PresentTarget) -> Result<(), Pla
         .map(|target| (target.texture, target.width, target.height));
     let resized =
         previous.is_none_or(|(_, width, height)| (width, height) != (ring.width(), ring.height()));
+    let drawn = !resized
+        && world
+            .get_resource::<Presenter>()
+            .is_some_and(|presenter| presenter.drawn);
     if resized {
         let gpu = world
             .get_resource::<GpuDevice>()
@@ -123,17 +135,20 @@ pub(super) fn open(world: &mut World, present: &PresentTarget) -> Result<(), Pla
             .create(&gpu, textures);
         world.insert_resource(target);
     }
-    world.insert_resource(Presenter { ring });
+    world.insert_resource(Presenter { ring, drawn });
     Ok(())
 }
 
 /// Read the frame the last tick drew into a free slot and publish it. With
 /// every slot taken the frame is dropped, and the game keeps its own pace
 /// while the editor shows the newest frame it has.
-pub(super) fn present_frame(world: &World) -> Result<(), PlayError> {
-    let Some(presenter) = world.get_resource::<Presenter>() else {
+pub(super) fn present_frame(world: &mut World) -> Result<(), PlayError> {
+    let Some(presenter) = world.get_resource_mut::<Presenter>() else {
         return Ok(());
     };
+    presenter.drawn = true;
+    let world = &*world;
+    let presenter = world.resource::<Presenter>();
     let Some(mut slot) = presenter.ring.begin_write() else {
         return Ok(());
     };
@@ -162,6 +177,35 @@ pub(super) fn present_frame(world: &World) -> Result<(), PlayError> {
     })?;
     slot.commit();
     Ok(())
+}
+
+/// Write the frame a presenting session last drew to `output`, which is the
+/// frame the Game View shows. Play draws at the Game View's size only, so a
+/// frame of another size is refused. A session that does not present
+/// answers with nothing.
+pub(super) fn save_presented_frame(
+    world: &World,
+    width: u32,
+    height: u32,
+    output: &Path,
+) -> Result<Option<RenderedFrame>, PlayError> {
+    let Some(presenter) = world.get_resource::<Presenter>() else {
+        return Ok(None);
+    };
+    let presented = (presenter.ring.width(), presenter.ring.height());
+    if (width, height) != presented {
+        return Err(PlayError::backend(format!(
+            "Play draws the Game View at {}x{}, and a frame rendered in Play is the frame \
+             it draws; ask for {}x{} or leave the size out",
+            presented.0, presented.1, presented.0, presented.1
+        )));
+    }
+    if !presenter.drawn {
+        return Err(PlayError::backend(
+            "Play has not drawn a frame at the Game View's size yet; step it first",
+        ));
+    }
+    offscreen_render::save_frame_target(world, output).map(Some)
 }
 
 impl RuntimePlayBackend {

@@ -1,8 +1,9 @@
 //! Play in the editor shows the game the play child draws: the Game View's
 //! capture, read from the ring the child presents into, is the frame the
-//! built player renders of the same world, byte for byte.
+//! built player renders of the same world, byte for byte, and so is the
+//! frame a RenderFrame in Play answers with.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_editor::play::PlayViewport;
 use acacia_editor::session::EditorSession;
@@ -23,75 +24,132 @@ use super::player_parity::{
 #[test]
 fn the_game_view_in_play_shows_the_frame_the_built_player_renders() {
     let _guard = one_render_at_a_time();
-    let world = parity_world();
     let temp = tempfile::tempdir().expect("tempdir");
-    let (project, assets) = stage_project(temp.path());
+    let Some(parity) = stage_parity(temp.path()) else {
+        return;
+    };
 
-    let Some(rendered) =
-        render_in_built_player(&world, &project, &assets, &temp.path().join("data"))
-    else {
+    let shown = parity.play_in_editor(|_, shown| shown);
+
+    assert_same_frame("the Game View's capture", &shown, &parity.rendered);
+}
+
+#[test]
+fn render_frame_in_play_answers_with_the_frame_the_game_view_shows() {
+    let _guard = one_render_at_a_time();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let Some(parity) = stage_parity(temp.path()) else {
         return;
     };
+    let output = temp.path().join("frame.png");
+
+    let (answered, refused) = parity.play_in_editor(|session, _| {
+        let frame = session
+            .render_play_frame(&output, WIDTH, HEIGHT)
+            .unwrap_or_else(|error| panic!("render a frame in play: {error}"));
+        assert_eq!((frame.width, frame.height), (WIDTH, HEIGHT));
+        let answered = image::open(&output)
+            .expect("open the frame")
+            .to_rgba8()
+            .into_raw();
+        (
+            answered,
+            session.render_play_frame(&output, WIDTH * 2, HEIGHT),
+        )
+    });
+
+    assert_same_frame(
+        "the frame RenderFrame wrote in play",
+        &answered,
+        &parity.rendered,
+    );
+    let refused = refused.expect_err("Play draws no frame at another size than the Game View's");
+    assert!(
+        refused.contains(&format!("{WIDTH}x{HEIGHT}")),
+        "the refusal names the size Play draws at: {refused}"
+    );
+}
+
+/// The parity project staged for Play, the frame the built player renders
+/// of it, and a device for the editor's renderers.
+struct Parity {
+    world: NodeFile,
+    project: PathBuf,
+    rendered: Vec<u8>,
+    gpu: GpuDevice,
+}
+
+/// The parity project staged for Play, or None on a machine with no
+/// adapter.
+fn stage_parity(temp: &Path) -> Option<Parity> {
+    let world = parity_world();
+    let (project, assets) = stage_project(temp);
+    let rendered = render_in_built_player(&world, &project, &assets, &temp.join("data"))?;
     let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
-    let Some(gpu) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
-        return;
-    };
+    let gpu = gpu_or_skip(GpuDevice::new_with_config(&config))?;
     assert!(
         std::env::var_os(CHILD_PATH_VAR).is_some(),
         "{CHILD_PATH_VAR} is unset. Build the play child and name it:\n\
          cargo run -p acacia-dev -- fixture play-child\n\
          export {CHILD_PATH_VAR}=$PWD/target/acacia-dev/play-child-fixture/debug/acacia-play-child"
     );
-    let shown = show_in_game_view(world, &project, gpu);
-
-    assert_same_frame("the Game View's capture", &shown, &rendered);
+    Some(Parity {
+        world,
+        project,
+        rendered,
+        gpu,
+    })
 }
 
-/// Open the project in an editor whose Game View renders on `gpu`, enter
-/// Play with the play child the editor spawns, and capture the Game View as
-/// the editor's ticks step Play until the frame settles.
-fn show_in_game_view(world: NodeFile, project: &Path, gpu: GpuDevice) -> Vec<u8> {
-    let mut state = EditorState::default();
-    let root = project.to_str().expect("the project path is UTF-8");
-    state.set_project("PlayerParity", root, "");
-    state.load_world_document("assets/worlds/parity.acacia", world);
-    let mut session = EditorSession::from_state(state);
-    session
-        .install_play_backend(PlayChild::new())
-        .expect("install the play child");
-    let renderer = || ViewportRenderer::new_with_gpu(1, 1, gpu.clone());
-    let render = RenderCoordinator::new(
-        VisibleRenderers {
-            viewport: renderer(),
-            asset_preview: renderer(),
-            game_view: renderer(),
-        },
-        0,
-    );
-    session
-        .set_play_viewport(PlayViewport {
-            width: WIDTH,
-            height: HEIGHT,
-            ..PlayViewport::default()
-        })
-        .expect("size the Game View");
-    session
-        .enter_play_mode()
-        .unwrap_or_else(|error| panic!("enter play: {error}"));
-
-    let shown = settle("the Game View", || {
-        session.step_play_mode(1).expect("step play");
-        assert!(
-            session.play_frames().is_some(),
-            "the play child presents no frames of its own"
+impl Parity {
+    /// Open the project in an editor whose Game View renders on the parity
+    /// device, enter Play with the play child the editor spawns, capture the
+    /// Game View as the editor's ticks step Play until the frame settles,
+    /// and hand the session and that frame to `then` before Play stops.
+    fn play_in_editor<T>(&self, then: impl FnOnce(&mut EditorSession, Vec<u8>) -> T) -> T {
+        let mut state = EditorState::default();
+        let root = self.project.to_str().expect("the project path is UTF-8");
+        state.set_project("PlayerParity", root, "");
+        state.load_world_document("assets/worlds/parity.acacia", self.world.clone());
+        let mut session = EditorSession::from_state(state);
+        session
+            .install_play_backend(PlayChild::new())
+            .expect("install the play child");
+        let renderer = || ViewportRenderer::new_with_gpu(1, 1, self.gpu.clone());
+        let render = RenderCoordinator::new(
+            VisibleRenderers {
+                viewport: renderer(),
+                asset_preview: renderer(),
+                game_view: renderer(),
+            },
+            0,
         );
-        let (pixels, width, height) = render
-            .capture_session_game_view(&mut session, Some(WIDTH), Some(HEIGHT))
-            .unwrap_or_else(|error| panic!("capture the Game View: {error}"));
-        assert_eq!((width, height), (WIDTH, HEIGHT));
-        pixels
-    });
-    session.exit_play_mode().expect("exit play");
-    render.shutdown();
-    shown
+        session
+            .set_play_viewport(PlayViewport {
+                width: WIDTH,
+                height: HEIGHT,
+                ..PlayViewport::default()
+            })
+            .expect("size the Game View");
+        session
+            .enter_play_mode()
+            .unwrap_or_else(|error| panic!("enter play: {error}"));
+
+        let shown = settle("the Game View", || {
+            session.step_play_mode(1).expect("step play");
+            assert!(
+                session.play_frames().is_some(),
+                "the play child presents no frames of its own"
+            );
+            let (pixels, width, height) = render
+                .capture_session_game_view(&mut session, Some(WIDTH), Some(HEIGHT))
+                .unwrap_or_else(|error| panic!("capture the Game View: {error}"));
+            assert_eq!((width, height), (WIDTH, HEIGHT));
+            pixels
+        });
+        let result = then(&mut session, shown);
+        session.exit_play_mode().expect("exit play");
+        render.shutdown();
+        result
+    }
 }

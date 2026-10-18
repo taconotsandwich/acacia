@@ -83,27 +83,6 @@ fn play_apps_register_ui_canvas_descriptor() {
         .world
         .get_resource::<acacia_ui::UiDocumentAssets>()
         .is_some());
-
-    let render_app = RuntimePlayBackend::build_render_app();
-    let registry = render_app
-        .world
-        .get_resource::<NodeComponentRegistry>()
-        .unwrap();
-    assert!(
-        registry.get_by_name("UICanvas").is_some(),
-        "play render snapshots must preserve UICanvas"
-    );
-    let pipeline = render_app
-        .world
-        .get_resource::<acacia_render::RenderPipeline>()
-        .unwrap();
-    assert!(
-        pipeline
-            .feature_info()
-            .iter()
-            .any(|feature| feature.id == "acacia::ui_overlay"),
-        "play render snapshots must install the UI overlay feature"
-    );
 }
 
 #[cfg(feature = "editor-package-acacia-persistence")]

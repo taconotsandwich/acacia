@@ -191,6 +191,15 @@ impl PlayDomain {
         Ok(())
     }
 
+    /// The size a session that draws its own frames draws them at, while it
+    /// is active.
+    pub(super) fn frame_size(&self) -> Option<(u32, u32)> {
+        self.frames
+            .as_ref()
+            .filter(|_| self.session_state.is_active())
+            .map(PlayFrames::size)
+    }
+
     /// The ring holding the frame the Game View shows, while a session that
     /// draws its own frames is active.
     pub(super) fn frames(&self) -> Option<&FrameRing> {
@@ -360,7 +369,9 @@ impl PlayDomain {
         height: u32,
         output: &Path,
     ) -> Result<RenderedFrame, String> {
-        if self.is_runtime_active() {
+        // A session that draws its own frames answers with the frame it drew,
+        // so only one the editor draws needs the live transforms.
+        if self.is_runtime_active() && self.frames.is_none() {
             let backend = self.backend.as_ref().expect("backend checked above");
             if let Ok(live) = backend.snapshot() {
                 overlay_live_transforms(world, &live);

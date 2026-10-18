@@ -545,3 +545,39 @@ fn reload_with_new_dependency_fails_without_emitting_reloaded() {
         |event| matches!(event, AssetEvent::ReloadFailed { id: event_id, .. } if *event_id == id)
     ));
 }
+
+#[test]
+fn a_load_is_in_flight_until_its_dependencies_resolve() {
+    let parent_id = AssetId::new();
+    let child_id = AssetId::new();
+    let (toml_str, provider) =
+        make_dep_catalog(&[(parent_id, "parent", &[child_id]), (child_id, "child", &[])]);
+    let mut server = AssetServer::new();
+    server.register_loader(DepTextLoader);
+    server.add_catalog(TomlCatalog::from_toml(&toml_str).unwrap());
+    server.add_provider(provider);
+    assert!(!server.has_loads_in_flight(), "nothing has started loading");
+
+    let bytes = format!("parent|{child_id}");
+    let handle = server.load_from_bytes::<TextAsset>(parent_id, bytes.as_bytes());
+    assert!(
+        server.has_loads_in_flight(),
+        "the parent waits on its dependency"
+    );
+
+    let start = std::time::Instant::now();
+    while handle.state() == HandleState::Loading {
+        assert!(
+            start.elapsed() < core::time::Duration::from_secs(5),
+            "timed out waiting for the dependency"
+        );
+        server.process_dependencies();
+        std::thread::sleep(core::time::Duration::from_millis(10));
+    }
+
+    assert_eq!(handle.state(), HandleState::Loaded);
+    assert!(
+        !server.has_loads_in_flight(),
+        "every load finished with the parent"
+    );
+}

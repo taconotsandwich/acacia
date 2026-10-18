@@ -5,15 +5,22 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use acacia_editor_protocol::EditorHostRequest;
 use acacia_node::NodeFile;
 
+use crate::host::EditorHost;
 use crate::play::frame_ring::FrameRing;
-use crate::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget};
+use crate::play::{
+    PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget, RenderedFrame,
+};
 
 use super::EditorSession;
 
 /// Every target a backend was told to present into, oldest first.
 type Targets = Arc<Mutex<Vec<PresentTarget>>>;
+
+/// Every size a backend was asked to render a frame at, oldest first.
+type Rendered = Arc<Mutex<Vec<(u32, u32)>>>;
 
 /// A backend that draws its own frames, as the play child does: every step
 /// presents a frame into the ring it was last told to present into.
@@ -22,6 +29,7 @@ struct PresentingBackend {
     world: Option<NodeFile>,
     ring: Option<FrameRing>,
     targets: Targets,
+    rendered: Rendered,
     fail_enter: bool,
 }
 
@@ -76,6 +84,24 @@ impl PlayModeBackend for PresentingBackend {
 
     fn scripts_loaded(&self) -> bool {
         false
+    }
+
+    fn render_frame(
+        &mut self,
+        _world: &NodeFile,
+        _root: &Path,
+        width: u32,
+        height: u32,
+        output: &Path,
+    ) -> Result<RenderedFrame, PlayError> {
+        self.rendered.lock().unwrap().push((width, height));
+        Ok(RenderedFrame {
+            path: output.to_path_buf(),
+            width,
+            height,
+            non_blank: false,
+            mean_luma: 0.0,
+        })
     }
 }
 
@@ -180,4 +206,35 @@ fn a_failed_enter_leaves_no_ring_behind() {
     assert!(session.enter_play_mode().is_err());
     let named = target(&targets, 0);
     assert!(!named.ring_path.exists());
+}
+
+#[test]
+fn a_frame_rendered_in_play_is_drawn_at_the_size_play_presents_at() {
+    let rendered = Rendered::default();
+    let (temp, mut session) = presenting_session(PresentingBackend {
+        rendered: Arc::clone(&rendered),
+        ..PresentingBackend::default()
+    });
+    let output = temp.path().join("frame.png");
+    let render = |session: &mut EditorSession| {
+        let response = EditorHost::new().dispatch(
+            session,
+            EditorHostRequest::new("Acacia.Editor.EditorApplication.RenderFrame")
+                .with_argument("path", output.to_str().unwrap().into()),
+        );
+        assert!(response.error.is_none(), "{:?}", response.error);
+    };
+    session.set_play_viewport(viewport(64, 32, 1.0)).unwrap();
+    session.enter_play_mode().unwrap();
+    render(&mut session);
+    session.set_play_viewport(viewport(96, 48, 2.0)).unwrap();
+    render(&mut session);
+    session.exit_play_mode().unwrap();
+    render(&mut session);
+
+    assert_eq!(
+        *rendered.lock().unwrap(),
+        [(64, 32), (96, 48), (640, 360)],
+        "in Play the frame is drawn at the Game View's size, and outside it at the default"
+    );
 }

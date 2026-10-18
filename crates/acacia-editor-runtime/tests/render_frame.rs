@@ -7,7 +7,6 @@
 //! cargo test -p acacia-editor-runtime --test render_frame
 //! ```
 
-use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
 use acacia_editor_play::PlayModeBackend;
@@ -198,6 +197,51 @@ fn one_render_at_a_time() -> MutexGuard<'static, ()> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// The packages a 3D world renders with.
+const RENDER_3D: &[&str] = &["acacia-rendering", "acacia-rendering3d"];
+
+/// A project manifest enabling `packages`, on the adapter the GPU tests run
+/// on.
+fn project_manifest(name: &str, packages: &[&str]) -> String {
+    let software_adapter = if acacia_gpu::test_helpers::gpu_test_adapter_policy()
+        == acacia_gpu::SoftwareAdapterPolicy::Require
+    {
+        "require"
+    } else {
+        "forbid"
+    };
+    let packages = packages
+        .iter()
+        .map(|package| format!("{package:?}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        r#"[project]
+name = "{name}"
+
+[engine]
+version = "test-engine"
+
+[engine.packages]
+enabled = [{packages}]
+
+[graphics]
+software_adapter = "{software_adapter}"
+"#
+    )
+}
+
+/// An empty project enabling `packages`.
+fn scratch_project(packages: &[&str]) -> tempfile::TempDir {
+    let project = tempfile::tempdir().expect("create temp project");
+    std::fs::write(
+        project.path().join("acacia.toml"),
+        project_manifest("render-test", packages),
+    )
+    .expect("write project manifest");
+    project
+}
+
 fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
     let msg = err.to_string();
     if msg.contains("no GPU adapter") {
@@ -215,13 +259,14 @@ fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
 #[test]
 fn render_camera_clear_to_image() {
     let world: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse world");
+    let project = scratch_project(RENDER_3D);
     let mut backend = RuntimePlayBackend::new();
     let out = std::env::temp_dir().join("acacia-render-test-camera.png");
     let _ = std::fs::remove_file(&out);
 
     let rendered = {
         let _serial = one_render_at_a_time();
-        backend.render_frame(&world, Path::new("."), 320, 180, &out)
+        backend.render_frame(&world, project.path(), 320, 180, &out)
     };
     let frame = match rendered {
         Ok(frame) => frame,
@@ -276,7 +321,7 @@ fn compiled_ui_document(markup: &str) -> Vec<u8> {
 #[test]
 fn render_ui_canvas_overlay_to_image() {
     let world: NodeFile = toml::from_str(UI_SCENE).expect("parse UI world");
-    let project = tempfile::tempdir().expect("create temp project");
+    let project = scratch_project(&["acacia-rendering", "acacia-ui"]);
     let ui_dir = project.path().join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
     std::fs::write(ui_dir.join("hud.html"), HUD_MARKUP).expect("write UI document");
@@ -378,13 +423,14 @@ importer_id = "ui-document"
 #[test]
 fn render_cube_geometry_to_image() {
     let world: NodeFile = toml::from_str(CUBE_SCENE).expect("parse world");
+    let project = scratch_project(RENDER_3D);
     let mut backend = RuntimePlayBackend::new();
     let out = std::env::temp_dir().join("acacia-render-test-cube.png");
     let _ = std::fs::remove_file(&out);
 
     let rendered = {
         let _serial = one_render_at_a_time();
-        backend.render_frame(&world, Path::new("."), 320, 320, &out)
+        backend.render_frame(&world, project.path(), 320, 320, &out)
     };
     let frame = match rendered {
         Ok(frame) => frame,
@@ -410,20 +456,11 @@ fn render_cube_geometry_to_image() {
 #[test]
 fn render_animated_scene_installs_project_engine_packages() {
     let world: NodeFile = toml::from_str(ANIMATED_SCENE).expect("parse animated world");
-    let project = tempfile::tempdir().expect("create temp project");
-    std::fs::write(
-        project.path().join("acacia.toml"),
-        r#"[project]
-name = "animated-render-test"
-
-[engine]
-version = "test-engine"
-
-[engine.packages]
-enabled = ["acacia-rendering", "acacia-rendering3d", "acacia-animation3d"]
-"#,
-    )
-    .expect("write project manifest");
+    let project = scratch_project(&[
+        "acacia-rendering",
+        "acacia-rendering3d",
+        "acacia-animation3d",
+    ]);
 
     let mut backend = RuntimePlayBackend::new();
     let out = std::env::temp_dir().join("acacia-render-test-animated.png");

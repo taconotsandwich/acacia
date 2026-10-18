@@ -27,40 +27,10 @@ impl RuntimePlayBackend {
         _root: &Path,
     ) -> Result<(acacia_app::App, Option<PlayerComposition>), PlayError> {
         #[cfg(feature = "editor-package-acacia-rendering")]
-        if self.present.is_some() {
+        if let Some(graphics) = self.player_graphics(_root)? {
             let (app, composition) =
-                super::present::build_player_app(_root, managed, self.game_screen())?;
+                super::present::build_player_app(_root, managed, self.game_screen(), &graphics)?;
             return Ok((app, Some(composition)));
-        }
-        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
-        let graphics = self
-            .test_host
-            .map(|_| {
-                let mut config = project_config::graphics_config(_root)?;
-                if let Some(adapter) = self.test_gpu_adapter {
-                    config.adapter.software = match adapter {
-                        acacia_test::TestGpuAdapter::Hardware => {
-                            acacia_gpu::SoftwareAdapterPolicy::Forbid
-                        }
-                        acacia_test::TestGpuAdapter::Software => {
-                            acacia_gpu::SoftwareAdapterPolicy::Require
-                        }
-                    };
-                }
-                Ok::<_, PlayError>(config)
-            })
-            .transpose()?;
-        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
-        if self.test_offscreen {
-            let config = graphics.expect("offscreen test has a test host");
-            let gpu = super::app_stack::create_offscreen_gpu(&config)
-                .map_err(|error| PlayError::backend(error.to_string()))?;
-            let mut app = super::app_stack::build_render_app(Some(gpu));
-            app.add_resource(config);
-            if managed {
-                super::app_stack::install_scripting(&mut app);
-            }
-            return Ok((app, None));
         }
         #[allow(unused_mut)]
         let mut app = if managed {
@@ -69,10 +39,44 @@ impl RuntimePlayBackend {
             Self::build_app()
         };
         #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
-        if let Some(config) = graphics {
+        if let Some(config) = self.test_graphics(_root)? {
             app.add_resource(config);
         }
         Ok((app, None))
+    }
+
+    /// The graphics of a session that draws the game through the player's
+    /// own assembly: one presenting into the Game View, or a project test
+    /// that captures offscreen.
+    #[cfg(feature = "editor-package-acacia-rendering")]
+    fn player_graphics(
+        &self,
+        root: &Path,
+    ) -> Result<Option<acacia_gpu::GraphicsConfig>, PlayError> {
+        if self.present.is_some() {
+            return super::present::graphics_config(root).map(Some);
+        }
+        #[cfg(feature = "project-tests")]
+        if self.test_offscreen {
+            return self.test_graphics(root);
+        }
+        Ok(None)
+    }
+
+    /// The project's graphics on the adapter a project test asks for.
+    #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
+    fn test_graphics(&self, root: &Path) -> Result<Option<acacia_gpu::GraphicsConfig>, PlayError> {
+        if self.test_host.is_none() {
+            return Ok(None);
+        }
+        let mut config = project_config::graphics_config(root)?;
+        if let Some(adapter) = self.test_gpu_adapter {
+            config.adapter.software = match adapter {
+                acacia_test::TestGpuAdapter::Hardware => acacia_gpu::SoftwareAdapterPolicy::Forbid,
+                acacia_test::TestGpuAdapter::Software => acacia_gpu::SoftwareAdapterPolicy::Require,
+            };
+        }
+        Ok(Some(config))
     }
 
     pub(super) fn enter_with(
@@ -186,18 +190,7 @@ impl RuntimePlayBackend {
             if player.is_none() {
                 Self::apply_project_engine_packages(&mut app, project_root)?;
             }
-            acacia_loader::development::mount_project_imports(
-                app.world.resource_mut::<acacia_loader::AssetServer>(),
-                std::sync::Arc::new(
-                    acacia_asset::ProjectImportStore::open(project_root).map_err(|error| {
-                        PlayError::backend(format!("failed to open Play imports: {error}"))
-                    })?,
-                ),
-                acacia_asset::ImportTarget::editor(),
-            )
-            .map_err(|error| {
-                PlayError::backend(format!("failed to mount imported Play assets: {error}"))
-            })?;
+            project_config::mount_project_imports(&mut app, project_root)?;
 
             // Apply the project's authored settings before the world loads, exactly as
             // a real `acacia run` does in `boot_project`: the authored-settings loader runs each
@@ -434,7 +427,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         // The editor shows the frame the last tick drew.
         #[cfg(feature = "editor-package-acacia-rendering")]
         if frames > 0 {
-            super::present::present_frame(&session.app.world)?;
+            super::present::present_frame(&mut session.app.world)?;
         }
         let logs = logs::drain_session_logs(session);
         Ok(PlayStepResult {
@@ -542,6 +535,16 @@ impl PlayModeBackend for RuntimePlayBackend {
         output: &Path,
     ) -> Result<RenderedFrame, PlayError> {
         self.ensure_drivable()?;
+        // A session that presents answers with the frame it drew last, which
+        // is the frame the Game View shows.
+        #[cfg(feature = "editor-package-acacia-rendering")]
+        if let Some(session) = self.session.as_ref() {
+            if let Some(frame) =
+                super::present::save_presented_frame(&session.app.world, width, height, output)?
+            {
+                return Ok(frame);
+            }
+        }
         offscreen_render::render_frame(node_file, project_root, width, height, output)
     }
 

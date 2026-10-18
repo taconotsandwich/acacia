@@ -18,6 +18,7 @@ fn component<'a>(world: &'a mut NodeFile, node: &str, kind: &str) -> &'a mut Tab
 fn authored_activity_and_layers_control_rendered_geometry() {
     let _serial = one_render_at_a_time();
     let output = tempfile::tempdir().expect("render output directory");
+    let project = scratch_project(RENDER_3D);
     let mut baseline: NodeFile = toml::from_str(CUBE_SCENE).expect("cube fixture");
     let mut parent = baseline.nodes[0].clone();
     parent.id = "00000000-0000-0000-0000-0000000000d3"
@@ -64,7 +65,7 @@ fn authored_activity_and_layers_control_rendered_geometry() {
     for (index, (label, world, visible)) in cases.into_iter().enumerate() {
         let path = output.path().join(format!("{index}-{label}.png"));
         let mut backend = RuntimePlayBackend::new();
-        let frame = match backend.render_frame(&world, Path::new("."), 96, 96, &path) {
+        let frame = match backend.render_frame(&world, project.path(), 96, 96, &path) {
             Ok(frame) => frame,
             Err(err) if skip_if_no_gpu(&err) => return,
             Err(err) => panic!("{label}: {err}"),

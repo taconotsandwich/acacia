@@ -128,6 +128,13 @@ impl EditorSession {
         self.play.frames()
     }
 
+    /// The size a session that draws its own frames draws them at, which a
+    /// frame rendered in Play is drawn at too. It is `None` while the editor
+    /// draws the game itself.
+    pub fn play_frame_size(&self) -> Option<(u32, u32)> {
+        self.play.frame_size()
+    }
+
     /// Step the session, at `viewport` when the Game View has a new one.
     pub fn step_play_at(
         &mut self,
