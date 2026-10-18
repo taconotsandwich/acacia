@@ -55,14 +55,15 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     );
 
     // The input-reading script carries no authored fields at all: a script whose
-    // whole state comes from an engine resource still reaches the editor.
-    assert_eq!(
-        manifest["behaviors"][0]["fields"].as_array().unwrap(),
-        &Vec::<serde_json::Value>::new()
-    );
+    // whole state comes from an engine resource still reaches the editor. Its
+    // descriptor omits the empty field list, as every descriptor does.
+    assert!(manifest["behaviors"][0]["descriptor"].is_object());
+    assert!(manifest["behaviors"][0]["descriptor"]
+        .get("fields")
+        .is_none());
 
     let behavior = &manifest["behaviors"][1];
-    let fields = behavior["fields"].as_array().unwrap();
+    let fields = behavior["descriptor"]["fields"].as_array().unwrap();
     assert_eq!(
         fields
             .iter()
@@ -86,7 +87,7 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     // the ABI on its own, so the manifest has to rebuild the array wrapper - and
     // a list default has to survive as a real array, including a non-empty one.
     let listy = &manifest["behaviors"][2];
-    let list_fields = listy["fields"].as_array().unwrap();
+    let list_fields = listy["descriptor"]["fields"].as_array().unwrap();
     assert_eq!(
         list_fields
             .iter()

@@ -127,9 +127,7 @@ fn script_state_value(
     let properties = behavior
         .map(|behavior| {
             behavior
-                .fields
-                .iter()
-                .filter(|field| field.visibility.editor_visible)
+                .editor_visible_fields()
                 .map(|field| {
                     let value = property_value_for_field(
                         &field.ty,

@@ -69,7 +69,7 @@ fn project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_op
 }
 
 #[test]
-fn parse_script_field_descriptors_rejects_undecodable_field() {
+fn parse_script_descriptors_rejects_undecodable_field() {
     let json = r#"{
         "schemaVersion": $SCHEMA_V1,
         "components": [{
@@ -87,15 +87,15 @@ fn parse_script_field_descriptors_rejects_undecodable_field() {
         "$SCHEMA_V1",
         &acacia_api_manifest::DescriptorManifest::SCHEMA_V1.to_string(),
     );
-    let by_name = parse_script_field_descriptors(&json);
+    let by_name = parse_script_descriptors(&json);
     assert!(by_name.is_empty());
 }
 
 #[test]
-fn parse_script_field_descriptors_tolerates_malformed_manifest() {
-    assert!(parse_script_field_descriptors("not json").is_empty());
-    assert!(parse_script_field_descriptors("{}").is_empty());
-    assert!(parse_script_field_descriptors(r#"{"schemaVersion":1,"components":[]}"#).is_empty());
+fn parse_script_descriptors_tolerates_malformed_manifest() {
+    assert!(parse_script_descriptors("not json").is_empty());
+    assert!(parse_script_descriptors("{}").is_empty());
+    assert!(parse_script_descriptors(r#"{"schemaVersion":1,"components":[]}"#).is_empty());
 }
 
 #[test]
@@ -140,8 +140,8 @@ fn load_script_behavior_manifest_attaches_descriptor_fields_by_full_name() {
     let (behaviors, status) = load_script_behavior_manifest(&project_dir).unwrap();
     assert_eq!(status, DescriptorManifestStatus::Loaded);
     assert_eq!(behaviors.len(), 1);
-    assert_eq!(behaviors[0].fields.len(), 1);
-    assert_eq!(behaviors[0].fields[0].name, "speed");
+    assert_eq!(behaviors[0].descriptor.fields.len(), 1);
+    assert_eq!(behaviors[0].descriptor.fields[0].name, "speed");
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn load_script_behavior_manifest_without_descriptor_manifest_leaves_fields_empty
     )
     .unwrap();
     assert_eq!(behaviors.len(), 1);
-    assert!(behaviors[0].fields.is_empty());
+    assert!(behaviors[0].descriptor.fields.is_empty());
 }
 
 #[test]
@@ -167,28 +167,32 @@ fn behavior_manifest_mirrors_require_exact_v1_records() {
         assert!(load_behavior_manifest_json(json).is_err());
     }
 
+    let mut behavior = native_behavior_json("game::Mover", "Mover", 1, 0, serde_json::json!([]));
+    let valid = serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior.clone()] });
+    assert!(parse_native_script_behaviors(&valid.to_string()).is_ok());
+    behavior["unexpected"] = true.into();
     for json in [
-        r#"{"schemaVersion":1,"behaviors":[],"unexpected":true}"#,
-        r#"{"schemaVersion":1,"behaviors":[{"fullName":"game::Mover","name":"Mover","typeId":1,"callbackMask":0,"dimension":"general","fields":[],"unexpected":true}]}"#,
+        r#"{"schemaVersion":1,"behaviors":[],"unexpected":true}"#.to_string(),
+        serde_json::json!({ "schemaVersion": 1, "behaviors": [behavior] }).to_string(),
     ] {
-        assert!(parse_native_script_behaviors(json).is_err());
+        assert!(parse_native_script_behaviors(&json).is_err());
     }
 }
 
 #[test]
-fn load_script_field_descriptors_reports_absent_when_no_manifest() {
+fn load_script_descriptors_reports_absent_when_no_manifest() {
     // No descriptor_manifest.json next to the behaviour manifest: the load is
     // tolerant (empty map) but the status records *why* so the caller can warn.
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().to_path_buf();
     std::fs::create_dir_all(project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR)).unwrap();
-    let (fields, status) = load_script_field_descriptors(&project_dir);
+    let (fields, status) = load_script_descriptors(&project_dir);
     assert!(fields.is_empty());
     assert_eq!(status, DescriptorManifestStatus::Absent);
 }
 
 #[test]
-fn load_script_field_descriptors_reports_broken_when_manifest_unparseable() {
+fn load_script_descriptors_reports_broken_when_manifest_unparseable() {
     // An unparseable descriptor manifest must surface as Broken (not silently
     // empty), preserving the parse failure so the user can diagnose it.
     let temp = tempfile::tempdir().unwrap();
@@ -200,7 +204,7 @@ fn load_script_field_descriptors_reports_broken_when_manifest_unparseable() {
         "{ this is not valid json",
     )
     .unwrap();
-    let (fields, status) = load_script_field_descriptors(&project_dir);
+    let (fields, status) = load_script_descriptors(&project_dir);
     assert!(fields.is_empty());
     let DescriptorManifestStatus::Broken(path, reason) = &status else {
         panic!("expected a broken descriptor manifest");
@@ -214,7 +218,7 @@ fn load_script_field_descriptors_reports_broken_when_manifest_unparseable() {
 }
 
 #[test]
-fn load_script_field_descriptors_reports_broken_for_inexact_manifest_objects() {
+fn load_script_descriptors_reports_broken_for_inexact_manifest_objects() {
     let key = DescriptorKey::new("script://GameAssembly/Game.ReferenceHolder").unwrap();
     let reference_with_extra_property = format!(
         r#"{{
@@ -268,7 +272,7 @@ fn load_script_field_descriptors_reports_broken_for_inexact_manifest_objects() {
         std::fs::create_dir_all(&scripts_dir).unwrap();
         std::fs::write(scripts_dir.join(DESCRIPTOR_MANIFEST_FILE), manifest).unwrap();
 
-        let (fields, status) = load_script_field_descriptors(temp.path());
+        let (fields, status) = load_script_descriptors(temp.path());
         assert!(fields.is_empty());
         assert!(matches!(status, DescriptorManifestStatus::Broken(_, _)));
     }

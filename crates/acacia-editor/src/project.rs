@@ -214,7 +214,7 @@ use scripts::{
 pub use scripts::{create_project_script_asset, project_builds_scripts, NO_SCRIPT_BUILD_MESSAGE};
 #[cfg(test)]
 use scripts::{
-    load_script_field_descriptors, parse_native_script_behaviors, parse_script_field_descriptors,
+    load_script_descriptors, parse_native_script_behaviors, parse_script_descriptors,
     reference_editor_metadata_from_field_map, DescriptorManifestStatus, BEHAVIOR_MANIFEST_FILE,
     DESCRIPTOR_MANIFEST_FILE, NATIVE_BEHAVIOR_MANIFEST_FILE,
 };

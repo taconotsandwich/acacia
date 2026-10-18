@@ -41,14 +41,14 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
         "assets/scripts/csharp/Fake.cs",
     )]);
     state.set_script_behavior_manifest(
-        vec![ScriptBehaviorEntry {
-            full_name: "Game.RealBehavior".to_string(),
-            simple_name: "RealBehavior".to_string(),
-            type_id: 1,
-            callback_mask: 0,
-            dimension: crate::state::ScriptDimension::General,
-            fields: Vec::new(),
-        }],
+        vec![ScriptBehaviorEntry::managed(
+            "Game.RealBehavior".to_string(),
+            "RealBehavior".to_string(),
+            1,
+            0,
+            crate::state::ScriptDimension::General,
+        )
+        .unwrap()],
         None,
     );
     let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -80,7 +80,9 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
     assert_eq!(rows[0].path.as_str(), "Core");
     assert_eq!(rows[1].kind.as_str(), "Script");
     assert_eq!(rows[1].name.as_str(), "RealBehavior");
-    assert_eq!(rows[1].path.as_str(), "Game.RealBehavior");
+    // One branch serves both kinds now, so a script's caption is its
+    // descriptor category, as a native component's is.
+    assert_eq!(rows[1].path.as_str(), "Script");
     assert_eq!(rows[1].value.as_str(), "Game.RealBehavior");
     assert_eq!(
         component_picker_message(&snapshot),
@@ -200,14 +202,14 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     state.set_script_behavior_manifest(
-        vec![ScriptBehaviorEntry {
-            full_name: "Game.RealBehavior".to_string(),
-            simple_name: "RealBehavior".to_string(),
-            type_id: 1,
-            callback_mask: 0,
-            dimension: crate::state::ScriptDimension::General,
-            fields: Vec::new(),
-        }],
+        vec![ScriptBehaviorEntry::managed(
+            "Game.RealBehavior".to_string(),
+            "RealBehavior".to_string(),
+            1,
+            0,
+            crate::state::ScriptDimension::General,
+        )
+        .unwrap()],
         None,
     );
     let snapshot = state.snapshot();
@@ -259,22 +261,22 @@ fn component_options_for_general_node_offer_only_any_and_general() {
     ));
     state.set_component_manifest(manifest);
 
-    let general_script = ScriptBehaviorEntry {
-        full_name: "Game.Manager".to_string(),
-        simple_name: "Manager".to_string(),
-        type_id: 1,
-        callback_mask: 0,
-        dimension: ScriptDimension::General,
-        fields: Vec::new(),
-    };
-    let script_3d = ScriptBehaviorEntry {
-        full_name: "Game.Mover3D".to_string(),
-        simple_name: "Mover3D".to_string(),
-        type_id: 2,
-        callback_mask: 0,
-        dimension: ScriptDimension::D3,
-        fields: Vec::new(),
-    };
+    let general_script = ScriptBehaviorEntry::managed(
+        "Game.Manager".to_string(),
+        "Manager".to_string(),
+        1,
+        0,
+        ScriptDimension::General,
+    )
+    .unwrap();
+    let script_3d = ScriptBehaviorEntry::managed(
+        "Game.Mover3D".to_string(),
+        "Mover3D".to_string(),
+        2,
+        0,
+        ScriptDimension::D3,
+    )
+    .unwrap();
     state.set_script_behavior_manifest(vec![general_script, script_3d], None);
 
     let snapshot = state.snapshot();
@@ -344,4 +346,51 @@ fn component_options_never_offer_transforms_or_disabled() {
             .any(|section| section.kind == SectionKind::Transform);
         assert_eq!(has_transform, dimension != NodeDimension::General);
     }
+}
+
+/// A script row is named by its descriptor's display name, the same field a
+/// native component row reads, so a script's presentation reaches the picker
+/// instead of being dropped with the rest of its descriptor at load.
+#[test]
+fn component_options_show_the_script_descriptor_display_name() {
+    let descriptor = acacia_api_desc::component_descriptor!(
+        acacia_api_desc::DescriptorKey::new("script://Rust/game::PlayerHealth").unwrap(),
+        "PlayerHealth",
+        "Player Health",
+        ComponentCategory::Scripting,
+        acacia_api_desc::ComponentClassification::authoring(),
+        acacia_api_desc::ComponentDimension::Any,
+    );
+    let manifest = serde_json::json!({
+        "schemaVersion": 1,
+        "behaviors": [{
+            "fullName": "game::PlayerHealth",
+            "name": "PlayerHealth",
+            "typeId": 5,
+            "callbackMask": 0,
+            "descriptor": descriptor,
+        }],
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let scripts = temp.path().join("builds/editor/debug/scripts-native");
+    std::fs::create_dir_all(&scripts).unwrap();
+    std::fs::write(
+        scripts.join("native_behavior_manifest.json"),
+        manifest.to_string(),
+    )
+    .unwrap();
+    let behaviors = crate::project::load_native_script_behaviors(temp.path()).unwrap();
+
+    let mut state = crate::state::EditorState::default();
+    state.set_nodes(vec![node("node-1", "Player", None, 0)]);
+    state.select_node("node-1");
+    state.set_native_script_behaviors(behaviors);
+    let rows = component_options(&state.snapshot(), "");
+
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.kind.as_str(), row.name.as_str(), row.value.as_str()))
+            .collect::<Vec<_>>(),
+        [("Script", "Player Health", "game::PlayerHealth")]
+    );
 }

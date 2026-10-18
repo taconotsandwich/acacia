@@ -3,15 +3,16 @@
 use std::path::Path;
 
 use acacia_api_desc::{
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
     DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType, FieldVisibility,
 };
 use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson};
 use serde::Serialize;
 
 const SCHEMA_VERSION: u32 = 1;
-/// Rust scripts carry no authored dimension; the editor's manifest spells that
-/// as the general one.
-const DIMENSION: &str = "general";
+/// The descriptor key prefix of a Rust script: `script://Rust/<crate>::<Type>`.
+/// C# scripts sit under `script://GameAssembly/`, so the two never collide.
+const SCRIPT_KEY_PREFIX: &str = "script://Rust/";
 pub(super) const FILE_NAME: &str = "native_behavior_manifest.json";
 pub(super) const DATA_FILE_NAME: &str = "native_data_manifest.json";
 
@@ -33,8 +34,10 @@ struct NativeBehaviorEntry {
     type_id: u64,
     #[serde(rename = "callbackMask")]
     callback_mask: u16,
-    dimension: String,
-    fields: Vec<FieldDescriptor>,
+    /// The script's whole component descriptor, the same shape a C# script's
+    /// descriptor manifest carries: presentation, classification, dimension
+    /// and fields.
+    descriptor: ComponentDescriptor,
 }
 
 #[derive(Serialize)]
@@ -126,16 +129,33 @@ fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> R
 }
 
 fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, String> {
-    let fields = document_fields(&script.fields, &script.name)?;
     let full_name = script.name.clone();
+    let name = short_name(&full_name);
     Ok(NativeBehaviorEntry {
-        name: short_name(&full_name),
+        descriptor: script_descriptor(script, &name)?,
+        name,
         full_name,
         type_id: script.type_id,
         callback_mask: script.callback_mask,
-        dimension: DIMENSION.to_owned(),
-        fields,
     })
+}
+
+/// The component descriptor of one Rust script. A Rust script authors no node
+/// dimension, so it attaches to any node, as a C# `AcaciaScript` does.
+fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescriptor, String> {
+    let key = DescriptorKey::new(format!("{SCRIPT_KEY_PREFIX}{}", script.name))
+        .map_err(|error| format!("{}: not a descriptor key: {error}", script.name))?;
+    let mut descriptor = ComponentDescriptor::new(key, name, ComponentDimension::Any)
+        .with_authoring(
+            name,
+            ComponentCategory::Scripting,
+            ComponentClassification::authoring(),
+        );
+    descriptor.fields = document_fields(&script.fields, &script.name)?;
+    descriptor
+        .validate()
+        .map_err(|error| format!("{}: {error}", script.name))?;
+    Ok(descriptor)
 }
 
 fn document_data(data: &DataJson) -> Result<NativeDataEntry, String> {

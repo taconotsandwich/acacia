@@ -477,29 +477,29 @@ fn script_row<'a>(snapshot: &'a EditorPanelSnapshot, name: &str) -> &'a Inspecto
 }
 
 fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
-    ScriptBehaviorEntry {
-        full_name: full_name.to_string(),
-        simple_name: full_name
+    ScriptBehaviorEntry::managed(
+        full_name.to_string(),
+        full_name
             .rsplit('.')
             .next()
             .unwrap_or(full_name)
             .to_string(),
-        type_id: 1,
-        callback_mask: 0,
-        dimension: ScriptDimension::General,
-        fields: Vec::new(),
-    }
+        1,
+        0,
+        ScriptDimension::General,
+    )
+    .unwrap()
 }
 
 fn behavior_with_dimension(dimension: ScriptDimension) -> ScriptBehaviorEntry {
-    ScriptBehaviorEntry {
-        full_name: "Game.Sample".to_string(),
-        simple_name: "Sample".to_string(),
-        type_id: 1,
-        callback_mask: 0,
+    ScriptBehaviorEntry::managed(
+        "Game.Sample".to_string(),
+        "Sample".to_string(),
+        1,
+        0,
         dimension,
-        fields: Vec::new(),
-    }
+    )
+    .unwrap()
 }
 
 fn world_with_script_behaviors(full_names: &[&str]) -> (EditorState, String) {
@@ -534,7 +534,7 @@ fn world_with_field_script(full_name: &str, fields: Vec<FieldDescriptor>) -> (Ed
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
     let mut behavior = script_behavior(full_name);
-    behavior.fields = fields;
+    behavior.descriptor.fields = fields;
     state.set_script_behavior_manifest(vec![behavior], None);
     (state, node_id)
 }

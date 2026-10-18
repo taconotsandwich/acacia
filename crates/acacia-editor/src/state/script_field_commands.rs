@@ -74,7 +74,13 @@ impl EditorState {
 
         let descriptor_root_ty = self
             .find_script_behavior(script)
-            .and_then(|behavior| behavior.fields.iter().find(|f| f.name == root_field))
+            .and_then(|behavior| {
+                behavior
+                    .descriptor
+                    .fields
+                    .iter()
+                    .find(|f| f.name == root_field)
+            })
             .map(|f| f.ty.clone());
         let parsed = match &descriptor_root_ty {
             Some(root_ty) => {
@@ -192,6 +198,7 @@ impl EditorState {
                 )
             })?;
             let root_ty = &behavior
+                .descriptor
                 .fields
                 .iter()
                 .find(|candidate| candidate.name == root_field)

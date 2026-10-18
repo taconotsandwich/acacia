@@ -235,13 +235,17 @@ pub(super) fn graph_reference_script_state() -> (EditorState, String, u64, u64) 
     let owner = node.components.remove("Owner").unwrap();
     node.scripts.insert("Game.OwnerScript".to_string(), owner);
     state.set_script_behavior_manifest(
-        vec![ScriptBehaviorEntry {
-            full_name: "Game.OwnerScript".to_string(),
-            simple_name: "OwnerScript".to_string(),
-            type_id: xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
-            callback_mask: 0,
-            dimension: ScriptDimension::General,
-            fields,
+        vec![{
+            let mut behavior = ScriptBehaviorEntry::managed(
+                "Game.OwnerScript".to_string(),
+                "OwnerScript".to_string(),
+                xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
+                0,
+                ScriptDimension::General,
+            )
+            .unwrap();
+            behavior.descriptor.fields = fields;
+            behavior
         }],
         None,
     );
@@ -262,13 +266,17 @@ pub(super) fn graph_reference_component_and_script_state() -> (EditorState, Stri
         .scripts
         .insert("Game.OwnerScript".to_string(), owner);
     state.set_script_behavior_manifest(
-        vec![ScriptBehaviorEntry {
-            full_name: "Game.OwnerScript".to_string(),
-            simple_name: "OwnerScript".to_string(),
-            type_id: xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
-            callback_mask: 0,
-            dimension: ScriptDimension::General,
-            fields,
+        vec![{
+            let mut behavior = ScriptBehaviorEntry::managed(
+                "Game.OwnerScript".to_string(),
+                "OwnerScript".to_string(),
+                xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
+                0,
+                ScriptDimension::General,
+            )
+            .unwrap();
+            behavior.descriptor.fields = fields;
+            behavior
         }],
         None,
     );

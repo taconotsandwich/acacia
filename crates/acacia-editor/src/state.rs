@@ -165,6 +165,7 @@ pub use reference_field_commands::{
     SerializedReferenceTypeDefaults,
 };
 use revised::Revised;
+pub(crate) use script_model::MANAGED_SCRIPT_KEY_PREFIX;
 pub use script_model::{
     script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension,
 };

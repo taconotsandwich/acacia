@@ -55,3 +55,52 @@ fn invalid_data_keeps_both_previous_manifests() {
         );
     }
 }
+
+#[test]
+fn native_script_entry_carries_its_classification() {
+    let script = ScriptJson {
+        name: "project::Mover".into(),
+        type_id: 31,
+        callback_mask: 1,
+        execution_order: 0,
+        size: 4,
+        align: 4,
+        component_reads: Vec::new(),
+        component_writes: Vec::new(),
+        resource_reads: Vec::new(),
+        resource_writes: Vec::new(),
+        event_reads: Vec::new(),
+        fields: vec![FieldJson {
+            name: "speed".into(),
+            kind: "f32".into(),
+            list: false,
+            asset_type: None,
+            default: Some(serde_json::json!(2.0)),
+        }],
+        layout_claims: Vec::new(),
+    };
+    let output = tempfile::tempdir().unwrap();
+    write_behavior(&[script], output.path()).unwrap();
+    let json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(output.path().join(FILE_NAME)).unwrap()).unwrap();
+
+    let descriptor = &json["behaviors"][0]["descriptor"];
+    assert_eq!(
+        descriptor["classification"],
+        serde_json::json!({
+            "authoring": true,
+            "runtimeOnly": false,
+            "hidden": false,
+            "serializable": true,
+            "scriptVisible": true,
+        })
+    );
+    assert_eq!(descriptor["key"], "script://Rust/project::Mover");
+    assert_eq!(descriptor["displayName"], "Mover");
+    assert_eq!(descriptor["category"], "scripting");
+    assert_eq!(descriptor["dimension"], "any");
+    assert_eq!(descriptor["fields"][0]["name"], "speed");
+    let parsed: acacia_api_desc::ComponentDescriptor =
+        serde_json::from_value(descriptor.clone()).unwrap();
+    parsed.validate().unwrap();
+}

@@ -302,13 +302,25 @@ fn inspector_script_enable_and_remove_are_undoable() {
         .path()
         .join("preview/builds/editor/debug/scripts-native/native_behavior_manifest.json");
     std::fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey,
+    };
+    let descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("script://Rust/test::Mover").unwrap(),
+        "Mover",
+        "Mover",
+        ComponentCategory::Scripting,
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
     std::fs::write(
         manifest,
-        r#"{
+        serde_json::json!({
             "schemaVersion": 1,
             "behaviors": [{ "fullName": "test::Mover", "name": "Mover",
-                "typeId": 73, "callbackMask": 1, "dimension": "general", "fields": [] }]
-        }"#,
+                "typeId": 73, "callbackMask": 1, "descriptor": descriptor }]
+        })
+        .to_string(),
     )
     .unwrap();
     thread
