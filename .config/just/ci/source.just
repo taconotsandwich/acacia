@@ -17,7 +17,7 @@ _capture *args:
     source "$ACACIA_CI_RECIPES/common.sh"
     config
     root=$PWD; mode=commit; revision=HEAD
-    spec='{"schema":1,"backend":"kubernetes","cpus":2,"memory_mib":4096,"disk_mib":16384,"output_mib":64,"jobs":1,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"only":[],"artifacts":[],"command":null}'
+    spec='{"schema":1,"backend":"kubernetes","cpus":4,"memory_mib":4096,"disk_mib":16384,"output_mib":64,"jobs":1,"deadline":1800,"iterations":1,"cache_prefix":"acacia-ci","tiers":[],"only":[],"artifacts":[],"command":null}'
     image=
     [[ ! -f $CI_STATE/worker-image.json ]] || image=$(jq -r .reference "$CI_STATE/worker-image.json")
     name=$(identity)
@@ -51,7 +51,7 @@ _capture *args:
     trap 'rm -rf -- "$directory"' EXIT
     mkdir "$directory/input" "$directory/results"
     source=$(ci _snapshot "$root" "$directory/input/source.tar" "$mode" "$revision")
-    spec=$(jq --arg id "$name" --arg image "$image" --argjson source "$source" '. + {id:$id, image:$image, source:$source} | if .tiers == [] then .tiers=["fast"] else . end' <<<"$spec")
+    spec=$(jq --arg id "$name" --arg image "$image" --argjson source "$source" '. + {id:$id, image:$image, source:$source} | if .tiers == [] then .tiers=["general","unix-desktop"] else . end' <<<"$spec")
     cp -a "$CI_RECIPES" "$directory/input/recipes"
     cp "$CI_RECIPES/../../../containers/fedora/worker" "$directory/input/bootstrap"
     printf '%s\n' "$spec" | atomic "$directory/input/spec.json"

@@ -1,6 +1,6 @@
 # network protocol and replication units
 [group("network-integration"), group("network-fast"), group("general")]
-[metadata("id=net.protocol-unit", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.protocol-unit", "timeout=600", "kind=libtest")]
 net-protocol-unit:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --lib --features ffi-quic,insecure-skip-verify,dimension-2d -- --test-threads=1
 
@@ -72,19 +72,19 @@ net-native-node-spawn:
 
 # native_replication
 [group("network-integration"), group("network-fast"), group("general")]
-[metadata("id=net.native-replication", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.native-replication", "timeout=600", "kind=libtest")]
 net-native-replication:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test native_replication --features ffi-quic,insecure-skip-verify,dimension-2d -- --test-threads=1
 
 # native_script_rpc
 [group("network-integration"), group("network-fast"), group("general")]
-[metadata("id=net.native-script-rpc", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.native-script-rpc", "timeout=600", "kind=libtest")]
 net-native-script-rpc:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test native_script_rpc --features ffi-quic,insecure-skip-verify,dimension-2d -- --test-threads=1
 
 # Rust-only script transport, input receipts, and reconnect
 [group("network-integration"), group("network-fast"), group("general")]
-[metadata("id=net.native-transport", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.native-transport", "timeout=600", "kind=libtest")]
 net-native-transport:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --no-default-features --features native-script-replication,interest,dimension-2d,dimension-3d --test native_script_rpc transport:: -- --test-threads=1
 
@@ -156,13 +156,13 @@ net-websocket-only-sdk:
 
 # native libraries for network API tests
 [group("network-integration"), group("network-fast"), group("general")]
-[metadata("id=net.managed-native-ffi", "timeout=1800", "host=unix-desktop")]
+[metadata("id=net.managed-native-ffi", "timeout=1800")]
 net-managed-native-ffi:
     .config/just/managed-native-ffi --network
 
 # C# networking APIs and native listeners
 [group("network-integration"), group("network-fast"), group("general")]
-[metadata("id=net.managed-api", "timeout=600", "host=unix-desktop", "kind=dotnet", "resource=dotnet-output")]
+[metadata("id=net.managed-api", "timeout=600", "kind=dotnet", "resource=dotnet-output")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-network-ffi")]
@@ -187,97 +187,97 @@ net-managed-browser: net-managed-native-ffi
 
 # compiled C# node asset spawn and rollback
 [group("network-integration"), group("general")]
-[metadata("id=net.clr-node-spawn", "timeout=1800", "host=unix-desktop", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.clr-node-spawn", "timeout=1800", "kind=libtest", "resource=dotnet-output")]
 net-clr-node-spawn:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle serialized_asset_ref_nodeasset_loads_and_instantiates -- --exact --test-threads=1
 
 # compiled C# reparent under a node spawned in the same callback
 [group("network-integration"), group("general")]
-[metadata("id=net.clr-node-reparent", "timeout=1800", "host=unix-desktop", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.clr-node-reparent", "timeout=1800", "kind=libtest", "resource=dotnet-output")]
 net-clr-node-reparent:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing -- --exact --test-threads=1
 
 # compiled C# clone under a node spawned in the same callback
 [group("network-integration"), group("general")]
-[metadata("id=net.clr-node-clone", "timeout=1800", "host=unix-desktop", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.clr-node-clone", "timeout=1800", "kind=libtest", "resource=dotnet-output")]
 net-clr-node-clone:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone -- --exact --test-threads=1
 
 # compiled C# asset replication and hydrated Awake state
 [group("network-integration"), group("general")]
-[metadata("id=net.clr-asset-replication", "timeout=1800", "host=unix-desktop", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.clr-asset-replication", "timeout=1800", "kind=libtest", "resource=dotnet-output")]
 net-clr-asset-replication:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-networking,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle network::compiled_clr_asset_replication_preserves_initial_state_before_awake -- --exact --test-threads=1
 
 # authority
 [group("network-integration"), group("general")]
-[metadata("id=net.authority", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.authority", "timeout=600", "kind=libtest")]
 net-authority:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d authority:: -- --test-threads=1
 
 # core
 [group("network-integration"), group("general")]
-[metadata("id=net.core", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.core", "timeout=600", "kind=libtest")]
 net-core:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d net_core:: -- --test-threads=1
 
 # ffi
 [group("network-integration"), group("general")]
-[metadata("id=net.ffi", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.ffi", "timeout=600", "kind=libtest")]
 net-ffi:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d ffi:: -- --test-threads=1
 
 # integration
 [group("network-integration"), group("general")]
-[metadata("id=net.transports", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.transports", "timeout=600", "kind=libtest")]
 net-transports:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d cross_module:: -- --test-threads=1
 
 # interpolation
 [group("network-integration"), group("general")]
-[metadata("id=net.interpolation", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.interpolation", "timeout=600", "kind=libtest")]
 net-interpolation:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d interpolation:: -- --test-threads=1
 
 # managed_play_admission
 [group("network-integration"), group("general")]
-[metadata("id=net.managed-admission", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.managed-admission", "timeout=600", "kind=libtest")]
 net-managed-admission:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test managed_play_admission --features ffi-quic,insecure-skip-verify,dimension-2d -- --test-threads=1
 
 # prediction
 [group("network-integration"), group("general")]
-[metadata("id=net.prediction", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.prediction", "timeout=600", "kind=libtest")]
 net-prediction:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d prediction:: -- --test-threads=1
 
 # replication
 [group("network-integration"), group("general")]
-[metadata("id=net.replication", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.replication", "timeout=600", "kind=libtest")]
 net-replication:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d replication:: -- --test-threads=1
 
 # replication_budget
 [group("network-integration"), group("general")]
-[metadata("id=net.replication-budgets", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.replication-budgets", "timeout=600", "kind=libtest")]
 net-replication-budgets:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d replication_budget:: -- --test-threads=1
 
 # rpc
 [group("network-integration"), group("general")]
-[metadata("id=net.rpc", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.rpc", "timeout=600", "kind=libtest")]
 net-rpc:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d rpc:: -- --test-threads=1
 
 # schedule_ordering
 [group("network-integration"), group("general")]
-[metadata("id=net.schedule-ordering", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.schedule-ordering", "timeout=600", "kind=libtest")]
 net-schedule-ordering:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d schedule_ordering:: -- --test-threads=1
 
 # w45_review
 [group("network-integration"), group("general")]
-[metadata("id=net.transport-regressions", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=net.transport-regressions", "timeout=600", "kind=libtest")]
 net-transport-regressions:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --test integration --features ffi-quic,insecure-skip-verify,dimension-2d w45_review:: -- --test-threads=1
 

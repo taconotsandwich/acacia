@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_rhi::{
     AdapterInfo, AdapterRequest, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities,
     GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits, OpenedDevice, PowerClass,
-    RhiBackendFactory, RhiError, RhiFuture, RhiResult, SharedSurfaceTarget,
+    RhiBackendFactory, RhiError, RhiFuture, RhiResult, SharedSurfaceTarget, SoftwareAdapterPolicy,
 };
 
 use super::*;
@@ -189,6 +189,39 @@ fn viable_open_failures_fall_through_in_rank_order() {
     assert_eq!(attempts.len(), 2);
     assert_eq!(attempts[0].adapter.as_ref().unwrap().name, "discrete");
     assert_eq!(attempts[1].adapter.as_ref().unwrap().name, "integrated");
+    assert!(attempts
+        .iter()
+        .all(|attempt| matches!(attempt.outcome, SelectionOutcome::OpenFailed(_))));
+}
+
+#[test]
+fn allowing_software_tries_hardware_first_and_software_after() {
+    let id = backend_id(1);
+    let backend = provider(
+        "test",
+        id,
+        vec![
+            adapter(id, 0, "software", DeviceClass::Software),
+            adapter(id, 1, "integrated", DeviceClass::Integrated),
+        ],
+    );
+    let selection = AdapterSelection {
+        software: SoftwareAdapterPolicy::Allow,
+        ..AdapterSelection::default()
+    };
+
+    let error = expect_selection_error(pollster::block_on(backend.select_and_open(
+        None,
+        BackendRequirements::default(),
+        selection,
+    )));
+    let GpuError::NoAdapter(failure) = error else {
+        panic!("expected adapter selection failure");
+    };
+    let attempts = &failure.diagnostics.attempts;
+    assert_eq!(attempts.len(), 2);
+    assert_eq!(attempts[0].adapter.as_ref().unwrap().name, "integrated");
+    assert_eq!(attempts[1].adapter.as_ref().unwrap().name, "software");
     assert!(attempts
         .iter()
         .all(|attempt| matches!(attempt.outcome, SelectionOutcome::OpenFailed(_))));

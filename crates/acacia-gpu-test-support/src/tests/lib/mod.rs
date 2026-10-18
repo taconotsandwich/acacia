@@ -41,6 +41,10 @@ fn strict_adapter_parser_is_shared_from_the_owning_crate() {
         parse_gpu_test_adapter(Some(OsStr::new("software"))).unwrap(),
         acacia_gpu::SoftwareAdapterPolicy::Require
     );
+    assert_eq!(
+        parse_gpu_test_adapter(Some(OsStr::new("any"))).unwrap(),
+        acacia_gpu::SoftwareAdapterPolicy::Allow
+    );
     assert!(parse_gpu_test_adapter(Some(OsStr::new("auto"))).is_err());
 }
 

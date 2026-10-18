@@ -154,6 +154,7 @@ check cmp "" cmp --version
 check flock "" flock --version
 check ip /usr/sbin/ip command -v ip
 check tc /usr/sbin/tc command -v tc
+check qemu "" qemu-system-aarch64 --version
 # The build sandbox's default seccomp profile blocks unshare. The Containerfile
 # marks only that invocation; normal invocations run the live kernel probes.
 if [[ "${ACACIA_IMAGE_BUILD:-0}" != 1 ]]; then
@@ -220,7 +221,7 @@ check chrome "Google Chrome for Testing $ACACIA_IMAGE_CHROME_FOR_TESTING" "$ACAC
 check vulkan-icds "" bash -c '! ls /usr/share/vulkan/icd.d 2>/dev/null | grep -E "^(asahi|broadcom|freedreno|panfrost|powervr_mesa)_icd"'
 soft vulkan bash -c 'vulkaninfo --summary 2>/dev/null | grep -E "deviceName" | head -n 1'
 # llvmpipe's output moves with Mesa and LLVM, which dnf updates with the rest of
-# the packages. gpu-software.video-presentation's SOFTWARE_TOLERANCE was
+# the packages. gpu.video-presentation's SOFTWARE_TOLERANCE was
 # measured on the pinned versions, so others fail here until it is measured
 # again and the pins follow.
 check llvmpipe "Mesa $ACACIA_IMAGE_LLVMPIPE_MESA (LLVM $ACACIA_IMAGE_LLVMPIPE_LLVM)" llvmpipe_versions

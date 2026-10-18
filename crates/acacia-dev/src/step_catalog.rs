@@ -63,7 +63,14 @@ pub(crate) enum EnvValue {
     Workspace(String),
 }
 
-const HOSTS: &[&str] = &["unix-desktop", "macos-aarch64", "linux-x86_64"];
+// The gates .config/just/run-steps accepts.
+const HOSTS: &[&str] = &[
+    "unix-desktop",
+    "macos",
+    "macos-aarch64",
+    "linux",
+    "linux-x86_64",
+];
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
 pub(crate) const RESOURCES: &[&str] = &[
     "acacia-acceptance-bin",
@@ -77,6 +84,7 @@ pub(crate) const RESOURCES: &[&str] = &[
     "nostd-host",
     "project-play-build",
     "runtime-wasm",
+    "server-images",
     "target-device",
     "ui-session",
 ];
@@ -98,6 +106,8 @@ impl CatalogStep {
             (Some("macos-gui"), _) => "macos-gui",
             (_, Some("linux-x86_64")) => "linux-x86_64",
             (_, Some("macos-aarch64")) => "macos-aarch64",
+            (_, Some("linux")) => "linux",
+            (_, Some("macos")) => "macos",
             (_, Some("unix-desktop")) => "unix-desktop",
             _ => "headless",
         }

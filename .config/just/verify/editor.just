@@ -1,18 +1,18 @@
 # compiled Play child fixture
-[group("fast"), group("editor"), group("general")]
+[group("fast"), group("editor"), group("unix-desktop")]
 [metadata("id=editor.play-child-fixture", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 editor-play-child-fixture:
     rm -f target/acacia-dev/play-child-fixture/debug/acacia-play-child
     env -u CARGO_BUILD_TARGET cargo run -p acacia-dev -- fixture play-child
 
 # Project Rust script build, rebuild, and selection
-[group("fast"), group("general")]
+[group("fast"), group("unix-desktop")]
 [metadata("id=editor.project-play", "timeout=3600", "host=unix-desktop", "resource=project-play-build", "kind=libtest")]
 editor-project-play:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact --test-threads=1
 
 # managed editor declaration fixture
-[group("fast"), group("editor"), group("general")]
+[group("fast"), group("editor"), group("unix-desktop")]
 [metadata("id=editor.managed-declarations", "timeout=600", "host=unix-desktop", "resource=dotnet-output")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -24,7 +24,7 @@ editor-managed-declarations:
     .config/just/require-produced target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.dll target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Engine.dll target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.runtimeconfig.json
 
 # editor CLI session tests
-[group("fast"), group("editor"), group("general")]
+[group("fast"), group("editor"), group("unix-desktop")]
 [metadata("id=editor.cli-session", "timeout=1200", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
@@ -32,10 +32,12 @@ editor-cli-session: import-fixture-worker editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-cli --features import-worker-fixtures --lib
 
 # Native and managed declaration rebuild completion
-[group("editor"), group("general")]
-[metadata("id=editor.declaration-reload", "timeout=3600", "host=unix-desktop", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[group("editor"), group("unix-desktop")]
+[metadata("id=editor.declaration-reload", "timeout=3600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
@@ -43,40 +45,40 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
     env -u CARGO_BUILD_TARGET -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-shell --bin acacia-editor-shell --features import-worker-fixtures background_work::builds::tests::declaration_reload:: -- --ignored --test-threads=1
 
 # editor workflow tests
-[group("editor"), group("general")]
+[group("editor"), group("unix-desktop")]
 [metadata("id=editor.workflows", "timeout=720", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-workflows: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- workflows::
 
 # editor UX snapshot tests
-[group("editor"), group("general")]
+[group("editor"), group("unix-desktop")]
 [metadata("id=editor.ux-snapshots", "timeout=600", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-ux-snapshots: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- ux_snapshots::
 
 # project fixture preparation before gameplay entry
-[group("test-framework"), group("general")]
+[group("test-framework"), group("unix-desktop")]
 [metadata("id=editor.project-tests-enter-hooks", "timeout=1800", "host=unix-desktop", "kind=libtest")]
 editor-project-tests-enter-hooks:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::tests::enter_hooks -- --test-threads=1
 
 # project test console evidence and startup diagnostics
-[group("test-framework"), group("general")]
+[group("test-framework"), group("unix-desktop")]
 [metadata("id=editor.project-tests-logs", "timeout=1800", "host=unix-desktop", "kind=libtest")]
 editor-project-tests-logs:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::tests::logs -- --test-threads=1
 
 # project test authoring sessions and production routes
-[group("test-framework"), group("general")]
+[group("test-framework"), group("unix-desktop")]
 [metadata("id=editor.project-tests-authoring", "timeout=1800", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-project-tests-authoring: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::testing::editor::tests -- --test-threads=1
 
 # native project test isolation and gameplay conformance
-[group("test-framework"), group("general")]
+[group("test-framework"), group("unix-desktop")]
 [metadata("id=editor.project-tests-native", "timeout=7200", "host=unix-desktop", "resource=project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-native:

@@ -62,6 +62,10 @@ fn oracle_config() -> RuntimeConfig {
     {
         acacia_gpu::SoftwareAdapterPolicy::Forbid => acacia_loader::SoftwareAdapterPolicy::Forbid,
         acacia_gpu::SoftwareAdapterPolicy::Require => acacia_loader::SoftwareAdapterPolicy::Require,
+        // A player manifest names one adapter class; it has no "either".
+        acacia_gpu::SoftwareAdapterPolicy::Allow => {
+            panic!("the activity oracle needs ACACIA_GPU_TEST_ADAPTER=hardware or software")
+        }
     };
     config
 }

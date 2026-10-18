@@ -1,23 +1,23 @@
 # NodeComponent authored compiler diagnostics
 [group("macro-diagnostics"), group("general")]
-[metadata("id=quality.node-component-diagnostics", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=quality.node-component-diagnostics", "timeout=600", "kind=libtest")]
 quality-node-component-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-node --no-default-features --features std --test node_component_diagnostics
 
 # Rust scripting authored compiler diagnostics
 [group("macro-diagnostics"), group("general")]
-[metadata("id=quality.scripting-diagnostics", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=quality.scripting-diagnostics", "timeout=600", "kind=libtest")]
 quality-scripting-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-script-rs --no-default-features --features std,plugin --test scripting_diagnostics
 
 # active toolchain and tool pins
-[group("quality"), group("general")]
+[group("quality"), group("unix-desktop")]
 [metadata("id=quality.toolchain-pins", "timeout=300", "host=unix-desktop")]
 quality-toolchain-pins:
     cargo run -p acacia-dev -- check toolchain
 
 # workspace dependency boundary contract
-[group("quality"), group("general")]
+[group("quality"), group("unix-desktop")]
 [metadata("id=quality.dependency-contract", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -40,31 +40,31 @@ quality-warnings-runtime-clean:
     just warnings-runtime
 
 # editor warnings
-[group("quality"), group("general")]
+[group("quality"), group("unix-desktop")]
 [metadata("id=quality.warnings-editor", "timeout=1800", "host=unix-desktop")]
 quality-warnings-editor:
     just warnings-editor
 
 # cargo-machete unused-dependency gate
-[group("quality"), group("general")]
+[group("quality"), group("unix-desktop")]
 [metadata("id=quality.cargo-machete", "timeout=300", "host=unix-desktop")]
 quality-cargo-machete:
     just machete
 
 # shipped player copyleft gate
 [group("quality"), group("general")]
-[metadata("id=quality.engine-copyleft", "timeout=600", "host=unix-desktop")]
+[metadata("id=quality.engine-copyleft", "timeout=600")]
 quality-engine-copyleft:
     just copyleft
 
 # cargo-deny supply-chain policy
-[group("quality"), group("general")]
+[group("quality"), group("unix-desktop")]
 [metadata("id=quality.cargo-deny", "timeout=600", "host=unix-desktop")]
 quality-cargo-deny:
     just deny
 
 # ratcheted workspace line-coverage floor
-[group("quality"), group("general")]
+[group("quality"), group("unix-desktop")]
 [metadata("id=quality.coverage-floor", "timeout=7200", "host=unix-desktop")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
@@ -75,12 +75,12 @@ quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptan
 
 # ratcheted mutation-score floor for the pinned render scope
 [group("quality"), group("general")]
-[metadata("id=quality.mutation-score", "timeout=600", "host=unix-desktop")]
+[metadata("id=quality.mutation-score", "timeout=600")]
 quality-mutation-score:
     cargo run -p acacia-dev -- mutants render
 
 # NativeAOT compile-and-link of the managed boundary
-[group("quality"), group("general")]
+[group("quality"), group("unix-desktop")]
 [metadata("id=quality.nativeaot-link", "timeout=1800", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
 quality-nativeaot-link:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-build --test integration nativeaot_engine::engine_publishes_through_nativeaot -- --ignored --exact

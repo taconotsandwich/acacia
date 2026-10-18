@@ -7,7 +7,7 @@ fn args(values: &[&str]) -> Vec<String> {
 fn usage() -> String {
     "usage: acacia-dev probe <gpu-adapter|av1-video-decode-queue|apple-hardware-av1-decoder|\
      audio-output-device|linux-network-isolation|packed-player-host|android-device|ios-device|\
-     windows-device|linux-kde-gui|macos-gui|chrome-for-testing>"
+     windows-device|linux-kde-gui|macos-gui|chrome-for-testing|qemu>"
         .to_owned()
 }
 
@@ -225,6 +225,43 @@ fn audio_output_probe_controls_capability_availability() {
     };
     assert!(reason.contains("audio-output-device"));
     assert!(reason.contains("injected missing output device"));
+}
+
+#[test]
+fn qemu_is_unavailable_only_when_it_is_not_on_path() {
+    use std::{
+        io::{Error, ErrorKind},
+        os::unix::process::ExitStatusExt,
+        process::{ExitStatus, Output},
+    };
+
+    let output = |code| Output {
+        status: ExitStatus::from_raw(code),
+        stdout: Vec::new(),
+        stderr: Vec::new(),
+    };
+    assert_eq!(classify_qemu(Ok(output(0))), CapabilityPreflight::Ready);
+    let CapabilityPreflight::Unavailable(reason) =
+        classify_qemu(Err(Error::from(ErrorKind::NotFound)))
+    else {
+        panic!("a missing qemu-system-aarch64 must be unavailable");
+    };
+    assert!(
+        reason.contains("qemu-system-aarch64 is not on PATH"),
+        "{reason}"
+    );
+    for broken in [
+        classify_qemu(Ok(output(1 << 8))),
+        classify_qemu(Err(Error::from(ErrorKind::PermissionDenied))),
+    ] {
+        let CapabilityPreflight::Failed(reason) = broken else {
+            panic!("a qemu-system-aarch64 that does not run must fail");
+        };
+        assert!(
+            reason.starts_with("qemu capability preflight failed: "),
+            "{reason}"
+        );
+    }
 }
 
 #[test]

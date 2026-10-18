@@ -8,7 +8,7 @@ up *args:
     exec 9>"$CI_STATE/.infrastructure.lock"
     flock 9
     if [[ ! -f $CI_STATE/config.json ]]; then
-        settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"cpus":4,"memory_mib":8192,"max_runs":2,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6"}'
+        settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"cpus":8,"memory_mib":8192,"max_runs":2,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6"}'
         while (($#)); do
             case $1 in
                 --cluster|--node-image) key=${1#--}; key=${key//-/_}; settings=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$settings"); shift 2 ;;

@@ -1,6 +1,6 @@
 use std::ffi::OsStr;
 
-use acacia_rhi::{DeviceClass, SoftwareAdapterPolicy};
+use acacia_rhi::SoftwareAdapterPolicy;
 
 use crate::{GpuDevice, GpuError, GraphicsConfig};
 
@@ -8,7 +8,7 @@ pub const GPU_TEST_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "{} must be unset, 'hardware', or 'software', but was {:?}",
+    "{} must be unset, 'hardware', 'software', or 'any', but was {:?}",
     GPU_TEST_ADAPTER_ENV,
     .value
 )]
@@ -23,6 +23,7 @@ pub fn parse_gpu_adapter_policy(
         None => Ok(SoftwareAdapterPolicy::Forbid),
         Some(value) if value == OsStr::new("hardware") => Ok(SoftwareAdapterPolicy::Forbid),
         Some(value) if value == OsStr::new("software") => Ok(SoftwareAdapterPolicy::Require),
+        Some(value) if value == OsStr::new("any") => Ok(SoftwareAdapterPolicy::Allow),
         Some(value) => Err(GpuAdapterPolicyParseError {
             value: value.to_string_lossy().into_owned(),
         }),
@@ -52,11 +53,7 @@ pub fn validate_gpu_adapter(
     policy: SoftwareAdapterPolicy,
 ) -> Result<GpuDevice, GpuError> {
     let selected = device.adapter_info().device_class;
-    let valid = match policy {
-        SoftwareAdapterPolicy::Forbid => selected != DeviceClass::Software,
-        SoftwareAdapterPolicy::Require => selected == DeviceClass::Software,
-    };
-    if valid {
+    if policy.admits(selected) {
         return Ok(device);
     }
     let expected = expected_adapter(policy);
@@ -70,5 +67,6 @@ fn expected_adapter(policy: SoftwareAdapterPolicy) -> &'static str {
     match policy {
         SoftwareAdapterPolicy::Forbid => "hardware",
         SoftwareAdapterPolicy::Require => "software",
+        SoftwareAdapterPolicy::Allow => "any",
     }
 }

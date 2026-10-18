@@ -1,5 +1,5 @@
 # editor input route UX snapshot
-[group("input"), group("general")]
+[group("input"), group("unix-desktop")]
 [metadata("id=input.route-snapshot", "timeout=690", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 input-route-snapshot: import-fixture-worker

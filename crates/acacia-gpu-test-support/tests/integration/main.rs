@@ -168,8 +168,7 @@ fn defines(names: &[&str]) -> BTreeSet<String> {
 }
 
 fn downlevel_device() -> Result<wgpu::Device, String> {
-    let require_software = acacia_gpu_test_support::gpu_test_adapter_policy()
-        == acacia_gpu::SoftwareAdapterPolicy::Require;
+    let policy = acacia_gpu_test_support::gpu_test_adapter_policy();
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::PRIMARY,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
@@ -190,14 +189,20 @@ fn downlevel_device() -> Result<wgpu::Device, String> {
     let adapter = adapters
         .into_iter()
         .find(|adapter| {
-            (adapter.get_info().device_type == wgpu::DeviceType::Cpu) == require_software
+            let software = adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+            let admitted = match policy {
+                acacia_gpu::SoftwareAdapterPolicy::Forbid => !software,
+                acacia_gpu::SoftwareAdapterPolicy::Require => software,
+                acacia_gpu::SoftwareAdapterPolicy::Allow => true,
+            };
+            admitted
                 && adapter.limits().max_storage_buffers_per_shader_stage >= STORAGE_BUFFER_LIMIT
         })
         .ok_or_else(|| {
-            let expected = if require_software {
-                "software"
-            } else {
-                "hardware"
+            let expected = match policy {
+                acacia_gpu::SoftwareAdapterPolicy::Forbid => "hardware",
+                acacia_gpu::SoftwareAdapterPolicy::Require => "software",
+                acacia_gpu::SoftwareAdapterPolicy::Allow => "any",
             };
             format!(
                 "required {expected} wgpu adapter with four storage buffers unavailable; \

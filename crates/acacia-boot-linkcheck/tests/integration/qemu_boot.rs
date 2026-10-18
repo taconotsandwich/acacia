@@ -14,6 +14,7 @@ use wait_timeout::ChildExt;
 const BARE_TARGET: &str = "aarch64-unknown-none";
 const LINKME_SECTION: &str = "linkme_SCRIPT_RECORD_BUILDERS";
 const QEMU: &str = "qemu-system-aarch64";
+const REQUIRE_QEMU_ENV: &str = "ACACIA_REQUIRE_QEMU";
 const SCRIPT_NAME: &str = "acacia_boot_linkcheck::Ticker";
 const INIT_FAILURE_STATUS: i32 = 64;
 const QEMU_TIMEOUT: Duration = Duration::from_secs(60);
@@ -33,12 +34,10 @@ fn build_qemu_elf() -> Result<Option<PathBuf>, String> {
         return Ok(None);
     }
     if !qemu_is_available()? {
-        eprintln!("skipping QEMU boot test: {QEMU} is not on PATH");
-        return Ok(None);
+        return skip(format!("{QEMU} is not on PATH"));
     }
     if !target_is_installed()? {
-        eprintln!("skipping QEMU boot test: rustup target {BARE_TARGET} is not installed");
-        return Ok(None);
+        return skip(format!("rustup target {BARE_TARGET} is not installed"));
     }
 
     let _cargo_lock = support::lock_cargo();
@@ -88,6 +87,17 @@ fn build_qemu_elf() -> Result<Option<PathBuf>, String> {
     }
     verify_linkme_section(&elf)?;
     Ok(Some(elf))
+}
+
+// A run that sets ACACIA_REQUIRE_QEMU=1 fails instead of passing untested.
+fn skip(reason: String) -> Result<Option<PathBuf>, String> {
+    match env::var_os(REQUIRE_QEMU_ENV) {
+        Some(value) if value == "1" => Err(format!("{REQUIRE_QEMU_ENV}=1 but {reason}")),
+        _ => {
+            eprintln!("skipping QEMU boot test: {reason}");
+            Ok(None)
+        }
+    }
 }
 
 fn qemu_is_available() -> Result<bool, String> {

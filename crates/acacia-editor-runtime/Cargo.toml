@@ -444,3 +444,11 @@ required-features = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-video",
 ]
+
+# The offscreen render tests need a GPU adapter, so gpu.runtime-offscreen-render
+# runs them by name with the adapter required, and a plain `cargo test` leaves
+# them out. They keep their own binary for its process-wide lock: concurrent
+# wgpu instances crash the Vulkan loader.
+[[test]]
+name = "render_frame"
+test = false

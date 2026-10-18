@@ -101,8 +101,8 @@ linux-ui	reject SSH-only session without DISPLAY or WAYLAND_DISPLAY	action.linux
 linux-ui	reject missing XDG_RUNTIME_DIR session bus	action.linux-ui.reject-missing-xdg-runtime-dir-session-bus	deferred	formal.fast.dev-tests
 linux-ui	reject non-KDE desktop for strict KDE coverage	action.linux-ui.reject-non-kde-desktop-for-strict-kde-coverage	deferred	formal.fast.dev-tests
 linux-ui	reject inconsistent KDE Wayland session variables	action.linux-ui.reject-inconsistent-kde-wayland-session-variables	deferred	formal.fast.dev-tests
-linux-ui	verify GPU adapter and viewport render readback	action.linux-ui.verify-gpu-adapter-and-viewport-render-readback	deferred	formal.ui-linux.viewport-render
-linux-ui	verify viewport resize readback	action.linux-ui.verify-viewport-resize-readback	deferred	formal.ui-linux.viewport-resize
+linux-ui	verify GPU adapter and viewport render readback	action.linux-ui.verify-gpu-adapter-and-viewport-render-readback	deferred	formal.viewport.render-readback
+linux-ui	verify viewport resize readback	action.linux-ui.verify-viewport-resize-readback	deferred	formal.viewport.resize-readback
 linux-ui	drive KDE window focus keyboard pointer canvas hit testing and text input	action.linux-ui.drive-kde-window-focus-keyboard-pointer-canvas-hit-testing-and-text-input	deferred	-
 linux-ui	inspect UI document style controls and linked CSS edits in KDE	action.linux-ui.inspect-ui-document-style-controls-and-linked-css-edits-in-kde	deferred	-
 linux-ui	select tilemap cells and verify viewport overlays in KDE	action.linux-ui.select-tilemap-cells-and-verify-viewport-overlays-in-kde	deferred	-
@@ -113,8 +113,8 @@ linux-ui	drive project dialog node selection rename inspector panel switching an
 mac-ui	detect logged-in macOS GUI session	action.mac-ui.detect-logged-in-macos-gui-session	covered	formal.ui-mac.preflight
 mac-ui	reject SSH-only session without logged-in GUI access	action.mac-ui.reject-ssh-only-session-without-logged-in-gui-access	covered	formal.fast.dev-tests
 mac-ui	reject missing AppKit environment	action.mac-ui.reject-missing-appkit-environment	covered	formal.fast.dev-tests
-mac-ui	verify Metal adapter and viewport render readback	action.mac-ui.verify-metal-adapter-and-viewport-render-readback	covered	formal.ui-mac.viewport-render
-mac-ui	verify viewport resize readback	action.mac-ui.verify-viewport-resize-readback	covered	formal.ui-mac.viewport-resize
+mac-ui	verify Metal adapter and viewport render readback	action.mac-ui.verify-metal-adapter-and-viewport-render-readback	covered	formal.viewport.render-readback
+mac-ui	verify viewport resize readback	action.mac-ui.verify-viewport-resize-readback	covered	formal.viewport.resize-readback
 mac-ui	drive native focus keyboard pointer canvas hit testing and text input	action.mac-ui.drive-native-focus-keyboard-pointer-canvas-hit-testing-and-text-input	deferred	-
 mac-ui	inspect UI document style controls and linked CSS edits on macOS	action.mac-ui.inspect-ui-document-style-controls-and-linked-css-edits-on-macos	deferred	-
 mac-ui	select tilemap cells and verify viewport overlays on macOS	action.mac-ui.select-tilemap-cells-and-verify-viewport-overlays-on-macos	deferred	-

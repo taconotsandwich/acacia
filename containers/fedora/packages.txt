@@ -40,6 +40,7 @@ openssl-devel
 pipewire-alsa
 pkgconf-pkg-config
 python3
+qemu-system-aarch64
 rsync
 spectacle
 systemd

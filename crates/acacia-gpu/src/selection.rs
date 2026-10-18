@@ -6,7 +6,7 @@ use acacia_ecs::Resource;
 use acacia_rhi::{
     AdapterInfo, AdapterRequest, AdapterSelection, BackendId, DeviceClass, DeviceDescriptor,
     DevicePreference, Fact, GraphicsRequirements, OpenedDevice, RhiBackendFactory,
-    SharedSurfaceTarget, SoftwareAdapterPolicy,
+    SharedSurfaceTarget,
 };
 
 use crate::GpuError;
@@ -274,12 +274,7 @@ fn rejection_reason(
     requirements: &BackendRequirements,
     selection: AdapterSelection,
 ) -> Option<SelectionOutcome> {
-    let is_software = adapter.device_class == DeviceClass::Software;
-    let rejected_by_software = match selection.software {
-        SoftwareAdapterPolicy::Forbid => is_software,
-        SoftwareAdapterPolicy::Require => !is_software,
-    };
-    if rejected_by_software {
+    if !selection.software.admits(adapter.device_class) {
         return Some(SelectionOutcome::RejectedBySoftwarePolicy);
     }
     let selected = requirements

@@ -16,6 +16,11 @@ gpu-adapter-hardware:
 gpu-adapter-software:
     @cargo run -p acacia-dev -- probe gpu-adapter
 
+# Ready when a GPU adapter of either class opens, hardware first.
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+gpu-adapter-any:
+    @cargo run -p acacia-dev -- probe gpu-adapter
+
 # Ready when the hardware GPU adapter has an AV1 decode queue.
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 av1-video-decode-queue:
@@ -60,3 +65,7 @@ macos-gui:
 # Ready when ACACIA_CHROME_FOR_TESTING_PATH names the pinned Chrome for Testing.
 chrome-for-testing:
     @cargo run -p acacia-dev -- probe chrome-for-testing
+
+# Ready when qemu-system-aarch64 is on PATH.
+qemu:
+    @cargo run -p acacia-dev -- probe qemu

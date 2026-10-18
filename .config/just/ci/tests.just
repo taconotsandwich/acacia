@@ -20,7 +20,7 @@ test:
     bash -n "$CI_RECIPES/common.sh"
     record 'every shell recipe parses as Bash'
     ci _test-catalog
-    record 'required baseline recipes match their supported host selections'
+    record 'required baseline recipes match their host selections, general steps are ungated and required, and each platform tier keeps its gate or probe'
     ci _test-state
     record 'state publication and complete inventories propagate producer failures'
     ci _test-evidence
@@ -123,6 +123,13 @@ test:
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "failed" and .metrics[0].exit_code == 124' "${result[0]}"
     record 'ordinary exit 124 is not confused with the worker deadline'
+    check jq -e '.tiers == ["general","unix-desktop"]' <<<"$spec"
+    record 'a submission without a tier selects general and unix-desktop'
+    check jq -e '.cpus == 4 and .memory_mib == 4096' <<<"$spec"
+    record 'a submission without a budget asks for 4 CPUs and 4 GiB'
+    settings=$(jq -r '.recipes.up.body[] | map(strings) | join("")' "$temporary/recipes.json" | sed -n "s/^ *settings='\(.*\)'$/\1/p")
+    check jq -e --argjson spec "$spec" '.cpus >= .max_runs * $spec.cpus and .memory_mib >= .max_runs * $spec.memory_mib' <<<"$settings"
+    record 'the default cluster holds max_runs default submissions side by side'
     cat >"$root/justfile" <<'JUST'
     set positional-arguments
     plan *args:

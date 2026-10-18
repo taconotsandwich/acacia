@@ -68,7 +68,7 @@ fn high_risk_action_bindings_retain_reviewed_semantic_owners() {
         "mac-ui",
         "verify Metal adapter and viewport render readback",
         ActionDisposition::Covered,
-        &["formal.ui-mac.viewport-render"],
+        &["formal.viewport.render-readback"],
     );
     assert_binding(
         "mac-ui",
