@@ -1,9 +1,9 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
-#[cfg(feature = "immediate")]
 use acacia_ecs::Phase;
 
 use crate::camera::CameraViewportProviders;
+use crate::depth_resolve::prepare_depth_resolve_gpu;
 use crate::graph::RenderGraph;
 #[cfg(feature = "immediate")]
 use crate::immediate::{
@@ -20,6 +20,9 @@ impl Plugin for RenderCorePlugin {
     fn build(&self, app: &mut App) {
         app.register_settings::<RenderPipelineSettings>();
         app.add_resource(RenderGraph::new(0, 0));
+        prepare_depth_resolve_gpu(&mut app.world);
+        app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, prepare_depth_resolve_gpu);
         #[cfg(feature = "immediate")]
         {
             app.add_resource(ImmediateDrawQueue::new());

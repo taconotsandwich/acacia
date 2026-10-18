@@ -139,6 +139,7 @@ fn editor_viewport_renders_ui_after_2d_world_before_composite() {
             .unwrap_or_else(|| panic!("missing render feature {id} in {ids:?}"))
     };
 
+    let world_sprites = pos("acacia::world_sprites");
     let tonemap = pos("acacia::tonemap");
     let render2d = pos("acacia::render2d");
     let world_ui = pos("acacia::ui_world_space");
@@ -149,8 +150,12 @@ fn editor_viewport_renders_ui_after_2d_world_before_composite() {
     let immediate_overlay = pos("acacia::immediate_overlay");
 
     assert!(
+        world_sprites < tonemap,
+        "the sprites a 3D view sees must draw among its meshes before tonemap, got {ids:?}"
+    );
+    assert!(
         tonemap < render2d,
-        "2D world must draw into LDR after tonemap, got {ids:?}"
+        "a Camera2D's layer must draw into LDR after tonemap, got {ids:?}"
     );
     assert!(
         render2d < world_ui,

@@ -1,19 +1,28 @@
+use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
 use acacia_render3d::components::MeshFilter3D;
-use acacia_render3d::{Camera3D, Projection};
-use glam::camera::rh::proj::directx::perspective;
-use glam::camera::rh::view::look_at_mat4;
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
 use super::drawing::{project_world_point, OverlayMarks};
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+use super::picking2d;
 use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
 use super::ViewportRenderer;
 
 impl ViewportRenderer {
+    /// Outline the selected node's mesh bounds or sprite quad, through the
+    /// camera the scene view draws its 3D world from: in the 2D view that
+    /// camera shows the z = 0 plane as the 2D layer does.
     pub(super) fn draw_selection_overlay(&self, marks: &mut OverlayMarks) {
         let Some(entity) = self.selected_entity() else {
             return;
         };
+        let view_proj = self.editor_view_projection_3d();
+        self.draw_mesh_outline(marks, entity, view_proj);
+        self.draw_sprite_outline(marks, entity, view_proj);
+    }
+
+    fn draw_mesh_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4) {
         let Some(filter) = self.app.world.get_component::<MeshFilter3D>(entity) else {
             return;
         };
@@ -23,31 +32,6 @@ impl ViewportRenderer {
         let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        let width = self.width.max(1) as f32;
-        let height = self.height.max(1) as f32;
-        let aspect = width / height;
-        let camera_transform = self.editor_camera.global_transform();
-        let camera = self.app.world.get_component::<Camera3D>(self.camera);
-        let projection = match camera.as_ref() {
-            Some(camera) => match &camera.projection {
-                Projection::Perspective {
-                    fov_y, near, far, ..
-                } => perspective(*fov_y, aspect, *near, *far),
-                _ => camera.projection_matrix(),
-            },
-            None => perspective(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
-        };
-        let view = camera
-            .as_ref()
-            .map(|camera| camera.view_matrix(&camera_transform))
-            .unwrap_or_else(|| {
-                look_at_mat4(
-                    camera_transform.position,
-                    self.editor_camera.target(),
-                    camera_transform.rotation * Vec3::Y,
-                )
-            });
-        let view_proj = projection * view;
         let min = Vec3::from_array(mesh.bounds.min);
         let max = Vec3::from_array(mesh.bounds.max);
         let corners = [
@@ -61,8 +45,10 @@ impl ViewportRenderer {
             Vec3::new(min.x, max.y, max.z),
         ];
         let projected = corners.map(|corner| {
-            let world = transform.position + transform.rotation * (corner * transform.scale);
-            project_world_point(world, view_proj, width, height)
+            self.project_to_screen(
+                transform.position + transform.rotation * (corner * transform.scale),
+                view_proj,
+            )
         });
         const EDGES: [(usize, usize); 12] = [
             (0, 1),
@@ -83,5 +69,33 @@ impl ViewportRenderer {
                 marks.line(a, b, VIEWPORT_SELECTION_ACCENT_RGBA);
             }
         }
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn draw_sprite_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4) {
+        let Some(corners) = picking2d::sprite_corners(self, entity) else {
+            return;
+        };
+        let projected = corners.map(|corner| self.project_to_screen(corner.extend(0.0), view_proj));
+        for index in 0..projected.len() {
+            let next = (index + 1) % projected.len();
+            if let (Some(a), Some(b)) = (projected[index], projected[next]) {
+                marks.line(a, b, VIEWPORT_SELECTION_ACCENT_RGBA);
+            }
+        }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn draw_sprite_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4) {
+        let _ = (marks, entity, view_proj);
+    }
+
+    fn project_to_screen(&self, world: Vec3, view_proj: Mat4) -> Option<(i32, i32)> {
+        project_world_point(
+            world,
+            view_proj,
+            self.width.max(1) as f32,
+            self.height.max(1) as f32,
+        )
     }
 }

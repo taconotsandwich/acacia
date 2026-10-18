@@ -21,16 +21,39 @@ fn variant_count(registries: &[CrateRegistry]) -> usize {
 #[test]
 fn render_only_selects_no_draw_shaders() {
     let registries = player_shader_registries(&["acacia-core", "acacia-rendering"]);
-    assert!(set_names(&registries).is_empty());
-    assert_eq!(variant_count(&registries), 0);
+    // Only the render graph's own resolve of multisampled depth.
+    assert_eq!(set_names(&registries), BTreeSet::from(["depth_resolve"]));
+    assert_eq!(variant_count(&registries), 1);
 }
 
 #[test]
 fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
     let registries =
         player_shader_registries(&["acacia-core", "acacia-rendering", "acacia-rendering2d"]);
-    assert_eq!(set_names(&registries), BTreeSet::from(["sprite"]));
-    assert_eq!(variant_count(&registries), 4);
+    assert_eq!(
+        set_names(&registries),
+        BTreeSet::from(["depth_resolve", "sprite"])
+    );
+    assert_eq!(variant_count(&registries), 5);
+}
+
+#[test]
+fn scene_referred_sprites_need_both_2d_and_3d_rendering() {
+    let scene_referred = |packages: &[&str]| {
+        set_names(&player_shader_registries(packages)).contains("sprite_scene_referred")
+    };
+    assert!(!scene_referred(&["acacia-rendering", "acacia-rendering2d"]));
+    assert!(!scene_referred(&[
+        "acacia-rendering",
+        "acacia-post",
+        "acacia-rendering3d"
+    ]));
+    assert!(scene_referred(&[
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-post",
+        "acacia-rendering3d",
+    ]));
 }
 
 #[test]

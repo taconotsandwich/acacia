@@ -46,6 +46,7 @@ use crate::instance::{
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
 };
 use crate::parallax::ParallaxOffset;
+use crate::pipeline::SpriteTargetSpace;
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
 use crate::sort::sprite_sort_key;

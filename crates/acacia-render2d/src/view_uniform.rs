@@ -1,5 +1,6 @@
 //! `SpriteViewBuffer` — GPU uniform buffer + bind group holding the active
-//! `Camera2D`'s orthographic view-projection matrix.
+//! `Camera2D`'s orthographic view-projection matrix, or a 3D camera's view and
+//! the scale into its scene-referred light.
 //!
 //! Built lazily once `SpriteRenderResources` is ready (the bind group layout
 //! comes from there). Updated each frame by
@@ -73,7 +74,7 @@ impl SpriteViewBuffer {
 
 #[derive(Default)]
 struct SpriteViewUniformState {
-    last_key: Option<[[u32; 4]; 4]>,
+    last_key: Option<[u32; 20]>,
 }
 
 impl Resource for SpriteViewUniformState {}
@@ -103,8 +104,8 @@ pub fn build_view_projection(
     proj * view
 }
 
-fn view_uniform_key(uniform: &ViewUniform) -> [[u32; 4]; 4] {
-    uniform.view_projection.map(|col| col.map(f32::to_bits))
+fn view_uniform_key(uniform: &ViewUniform) -> [u32; 20] {
+    bytemuck::cast(*uniform)
 }
 
 pub(crate) fn sprite_view_data(
@@ -123,9 +124,7 @@ pub(crate) fn sprite_view_data(
             target_texture: (camera.camera.target_texture != 0)
                 .then_some(camera.camera.target_texture),
         },
-        ViewUniform {
-            view_projection: view_projection.to_cols_array_2d(),
-        },
+        ViewUniform::new(view_projection.to_cols_array_2d(), 1.0),
     )
 }
 
@@ -184,15 +183,18 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
     upload_sprite_view_uniform(world, &uniform, created_buffer);
 }
 
-/// Write a 3D camera's `view_projection` into `SpriteViewBuffer`, so the
-/// draws that follow render the sprites in its world.
-pub(crate) fn prepare_world_sprite_view_uniform(world: &mut World, view_projection: Mat4) {
+/// Write a 3D camera's `view_projection` and the `color_scale` into its
+/// scene-referred light into `SpriteViewBuffer`, so the draws that follow
+/// render the sprites in its world.
+pub(crate) fn prepare_world_sprite_view_uniform(
+    world: &mut World,
+    view_projection: Mat4,
+    color_scale: f32,
+) {
     let Some(created_buffer) = ensure_sprite_view_buffer(world) else {
         return;
     };
-    let uniform = ViewUniform {
-        view_projection: view_projection.to_cols_array_2d(),
-    };
+    let uniform = ViewUniform::new(view_projection.to_cols_array_2d(), color_scale);
     upload_sprite_view_uniform(world, &uniform, created_buffer);
 }
 

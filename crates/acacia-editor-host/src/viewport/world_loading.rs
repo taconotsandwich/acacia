@@ -46,7 +46,9 @@ impl ViewportRenderer {
     }
 
     /// Point the viewport at the project root for resolving project-authored
-    /// node instances. Takes effect on the next `set_world`/`reload_world`.
+    /// node instances, which takes effect on the next
+    /// `set_world`/`reload_world`, and draw the 2D layer where the project's
+    /// player draws it.
     pub fn set_project_root(&mut self, dir: PathBuf) {
         // The editor is the development host, so a `<video src="...">` naming
         // a file the project has not imported yet resolves -- inside the
@@ -61,6 +63,8 @@ impl ViewportRenderer {
         {
             video.allow_filesystem_root(&dir);
         }
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        crate::viewport_world::place_camera2d_layer(&mut self.app, &dir);
         self.project_root = Some(dir);
     }
 

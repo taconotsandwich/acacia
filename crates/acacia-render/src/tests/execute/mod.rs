@@ -237,6 +237,74 @@ fn msaa_color_pass_resolves_for_later_single_sample_pass() {
 }
 
 #[test]
+fn msaa_color_pass_keeps_its_samples_for_a_later_pass_that_loads_them() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+    let pipelines = PipelineCache::new();
+    let bind_groups = BindGroupStore::new();
+    let samplers = SamplerCache::new();
+
+    let output_handle = textures.create(
+        &gpu,
+        &acacia_gpu::TextureDescriptor {
+            label: "output",
+            size: acacia_gpu::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::COPY_SRC
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: acacia_gpu::TextureDimension::D2,
+        },
+    );
+
+    let mut graph = RenderGraph::new(64, 64);
+    graph.set_sample_count(4);
+    graph.add_pass("opaque", |b| {
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        b.set_execute(|_ctx, _res| {});
+    });
+    // Like a skybox or transparent pass, it draws over the opaque samples,
+    // testing against their depth, and resolves `hdr` again.
+    graph.add_pass("overlay", |b| {
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.read_depth("depth");
+        b.set_execute(|_ctx, _res| {});
+    });
+    graph.import_texture("output", output_handle);
+    graph.add_pass("composite", |b| {
+        b.read("hdr");
+        b.write_to("output");
+        b.set_execute(|_ctx, _res| {});
+    });
+    graph.set_output("output");
+
+    graph
+        .execute(
+            &gpu,
+            &mut pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            &pipelines,
+            &bind_groups,
+            &samplers,
+        )
+        .unwrap_or_else(|error| panic!("the overlay loads the opaque samples: {error}"));
+}
+
+#[test]
 fn two_pass_chain_executes_in_order() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;

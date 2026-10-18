@@ -19,7 +19,7 @@ const GREEN: [u8; 4] = [0, 255, 0, 255];
 
 /// A one-unit sprite of a single green pixel, published to the project's
 /// import store the way the importer would.
-fn publish_green_sprite(project: &Path) -> AssetId {
+pub(super) fn publish_green_sprite(project: &Path) -> AssetId {
     let (texture_id, atlas_id, sprite_id) = (AssetId::new(), AssetId::new(), AssetId::new());
     let mut image = b"ATEX".to_vec();
     for value in [
@@ -54,7 +54,7 @@ fn publish_green_sprite(project: &Path) -> AssetId {
 
 /// A Camera2D at the origin over a black background, and a 0.16-unit green
 /// square centred at (0.16, 0.16).
-fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
+pub(super) fn camera_and_sprite_world(sprite_id: AssetId) -> NodeFile {
     let mut camera = node_2d(Uuid::new_v4(), [0.0, 0.0]);
     camera.components.insert(
         "Camera2D".into(),

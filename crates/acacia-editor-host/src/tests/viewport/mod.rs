@@ -121,6 +121,12 @@ mod import_catalog;
 mod navigation_and_guides;
 mod runtime_transforms;
 mod runtime_ui;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui"
+))]
+mod scene_view_2d;
+mod scene_view_picking;
 mod sprite_picking;
 mod texture_presentation;
 #[cfg(feature = "editor-package-acacia-tilemap")]

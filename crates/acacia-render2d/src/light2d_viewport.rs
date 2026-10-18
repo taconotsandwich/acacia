@@ -29,7 +29,7 @@ use acacia_light2d::{LightActive2D, LightViewport2D};
 use crate::camera2d::{
     target_size, viewport_rect_from_transform, Camera2D, PixelsPerUnit, ScreenSize,
 };
-use crate::camera_selection::select_active_camera2d;
+use crate::camera_selection::{select_active_camera2d, ExclusiveCamera2D};
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
 /// viewport AABB and the `cam_uniform` used by the light2d shader to
@@ -49,6 +49,7 @@ use crate::camera_selection::select_active_camera2d;
 /// present, which is correct (keeps the last valid frame's viewport).
 pub fn prepare_light2d_viewport_system(
     cameras: Query<'_, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
+    exclusive: Option<Res<'_, ExclusiveCamera2D>>,
     screen: Option<Res<'_, ScreenSize>>,
     targets: Option<Res<'_, RenderTextureRegistry>>,
     ppu: Option<Res<'_, PixelsPerUnit>>,
@@ -68,6 +69,7 @@ pub fn prepare_light2d_viewport_system(
     let active = select_active_camera2d(
         cameras
             .iter()
+            .filter(|(entity, _, _)| ExclusiveCamera2D::admits(exclusive.as_deref(), *entity))
             .map(|(entity, camera, transform)| (entity, *camera, *transform)),
     );
 

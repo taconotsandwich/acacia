@@ -1,3 +1,6 @@
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+use std::path::Path;
+
 use acacia_app::App;
 use acacia_render::{RenderFeature, RenderPipeline};
 
@@ -28,6 +31,26 @@ impl<'a> EditorViewportPipeline<'a> {
     pub fn add_feature(&mut self, feature: Box<dyn RenderFeature>) {
         self.pipeline.add_feature(feature);
     }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub fn insert_feature_in_canonical_order(&mut self, feature: Box<dyn RenderFeature>) {
+        acacia_render::config::insert_feature_in_canonical_order(self.pipeline, feature);
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub fn insert_feature(&mut self, index: usize, feature: Box<dyn RenderFeature>) {
+        self.pipeline.insert_feature(index, feature);
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub fn remove_feature(&mut self, feature_id: &str) -> bool {
+        self.pipeline.remove_feature(feature_id)
+    }
+
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    pub fn feature_index(&self, feature_id: &str) -> Option<usize> {
+        self.pipeline.feature_index(feature_id)
+    }
 }
 
 pub(super) fn route_editor_viewport_features_through_composite(app: &mut App) {
@@ -49,6 +72,16 @@ pub(super) fn route_editor_viewport_features_through_composite(app: &mut App) {
     #[cfg(feature = "editor-package-acacia-ui")]
     ui::add_pipeline_features(&mut pipeline);
     render3d::add_composite_feature(&mut pipeline);
+}
+
+/// Draw the `Camera2D` layer where the player of the project at
+/// `project_root` draws it.
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+pub fn place_camera2d_layer(app: &mut App, project_root: &Path) {
+    let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() else {
+        return;
+    };
+    render2d::place_camera2d_layer(&mut EditorViewportPipeline::new(pipeline), project_root);
 }
 
 #[cfg(test)]

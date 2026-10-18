@@ -4,9 +4,9 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::FrameTarget;
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::MeshRenderer3D;
-use acacia_render3d::{Camera3D, ExclusiveCamera3D, Projection};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection};
 
-use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
+use super::camera::{perspective_projection, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
 
@@ -194,34 +194,22 @@ impl ViewportRenderer {
 
         match surface {
             RenderSurface::Editor => {
-                let editor_2d_active = self.prepare_editor_2d_view_for_render();
-                // Push the editor camera's current pose and aspect onto the
-                // camera entity, and render from it alone: the authored runtime
+                self.prepare_editor_2d_view_for_render();
+                // Render from the editor cameras alone: the authored runtime
                 // cameras keep their enable state for the Game View.
-                let transform = self.editor_camera.global_transform();
-                let aspect = self.width as f32 / self.height.max(1) as f32;
                 let clear_color = self.editor_clear_color();
+                let exposure = self.editor_camera_exposure();
                 self.app
                     .world
                     .insert_resource(ExclusiveCamera3D(self.camera));
+                self.render_from_editor_camera_2d_alone(true);
                 self.app
                     .world
-                    .set_component_enabled::<Camera3D>(self.camera, !editor_2d_active);
+                    .set_component_enabled::<Camera3D>(self.camera, true);
                 if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
-                    if !editor_2d_active {
-                        if let Projection::Perspective { aspect: a, .. } = &mut camera.projection {
-                            *a = aspect;
-                        }
-                        camera.clear_mode = CameraClearMode::SolidColor;
-                        camera.clear_color = clear_color;
-                    }
-                }
-                if let Some(global) = self
-                    .app
-                    .world
-                    .get_component_mut::<GlobalTransform3D>(self.camera)
-                {
-                    *global = transform;
+                    camera.clear_mode = CameraClearMode::SolidColor;
+                    camera.clear_color = clear_color;
+                    camera.exposure = exposure;
                 }
                 self.set_editor_overlay_renderers(true);
                 self.update_screen_camera_authoring_preview();
@@ -233,6 +221,7 @@ impl ViewportRenderer {
                 self.clear_screen_camera_authoring_preview();
                 self.disable_editor_camera_2d();
                 self.app.world.remove_resource::<ExclusiveCamera3D>();
+                self.render_from_editor_camera_2d_alone(false);
                 self.app
                     .world
                     .set_component_enabled::<Camera3D>(self.camera, false);
@@ -294,29 +283,102 @@ impl ViewportRenderer {
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
-    fn prepare_editor_2d_view_for_render(&mut self) -> bool {
+    fn prepare_editor_2d_view_for_render(&mut self) {
         if self.editor_2d_view_requested() {
             self.configure_editor_camera_2d();
         } else {
             self.disable_editor_camera_2d();
         }
-        self.editor_2d_view_active()
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
-    fn prepare_editor_2d_view_for_render(&mut self) -> bool {
-        false
+    fn prepare_editor_2d_view_for_render(&mut self) {
+        self.aim_editor_camera3d();
     }
+
+    /// The pose and projection the scene view draws its 3D world from. While
+    /// the 2D view is active it looks orthographically at the part of the
+    /// z = 0 plane the 2D view shows, so the 3D world lies under the 2D layer
+    /// there; otherwise it looks from the orbit camera, in perspective.
+    /// Picking and the overlay take the same camera.
+    pub(in crate::viewport) fn editor_view_camera3d(&self) -> (GlobalTransform3D, Projection) {
+        let aspect = self.width as f32 / self.height.max(1) as f32;
+        self.editor_2d_view_camera3d().unwrap_or_else(|| {
+            (
+                self.editor_camera.global_transform(),
+                perspective_projection(aspect),
+            )
+        })
+    }
+
+    /// Points the editor's Camera3D the way the scene view looks.
+    pub(in crate::viewport) fn aim_editor_camera3d(&mut self) {
+        let (transform, projection) = self.editor_view_camera3d();
+        if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(self.camera) {
+            camera.projection = projection;
+        }
+        if let Some(global) = self
+            .app
+            .world
+            .get_component_mut::<GlobalTransform3D>(self.camera)
+        {
+            *global = transform;
+        }
+    }
+
+    /// While `alone`, no authored `Camera2D` renders or is the active one, so
+    /// the 3D view draws the sprites its camera sees in the world and the
+    /// 2D view draws from the editor's own `Camera2D`.
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn render_from_editor_camera_2d_alone(&mut self, alone: bool) {
+        if alone {
+            self.app
+                .world
+                .insert_resource(acacia_render2d::ExclusiveCamera2D(self.editor_camera_2d));
+        } else {
+            self.app
+                .world
+                .remove_resource::<acacia_render2d::ExclusiveCamera2D>();
+        }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn render_from_editor_camera_2d_alone(&mut self, _alone: bool) {}
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn editor_clear_color(&self) -> [f32; 4] {
-        acacia_render2d::active_camera2d_background(&self.app.world)
-            .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR)
+        self.active_runtime_camera2d()
+            .map_or(EDITOR_CAMERA_CLEAR_COLOR, |(_, camera, _)| {
+                camera.background_color
+            })
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn editor_clear_color(&self) -> [f32; 4] {
         EDITOR_CAMERA_CLEAR_COLOR
+    }
+
+    /// The 2D view of a project whose player tone-maps its 2D layer renders
+    /// as that player's `Camera2D` does, without a photometric exposure, so
+    /// the tone map returns the colours the layer draws.
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    fn editor_camera_exposure(&self) -> ExposureSettings {
+        if self.editor_2d_view_active()
+            && crate::viewport_world::camera2d_layer_tone_mapped(&self.app)
+        {
+            // 2^compensation / (1.2 * 2^ev100) = 1.
+            ExposureSettings {
+                ev100: 0.0,
+                compensation: 1.2_f32.log2(),
+            }
+        } else {
+            ExposureSettings::default()
+        }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
+    fn editor_camera_exposure(&self) -> ExposureSettings {
+        ExposureSettings::default()
     }
 
     fn set_editor_overlay_renderers(&mut self, visible: bool) {

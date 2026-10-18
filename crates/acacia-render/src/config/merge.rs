@@ -17,6 +17,9 @@ const RENDERING_PATH_DEFERRED: i64 = 2;
 /// encodes (shadow/lighting before opaque; opaque before skybox/transparent;
 /// the hdr post-process passes before tonemap; tonemap before the UI passes;
 /// the UI passes before anti_aliasing; anti_aliasing before composite).
+/// `acacia::world_sprites` draws the sprites a 3D camera sees into `hdr` among
+/// its meshes, so it sorts before the post effects; `acacia::render2d`, a
+/// `Camera2D`'s layer, draws on `ldr` after tonemap.
 /// Plugin-defined ids that are not authorable (`acacia::*_gpu_cull`,
 /// `acacia::terrain_*`) are intentionally absent: the merge never inserts them,
 /// it only preserves the ones the plugins placed.
@@ -43,6 +46,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::skybox" => 90,
         "acacia::transparent" => 100,
         "acacia::ssr" => 110,
+        "acacia::world_sprites" => 120,
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,
@@ -126,6 +130,23 @@ fn canonical_insert_index_in_context(
         }
     }
     existing_ids.len()
+}
+
+/// Insert a plugin's `feature` into a 3D `pipeline` at its canonical position
+/// among the features already there, or at the end when it has none.
+pub fn insert_feature_in_canonical_order(
+    pipeline: &mut RenderPipeline,
+    feature: Box<dyn RenderFeature>,
+) {
+    let index = match canonical_feature_rank(feature.id()) {
+        Some(rank) => {
+            let info = pipeline.feature_info();
+            let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
+            canonical_insert_index_in_context(&ids, rank, RendererContext::Renderer3D)
+        }
+        None => pipeline.feature_count(),
+    };
+    pipeline.insert_feature(index, feature);
 }
 
 fn canonical_replacement_index_in_context(

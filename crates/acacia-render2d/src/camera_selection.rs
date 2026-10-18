@@ -1,14 +1,37 @@
 use std::cmp::Ordering;
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform2D, World};
+use acacia_ecs::{Active, GlobalTransform2D, Resource, World};
+use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
-    CameraSourceKind, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
-    RenderViewSpace,
+    scene_referred_scale, CameraSourceKind, CurrentRenderCamera, CurrentRenderView,
+    InterleavedCameraJobs, RenderViewSpace,
 };
 use glam::Mat4;
 
 use crate::camera2d::Camera2D;
+
+/// Names the one `Camera2D` a world renders from, such as a tool's own view
+/// camera. While it is present no other `Camera2D` renders or is the active
+/// camera, whatever its enable state, so that state stays the authored one.
+/// When the named camera is not an enabled `Camera2D` active in the
+/// hierarchy, no `Camera2D` renders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExclusiveCamera2D(pub Entity);
+
+impl Resource for ExclusiveCamera2D {}
+
+impl ExclusiveCamera2D {
+    /// The exclusive camera `world` renders from, if it names one.
+    pub fn of(world: &World) -> Option<Self> {
+        world.get_resource::<Self>().map(|exclusive| *exclusive)
+    }
+
+    /// Whether `camera` may render while `exclusive`, if any, is in force.
+    pub fn admits(exclusive: Option<&Self>, camera: Entity) -> bool {
+        exclusive.is_none_or(|exclusive| exclusive.0 == camera)
+    }
+}
 
 /// Compare enabled `Camera2D` candidates by the active-camera rule.
 ///
@@ -62,24 +85,34 @@ pub fn select_active_camera2d<T>(
     selector.finish()
 }
 
-/// Select the active enabled `Camera2D`, without requiring a transform.
+/// Select the active enabled `Camera2D` an [`ExclusiveCamera2D`] admits,
+/// without requiring a transform.
 pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
+    let exclusive = ExclusiveCamera2D::of(world);
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D), Active, ()>(|(entity, camera)| {
-        selector.consider(entity, *camera, ());
+        if ExclusiveCamera2D::admits(exclusive.as_ref(), entity) {
+            selector.consider(entity, *camera, ());
+        }
     });
     selector
         .finish()
         .map(|(entity, camera, ())| (entity, camera))
 }
 
-/// Select the active enabled `Camera2D` that has a `GlobalTransform2D`.
+/// Select the active enabled `Camera2D` that has a `GlobalTransform2D`,
+/// among the cameras an [`ExclusiveCamera2D`] admits.
 pub fn active_camera2d_with_transform(
     world: &World,
 ) -> Option<(Entity, Camera2D, GlobalTransform2D)> {
+    let exclusive = ExclusiveCamera2D::of(world);
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(
-        |(entity, camera, transform)| selector.consider(entity, *camera, *transform),
+        |(entity, camera, transform)| {
+            if ExclusiveCamera2D::admits(exclusive.as_ref(), entity) {
+                selector.consider(entity, *camera, *transform);
+            }
+        },
     );
     selector.finish()
 }
@@ -110,8 +143,12 @@ pub(crate) fn current_camera2d_job(world: &World) -> Option<RenderCamera2D> {
     camera2d_job(world, current.entity?)
 }
 
-/// `entity` as a `Camera2D` job, if it is an active camera with a transform.
+/// `entity` as a `Camera2D` job, if it is an active camera with a transform
+/// that an [`ExclusiveCamera2D`] admits.
 pub(crate) fn camera2d_job(world: &World, entity: Entity) -> Option<RenderCamera2D> {
+    if !ExclusiveCamera2D::admits(ExclusiveCamera2D::of(world).as_ref(), entity) {
+        return None;
+    }
     let row = world.query_one::<(&Camera2D, &GlobalTransform2D), Active, ()>(entity)?;
     let (camera, transform) = row.get();
     Some(RenderCamera2D {
@@ -131,6 +168,9 @@ pub enum Render2DView {
     World3D {
         culling_mask: u32,
         view_projection: Mat4,
+        /// Carries the sprites' authored colours into the camera's
+        /// scene-referred light, where its tone map's exposure returns them.
+        color_scale: f32,
     },
 }
 
@@ -152,8 +192,12 @@ pub fn render2d_view(world: &World) -> Option<Render2DView> {
     }
     let current = current.filter(|_| kind == Some(CameraSourceKind::Camera3D))?;
     let view = world.get_resource::<CurrentRenderView>()?;
+    let exposure_multiplier = world
+        .get_resource::<CurrentRenderCameraOutput>()
+        .map_or(1.0, |output| output.exposure_multiplier);
     (view.space == RenderViewSpace::World3D).then(|| Render2DView::World3D {
         culling_mask: current.culling_mask,
         view_projection: view.view_projection,
+        color_scale: scene_referred_scale(exposure_multiplier),
     })
 }

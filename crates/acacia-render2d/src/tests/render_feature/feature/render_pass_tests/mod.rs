@@ -33,7 +33,7 @@ fn sprite_batches_stop_at_sort_boundaries_for_contributor_interleaving() {
 }
 
 #[test]
-fn a_3d_view_depth_tests_its_sprites_only_against_a_single_sampled_depth() {
+fn a_3d_view_depth_tests_its_sprites_at_every_sample_count() {
     use acacia_gpu::api::TextureFormat;
     use acacia_render::{
         CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace,
@@ -55,18 +55,18 @@ fn a_3d_view_depth_tests_its_sprites_only_against_a_single_sampled_depth() {
         camera_rotation: Quat::IDENTITY,
         target_texture: None,
     });
-    // Reading a multisampled depth would make the target multisampled under
-    // the passes that draw into it single-sampled.
-    for (sample_count, depth_tested) in [(1, true), (4, false)] {
+    // The sprites draw into the target the meshes draw into, at the sample
+    // count of the depth that hides them behind nearer meshes.
+    for sample_count in [1, 4] {
         let mut graph = RenderGraph::new(64, 64);
         graph.set_sample_count(sample_count);
         graph.add_pass("opaque", |builder| {
-            builder.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
+            builder.write_color("hdr", TextureFormat::Rgba16Float);
             builder.write_depth("depth", TextureFormat::Depth32Float);
         });
-        RenderFeature2D::with_target("ldr").build(&mut graph, &world);
+        RenderFeature2D::with_target("hdr").build(&mut graph, &world);
 
         let reads_depth = acacia_render::debug::to_dot(&graph).contains("[label=\"depth\"]");
-        assert_eq!(reads_depth, depth_tested, "{sample_count}x");
+        assert!(reads_depth, "{sample_count}x");
     }
 }

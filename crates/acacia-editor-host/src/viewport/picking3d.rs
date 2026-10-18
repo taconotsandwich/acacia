@@ -1,17 +1,17 @@
 use acacia_ecs::GlobalTransform3D;
-use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec2, Vec3};
 
 /// World-space ray (origin, normalized direction) through viewport pixel
-/// `(x, y)` for a camera at `eye` with the given `projection`. Screen y grows
-/// downward, so it is flipped into +Y-up NDC. Direction is `Vec3::ZERO` only in
-/// the degenerate case where unprojection collapses (caller treats it as a miss).
+/// `(x, y)` of a camera drawing with `view_proj`. Screen y grows downward, so
+/// it is flipped into +Y-up NDC. The ray starts on the near plane, which an
+/// orthographic camera needs: its rays share a direction, not an origin.
+/// Direction is `Vec3::ZERO` only in the degenerate case where unprojection
+/// collapses (caller treats it as a miss).
 ///
 /// Split out from the renderer so the unproject sign conventions can be
 /// unit-tested without building a GPU app.
 pub(super) fn camera_ray_through_pixel(
-    eye: &GlobalTransform3D,
-    projection: Mat4,
+    view_proj: Mat4,
     width: f32,
     height: f32,
     x: f32,
@@ -19,17 +19,10 @@ pub(super) fn camera_ray_through_pixel(
 ) -> (Vec3, Vec3) {
     let ndc_x = (x / width) * 2.0 - 1.0;
     let ndc_y = 1.0 - (y / height) * 2.0;
-    // Forward is local +Z, matching `Camera3D::view_matrix` so the picking ray
-    // agrees with what the renderer actually draws.
-    let view = look_at_mat4(
-        eye.position,
-        eye.position + eye.rotation * Vec3::Z,
-        eye.rotation * Vec3::Y,
-    );
-    let inv = (projection * view).inverse();
+    let inv = view_proj.inverse();
     let near_point = inv.project_point3(Vec3::new(ndc_x, ndc_y, 0.0));
     let far_point = inv.project_point3(Vec3::new(ndc_x, ndc_y, 1.0));
-    (eye.position, (far_point - near_point).normalize_or_zero())
+    (near_point, (far_point - near_point).normalize_or_zero())
 }
 
 /// Intersect a world-space ray with an entity's local-space mesh AABB after

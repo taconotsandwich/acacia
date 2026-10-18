@@ -1,5 +1,10 @@
+use std::path::Path;
+
 use acacia_app::App;
+use acacia_project::manifest::ProjectManifest;
 use acacia_render::config::RenderFeatureConstructorRegistry;
+use acacia_render::RenderPipeline;
+use acacia_render2d::{RenderFeature2D, RENDER2D_FEATURE_ID};
 
 use super::pipeline::EditorViewportPipeline;
 
@@ -18,8 +23,65 @@ pub fn add_plugins(app: &mut App) {
 
 pub fn remove_pipeline_features(_pipeline: &mut EditorViewportPipeline<'_>) {}
 
+/// The sprites the scene camera sees draw into `hdr` among its meshes, and a
+/// `Camera2D`'s layer draws over the tone-mapped image, as in a player's 3D
+/// chain, until [`place_camera2d_layer`] places it for a project.
 pub fn add_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
-        "ldr",
-    )));
+    pipeline.insert_feature_in_canonical_order(Box::new(RenderFeature2D::world_sprites()));
+    pipeline.add_feature(Box::new(RenderFeature2D::camera2d_layer("ldr")));
+}
+
+/// Draw the `Camera2D` layer where the player of the project at
+/// `project_root` draws it: into `hdr` just before the tone map, or into
+/// `ldr` just after it.
+pub fn place_camera2d_layer(pipeline: &mut EditorViewportPipeline<'_>, project_root: &Path) {
+    let tone_mapped = player_tone_maps_2d_layer(project_root);
+    let (Some(layer), Some(tonemap)) = (
+        pipeline.feature_index(RENDER2D_FEATURE_ID),
+        pipeline.feature_index("acacia::tonemap"),
+    ) else {
+        return;
+    };
+    pipeline.remove_feature(RENDER2D_FEATURE_ID);
+    let tonemap = if layer < tonemap {
+        tonemap - 1
+    } else {
+        tonemap
+    };
+    let (index, target) = if tone_mapped {
+        (tonemap, "hdr")
+    } else {
+        (tonemap + 1, "ldr")
+    };
+    pipeline.insert_feature(index, Box::new(RenderFeature2D::camera2d_layer(target)));
+}
+
+/// Whether the `Camera2D` layer draws into the `hdr` the tone map reads.
+pub fn camera2d_layer_tone_mapped(app: &App) -> bool {
+    let Some(pipeline) = app.world.get_resource::<RenderPipeline>() else {
+        return false;
+    };
+    matches!(
+        (
+            pipeline.feature_index(RENDER2D_FEATURE_ID),
+            pipeline.feature_index("acacia::tonemap"),
+        ),
+        (Some(layer), Some(tonemap)) if layer < tonemap
+    )
+}
+
+/// A 2D-only player hosting the shared post effects draws its 2D layer into
+/// the `hdr` its tone map reads, unless it lights its sprites, as the
+/// runtime composes it with `RenderPlugin2D`. Any other player, and a project
+/// without a readable manifest, draws the layer over the tone-mapped image.
+fn player_tone_maps_2d_layer(project_root: &Path) -> bool {
+    let Ok(packages) =
+        ProjectManifest::load(project_root).and_then(|manifest| manifest.resolve_engine_packages())
+    else {
+        return false;
+    };
+    packages.contains("acacia-rendering2d")
+        && !packages.contains("acacia-rendering3d")
+        && packages.contains("acacia-post")
+        && !packages.contains("acacia-lighting2d")
 }
