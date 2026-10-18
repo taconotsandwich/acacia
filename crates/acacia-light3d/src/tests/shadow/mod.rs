@@ -117,7 +117,7 @@ fn cascade_view_proj_produces_valid_matrix() {
         Vec3::new(20.0, 20.0, -50.0),
     ];
 
-    let vp = compute_cascade_view_proj(light_dir, &corners);
+    let vp = compute_cascade_view_proj(light_dir, &corners, CASCADE_RESOLUTION);
 
     // Matrix should have non-zero determinant (invertible)
     let det = vp.determinant();
@@ -152,7 +152,7 @@ fn cascade_view_proj_with_straight_down_light() {
         Vec3::new(5.0, 5.0, 5.0),
     ];
 
-    let vp = compute_cascade_view_proj(light_dir, &corners);
+    let vp = compute_cascade_view_proj(light_dir, &corners, CASCADE_RESOLUTION);
     let det = vp.determinant();
     assert!(det.abs() > 1e-10, "determinant should be non-zero");
 }
@@ -320,6 +320,9 @@ fn cube_face_view_proj_matches_hardware_cube_uv() {
     }
 }
 
+/// The width in texels of the square a test cascade renders into.
+const CASCADE_RESOLUTION: u32 = 1024;
+
 fn sample_cascade_corners() -> [Vec3; 8] {
     [
         Vec3::new(-10.0, -10.0, -1.0),
@@ -344,7 +347,7 @@ fn cascade_view_proj_keeps_the_slice_inside_the_clip_volume() {
         Vec3::NEG_Y,
         Vec3::new(0.2, -0.4, 0.9).normalize(),
     ] {
-        let vp = compute_cascade_view_proj(light_dir, &corners);
+        let vp = compute_cascade_view_proj(light_dir, &corners, CASCADE_RESOLUTION);
         for corner in corners {
             let clip = vp * corner.extend(1.0);
             let ndc = clip.truncate() / clip.w;
@@ -358,5 +361,40 @@ fn cascade_view_proj_keeps_the_slice_inside_the_clip_volume() {
                 ndc.z
             );
         }
+    }
+}
+
+/// A camera moving by less than a texel must not slide the cascade across the
+/// scene. The cascade keeps its texel size, and a fixed point either stays on
+/// its texel or moves by whole texels.
+#[test]
+fn cascade_view_proj_moves_only_by_whole_texels() {
+    let light_dir = Vec3::new(-0.5, -1.0, -0.3).normalize();
+    let corners = sample_cascade_corners();
+    let probe = Vec3::new(3.0, 1.5, -20.0);
+    let texel_of = |view_proj: Mat4| {
+        let clip = view_proj * probe.extend(1.0);
+        clip.truncate().truncate() / clip.w * (CASCADE_RESOLUTION as f32 * 0.5)
+    };
+    let base = compute_cascade_view_proj(light_dir, &corners, CASCADE_RESOLUTION);
+
+    for step in 1..=8 {
+        let offset = Vec3::new(0.011, -0.007, 0.013) * step as f32;
+        let moved = corners.map(|corner| corner + offset);
+        let view_proj = compute_cascade_view_proj(light_dir, &moved, CASCADE_RESOLUTION);
+
+        for axis in 0..3 {
+            let drift = (view_proj.col(axis) - base.col(axis)).abs().max_element();
+            assert!(
+                drift < 1e-6,
+                "step {step}: the texel size changed (axis {axis} drifts by {drift})"
+            );
+        }
+        let shift = texel_of(view_proj) - texel_of(base);
+        let off_grid = (shift - shift.round()).abs().max_element();
+        assert!(
+            off_grid < 1e-2,
+            "step {step}: the probe moved by {shift:?} texels, not by whole texels"
+        );
     }
 }

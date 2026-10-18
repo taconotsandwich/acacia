@@ -10,6 +10,9 @@ pub const MAX_LOCAL_SHADOW_SLOTS: usize = 64;
 pub const POINT_SHADOW_FACE_COUNT: u32 = 6;
 pub const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
 
+/// Cascade radii round up to a multiple of `1 / CASCADE_RADIUS_STEPS` world units.
+const CASCADE_RADIUS_STEPS: f32 = 16.0;
+
 /// Maximum number of point lights that receive a hardware cube-array shadow on
 /// the multiview path. Each point light owns `POINT_SHADOW_FACE_COUNT` (6)
 /// contiguous layers of the `shadow_point_cubes` depth cube-array, so the array
@@ -337,55 +340,65 @@ pub fn compute_cascade_splits(near: f32, far: f32, count: u32, lambda: f32) -> V
     splits
 }
 
-/// Compute a tight orthographic view-projection matrix for a cascade.
+/// Compute the orthographic view-projection matrix of one shadow cascade.
 ///
-/// `light_dir` must be normalized.
-/// `frustum_corners` are the 8 corners of the view frustum slice in world space.
-pub fn compute_cascade_view_proj(light_dir: Vec3, frustum_corners: &[Vec3; 8]) -> Mat4 {
-    // Compute center of the frustum slice
+/// `light_dir` must be normalized. `frustum_corners` are the 8 corners of the
+/// view frustum slice in world space, and `resolution` is the width in texels
+/// of the square the cascade renders into.
+///
+/// The cascade covers the slice's bounding sphere, whose radius does not
+/// change as the camera turns or moves, so the map keeps one texel size. Its
+/// origin is snapped to whole texels in light space, so a moving camera
+/// shifts the map by whole texels and shadow edges do not crawl.
+pub fn compute_cascade_view_proj(
+    light_dir: Vec3,
+    frustum_corners: &[Vec3; 8],
+    resolution: u32,
+) -> Mat4 {
     let center = frustum_corners
         .iter()
         .copied()
         .reduce(|a, b| a + b)
         .unwrap()
         / 8.0;
+    let radius = frustum_corners
+        .iter()
+        .map(|corner| corner.distance(center))
+        .fold(0.0, f32::max);
+    // Round the radius up so float noise in the corners cannot change the
+    // texel size from frame to frame.
+    let radius = (radius * CASCADE_RADIUS_STEPS).ceil() / CASCADE_RADIUS_STEPS;
 
-    // Build light view matrix looking from center along light direction.
-    // Use Z as up when light direction is nearly parallel to Y to avoid degenerate matrix.
-    let up = if light_dir.y.abs() > 0.99 {
-        Vec3::Z
-    } else {
-        Vec3::Y
-    };
-    let light_view = look_at_mat4(center - light_dir * 100.0, center, up);
+    // Snapping moves the square by up to one texel off the sphere's center,
+    // so its half extent leaves one texel of room on every side:
+    // `half_extent - texel == radius`.
+    let resolution = resolution.max(4) as f32;
+    let half_extent = radius * resolution / (resolution - 2.0);
+    let texel = 2.0 * half_extent / resolution;
 
-    // Transform corners to light view space and compute AABB
-    let mut min_x = f32::MAX;
-    let mut max_x = f32::MIN;
-    let mut min_y = f32::MAX;
-    let mut max_y = f32::MIN;
-    let mut min_z = f32::MAX;
-    let mut max_z = f32::MIN;
+    // A view that depends only on the light direction, so world-space texel
+    // rows stay put while the camera moves.
+    let light_view = look_at_mat4(Vec3::ZERO, light_dir, stable_light_up(light_dir));
+    let center_ls = (light_view * center.extend(1.0)).truncate();
+    let origin_x = (center_ls.x / texel).floor() * texel;
+    let origin_y = (center_ls.y / texel).floor() * texel;
 
-    for corner in frustum_corners {
-        let v = light_view * Vec4::new(corner.x, corner.y, corner.z, 1.0);
-        min_x = min_x.min(v.x);
-        max_x = max_x.max(v.x);
-        min_y = min_y.min(v.y);
-        max_y = max_y.max(v.y);
-        min_z = min_z.min(v.z);
-        max_z = max_z.max(v.z);
-    }
-
-    // The light view looks down -Z, so the projection takes the slice's
+    // The light view looks down -Z, so the projection takes the sphere's
     // depth range as positive distances along the light direction. The near
     // plane moves toward the light so casters between the light and the
     // slice still land in the map.
-    let near = -max_z;
-    let far = -min_z;
-    let caster_margin = (far - near) * 0.5;
+    let near = -center_ls.z - radius;
+    let far = -center_ls.z + radius;
+    let caster_margin = radius;
 
-    let light_proj = orthographic(min_x, max_x, min_y, max_y, near - caster_margin, far);
+    let light_proj = orthographic(
+        origin_x - half_extent,
+        origin_x + half_extent,
+        origin_y - half_extent,
+        origin_y + half_extent,
+        near - caster_margin,
+        far,
+    );
 
     light_proj * light_view
 }

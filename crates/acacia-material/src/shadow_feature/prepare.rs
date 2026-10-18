@@ -150,8 +150,6 @@ pub fn prepare_shadows(
             let far_ndc = linear_depth_to_ndc(split_far, near, far);
             let corners = frustum_corners_world(inv_view_proj, near_ndc, far_ndc);
 
-            let vp = compute_cascade_view_proj(light_dir, &corners);
-
             // Multiview: each cascade owns a full array layer, so its viewport is
             // the whole layer and its uv_rect is the full [0,1] square. Fallback:
             // each cascade is an atlas tile.
@@ -167,6 +165,8 @@ pub fn prepare_shadows(
                     shadow_tile_uv_rect(layout, tile_index),
                 )
             };
+
+            let vp = compute_cascade_view_proj(light_dir, &corners, viewport[2]);
 
             state.cascades.push(CascadeData {
                 view_proj: vp,
