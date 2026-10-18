@@ -68,7 +68,7 @@ pub use editor::{
 mod metadata;
 pub use metadata::{
     acacia_terrain_get_grid_size, acacia_terrain_get_height_range, acacia_terrain_get_layer_count,
-    acacia_terrain_get_resolutions, acacia_terrain_get_tile_world_size,
+    acacia_terrain_get_physics, acacia_terrain_get_resolutions, acacia_terrain_get_tile_world_size,
 };
 
 mod settings;
@@ -100,6 +100,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_terrain_get_grid_size,
         acacia_terrain_get_height_range,
         acacia_terrain_get_layer_count,
+        acacia_terrain_get_physics,
         acacia_terrain_get_resolutions,
         acacia_terrain_get_settings,
         acacia_terrain_get_tile_state,

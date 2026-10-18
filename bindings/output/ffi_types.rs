@@ -928,6 +928,15 @@ pub struct FfiRigidbody2D {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTerrainPhysics {
+    pub friction: f32,
+    pub restitution: f32,
+    pub collision_groups_membership: u32,
+    pub collision_groups_filter: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiTerrainSettings {
     pub clipmap_levels: u32,
     pub clipmap_base_resolution: u32,

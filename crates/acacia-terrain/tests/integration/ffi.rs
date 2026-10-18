@@ -19,7 +19,7 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use acacia_scripting_core::{FfiEntity, FfiTerrainSettings, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
 use acacia_terrain::ffi::*;
 use acacia_terrain::{
     write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData,

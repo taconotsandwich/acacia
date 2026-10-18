@@ -87,8 +87,6 @@ public class TerrainApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => terrain.CollisionResolution = 1);
         Assert.Throws<ArgumentException>(() => terrain.CollisionResolution = 12);
         Assert.Throws<ArgumentNullException>(() => terrain.StreamingConfig = null!);
-        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.Friction = 10.1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.Restitution = -0.1f);
     }
 
     [Fact]

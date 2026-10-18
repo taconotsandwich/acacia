@@ -1,7 +1,7 @@
 use crate::Terrain3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, StatusCode};
 
 /// Returns the cached `(min, max)` height range from the loaded
 /// `TerrainData`, written into the two `f32` out-pointers. Returns
@@ -163,5 +163,51 @@ pub unsafe extern "C" fn acacia_terrain_get_resolutions(
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
         StatusCode::InvalidArgument
+    })
+}
+
+/// Returns the loaded `TerrainData`'s collider material and collision
+/// groups, the values the physics sync writes onto every tile collider.
+/// Returns [`StatusCode::Ok`] on success.
+///
+/// # Safety
+///
+/// `out` must point to one writable `FfiTerrainPhysics`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_terrain_get_physics(
+    entity: FfiEntity,
+    out: *mut FfiTerrainPhysics,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null out");
+        return StatusCode::InvalidArgument;
+    }
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
+        }
+        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+            set_last_error("entity has no Terrain3D component");
+            return StatusCode::ComponentNotFound;
+        };
+        let Some(data) = terrain.terrain_data.get() else {
+            set_last_error("Terrain3D.terrain_data handle is not loaded");
+            return StatusCode::InvalidArgument;
+        };
+        unsafe {
+            *out = FfiTerrainPhysics {
+                friction: data.friction,
+                restitution: data.restitution,
+                collision_groups_membership: data.collision_groups_membership,
+                collision_groups_filter: data.collision_groups_filter,
+            };
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
     })
 }

@@ -7,7 +7,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
-use acacia_scripting_core::{FfiEntity, FfiTerrainSettings, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
 use acacia_terrain::ffi::{acacia_terrain_sample_normal, acacia_terrain_try_sample_height};
 use acacia_terrain::{
     HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData,
@@ -24,6 +24,8 @@ const SAME_AS_OF: i32 = 2;
 const SAMPLED: i32 = 4;
 const READ_CONFIG: i32 = 8;
 
+#[path = "terrain_physics.rs"]
+mod physics;
 #[path = "terrain_settings.rs"]
 mod settings;
 
@@ -44,6 +46,10 @@ pub(super) fn retain_exports() {
     );
     std::hint::black_box(
         terrain::acacia_terrain_get_tile_world_size as extern "C" fn(FfiEntity) -> f32,
+    );
+    std::hint::black_box(
+        terrain::acacia_terrain_get_physics
+            as unsafe extern "C" fn(FfiEntity, *mut FfiTerrainPhysics) -> StatusCode,
     );
     std::hint::black_box(
         terrain::acacia_terrain_get_settings

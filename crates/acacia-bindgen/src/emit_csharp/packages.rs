@@ -278,7 +278,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
             Some("acacia-ui")
         }
         "FfiVideoEvent" => Some("acacia-video"),
-        "FfiTerrainSettings" => Some("acacia-terrain3d"),
+        "FfiTerrainSettings" | "FfiTerrainPhysics" => Some("acacia-terrain3d"),
         "HandleState"
         | "Entity"
         | "Vec2"

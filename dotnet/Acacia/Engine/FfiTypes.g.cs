@@ -1033,6 +1033,17 @@ internal struct FfiRigidbody2D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTerrainPhysics
+{
+    public float Friction;
+    public float Restitution;
+    public uint CollisionGroupsMembership;
+    public uint CollisionGroupsFilter;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiTerrainSettings
 {
     public uint ClipmapLevels;

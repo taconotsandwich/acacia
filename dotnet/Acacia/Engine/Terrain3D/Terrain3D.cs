@@ -41,11 +41,6 @@ public sealed partial class Terrain3D : Component3D
     /// </summary>
     public const int MaxLayers = 16;
 
-    private float _friction = 1.0f;
-    private float _restitution;
-    private uint _collisionGroupMembership = 0xFFFFFFFFu;
-    private uint _collisionGroupFilter = 0xFFFFFFFFu;
-
     internal Terrain3D(EntityRef entity)
     {
         Entity = entity;
@@ -225,88 +220,54 @@ public sealed partial class Terrain3D : Component3D
         }
     }
 
+    // The collider material and collision groups below are read-only: they
+    // come from the loaded TerrainData asset, which the physics sync applies
+    // to every tile collider and which scripts cannot change.
+
     /// <summary>
     /// Friction coefficient applied to the terrain's Rapier collider.
     /// Spec §7 <c>[physics]</c> block; default <c>1.0</c> (higher than
     /// the generic <c>PhysicsMaterial</c> default <c>0.5</c> because
     /// terrain surfaces grip more than the typical loose object).
     /// </summary>
-    ///
-    /// <remarks>
-    /// READ-ONLY from C# scripts: the authoritative value lives on the
-    /// <see cref="TerrainData"/> asset and is wired through to the
-    /// Rust-side collider at tile-activation time. The setter is
-    /// <c>internal</c> so the world loader / engine plumbing can
-    /// populate the mirror; scripts that mutate this field at runtime
-    /// would diverge from the underlying asset.
-    ///
-    /// Values written through the internal setter must be in
-    /// <c>[0.0, 10.0]</c>; Rapier accepts arbitrary non-negative
-    /// floats but a value above ~10.0 effectively pins the collider
-    /// and almost certainly indicates an authoring mistake.
-    /// </remarks>
-    public float Friction
-    {
-        get => _friction;
-        internal set
-        {
-            if (!float.IsFinite(value) || value < 0.0f || value > 10.0f)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "Friction must be finite and in [0, 10].");
-            _friction = value;
-        }
-    }
+    public float Friction => ReadPhysics().Friction;
 
     /// <summary>
     /// Restitution (bounciness) coefficient applied to the terrain's
     /// Rapier collider. Spec §7 <c>[physics]</c> block; default
     /// <c>0.0</c> (terrain absorbs all bounce energy by default).
     /// </summary>
-    ///
-    /// <remarks>
-    /// READ-ONLY from C# scripts; see <see cref="Friction"/> for the
-    /// rationale. Values must be in <c>[0.0, 1.0]</c>.
-    /// </remarks>
-    public float Restitution
-    {
-        get => _restitution;
-        internal set => _restitution = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-    }
+    public float Restitution => ReadPhysics().Restitution;
 
     /// <summary>
     /// Collision-group membership bitmask written onto the terrain's
     /// Rapier collider. Each bit <c>i</c> flags terrain as a member
     /// of collision layer <c>i</c>; the project-wide collision matrix
     /// (configured in <c>acacia.toml</c>) determines which other
-    /// layers actually interact with terrain.
+    /// layers actually interact with terrain. Default
+    /// <c>0xFFFFFFFF</c> (member of every layer).
     /// </summary>
-    ///
-    /// <remarks>
-    /// READ-ONLY from C# scripts (see <see cref="Friction"/>).
-    /// Default <c>0xFFFFFFFF</c> (member of every layer).
-    /// </remarks>
-    public uint CollisionGroupMembership
-    {
-        get => _collisionGroupMembership;
-        internal set => _collisionGroupMembership = value;
-    }
+    public uint CollisionGroupMembership => ReadPhysics().CollisionGroupsMembership;
 
     /// <summary>
     /// Collision-group filter bitmask companion to
-    /// <see cref="CollisionGroupMembership"/>. Stored on the asset
-    /// for round-tripping <c>terrain.toml</c>'s
-    /// <c>[physics] collision_groups_filter</c> field; the actual
-    /// per-collider filtering at runtime is the responsibility of
-    /// the project-wide collision matrix.
+    /// <see cref="CollisionGroupMembership"/>, written onto the
+    /// terrain's Rapier collider together with it. Default
+    /// <c>0xFFFFFFFF</c> (collides with every layer).
     /// </summary>
-    ///
-    /// <remarks>
-    /// READ-ONLY from C# scripts (see <see cref="Friction"/>).
-    /// Default <c>0xFFFFFFFF</c> (collides with every layer).
-    /// </remarks>
-    public uint CollisionGroupFilter
+    public uint CollisionGroupFilter => ReadPhysics().CollisionGroupsFilter;
+
+    private FfiTerrainPhysics ReadPhysics()
     {
-        get => _collisionGroupFilter;
-        internal set => _collisionGroupFilter = value;
+        EnsureAttached();
+        FfiTerrainPhysics physics = default;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_get_physics(Entity.Inner, (nint)(&physics));
+        }
+        ThrowIfContentFailed(status, "Physics");
+        return physics;
     }
 
     private void ValidateCollisionResolution(int requested)

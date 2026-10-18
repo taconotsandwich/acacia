@@ -176,6 +176,76 @@ fn get_resolutions_rejects_unloaded_terrain_data() {
 }
 
 #[test]
+fn get_physics_writes_the_terrain_data_collider_material() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    let data = Handle::<TerrainData>::new(AssetId::new());
+    data.set_loading();
+    data.set_loaded(TerrainData {
+        friction: 0.25,
+        restitution: 0.5,
+        collision_groups_membership: 0b0101,
+        collision_groups_filter: 0b0011_0000,
+        ..flat_terrain_data()
+    });
+    world
+        .get_component_mut::<Terrain3D>(terrain_entity)
+        .expect("fixture terrain")
+        .terrain_data = data;
+    let _guard = ScopedWorld::new(&mut world);
+    let mut physics = FfiTerrainPhysics {
+        friction: f32::NAN,
+        restitution: f32::NAN,
+        collision_groups_membership: 0,
+        collision_groups_filter: 0,
+    };
+    let status = unsafe { acacia_terrain_get_physics(FfiEntity::from(terrain_entity), &mut physics) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        physics,
+        FfiTerrainPhysics {
+            friction: 0.25,
+            restitution: 0.5,
+            collision_groups_membership: 0b0101,
+            collision_groups_filter: 0b0011_0000,
+        }
+    );
+}
+
+#[test]
+fn get_physics_reports_unloaded_data_missing_terrain_and_null_out() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = spawn_terrain(&mut world);
+    world
+        .get_component_mut::<Terrain3D>(terrain_entity)
+        .expect("fixture terrain")
+        .terrain_data = Handle::new(AssetId::new());
+    let bare = world.spawn();
+    let _guard = ScopedWorld::new(&mut world);
+    let mut physics = FfiTerrainPhysics {
+        friction: 0.0,
+        restitution: 0.0,
+        collision_groups_membership: 0,
+        collision_groups_filter: 0,
+    };
+    let terrain = FfiEntity::from(terrain_entity);
+    assert_eq!(
+        unsafe { acacia_terrain_get_physics(terrain, &mut physics) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe { acacia_terrain_get_physics(FfiEntity::from(bare), &mut physics) },
+        StatusCode::ComponentNotFound
+    );
+    assert_eq!(
+        unsafe { acacia_terrain_get_physics(terrain, std::ptr::null_mut()) },
+        StatusCode::InvalidArgument
+    );
+}
+
+#[test]
 fn get_layer_count_zero_for_fixture() {
     let mut world = World::new();
     register_components(&mut world);

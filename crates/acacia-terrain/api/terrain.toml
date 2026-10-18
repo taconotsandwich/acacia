@@ -113,6 +113,29 @@ params = [
 ]
 doc = "Read the terrain tile world size."
 
+# The collider material and collision groups of a Terrain3D's loaded
+# TerrainData asset, which the physics sync applies to every tile collider.
+[[types]]
+name = "TerrainPhysics"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTerrainPhysics"
+fields = [
+    { name = "friction", type = "f32" },
+    { name = "restitution", type = "f32" },
+    { name = "collision_groups_membership", type = "u32" },
+    { name = "collision_groups_filter", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_terrain_get_physics"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut TerrainPhysics" },
+]
+doc = "Read the Terrain3D collider material and collision groups."
+
 # Terrain3D's script-settable render, collision and streaming settings,
 # read and written as one value. The editor-only `auto_save` streaming
 # flag is not part of it, so a write leaves it alone.

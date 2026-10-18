@@ -91,6 +91,7 @@ typedef struct acacia_b_vec3 acacia_b_vec3;
 typedef struct acacia_rigidbody3_d acacia_rigidbody3_d;
 typedef struct acacia_b_vec2 acacia_b_vec2;
 typedef struct acacia_rigidbody2_d acacia_rigidbody2_d;
+typedef struct acacia_terrain_physics acacia_terrain_physics;
 typedef struct acacia_terrain_settings acacia_terrain_settings;
 typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
 typedef struct acacia_tween_debug_info_ffi acacia_tween_debug_info_ffi;
@@ -435,6 +436,13 @@ struct acacia_rigidbody2_d {
     uint8_t ccd_enabled;
     uint8_t has_mass_override;
     uint8_t interpolation;
+};
+
+struct acacia_terrain_physics {
+    float friction;
+    float restitution;
+    uint32_t collision_groups_membership;
+    uint32_t collision_groups_filter;
 };
 
 struct acacia_terrain_settings {
@@ -2229,6 +2237,7 @@ acacia_status_code acacia_terrain_get_grid_size(acacia_entity entity, uint32_t* 
 acacia_status_code acacia_terrain_get_resolutions(acacia_entity entity, uint32_t* out_heightmap, uint32_t* out_splatmap);
 int32_t acacia_terrain_get_layer_count(acacia_entity entity);
 float acacia_terrain_get_tile_world_size(acacia_entity entity);
+acacia_status_code acacia_terrain_get_physics(acacia_entity entity, acacia_terrain_physics* out);
 acacia_status_code acacia_terrain_get_settings(acacia_entity entity, acacia_terrain_settings* out);
 acacia_status_code acacia_terrain_set_settings(acacia_entity entity, const acacia_terrain_settings* settings);
 acacia_status_code acacia_terrain_editor_set_height(acacia_entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
