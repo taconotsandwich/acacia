@@ -1,3 +1,7 @@
+/// The `kind` of an Add Component row that heads a group rather than offering
+/// something to attach. Its `name` and `value` are the group's label.
+pub const COMPONENT_GROUP_KIND: &str = "Group";
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ComponentOptionRow {
     pub name: String,
@@ -37,6 +41,14 @@ struct ComponentCandidate<'a> {
     attached: bool,
 }
 
+/// The Add Component picker's rows for the inspected node.
+///
+/// With no filter the rows are grouped: each group is a
+/// [`COMPONENT_GROUP_KIND`] header naming a category (a script's
+/// `AddComponentMenu` path up to its last segment is its category), then its
+/// members by menu order, then by name, with no caption under each. Groups sort
+/// by label. A filter flattens the list to the matches by name, each captioned
+/// with its group.
 pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<ComponentOptionRow> {
     if snapshot.inspector_target_type != "node" {
         return Vec::new();
@@ -90,27 +102,57 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
                 && component_attaches_to(descriptor.dimension, node_dim)
                 && component_descriptor_matches(descriptor, &filter)
         })
-        .map(|candidate| ComponentOptionRow {
-            name: String::from(component_display_name(candidate.descriptor)),
-            // Just the category: the name is already shown bold above this
-            // caption, so re-printing it here (plus the raw internal
-            // DescriptorKey, e.g. "acacia.render3d.PointLight3D") was pure
-            // redundant noise (dogfood finding E13).
-            path: component_category_label(&candidate.descriptor.category),
-            kind: String::from(candidate.kind),
-            value: String::from(candidate.value),
+        .map(|candidate| {
+            let row = ComponentOptionRow {
+                name: String::from(component_display_name(candidate.descriptor)),
+                // Just the category: the name is already shown bold above this
+                // caption, so re-printing it here (plus the raw internal
+                // DescriptorKey, e.g. "acacia.render3d.PointLight3D") was pure
+                // redundant noise (dogfood finding E13).
+                path: component_category_label(&candidate.descriptor.category),
+                kind: String::from(candidate.kind),
+                value: String::from(candidate.value),
+            };
+            (candidate.descriptor.menu_order, row)
         })
         .collect::<Vec<_>>();
-    rows.sort_by(|a, b| {
-        a.kind
-            .as_str()
-            .cmp(b.kind.as_str())
-            .then_with(|| a.name.as_str().cmp(b.name.as_str()))
-            .then_with(|| a.path.as_str().cmp(b.path.as_str()))
+    let grouped = filter.is_empty();
+    rows.sort_by(|(left_order, left), (right_order, right)| {
+        let placement = if grouped {
+            left.path
+                .cmp(&right.path)
+                .then(left_order.cmp(right_order))
+                .then_with(|| left.name.cmp(&right.name))
+        } else {
+            left.name
+                .cmp(&right.name)
+                .then_with(|| left.path.cmp(&right.path))
+        };
+        placement
+            .then_with(|| left.kind.cmp(&right.kind))
+            .then_with(|| left.value.cmp(&right.value))
     });
     let mut seen = HashSet::new();
-    rows.retain(|row| seen.insert((row.kind.clone(), row.value.clone())));
-    rows
+    rows.retain(|(_, row)| seen.insert((row.kind.clone(), row.value.clone())));
+    if !grouped {
+        return rows.into_iter().map(|(_, row)| row).collect();
+    }
+    let mut options = Vec::with_capacity(rows.len());
+    let mut current = None;
+    for (_, mut row) in rows {
+        let group = std::mem::take(&mut row.path);
+        if current.as_ref() != Some(&group) {
+            options.push(ComponentOptionRow {
+                name: group.clone(),
+                path: String::new(),
+                kind: String::from(COMPONENT_GROUP_KIND),
+                value: group.clone(),
+            });
+            current = Some(group);
+        }
+        options.push(row);
+    }
+    options
 }
 
 /// Build the hierarchical option model for an asset/node reference picker.

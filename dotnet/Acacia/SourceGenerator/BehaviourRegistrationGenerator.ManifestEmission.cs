@@ -343,13 +343,27 @@ namespace Acacia.SourceGenerator
                 sb.Append(',');
                 AppendJsonProperty(sb, "key", key);
                 sb.Append(',');
-                AppendJsonProperty(sb, "name", GetSimpleName(behaviour.FullyQualifiedName));
+                string simpleName = GetSimpleName(behaviour.FullyQualifiedName);
+                ScriptPresentationInfo presentation = behaviour.Presentation;
+                (string categoryJson, string displayName) = MenuPlacement(presentation, simpleName);
+                AppendJsonProperty(sb, "name", simpleName);
                 sb.Append(',');
-                AppendJsonProperty(sb, "displayName", GetSimpleName(behaviour.FullyQualifiedName));
-                sb.Append(",\"category\":\"scripting\"");
+                AppendJsonProperty(sb, "displayName", displayName);
+                sb.Append(",\"category\":");
+                sb.Append(categoryJson);
+                if (presentation.MenuOrder != 0)
+                {
+                    sb.Append(",\"menuOrder\":");
+                    sb.Append(presentation.MenuOrder.ToString(CultureInfo.InvariantCulture));
+                }
                 sb.Append(',');
                 AppendJsonProperty(sb, "dimension", Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(behaviour.Dimension));
-                sb.Append(",\"classification\":{\"authoring\":true,\"runtimeOnly\":false,\"hidden\":false,\"serializable\":true,\"scriptVisible\":true}");
+                // A script left out of the Add Component menu is not offered
+                // for authoring and is hidden from the picker; it still
+                // serializes and stays visible to scripts.
+                sb.Append(presentation.HideInMenu
+                    ? ",\"classification\":{\"authoring\":false,\"runtimeOnly\":false,\"hidden\":true,\"serializable\":true,\"scriptVisible\":true}"
+                    : ",\"classification\":{\"authoring\":true,\"runtimeOnly\":false,\"hidden\":false,\"serializable\":true,\"scriptVisible\":true}");
                 sb.Append(",\"required\":");
                 AppendRequiredDescriptorRefsJson(sb, behaviour.RequiredComponentNames);
                 sb.Append(",\"fields\":");

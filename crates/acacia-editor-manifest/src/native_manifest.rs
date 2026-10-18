@@ -145,17 +145,56 @@ fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, String>
 fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescriptor, String> {
     let key = DescriptorKey::new(format!("{SCRIPT_KEY_PREFIX}{}", script.name))
         .map_err(|error| format!("{}: not a descriptor key: {error}", script.name))?;
+    let (category, display_name) = menu_place(script, name)?;
+    let classification = if script.hide_in_menu {
+        ComponentClassification {
+            authoring: false,
+            hidden: true,
+            ..ComponentClassification::authoring()
+        }
+    } else {
+        ComponentClassification::authoring()
+    };
     let mut descriptor = ComponentDescriptor::new(key, name, ComponentDimension::Any)
-        .with_authoring(
-            name,
-            ComponentCategory::Scripting,
-            ComponentClassification::authoring(),
-        );
+        .with_authoring(display_name, category, classification);
+    descriptor.menu_order = script.menu_order;
     descriptor.fields = document_fields(&script.fields, &script.name)?;
     descriptor
         .validate()
         .map_err(|error| format!("{}: {error}", script.name))?;
     Ok(descriptor)
+}
+
+/// The category and display name a script's menu path places it under:
+/// `Group/Name` is the custom category `Group` and the name `Name` (a group
+/// may itself hold `/`), a one-segment path is that name in the Scripting
+/// category, and no path keeps the type's short name there.
+fn menu_place(script: &ScriptJson, name: &str) -> Result<(ComponentCategory, String), String> {
+    let Some(path) = script.menu.as_deref() else {
+        return Ok((ComponentCategory::Scripting, name.to_owned()));
+    };
+    if script.hide_in_menu {
+        return Err(format!(
+            "{}: a script hidden from the menu cannot name the menu path {path:?}",
+            script.name
+        ));
+    }
+    if path
+        .split('/')
+        .any(|segment| segment.trim().is_empty() || segment.trim() != segment)
+    {
+        return Err(format!(
+            "{}: menu path {path:?} has an empty or padded segment",
+            script.name
+        ));
+    }
+    Ok(match path.rsplit_once('/') {
+        Some((group, display)) => (
+            ComponentCategory::Custom(group.to_owned()),
+            display.to_owned(),
+        ),
+        None => (ComponentCategory::Scripting, path.to_owned()),
+    })
 }
 
 fn document_data(data: &DataJson) -> Result<NativeDataEntry, String> {

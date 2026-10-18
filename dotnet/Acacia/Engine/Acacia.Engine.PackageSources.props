@@ -21,6 +21,7 @@
     <Compile Include="AcaciaScriptList.cs" />
     <Compile Include="AcaciaWeavedAttribute.cs" />
     <Compile Include="AcaciaWovenFieldsAttribute.cs" />
+    <Compile Include="AddComponentMenuAttribute.cs" />
     <Compile Include="Application.cs" />
     <Compile Include="AssemblyInfo.cs" />
     <Compile Include="Asset.cs" />
@@ -61,6 +62,7 @@
     <Compile Include="GameplayRegistrationOwner.cs" />
     <Compile Include="GraphViewAsset.cs" />
     <Compile Include="GroupAttribute.cs" />
+    <Compile Include="HideInAddComponentMenuAttribute.cs" />
     <Compile Include="HideInInspectorAttribute.cs" />
     <Compile Include="Http/AcaciaHttp.Operations.cs" />
     <Compile Include="Http/AcaciaHttp.OutboundRequests.cs" />

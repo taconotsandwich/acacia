@@ -86,3 +86,68 @@ fn generic_data_type_reports_a_data_specific_reason() {
     assert!(error.to_string().contains("one concrete layout"));
     assert!(!error.to_string().contains("blob column"));
 }
+
+#[test]
+fn script_menu_arguments_parse() {
+    let script = |attr: TokenStream| {
+        ScriptInput::parse(
+            attr,
+            quote!(
+                struct Health;
+            ),
+        )
+    };
+
+    let placed = script(quote!(menu = "Gameplay/Health", menu_order = -10)).unwrap();
+    assert_eq!(
+        placed.menu.path.as_ref().map(syn::LitStr::value).as_deref(),
+        Some("Gameplay/Health")
+    );
+    assert_eq!(placed.menu.order, -10);
+    assert!(!placed.menu.hidden);
+
+    let hidden = script(quote!(hide_in_menu, execution_order(2))).unwrap();
+    assert!(hidden.menu.hidden);
+    assert!(hidden.menu.path.is_none());
+    assert_eq!(hidden.execution_order, 2);
+
+    let unplaced = script(TokenStream::new()).unwrap();
+    assert!(unplaced.menu.path.is_none());
+    assert_eq!(unplaced.menu.order, 0);
+    assert!(!unplaced.menu.hidden);
+
+    for (attr, message) in [
+        (
+            quote!(menu = "Gameplay/Health", hide_in_menu),
+            "cannot also name a `menu` path",
+        ),
+        (
+            quote!(menu = "Gameplay//Health"),
+            "segment must be nonempty",
+        ),
+        (quote!(menu = "Gameplay/"), "segment must be nonempty"),
+        (quote!(menu = ""), "segment must be nonempty"),
+        (quote!(menu = "Gameplay/ Health"), "must not start or end"),
+        (quote!(menu = Health), "`menu` takes a string"),
+        (quote!(menu = "A", menu = "B"), "duplicate `menu`"),
+        (
+            quote!(menu_order = "first"),
+            "`menu_order` takes one integer",
+        ),
+        (
+            quote!(menu_order = 1, menu_order = 2),
+            "duplicate `menu_order`",
+        ),
+        (
+            quote!(hide_in_menu, hide_in_menu),
+            "duplicate `hide_in_menu`",
+        ),
+        (quote!(hide_in_menu = true), "unknown `#[script]` argument"),
+    ] {
+        let error = match script(attr.clone()) {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("`{attr}` must fail"),
+        };
+        assert!(error.contains(message), "`{attr}`: {error}");
+    }
+}

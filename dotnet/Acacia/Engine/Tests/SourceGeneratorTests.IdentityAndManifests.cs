@@ -343,4 +343,122 @@ public partial class SourceGeneratorTests
         Assert.Equal("requires2D", dimensions["Mover2D"]);
         Assert.Equal("requires3D", dimensions["Mover3D"]);
     }
+
+    [Fact]
+    public void AddComponentMenu_LowersPathOrderAndName()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [AddComponentMenu("Gameplay/Combat/Health", Order = -10)]
+                public class PlayerHealth : AcaciaScript { }
+                [AddComponentMenu("Stamina")]
+                public class PlayerStamina : AcaciaScript { }
+                [HideInAddComponentMenu]
+                public class Internal : AcaciaScript { }
+                public class Plain : AcaciaScript { }
+                public class DerivedHealth : PlayerHealth { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Dictionary<string, JsonElement> components = DescriptorComponents(result);
+
+        JsonElement health = components["PlayerHealth"];
+        Assert.Equal("Health", health.GetProperty("displayName").GetString());
+        Assert.Equal(
+            "Gameplay/Combat",
+            health.GetProperty("category").GetProperty("custom").GetString());
+        Assert.Equal(-10, health.GetProperty("menuOrder").GetInt32());
+        AssertClassification(health, authoring: true, hidden: false);
+
+        JsonElement stamina = components["PlayerStamina"];
+        Assert.Equal("Stamina", stamina.GetProperty("displayName").GetString());
+        Assert.Equal("scripting", stamina.GetProperty("category").GetString());
+        Assert.False(stamina.TryGetProperty("menuOrder", out _));
+
+        // Hidden from the menu, still serialized and visible to scripts.
+        JsonElement hidden = components["Internal"];
+        Assert.Equal("Internal", hidden.GetProperty("displayName").GetString());
+        Assert.Equal("scripting", hidden.GetProperty("category").GetString());
+        AssertClassification(hidden, authoring: false, hidden: true);
+
+        JsonElement plain = components["Plain"];
+        Assert.Equal("Plain", plain.GetProperty("displayName").GetString());
+        Assert.Equal("scripting", plain.GetProperty("category").GetString());
+        Assert.False(plain.TryGetProperty("menuOrder", out _));
+        AssertClassification(plain, authoring: true, hidden: false);
+
+        // The attribute is not inherited: a subclass is listed by its own name.
+        JsonElement derived = components["DerivedHealth"];
+        Assert.Equal("DerivedHealth", derived.GetProperty("displayName").GetString());
+        Assert.Equal("scripting", derived.GetProperty("category").GetString());
+        Assert.False(derived.TryGetProperty("menuOrder", out _));
+
+        static void AssertClassification(JsonElement component, bool authoring, bool hidden)
+        {
+            JsonElement classification = component.GetProperty("classification");
+            Assert.Equal(authoring, classification.GetProperty("authoring").GetBoolean());
+            Assert.Equal(hidden, classification.GetProperty("hidden").GetBoolean());
+            Assert.False(classification.GetProperty("runtimeOnly").GetBoolean());
+            Assert.True(classification.GetProperty("serializable").GetBoolean());
+            Assert.True(classification.GetProperty("scriptVisible").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public void HideInAddComponentMenuWithPath_IsCompileError()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [AddComponentMenu("Gameplay/Health")]
+                [HideInAddComponentMenu]
+                public class Hidden : AcaciaScript { }
+                [AddComponentMenu("Gameplay//Health")]
+                public class EmptySegment : AcaciaScript { }
+                [AddComponentMenu(" Gameplay/Health")]
+                public class Padded : AcaciaScript { }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] errors = diagnostics.Where(d => d.Id == "ACACIA016").ToArray();
+        Assert.Equal(3, errors.Length);
+        Assert.All(errors, error => Assert.Equal(DiagnosticSeverity.Error, error.Severity));
+        Diagnostic hidden = Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.Hidden'"));
+        Assert.Contains("cannot also carry an [AddComponentMenu] path", hidden.GetMessage());
+        Assert.Equal(
+            "HideInAddComponentMenu",
+            hidden.Location.SourceTree!.GetText().ToString(hidden.Location.SourceSpan));
+        Assert.Contains(
+            "every '/'-separated segment must be nonempty",
+            Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.EmptySegment'")).GetMessage());
+        Assert.Contains(
+            "must not start or end with whitespace",
+            Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.Padded'")).GetMessage());
+    }
+
+    /// <summary>The generated descriptor manifest's components by name.</summary>
+    private static Dictionary<string, JsonElement> DescriptorComponents(GeneratorRunResult result)
+    {
+        string descriptorSource = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedDescriptorManifest.g.cs").SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(
+            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral"));
+        return document.RootElement.GetProperty("components").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("name").GetString()!, item => item.Clone());
+    }
 }

@@ -28,6 +28,26 @@ public sealed partial class ShippedMetadataTests
             component => component["classification"]!["authoring"] = "yes",
             "invalid classification");
         AssertDescriptorRejected(
+            "DescriptorHiddenAuthoring.Script",
+            component => component["classification"]!["hidden"] = true,
+            "invalid classification");
+        AssertDescriptorRejected(
+            "DescriptorCategory.Script",
+            component => component["category"] = "rendering",
+            "invalid menu placement");
+        AssertDescriptorRejected(
+            "DescriptorEmptyGroup.Script",
+            component => component["category"] = new JsonObject { ["custom"] = " " },
+            "invalid menu placement");
+        AssertDescriptorRejected(
+            "DescriptorMenuOrder.Script",
+            component => component["menuOrder"] = "first",
+            "invalid menu placement");
+        AssertDescriptorRejected(
+            "DescriptorMenuPath.Script",
+            component => component["menuPath"] = "Gameplay/Health",
+            "missing or unknown properties");
+        AssertDescriptorRejected(
             "DescriptorRequired.Script",
             component => component["required"]!.AsArray().Add(new JsonObject
             {
@@ -56,6 +76,30 @@ public sealed partial class ShippedMetadataTests
                 ShippedMetadataCompiler.Merge([assembly]));
             Assert.Contains(expected, error.Message, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// [AddComponentMenu] and [HideInAddComponentMenu] reach the descriptor
+    /// as a custom category, a display name of its own, a menu order and the
+    /// hidden classification, and the merge takes all of them.
+    /// </summary>
+    [Fact]
+    public void Merge_accepts_a_script_menu_placement()
+    {
+        const string fullName = "DescriptorPlacement.Script";
+        JsonObject descriptor = ValidDescriptorManifest(fullName);
+        JsonObject component = descriptor["components"]![0]!.AsObject();
+        component["displayName"] = "Health";
+        component["category"] = new JsonObject { ["custom"] = "Gameplay/Combat" };
+        component["menuOrder"] = -10;
+        component["classification"]!["authoring"] = false;
+        component["classification"]!["hidden"] = true;
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
+            fullName.Replace('.', '_'),
+            ScriptManifest(fullName, 1),
+            descriptorManifest: descriptor.ToJsonString()));
+
+        ShippedMetadataCompiler.Merge([assembly]);
     }
 
     [Fact]

@@ -16,13 +16,42 @@ public static partial class ShippedMetadataCompiler
             classification,
             ["authoring", "runtimeOnly", "hidden", "serializable", "scriptVisible"],
             "descriptor classification");
-        if (!HasBooleanValue(classification, "authoring", true) ||
+        // A script is offered for authoring, or [HideInAddComponentMenu]
+        // leaves it out of the picker; either way it serializes and stays
+        // visible to scripts.
+        bool hidden = HasBooleanValue(classification, "hidden", true);
+        if (!HasBooleanValue(classification, "authoring", !hidden) ||
             !HasBooleanValue(classification, "runtimeOnly", false) ||
-            !HasBooleanValue(classification, "hidden", false) ||
+            !HasBooleanValue(classification, "hidden", hidden) ||
             !HasBooleanValue(classification, "serializable", true) ||
             !HasBooleanValue(classification, "scriptVisible", true))
         {
             throw new WeaverException($"descriptor script owner '{ownerName}' has invalid classification.");
+        }
+    }
+
+    /// <summary>
+    /// Checks where a script's descriptor places it in the Add Component
+    /// menu: the Scripting category or a nonempty custom one (an
+    /// [AddComponentMenu] group), and an integer menu order when one is
+    /// present.
+    /// </summary>
+    private static void ValidateDescriptorPlacement(JsonElement component, string ownerName)
+    {
+        JsonElement category = component.GetProperty("category");
+        bool scripting = category.ValueKind == JsonValueKind.String &&
+            category.GetString() == "scripting";
+        bool custom = category.ValueKind == JsonValueKind.Object &&
+            category.EnumerateObject().Count() == 1 &&
+            category.TryGetProperty("custom", out JsonElement group) &&
+            group.ValueKind == JsonValueKind.String &&
+            !string.IsNullOrWhiteSpace(group.GetString());
+        bool ordered = !component.TryGetProperty("menuOrder", out JsonElement order) ||
+            (order.ValueKind == JsonValueKind.Number && order.TryGetInt32(out _));
+        if (!(scripting || custom) || !ordered)
+        {
+            throw new WeaverException(
+                $"descriptor script owner '{ownerName}' has an invalid menu placement.");
         }
     }
 
@@ -320,13 +349,25 @@ public static partial class ShippedMetadataCompiler
     private static void RequireExactProperties(
         JsonElement value,
         IReadOnlyCollection<string> expected,
+        string context) =>
+        RequireProperties(value, expected, [], context);
+
+    /// <summary>
+    /// Requires every <paramref name="required"/> property once and allows
+    /// the <paramref name="optional"/> ones; any other property is unknown.
+    /// </summary>
+    private static void RequireProperties(
+        JsonElement value,
+        IReadOnlyCollection<string> required,
+        IReadOnlyCollection<string> optional,
         string context)
     {
         if (value.ValueKind != JsonValueKind.Object)
             throw new WeaverException($"{context} must be an object.");
         string[] actual = value.EnumerateObject().Select(property => property.Name).ToArray();
-        if (actual.Length != expected.Count ||
-            actual.Except(expected, StringComparer.Ordinal).Any())
+        if (actual.Distinct(StringComparer.Ordinal).Count() != actual.Length ||
+            required.Except(actual, StringComparer.Ordinal).Any() ||
+            actual.Except(required.Concat(optional), StringComparer.Ordinal).Any())
         {
             throw new WeaverException($"{context} has missing or unknown properties.");
         }

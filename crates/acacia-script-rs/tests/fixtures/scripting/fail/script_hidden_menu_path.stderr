@@ -1,0 +1,5 @@
+error: `hide_in_menu` leaves the script out of the Add Component menu, so it cannot also name a `menu` path
+ --> tests/fixtures/scripting/fail/script_hidden_menu_path.rs:3:36
+  |
+3 | #[script(menu = "Gameplay/Health", hide_in_menu)]
+  |                                    ^^^^^^^^^^^^

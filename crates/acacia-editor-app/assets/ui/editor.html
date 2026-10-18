@@ -164,7 +164,7 @@
     </button>
   </ui-template>
   <ui-template name="component-option">
-    <button id="component-option" class="component-option" data-action="picker-select" data-item-key="$key" focusable="false">
+    <button id="component-option" class="component-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state" focusable="false">
       <div class="asset-icon component-option-icon" data-bind-class="$item.icon"></div>
       <label class="component-option-name" data-bind-text="$item.name"></label>
       <label class="component-option-path" data-bind-text="$item.path"></label>
@@ -415,7 +415,7 @@
       <button id="component-cancel" class="flat-button" data-action="picker-cancel" focusable="false"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Close"></ui-use></button>
       <input id="component-filter" placeholder="Search components" data-bind-value="picker-filter">
       <div class="component-picker-divider"></div>
-      <list-view id="component-options" data-items="component-options" data-item-template="component-option" data-bind-visible="picker-has-options" item-height="38" overscan="3"></list-view>
+      <list-view id="component-options" data-items="component-options" data-item-template="component-option" data-bind-visible="picker-has-options" estimated-item-height="38" overscan="3"></list-view>
       <div class="component-picker-empty" data-bind-visible="picker-empty">
         <label class="component-picker-message" data-bind-class="picker-message-tone" data-bind-text="picker-empty-message"></label>
         <button id="component-build" class="flat-button" data-action="build-scripts" data-bind-visible="picker-can-build" focusable="false"><label>Build Scripts</label></button>

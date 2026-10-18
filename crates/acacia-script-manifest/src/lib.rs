@@ -68,6 +68,20 @@ pub struct ScriptJson {
     pub fields: Vec<FieldJson>,
     /// The declared-access layout claims, sorted by axis then name.
     pub layout_claims: Vec<LayoutClaimJson>,
+    /// The authored Add Component menu path, `Group/Name`; absent keeps the
+    /// type name in the Scripting group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub menu: Option<String>,
+    /// The authored order within the menu group: lower first.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub menu_order: i32,
+    /// Whether the script is left out of the Add Component menu.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub hide_in_menu: bool,
+}
+
+fn is_zero(value: &i32) -> bool {
+    *value == 0
 }
 
 /// One registered data-asset type.

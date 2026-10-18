@@ -46,7 +46,8 @@ use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 use crate::registry::records::{
-    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn, ScriptRecord,
+    CallbackThunk, ConstructThunk, DeserializeThunk, FieldKind, RegisterColumnFn,
+    ScriptPresentation, ScriptRecord,
 };
 
 mod data_registry;
@@ -210,6 +211,7 @@ pub struct ScriptTypeEntry {
     fields: Vec<ScriptFieldInfo>,
     field_access: Option<crate::field_access::ScriptFieldAccess>,
     layout_claims: Vec<DeclaredLayoutClaim>,
+    presentation: ScriptPresentation,
     component_type_id: Option<ComponentTypeId>,
     resolved_access: Option<Access>,
 }
@@ -239,6 +241,11 @@ impl ScriptTypeEntry {
     /// stays deterministic either way.
     pub fn execution_order(&self) -> i32 {
         self.execution_order
+    }
+
+    /// Where the script sits in the editor's Add Component menu.
+    pub fn presentation(&self) -> ScriptPresentation {
+        self.presentation
     }
 
     /// `size_of` the script type (blob-column stride).

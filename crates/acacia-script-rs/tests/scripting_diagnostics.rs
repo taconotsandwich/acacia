@@ -18,6 +18,7 @@ fn scripting_diagnostics() {
     cases.compile_fail("tests/fixtures/scripting/fail/script_conflicting_orders.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_empty_access.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_generics.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/script_hidden_menu_path.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_invalid_order.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_missing_default.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/script_nested_vec.rs");

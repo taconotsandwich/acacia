@@ -146,12 +146,13 @@ public static partial class ShippedMetadataCompiler
         {
             if (component.ValueKind != JsonValueKind.Object)
                 throw new WeaverException("descriptor manifest contains a non-object component.");
-            RequireExactProperties(
+            RequireProperties(
                 component,
                 [
                     "id", "key", "name", "displayName", "category", "classification",
                     "dimension", "required", "fields",
                 ],
+                ["menuOrder"],
                 "descriptor component");
             string key = RequireManifestKey(
                 component,
@@ -178,24 +179,20 @@ public static partial class ShippedMetadataCompiler
                 "name",
                 assembly.AssemblyIdentity,
                 "descriptor");
-            string displayName = RequireManifestKey(
+            // An [AddComponentMenu] name may differ from the type's; it only
+            // has to be present.
+            RequireManifestKey(
                 component,
                 "displayName",
                 assembly.AssemblyIdentity,
                 "descriptor");
-            string category = RequireManifestKey(
-                component,
-                "category",
-                assembly.AssemblyIdentity,
-                "descriptor");
             if (!string.Equals(id, DescriptorIdForKey(key), StringComparison.Ordinal) ||
-                !string.Equals(name, SimpleName(ownerName), StringComparison.Ordinal) ||
-                !string.Equals(displayName, name, StringComparison.Ordinal) ||
-                !string.Equals(category, "scripting", StringComparison.Ordinal))
+                !string.Equals(name, SimpleName(ownerName), StringComparison.Ordinal))
             {
                 throw new WeaverException(
                     $"descriptor script owner '{ownerName}' has noncanonical identity metadata.");
             }
+            ValidateDescriptorPlacement(component, ownerName);
             ValidateDescriptorClassification(component, ownerName);
             JsonElement dimension = component.GetProperty("dimension");
             if (dimension.ValueKind != JsonValueKind.String ||

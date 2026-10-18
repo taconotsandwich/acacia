@@ -56,9 +56,8 @@ fn invalid_data_keeps_both_previous_manifests() {
     }
 }
 
-#[test]
-fn native_script_entry_carries_its_classification() {
-    let script = ScriptJson {
+fn mover() -> ScriptJson {
+    ScriptJson {
         name: "project::Mover".into(),
         type_id: 31,
         callback_mask: 1,
@@ -78,13 +77,24 @@ fn native_script_entry_carries_its_classification() {
             default: Some(serde_json::json!(2.0)),
         }],
         layout_claims: Vec::new(),
-    };
-    let output = tempfile::tempdir().unwrap();
-    write_behavior(&[script], output.path()).unwrap();
-    let json: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(output.path().join(FILE_NAME)).unwrap()).unwrap();
+        menu: None,
+        menu_order: 0,
+        hide_in_menu: false,
+    }
+}
 
-    let descriptor = &json["behaviors"][0]["descriptor"];
+/// The descriptor the native behavior manifest publishes for `script`.
+fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+    let output = tempfile::tempdir().unwrap();
+    write_behavior(&[script], output.path())?;
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(output.path().join(FILE_NAME)).unwrap()).unwrap();
+    Ok(json["behaviors"][0]["descriptor"].take())
+}
+
+#[test]
+fn native_script_entry_carries_its_classification() {
+    let descriptor = &behavior_descriptor(mover()).unwrap();
     assert_eq!(
         descriptor["classification"],
         serde_json::json!({
@@ -103,4 +113,72 @@ fn native_script_entry_carries_its_classification() {
     let parsed: acacia_api_desc::ComponentDescriptor =
         serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
+}
+
+#[test]
+fn native_script_menu_path_lowers_to_category_and_name() {
+    let placed = behavior_descriptor(ScriptJson {
+        menu: Some("Gameplay/Movement/Walker".into()),
+        menu_order: -3,
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(
+        placed["category"],
+        serde_json::json!({ "custom": "Gameplay/Movement" })
+    );
+    assert_eq!(placed["displayName"], "Walker");
+    assert_eq!(placed["name"], "Mover");
+    assert_eq!(placed["menuOrder"], -3);
+
+    let single = behavior_descriptor(ScriptJson {
+        menu: Some("Walker".into()),
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(single["category"], "scripting");
+    assert_eq!(single["displayName"], "Walker");
+    assert!(single.get("menuOrder").is_none());
+
+    let hidden = behavior_descriptor(ScriptJson {
+        hide_in_menu: true,
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(
+        hidden["classification"],
+        serde_json::json!({
+            "authoring": false,
+            "runtimeOnly": false,
+            "hidden": true,
+            "serializable": true,
+            "scriptVisible": true,
+        })
+    );
+    assert_eq!(hidden["displayName"], "Mover");
+
+    for menu in [
+        "",
+        "Gameplay/",
+        "/Walker",
+        "Gameplay//Walker",
+        " Gameplay/Walker",
+    ] {
+        let error = behavior_descriptor(ScriptJson {
+            menu: Some(menu.into()),
+            ..mover()
+        })
+        .unwrap_err();
+        assert!(
+            error.contains("empty or padded segment"),
+            "{menu:?}: {error}"
+        );
+    }
+    let error = behavior_descriptor(ScriptJson {
+        menu: Some("Gameplay/Walker".into()),
+        hide_in_menu: true,
+        ..mover()
+    })
+    .unwrap_err();
+    assert!(error.contains("hidden from the menu"), "{error}");
 }

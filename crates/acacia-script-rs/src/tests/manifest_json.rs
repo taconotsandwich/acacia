@@ -216,5 +216,8 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
             })
             .collect(),
         layout_claims: Vec::new(),
+        menu: None,
+        menu_order: 0,
+        hide_in_menu: false,
     }
 }

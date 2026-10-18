@@ -87,9 +87,11 @@ namespace Acacia.SourceGenerator
                 ApplyReplicationPolicies(symbol, fixedNativeFields, dynamicFields);
 
             IReadOnlyList<ReferenceTypeInfo> referenceTypes = referenceBuilder.ReferenceTypes;
+            var classAttributeViolations = new List<ClassAttributeViolation>();
+            ScriptPresentationInfo presentation = ReadPresentation(symbol, classAttributeViolations);
 
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, referenceTypes, referenceBuilder.Violations, replicationViolations);
+            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, referenceTypes, referenceBuilder.Violations, replicationViolations, presentation, classAttributeViolations);
         }
 
         private static IReadOnlyList<ReplicatedFieldViolation> ApplyReplicationPolicies(

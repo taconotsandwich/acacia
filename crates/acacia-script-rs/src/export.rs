@@ -58,8 +58,8 @@ use crate::mask::Callback;
 pub use crate::registry::records::{
     AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
     DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
-    ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
-    SCRIPT_ABI_REVISION,
+    ScriptPresentation, ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+    CLAIM_AXIS_RESOURCE_WRITE, SCRIPT_ABI_REVISION,
 };
 pub use ::linkme;
 
@@ -193,6 +193,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         field_access: None,
         field_defaults: &[],
         layout_claims: &[],
+        presentation: ScriptPresentation::NONE,
     }
 }
 

@@ -150,6 +150,7 @@ pub(in crate::registry) fn build_entry(
         fields,
         field_access: record.field_access,
         layout_claims,
+        presentation: record.presentation,
         component_type_id: None,
         resolved_access: None,
     })

@@ -178,6 +178,9 @@ fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
         event_reads: entry.event_reads().to_vec(),
         fields: entry.fields().iter().map(field_json).collect(),
         layout_claims,
+        menu: entry.presentation().menu.map(str::to_owned),
+        menu_order: entry.presentation().menu_order,
+        hide_in_menu: entry.presentation().hide_in_menu,
     }
 }
 

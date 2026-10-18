@@ -365,6 +365,10 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .component-option-name { left: 32px; right: 8px; top: 4px; height: 16px; align-content: center; overflow: hidden; white-space: nowrap; font-weight: 700; }
 .component-option-path { left: 32px; right: 62px; top: 19px; height: 14px; align-content: center; overflow: hidden; white-space: nowrap; color: #9a9a9a; font-size: 10px; }
 .component-option-badge { right: 8px; top: 10px; height: 16px; padding: 0 5px; align-content: center; background-color: #111111; border-width: 1px; border-color: #343434; border-radius: 2px; font-size: 10px; }
+.component-option.grouped .component-option-name { top: 11px; }
+.component-option.group { height: 22px; background-color: #0c0c0c; pointer-events: none; }
+.component-option.group .component-option-name { left: 10px; top: 3px; color: #9a9a9a; font-size: 10px; }
+.component-option.group .component-option-icon, .component-option.group .component-option-path, .component-option.group .component-option-badge { display: none; }
 .component-picker-empty { position: absolute; left: 9px; top: 83px; width: 320px; height: 226px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
 .component-picker-message { max-width: 100%; color: #9a9a9a; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .component-picker-message.error { color: #ff6b6b; padding: 0; }

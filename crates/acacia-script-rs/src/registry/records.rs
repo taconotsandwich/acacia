@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xD151_56BA;
+pub const SCRIPT_ABI_REVISION: u32 = 0xF94F_3269;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -210,6 +210,29 @@ pub struct LayoutClaim {
     pub align: usize,
 }
 
+/// Where a script sits in the editor's Add Component menu. Nothing at runtime
+/// reads it; the editor lowers it into the script's component descriptor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScriptPresentation {
+    /// The authored `menu` path, `Group/Name` (a group may itself hold `/`);
+    /// `None` keeps the type name in the Scripting group.
+    pub menu: Option<&'static str>,
+    /// Lower sorts first within the menu group; ties break by name.
+    pub menu_order: i32,
+    /// The script is left out of the menu. It still attaches, serializes and
+    /// shows in the inspector.
+    pub hide_in_menu: bool,
+}
+
+impl ScriptPresentation {
+    /// The default place: the type name in the Scripting group, order `0`.
+    pub const NONE: Self = Self {
+        menu: None,
+        menu_order: 0,
+        hide_in_menu: false,
+    };
+}
+
 /// One script type's complete record. The represented type must be
 /// `Send + Sync + 'static`, and its size, alignment, and lifecycle thunks must
 /// describe it exactly. The plugin's derive builds one per declared type; the
@@ -290,6 +313,8 @@ pub struct ScriptRecord {
     /// emits one claim per distinct `(axis, name)` on the resource/event axes;
     /// hand-written manifests may also claim component-axis names.
     pub layout_claims: &'static [LayoutClaim],
+    /// Where the script sits in the editor's Add Component menu.
+    pub presentation: ScriptPresentation,
 }
 
 /// Pointer width on the target. Every ABI struct size is pinned as a multiple

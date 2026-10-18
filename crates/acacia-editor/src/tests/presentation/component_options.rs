@@ -69,7 +69,7 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
     state.set_component_manifest(manifest);
     let snapshot = state.snapshot();
 
-    let rows = component_options(&snapshot, "");
+    let rows = component_options(&snapshot, "e");
 
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].kind.as_str(), "Component");
@@ -125,8 +125,12 @@ fn component_options_use_locked_inspector_target_not_active_selection() {
 
     assert_eq!(snapshot.selected_node_id, "active");
     assert_eq!(snapshot.inspector_target_id, "locked");
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].name.as_str(), "Health");
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.kind.as_str(), row.name.as_str()))
+            .collect::<Vec<_>>(),
+        [(COMPONENT_GROUP_KIND, "Core"), ("Component", "Health")]
+    );
 }
 
 #[test]
@@ -391,6 +395,196 @@ fn component_options_show_the_script_descriptor_display_name() {
         rows.iter()
             .map(|row| (row.kind.as_str(), row.name.as_str(), row.value.as_str()))
             .collect::<Vec<_>>(),
-        [("Script", "Player Health", "game::PlayerHealth")]
+        [
+            (COMPONENT_GROUP_KIND, "Script", "Script"),
+            ("Script", "Player Health", "game::PlayerHealth")
+        ]
     );
+}
+
+/// A descriptor for the picker tests: `name` in `category` at `order`.
+fn placed(
+    key: &str,
+    name: &str,
+    display: &str,
+    category: ComponentCategory,
+    order: i32,
+) -> acacia_api_desc::ComponentDescriptor {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        acacia_api_desc::DescriptorKey::new(key).unwrap(),
+        name,
+        display,
+        category,
+        acacia_api_desc::ComponentClassification::authoring(),
+        acacia_api_desc::ComponentDimension::Any,
+    );
+    descriptor.menu_order = order;
+    descriptor
+}
+
+/// A managed script whose descriptor sits at `display` in `category`.
+fn placed_script(
+    full_name: &str,
+    display: &str,
+    category: ComponentCategory,
+    order: i32,
+) -> ScriptBehaviorEntry {
+    let simple = full_name.rsplit('.').next().unwrap();
+    let mut entry = ScriptBehaviorEntry::managed(
+        full_name.to_string(),
+        simple.to_string(),
+        acacia_scripting_core::ScriptTypeId::from_name(full_name).0,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    entry.descriptor.display_name = display.to_string();
+    entry.descriptor.category = category;
+    entry.descriptor.menu_order = order;
+    entry
+}
+
+/// The Add Component state the picker grouping tests share: two native
+/// components in Core, one in a custom group, and scripts placed by
+/// `AddComponentMenu` into that group and into a group of their own.
+fn grouped_picker_state() -> crate::state::EditorState {
+    let mut state = crate::state::EditorState::default();
+    state.set_nodes(vec![node("node-1", "Player", None, 0)]);
+    state.select_node("node-1");
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+    manifest.components.extend([
+        placed("game.Tag", "Tag", "Tag", ComponentCategory::Core, 0),
+        placed("game.Name", "Name", "Name", ComponentCategory::Core, 0),
+        placed(
+            "game.Spawner",
+            "Spawner",
+            "Spawner",
+            ComponentCategory::Custom("Gameplay".into()),
+            5,
+        ),
+    ]);
+    state.set_component_manifest(manifest);
+    state.set_script_behavior_manifest(
+        vec![
+            placed_script(
+                "Game.Health",
+                "Health",
+                ComponentCategory::Custom("Gameplay".into()),
+                10,
+            ),
+            placed_script(
+                "Game.Armor",
+                "Armor",
+                ComponentCategory::Custom("Gameplay".into()),
+                10,
+            ),
+            placed_script(
+                "Game.Respawn",
+                "Respawn",
+                ComponentCategory::Custom("Gameplay".into()),
+                -1,
+            ),
+            placed_script(
+                "Game.Patrol",
+                "Patrol",
+                ComponentCategory::Custom("AI/Movement".into()),
+                0,
+            ),
+        ],
+        None,
+    );
+    state
+}
+
+/// Without a filter the picker groups by category, a script's
+/// `AddComponentMenu` path naming its group, and orders each group by menu
+/// order and then by name, native components and scripts alike.
+#[test]
+fn component_options_group_by_menu_path_and_order() {
+    let rows = component_options(&grouped_picker_state().snapshot(), "");
+
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.kind.as_str(), row.name.as_str(), row.path.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (COMPONENT_GROUP_KIND, "AI/Movement", ""),
+            ("Script", "Patrol", ""),
+            (COMPONENT_GROUP_KIND, "Core", ""),
+            ("Component", "Name", ""),
+            ("Component", "Tag", ""),
+            (COMPONENT_GROUP_KIND, "Gameplay", ""),
+            ("Script", "Respawn", ""),
+            ("Component", "Spawner", ""),
+            ("Script", "Armor", ""),
+            ("Script", "Health", ""),
+        ]
+    );
+    assert_eq!(rows[1].value, "Game.Patrol");
+    assert_eq!(rows[0].value, "AI/Movement");
+}
+
+/// A filter flattens the picker to the matches, sorted by name and each
+/// captioned with the group it sits in, with no group rows.
+#[test]
+fn component_options_flatten_with_path_caption_while_filtering() {
+    let state = grouped_picker_state();
+
+    let rows = component_options(&state.snapshot(), "a");
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.kind.as_str(), row.name.as_str(), row.path.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("Script", "Armor", "Gameplay"),
+            ("Script", "Health", "Gameplay"),
+            ("Component", "Name", "Core"),
+            ("Script", "Patrol", "AI/Movement"),
+            ("Script", "Respawn", "Gameplay"),
+            ("Component", "Spawner", "Gameplay"),
+            ("Component", "Tag", "Core"),
+        ]
+    );
+
+    let rows = component_options(&state.snapshot(), "movement");
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.name.as_str(), row.path.as_str()))
+            .collect::<Vec<_>>(),
+        [("Patrol", "AI/Movement")]
+    );
+}
+
+/// `HideInAddComponentMenu` keeps a script out of the picker only: it still
+/// attaches by name and shows its section in the inspector.
+#[test]
+fn hidden_script_is_absent_from_picker_but_inspectable() {
+    let mut state = grouped_picker_state();
+    let mut hidden = placed_script("Game.Internal", "Internal", ComponentCategory::Scripting, 0);
+    hidden.descriptor.classification.authoring = false;
+    hidden.descriptor.classification.hidden = true;
+    let mut behaviors = state.snapshot().script_behaviors;
+    behaviors.push(hidden);
+    state.set_script_behavior_manifest(behaviors, None);
+
+    for filter in ["", "internal"] {
+        assert!(
+            !component_options(&state.snapshot(), filter)
+                .iter()
+                .any(|row| row.value == "Game.Internal"),
+            "a hidden script is offered for {filter:?}"
+        );
+    }
+
+    state
+        .attach_script_to_node("node-1", "Game.Internal")
+        .unwrap();
+    let snapshot = state.snapshot();
+    let section = snapshot
+        .inspector_sections
+        .iter()
+        .find(|section| section.kind == crate::state::SectionKind::Script)
+        .expect("the hidden script has an inspector section");
+    assert_eq!(section.component, "Game.Internal");
+    assert!(section.is_removable);
 }
