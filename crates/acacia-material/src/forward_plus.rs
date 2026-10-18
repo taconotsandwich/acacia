@@ -1,4 +1,9 @@
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
 use acacia_ecs::World;
+use acacia_gpu::api::{BindGroupLayout, ComputePipeline, ShaderArtifactPackage};
+use acacia_gpu::{BindGroupLayoutHandle, GpuDevice, GpuDeviceId};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
@@ -51,25 +56,37 @@ pub struct ForwardPlusClusterGpu {
     pub _pad1: u32,
 }
 
+/// Clones share the clustering pipeline.
+#[derive(Clone)]
 pub struct ForwardPlusLightingFeature {
     config: ForwardPlusConfig,
+    pipeline: Arc<ClusterPipelineCache>,
 }
 
 impl ForwardPlusLightingFeature {
     pub fn new() -> Self {
         Self {
             config: ForwardPlusConfig::default(),
+            pipeline: Arc::default(),
         }
     }
 
     pub fn with_config(config: ForwardPlusConfig) -> Self {
         Self {
             config: sanitize_config(config),
+            pipeline: Arc::default(),
         }
     }
 
     pub fn config(&self) -> &ForwardPlusConfig {
         &self.config
+    }
+
+    /// How many times this feature and its clones built the clustering
+    /// pipeline. It stays at one while the device and the camera and light
+    /// bind group layouts stay the same.
+    pub fn cluster_pipeline_builds(&self) -> u32 {
+        self.pipeline.builds.load(Ordering::Relaxed)
     }
 
     /// The cluster grid for a `viewport_width` x `viewport_height` view. Its
@@ -151,12 +168,7 @@ impl RenderFeature for ForwardPlusLightingFeature {
         let indices_size = u64::from(cluster_count)
             .saturating_mul(u64::from(self.config.max_lights_per_cluster))
             .saturating_mul(std::mem::size_of::<u32>() as u64);
-        let shader_package = world
-            .get_resource::<acacia_shader::ShaderVariantCache>()
-            .and_then(|cache| {
-                crate::shader_package::fixed(cache.library(), "forward_plus_cluster").ok()
-            });
-
+        let pipeline_cache = Arc::clone(&self.pipeline);
         graph.add_compute_pass("forward_plus_lighting", |b| {
             b.write_buffer(
                 "forward_plus_params",
@@ -225,78 +237,50 @@ impl RenderFeature for ForwardPlusLightingFeature {
                     return;
                 };
                 ctx.write_buffer(params_buffer, 0, bytemuck::bytes_of(&params));
-                let Some(shader_package) = shader_package.as_ref() else {
-                    tracing::warn!("forward_plus_lighting: baked shader package missing");
+
+                let key = ClusterPipelineKey {
+                    device: res.gpu.id(),
+                    scene_layouts: [camera_ub.layout, light_buffer.bind_group_layout],
+                };
+                let Some(cluster) = pipeline_cache.get_or_build(key, || {
+                    let Some(shader_package) = world
+                        .get_resource::<acacia_shader::ShaderVariantCache>()
+                        .and_then(|cache| {
+                            crate::shader_package::fixed(cache.library(), "forward_plus_cluster")
+                                .ok()
+                        })
+                    else {
+                        tracing::warn!("forward_plus_lighting: baked shader package missing");
+                        return None;
+                    };
+                    build_cluster_pipeline(
+                        res.gpu,
+                        key,
+                        [camera_layout, light_layout],
+                        &shader_package,
+                    )
+                }) else {
                     return;
                 };
 
-                let device = res.gpu;
-                let Ok(cluster_layout) =
-                    device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                        label: Some("forward_plus_cluster_compute"),
-                        entries: &[
-                            storage_entry(0, true),
-                            storage_entry(1, false),
-                            storage_entry(2, false),
-                        ],
-                    })
-                else {
-                    tracing::warn!("forward_plus_lighting: cluster layout creation failed");
-                    return;
-                };
                 let Ok(cluster_bg) =
-                    device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                        label: Some("forward_plus_cluster_compute"),
-                        layout: &cluster_layout,
-                        entries: &[
-                            buffer_entry(0, params_buffer),
-                            buffer_entry(1, clusters_buffer),
-                            buffer_entry(2, indices_buffer),
-                        ],
-                    })
+                    res.gpu
+                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            label: Some("forward_plus_cluster_compute"),
+                            layout: &cluster.cluster_layout,
+                            entries: &[
+                                buffer_entry(0, params_buffer),
+                                buffer_entry(1, clusters_buffer),
+                                buffer_entry(2, indices_buffer),
+                            ],
+                        })
                 else {
                     tracing::warn!("forward_plus_lighting: cluster bind group creation failed");
                     return;
                 };
-                let Ok(pipeline_layout) =
-                    device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                        label: Some("forward_plus_cluster_pipeline_layout"),
-                        bind_group_layouts: &[
-                            Some(camera_layout),
-                            Some(light_layout),
-                            Some(&cluster_layout),
-                        ],
-                        immediate_size: 0,
-                    })
-                else {
-                    tracing::warn!("forward_plus_lighting: pipeline layout creation failed");
-                    return;
-                };
-                let Ok(shader) =
-                    device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                        label: Some("forward_plus_cluster"),
-                        package: shader_package,
-                    })
-                else {
-                    tracing::warn!("forward_plus_lighting: shader package creation failed");
-                    return;
-                };
-                let Ok(pipeline) =
-                    device.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
-                        label: Some("forward_plus_cluster"),
-                        layout: Some(&pipeline_layout),
-                        module: &shader,
-                        entry_point: Some("cs_main"),
-                        compilation_options: Default::default(),
-                        cache: None,
-                    })
-                else {
-                    tracing::warn!("forward_plus_lighting: compute pipeline creation failed");
-                    return;
-                };
 
                 let pass = ctx.pass();
-                pass.set_pipeline(&pipeline);
+                pass.set_pipeline(&cluster.pipeline);
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, light_bg, &[]);
                 pass.set_bind_group(2, &cluster_bg, &[]);
@@ -304,6 +288,113 @@ impl RenderFeature for ForwardPlusLightingFeature {
             });
         });
     }
+}
+
+/// The clustering compute pipeline, built by the first pass that runs and
+/// reused by every later frame and camera. It is built on one device against
+/// the camera and light bind group layouts, so a new device or a change to
+/// either layout rebuilds it.
+#[derive(Default)]
+struct ClusterPipelineCache {
+    slot: Mutex<Option<Arc<ClusterPipeline>>>,
+    builds: AtomicU32,
+}
+
+/// What a clustering pipeline was built for.
+#[derive(Clone, Copy, PartialEq)]
+struct ClusterPipelineKey {
+    device: GpuDeviceId,
+    /// The camera and light bind group layouts.
+    scene_layouts: [BindGroupLayoutHandle; 2],
+}
+
+struct ClusterPipeline {
+    key: ClusterPipelineKey,
+    cluster_layout: BindGroupLayout,
+    pipeline: ComputePipeline,
+}
+
+impl ClusterPipelineCache {
+    /// The pipeline built for `key`, building it with `build` when there is
+    /// none yet or the key changed. A failed build is retried on the next
+    /// frame.
+    fn get_or_build(
+        &self,
+        key: ClusterPipelineKey,
+        build: impl FnOnce() -> Option<ClusterPipeline>,
+    ) -> Option<Arc<ClusterPipeline>> {
+        let mut slot = self.slot.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(cached) = slot.as_ref().filter(|cached| cached.key == key) {
+            return Some(Arc::clone(cached));
+        }
+        let built = Arc::new(build()?);
+        self.builds.fetch_add(1, Ordering::Relaxed);
+        *slot = Some(Arc::clone(&built));
+        Some(built)
+    }
+}
+
+/// Build the clustering pipeline. Its first two bind groups are the camera
+/// and light groups `layouts` describe, and the third is the cluster group.
+fn build_cluster_pipeline(
+    device: &GpuDevice,
+    key: ClusterPipelineKey,
+    layouts: [&BindGroupLayout; 2],
+    shader_package: &ShaderArtifactPackage,
+) -> Option<ClusterPipeline> {
+    let [camera_layout, light_layout] = layouts;
+    let Ok(cluster_layout) =
+        device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("forward_plus_cluster_compute"),
+            entries: &[
+                storage_entry(0, true),
+                storage_entry(1, false),
+                storage_entry(2, false),
+            ],
+        })
+    else {
+        tracing::warn!("forward_plus_lighting: cluster layout creation failed");
+        return None;
+    };
+    let Ok(pipeline_layout) =
+        device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("forward_plus_cluster_pipeline_layout"),
+            bind_group_layouts: &[
+                Some(camera_layout),
+                Some(light_layout),
+                Some(&cluster_layout),
+            ],
+            immediate_size: 0,
+        })
+    else {
+        tracing::warn!("forward_plus_lighting: pipeline layout creation failed");
+        return None;
+    };
+    let Ok(shader) = device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+        label: Some("forward_plus_cluster"),
+        package: shader_package,
+    }) else {
+        tracing::warn!("forward_plus_lighting: shader package creation failed");
+        return None;
+    };
+    let Ok(pipeline) =
+        device.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
+            label: Some("forward_plus_cluster"),
+            layout: Some(&pipeline_layout),
+            module: &shader,
+            entry_point: Some("cs_main"),
+            compilation_options: Default::default(),
+            cache: None,
+        })
+    else {
+        tracing::warn!("forward_plus_lighting: compute pipeline creation failed");
+        return None;
+    };
+    Some(ClusterPipeline {
+        key,
+        cluster_layout,
+        pipeline,
+    })
 }
 
 /// The near and far planes of the camera `world` renders from, or those of a

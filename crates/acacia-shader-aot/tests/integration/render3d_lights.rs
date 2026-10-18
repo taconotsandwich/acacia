@@ -7,8 +7,8 @@ use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{BufferStore, GpuDevice, TextureStore};
 use acacia_light3d::{luminous_intensity, DirectionalLight3D, PointLight3D, ShadowConfig};
-use acacia_material::{GpuLight3D, LightBuffer3D};
-use acacia_render::{FrameTargetDescriptor, ScreenSize};
+use acacia_material::{ForwardPlusLightingFeature, GpuLight3D, LightBuffer3D};
+use acacia_render::{FrameTargetDescriptor, RenderPipeline, ScreenSize};
 use acacia_render3d::Camera3D;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -198,5 +198,27 @@ fn shadowed_scene_lights_keep_their_intensity_and_get_shadow_slots() {
         point.spot_angles[3], POINT_SHADOW_FACES,
         "the point light renders its six faces: {:?}",
         point.spot_angles
+    );
+}
+
+#[test]
+fn forward_plus_builds_its_clustering_pipeline_once() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = lit_app(&gpu);
+    let forward_plus = ForwardPlusLightingFeature::new();
+    app.world
+        .resource_mut::<RenderPipeline>()
+        .insert_feature(0, Box::new(forward_plus.clone()));
+
+    for _ in 0..3 {
+        app.run_frame(FrameExecution::UpdateAndRender);
+    }
+
+    assert_eq!(
+        forward_plus.cluster_pipeline_builds(),
+        1,
+        "three frames share one clustering pipeline"
     );
 }
