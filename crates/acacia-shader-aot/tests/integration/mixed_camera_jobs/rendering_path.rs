@@ -1,13 +1,14 @@
 //! A Camera3D drawing with the rendering path its authored renderer names.
 
-use acacia_app::App;
+use acacia_app::{App, FrameExecution};
 use acacia_gpu::GpuDevice;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
 use acacia_post::{SsaoConfig, SsrConfig};
 use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
 use acacia_render::RenderPipeline;
 
-use super::{glowing_blue, world_space_pixels, Extra, Pixel, NO_EXTRA};
+use super::decals::decal_pixel;
+use super::{glowing_blue, world_space_app, world_space_pixels, Extra, Pixel, NO_EXTRA};
 
 /// The shaders of the screen-space and decal features.
 const POST3D: &[(&str, &[acacia_shader::ShaderVariantSet])] = &[(
@@ -88,6 +89,43 @@ const ADVANCED_DEFERRED: Extra = Extra {
     },
 };
 
+/// Author a deferred renderer.
+fn deferred(app: &mut App) {
+    author(app, 2, &[]);
+}
+
+/// Author a deferred renderer, then switch it to the forward path and back,
+/// drawing a frame on each path.
+fn deferred_then_forward_then_deferred(app: &mut App) {
+    author(app, 2, &[]);
+    app.run_frame(FrameExecution::UpdateAndRender);
+    author(app, 0, &[]);
+    app.run_frame(FrameExecution::UpdateAndRender);
+    author(app, 2, &[]);
+}
+
+const ADVANCED_SWITCHED: Extra = Extra {
+    registries: POST3D,
+    setup: |app| {
+        add_advanced(app);
+        deferred_then_forward_then_deferred(app);
+    },
+};
+
+/// The ids of the features the pipeline of the [`world_space_app`] with
+/// what `extra` adds draws a frame with.
+fn enabled_ids(gpu: &GpuDevice, extra: Extra) -> Vec<&'static str> {
+    let (mut app, _, _) = world_space_app(gpu, 1, glowing_blue(), extra);
+    app.run_frame(FrameExecution::UpdateAndRender);
+    let pipeline = app.world.resource::<RenderPipeline>();
+    pipeline
+        .feature_info()
+        .iter()
+        .filter(|feature| feature.enabled)
+        .map(|feature| feature.id)
+        .collect()
+}
+
 /// Check that the [`world_space_pixels`] of the [`glowing_blue`] box with
 /// what `extra` adds are the ones drawn with what `unauthored` adds, the
 /// plugins' deferred pipeline.
@@ -139,4 +177,22 @@ fn a_deferred_renderer_keeps_the_features_that_read_the_g_buffer() {
         return;
     };
     check_same_as(&gpu, ADVANCED_DEFERRED, ADVANCED);
+}
+
+#[test]
+fn a_renderer_switched_to_forward_and_back_draws_as_one_authored_deferred() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    assert_eq!(
+        enabled_ids(&gpu, ADVANCED_SWITCHED),
+        enabled_ids(&gpu, ADVANCED_DEFERRED)
+    );
+    // The decal, which only the deferred path draws, shows the difference.
+    let want = decal_pixel(&gpu, deferred);
+    assert!(
+        Pixel::Reddish.matches(want),
+        "got {want:?} authored deferred"
+    );
+    assert_eq!(decal_pixel(&gpu, deferred_then_forward_then_deferred), want);
 }

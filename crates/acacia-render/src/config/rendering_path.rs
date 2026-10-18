@@ -24,16 +24,19 @@ pub(super) fn authored_rendering_path(
         .transpose()
 }
 
-/// Shape `pipeline` for `path`, and return one message for each feature that
-/// `config` turns on and the path draws without. The pipeline still draws
-/// then, without that feature.
+/// Shape `pipeline` for `path`, or for no path, and return one message for
+/// each feature that `config` turns on and the path draws without. The
+/// pipeline still draws then, without that feature.
 pub(super) fn shape_for_rendering_path(
     config: &PipelineConfig,
-    path: RenderingPath,
+    path: Option<RenderingPath>,
     pipeline: &mut RenderPipeline,
 ) -> Vec<String> {
-    pipeline
-        .shape_for(path)
+    let turned_off = pipeline.shape_for(path);
+    let Some(path) = path else {
+        return Vec::new();
+    };
+    turned_off
         .into_iter()
         .filter(|id| {
             config

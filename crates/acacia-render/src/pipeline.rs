@@ -56,6 +56,8 @@ struct FeatureEntry {
 #[derive(Clone)]
 pub struct RenderPipeline {
     features: Vec<FeatureEntry>,
+    /// The rendering path the pipeline is shaped for, if any.
+    path: Option<RenderingPath>,
 }
 
 impl std::fmt::Debug for RenderPipeline {
@@ -81,6 +83,7 @@ impl RenderPipeline {
     pub fn new() -> Self {
         Self {
             features: Vec::new(),
+            path: None,
         }
     }
 
@@ -130,8 +133,10 @@ impl RenderPipeline {
         }
     }
 
-    /// Toggle a feature on or off at runtime without removing it.
-    /// Returns true when a matching feature was found.
+    /// Toggle a feature on or off at runtime without removing it. A shaped
+    /// pipeline draws it as its path says, whatever its state (see
+    /// [`RenderPipeline::shape_for`]). Returns true when a matching feature
+    /// was found.
     pub fn set_feature_enabled(&mut self, id: &str, enabled: bool) -> bool {
         if let Some(entry) = self.features.iter_mut().find(|e| e.feature.id() == id) {
             entry.enabled = enabled;
@@ -141,22 +146,29 @@ impl RenderPipeline {
         }
     }
 
-    /// Shape this pipeline for `path`: turn off every feature that does not
-    /// draw on it, and turn on every feature it cannot draw without. Returns
-    /// the ids of the features it turned off that were on.
-    pub fn shape_for(&mut self, path: RenderingPath) -> Vec<&'static str> {
-        let mut turned_off = Vec::new();
-        for entry in &mut self.features {
-            if !entry.feature.rendering_paths().contains(path) {
-                if entry.enabled {
-                    turned_off.push(entry.feature.id());
-                }
-                entry.enabled = false;
-            } else if entry.feature.required_by().contains(path) {
-                entry.enabled = true;
-            }
-        }
-        turned_off
+    /// Shape this pipeline for `path`, or for no path. A pipeline shaped for
+    /// a path draws none of the features that do not draw on it, and every
+    /// feature it cannot draw without, enabled or not; it draws the others
+    /// when they are enabled. Shaping keeps each feature's enabled state, so
+    /// what the pipeline draws follows from those states and `path` alone,
+    /// whatever it was shaped for before. Returns the ids of the enabled
+    /// features `path` draws without.
+    pub fn shape_for(&mut self, path: Option<RenderingPath>) -> Vec<&'static str> {
+        self.path = path;
+        self.features
+            .iter()
+            .filter(|entry| entry.enabled && !self.draws(entry))
+            .map(|entry| entry.feature.id())
+            .collect()
+    }
+
+    /// Whether the pipeline, as shaped, draws with `entry`.
+    fn draws(&self, entry: &FeatureEntry) -> bool {
+        let Some(path) = self.path else {
+            return entry.enabled;
+        };
+        entry.feature.rendering_paths().contains(path)
+            && (entry.enabled || entry.feature.required_by().contains(path))
     }
 
     /// Move a feature from one position to another (editor drag-and-drop).
@@ -193,7 +205,7 @@ impl RenderPipeline {
                 seen_ids.push(feature_id);
             }
 
-            if !entry.enabled || !entry.feature.is_active() {
+            if !self.draws(entry) || !entry.feature.is_active() {
                 continue;
             }
 
@@ -258,7 +270,7 @@ impl RenderPipeline {
     fn active_features(&self) -> impl Iterator<Item = &FeatureEntry> {
         self.features
             .iter()
-            .filter(|entry| entry.enabled && entry.feature.is_active())
+            .filter(|entry| self.draws(entry) && entry.feature.is_active())
     }
 
     /// Returns read-only metadata about all features for the editor UI.
@@ -269,7 +281,7 @@ impl RenderPipeline {
                 id: entry.feature.id(),
                 name: entry.feature.name().to_string(),
                 description: entry.feature.description().to_string(),
-                enabled: entry.enabled,
+                enabled: self.draws(entry),
                 requires: entry.feature.requires(),
                 produces: entry.feature.produces(),
             })

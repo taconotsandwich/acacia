@@ -126,3 +126,25 @@ enabled = true
     assert!(apply_authored_pipeline(&mut world, &config).is_err());
     assert_eq!(enabled_ids(&world), before);
 }
+
+#[test]
+fn a_renderer_switched_to_forward_and_back_draws_as_one_authored_deferred() {
+    let deferred = config_from_toml(
+        r#"type = "AcaciaRendererAsset3D"
+rendering_path = 2
+"#,
+    );
+    let forward = config_from_toml(
+        r#"type = "AcaciaRendererAsset3D"
+rendering_path = 0
+"#,
+    );
+    let mut authored = world_with_baseline();
+    apply_authored_pipeline(&mut authored, &deferred).expect("apply succeeds");
+    let mut switched = world_with_baseline();
+    for config in [&deferred, &forward, &deferred] {
+        apply_authored_pipeline(&mut switched, config).expect("apply succeeds");
+    }
+
+    assert_eq!(enabled_ids(&switched), enabled_ids(&authored));
+}

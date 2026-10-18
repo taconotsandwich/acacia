@@ -69,21 +69,42 @@ fn a_rendering_paths_set_holds_the_paths_added_to_it() {
 fn shaping_for_a_path_turns_off_the_features_it_draws_without() {
     let mut pipeline = pipeline();
     assert_eq!(
-        pipeline.shape_for(RenderingPath::Forward),
+        pipeline.shape_for(Some(RenderingPath::Forward)),
         ["deferred_extra", "deferred_core", "clusters"]
     );
     assert_eq!(enabled(&pipeline), ["everywhere"]);
-    // What is off already is not turned off again.
-    pipeline.set_feature_enabled("everywhere", false);
-    assert!(pipeline.shape_for(RenderingPath::Forward).is_empty());
+    // What is off is not reported.
+    pipeline.set_feature_enabled("deferred_extra", false);
+    assert_eq!(
+        pipeline.shape_for(Some(RenderingPath::Forward)),
+        ["deferred_core", "clusters"]
+    );
 }
 
 #[test]
 fn shaping_for_a_path_turns_on_the_features_it_needs() {
     let mut pipeline = pipeline();
-    pipeline.shape_for(RenderingPath::ForwardPlus);
+    pipeline.set_feature_enabled("clusters", false);
+    pipeline.shape_for(Some(RenderingPath::ForwardPlus));
     assert_eq!(enabled(&pipeline), ["everywhere", "clusters"]);
-    // The deferred path needs its core back, and nothing else it lost.
-    assert_eq!(pipeline.shape_for(RenderingPath::Deferred), ["clusters"]);
-    assert_eq!(enabled(&pipeline), ["everywhere", "deferred_core"]);
+}
+
+#[test]
+fn a_shape_follows_from_the_path_alone() {
+    let mut pipeline = pipeline();
+    pipeline.set_feature_enabled("deferred_core", false);
+    pipeline.set_feature_enabled("clusters", false);
+    let mut deferred = pipeline.clone();
+    deferred.shape_for(Some(RenderingPath::Deferred));
+    // The deferred path gets back all it lost on the forward one.
+    pipeline.shape_for(Some(RenderingPath::Forward));
+    assert!(pipeline.shape_for(Some(RenderingPath::Deferred)).is_empty());
+    assert_eq!(enabled(&pipeline), enabled(&deferred));
+    assert_eq!(
+        enabled(&pipeline),
+        ["everywhere", "deferred_extra", "deferred_core"]
+    );
+    // No path draws the enabled features.
+    pipeline.shape_for(None);
+    assert_eq!(enabled(&pipeline), ["everywhere", "deferred_extra"]);
 }

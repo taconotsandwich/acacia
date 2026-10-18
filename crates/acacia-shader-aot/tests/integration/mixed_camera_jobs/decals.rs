@@ -57,6 +57,22 @@ fn occluded(base_color: [f32; 4], occlusion: u8) -> PbrMaterial {
 /// box's front face normal when `decal` is set. The camera's exposure brings
 /// the ambient term, which the surface's occlusion scales, into view.
 fn box_pixel(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool) -> [u8; 4] {
+    box_pixel_authored(gpu, box_material, decal, |_| {})
+}
+
+/// The [`box_pixel`] of a red decal on a white box, drawn after `author`
+/// authors the app's renderer.
+pub(super) fn decal_pixel(gpu: &GpuDevice, author: fn(&mut App)) -> [u8; 4] {
+    box_pixel_authored(gpu, occluded([1.0; 4], 255), true, author)
+}
+
+/// [`box_pixel`], drawn after `author` authors the app's renderer.
+fn box_pixel_authored(
+    gpu: &GpuDevice,
+    box_material: PbrMaterial,
+    decal: bool,
+    author: fn(&mut App),
+) -> [u8; 4] {
     let (mut app, target, camera3d) = world_space_app(gpu, 1, box_material, DECALS);
     app.world
         .resource_mut::<RenderPipeline>()
@@ -101,6 +117,7 @@ fn box_pixel(gpu: &GpuDevice, box_material: PbrMaterial, decal: bool) -> [u8; 4]
             },
         );
     }
+    author(&mut app);
     fill_green(&app, &target, gpu);
     pixel(&render(&mut app, &target, gpu), 24)
 }

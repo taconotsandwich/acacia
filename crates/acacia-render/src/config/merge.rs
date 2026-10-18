@@ -393,10 +393,11 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
 /// wins for features already present, absent-but-known features are inserted at
 /// their canonical position, and unknown ids are loud errors. The plugin-defined
 /// GPU-cull/terrain passes a full replace cannot rebuild are carried through
-/// untouched. A 3D renderer that names a rendering path then has the pipeline
-/// shaped for it (see [`RenderPipeline::shape_for`]): each feature the renderer
-/// turns on that the path draws without comes back as one message, and the
-/// pipeline draws without it.
+/// untouched. The pipeline is then shaped for the rendering path the renderer
+/// names, or for none when it is a 2D renderer or names none (see
+/// [`RenderPipeline::shape_for`]), whatever path it was shaped for before:
+/// each feature the renderer turns on that the path draws without comes back
+/// as one message, and the pipeline draws without it.
 ///
 /// `build_feature` constructs the concrete [`RenderFeature`] for an authored
 /// feature id. It is injected because the concrete features live in crates that
@@ -414,9 +415,7 @@ where
     let path = authored_rendering_path(config)?;
     let ops = plan_authored_merge(config, pipeline, build_feature)?;
     apply_authored_merge(ops, pipeline);
-    let dropped = path.map_or_else(Vec::new, |path| {
-        shape_for_rendering_path(config, path, pipeline)
-    });
+    let dropped = shape_for_rendering_path(config, path, pipeline);
 
     if let Err(errors) = pipeline.validate() {
         let message = errors
