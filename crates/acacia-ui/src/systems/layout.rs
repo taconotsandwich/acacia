@@ -57,7 +57,13 @@ pub fn ui_layout_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    for (_entity, state) in store.iter_mut() {
+    // A mounted canvas is laid out in a box its host lays out, so hosts go
+    // first and each mounted canvas is placed just before it is laid out.
+    for entity in super::mount::layout_order(&store) {
+        super::mount::place(&mut store, entity, &frame_context, preferences, time_secs);
+        let Some(state) = store.get_mut(entity) else {
+            continue;
+        };
         let Some((canvas_w, canvas_h)) = canvas_size(state, &frame_context) else {
             continue;
         };

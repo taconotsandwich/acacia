@@ -100,6 +100,7 @@ typedef struct acacia_g_c_handle acacia_g_c_handle;
 typedef struct acacia_ffi_color acacia_ffi_color;
 typedef struct acacia_node_spawn_options acacia_node_spawn_options;
 typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
+typedef struct acacia_ffi_ui_canvas_mount acacia_ffi_ui_canvas_mount;
 typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
 typedef struct acacia_video_snapshot acacia_video_snapshot;
 typedef struct acacia_video_event acacia_video_event;
@@ -1032,6 +1033,12 @@ struct acacia_ffi_ui_canvas {
     float world_size_y;
     uint8_t depth_test;
     uint8_t face_camera;
+};
+
+struct acacia_ffi_ui_canvas_mount {
+    uint64_t host;
+    uint64_t element_slot;
+    uint32_t element_generation;
 };
 
 typedef enum acacia_ui_action_kind {
@@ -2155,6 +2162,8 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
+acacia_status_code acacia_ui_canvas_mount_get(acacia_entity entity, acacia_ffi_ui_canvas_mount* out_data);
+acacia_status_code acacia_ui_canvas_mount_set(acacia_entity entity, const acacia_ffi_ui_canvas_mount* data);
 int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t* out_message, int32_t out_capacity);
 acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t** out_message, int32_t* out_len);
 void acacia_ui_presentation_result_release(uint8_t* message, int32_t len);

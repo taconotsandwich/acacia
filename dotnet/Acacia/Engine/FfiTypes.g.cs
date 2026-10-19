@@ -1085,6 +1085,16 @@ internal unsafe struct FfiUiCanvas
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiUiCanvasMount
+{
+    public ulong Host;
+    public ulong ElementSlot;
+    public uint ElementGeneration;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 public enum UiActionKind : uint
 {
     Mounted = 0,

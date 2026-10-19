@@ -923,6 +923,14 @@ pub struct FfiFfiUiCanvas {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFfiUiCanvasMount {
+    pub host: u64,
+    pub element_slot: u64,
+    pub element_generation: u32,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiVideoErrorCategory(pub u8);
 

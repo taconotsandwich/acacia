@@ -1,0 +1,146 @@
+use super::*;
+
+/// [`setup`] with mounts.
+fn mount_world() -> World {
+    let mut world = setup();
+    world.register_component::<acacia_ui::UICanvasMount>("UICanvasMount");
+    world
+}
+
+/// Two canvases on the primary window, a host and one to mount in it.
+fn canvases(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity) {
+    let host = world.spawn();
+    let child = world.spawn();
+    for entity in [host, child] {
+        let status =
+            unsafe { acacia_ui_canvas_add(FfiEntity::from(entity), &default_ffi_canvas()) };
+        assert_eq!(status, StatusCode::Ok);
+    }
+    (host, child)
+}
+
+/// What the FFI reports `entity` is mounted at, as host bits, slot and
+/// generation.
+fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64, u32)) {
+    let mut out = FfiUiCanvasMount {
+        host: u64::MAX,
+        element_slot: u64::MAX,
+        element_generation: u32::MAX,
+    };
+    let status = unsafe { acacia_ui_canvas_mount_get(FfiEntity::from(entity), &mut out) };
+    (status, (out.host, out.element_slot, out.element_generation))
+}
+
+fn mount_at(entity: acacia_core::Entity, host: u64, slot: u64, generation: u32) -> StatusCode {
+    let data = FfiUiCanvasMount {
+        host,
+        element_slot: slot,
+        element_generation: generation,
+    };
+    unsafe { acacia_ui_canvas_mount_set(FfiEntity::from(entity), &data) }
+}
+
+#[test]
+fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
+    let mut world = mount_world();
+    set_world_ptr(&mut world as *mut World);
+    let (host, child) = canvases(&mut world);
+    let host_bits = FfiEntity::from(host).0;
+    assert_eq!(
+        mount_of(child),
+        (StatusCode::Ok, (0, 0, 0)),
+        "a canvas starts on its own window"
+    );
+
+    assert_eq!(mount_at(child, host_bits, 3, 2), StatusCode::Ok);
+    assert_eq!(
+        world
+            .get_component::<acacia_ui::UICanvasMount>(child)
+            .map(|mount| *mount),
+        Some(acacia_ui::UICanvasMount {
+            host,
+            element: acacia_ui::UiElementId::new(3, 2),
+        })
+    );
+    assert_eq!(mount_of(child), (StatusCode::Ok, (host_bits, 3, 2)));
+
+    assert_eq!(mount_at(child, 0, 0, 0), StatusCode::Ok);
+    assert!(world
+        .get_component::<acacia_ui::UICanvasMount>(child)
+        .is_none());
+    assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0, 0)));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn canvas_remove_takes_the_mount_with_the_canvas() {
+    let mut world = mount_world();
+    set_world_ptr(&mut world as *mut World);
+    let (host, child) = canvases(&mut world);
+    assert_eq!(
+        mount_at(child, FfiEntity::from(host).0, 3, 2),
+        StatusCode::Ok
+    );
+
+    assert_eq!(
+        unsafe { acacia_ui_canvas_remove(FfiEntity::from(child)) },
+        StatusCode::Ok
+    );
+    assert!(world
+        .get_component::<acacia_ui::UICanvasMount>(child)
+        .is_none());
+    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(child), &default_ffi_canvas()) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        mount_of(child),
+        (StatusCode::Ok, (0, 0, 0)),
+        "a canvas added again starts on its own window"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
+    let mut world = mount_world();
+    set_world_ptr(&mut world as *mut World);
+    let (host, child) = canvases(&mut world);
+    let host_bits = FfiEntity::from(host).0;
+    let plain = world.spawn();
+    let gone = world.spawn();
+    assert!(world.despawn(gone));
+
+    for (bits, slot, generation, why) in [
+        (FfiEntity::from(gone).0, 1, 1, "a host that is gone"),
+        (FfiEntity::from(plain).0, 1, 1, "a host that is no canvas"),
+        (host_bits, 0, 0, "no element of the host"),
+    ] {
+        assert_eq!(
+            mount_at(child, bits, slot, generation),
+            StatusCode::InvalidArgument,
+            "{why}"
+        );
+    }
+    assert!(world
+        .get_component::<acacia_ui::UICanvasMount>(child)
+        .is_none());
+
+    assert_eq!(
+        mount_at(plain, host_bits, 1, 1),
+        StatusCode::ComponentNotFound,
+        "only a canvas is mounted"
+    );
+    assert_eq!(mount_at(gone, host_bits, 1, 1), StatusCode::EntityDead);
+    assert_eq!(mount_of(plain).0, StatusCode::ComponentNotFound);
+    assert_eq!(
+        unsafe { acacia_ui_canvas_mount_set(FfiEntity::from(child), std::ptr::null()) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe { acacia_ui_canvas_mount_get(FfiEntity::from(child), std::ptr::null_mut()) },
+        StatusCode::InvalidArgument
+    );
+
+    clear_world_ptr();
+}

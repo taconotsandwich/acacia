@@ -260,7 +260,9 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiParticleSystemFinishedEvent" => Some("acacia-particles"),
         "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tweening"),
         "FfiTextRenderer" | "FfiRenderMode" | "FfiCanvasScaleMode" => Some("acacia-ui"),
-        "FfiCanvasScreenMatchMode" | "FfiUiCanvas" | "UiActionKind" => Some("acacia-ui"),
+        "FfiCanvasScreenMatchMode" | "FfiUiCanvas" | "FfiUiCanvasMount" | "UiActionKind" => {
+            Some("acacia-ui")
+        }
         "UiBindingValueKind" | "FfiUiBindingWrite" | "FfiUiBindingValue" => Some("acacia-ui"),
         "UiCollectionKeyEncoding" | "UiCollectionDiffKind" => Some("acacia-ui"),
         "FfiUiCollectionKey" | "FfiUiCollectionField" | "FfiUiCollectionChange" => {

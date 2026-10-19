@@ -240,6 +240,9 @@ pub struct MountedUiInstance {
     pub world_size: [f32; 2],
     pub depth_test: bool,
     pub face_camera: bool,
+    /// The element of another canvas this one is mounted at, and where that
+    /// element was last placed. A mounted canvas reads its viewport here.
+    pub(crate) mount: Option<crate::systems::mount::CanvasMount>,
     /// Active CSS transitions, keyed by DOM node index.
     pub transitions: crate::transition::ActiveTransitions,
     /// Active CSS animations, keyed by DOM node index.
@@ -388,6 +391,7 @@ impl MountedUiInstance {
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            mount: None,
             transitions: HashMap::new(),
             animations: HashMap::new(),
             geometry_cache: GeometryCache::new(),

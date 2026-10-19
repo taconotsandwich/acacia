@@ -183,6 +183,22 @@ pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) 
     hovered_node
 }
 
+/// Whether `canvas_position` is on one of `state`'s open popups.
+pub(in crate::systems) fn on_open_popup(
+    state: &MountedUiInstance,
+    canvas_position: [f32; 2],
+) -> bool {
+    let view = state.view();
+    let mut walked = hit_test_canvas_at(state, canvas_position);
+    while let Some(node) = walked {
+        if view.is_open_popup(node) {
+            return true;
+        }
+        walked = view.parent(node);
+    }
+    false
+}
+
 /// Whether a release at `canvas_position` lets go inside what `pressed` is
 /// part of, [`super::reduce::click_owner`], on the layout pointers are hit
 /// tested against: its box where it is drawn, cut by every clip above it,
@@ -236,7 +252,7 @@ pub fn canvas_position_from_window(
     window_position: [f32; 2],
 ) -> Option<[f32; 2]> {
     let frame_context = ui_frame_context(world);
-    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace && state.mount.is_none() {
         return world_space_canvas_position(
             world,
             state,
@@ -298,7 +314,9 @@ pub(super) fn world_space_pointer_positions(
         let Some(state) = store.get(entity) else {
             continue;
         };
-        if state.render_mode != crate::canvas::RenderMode::WorldSpace {
+        // A mounted canvas is placed wherever its element is, never in the
+        // scene.
+        if state.render_mode != crate::canvas::RenderMode::WorldSpace || state.mount.is_some() {
             continue;
         }
         positions.insert(
@@ -421,7 +439,8 @@ pub fn hit_test_canvas_from_window(
 /// caret just off the viewport still reports where it would be.
 ///
 /// A world-space canvas has no such position -- it is presented wherever the
-/// camera happens to look -- and reports `None`.
+/// camera happens to look -- and reports `None`. A mounted canvas is presented
+/// where its element is.
 pub(in crate::systems) fn window_position_from_canvas(
     state: &MountedUiInstance,
     canvas_position: [f32; 2],
@@ -429,6 +448,9 @@ pub(in crate::systems) fn window_position_from_canvas(
     preview: Option<&UiScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
+    if let Some(mount) = &state.mount {
+        return Some(mount.placement?.to_window?.apply(canvas_position));
+    }
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;
     }
@@ -492,6 +514,16 @@ pub(in crate::systems) fn canvas_pointer_position(
     preview: Option<&UiScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
+    // A mounted canvas is the content box of its element, wherever that is on
+    // the window, and its popups, which are the window's. A point outside both
+    // is not on it.
+    if let Some(mount) = &state.mount {
+        let placement = mount.placement?;
+        let [x, y] = placement.to_window?.inverse()?.apply(window_position);
+        let [width, height] = placement.size;
+        let inside = (0.0..=width).contains(&x) && (0.0..=height).contains(&y);
+        return (inside || on_open_popup(state, [x, y])).then_some([x, y]);
+    }
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;
     }

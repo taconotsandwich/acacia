@@ -774,6 +774,7 @@ files = [
   "UI/UIAssets.cs",
   "UI/UICanvas.cs",
   "Enablement/UICanvas.g.cs",
+  "UI/UICanvasMount.cs",
   "UI/UICollectionRecord.cs",
   "UI/UIIdentity.cs",
   "UI/UIPresentation.cs",

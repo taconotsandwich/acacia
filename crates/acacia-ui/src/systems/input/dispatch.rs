@@ -30,11 +30,11 @@ pub(super) fn route_step(
     let scale = frame_context.window_scale(window);
     let pointer = pointers.primary();
 
-    // A world-space canvas is placed in the scene, so every pointer's canvas
-    // position is a raycast through the placement. The cast reads the world,
-    // which the document store is borrowed out of below, so it happens here.
-    let world_space_pointer_positions =
-        world_space_pointer_positions(world, frame_context, pointers, canvases);
+    // Where every pointer is on each canvas. A world-space canvas is reached by
+    // a raycast and a mounted one through its host, both of which read what
+    // the document store is borrowed out of below, so they are read here.
+    let pointing =
+        super::mounting::Pointing::read(world, frame_context, window, pointers, canvases);
 
     let mut answer = WindowAnswer {
         window,
@@ -93,14 +93,7 @@ pub(super) fn route_step(
             };
             let modifiers = keyboard.modifiers;
             focus::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
-            let canvas_positions = canvas_pointer_positions(
-                state,
-                frame_context,
-                pointers,
-                world_space_pointer_positions
-                    .get(&entity)
-                    .map(Vec::as_slice),
-            );
+            let canvas_positions = pointing.positions(entity);
             // What every pointer on this canvas is over. Depth-first order
             // means the deepest node under a pointer is the one it is over.
             // A pointer another canvas has captured is over nothing here: it

@@ -7,7 +7,7 @@
 // -----------------------------------------------------------------------
 
 /// The canvas these placements are measured inside.
-const VIEWPORT: [f32; 2] = [200.0, 200.0];
+const VIEWPORT: [f32; 4] = [0.0, 0.0, 200.0, 200.0];
 
 /// A 40x20 anchor in the middle of it, with room on all four sides.
 const ANCHOR: [f32; 4] = [80.0, 90.0, 40.0, 20.0];
@@ -161,7 +161,7 @@ fn a_popup_with_room_on_neither_side_keeps_the_one_it_asked_for() {
     let placed = place_popup(
         squeezed,
         SIZE,
-        [200.0, 60.0],
+        [0.0, 0.0, 200.0, 60.0],
         placement(UiPopupSide::Top, UiPopupAlignment::Start),
     );
 
@@ -185,7 +185,7 @@ fn a_popup_is_shifted_along_both_axes_until_it_is_inside_the_viewport() {
     let placed = place_popup(
         cornered,
         SIZE,
-        [200.0, 60.0],
+        [0.0, 0.0, 200.0, 60.0],
         placement(UiPopupSide::Top, UiPopupAlignment::Start),
     );
 
@@ -202,7 +202,7 @@ fn a_popup_too_large_for_the_viewport_shows_its_start() {
     let placed = place_popup(
         [10.0, 10.0, 10.0, 10.0],
         [80.0, 80.0],
-        [50.0, 50.0],
+        [0.0, 0.0, 50.0, 50.0],
         placement(UiPopupSide::Bottom, UiPopupAlignment::Start),
     );
 
@@ -217,7 +217,7 @@ fn a_popup_too_large_for_the_viewport_shows_its_start() {
 #[test]
 fn a_point_anchor_is_a_box_of_no_size() {
     let point = [100.0, 100.0, 0.0, 0.0];
-    let of = |placement| place_popup(point, [40.0, 20.0], [400.0, 400.0], placement).origin;
+    let of = |placement| place_popup(point, [40.0, 20.0], [0.0, 0.0, 400.0, 400.0], placement).origin;
 
     assert_eq!(
         of(spaced(UiPopupSide::Bottom, px(4.0))),
@@ -257,7 +257,7 @@ fn the_slide_is_how_far_the_shift_moved_the_popup() {
     let placed = place_popup(
         cornered,
         SIZE,
-        [200.0, 60.0],
+        [0.0, 0.0, 200.0, 60.0],
         placement(UiPopupSide::Top, UiPopupAlignment::Start),
     );
     assert_eq!(placed.slide, [-30.0, 10.0], "from [170, -10] to [140, 0]");
@@ -284,4 +284,32 @@ fn a_popup_lands_on_whole_pixels() {
 
     assert_eq!(placed.origin, [63.0, 110.0]);
     assert_eq!(placed.slide, [0.5, 0.0], "and has moved it by the half");
+}
+
+#[test]
+fn a_popup_is_kept_inside_a_viewport_that_starts_before_the_canvas() {
+    // A canvas mounted at an element starts inside the window it is drawn
+    // on, so the box its popups are kept inside starts before its origin.
+    let viewport = [-100.0, -100.0, 300.0, 300.0];
+
+    let below = place_popup(
+        [10.0, 150.0, 40.0, 20.0],
+        SIZE,
+        viewport,
+        placement(UiPopupSide::Bottom, UiPopupAlignment::Start),
+    );
+    assert_eq!(below.origin, [10.0, 170.0], "the viewport ends at 200");
+
+    let flipped = place_popup(
+        [-90.0, 0.0, 10.0, 10.0],
+        SIZE,
+        viewport,
+        placement(UiPopupSide::Left, UiPopupAlignment::Start),
+    );
+    assert_eq!(
+        flipped.origin,
+        [-80.0, 0.0],
+        "the left has no room past -100, so it flips right, and stays left \
+         of the canvas's own origin"
+    );
 }

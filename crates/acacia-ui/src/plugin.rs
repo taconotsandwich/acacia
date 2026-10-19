@@ -158,6 +158,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
 
     app.world.register_component::<crate::UICanvas>("UICanvas");
     app.world
+        .register_component::<crate::UICanvasMount>("UICanvasMount");
+    app.world
         .register_component::<crate::TextRenderer>("TextRenderer");
 
     // Input routes in EarlyUpdate: the action stream opens a new frame once, at
