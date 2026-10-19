@@ -2846,6 +2846,7 @@ dependencies = [
  "acacia-ui-style",
  "cosmic-text",
  "hashbrown 0.17.1",
+ "swash",
  "thiserror 2.0.20",
  "tracing",
  "unicode-linebreak",

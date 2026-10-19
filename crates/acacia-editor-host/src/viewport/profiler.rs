@@ -104,7 +104,7 @@ impl ViewportRenderer {
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         {
             if let Some(frame) = world.get_resource::<acacia_render2d::SpritePreparedFrame>() {
-                stats.prepared_sprites = frame.sprites.len();
+                stats.prepared_sprites = frame.frame_sprites;
                 stats.prepared_atlases = frame.atlases.len();
                 stats.prepared_placeholder_atlases = frame
                     .atlases

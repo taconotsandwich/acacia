@@ -330,6 +330,9 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            let committed = self.inspector.commit_before_press(event, &session);
+            changed |= committed.is_some();
+            self.notifications.report(now, committed.unwrap_or(Ok(())));
             // A context menu the platform shows instead is not the editor's
             // menu to run.
             let native = self.native_context_event(event, cx);

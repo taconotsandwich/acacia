@@ -34,9 +34,15 @@ pub(super) enum GizmoCamera {
 const FLAT_HANDLE_GRAB_PX: f64 = 12.0;
 
 impl GizmoCamera {
-    /// The handle at viewport pixel `(x, y)` for a gizmo at `origin`. Tests
-    /// the straight axis handles the view draws, whatever the active tool.
-    pub(super) fn hit_test(&self, origin: Vec3, x: f64, y: f64) -> GizmoAxis {
+    /// The handle at viewport pixel `(x, y)` for a gizmo at `origin` with
+    /// `tool` active. The 3D view tests its straight axis handles whatever the
+    /// tool; the 2D view tests the handles it draws for `tool`: the rotate ring,
+    /// or the X and Y arrows.
+    #[cfg_attr(
+        not(feature = "editor-package-acacia-rendering2d"),
+        allow(unused_variables)
+    )]
+    pub(super) fn hit_test(&self, origin: Vec3, tool: GizmoTool, x: f64, y: f64) -> GizmoAxis {
         match *self {
             Self::Perspective {
                 eye,
@@ -71,6 +77,14 @@ impl GizmoCamera {
                 };
                 let (sx, sy) = (f64::from(sx), f64::from(sy));
                 let length = f64::from(super::gizmo_2d::EDITOR_GIZMO_2D_LENGTH_PX);
+                if tool == GizmoTool::Rotate {
+                    let off_ring = ((x - sx).hypot(y - sy) - length).abs();
+                    return if off_ring < FLAT_HANDLE_GRAB_PX {
+                        GizmoAxis::Z
+                    } else {
+                        GizmoAxis::None
+                    };
+                }
                 let handles = [
                     (GizmoAxis::X, (sx + length, sy)),
                     (GizmoAxis::Y, (sx, sy - length)),

@@ -102,7 +102,7 @@ pub(crate) fn text_origin_x(
 pub(crate) fn text_input_line(
     layout: &LayoutResult,
     align: TextAlign,
-    font_size: f32,
+    line_height: f32,
     shaped: Option<&ShapedText>,
 ) -> TextInputLine {
     let first = shaped.and_then(|shaped| shaped.lines.first());
@@ -116,10 +116,10 @@ pub(crate) fn text_input_line(
             top: layout.y + line.top,
             height: line.line_height.max(1.0),
         },
-        // Nothing shaped: an empty field still carries a caret, and it stands
-        // centred where one line of its own text would have.
+        // Nothing shaped: an empty field still carries a caret one line of
+        // its own text high, and it stands centred where that line would.
         None => {
-            let height = font_size.max(1.0);
+            let height = line_height.max(1.0);
             TextInputLine {
                 layout: *layout,
                 align,
@@ -182,7 +182,12 @@ pub(crate) fn text_input_caret_rect(
         Some((shaped, text)) => (Some(shaped), text),
         None => (None, ""),
     };
-    let line = text_input_line(&layout, style.text_align, style.font_size, shaped);
+    let line = text_input_line(
+        &layout,
+        style.text_align,
+        style.line_height.resolve(style.font_size),
+        shaped,
+    );
     let caret = text_input_caret(&line, shaped, text, display_caret(state, control));
     let [x, y, width, height] = transform.map_rect([caret.x, caret.y, caret.width, caret.height]);
     Some(LayoutResult {

@@ -268,6 +268,9 @@ taffy = { version = "=0.14.0", default-features = false, features = [
     "detailed_layout_info",
 ] }
 cosmic-text = "=0.19.0"
+# The scaler Cosmic Text rasterizes with, pinned to the version it resolves
+# to, so a glyph drawn here is drawn by the same scaler its own cache uses.
+swash = "=0.2.9"
 unicode-segmentation = "=1.13.3"
 # The same UAX #14 implementation Cosmic Text breaks lines with, pinned to the
 # version it resolves to, so a tailoring computed here agrees with the breaker

@@ -166,6 +166,9 @@ pub struct SpritePreparedFrame {
     /// the GPU texture handle + alpha mode so the execute closure doesn't
     /// have to re-walk assets.
     pub atlases: Vec<PreparedAtlas>,
+    /// The sprites prepared for every output rendered this frame, each output
+    /// counted once. `sprites` holds only the output prepared last.
+    pub frame_sprites: usize,
 }
 
 impl Resource for SpritePreparedFrame {}
@@ -207,6 +210,9 @@ impl Resource for PreparedRender2DView {}
 /// independently checks for the prepared resources and skips drawing when
 /// they're absent.
 pub fn prepare_sprite_frame_system(world: &mut World) {
+    if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
+        frame.frame_sprites = 0;
+    }
     let view = active_render_camera2d(world).map(Render2DView::Camera2D);
     prepare_sprite_frame(world, view.as_ref());
 }

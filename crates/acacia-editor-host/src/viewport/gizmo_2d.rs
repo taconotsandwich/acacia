@@ -1,11 +1,19 @@
+use acacia_gizmos::GizmoTool;
+
 use super::drawing::{world_point_to_screen_2d, OverlayMarks};
 use super::ViewportRenderer;
 
 pub(super) const EDITOR_GIZMO_2D_X: [u8; 4] = [245, 74, 70, 255];
 pub(super) const EDITOR_GIZMO_2D_Y: [u8; 4] = [70, 225, 96, 255];
+/// The rotate ring turns the node about Z, so it takes the Z axis colour the
+/// 3D handles use.
+pub(super) const EDITOR_GIZMO_2D_Z: [u8; 4] = [71, 122, 242, 255];
 const EDITOR_GIZMO_2D_ORIGIN: [u8; 4] = [255, 232, 96, 255];
 pub(super) const EDITOR_GIZMO_2D_LENGTH_PX: f32 = 58.0;
 const EDITOR_GIZMO_2D_TIP_PX: f32 = 6.0;
+/// Chords the rotate ring is drawn with: short enough that the ring reads
+/// as round at its radius.
+const EDITOR_GIZMO_2D_RING_SEGMENTS: usize = 64;
 
 impl ViewportRenderer {
     pub(super) fn draw_2d_gizmo(&self, marks: &mut OverlayMarks, rect: acacia_render2d::Rect2) {
@@ -23,6 +31,13 @@ impl ViewportRenderer {
         ) else {
             return;
         };
+        if self.gizmo_tool == GizmoTool::Rotate {
+            // A flat view turns a node about the one axis it looks down, so
+            // the rotate handle is the ring around it, grabbed anywhere.
+            draw_ring(marks, (x, y), EDITOR_GIZMO_2D_LENGTH_PX, EDITOR_GIZMO_2D_Z);
+            marks.cross(x, y, 4, EDITOR_GIZMO_2D_ORIGIN);
+            return;
+        }
         let x_end = (x as f32 + EDITOR_GIZMO_2D_LENGTH_PX).round() as i32;
         let y_end = (y as f32 - EDITOR_GIZMO_2D_LENGTH_PX).round() as i32;
         let tip = EDITOR_GIZMO_2D_TIP_PX.round() as i32;
@@ -33,5 +48,19 @@ impl ViewportRenderer {
         marks.line((x, y_end), (x - tip, y_end + tip), EDITOR_GIZMO_2D_Y);
         marks.line((x, y_end), (x + tip, y_end + tip), EDITOR_GIZMO_2D_Y);
         marks.cross(x, y, 4, EDITOR_GIZMO_2D_ORIGIN);
+    }
+}
+
+/// A circle of `radius` pixels around `center`, drawn as chords.
+fn draw_ring(marks: &mut OverlayMarks, center: (i32, i32), radius: f32, color: [u8; 4]) {
+    let point = |index: usize| {
+        let angle = index as f32 / EDITOR_GIZMO_2D_RING_SEGMENTS as f32 * std::f32::consts::TAU;
+        (
+            (center.0 as f32 + radius * angle.cos()).round() as i32,
+            (center.1 as f32 - radius * angle.sin()).round() as i32,
+        )
+    };
+    for index in 0..EDITOR_GIZMO_2D_RING_SEGMENTS {
+        marks.line(point(index), point(index + 1), color);
     }
 }
