@@ -143,6 +143,7 @@ fn different_commands_cannot_claim_the_same_shortcut_chord() {
         shortcuts: vec![ShortcutDeclaration {
             command_id: "left.command".to_string(),
             shortcut: "Ctrl+T".to_string(),
+            context: None,
         }],
         ..ManagedEditorDeclarations::default()
     };
@@ -150,6 +151,7 @@ fn different_commands_cannot_claim_the_same_shortcut_chord() {
         shortcuts: vec![ShortcutDeclaration {
             command_id: "right.command".to_string(),
             shortcut: "Ctrl+T".to_string(),
+            context: None,
         }],
         ..ManagedEditorDeclarations::default()
     };
@@ -192,6 +194,7 @@ fn command_references_and_ids_from_different_kinds_do_not_conflict() {
         shortcuts: vec![ShortcutDeclaration {
             command_id: "game.command".to_string(),
             shortcut: "Ctrl+G".to_string(),
+            context: None,
         }],
         ..ManagedEditorDeclarations::default()
     };

@@ -1,4 +1,6 @@
 use super::*;
+use crate::editor_events::tests::Recorder;
+use crate::editor_events::EditorEvent;
 use crate::render_coordinator::VisibleRenderers;
 use crate::test_play_backend::{session, Backend};
 use crate::viewport_contract::ViewportRenderer;
@@ -6,6 +8,10 @@ use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, VIEWPORT};
 use acacia_editor::play::PlaySessionState;
 
 fn controller(backend: Backend) -> PlayPresentation {
+    controller_with(backend, &Rc::default())
+}
+
+fn controller_with(backend: Backend, events: &Rc<EditorEvents>) -> PlayPresentation {
     let render = RenderCoordinator::new(
         VisibleRenderers {
             viewport: ViewportRenderer::new(1, 1),
@@ -16,7 +22,80 @@ fn controller(backend: Backend) -> PlayPresentation {
     );
     let dock = Rc::new(RefCell::new(DockState::new()));
     dock.borrow_mut().select_panel(VIEWPORT);
-    PlayPresentation::new(&Rc::new(RefCell::new(session(backend))), &render, &dock)
+    PlayPresentation::new(
+        &Rc::new(RefCell::new(session(backend))),
+        &render,
+        &dock,
+        events,
+    )
+}
+
+/// Code that hears the play-mode hooks and events of a fresh controller.
+fn heard_by(backend: Backend) -> (PlayPresentation, Rc<EditorEvents>, Rc<Recorder>) {
+    let events = Rc::<EditorEvents>::default();
+    let play = controller_with(backend, &events);
+    let code = Recorder::new(&play.session);
+    events.connect(code.clone(), &play.session.borrow());
+    (play, events, code)
+}
+
+#[test]
+fn play_mode_hooks_run_at_the_transitions_and_play_mode_changed_follows() {
+    let (play, events, code) = heard_by(Backend::default());
+
+    play.apply(None, PlayAction::Enter).unwrap();
+    assert_eq!(code.take(), ["hook exitingEditMode in Edit"]);
+    events.deliver(&play.session);
+    assert_eq!(
+        code.take(),
+        [EditorEvent::PlayModeChanged("Playing").to_json()]
+    );
+
+    play.apply(None, PlayAction::Pause).unwrap();
+    events.deliver(&play.session);
+    assert_eq!(
+        code.take(),
+        [EditorEvent::PlayModeChanged("Paused").to_json()]
+    );
+
+    play.apply(None, PlayAction::Stop).unwrap();
+    assert_eq!(
+        code.take(),
+        [
+            "hook exitingPlayMode in Paused",
+            "hook enteringEditMode in Edit"
+        ]
+    );
+    events.deliver(&play.session);
+    assert_eq!(
+        code.take(),
+        [EditorEvent::PlayModeChanged("Edit").to_json()]
+    );
+
+    play.apply(None, PlayAction::Stop).unwrap();
+    assert!(code.take().is_empty(), "a stop in edit mode runs no hooks");
+    play.render.shutdown();
+}
+
+#[test]
+fn a_failed_enter_gives_the_code_back_to_edit_mode() {
+    let (play, events, code) = heard_by(Backend {
+        fail_enter: true,
+        ..Backend::default()
+    });
+
+    assert!(play.apply(None, PlayAction::Enter).is_err());
+    assert_eq!(
+        code.take(),
+        [
+            "hook exitingEditMode in Edit",
+            "hook enteringEditMode in Edit"
+        ]
+    );
+    events.deliver(&play.session);
+    // Play never started, so the play mode never changed.
+    assert_eq!(code.take(), Vec::<String>::new());
+    play.render.shutdown();
 }
 
 #[test]

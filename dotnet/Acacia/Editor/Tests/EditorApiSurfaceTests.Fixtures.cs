@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
@@ -367,15 +368,6 @@ public sealed partial class EditorApiSurfaceTests
             Development: true,
             Aot: false);
 
-    private static BuildReport TestBuildReport(BuildProfileId profile) =>
-        new(
-            profile,
-            BuildResultKind.Succeeded,
-            "build/player/macos",
-            TimeSpan.FromMilliseconds(125),
-            Array.Empty<string>(),
-            Array.Empty<string>());
-
     private static string HostSuccessWorldNodes() =>
         """
         {
@@ -394,17 +386,13 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private sealed class SampleBuildProcessor : BuildProcessor
+    // Internal, not private: the editor creates build processors through the
+    // generated declarations, which must reach the type.
+    internal sealed class SampleBuildProcessor : BuildProcessor
     {
         public static int PreprocessCalls { get; private set; }
 
         public static int PostprocessCalls { get; private set; }
-
-        public static void Reset()
-        {
-            PreprocessCalls = 0;
-            PostprocessCalls = 0;
-        }
 
         public override void OnPreprocessBuild(BuildProfile profile)
         {
@@ -414,6 +402,16 @@ public sealed partial class EditorApiSurfaceTests
         public override void OnPostprocessBuild(BuildReport report)
         {
             PostprocessCalls++;
+        }
+    }
+
+    internal sealed class SampleAssetPostprocessor : AssetPostprocessor
+    {
+        public static int ImportedCount { get; private set; }
+
+        public override void OnPostprocessAllAssets(AssetChanges changes)
+        {
+            ImportedCount += changes.Imported.Count;
         }
     }
 

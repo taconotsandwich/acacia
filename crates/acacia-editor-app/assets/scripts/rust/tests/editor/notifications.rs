@@ -15,7 +15,7 @@ fn message(document: &acacia_ui::MountedUiInstance, key: &str) -> String {
 
 /// Each toast's words, whether it is an error, and its chip's width less
 /// its words' width, oldest first.
-fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, bool, f32)> {
+pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, bool, f32)> {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let view = document.element_handle("notifications").unwrap();

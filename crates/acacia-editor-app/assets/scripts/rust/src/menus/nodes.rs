@@ -47,13 +47,15 @@ fn create_entries(
         ),
         Entry::Separator,
     ];
-    create.extend(
-        authoring
-            .declarations
-            .nodes
-            .iter()
-            .map(|node| item(&format!("node:{}", node.id), &node.title, true, None, true)),
-    );
+    create.extend(authoring.declarations.nodes.iter().map(|node| {
+        item(
+            &format!("node:{}", node.id),
+            &node.title,
+            node.enabled,
+            None,
+            true,
+        )
+    }));
     if capabilities.can_create_primitive_mesh {
         create.push(Entry::Separator);
         for (shape, label) in [

@@ -127,6 +127,9 @@ pub mod dock_windows;
 pub mod editor_services;
 
 #[cfg(feature = "editor-package-acacia-editor")]
+pub mod editor_events;
+
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod editor_ui_documents;
 
 #[cfg(feature = "editor-package-acacia-editor")]

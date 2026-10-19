@@ -7,8 +7,18 @@ mod declared_menu_items;
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-ui"
 ))]
+mod editor_events;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
 mod live_lifecycle;
 mod managed_reload;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+mod menu_state;
 mod overlays;
 #[cfg(all(
     feature = "editor-package-acacia-rendering",

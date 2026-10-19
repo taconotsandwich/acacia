@@ -18,6 +18,7 @@ fn declaration_creation_validates_dimension_and_preserves_undo() {
         icon_id: String::new(),
         order: 0,
         placement: String::new(),
+        command_id: None,
     });
     assert!(!create_node_from_declaration(&mut session, &declarations, "test").is_success());
     assert_eq!(session.snapshot().nodes, before);

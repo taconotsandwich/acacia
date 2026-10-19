@@ -56,6 +56,10 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         RequireId(shortcut.CommandId, "shortcut command id");
         RequireText(shortcut.Shortcut, "shortcut");
+        if (shortcut.Context is not null)
+        {
+            RequireId(shortcut.Context, "shortcut context window id");
+        }
     }
 
     private static void ValidateCreateDescriptor(NodeCreationDescriptor descriptor)

@@ -68,3 +68,41 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
     thread.stop().unwrap();
     assert!(!invoke(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
 }
+
+#[test]
+fn reports_from_the_editor_code_reach_the_editor_console() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let (sender, logs) = acacia_console::LogCollector::channel();
+    let subscriber =
+        tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+    tracing::subscriber::with_default(subscriber, || {
+        let warning = "The previous editor code is still loaded after a reload.";
+        unsafe { report(REPORT_WARNING, warning.as_ptr(), warning.len() as i32) };
+        let error = "Acacia editor hook failed";
+        unsafe { report(REPORT_ERROR, error.as_ptr(), error.len() as i32) };
+    });
+    let mut session = acacia_editor::session::EditorSession::new();
+    crate::logs::LogService::new(logs).drain_into(&mut session, 10);
+
+    let entries: Vec<_> = session
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .filter(|entry| entry.source == "editor extensions")
+        .map(|entry| (entry.level, entry.message))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            (
+                acacia_editor::state::ConsoleLevel::Warn,
+                "The previous editor code is still loaded after a reload.".to_owned()
+            ),
+            (
+                acacia_editor::state::ConsoleLevel::Error,
+                "Acacia editor hook failed".to_owned()
+            ),
+        ]
+    );
+}

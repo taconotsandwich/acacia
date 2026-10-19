@@ -161,28 +161,6 @@ public enum PlayModeState
     ExitingPlay,
 }
 
-/// <summary>High-level editor event category.</summary>
-public enum EditorEventKind
-{
-    ProjectChanged,
-    WorldChanged,
-    SelectionChanged,
-    AssetChanged,
-    PlayModeChanged,
-    WindowChanged,
-    LayoutChanged,
-    BuildChanged,
-    ConsoleChanged,
-    ProfilerChanged,
-}
-
-/// <summary>Small editor event envelope for plugin and window notifications.</summary>
-public sealed record EditorEvent(
-    EditorEventKind Kind,
-    string Name,
-    string Message,
-    DateTimeOffset Timestamp);
-
 /// <summary>Information about the currently opened editor project.</summary>
 public sealed record EditorSession(
     string ProjectPath,
@@ -194,12 +172,6 @@ public sealed record EditorSession(
 /// <summary>Global editor application facade.</summary>
 public static class EditorApplication
 {
-    public static event Action<PlayModeState>? PlayModeChanged;
-    public static event Action<EditorSession>? ProjectChanged;
-    public static event Action<string>? WorldChanged;
-    public static event Action<EditorEvent>? EventReceived;
-    public static event Action? Quitting;
-
     public static EditorSession Session => EditorApi.Invoke<EditorSession>(EditorRoutes.EDITOR_APPLICATION_SESSION);
 
     public static PlayModeState PlayModeState => EditorApi.Invoke<PlayModeState>(EditorRoutes.EDITOR_APPLICATION_PLAY_MODE_STATE);
@@ -221,16 +193,6 @@ public static class EditorApplication
     public static void SaveAll() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_SAVE_ALL);
 
     public static void RepaintAll() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_REPAINT_ALL);
-
-    internal static void RaisePlayModeChanged(PlayModeState state) => PlayModeChanged?.Invoke(state);
-
-    internal static void RaiseProjectChanged(EditorSession session) => ProjectChanged?.Invoke(session);
-
-    internal static void RaiseWorldChanged(string worldPath) => WorldChanged?.Invoke(worldPath);
-
-    internal static void RaiseEvent(EditorEvent editorEvent) => EventReceived?.Invoke(editorEvent);
-
-    internal static void RaiseQuitting() => Quitting?.Invoke();
 }
 
 /// <summary>Serializable transform snapshot used by hierarchy, inspector, viewport, and undo operations.</summary>

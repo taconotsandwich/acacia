@@ -139,6 +139,7 @@ fn shortcut_of(shortcut: &EditorShortcut) -> ShortcutDeclaration {
     ShortcutDeclaration {
         command_id: shortcut.command_id.to_string(),
         shortcut: shortcut.shortcut.to_string(),
+        context: shortcut.context.map(str::to_string),
     }
 }
 
@@ -152,6 +153,7 @@ fn node_creation_of(creation: &EditorNodeCreation) -> NodeCreationDeclaration {
         icon_id: creation.icon_id.to_string(),
         order: creation.order,
         placement: creation.placement.to_string(),
+        command_id: creation.command_id.map(str::to_string),
     }
 }
 
@@ -174,6 +176,7 @@ fn asset_action_of(action: &EditorAssetAction) -> AssetActionDeclaration {
         extensions: strings_of(action.extensions),
         icon_id: action.icon_id.to_string(),
         order: action.order,
+        command_id: action.command_id.map(str::to_string),
     }
 }
 

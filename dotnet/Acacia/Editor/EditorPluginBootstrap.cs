@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
@@ -22,6 +23,8 @@ public static partial class EditorPluginBootstrap
     };
 
     private static System.Runtime.InteropServices.GCHandle resultHandle;
+    private static System.Runtime.InteropServices.GCHandle buildFailuresHandle;
+    private static System.Runtime.InteropServices.GCHandle assetFailuresHandle;
     private static EditorPluginStartupSession? startupSession;
     private static EditorPluginStartupSession? pendingSession;
 
@@ -102,6 +105,7 @@ public static partial class EditorPluginBootstrap
                 var windows = previous?.Stop() ?? Array.Empty<EditorWindowState>();
                 startupSession = next;
                 next.Start(windows);
+                WatchUnload(previous, EditorReports.Warn);
                 WriteResult(next.Declarations, resultJsonPtr, resultJsonLen);
             }
 
@@ -135,6 +139,65 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupViewport))]
     public static unsafe int CloseStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
         InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId => startupSession!.Overlays.CloseViewport(viewportId));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupHooks))]
+    public static unsafe int RunStartupHooks(byte* hookPtr, int hookLen) =>
+        WithStartupSession(hookPtr, hookLen, (session, hook) =>
+            session.RunPlayModeHooks(Enum.Parse<EditorHook>(hook, ignoreCase: true)));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(RaiseStartupEvent))]
+    public static unsafe int RaiseStartupEvent(byte* eventJsonPtr, int eventJsonLen) =>
+        WithStartupSession(eventJsonPtr, eventJsonLen, (session, eventJson) => session.RaiseEvent(eventJson));
+
+    /// <summary>
+    /// Run one stage of the loaded session's build processors and write the
+    /// ones that threw as a JSON array. The buffer stays pinned for the
+    /// native caller until the next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupBuildProcessors))]
+    public static unsafe int RunStartupBuildProcessors(
+        byte* stageJsonPtr,
+        int stageJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        IReadOnlyList<string> failures = Array.Empty<string>();
+        var code = WithStartupSession(
+            stageJsonPtr,
+            stageJsonLen,
+            (session, stageJson) => failures = session.RunBuildProcessors(stageJson));
+        if (code == 0)
+        {
+            PinStrings(ref buildFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+        }
+
+        return code;
+    }
+
+    /// <summary>
+    /// Run the loaded session's asset postprocessors with the changes of one
+    /// import and write the ones that threw as a JSON array. The buffer stays
+    /// pinned for the native caller until the next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupAssetPostprocessors))]
+    public static unsafe int RunStartupAssetPostprocessors(
+        byte* changesJsonPtr,
+        int changesJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        IReadOnlyList<string> failures = Array.Empty<string>();
+        var code = WithStartupSession(
+            changesJsonPtr,
+            changesJsonLen,
+            (session, changesJson) => failures = session.RunAssetPostprocessors(changesJson));
+        if (code == 0)
+        {
+            PinStrings(ref assetFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+        }
+
+        return code;
+    }
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static void ShutdownStartupSession()
@@ -176,6 +239,24 @@ public static partial class EditorPluginBootstrap
         return next;
     }
 
+    /// <summary>Reload as a commit does, and watch the old code unload as a commit does.</summary>
+    internal static EditorPluginStartupSession ReloadForTesting(
+        EditorPluginStartupSession current,
+        IReadOnlyList<string> pluginPaths,
+        Action<string> warn,
+        out Task unloadWatch)
+    {
+        var next = ReloadForTesting(current, pluginPaths);
+        unloadWatch = WatchUnload(current, warn);
+        return next;
+    }
+
+    // The reload replaced `previous`; warn if its code stays loaded.
+    private static Task WatchUnload(EditorPluginStartupSession? previous, Action<string> warn) =>
+        previous?.UnloadedContext is { } unloaded
+            ? EditorCodeUnloadWatch.Watch(unloaded, warn)
+            : Task.CompletedTask;
+
     private static EditorStartupDeclarations PrepareStartupSession(EditorPluginPaths pluginPaths)
     {
         lock (StartupGate)
@@ -190,7 +271,13 @@ public static partial class EditorPluginBootstrap
     private static unsafe int InvokeStartupString(
         byte* valuePtr,
         int valueLen,
-        Action<string> callback)
+        Action<string> callback) =>
+        WithStartupSession(valuePtr, valueLen, (session, value) => session.Invoke(() => callback(value)));
+
+    private static unsafe int WithStartupSession(
+        byte* valuePtr,
+        int valueLen,
+        Action<EditorPluginStartupSession, string> callback)
     {
         try
         {
@@ -203,7 +290,7 @@ public static partial class EditorPluginBootstrap
                     throw new InvalidOperationException("No managed editor startup session is loaded.");
                 }
 
-                startupSession.Invoke(() => callback(value));
+                callback(startupSession, value);
             }
 
             return 0;
@@ -222,7 +309,8 @@ public static partial class EditorPluginBootstrap
         IReadOnlyList<EditorHookEntry> hooks,
         IReadOnlyList<GizmoDrawerEntry> gizmos,
         IReadOnlyList<SettingsPageEntry> settingsPages,
-        IReadOnlyList<ComponentEditorDeclaration> componentEditors) =>
+        IReadOnlyList<ComponentEditorDeclaration> componentEditors,
+        IReadOnlyList<Type> buildProcessors) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -234,7 +322,7 @@ public static partial class EditorPluginBootstrap
             AssetPreviewProviderRegistry.GetRegisteredProviders().Select(ToDto).ToArray(),
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
             componentEditors,
-            BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
+            buildProcessors.Select(ToTypeDto).ToArray(),
             hooks.Select(ToDto).ToArray(),
             gizmos.Select(ToDto).ToArray(),
             settingsPages.Select(page => ToDto(page.Descriptor)).ToArray(),
@@ -278,7 +366,7 @@ public static partial class EditorPluginBootstrap
         new(descriptor.Path, descriptor.CommandId, descriptor.Order);
 
     private static ShortcutDeclaration ToDto(ShortcutBinding shortcut) =>
-        new(shortcut.CommandId, shortcut.Shortcut);
+        new(shortcut.CommandId, shortcut.Shortcut, shortcut.Context);
 
     private static NodeCreationDeclaration ToDto(NodeCreationDescriptor descriptor) =>
         new(
@@ -289,7 +377,8 @@ public static partial class EditorPluginBootstrap
             descriptor.Components.Select(ToDto).ToArray(),
             descriptor.IconId,
             descriptor.Order,
-            PlacementKey(descriptor.Placement));
+            PlacementKey(descriptor.Placement),
+            descriptor.CommandId);
 
     private static EditorToolDeclaration ToDto(EditorToolDescriptor descriptor) =>
         new(
@@ -307,7 +396,8 @@ public static partial class EditorPluginBootstrap
             descriptor.DisplayName,
             descriptor.Extensions,
             descriptor.IconId,
-            descriptor.Order);
+            descriptor.Order,
+            descriptor.CommandId);
 
     private static AssetPreviewProviderDeclaration ToDto(AssetPreviewProviderDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Order);
@@ -398,6 +488,27 @@ public static partial class EditorPluginBootstrap
         *resultJsonLen = bytes.Length;
     }
 
+    // Write `strings` as a JSON array pinned in `handle`, which keeps it for
+    // the native caller until the next call of its kind.
+    private static unsafe void PinStrings(
+        ref System.Runtime.InteropServices.GCHandle handle,
+        IReadOnlyList<string> strings,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        if (handle.IsAllocated)
+        {
+            handle.Free();
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(strings, JsonOptions));
+        handle = System.Runtime.InteropServices.GCHandle.Alloc(
+            bytes,
+            System.Runtime.InteropServices.GCHandleType.Pinned);
+        *resultJsonPtr = (byte*)handle.AddrOfPinnedObject();
+        *resultJsonLen = bytes.Length;
+    }
+
 }
 
 /// <summary>
@@ -447,7 +558,8 @@ internal sealed record MenuItemDeclaration(
 
 internal sealed record ShortcutDeclaration(
     string CommandId,
-    string Shortcut);
+    string Shortcut,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Context);
 
 internal sealed record NodeCreationDeclaration(
     string Id,
@@ -457,7 +569,8 @@ internal sealed record NodeCreationDeclaration(
     IReadOnlyList<ComponentTypeDeclaration> Components,
     string IconId,
     int Order,
-    string Placement);
+    string Placement,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CommandId);
 
 internal sealed record EditorToolDeclaration(
     string Id,
@@ -475,7 +588,8 @@ internal sealed record AssetActionDeclaration(
     string DisplayName,
     IReadOnlyList<string> Extensions,
     string IconId,
-    int Order);
+    int Order,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CommandId);
 
 internal sealed record AssetPreviewProviderDeclaration(
     string Id,

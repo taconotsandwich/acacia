@@ -41,6 +41,7 @@ declaration!(
         icon_id: "plus",
         order: 0,
         placement: "none",
+        command_id: None,
     })
 );
 

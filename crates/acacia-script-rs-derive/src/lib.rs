@@ -42,8 +42,8 @@
 //!
 //! # Editor declarations
 //!
-//! `#[on_code_loaded]` and the other hook attributes, and `#[menu_item(..)]`,
-//! go on a function that takes nothing and returns nothing.
+//! `#[on_code_loaded]` and the other hook attributes, `#[menu_item(..)]` and
+//! `#[shortcut(..)]` go on a function that takes nothing and returns nothing.
 //! `#[draw_gizmo(T, selected)]` goes on a function that takes a
 //! `GizmoTarget<T>` and a `GizmoType`. They append `'static` entries to
 //! `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
@@ -147,9 +147,11 @@ editor_hook!(
     "enteringEditMode"
 );
 
-/// Declare a menu item: `#[menu_item("Tools/Bake", order = 10)]` on a
-/// function that takes nothing and returns nothing. It declares the command
-/// `menu:<path>` and the menu entry that invokes it.
+/// Declare a menu item: `#[menu_item("Tools/Bake", order = 10, shortcut =
+/// "Ctrl+Shift+B")]` on a function that takes nothing and returns nothing.
+/// It declares the command `menu:<path>` and the menu entry that invokes it;
+/// under `Assets/` the entry is an asset action, and under `Create/` a
+/// create-menu entry.
 #[proc_macro_attribute]
 pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor::menu_item(attr.into(), item.into()).into()
@@ -179,4 +181,13 @@ pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn settings_page(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_types::settings_page(attr.into(), item.into()).into()
+}
+
+/// Declare a shortcut: `#[shortcut("acme.palette.next", "Tab", context =
+/// "acme.palette")]` on a function that takes nothing and returns nothing.
+/// It declares the command and the chord that invokes it, only while the
+/// `context` window has focus when one is named.
+#[proc_macro_attribute]
+pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor::shortcut(attr.into(), item.into()).into()
 }

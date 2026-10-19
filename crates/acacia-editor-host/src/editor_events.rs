@@ -1,0 +1,378 @@
+//! What editor code hears from the editor. The play-mode hooks run at the
+//! moment Play starts or stops; the `EditorEvents` notifications follow once
+//! a change is complete, after the session thread served the message or tick
+//! that made it.
+//!
+//! The editor tells the code about changes it observes in the session, not
+//! about the commands that made them, so every way of changing the
+//! selection, the open world, the undo history or the play state is covered
+//! and each change is told once.
+//!
+//! The same deliveries keep the menu state: which commands the code's
+//! `[MenuItem(Validate = true)]` validators disable. It is read again when
+//! the code connects, after any change the code is told about, and after one
+//! of its commands ran. Every menu command that changes the editor makes such
+//! a change, so the state is read again after any of them.
+//!
+//! A player build runs the code's build processors: the preprocessors before
+//! it starts, the postprocessors after it ended. An import runs the code's
+//! asset postprocessors once its assets are in the asset database. The build
+//! and asset events follow on the next delivery, after the observed changes.
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
+use acacia_editor::session::EditorSession;
+use acacia_editor::state::ConsoleEntry;
+use acacia_editor::EditorTransactionId;
+
+use crate::builds::{BuildStage, PlayerBuild, PlayerBuildReport};
+use crate::import_watcher::ImportedAssetChanges;
+
+/// A play-mode hook: the attribute editor code puts on a static method.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayModeHook {
+    /// `[OnExitingEditMode]`: Play is about to start.
+    ExitingEditMode,
+    /// `[OnExitingPlayMode]`: Play is about to stop.
+    ExitingPlayMode,
+    /// `[OnEnteringEditMode]`: Play has stopped.
+    EnteringEditMode,
+}
+
+impl PlayModeHook {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::ExitingEditMode => "exitingEditMode",
+            Self::ExitingPlayMode => "exitingPlayMode",
+            Self::EnteringEditMode => "enteringEditMode",
+        }
+    }
+}
+
+/// One `EditorEvents` notification.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditorEvent {
+    /// The play mode is now `Edit`, `Playing` or `Paused`.
+    PlayModeChanged(&'static str),
+    /// The open world's project-relative path, empty when none is open.
+    WorldChanged(String),
+    /// The world-node selection changed.
+    SelectionChanged {
+        previous: Vec<String>,
+        current: Vec<String>,
+    },
+    /// A change was recorded, undone or redone.
+    UndoChanged,
+    /// A player build passed its build preprocessors.
+    BuildStarted(PlayerBuild),
+    /// A player build ended, and its build postprocessors ran.
+    BuildFinished(PlayerBuildReport),
+    /// An import changed assets, and the asset postprocessors ran.
+    AssetsChanged(ImportedAssetChanges),
+}
+
+impl EditorEvent {
+    pub fn to_json(&self) -> String {
+        match self {
+            Self::PlayModeChanged(state) => {
+                serde_json::json!({ "kind": "playModeChanged", "state": state })
+            }
+            Self::WorldChanged(path) => serde_json::json!({ "kind": "worldChanged", "path": path }),
+            Self::SelectionChanged { previous, current } => serde_json::json!({
+                "kind": "selectionChanged",
+                "previous": previous,
+                "current": current,
+            }),
+            Self::UndoChanged => serde_json::json!({ "kind": "undoChanged" }),
+            Self::BuildStarted(build) => {
+                serde_json::json!({ "kind": "buildStarted", "build": build.to_json() })
+            }
+            Self::BuildFinished(report) => report.to_json("kind", "buildFinished"),
+            Self::AssetsChanged(changes) => serde_json::json!({
+                "kind": "assetsChanged",
+                "changes": asset_changes_json(changes),
+            }),
+        }
+        .to_string()
+    }
+}
+
+/// The changes of an import as editor code reads them: the ids it imported
+/// or imported again, and the ids no longer in the asset database.
+pub fn asset_changes_json(changes: &ImportedAssetChanges) -> serde_json::Value {
+    let ids =
+        |ids: &[acacia_core::AssetId]| ids.iter().map(ToString::to_string).collect::<Vec<_>>();
+    serde_json::json!({ "imported": ids(&changes.changed), "removed": ids(&changes.removed) })
+}
+
+/// The loaded editor code that hooks run in and events go to.
+pub trait EditorCode {
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String>;
+    fn raise(&self, event: &EditorEvent) -> Result<(), String>;
+    /// The commands whose validators say they cannot run now.
+    fn disabled_commands(&self) -> Result<Vec<String>, String>;
+    /// Run one stage of the build processors; the result lists the ones
+    /// that threw.
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String>;
+    /// Run the asset postprocessors after an import; the result lists the
+    /// ones that threw.
+    fn run_asset_postprocessors(
+        &self,
+        changes: &ImportedAssetChanges,
+    ) -> Result<Vec<String>, String>;
+}
+
+/// The CoreCLR editor session.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+pub struct ManagedEditorCode;
+
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+impl EditorCode for ManagedEditorCode {
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String> {
+        crate::managed_editor::run_play_mode_hooks(hook.name()).map_err(|error| error.to_string())
+    }
+
+    fn raise(&self, event: &EditorEvent) -> Result<(), String> {
+        crate::managed_editor::raise_editor_event(&event.to_json())
+            .map_err(|error| error.to_string())
+    }
+
+    fn disabled_commands(&self) -> Result<Vec<String>, String> {
+        crate::managed_editor::disabled_commands().map_err(|error| error.to_string())
+    }
+
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
+        crate::managed_editor::run_build_processors(&stage.to_json())
+            .map_err(|error| error.to_string())
+    }
+
+    fn run_asset_postprocessors(
+        &self,
+        changes: &ImportedAssetChanges,
+    ) -> Result<Vec<String>, String> {
+        crate::managed_editor::run_asset_postprocessors(&asset_changes_json(changes).to_string())
+            .map_err(|error| error.to_string())
+    }
+}
+
+/// The part of the session the code was last told about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Observed {
+    play_mode: &'static str,
+    world: String,
+    selection: Vec<String>,
+    history: (Option<EditorTransactionId>, Option<EditorTransactionId>),
+}
+
+impl Observed {
+    fn of(session: &EditorSession) -> Self {
+        Self {
+            play_mode: session.play_session_state().editor_mode_name(),
+            world: session.world_document_path().unwrap_or_default().to_owned(),
+            selection: session.selected_node_ids().to_vec(),
+            history: session.undo_history_head(),
+        }
+    }
+
+    fn changes(&self, next: &Self) -> Vec<EditorEvent> {
+        let mut events = Vec::new();
+        if self.play_mode != next.play_mode {
+            events.push(EditorEvent::PlayModeChanged(next.play_mode));
+        }
+        if self.world != next.world {
+            events.push(EditorEvent::WorldChanged(next.world.clone()));
+        }
+        if self.selection != next.selection {
+            events.push(EditorEvent::SelectionChanged {
+                previous: self.selection.clone(),
+                current: next.selection.clone(),
+            });
+        }
+        if self.history != next.history {
+            events.push(EditorEvent::UndoChanged);
+        }
+        events
+    }
+}
+
+/// Connects the editor to the editor code that is loaded. With none
+/// connected, hooks and events go nowhere and nothing is observed.
+#[derive(Default)]
+pub struct EditorEvents {
+    connected: RefCell<Option<(Rc<dyn EditorCode>, Observed)>>,
+    disabled: RefCell<BTreeSet<String>>,
+    menu_stale: Cell<bool>,
+    /// Events the editor raised rather than observed, in order.
+    pending: RefCell<Vec<EditorEvent>>,
+}
+
+impl EditorEvents {
+    /// Hooks and events go to `code` from now on; it hears about changes
+    /// made after this point. Its menu state is read on the next delivery.
+    pub fn connect(&self, code: Rc<dyn EditorCode>, session: &EditorSession) {
+        *self.connected.borrow_mut() = Some((code, Observed::of(session)));
+        self.disabled.borrow_mut().clear();
+        self.pending.borrow_mut().clear();
+        self.menu_stale.set(true);
+    }
+
+    pub fn disconnect(&self) {
+        self.connected.borrow_mut().take();
+        self.disabled.borrow_mut().clear();
+        self.pending.borrow_mut().clear();
+        self.menu_stale.set(false);
+    }
+
+    /// Read the menu state again on the next delivery, as after a command
+    /// ran: the command may have changed what its validator reads.
+    pub fn invalidate_menu_state(&self) {
+        self.menu_stale.set(self.connected.borrow().is_some());
+    }
+
+    /// Whether no validator disables `command_id`, as of the last delivery.
+    pub fn command_enabled(&self, command_id: &str) -> bool {
+        !self.disabled.borrow().contains(command_id)
+    }
+
+    /// Run one kind of play-mode hook. Hooks call back into the editor, so
+    /// no session borrow may be held.
+    pub fn run_hooks(&self, hook: PlayModeHook, session: &RefCell<EditorSession>) {
+        let Some(code) = self.code() else {
+            return;
+        };
+        if let Err(error) = code.run_hooks(hook) {
+            session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                format!("Editor {} hooks failed: {error}", hook.name()),
+                "editor extensions",
+            ));
+        }
+    }
+
+    /// Run the build preprocessors before `build` starts. The first one that
+    /// throws fails the build, and the error says which and why. They call
+    /// back into the editor, so no session borrow may be held.
+    pub fn preprocess_build(&self, build: &PlayerBuild) -> Result<(), String> {
+        let Some(code) = self.code() else {
+            return Ok(());
+        };
+        match code.run_build_processors(&BuildStage::Preprocess(build)) {
+            Ok(failures) => failures.into_iter().next().map_or(Ok(()), Err),
+            Err(error) => Err(format!("Build preprocessors could not run: {error}")),
+        }
+    }
+
+    /// Tell the code `build` started, on the next delivery.
+    pub fn build_started(&self, build: PlayerBuild) {
+        self.raise_later(EditorEvent::BuildStarted(build));
+    }
+
+    /// Run the build postprocessors with how a build ended, then tell the
+    /// code it finished on the next delivery. One that throws does not stop
+    /// the others; the console says which and why. They call back into the
+    /// editor, so no session borrow may be held.
+    pub fn postprocess_build(&self, report: PlayerBuildReport, session: &RefCell<EditorSession>) {
+        let Some(code) = self.code() else {
+            return;
+        };
+        let failures = code
+            .run_build_processors(&BuildStage::Postprocess(&report))
+            .unwrap_or_else(|error| vec![format!("Build postprocessors could not run: {error}")]);
+        let mut console = session.borrow_mut();
+        for failure in failures {
+            console.push_console_entry(ConsoleEntry::error(failure, "build"));
+        }
+        self.raise_later(EditorEvent::BuildFinished(report));
+    }
+
+    /// Run the asset postprocessors with what an import changed, then tell
+    /// the code on the next delivery. One that throws does not stop the
+    /// others; the console says which and why. They call back into the
+    /// editor, so no session borrow may be held.
+    pub fn postprocess_assets(
+        &self,
+        changes: ImportedAssetChanges,
+        session: &RefCell<EditorSession>,
+    ) {
+        if changes.is_empty() {
+            return;
+        }
+        let Some(code) = self.code() else {
+            return;
+        };
+        let failures = code
+            .run_asset_postprocessors(&changes)
+            .unwrap_or_else(|error| vec![format!("Asset postprocessors could not run: {error}")]);
+        let mut console = session.borrow_mut();
+        for failure in failures {
+            console.push_console_entry(ConsoleEntry::error(failure, "assets"));
+        }
+        self.raise_later(EditorEvent::AssetsChanged(changes));
+    }
+
+    fn raise_later(&self, event: EditorEvent) {
+        if self.connected.borrow().is_some() {
+            self.pending.borrow_mut().push(event);
+        }
+    }
+
+    /// Tell the code what changed since it last heard, in a fixed order:
+    /// play mode, world, selection, undo, then the build and asset events
+    /// raised since. Handlers call back into the editor, so no session borrow may
+    /// be held. A change a handler makes is told on the next delivery.
+    pub fn deliver(&self, session: &RefCell<EditorSession>) {
+        let (code, events) = {
+            let mut connected = self.connected.borrow_mut();
+            let Some((code, observed)) = connected.as_mut() else {
+                return;
+            };
+            let next = Observed::of(&session.borrow());
+            let mut events = observed.changes(&next);
+            events.append(&mut self.pending.borrow_mut());
+            *observed = next;
+            (Rc::clone(code), events)
+        };
+        let menu_stale = self.menu_stale.replace(false) || !events.is_empty();
+        for event in events {
+            if let Err(error) = code.raise(&event) {
+                session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                    format!("Editor events could not reach the editor code: {error}"),
+                    "editor extensions",
+                ));
+            }
+        }
+        if menu_stale {
+            self.read_menu_state(code.as_ref(), session);
+        }
+    }
+
+    // After the handlers ran, so a validator sees what they changed. A
+    // failed read keeps the last state; the next change reads it again.
+    fn read_menu_state(&self, code: &dyn EditorCode, session: &RefCell<EditorSession>) {
+        match code.disabled_commands() {
+            Ok(disabled) => *self.disabled.borrow_mut() = disabled.into_iter().collect(),
+            Err(error) => session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                format!("Editor menu validators could not be read: {error}"),
+                "editor extensions",
+            )),
+        }
+    }
+
+    fn code(&self) -> Option<Rc<dyn EditorCode>> {
+        self.connected
+            .borrow()
+            .as_ref()
+            .map(|(code, _)| Rc::clone(code))
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/editor_events.rs"]
+pub(crate) mod tests;

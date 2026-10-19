@@ -59,6 +59,7 @@ fn rejects_unknown_node_dimension() {
             icon_id: "document".to_string(),
             order: 0,
             placement: "none".to_string(),
+            command_id: None,
         }],
         tools: Vec::new(),
         asset_actions: Vec::new(),

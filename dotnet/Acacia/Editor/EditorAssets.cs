@@ -92,8 +92,6 @@ public static class AssetImporterRegistry
 /// <summary>Editor asset database facade.</summary>
 public static class EditorAssets
 {
-    public static event Action<AssetChangeEvent>? Changed;
-
     public static IReadOnlyList<AssetFolderInfo> GetFolders(string path) =>
         EditorApi.Invoke<IReadOnlyList<AssetFolderInfo>>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_FOLDERS, EditorApi.Arg("path", path));
 
@@ -179,6 +177,4 @@ public static class EditorAssets
 
     public static void StopAssetEditing() =>
         EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING);
-
-    internal static void RaiseChanged(AssetChangeEvent changed) => Changed?.Invoke(changed);
 }

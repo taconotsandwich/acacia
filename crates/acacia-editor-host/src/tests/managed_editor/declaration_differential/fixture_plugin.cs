@@ -61,7 +61,6 @@ public static class FixtureHooks
                 40),
             _ => { });
         AssetPreviewProviderRegistry.Register(() => new FixturePreviewProvider());
-        BuildPipeline.RegisterProcessor(() => new global::Fixture.Build.StripDebugSymbols());
     }
 
     [DrawGizmo(GizmoType.Selected | GizmoType.NotSelected)]

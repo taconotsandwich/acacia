@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Viewports;
@@ -29,6 +30,10 @@ public static partial class EditorPluginBootstrap
         private GizmoDrawerEntry[] gizmos = Array.Empty<GizmoDrawerEntry>();
         private SettingsPageEntry[] settingsPages = Array.Empty<SettingsPageEntry>();
         private EditorToolEntry[] toolEntries = Array.Empty<EditorToolEntry>();
+        private EditorMenuValidatorEntry[] validators = Array.Empty<EditorMenuValidatorEntry>();
+        private EditorShortcutEntry[] windowShortcuts = Array.Empty<EditorShortcutEntry>();
+        private ManagedBuildProcessors buildProcessors = ManagedBuildProcessors.Empty;
+        private ManagedAssetPostprocessors assetPostprocessors = ManagedAssetPostprocessors.Empty;
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
@@ -49,6 +54,17 @@ public static partial class EditorPluginBootstrap
         internal EditorToolHost Tools { get; } = new();
 
         internal ComponentEditorRegistry ComponentEditors { get; private set; } = null!;
+
+        internal ManagedEditorEventHost Events => host.Events;
+
+        /// <summary>The <see cref="Acacia.Editor.Build.BuildProcessor"/> subclasses of the loaded code, in the order they run.</summary>
+        internal IReadOnlyList<Type> BuildProcessorTypes => buildProcessors.Types;
+
+        /// <summary>The <see cref="AssetPostprocessor"/> subclasses of the loaded code, in the order they run.</summary>
+        internal IReadOnlyList<Type> AssetPostprocessorTypes => assetPostprocessors.Types;
+
+        /// <summary>The load context this session unloaded, held weakly, once it has stopped.</summary>
+        internal WeakReference? UnloadedContext { get; private set; }
 
         public static EditorPluginStartupSession Create(EditorPluginPaths paths)
         {
@@ -100,6 +116,12 @@ public static partial class EditorPluginBootstrap
                     session.gizmos = tables.SelectMany(source => source.Table.Gizmos).ToArray();
                     session.settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
                     session.toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
+                    session.validators = tables.SelectMany(source => source.Table.Validators).ToArray();
+                    session.windowShortcuts = tables.SelectMany(source => source.Table.WindowShortcuts).ToArray();
+                    session.buildProcessors = new ManagedBuildProcessors(
+                        tables.SelectMany(source => source.Table.BuildProcessors));
+                    session.assetPostprocessors = new ManagedAssetPostprocessors(
+                        tables.SelectMany(source => source.Table.AssetPostprocessors));
                     session.ComponentEditors = ComponentEditorRegistry.Create(tables.Select(source => (
                         source.Level,
                         source.Assembly.GetName().Name ?? source.Assembly.FullName ?? string.Empty,
@@ -109,7 +131,8 @@ public static partial class EditorPluginBootstrap
                         session.hooks,
                         session.gizmos,
                         session.settingsPages,
-                        session.ComponentEditors.Declarations);
+                        session.ComponentEditors.Declarations,
+                        session.buildProcessors.Types);
                 });
                 return session;
             }
@@ -124,7 +147,8 @@ public static partial class EditorPluginBootstrap
         /// Run the load side of a reload: <c>[OnCodeLoaded]</c>, restore the
         /// captured window fields, <c>[OnCodeInitializing]</c>, enable the
         /// tools, then reopen the windows, which runs their OnEnable and
-        /// CreateGUI.
+        /// CreateGUI. The shortcuts limited to a window are bound once the
+        /// hooks registered the windows.
         /// </summary>
         public void Start(IReadOnlyList<EditorWindowState> previous)
         {
@@ -135,6 +159,7 @@ public static partial class EditorPluginBootstrap
                 var restored = previous.Select(state => (state.Id, Window: Restore(state))).ToArray();
                 RunHooks(EditorHook.CodeInitializing);
                 Tools.Enable(toolEntries);
+                RegisterWindowShortcuts();
                 foreach (var (id, window) in restored)
                 {
                     try
@@ -143,7 +168,7 @@ public static partial class EditorPluginBootstrap
                     }
                     catch (Exception error)
                     {
-                        Console.Error.WriteLine($"Acacia editor window '{id}' failed to reopen: {error}");
+                        EditorReports.Error($"Acacia editor window '{id}' failed to reopen: {error}");
                     }
                 }
 
@@ -152,7 +177,8 @@ public static partial class EditorPluginBootstrap
                     hooks,
                     gizmos,
                     settingsPages,
-                    ComponentEditors.Declarations);
+                    ComponentEditors.Declarations,
+                    buildProcessors.Types);
             });
         }
 
@@ -215,19 +241,103 @@ public static partial class EditorPluginBootstrap
             }
             finally
             {
+                // Before the unload: no handler may run once the code is
+                // going, and none may keep the load context alive.
+                host.Events.Close();
                 bridge = null;
                 hooks = Array.Empty<EditorHookEntry>();
                 windowTypes = Array.Empty<EditorWindowEntry>();
                 gizmos = Array.Empty<GizmoDrawerEntry>();
                 settingsPages = Array.Empty<SettingsPageEntry>();
                 toolEntries = Array.Empty<EditorToolEntry>();
+                validators = Array.Empty<EditorMenuValidatorEntry>();
+                windowShortcuts = Array.Empty<EditorShortcutEntry>();
+                buildProcessors = ManagedBuildProcessors.Empty;
+                assetPostprocessors = ManagedAssetPostprocessors.Empty;
                 assemblies = Array.Empty<Assembly>();
-                loadContext?.Unload();
-                loadContext = null;
+                if (loadContext is not null)
+                {
+                    loadContext.Unload();
+                    UnloadedContext = new WeakReference(loadContext);
+                    loadContext = null;
+                }
             }
 
             return captured;
         }
+
+        /// <summary>Run the <c>[OnExitingEditMode]</c>, <c>[OnExitingPlayMode]</c> or <c>[OnEnteringEditMode]</c> hooks.</summary>
+        public void RunPlayModeHooks(EditorHook hook)
+        {
+            if (hook is not (EditorHook.ExitingEditMode or EditorHook.ExitingPlayMode or EditorHook.EnteringEditMode))
+            {
+                throw new ArgumentException($"{hook} is not a play-mode hook.", nameof(hook));
+            }
+
+            Invoke(() => RunHooks(hook));
+        }
+
+        /// <summary>
+        /// The commands a <c>[MenuItem(Validate = true)]</c> validator disables
+        /// now. A validator that throws is reported, and its command disabled.
+        /// </summary>
+        public IReadOnlyList<string> DisabledCommands()
+        {
+            var disabled = new List<string>();
+            Invoke(() =>
+            {
+                foreach (var validator in validators)
+                {
+                    if (disabled.Contains(validator.CommandId))
+                    {
+                        continue;
+                    }
+
+                    bool enabled;
+                    try
+                    {
+                        enabled = validator.Validate();
+                    }
+                    catch (Exception error)
+                    {
+                        EditorReports.Error(
+                            $"Acacia editor menu validator for '{validator.CommandId}' failed: {error}");
+                        enabled = false;
+                    }
+
+                    if (!enabled)
+                    {
+                        disabled.Add(validator.CommandId);
+                    }
+                }
+            });
+            return disabled;
+        }
+
+        /// <summary>
+        /// Run one stage of the build processors, as the native editor sent it,
+        /// and return the ones that threw.
+        /// </summary>
+        public IReadOnlyList<string> RunBuildProcessors(string stageJson)
+        {
+            IReadOnlyList<string> failures = Array.Empty<string>();
+            Invoke(() => failures = buildProcessors.Run(stageJson));
+            return failures;
+        }
+
+        /// <summary>
+        /// Run the asset postprocessors with the changes of one import, as the
+        /// native editor sent them, and return the ones that threw.
+        /// </summary>
+        public IReadOnlyList<string> RunAssetPostprocessors(string changesJson)
+        {
+            IReadOnlyList<string> failures = Array.Empty<string>();
+            Invoke(() => failures = assetPostprocessors.Run(changesJson));
+            return failures;
+        }
+
+        /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>
+        public void RaiseEvent(string eventJson) => Invoke(() => host.Events.Raise(eventJson));
 
         internal void Invoke(Action callback)
         {
@@ -254,8 +364,38 @@ public static partial class EditorPluginBootstrap
                 }
                 catch (Exception error)
                 {
-                    Console.Error.WriteLine(
+                    EditorReports.Error(
                         $"Acacia editor hook [On{hook}] {entry.TypeName}.{entry.MethodName} failed: {error}");
+                }
+            }
+        }
+
+        // A [Shortcut(Context = typeof(W))] names a window type; the chord is
+        // bound to each window id registered with that type.
+        private void RegisterWindowShortcuts()
+        {
+            foreach (var shortcut in windowShortcuts)
+            {
+                var ids = host.Windows.WindowIds(shortcut.Context!).ToArray();
+                if (ids.Length == 0)
+                {
+                    EditorReports.Error(
+                        $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' names window " +
+                        $"{shortcut.Context!.FullName}, which no editor code registered; the shortcut is left out.");
+                    continue;
+                }
+
+                foreach (var id in ids)
+                {
+                    try
+                    {
+                        EditorCommands.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut, id));
+                    }
+                    catch (Exception error)
+                    {
+                        EditorReports.Error(
+                            $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' was not bound: {error.Message}");
+                    }
                 }
             }
         }
@@ -281,7 +421,7 @@ public static partial class EditorPluginBootstrap
                     }
                     catch (Exception error)
                     {
-                        Console.Error.WriteLine(
+                        EditorReports.Warn(
                             $"Acacia editor window '{id}' field {field.Key} was not kept across the reload: {error.Message}");
                     }
                 }
@@ -309,7 +449,7 @@ public static partial class EditorPluginBootstrap
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine($"Acacia editor window '{state.Id}' could not be recreated: {error}");
+                EditorReports.Error($"Acacia editor window '{state.Id}' could not be recreated: {error}");
                 return null;
             }
 
@@ -327,7 +467,7 @@ public static partial class EditorPluginBootstrap
                 }
                 catch (Exception error)
                 {
-                    Console.Error.WriteLine(
+                    EditorReports.Warn(
                         $"Acacia editor window '{state.Id}' field {field.Key} was not restored: {error.Message}");
                 }
             }

@@ -247,6 +247,8 @@ impl SessionState {
                 &background.imported_assets.changed,
                 &background.imported_assets.removed,
             );
+        background.builds.complete_player_builds(services);
+        services.postprocess_assets(std::mem::take(&mut background.imported_assets));
         let surface = crate::game_view_metrics::game_view_surface_metrics(
             metrics.game_view,
             metrics.world,

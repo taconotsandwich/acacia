@@ -509,6 +509,8 @@ mod projects;
 
 #[path = "editor/authoring.rs"]
 mod authoring;
+#[path = "editor/extension_shortcuts.rs"]
+mod extension_shortcuts;
 
 #[path = "editor/modal.rs"]
 mod modal;

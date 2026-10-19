@@ -79,7 +79,36 @@ pub(super) fn bind(
         "BindStartupHost",
     )?;
     unsafe { bind(dispatch as *const () as usize) };
+    let bind_reports = super::bootstrap::resolve_callback::<unsafe extern "C" fn(usize)>(
+        runtime,
+        assembly,
+        "BindStartupReports",
+    )?;
+    unsafe { bind_reports(report as *const () as usize) };
     Ok(())
+}
+
+/// The levels `EditorReports` sends.
+const REPORT_WARNING: i32 = 1;
+const REPORT_ERROR: i32 = 2;
+
+/// What the editor code's sessions report, such as a failing hook or old
+/// code that stayed loaded after a reload. It may come from any thread, so
+/// it goes through the log capture, which puts it in the editor Console.
+unsafe extern "C" fn report(level: i32, message: *const u8, length: i32) {
+    let Ok(length) = usize::try_from(length) else {
+        return;
+    };
+    let text = if message.is_null() || length == 0 {
+        std::borrow::Cow::Borrowed("")
+    } else {
+        String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(message, length) })
+    };
+    if level == REPORT_WARNING {
+        tracing::warn!(target: "editor extensions", "{text}");
+    } else {
+        tracing::error!(target: "editor extensions", "{text}");
+    }
 }
 
 unsafe extern "C" fn dispatch(

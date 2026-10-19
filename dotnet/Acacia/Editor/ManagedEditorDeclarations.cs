@@ -56,7 +56,9 @@ internal sealed partial class ManagedEditorDeclarationHost
     private readonly Dictionary<string, CommandRegistration> commands = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MenuItemDescriptor> menuItemsByPath = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ShortcutBinding> shortcutsByCommand = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ShortcutBinding> shortcutsByChord = new(StringComparer.Ordinal);
+    // Keyed by window context and chord: one chord may mean one command
+    // anywhere and another inside one window.
+    private readonly Dictionary<(string? Context, string Chord), ShortcutBinding> shortcutsByChord = new();
     private readonly Dictionary<string, NodeCreationDescriptor> createEntries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, EditorToolDescriptor> tools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AssetActionRegistration> assetActions = new(StringComparer.Ordinal);
@@ -215,13 +217,15 @@ internal sealed partial class ManagedEditorDeclarationHost
             return Duplicate("shortcut command", shortcut.CommandId);
         }
 
-        if (shortcutsByChord.ContainsKey(shortcut.Shortcut))
+        if (shortcutsByChord.ContainsKey((shortcut.Context, shortcut.Shortcut)))
         {
-            return Duplicate("shortcut", shortcut.Shortcut);
+            return Duplicate(
+                "shortcut",
+                shortcut.Context is null ? shortcut.Shortcut : $"{shortcut.Shortcut} in {shortcut.Context}");
         }
 
         shortcutsByCommand[shortcut.CommandId] = shortcut;
-        shortcutsByChord[shortcut.Shortcut] = shortcut;
+        shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
         return EditorHostResponse.Success();
     }
 

@@ -151,6 +151,29 @@ impl EditorSession {
         )
     }
 
+    /// The newest command the next undo would revert and the first the next
+    /// redo would replay. Recording, undoing or redoing a change, or clearing
+    /// the history, changes them.
+    pub fn undo_history_head(
+        &self,
+    ) -> (
+        Option<crate::EditorTransactionId>,
+        Option<crate::EditorTransactionId>,
+    ) {
+        (
+            self.workspace
+                .state
+                .next_undo_transaction_ids()
+                .first()
+                .copied(),
+            self.workspace
+                .state
+                .next_redo_transaction_ids()
+                .first()
+                .copied(),
+        )
+    }
+
     pub fn undo(&mut self) -> EditorCommandResult {
         if let Some(refused) = self.refuse_history_inside_operation_scope("Undo") {
             return refused;

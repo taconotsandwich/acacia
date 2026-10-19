@@ -26,6 +26,7 @@ mod collection_elements;
 mod combo;
 pub mod dock;
 mod elements;
+mod extension_keys;
 mod follow_up;
 mod graph;
 mod hierarchy;
@@ -101,6 +102,7 @@ pub struct EditorShell {
     menu_text_focused: bool,
     projects: projects::Projects,
     authoring: EditorAuthoring,
+    panel_focus: extension_keys::PanelFocus,
     viewport: viewport::Viewport,
     asset_preview: asset_preview::AssetPreview,
     structure_authoring: asset_structure::authoring::Authoring,

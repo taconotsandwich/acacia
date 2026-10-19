@@ -172,7 +172,9 @@ impl Hierarchy {
                         item(
                             &format!("node:{}", node.id),
                             &node.title,
-                            valid && (node.dimension == "general" || node.dimension == dimension),
+                            valid
+                                && node.enabled
+                                && (node.dimension == "general" || node.dimension == dimension),
                             None,
                             true,
                         )

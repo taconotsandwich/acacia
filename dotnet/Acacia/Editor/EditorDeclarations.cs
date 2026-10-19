@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Reflection;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Build;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
@@ -51,7 +52,12 @@ public sealed class OnEnteringEditModeAttribute : Attribute
 {
 }
 
-/// <summary>Adds a static method to the editor menu at <see cref="Path"/>.</summary>
+/// <summary>
+/// Adds a static method to the editor menu at <see cref="Path"/>. Under
+/// <c>Assets/</c> it becomes an asset action and under <c>Create/</c> a
+/// create-menu entry. With <see cref="Validate"/> the method instead returns
+/// whether the item of the same path can run now.
+/// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public sealed class MenuItemAttribute : Attribute
 {
@@ -62,6 +68,41 @@ public sealed class MenuItemAttribute : Attribute
 
     /// <summary>Sort order within the menu.</summary>
     public int Order { get; set; }
+
+    /// <summary>
+    /// The method is a <c>static bool</c> validator for the item of the same
+    /// path: the item is disabled while it returns false. The editor asks
+    /// again when the selection or the play state changes and after any
+    /// menu command runs.
+    /// </summary>
+    public bool Validate { get; set; }
+
+    /// <summary>A chord that runs the item anywhere in the editor, as in <c>Ctrl+Shift+B</c>.</summary>
+    public string? Shortcut { get; set; }
+}
+
+/// <summary>
+/// Declares a static method as the command <see cref="Id"/> and binds
+/// <see cref="Shortcut"/> to it. With a <see cref="Context"/> window type the
+/// chord runs the command only while a window of that type has focus.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
+public sealed class ShortcutAttribute : Attribute
+{
+    public ShortcutAttribute(string id, string shortcut)
+    {
+        Id = id;
+        Shortcut = shortcut;
+    }
+
+    /// <summary>The command id.</summary>
+    public string Id { get; }
+
+    /// <summary>The chord, as in <c>Ctrl+Shift+B</c>, <c>F5</c> or <c>Tab</c>.</summary>
+    public string Shortcut { get; }
+
+    /// <summary>An <see cref="EditorWindow"/> subclass the chord is limited to.</summary>
+    public Type? Context { get; set; }
 }
 
 /// <summary>The code and play-mode lifecycle points a static hook can run at.</summary>
@@ -104,6 +145,10 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorHookEntry> hooks = new();
     private readonly List<EditorCommandEntry> commands = new();
     private readonly List<MenuItemDescriptor> menuItems = new();
+    private readonly List<EditorMenuValidatorEntry> validators = new();
+    private readonly List<EditorShortcutEntry> shortcuts = new();
+    private readonly List<AssetActionDescriptor> assetActions = new();
+    private readonly List<NodeCreationDescriptor> nodeCreations = new();
     private readonly List<EditorWindowEntry> windows = new();
     private readonly List<GizmoDrawerEntry> gizmos = new();
     private readonly List<Action> overlays = new();
@@ -111,6 +156,8 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorToolEntry> tools = new();
     private readonly List<AssetImporterEntry> importers = new();
     private readonly List<ComponentEditorEntry> componentEditors = new();
+    private readonly List<EditorBuildProcessorEntry> buildProcessors = new();
+    private readonly List<EditorAssetPostprocessorEntry> assetPostprocessors = new();
 
     private EditorDeclarationTable()
     {
@@ -130,6 +177,15 @@ public sealed class EditorDeclarationTable
 
     internal IReadOnlyList<ComponentEditorEntry> ComponentEditors => componentEditors;
 
+    internal IReadOnlyList<EditorMenuValidatorEntry> Validators => validators;
+
+    internal IReadOnlyList<EditorBuildProcessorEntry> BuildProcessors => buildProcessors;
+
+    internal IReadOnlyList<EditorAssetPostprocessorEntry> AssetPostprocessors => assetPostprocessors;
+
+    /// <summary>The shortcuts limited to a window, registered once the windows are.</summary>
+    internal IEnumerable<EditorShortcutEntry> WindowShortcuts => shortcuts.Where(entry => entry.Context is not null);
+
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
 
@@ -138,6 +194,38 @@ public sealed class EditorDeclarationTable
 
     public void MenuItem(string path, string commandId, int order) =>
         menuItems.Add(new MenuItemDescriptor(path, commandId, order));
+
+    /// <summary>A <c>[MenuItem(Validate = true)]</c> method: <paramref name="commandId"/> is disabled while it returns false.</summary>
+    public void MenuValidator(string commandId, Func<bool> validate) =>
+        validators.Add(new EditorMenuValidatorEntry(commandId, validate));
+
+    /// <summary>A chord bound to <paramref name="commandId"/>, limited to windows of type <paramref name="context"/> when given.</summary>
+    public void Shortcut(string commandId, string shortcut, Type? context) =>
+        shortcuts.Add(new EditorShortcutEntry(commandId, shortcut, context));
+
+    /// <summary>An <c>[MenuItem("Assets/...")]</c>: an action on any asset that runs <paramref name="commandId"/>.</summary>
+    public void AssetAction(string commandId, string menuPath, string displayName, int order) =>
+        assetActions.Add(new AssetActionDescriptor(
+            commandId,
+            menuPath,
+            displayName,
+            Array.Empty<string>(),
+            "document",
+            order,
+            commandId));
+
+    /// <summary>An <c>[MenuItem("Create/...")]</c>: a create-menu entry that runs <paramref name="commandId"/>.</summary>
+    public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
+        nodeCreations.Add(new NodeCreationDescriptor(
+            commandId,
+            menuPath,
+            displayName,
+            NodeDimension.General,
+            Array.Empty<ComponentTypeRef>(),
+            "document",
+            order,
+            NodeCreationPlacement.None,
+            commandId));
 
     /// <summary>
     /// An <see cref="EditorWindow"/> subclass and the fields a reload keeps:
@@ -192,16 +280,34 @@ public sealed class EditorDeclarationTable
     public void ComponentEditor(string componentType, string editorType, Func<Inspection.ComponentEditor> create) =>
         componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create));
 
+    /// <summary>
+    /// A <see cref="Acacia.Editor.Build.BuildProcessor"/> subclass, its <c>[ExecutionOrder]</c>
+    /// and a factory that creates it for each build.
+    /// </summary>
+    public void BuildProcessor(Type processorType, int order, Func<BuildProcessor> create) =>
+        buildProcessors.Add(new EditorBuildProcessorEntry(processorType, order, create));
+
+    /// <summary>
+    /// An <see cref="Acacia.Editor.Assets.AssetPostprocessor"/> subclass, its
+    /// <c>[ExecutionOrder]</c> and a factory that creates it for each import.
+    /// </summary>
+    public void AssetPostprocessor(Type postprocessorType, int order, Func<AssetPostprocessor> create) =>
+        assetPostprocessors.Add(new EditorAssetPostprocessorEntry(postprocessorType, order, create));
+
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
-    public static Action StaticAction(Type type, string methodName)
-    {
-        var method = type.GetMethod(
+    public static Action StaticAction(Type type, string methodName) =>
+        StaticMethod(type, methodName).CreateDelegate<Action>();
+
+    /// <summary>A static validator the generated code cannot name directly, bound by name.</summary>
+    public static Func<bool> StaticPredicate(Type type, string methodName) =>
+        StaticMethod(type, methodName).CreateDelegate<Func<bool>>();
+
+    private static MethodInfo StaticMethod(Type type, string methodName) =>
+        type.GetMethod(
             methodName,
             BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
             Type.EmptyTypes)
-            ?? throw new MissingMethodException(type.FullName, methodName);
-        return method.CreateDelegate<Action>();
-    }
+        ?? throw new MissingMethodException(type.FullName, methodName);
 
     /// <summary>The table <paramref name="assembly"/>'s generator emitted, or null when it declares nothing.</summary>
     internal static EditorDeclarationTable? Read(Assembly assembly)
@@ -223,7 +329,11 @@ public sealed class EditorDeclarationTable
         return table;
     }
 
-    /// <summary>Register the table's commands, menu items, tools and overlays with the session's registries.</summary>
+    /// <summary>
+    /// Register the table's commands, menu items, tools, overlays, asset
+    /// actions, create-menu entries and editor-wide shortcuts with the
+    /// session's registries.
+    /// </summary>
     internal void Register()
     {
         foreach (var command in commands)
@@ -246,12 +356,32 @@ public sealed class EditorDeclarationTable
         {
             register();
         }
+
+        foreach (var action in assetActions)
+        {
+            var commandId = action.Id;
+            AssetActionRegistry.Register(action, _ => EditorCommands.Execute(commandId));
+        }
+
+        foreach (var entry in nodeCreations)
+        {
+            EditorCreateMenu.Register(entry);
+        }
+
+        foreach (var shortcut in shortcuts.Where(entry => entry.Context is null))
+        {
+            EditorCommands.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut));
+        }
     }
 }
 
 internal sealed record EditorHookEntry(EditorHook Hook, string TypeName, string MethodName, int Order, Action Run);
 
 internal sealed record EditorCommandEntry(CommandDescriptor Descriptor, Action Run);
+
+internal sealed record EditorMenuValidatorEntry(string CommandId, Func<bool> Validate);
+
+internal sealed record EditorShortcutEntry(string CommandId, string Shortcut, Type? Context);
 
 internal sealed record EditorWindowEntry(Type WindowType, Func<EditorWindow>? Create, IReadOnlyList<EditorWindowField> Fields);
 

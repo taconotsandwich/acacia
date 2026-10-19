@@ -107,6 +107,13 @@ internal sealed class ManagedEditorWindowHost
     /// <summary>The open window with <paramref name="id"/>, or null.</summary>
     internal EditorWindow? OpenWindow(string id) => openWindows.GetValueOrDefault(id);
 
+    /// <summary>The ids of the windows registered with type <paramref name="windowType"/>.</summary>
+    internal IEnumerable<string> WindowIds(Type windowType) =>
+        registrations
+            .Where(entry => entry.Value.WindowType == windowType)
+            .Select(entry => entry.Key)
+            .OrderBy(id => id, StringComparer.Ordinal);
+
     /// <summary>
     /// Close every open window for a reload or shutdown, in id order, and hand
     /// back the closed instances so their fields can be captured.
@@ -123,7 +130,7 @@ internal sealed class ManagedEditorWindowHost
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine($"Acacia editor window '{id}' failed to disable: {error}");
+                EditorReports.Error($"Acacia editor window '{id}' failed to disable: {error}");
             }
         }
 
@@ -181,7 +188,7 @@ internal sealed class ManagedEditorWindowHost
             {
                 openWindows.Remove(id);
                 try { window.OnDisable(); }
-                catch (Exception cleanup) { Console.Error.WriteLine("Acacia editor window cleanup failed: " + cleanup); }
+                catch (Exception cleanup) { EditorReports.Error("Acacia editor window cleanup failed: " + cleanup); }
             }
             throw new InvalidOperationException($"Editor window '{id}' failed to open: {error.Message}", error);
         }

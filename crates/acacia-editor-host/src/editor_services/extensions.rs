@@ -140,6 +140,7 @@ impl EditorServices {
             ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
+        self.connect_editor_events();
         *self.extension_windows.borrow_mut() = Default::default();
         self.viewport_overlays.borrow_mut().reset_session();
         self.reset_extension_tool();
@@ -168,15 +169,24 @@ impl EditorServices {
         }
     }
 
+    /// Whether no `[MenuItem(Validate = true)]` validator disables the
+    /// command, as of the last delivery of editor events.
+    pub fn extension_command_enabled(&self, id: &str) -> bool {
+        self.editor_events.command_enabled(id)
+    }
+
     pub fn execute_extension_command(self: &Rc<Self>, id: &str) -> Result<(), String> {
         self.extension_command_availability(id)?;
-        if self.session.borrow().play_session_state().is_active() {
-            return Err("Stop Play before running editor extension commands.".into());
+        if !self.extension_command_enabled(id) {
+            return Err(format!(
+                "Editor command '{id}' is disabled: its validator says it cannot run now."
+            ));
         }
         let result = {
             let _host = self.extension_scope();
             crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
         };
+        self.editor_events.invalidate_menu_state();
         let windows = self.refresh_managed_windows();
         result.and(windows)
     }
@@ -188,6 +198,7 @@ impl EditorServices {
 
     pub(super) fn shutdown_extensions(&self) {
         self.render.set_extension_gizmos(None);
+        self.editor_events.disconnect();
         if self.extensions_active.replace(false)
             && self.extension_invocations.borrow().uses_coreclr()
         {
@@ -216,6 +227,31 @@ impl EditorServices {
         feature = "editor-package-acacia-ui"
     )))]
     fn shutdown_managed_session(&self) {}
+
+    /// Hooks and events go to the CoreCLR session when the extensions run
+    /// there; Rust extensions are metadata only and hear nothing.
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn connect_editor_events(&self) {
+        if self.extension_invocations.borrow().uses_coreclr() {
+            self.editor_events.connect(
+                Rc::new(crate::editor_events::ManagedEditorCode),
+                &self.session.borrow(),
+            );
+        } else {
+            self.editor_events.disconnect();
+        }
+    }
+
+    #[cfg(not(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    )))]
+    fn connect_editor_events(&self) {
+        self.editor_events.disconnect();
+    }
 }
 
 #[cfg(test)]

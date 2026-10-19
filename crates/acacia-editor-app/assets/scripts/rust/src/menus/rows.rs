@@ -94,7 +94,7 @@ fn row_with(
                         },
                         if shortcut.shift { "Shift+" } else { "" },
                         if shortcut.alt { "Alt+" } else { "" },
-                        if key == "Comma" { "," } else { key }
+                        key_label(key)
                     )
                 })
                 .unwrap_or_default();
@@ -119,4 +119,23 @@ fn row_with(
         .flag("separator", separator)
         .flag("item", !separator)
         .text("class", class)
+}
+
+/// How a shortcut's key reads on a menu row: a digit or a punctuation key
+/// as the character it types, any other key by its name.
+fn key_label(key: &str) -> &str {
+    match key {
+        "Comma" => ",",
+        "Period" => ".",
+        "Slash" => "/",
+        "Semicolon" => ";",
+        "Quote" => "'",
+        "LeftBracket" => "[",
+        "RightBracket" => "]",
+        "Backslash" => "\\",
+        "Minus" => "-",
+        "Equals" => "=",
+        "BackQuote" => "`",
+        key => key.strip_prefix("Alpha").unwrap_or(key),
+    }
 }

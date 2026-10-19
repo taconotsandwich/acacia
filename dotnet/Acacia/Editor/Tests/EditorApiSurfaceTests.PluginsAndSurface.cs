@@ -171,7 +171,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             session.Invoke(() =>
             {
-                pluginAssembly = BuildPipeline.GetRegisteredProcessors()
+                pluginAssembly = session.BuildProcessorTypes
                     .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
                 Assert.NotSame(typeof(StartupPlugin).Assembly, pluginAssembly);
                 Assert.True(pluginAssembly.IsCollectible);
@@ -201,12 +201,19 @@ public sealed partial class EditorApiSurfaceTests
                 EditorWindowRegistry.Close(StartupPlugin.WindowId);
                 Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
 
-                var profile = TestBuildProfile();
-                var report = TestBuildReport(profile.Id);
-                BuildPipeline.RunPreprocessProcessors(profile);
-                BuildPipeline.RunPostprocessProcessors(report);
+                const string build = """{"target":"macos","label":"macOS","profile":"dev"}""";
+                Assert.Empty(session.RunBuildProcessors($$"""{"stage":"preprocess","build":{{build}}}"""));
+                Assert.Empty(session.RunBuildProcessors(
+                    $$"""{"stage":"postprocess","build":{{build}},"result":"succeeded","durationMs":125,"errors":[]}"""));
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PostprocessCalls)));
+
+                Assert.Contains(
+                    session.AssetPostprocessorTypes,
+                    type => type.FullName == typeof(SampleAssetPostprocessor).FullName);
+                Assert.Empty(session.RunAssetPostprocessors(
+                    $$"""{"imported":["{{AssetId.New()}}","{{AssetId.New()}}"],"removed":[]}"""));
+                Assert.Equal(2, Counter(typeof(SampleAssetPostprocessor), nameof(SampleAssetPostprocessor.ImportedCount)));
             });
         }
 
@@ -300,9 +307,8 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NativeEditorHost_RunsManagedBuildProcessorsAroundBuildRoute()
+    public void NativeEditorHost_ForwardsTheBuildRoute()
     {
-        SampleBuildProcessor.Reset();
         var transport = new RecordingTransport();
         var profile = TestBuildProfile();
         transport.ResponsesByApi[EditorRoutes.BUILD_BUILD_PIPELINE_BUILD] =
@@ -310,8 +316,6 @@ public sealed partial class EditorApiSurfaceTests
 
         using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport))))
         {
-            BuildPipeline.RegisterProcessor(() => new SampleBuildProcessor());
-
             var report = BuildPipeline.Build(profile, new BuildOptions
             {
                 Clean = true,
@@ -323,8 +327,6 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal("/tmp/acacia-player", report.OutputPath);
         }
 
-        Assert.Equal(1, SampleBuildProcessor.PreprocessCalls);
-        Assert.Equal(1, SampleBuildProcessor.PostprocessCalls);
         var buildRequest = Assert.Single(
             transport.RequestJsons,
             requestJson => RequestApi(requestJson) == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD);
@@ -515,7 +517,6 @@ public sealed partial class EditorApiSurfaceTests
             EditorOverlayRegistry.Register(
                 new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", DefaultDisplay: true),
                 () => new TestOverlay());
-            BuildPipeline.RegisterProcessor(() => new SampleBuildProcessor());
         }
 
         [OnCodeDeinitializing]

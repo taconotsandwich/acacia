@@ -1,0 +1,210 @@
+use super::*;
+use acacia_editor_host::managed_editor::{
+    presentation::EditorDeclarationSnapshot, CommandDeclaration, EditorWindowDeclaration,
+    ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations, ShortcutDeclaration,
+};
+use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
+
+const WINDOW: &str = "fixture.window";
+
+/// A command whose F9 works only in the fixture window. Its Rust provider
+/// has no handler, so running it posts a toast saying so.
+fn install(app: &mut App, thread: &SessionThread) {
+    let declarations = thread
+        .handle()
+        .with_services(|services| {
+            services
+                .install_extensions(LoadedEditorDeclarations::from_provider(
+                    ManagedEditorDeclarations {
+                        windows: vec![EditorWindowDeclaration {
+                            id: WINDOW.into(),
+                            title: "Fixture".into(),
+                            category: "Test".into(),
+                            default_dock_area: "Right".into(),
+                        }],
+                        commands: vec![CommandDeclaration {
+                            id: "fixture.next".into(),
+                            display_name: "Next".into(),
+                            category: "Shortcuts".into(),
+                            description: String::new(),
+                        }],
+                        shortcuts: vec![ShortcutDeclaration {
+                            command_id: "fixture.next".into(),
+                            shortcut: "F9".into(),
+                            context: Some(WINDOW.into()),
+                        }],
+                        ..Default::default()
+                    },
+                    ExtensionProvider::Rust,
+                ))
+                .unwrap();
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(app);
+}
+
+/// The middle of the pane showing `panel` in the main window.
+fn pane(app: &App, panel: &str) -> [f32; 2] {
+    let dock = app.world.resource::<EditorDock>();
+    let origin = dock.bounds[&0];
+    let leaf = dock.frames[&0]
+        .leaves
+        .iter()
+        .find(|leaf| leaf.selected_panel == panel)
+        .unwrap();
+    [
+        origin[0] + leaf.x + leaf.w / 2.0,
+        origin[1] + leaf.y + leaf.h / 2.0,
+    ]
+}
+
+fn f9(app: &mut App) {
+    viewport::keys(app, &[("F9", true), ("F9", false)]);
+}
+
+#[test]
+fn declared_shortcut_runs_its_command_only_in_its_window() {
+    let (mut app, thread, entity) = service_fixture();
+    install(&mut app, &thread);
+    // The Inspector's pane shows the fixture window in its place.
+    for leaf in &mut app
+        .world
+        .resource_mut::<EditorDock>()
+        .frames
+        .get_mut(&0)
+        .unwrap()
+        .leaves
+    {
+        if leaf.selected_panel == "inspector" {
+            leaf.selected_panel = WINDOW.into();
+        }
+    }
+    run_until_idle(&mut app);
+
+    f9(&mut app);
+    assert!(
+        notifications::toasts(&app, entity).is_empty(),
+        "no window has focus yet"
+    );
+
+    let hierarchy = pane(&app, "world-hierarchy");
+    click_at(&mut app, hierarchy);
+    f9(&mut app);
+    assert!(
+        notifications::toasts(&app, entity).is_empty(),
+        "the Hierarchy has focus"
+    );
+
+    let window = pane(&app, WINDOW);
+    click_at(&mut app, window);
+    f9(&mut app);
+    let toasts = notifications::toasts(&app, entity);
+    assert_eq!(toasts.len(), 1, "{toasts:?}");
+    assert!(
+        toasts[0].0.contains("no executable Rust command handler"),
+        "{toasts:?}"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Declared items on the bracket and digit keys: the menu bar writes each
+/// chord with the character its key types, and the chord runs the item.
+#[test]
+fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
+    use acacia_editor_host::managed_editor::MenuItemDeclaration;
+
+    let (mut app, thread, entity) = service_fixture();
+    let items = [
+        ("fixture.left", "Fixture/Left", "Ctrl+["),
+        ("fixture.right", "Fixture/Right", "Ctrl+]"),
+        ("fixture.one", "Fixture/One", "Alt+1"),
+        ("fixture.equals", "Fixture/Equals", "Ctrl+="),
+        ("fixture.backquote", "Fixture/Backquote", "Shift+`"),
+    ];
+    let declarations = thread
+        .handle()
+        .with_services(move |services| {
+            services
+                .install_extensions(LoadedEditorDeclarations::from_provider(
+                    ManagedEditorDeclarations {
+                        commands: items
+                            .iter()
+                            .map(|(id, _, _)| CommandDeclaration {
+                                id: (*id).into(),
+                                display_name: (*id).into(),
+                                category: "Test".into(),
+                                description: String::new(),
+                            })
+                            .collect(),
+                        menu_items: items
+                            .iter()
+                            .map(|(id, path, _)| MenuItemDeclaration {
+                                path: (*path).into(),
+                                command_id: (*id).into(),
+                                order: 0,
+                            })
+                            .collect(),
+                        shortcuts: items
+                            .iter()
+                            .map(|(id, _, chord)| ShortcutDeclaration {
+                                command_id: (*id).into(),
+                                shortcut: (*chord).into(),
+                                context: None,
+                            })
+                            .collect(),
+                        ..Default::default()
+                    },
+                    ExtensionProvider::Rust,
+                ))
+                .unwrap();
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(&mut app);
+    let labels: Vec<_> = items
+        .iter()
+        .map(|(id, _, _)| {
+            menu_items::row_text(
+                &app,
+                entity,
+                "menu-managed",
+                &format!("managed:{id}"),
+                "shortcut",
+            )
+        })
+        .collect();
+    let (primary, held) = if cfg!(target_os = "macos") {
+        ("Cmd", "LeftSuper")
+    } else {
+        ("Ctrl", "LeftCtrl")
+    };
+    assert_eq!(
+        labels,
+        [
+            format!("{primary}+["),
+            format!("{primary}+]"),
+            "Alt+1".into(),
+            format!("{primary}+="),
+            "Shift+`".into(),
+        ]
+    );
+
+    viewport::keys(
+        &mut app,
+        &[
+            (held, true),
+            ("LeftBracket", true),
+            ("LeftBracket", false),
+            (held, false),
+        ],
+    );
+    let toasts = notifications::toasts(&app, entity);
+    assert_eq!(toasts.len(), 1, "{toasts:?}");
+    assert!(toasts[0].0.contains("'fixture.left'"), "{toasts:?}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

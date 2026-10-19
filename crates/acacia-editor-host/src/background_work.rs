@@ -8,9 +8,9 @@ use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint, EditorSession,
 };
 use acacia_editor::state::ConsoleEntry;
-use acacia_engine_packages::PlatformBuildTargetSpec;
 
-use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, ScriptBuildStart};
+use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, ScriptBuildStart};
+use crate::editor_events::EditorEvents;
 use crate::import_watcher::{
     build_import_watcher, ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges,
 };
@@ -42,7 +42,8 @@ pub struct BackgroundWorkUpdate {
     pub builds: BuildUpdate,
     pub refresh_hints: Vec<EditorRefreshHint>,
     pub is_building: bool,
-    /// The assets the import changed or removed since the last tick.
+    /// The assets the import changed or removed since the last tick, for
+    /// the editor UI documents and the asset postprocessors.
     pub imported_assets: ImportedAssetChanges,
 }
 
@@ -99,33 +100,49 @@ impl BackgroundWorkCoordinator {
             })
     }
 
-    pub fn start_selected_platform_build(
+    /// Start a player build of the project's selected target. Its build
+    /// preprocessors run first, and the first one that throws fails the
+    /// build before it starts. They run editor code, so no session borrow
+    /// may be held.
+    pub fn start_player_build(
         &self,
-        session: &mut EditorSession,
+        session: &RefCell<EditorSession>,
+        events: &EditorEvents,
         run: bool,
     ) -> ScriptBuildStart {
-        let target = session
-            .presentation()
-            .build
-            .target_for_project(Path::new(session.project_path()));
-        let profile = if session.presentation().build.release {
-            "release"
-        } else {
-            "dev"
-        };
-        let mut start = match target {
-            Ok(target) => self.start_platform_build(session, target, profile, run),
-            Err(error) => ScriptBuildStart {
-                result: EditorCommandResult::failed(
-                    error,
-                    "build",
-                    EditorCommandErrorKind::Validation,
-                    vec![EditorRefreshHint::Project],
-                ),
-                job_id: None,
-                worker_started: false,
+        let build = self.player_build(&session.borrow());
+        let mut start = match build {
+            Err(refused) => refused,
+            Ok(build) => match events.preprocess_build(&build) {
+                Err(error) => {
+                    session
+                        .borrow_mut()
+                        .push_console_entry(ConsoleEntry::error(error.clone(), "build"));
+                    ScriptBuildStart {
+                        result: EditorCommandResult::failed(
+                            error,
+                            "build",
+                            EditorCommandErrorKind::Validation,
+                            vec![EditorRefreshHint::Console],
+                        ),
+                        job_id: None,
+                        worker_started: false,
+                    }
+                }
+                Ok(()) => {
+                    events.build_started(build);
+                    self.state
+                        .borrow_mut()
+                        .as_mut()
+                        .map_or_else(shut_down, |state| {
+                            state
+                                .builds
+                                .start_platform(&mut session.borrow_mut(), build, run)
+                        })
+                }
             },
         };
+        let mut session = session.borrow_mut();
         session.presentation_mut().build.error = if start.result.is_success() {
             String::new()
         } else {
@@ -135,19 +152,28 @@ impl BackgroundWorkCoordinator {
         start
     }
 
-    pub fn start_platform_build(
-        &self,
-        session: &mut EditorSession,
-        target: &PlatformBuildTargetSpec,
-        profile: &str,
-        run: bool,
-    ) -> ScriptBuildStart {
-        self.state
-            .borrow_mut()
-            .as_mut()
-            .map_or_else(shut_down, |state| {
-                state.builds.start_platform(session, target, profile, run)
-            })
+    /// The build the Build window selects, if one can start now.
+    fn player_build(&self, session: &EditorSession) -> Result<PlayerBuild, ScriptBuildStart> {
+        let state = self.state.borrow();
+        let state = state.as_ref().ok_or_else(shut_down)?;
+        if let Some(refused) = state.builds.refuse_platform(session) {
+            return Err(refused);
+        }
+        let build = &session.presentation().build;
+        let target = build
+            .target_for_project(Path::new(session.project_path()))
+            .map_err(|error| ScriptBuildStart {
+                result: EditorCommandResult::failed(
+                    error,
+                    "build",
+                    EditorCommandErrorKind::Validation,
+                    vec![EditorRefreshHint::Project],
+                ),
+                job_id: None,
+                worker_started: false,
+            })?;
+        let profile = if build.release { "release" } else { "dev" };
+        Ok(PlayerBuild { target, profile })
     }
 
     pub fn cancel_job(

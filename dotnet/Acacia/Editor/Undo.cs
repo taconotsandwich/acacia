@@ -229,8 +229,6 @@ public sealed class OperationScope : IDisposable
 /// <summary>Undo facade. Persistent editor changes should enter through this operation model.</summary>
 public static class EditorUndo
 {
-    public static event Action? Changed;
-
     public static bool CanUndo => EditorApi.Invoke<bool>(EditorRoutes.UNDO_EDITOR_UNDO_CAN_UNDO);
 
     public static bool CanRedo => EditorApi.Invoke<bool>(EditorRoutes.UNDO_EDITOR_UNDO_CAN_REDO);
@@ -271,6 +269,4 @@ public static class EditorUndo
 
     public static void Clear() =>
         EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_CLEAR);
-
-    internal static void RaiseChanged() => Changed?.Invoke();
 }

@@ -1,4 +1,4 @@
-use super::ManagedEditorDeclarations;
+use super::{ManagedEditorDeclarations, ShortcutChord};
 use acacia_editor::dock::controller::ManagedPanelDescriptor;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -6,12 +6,32 @@ pub struct NodeCreateMenuEntry {
     pub id: String,
     pub title: String,
     pub dimension: String,
+    /// The command the entry runs in place of creating the node, as a
+    /// `[MenuItem("Create/...")]` lowers.
+    pub command_id: Option<String>,
+    /// False while the command's validator disables it.
+    pub enabled: bool,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManagedMenuEntry {
     pub title: String,
     pub command_id: String,
     pub unavailable: Option<String>,
+    /// False while the command's validator disables it.
+    pub enabled: bool,
+    /// The chord that runs the command anywhere in the editor.
+    pub shortcut: Option<ShortcutChord>,
+}
+
+/// A declared shortcut: its command, its chord, and the window it is limited
+/// to, if any.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShortcutEntry {
+    pub command_id: String,
+    pub chord: ShortcutChord,
+    pub context: Option<String>,
+    /// False while the command's validator disables it.
+    pub enabled: bool,
 }
 
 pub fn node_create_menu_entries(
@@ -30,6 +50,8 @@ pub fn node_create_menu_entries(
                     id: String::from(entry.id.as_str()),
                     title: entry.menu_title(),
                     dimension: String::from(entry.dimension.as_str()),
+                    command_id: entry.command_id.clone(),
+                    enabled: true,
                 },
             )
         })
@@ -71,25 +93,47 @@ fn manifest_has_component(manifest: &acacia_api_manifest::DescriptorManifest, na
 }
 
 pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<ManagedMenuEntry> {
-    let mut entries = declarations
+    let items = declarations
         .menu_items
         .iter()
-        .filter_map(|item| {
+        .map(|item| (item.order, &item.path, &item.command_id));
+    menu_entries(declarations, items)
+}
+
+/// The `Assets/...` entries: asset actions that run a command.
+pub fn managed_asset_menu_entries(
+    declarations: &ManagedEditorDeclarations,
+) -> Vec<ManagedMenuEntry> {
+    let items = declarations.asset_actions.iter().filter_map(|action| {
+        let command_id = action.command_id.as_ref()?;
+        Some((action.order, &action.menu_path, command_id))
+    });
+    menu_entries(declarations, items)
+}
+
+fn menu_entries<'a>(
+    declarations: &ManagedEditorDeclarations,
+    items: impl Iterator<Item = (i32, &'a String, &'a String)>,
+) -> Vec<ManagedMenuEntry> {
+    let mut entries = items
+        .filter(|(_, _, command_id)| {
             declarations
                 .commands
                 .iter()
-                .find(|command| command.id == item.command_id)
-                .map(|command| {
-                    (
-                        item.order,
-                        item.path.clone(),
-                        ManagedMenuEntry {
-                            title: String::from(item.path.as_str()),
-                            command_id: String::from(command.id.as_str()),
-                            unavailable: None,
-                        },
-                    )
-                })
+                .any(|command| &command.id == *command_id)
+        })
+        .map(|(order, path, command_id)| {
+            (
+                order,
+                path.clone(),
+                ManagedMenuEntry {
+                    title: path.clone(),
+                    command_id: command_id.clone(),
+                    unavailable: None,
+                    enabled: true,
+                    shortcut: global_shortcut(declarations, command_id),
+                },
+            )
         })
         .collect::<Vec<_>>();
     entries.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
@@ -97,6 +141,34 @@ pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<Man
         .into_iter()
         .map(|(_, _, entry)| entry)
         .collect::<Vec<_>>()
+}
+
+fn global_shortcut(
+    declarations: &ManagedEditorDeclarations,
+    command_id: &str,
+) -> Option<ShortcutChord> {
+    declarations
+        .shortcuts
+        .iter()
+        .filter(|shortcut| shortcut.command_id == command_id && shortcut.context.is_none())
+        .find_map(|shortcut| ShortcutChord::parse(&shortcut.shortcut).ok())
+}
+
+/// Every declared shortcut whose chord parses; the declarations were
+/// validated, so that is all of them.
+pub fn shortcut_entries(declarations: &ManagedEditorDeclarations) -> Vec<ShortcutEntry> {
+    declarations
+        .shortcuts
+        .iter()
+        .filter_map(|shortcut| {
+            Some(ShortcutEntry {
+                command_id: shortcut.command_id.clone(),
+                chord: ShortcutChord::parse(&shortcut.shortcut).ok()?,
+                context: shortcut.context.clone(),
+                enabled: true,
+            })
+        })
+        .collect()
 }
 
 pub fn managed_window_panels(
@@ -138,6 +210,9 @@ fn managed_window_dock_defaults(area: &str) -> (acacia_editor::dock::registry::R
 pub struct EditorDeclarationSnapshot {
     pub nodes: Vec<NodeCreateMenuEntry>,
     pub menus: Vec<ManagedMenuEntry>,
+    /// The `Assets/...` menu entries, for the top Assets menu.
+    pub asset_menus: Vec<ManagedMenuEntry>,
+    pub shortcuts: Vec<ShortcutEntry>,
     pub windows: Vec<RegisteredWindowView>,
 }
 
@@ -151,6 +226,13 @@ impl EditorDeclarationSnapshot {
     pub fn from_services(services: &crate::editor_services::EditorServices) -> Self {
         let session = services.session().borrow();
         let declarations = services.managed_editor().borrow();
+        let menu = |mut entry: ManagedMenuEntry| {
+            entry.unavailable = services
+                .extension_command_availability(&entry.command_id)
+                .err();
+            entry.enabled = services.extension_command_enabled(&entry.command_id);
+            entry
+        };
         Self {
             windows: declarations
                 .windows
@@ -163,13 +245,28 @@ impl EditorDeclarationSnapshot {
             nodes: session
                 .component_manifest()
                 .map(|manifest| node_create_menu_entries(&declarations, manifest))
-                .unwrap_or_default(),
-            menus: managed_menu_entries(&declarations)
+                .unwrap_or_default()
                 .into_iter()
                 .map(|mut entry| {
-                    entry.unavailable = services
-                        .extension_command_availability(&entry.command_id)
-                        .err();
+                    entry.enabled = entry
+                        .command_id
+                        .as_deref()
+                        .is_none_or(|id| services.extension_command_enabled(id));
+                    entry
+                })
+                .collect(),
+            menus: managed_menu_entries(&declarations)
+                .into_iter()
+                .map(menu)
+                .collect(),
+            asset_menus: managed_asset_menu_entries(&declarations)
+                .into_iter()
+                .map(menu)
+                .collect(),
+            shortcuts: shortcut_entries(&declarations)
+                .into_iter()
+                .map(|mut entry| {
+                    entry.enabled = services.extension_command_enabled(&entry.command_id);
                     entry
                 })
                 .collect(),

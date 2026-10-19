@@ -24,6 +24,17 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
         return Some(
             session
                 .with_services(move |services| {
+                    // A `[MenuItem("Create/...")]` entry runs its command.
+                    let command = services
+                        .managed_editor()
+                        .borrow()
+                        .node_creations
+                        .iter()
+                        .find(|entry| entry.id == key)
+                        .and_then(|entry| entry.command_id.clone());
+                    if let Some(command) = command {
+                        return services.execute_extension_command(&command);
+                    }
                     let mut session = services.session().borrow_mut();
                     let result = acacia_editor_host::managed_editor::create_node_from_declaration(
                         &mut session,

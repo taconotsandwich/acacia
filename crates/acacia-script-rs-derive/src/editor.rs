@@ -1,5 +1,5 @@
 //! The editor declaration attributes: the code and play-mode hooks,
-//! `#[menu_item]` and `#[draw_gizmo]`.
+//! `#[menu_item]`, `#[shortcut]` and `#[draw_gizmo]`.
 //!
 //! Each attribute leaves its function untouched and appends `'static`
 //! declarations to `::acacia_script_rs::editor::EDITOR_DECLARATIONS`, the same
@@ -21,8 +21,10 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
     expand(label, attr, item, true, |args, function| {
         let mut order = None;
         for arg in args {
-            match order_argument(&arg) {
-                Some(value) if order.is_none() => order = Some(order_value(value)?),
+            match named_argument(&arg) {
+                Some((name, value)) if name == "order" && order.is_none() => {
+                    order = Some(order_value(value)?)
+                }
                 _ => {
                     return Err(syn::Error::new_spanned(
                         arg,
@@ -47,12 +49,14 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
     })
 }
 
-/// Expand `#[menu_item("Menu/Item", order = n)]`: a command named after the
-/// path and the menu entry that invokes it, as the C# `[MenuItem]` lowers.
+/// Expand `#[menu_item("Menu/Item", order = n, shortcut = "Ctrl+B")]`: a
+/// command named after the path and the entry that invokes it, as the C#
+/// `[MenuItem]` lowers. Under `Assets/` the entry is an asset action for any
+/// asset, under `Create/` a create-menu entry; elsewhere a menu item.
 pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
     const LABEL: &str = "#[menu_item]";
-    const USAGE: &str = "#[menu_item] takes a menu path, then an optional `order = <integer>`, \
-                         as in #[menu_item(\"Tools/Bake\", order = 10)]";
+    const USAGE: &str = "#[menu_item] takes a menu path, then an optional `order = <integer>` \
+                         and `shortcut = \"<chord>\"`, as in #[menu_item(\"Tools/Bake\", order = 10)]";
     let call_site = attr.clone();
     expand(LABEL, attr, item, true, |args, function| {
         let mut args = args.into_iter();
@@ -65,9 +69,15 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
             None => return Err(syn::Error::new_spanned(call_site, USAGE)),
         };
         let mut order = None;
+        let mut shortcut = None;
         for arg in args {
-            match order_argument(&arg) {
-                Some(value) if order.is_none() => order = Some(order_value(value)?),
+            match named_argument(&arg) {
+                Some((name, value)) if name == "order" && order.is_none() => {
+                    order = Some(order_value(value)?)
+                }
+                Some((name, value)) if name == "shortcut" && shortcut.is_none() => {
+                    shortcut = Some(string_value("shortcut", value)?)
+                }
                 _ => return Err(syn::Error::new_spanned(arg, USAGE)),
             }
         }
@@ -92,14 +102,49 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                 description: "",
             })
         });
-        let menu = declaration(quote! {
-            MenuItem(::acacia_script_rs::editor::EditorMenuItem {
-                path: #value,
-                command_id: #command_id,
-                order: #order,
+        let entry = declaration(match category {
+            "Assets" => quote! {
+                AssetAction(::acacia_script_rs::editor::EditorAssetAction {
+                    id: #command_id,
+                    menu_path: #value,
+                    display_name: #display_name,
+                    extensions: &[],
+                    icon_id: "document",
+                    order: #order,
+                    command_id: ::core::option::Option::Some(#command_id),
+                })
+            },
+            "Create" => quote! {
+                NodeCreation(::acacia_script_rs::editor::EditorNodeCreation {
+                    id: #command_id,
+                    menu_path: #value,
+                    display_name: #display_name,
+                    dimension: "general",
+                    components: &[],
+                    icon_id: "document",
+                    order: #order,
+                    placement: "none",
+                    command_id: ::core::option::Option::Some(#command_id),
+                })
+            },
+            _ => quote! {
+                MenuItem(::acacia_script_rs::editor::EditorMenuItem {
+                    path: #value,
+                    command_id: #command_id,
+                    order: #order,
+                })
+            },
+        });
+        let shortcut = shortcut.map(|chord| {
+            declaration(quote! {
+                Shortcut(::acacia_script_rs::editor::EditorShortcut {
+                    command_id: #command_id,
+                    shortcut: #chord,
+                    context: ::core::option::Option::None,
+                })
             })
         });
-        Ok((quote!(fn()), quote! { #command #menu }))
+        Ok((quote!(fn()), quote! { #command #entry #shortcut }))
     })
 }
 
@@ -153,6 +198,59 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
             )
         };
         Ok((signature, declarations))
+    })
+}
+
+/// Expand `#[shortcut("command.id", "Chord", context = "window.id")]`: the
+/// command, named after the function, and the chord that invokes it, as the
+/// C# `[Shortcut]` lowers.
+pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
+    const LABEL: &str = "#[shortcut]";
+    const USAGE: &str = "#[shortcut] takes a command id and a chord, then an optional \
+                         `context = \"<window id>\"`, as in #[shortcut(\"acme.next\", \"Tab\")]";
+    let call_site = attr.clone();
+    expand(LABEL, attr, item, true, |args, function| {
+        let mut args = args.into_iter();
+        let mut text = || match args.next() {
+            Some(Expr::Lit(ExprLit {
+                lit: Lit::Str(text),
+                ..
+            })) if !text.value().trim().is_empty() => Ok(text.value()),
+            Some(other) => Err(syn::Error::new_spanned(other, USAGE)),
+            None => Err(syn::Error::new_spanned(&call_site, USAGE)),
+        };
+        let command_id = text()?;
+        let chord = text()?;
+        let mut context = None;
+        for arg in args {
+            match named_argument(&arg) {
+                Some((name, value)) if name == "context" && context.is_none() => {
+                    context = Some(string_value("context", value)?)
+                }
+                _ => return Err(syn::Error::new_spanned(arg, USAGE)),
+            }
+        }
+        let context = match context {
+            Some(window) => quote! { ::core::option::Option::Some(#window) },
+            None => quote! { ::core::option::Option::None },
+        };
+        let display_name = function.sig.ident.to_string();
+        let command = declaration(quote! {
+            Command(::acacia_script_rs::editor::EditorCommand {
+                id: #command_id,
+                display_name: #display_name,
+                category: "Shortcuts",
+                description: "",
+            })
+        });
+        let shortcut = declaration(quote! {
+            Shortcut(::acacia_script_rs::editor::EditorShortcut {
+                command_id: #command_id,
+                shortcut: #chord,
+                context: #context,
+            })
+        });
+        Ok((quote!(fn()), quote! { #command #shortcut }))
     })
 }
 
@@ -233,14 +331,30 @@ fn check_signature(label: &str, sig: &syn::Signature, plain: bool) -> syn::Resul
     Ok(())
 }
 
-/// The value of an `order = <expr>` argument.
-fn order_argument(arg: &Expr) -> Option<&Expr> {
+/// The name and value of a `name = <expr>` argument.
+fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
     match arg {
         Expr::Assign(assign) => match assign.left.as_ref() {
-            Expr::Path(path) if path.path.is_ident("order") => Some(assign.right.as_ref()),
+            Expr::Path(path) => path
+                .path
+                .get_ident()
+                .map(|name| (name, assign.right.as_ref())),
             _ => None,
         },
         _ => None,
+    }
+}
+
+fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
+    match expr {
+        Expr::Lit(ExprLit {
+            lit: Lit::Str(text),
+            ..
+        }) if !text.value().trim().is_empty() => Ok(text.value()),
+        _ => Err(syn::Error::new_spanned(
+            expr,
+            format!("`{name}` takes a non-empty string literal"),
+        )),
     }
 }
 

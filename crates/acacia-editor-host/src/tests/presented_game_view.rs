@@ -312,7 +312,7 @@ fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
         .unwrap();
     let idle = work(&render.state().game_view, node);
     let dock = Rc::new(RefCell::new(DockState::new()));
-    let play = PlayPresentation::new(&session, &render, &dock);
+    let play = PlayPresentation::new(&session, &render, &dock, &Rc::default());
     play.enter(None).unwrap();
     render.seed_play_world(&authored).unwrap();
     assert!(dock.borrow_mut().float_panel(GAME_VIEW));

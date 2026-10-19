@@ -2,12 +2,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::dock::controller::DockState;
-use acacia_editor::play::{PlayError, PlayViewport};
+use acacia_editor::play::{PlayError, PlaySessionState, PlayViewport};
 use acacia_editor::session::{EditorCommandResult, EditorSession, PlayStatus};
 use acacia_editor_protocol::routes::PlayAction;
 
 use crate::background_work::BackgroundWorkCoordinator;
 use crate::builds::{BuildFollowUp, ScriptBuildStart};
+use crate::editor_events::{EditorEvents, PlayModeHook};
 use crate::game_view_metrics::RenderBufferMetrics;
 use crate::play_builds::PendingPlayBuilds;
 use crate::play_runtime::{enter_play, exit_play, PlayActionError};
@@ -29,6 +30,8 @@ pub struct PlayPresentation {
     dock: Rc<RefCell<DockState>>,
     /// The tab the Game View took the place of when Play began.
     replaced_tab: Rc<RefCell<Option<String>>>,
+    /// Where the play-mode hooks run.
+    events: Rc<EditorEvents>,
 }
 
 impl PlayPresentation {
@@ -36,6 +39,7 @@ impl PlayPresentation {
         session: &Rc<RefCell<EditorSession>>,
         render: &RenderCoordinator,
         dock: &Rc<RefCell<DockState>>,
+        events: &Rc<EditorEvents>,
     ) -> Self {
         Self {
             build_gate: Rc::default(),
@@ -43,6 +47,7 @@ impl PlayPresentation {
             render: render.clone(),
             dock: Rc::clone(dock),
             replaced_tab: Rc::default(),
+            events: Rc::clone(events),
         }
     }
 
@@ -229,8 +234,11 @@ impl PlayPresentation {
         surface: Option<RenderBufferMetrics>,
     ) -> Result<EditorCommandResult, PlayActionError> {
         self.cancel_build_check();
-        if self.session.borrow().play_session_state().can_enter() {
+        let entering = self.session.borrow().play_session_state().can_enter();
+        if entering {
             self.render.clear_timeline_scrub();
+            self.events
+                .run_hooks(PlayModeHook::ExitingEditMode, &self.session);
         }
         let current = self.session.borrow().play_viewport();
         let viewport = surface.map_or(
@@ -243,7 +251,15 @@ impl PlayPresentation {
         );
         let result = enter_play(&mut self.session.borrow_mut(), viewport, |world| {
             self.render.seed_play_world(world)
-        })?;
+        });
+        // Play did not start, so the code that left edit mode is back in it,
+        // unless the cleanup could not stop the runtime: the next Stop then
+        // finishes the transition and runs the hooks.
+        if entering && result.is_err() && self.session.borrow().play_session_state().can_enter() {
+            self.events
+                .run_hooks(PlayModeHook::EnteringEditMode, &self.session);
+        }
+        let result = result?;
 
         // Entering play visibly steers every entry point to Game View, and
         // stopping gives the tab back to the panel it replaced.
@@ -289,14 +305,29 @@ impl PlayPresentation {
     /// and give back the tab Play replaced.
     pub fn exit(&self) -> Result<EditorCommandResult, String> {
         self.cancel_build_check();
+        let state = self.session.borrow().play_session_state();
+        let stopping = state.can_stop();
+        // A stop that failed part way left Play stopping and has told the
+        // code already, so its retry does not tell it again.
+        if stopping && state != PlaySessionState::Stopping {
+            self.events
+                .run_hooks(PlayModeHook::ExitingPlayMode, &self.session);
+        }
         let result = exit_play(
             &mut self.session.borrow_mut(),
             || self.render.clear_timeline_scrub(),
             |world| self.render.restore_play_world(world),
-        )?;
-        self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
-        self.restore_tab_after_play();
-        Ok(result)
+        );
+        if result.is_ok() {
+            self.render.request_viewport(VIEWPORT_SETTLE_FRAME_REQUESTS);
+            self.restore_tab_after_play();
+        }
+        // Also after a stop that failed part way, once Play is no longer running.
+        if stopping && self.session.borrow().play_session_state().can_enter() {
+            self.events
+                .run_hooks(PlayModeHook::EnteringEditMode, &self.session);
+        }
+        result
     }
 
     /// Pause through the canonical session command and project the new chrome.
