@@ -67,6 +67,7 @@ fn material_inspector_field(
         group: "Material".to_string(),
         name: descriptor.label.to_string(),
         value,
+        raw_value: String::new(),
         editable: true,
         field_key: descriptor.key.to_string(),
         component: String::new(),

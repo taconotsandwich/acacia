@@ -3,7 +3,7 @@ use std::path::Path;
 
 use crate::state::{
     asset_type_for_field, collapsed_foldouts, editor_kind_for_descriptor_field, field_label,
-    format_component_field, format_component_value, ordered, place_in_foldouts,
+    format_component_field, format_component_value, ordered, place_in_foldouts, raw_number_field,
     resolve_layer_names, AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
@@ -264,6 +264,7 @@ fn descriptor_field_row(
     }
 
     let mut row = InspectorField::new(group, name, value);
+    row.raw_value = raw_number_field(&field.ty, stored, field.default_value.as_ref());
     row.field_key = field.name.clone();
     row.component = component.to_string();
     row.editor_kind = editor_kind.to_string();

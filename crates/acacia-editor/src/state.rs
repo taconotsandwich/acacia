@@ -140,6 +140,7 @@ pub use dimensions::{
     NodeDimension,
 };
 pub use error::EditorStateError;
+pub(crate) use field_display::raw_number_field;
 pub use field_display::{format_component_field, format_component_value};
 pub(crate) use field_hints::{field_label, foldout_key, ordered, place_in_foldouts};
 pub use field_hints::{FieldHints, FieldRange};

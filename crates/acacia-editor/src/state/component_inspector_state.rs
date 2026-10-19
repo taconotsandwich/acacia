@@ -3,7 +3,9 @@ use std::path::Path;
 
 use acacia_api_desc::FieldType;
 
-use super::field_display::{format_component_field, format_component_value};
+use super::field_display::{
+    format_component_field, format_component_value, raw_number_field, raw_number_value,
+};
 use super::inspector::{InspectorField, InspectorSection};
 use super::inspector_rows::raw_component_rows;
 use super::reference_field_commands::{
@@ -109,6 +111,7 @@ impl EditorState {
                             group: group.to_string(),
                             name: name.to_string(),
                             value: count.to_string(),
+                            raw_value: String::new(),
                             editable: true,
                             field_key: field.name.clone(),
                             component: component_name.clone(),
@@ -132,6 +135,7 @@ impl EditorState {
                             group: group.to_string(),
                             name: collection_path.clone(),
                             value: count.to_string(),
+                            raw_value: String::new(),
                             editable: true,
                             field_key: collection_path.clone(),
                             component: component_name.clone(),
@@ -170,6 +174,7 @@ impl EditorState {
                             group: group.to_string(),
                             name: reference_role_label(role, &field.name, name),
                             value: current_value,
+                            raw_value: String::new(),
                             editable: true,
                             field_key: role.path.clone(),
                             component: component_name.clone(),
@@ -252,6 +257,7 @@ impl EditorState {
                             group: group.to_string(),
                             name: name.to_string(),
                             value: count.to_string(),
+                            raw_value: String::new(),
                             editable: true,
                             field_key: field.name.clone(),
                             component: component_name.clone(),
@@ -272,6 +278,7 @@ impl EditorState {
                                     group: group.to_string(),
                                     name: format!("[{index}]"),
                                     value: format_component_value(element, item),
+                                    raw_value: raw_number_value(element, item),
                                     editable: elem_editable,
                                     field_key: format!("{}[{index}]", field.name),
                                     component: component_name.clone(),
@@ -329,6 +336,7 @@ impl EditorState {
                     group: group.to_string(),
                     name: name.to_string(),
                     value,
+                    raw_value: raw_number_field(&field.ty, stored, field.default_value.as_ref()),
                     editable,
                     // The backend routes on the descriptor field NAME, not the
                     // display name shown in `name` above.
@@ -485,6 +493,7 @@ fn append_table_fields(
             field_label(field),
             format_component_field(&field.ty, value, field.default_value.as_ref()),
         );
+        row.raw_value = raw_number_field(&field.ty, value, field.default_value.as_ref());
         row.component = component.to_string();
         row.field_key = key;
         row.editor_kind = kind.to_string();

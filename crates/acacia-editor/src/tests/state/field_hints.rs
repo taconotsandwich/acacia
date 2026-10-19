@@ -387,3 +387,79 @@ fn a_group_inside_a_table_folds_under_the_tables_foldout() {
     state.toggle_section_fold(&bounds.field_key);
     assert_eq!(shown(&state, "Health"), open);
 }
+
+/// A number row carries the number it holds at full precision beside the
+/// text it shows, which rounds a float to three places, so its slider sits
+/// where the value does: a field, an array element and a nested table's
+/// field alike.
+#[test]
+fn a_number_row_carries_its_raw_value() {
+    let range = |min: f64, max: f64| [("Range", serde_json::json!({ "min": min, "max": max }))];
+    let mut state = hinted_state(vec![
+        field("speed", FieldType::F32, &range(0.0, 0.001)),
+        field("hp", FieldType::I64, &range(0.0, 10.0)),
+        field(
+            "weights",
+            FieldType::Array {
+                element: Box::new(FieldType::F32),
+            },
+            &range(0.0, 0.001),
+        ),
+        field("title", FieldType::String, &[]),
+        field(
+            "limits",
+            FieldType::Table {
+                fields: vec![field("low", FieldType::F32, &range(0.0, 0.001))],
+            },
+            &[],
+        ),
+    ]);
+    let id = Uuid::from_u128(0x7).to_string();
+    let mut node = state.nodes[0].clone();
+    for tables in [&mut node.components, &mut node.scripts] {
+        for table in tables.values_mut() {
+            let table = table.as_table_mut().unwrap();
+            table.insert("speed".into(), acacia_binary::Value::Float(0.0004));
+            table.insert("hp".into(), acacia_binary::Value::Integer(7));
+            table.insert(
+                "weights".into(),
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0002)]),
+            );
+            table.insert("title".into(), acacia_binary::Value::String("Hi".into()));
+            let mut limits = acacia_binary::Table::new();
+            limits.insert("low".into(), acacia_binary::Value::Float(0.0006));
+            table.insert("limits".into(), acacia_binary::Value::Table(limits));
+        }
+    }
+    state.set_nodes(vec![node]);
+    state.select_node(&id);
+    let raw = |owner: &str| {
+        section_rows(&state, owner)
+            .into_iter()
+            .filter(|row| !row.field_key.is_empty() && row.editor_kind != "section-header")
+            .map(|row| (row.field_key, row.value, row.raw_value))
+            .collect::<Vec<_>>()
+    };
+    let row =
+        |key: &str, value: &str, raw: &str| (key.to_owned(), value.to_owned(), raw.to_owned());
+    assert_eq!(
+        raw("Health"),
+        [
+            row("speed", "0.000", "0.0004"),
+            row("hp", "7", "7"),
+            row("weights", "1", ""),
+            row("weights[0]", "0.000", "0.0002"),
+            row("title", "Hi", ""),
+            row("limits.low", "0.001", "0.0006"),
+        ]
+    );
+    assert_eq!(
+        raw("Game.Mover")[..4],
+        [
+            row("speed", "0.000", "0.0004"),
+            row("hp", "7", "7"),
+            row("weights", "1", ""),
+            row("weights[0]", "0.000", "0.0002"),
+        ]
+    );
+}

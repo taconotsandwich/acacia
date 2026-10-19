@@ -184,10 +184,11 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
 
     // Reference editors override the displayed value (UUID -> human label) and
     // carry the raw UUID in `raw_value` so the searchable picker can highlight
-    // the selected option; the color editor derives a swatch preview. Every
-    // other kind keeps the raw value with an empty `raw_value`.
+    // the selected option; the color editor derives a swatch preview. A
+    // number row carries its full-precision number in `raw_value`, which its
+    // shown value may round; every other kind leaves it empty.
     let mut value = String::from(field.value.as_str());
-    let mut raw_value = String::new();
+    let mut raw_value = field.raw_value.clone();
     let mut swatch_color = Rgba8::new(0, 0, 0, 0);
     let mut values = split_scalar_values(&field.value);
 

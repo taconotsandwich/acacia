@@ -149,6 +149,44 @@ fn a_ranged_fields_slider_sets_its_value() {
     thread.stop().unwrap();
 }
 
+/// A ranged field's knob sits where the number it holds does, though the
+/// text it shows rounds that number away.
+#[test]
+fn a_ranged_fields_knob_sits_at_the_number_its_text_rounds() {
+    let (mut app, thread, entity) = attributes_fixture(vec![field(
+        "speed",
+        FieldType::F32,
+        &[("Range", serde_json::json!({ "min": 0, "max": 0.001 }))],
+    )]);
+    thread
+        .handle()
+        .with_session(|session| {
+            let node = session.snapshot().selected_node_id;
+            let result = session.set_node_component_field(&node, "Health", "speed", "0.0004");
+            assert!(result.is_success(), "{result:?}");
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    let speed = row(&mut app, &thread, entity, "speed");
+    assert_eq!(speed.value, "0.000");
+    let slider = rect(
+        &app,
+        entity,
+        fields::element(&app, entity, &speed, "field-range"),
+    );
+    let track = [slider[0] + 6.0, slider[2] - 12.0];
+    let knob = rect(
+        &app,
+        entity,
+        fields::element(&app, entity, &speed, "field-range-knob"),
+    );
+    let centre = knob[0] + knob[2] / 2.0;
+    let expected = track[0] + track[1] * 0.4;
+    assert!((centre - expected).abs() < 1.5, "{centre} {expected}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// A `Range` on an array of numbers shows a slider on each element's row,
 /// between its label and its value and clear of its move and remove
 /// buttons, and a press on the track sets that element alone.

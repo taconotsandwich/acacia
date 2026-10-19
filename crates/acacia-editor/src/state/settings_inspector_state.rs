@@ -104,6 +104,7 @@ impl EditorState {
                                 group: category.label.clone(),
                                 name: indexed_label(&field.label, index),
                                 value: slot_value,
+                                raw_value: String::new(),
                                 editable: true,
                                 field_key: qualified_field_key(
                                     &category.key,
@@ -142,6 +143,7 @@ impl EditorState {
                         group: category.label.clone(),
                         name: field.label.clone(),
                         value,
+                        raw_value: String::new(),
                         editable: true,
                         field_key: qualified_field_key(&category.key, &field.key),
                         component: String::new(),

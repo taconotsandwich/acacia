@@ -7,6 +7,9 @@ pub struct InspectorField {
     pub group: String,
     pub name: String,
     pub value: String,
+    /// The number a number row holds at full precision, which `value` may
+    /// round; empty for any other row.
+    pub raw_value: String,
     /// Whether the UI should render an editable widget for this row. The
     /// intrinsic Transform rows and editable component fields opt in; read-only
     /// rows (Node Id/Parent/Order, scripts, non-inline field types) stay false.
@@ -70,6 +73,7 @@ impl InspectorField {
             group: group.into(),
             name: name.into(),
             value: value.into(),
+            raw_value: String::new(),
             editable: false,
             field_key: String::new(),
             component: String::new(),
