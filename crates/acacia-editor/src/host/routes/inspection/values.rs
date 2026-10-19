@@ -7,7 +7,8 @@ use super::{
     },
 };
 use crate::host::{command_response, request_number, string_arg};
-use crate::session::EditorSession;
+use crate::play::LiveNodeEdit;
+use crate::session::{EditorSession, InspectorNodeAction};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 impl EditorSession {
     pub(super) fn inspector_array_edit_route(
@@ -53,10 +54,10 @@ impl EditorSession {
             }
         };
         // Edits target the request's `node` directly; no selection side effect.
-        command_response(
-            self.mutate_node_component_array(&entity, &component, &path, op),
-            None,
-        )
+        let result = self.acting_on_game(&entity, None, |session| {
+            session.mutate_node_component_array(&entity, &component, &path, op)
+        });
+        command_response(result, None)
     }
 
     pub(super) fn inspector_set_value_route(
@@ -123,6 +124,9 @@ impl EditorSession {
             }
             (descriptor.name.clone(), field.ty.clone())
         };
+        // The game gets the component's fields whether or not the authored
+        // value changed, since the game may have changed it.
+        let named = Some(LiveNodeEdit::ComponentFields(descriptor_name.clone()));
         if root_ty.contains_reference() {
             let selected_type = match property_value_to_reference_type(requested_value) {
                 Ok(selected_type) => selected_type,
@@ -133,25 +137,25 @@ impl EditorSession {
                     )
                 }
             };
-            return command_response(
-                self.set_node_component_reference_type(
+            let result = self.acting_on_game(&entity, named, |session| {
+                session.set_node_component_reference_type(
                     &entity,
                     &descriptor_name,
                     &path,
                     selected_type,
-                ),
-                None,
-            );
+                )
+            });
+            return command_response(result, None);
         }
         // Arrays and tables are written as values. Like ArrayEdit, the edit
         // targets the request's `node` and leaves the selection alone.
         if is_structured_property_value(requested_value) {
-            return command_response(
-                self.set_node_component_field_with(&entity, &descriptor_name, &path, |leaf_ty| {
+            let result = self.acting_on_game(&entity, named, |session| {
+                session.set_node_component_field_with(&entity, &descriptor_name, &path, |leaf_ty| {
                     property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, &path)
-                }),
-                None,
-            );
+                })
+            });
+            return command_response(result, None);
         }
         let edit_value = match property_value_to_edit_string(requested_value) {
             Ok(value) => value,
@@ -160,10 +164,10 @@ impl EditorSession {
             }
         };
         self.select_node(&entity);
-        command_response(
-            self.set_selected_node_component_field(&descriptor_name, &path, &edit_value),
-            None,
-        )
+        let result = self.acting_on_game(&entity, named, |session| {
+            session.set_selected_node_component_field(&descriptor_name, &path, &edit_value)
+        });
+        command_response(result, None)
     }
 
     pub(super) fn inspector_reset_component_route(
@@ -178,7 +182,8 @@ impl EditorSession {
             Ok(component) => component,
             Err(response) => return response,
         };
-        command_response(self.reset_component_on_node(&entity, &component), None)
+        let action = InspectorNodeAction::ResetComponent(&component);
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_revert_property_route(
@@ -197,10 +202,11 @@ impl EditorSession {
             Ok(path) => path,
             Err(response) => return response,
         };
-        command_response(
-            self.revert_instance_property(&entity, &component, &path),
-            None,
-        )
+        let action = InspectorNodeAction::RevertProperty {
+            component: &component,
+            field: &path,
+        };
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_revert_all_route(
@@ -211,6 +217,9 @@ impl EditorSession {
             Ok(entity) => entity,
             Err(response) => return response,
         };
-        command_response(self.revert_all_instance_overrides(&entity), None)
+        command_response(
+            self.act_on_node(&entity, InspectorNodeAction::RevertAll),
+            None,
+        )
     }
 }
