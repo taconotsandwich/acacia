@@ -173,6 +173,12 @@ impl EditorSession {
         }
     }
 
+    /// Whether the session runs on a loop of its own, as the play child does,
+    /// which moves the game on whether or not a view draws it.
+    pub fn play_has_own_loop(&self) -> bool {
+        self.play.has_own_loop()
+    }
+
     /// The ring holding the newest frame a session that draws its own frames
     /// presented, which the Game View shows in place of drawing the game. It
     /// is `None` while the editor draws the game itself.

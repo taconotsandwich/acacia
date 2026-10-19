@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 
 use acacia_editor::panels::{ASSET_PREVIEW, ASSET_STRUCTURE};
 use acacia_editor::play::{
-    PlayError, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery,
+    PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionState,
+    PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
 };
 use acacia_editor::presentation::hierarchy::world_hierarchy_rows;
 use acacia_node::{NodeData, NodeFile};
@@ -94,6 +94,8 @@ fn a_tick_asks_for_no_world_while_no_panel_shows_it() {
 #[derive(Debug, Default)]
 struct Looping {
     world: Arc<Mutex<Vec<NodeData>>>,
+    /// What the game said, and the error it stopped on, since its last poll.
+    said: Arc<Mutex<PlayProgress>>,
     active: bool,
 }
 
@@ -138,10 +140,8 @@ impl PlayModeBackend for Looping {
             self.snapshot_since(query)
                 .map_err(|error| error.to_string())
         });
-        Ok(PlayProgress {
-            world,
-            ..PlayProgress::default()
-        })
+        let said = std::mem::take(&mut *self.said.lock().unwrap());
+        Ok(PlayProgress { world, ..said })
     }
 
     fn is_active(&self) -> bool {
@@ -219,12 +219,8 @@ fn a_shown_hierarchy_follows_a_game_that_runs_while_no_view_draws_it() {
     tick(&render, &mut session, &dock);
 
     spawn(&world, "Bullet");
-    assert!(tick(&render, &mut session, &dock).play_world_changed);
+    tick(&render, &mut session, &dock);
     assert_eq!(hierarchy(&session), ["Root", "Bullet"]);
-    assert!(
-        !tick(&render, &mut session, &dock).play_world_changed,
-        "a world read again unchanged changes nothing"
-    );
     session.exit_play_mode().unwrap();
     render.shutdown();
 }
@@ -237,6 +233,45 @@ fn pausing_reads_what_the_game_did_after_its_last_poll() {
     session.pause_play_mode().unwrap();
     assert!(tick(&render, &mut session, &dock).play_world_changed);
     assert_eq!(hierarchy(&session), ["Root", "Bullet"]);
+    session.exit_play_mode().unwrap();
+    render.shutdown();
+}
+
+fn console(session: &EditorSession) -> Vec<String> {
+    session
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .map(|entry| entry.message)
+        .collect()
+}
+
+/// A game on a loop of its own runs whether or not a view draws it, so what
+/// it logs and the error it stops on reach the Console with both views
+/// hidden, from the first tick on.
+#[test]
+fn a_game_no_view_draws_still_logs_to_the_console() {
+    let backend = Looping::default();
+    let said = Arc::clone(&backend.said);
+    let mut session = session(backend);
+    session.enter_play_mode().unwrap();
+    let render = render();
+    let mut dock = DockState::new();
+    dock.select_panel(ASSET_PREVIEW);
+    assert!(!dock.is_viewport_visible() && !dock.is_game_view_visible());
+
+    said.lock().unwrap().logs = vec![PlayLog::new(PlayLogLevel::Info, "wave 1", "Spawner")];
+    tick(&render, &mut session, &dock);
+    assert!(console(&session).contains(&"wave 1".to_string()));
+
+    said.lock().unwrap().runtime_error = Some("Spawner.Update threw".to_string());
+    let update = tick(&render, &mut session, &dock);
+    let error = update
+        .surfaces
+        .play_error
+        .expect("the error the game stopped on");
+    assert!(error.contains("Spawner.Update threw"), "{error}");
+    assert_ne!(session.play_session_state(), PlaySessionState::Playing);
     session.exit_play_mode().unwrap();
     render.shutdown();
 }

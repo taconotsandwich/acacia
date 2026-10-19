@@ -226,6 +226,11 @@ impl PlayDomain {
         }
     }
 
+    /// Whether the session runs on a loop of its own, as the play child does.
+    pub(super) fn has_own_loop(&self) -> bool {
+        self.own_loop.is_some()
+    }
+
     /// The cursor the game asks its window for, while a session is active.
     pub(super) fn cursor(&self) -> Option<PlayCursor> {
         self.session_state.is_active().then_some(self.cursor)
