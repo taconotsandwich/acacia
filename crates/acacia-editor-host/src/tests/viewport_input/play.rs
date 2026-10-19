@@ -112,43 +112,65 @@ fn play_key_names_uppercase_letters_and_prefix_digits() {
     }
 }
 
+/// Each named key text the Game View can send, and the key name it sends.
+const NAMED_KEYS: &[(&str, &str)] = &[
+    ("Return", "Enter"),
+    ("Enter", "Enter"),
+    ("Escape", "Escape"),
+    ("Esc", "Escape"),
+    ("Tab", "Tab"),
+    ("Backspace", "Backspace"),
+    ("Left", "ArrowLeft"),
+    ("ArrowLeft", "ArrowLeft"),
+    ("Right", "ArrowRight"),
+    ("ArrowRight", "ArrowRight"),
+    ("Up", "ArrowUp"),
+    ("ArrowUp", "ArrowUp"),
+    ("Down", "ArrowDown"),
+    ("ArrowDown", "ArrowDown"),
+    ("Shift", "LeftShift"),
+    ("LeftShift", "LeftShift"),
+    ("RightShift", "RightShift"),
+    ("Control", "LeftCtrl"),
+    ("Ctrl", "LeftCtrl"),
+    ("LeftControl", "LeftCtrl"),
+    ("LeftCtrl", "LeftCtrl"),
+    ("RightControl", "RightCtrl"),
+    ("RightCtrl", "RightCtrl"),
+    ("Alt", "LeftAlt"),
+    ("Option", "LeftAlt"),
+    ("LeftAlt", "LeftAlt"),
+    ("RightAlt", "RightAlt"),
+    ("Meta", "LeftSuper"),
+    ("Command", "LeftSuper"),
+    ("Super", "LeftSuper"),
+    ("LeftSuper", "LeftSuper"),
+];
+
 #[test]
 fn play_key_names_cover_every_named_key_alias() {
-    for (text, name) in [
-        ("Return", "Enter"),
-        ("Enter", "Enter"),
-        ("Escape", "Escape"),
-        ("Esc", "Escape"),
-        ("Tab", "Tab"),
-        ("Backspace", "Backspace"),
-        ("Left", "ArrowLeft"),
-        ("ArrowLeft", "ArrowLeft"),
-        ("Right", "ArrowRight"),
-        ("ArrowRight", "ArrowRight"),
-        ("Up", "ArrowUp"),
-        ("ArrowUp", "ArrowUp"),
-        ("Down", "ArrowDown"),
-        ("ArrowDown", "ArrowDown"),
-        ("Shift", "LeftShift"),
-        ("LeftShift", "LeftShift"),
-        ("RightShift", "RightShift"),
-        ("Control", "LeftControl"),
-        ("Ctrl", "LeftControl"),
-        ("LeftControl", "LeftControl"),
-        ("RightControl", "RightControl"),
-        ("Alt", "LeftAlt"),
-        ("Option", "LeftAlt"),
-        ("LeftAlt", "LeftAlt"),
-        ("RightAlt", "RightAlt"),
-        ("Meta", "Command"),
-        ("Command", "Command"),
-        ("Super", "Command"),
-    ] {
+    for &(text, name) in NAMED_KEYS {
         assert_eq!(play_key_name(text).as_deref(), Some(name), "key {text:?}");
     }
 
     // The lookup trims first, so padded key text still resolves.
     assert_eq!(play_key_name(" Tab ").as_deref(), Some("Tab"));
+}
+
+/// The play child refuses a key name the game's input does not know, so
+/// every name the Game View sends must be one of its own.
+#[cfg(feature = "editor-package-acacia-input")]
+#[test]
+fn play_key_names_are_ones_the_play_child_accepts() {
+    let texts = NAMED_KEYS.iter().map(|&(text, _)| text);
+    for text in texts.chain([" ", "a", "Z", "0", "9"]) {
+        let name = play_key_name(text).expect("the text names a key");
+        assert_eq!(
+            acacia_input::injection::controls::validate_key(&name),
+            Ok(()),
+            "{text:?} is sent as {name:?}"
+        );
+    }
 }
 
 #[test]
