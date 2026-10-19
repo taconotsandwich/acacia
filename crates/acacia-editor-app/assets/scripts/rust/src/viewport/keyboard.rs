@@ -1,11 +1,12 @@
 use super::*;
 use acacia_editor_host::managed_editor::ToolModifiers;
 use acacia_editor_host::viewport_input::{frame_selection, ViewportKeyAction};
-use acacia_window::{WindowId, WindowInputFrames, Windows};
+use acacia_window::{WindowId, WindowInputFrames, WindowPointerId, Windows};
 
 impl Viewport {
-    /// Runs the keys of the focused view. `escape_used` says this frame's
-    /// Escape closed a popup or cleared the selection, so it cancels nothing.
+    /// Runs the keys of the focused view, and the wheel over a view.
+    /// `escape_used` says this frame's Escape closed a popup or cleared the
+    /// selection, so it cancels nothing.
     pub fn keyboard(
         &mut self,
         frames: &WindowInputFrames,
@@ -54,16 +55,21 @@ impl Viewport {
         };
         let keys = frame.key_transitions().to_vec();
         let text = frame.committed_text().to_owned();
-        // Escape frees the cursor the Game View holds for the game, and it
-        // still reaches the game, as in Unity.
-        if focus.view == View::Game
-            && keys
-                .iter()
-                .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
-        {
-            self.cursor.escape();
-        }
-        if keys.is_empty() && text.is_empty() {
+        // The wheel over the focused Game View reaches the game, as a built
+        // game's window takes it, with the deltas the platform reported.
+        let wheel = match self.hovered {
+            Some((View::Game, window, element))
+                if focus.view == View::Game
+                    && window == focus.window
+                    && element == focus.element =>
+            {
+                frame
+                    .pointer(WindowPointerId::MOUSE)
+                    .map_or([0.0, 0.0], |pointer| pointer.wheel())
+            }
+            _ => [0.0, 0.0],
+        };
+        if keys.is_empty() && text.is_empty() && wheel == [0.0, 0.0] {
             return;
         }
         session.with_services(move |services| {
@@ -81,6 +87,12 @@ impl Viewport {
                 }
                 let mut input = services.viewport_input().borrow_mut();
                 for key in keys {
+                    // Shift+Escape frees the game's cursor and stays with the
+                    // editor; plain Escape reaches the game, as in a build.
+                    if key.pressed && key.modifiers.shift && key.control_path == "Keyboard/Escape" {
+                        let _ = session.free_play_cursor();
+                        continue;
+                    }
                     let Some(control) = key.control_path.strip_prefix("Keyboard/") else {
                         continue;
                     };
@@ -89,6 +101,9 @@ impl Viewport {
                 }
                 if !text.is_empty() {
                     let _ = session.send_play_text(&text);
+                }
+                if wheel != [0.0, 0.0] {
+                    let _ = session.send_play_scroll(wheel);
                 }
             } else {
                 for key in keys {

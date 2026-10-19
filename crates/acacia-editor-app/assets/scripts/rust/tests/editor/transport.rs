@@ -1,8 +1,8 @@
 use super::*;
 use acacia_editor::{
     play::{
-        PlayCursor, PlayCursorLock, PlayError, PlayModeBackend, PlaySessionState, PlayStepResult,
-        PlayViewport,
+        PlayCursor, PlayCursorLock, PlayError, PlayInput, PlayModeBackend, PlaySessionState,
+        PlayStepResult, PlayViewport,
     },
     session::EditorSession,
     state::EditorState,
@@ -21,7 +21,9 @@ pub(super) struct Backend {
     /// Whether a step fails.
     broken: Arc<AtomicBool>,
     /// The cursor the game asks its window for.
-    cursor: Arc<Mutex<PlayCursor>>,
+    pub(super) cursor: Arc<Mutex<PlayCursor>>,
+    /// The input the editor sent the game, in order.
+    pub(super) inputs: Arc<Mutex<Vec<PlayInput>>>,
 }
 
 impl PlayModeBackend for Backend {
@@ -66,6 +68,19 @@ impl PlayModeBackend for Backend {
     fn cursor(&self) -> PlayCursor {
         *self.cursor.lock().unwrap()
     }
+
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        // A freed cursor reads free to the game, as it does in the play child.
+        if input == PlayInput::FreeCursor {
+            let mut cursor = self.cursor.lock().unwrap();
+            *cursor = PlayCursor {
+                icon: cursor.icon,
+                ..PlayCursor::FREE
+            };
+        }
+        self.inputs.lock().unwrap().push(input);
+        Ok(())
+    }
 }
 
 fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
@@ -93,7 +108,9 @@ fn play_state(thread: &SessionThread) -> PlaySessionState {
 }
 
 /// A project with one world, playing on `backend`.
-fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+pub(super) fn project(
+    backend: Backend,
+) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
         temp.path().join("acacia.toml"),
@@ -114,7 +131,7 @@ fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThread, acacia_c
 }
 
 /// Press play and wait out the build check until play mode runs.
-fn enter(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) {
+pub(super) fn enter(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) {
     press(app, entity, "world-transport-play");
     for _ in 0..200 {
         if play_state(thread) == PlaySessionState::Playing {
@@ -326,7 +343,7 @@ fn a_failed_play_action_is_reported_in_the_console() {
 
 /// The cursor the window holds once the platform applied the commands the
 /// shell queued, as its grab and whether it shows.
-fn held_cursor(app: &mut App) -> (acacia_app::CursorLockMode, bool) {
+pub(super) fn held_cursor(app: &mut App) -> (acacia_app::CursorLockMode, bool) {
     let queued = std::mem::take(
         &mut app
             .world
@@ -342,15 +359,15 @@ fn held_cursor(app: &mut App) -> (acacia_app::CursorLockMode, bool) {
 }
 
 /// While the Game View has the keyboard in Play, its window holds the cursor
-/// the game asks for, as Unity's Game View does: Escape frees it, a click
-/// into the Game View gives it back, and a window that loses focus or a Play
-/// that ends frees it.
+/// the game asks for, as Unity's Game View does, and a window that loses
+/// focus or a Play that ends frees it.
 #[test]
 fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     let backend = Backend::default();
     *backend.cursor.lock().unwrap() = PlayCursor {
         visible: false,
         lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
     };
     let (_temp, mut app, thread, entity) = project(backend);
     let free = (acacia_app::CursorLockMode::None, true);
@@ -374,25 +391,7 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
         "the Game View holds the cursor the game asks for"
     );
 
-    viewport::keys_in(&mut app, PRIMARY_WINDOW_ID, &[("Escape", true)]);
-    viewport::keys_in(&mut app, PRIMARY_WINDOW_ID, &[("Escape", false)]);
-    assert_eq!(held_cursor(&mut app), free, "Escape frees the cursor");
-    step(&thread);
-    run_until_idle(&mut app);
-    assert_eq!(
-        held_cursor(&mut app),
-        free,
-        "and the game does not take it back"
-    );
-
     let game = menus::point(&app, entity, "game-input", None);
-    click_at(&mut app, game);
-    assert_eq!(
-        held_cursor(&mut app),
-        locked,
-        "a click into the Game View gives the game its cursor back"
-    );
-
     window_focus(&mut app, false);
     run_until_idle(&mut app);
     assert_eq!(
@@ -402,7 +401,11 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     );
     window_focus(&mut app, true);
     click_at(&mut app, game);
-    assert_eq!(held_cursor(&mut app), locked);
+    assert_eq!(
+        held_cursor(&mut app),
+        locked,
+        "a click into the Game View gives it the keyboard and the game its cursor"
+    );
 
     thread
         .handle()

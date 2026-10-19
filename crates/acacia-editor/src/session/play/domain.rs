@@ -241,9 +241,11 @@ impl PlayDomain {
         }
     }
 
-    /// The cursor the game asks its window for, while a session is active.
+    /// The cursor the game asks its window for, while the game runs. A
+    /// paused game gives the editor its cursor back until it resumes, as
+    /// Unity's paused Game View does.
     pub(super) fn cursor(&self) -> Option<PlayCursor> {
-        self.session_state.is_active().then_some(self.cursor)
+        (self.session_state == PlaySessionState::Playing).then_some(self.cursor)
     }
 
     /// The size a session that draws its own frames draws them at, while it
@@ -447,6 +449,18 @@ impl PlayDomain {
         backend
             .send_input(input)
             .map_err(|error| format!("Send input failed: {error}"))
+    }
+
+    /// Free the game's cursor. The game's window holds the free one from
+    /// now on, in the shape it had, so the editor knows it without waiting
+    /// for the game to say.
+    pub(super) fn free_cursor(&mut self) -> Result<(), String> {
+        self.send_input(PlayInput::FreeCursor)?;
+        self.cursor = PlayCursor {
+            icon: self.cursor.icon,
+            ..PlayCursor::FREE
+        };
+        Ok(())
     }
 
     pub(super) fn require_backend(&self) -> Result<(), String> {

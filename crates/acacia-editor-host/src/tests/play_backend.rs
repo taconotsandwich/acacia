@@ -14,6 +14,8 @@ pub(crate) struct Backend {
     pub(crate) viewports: std::sync::Arc<std::sync::Mutex<Vec<PlayViewport>>>,
     /// How many times the session asked for the running world.
     pub(crate) snapshots: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    /// Every input the session sent, oldest first.
+    pub(crate) inputs: std::sync::Arc<std::sync::Mutex<Vec<acacia_editor::play::PlayInput>>>,
 }
 
 impl acacia_editor::play::PlayModeBackend for Backend {
@@ -63,6 +65,10 @@ impl acacia_editor::play::PlayModeBackend for Backend {
     fn scripts_loaded(&self) -> bool {
         true
     }
+    fn send_input(&mut self, input: acacia_editor::play::PlayInput) -> Result<(), PlayError> {
+        self.inputs.lock().unwrap().push(input);
+        Ok(())
+    }
     fn reload_scripts(
         &mut self,
         _root: &std::path::Path,
@@ -82,4 +88,107 @@ pub(crate) fn session(
     let mut session = EditorSession::from_state(state);
     session.install_play_backend(backend).unwrap();
     session
+}
+
+/// Gamepads a test holds in its hand: what they do is what the test queued.
+/// A clone is the same pads; the one the editor reads sees the devices as
+/// they were when it last polled, as a platform provider does.
+#[cfg(feature = "editor-package-acacia-input")]
+#[derive(Clone, Default)]
+pub(crate) struct Pad {
+    state: std::sync::Arc<std::sync::Mutex<PadState>>,
+    polled: Vec<acacia_input::provider::DeviceInfo>,
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
+#[derive(Default)]
+pub(crate) struct PadState {
+    events: Vec<acacia_input::RawInputEvent>,
+    devices: Vec<acacia_input::provider::DeviceInfo>,
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
+impl Pad {
+    /// The pad numbered `pad` is connected.
+    pub(crate) fn connect(&self, pad: u32) {
+        self.state
+            .lock()
+            .unwrap()
+            .devices
+            .push(acacia_input::provider::DeviceInfo {
+                id: acacia_input::DeviceId(pad),
+                device_type: "Gamepad",
+                name: format!("Pad {pad}"),
+                controls: Vec::new(),
+            });
+    }
+
+    pub(crate) fn disconnect(&self, pad: u32) {
+        self.state
+            .lock()
+            .unwrap()
+            .devices
+            .retain(|device| device.id.0 != pad);
+    }
+
+    pub(crate) fn button(&self, pad: u32, button: &str, pressed: bool) {
+        self.push(pad, button, acacia_input::ActionValue::Bool(pressed));
+    }
+
+    pub(crate) fn axis(&self, pad: u32, axis: &str, value: f32) {
+        self.push(pad, axis, acacia_input::ActionValue::Axis(value));
+    }
+
+    fn push(&self, pad: u32, control: &str, value: acacia_input::ActionValue) {
+        self.state
+            .lock()
+            .unwrap()
+            .events
+            .push(acacia_input::RawInputEvent {
+                device_id: acacia_input::DeviceId(pad),
+                control_path: format!("Gamepad/{control}"),
+                value,
+            });
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
+impl acacia_input::InputProvider for Pad {
+    fn poll(
+        &mut self,
+        events: &mut Vec<acacia_input::RawInputEvent>,
+        _text: &mut Vec<acacia_input::raw::TextInputEvent>,
+    ) {
+        let mut state = self.state.lock().unwrap();
+        events.append(&mut state.events);
+        self.polled.clone_from(&state.devices);
+    }
+
+    fn devices(&self) -> &[acacia_input::provider::DeviceInfo] {
+        &self.polled
+    }
+
+    fn set_haptics(&mut self, _device: acacia_input::DeviceId, _low: f32, _high: f32, _secs: f32) {}
+
+    fn stop_haptics(&mut self, _device: acacia_input::DeviceId) {}
+}
+
+/// The gamepad inputs `inputs` recorded, in order.
+#[cfg(feature = "editor-package-acacia-input")]
+pub(crate) fn gamepad_inputs(
+    inputs: &std::sync::Mutex<Vec<acacia_editor::play::PlayInput>>,
+) -> Vec<(u32, String, acacia_editor::play::PlayGamepadValue)> {
+    inputs
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|input| match input {
+            acacia_editor::play::PlayInput::Gamepad {
+                pad,
+                control,
+                value,
+            } => Some((*pad, control.clone(), *value)),
+            _ => None,
+        })
+        .collect()
 }

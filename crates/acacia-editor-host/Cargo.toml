@@ -85,7 +85,10 @@ editor-package-acacia-import-aseprite = [
 editor-package-acacia-import-fbx = ["acacia-import?/acacia-import-fbx"]
 editor-package-acacia-import-gltf = ["acacia-import?/acacia-import-gltf"]
 editor-package-acacia-import-obj = ["acacia-import?/acacia-import-obj"]
-editor-package-acacia-input = ["acacia-editor-manifest?/editor-package-acacia-input"]
+editor-package-acacia-input = [
+    "dep:acacia-input",
+    "acacia-editor-manifest?/editor-package-acacia-input",
+]
 editor-package-acacia-lighting2d = ["acacia-editor-manifest?/editor-package-acacia-lighting2d"]
 editor-package-acacia-navigation2d = [
     "dep:acacia-navigation-core",
@@ -188,6 +191,7 @@ acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"], optional =
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
+acacia-input = { path = "../acacia-input", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-line = { path = "../acacia-line", optional = true }

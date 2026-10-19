@@ -45,12 +45,16 @@ mod play_child;
 // View holds it for the game.
 mod cursor;
 
+// What the editor feeds a session as input, keys to gamepads.
+mod input;
+
 // The running world travels to the editor as what changed since the editor
 // last heard, and only while one of its panels shows it.
 mod world_diff;
 
-pub use cursor::{PlayCursor, PlayCursorLock};
+pub use cursor::{PlayCursor, PlayCursorIcon, PlayCursorLock};
 pub use frame_handles::SharedFrameSlots;
+pub use input::{PlayGamepadValue, PlayInput, PlayInputState};
 pub use play_child::PlayChild;
 pub use world_diff::{
     PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView,
@@ -227,40 +231,6 @@ pub struct PlayProgress {
     /// The cursor the game asks its window for, when it changed since the
     /// last poll.
     pub cursor: Option<PlayCursor>,
-}
-
-/// One input event for a live play session.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-pub enum PlayInput {
-    /// Exactly these keys are held: bare control names (e.g. `"Space"`,
-    /// `"ArrowLeft"`, `"A"`) matching the engine's `Key` enum. Empty releases
-    /// all keys.
-    Keys(Vec<String>),
-    /// Text inserted into the keyboard, read through
-    /// `Keyboard.Current.ReadText()` rather than as physical key names, so
-    /// text-entry UI and held-key controls stay independent.
-    Text(String),
-    /// The cursor at `(x, y)` with exactly `buttons` held: bare names under
-    /// `Mouse/` (e.g. `"LeftButton"`). Empty releases all buttons.
-    Pointer {
-        x: f32,
-        y: f32,
-        buttons: Vec<String>,
-    },
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-pub struct PlayInputState {
-    pub keyboard_down: Vec<String>,
-    pub keyboard_held: Vec<String>,
-    pub keyboard_up: Vec<String>,
-    pub keyboard_text: String,
-    pub mouse_down: Vec<String>,
-    pub mouse_held: Vec<String>,
-    pub mouse_up: Vec<String>,
-    pub mouse_position: [f32; 2],
-    pub mouse_delta: [f32; 2],
-    pub pending_events: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]

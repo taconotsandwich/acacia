@@ -43,12 +43,18 @@ pub fn create(
         &mut thumbnail_renderer,
         dock.user_paths(),
     );
-    EditorServices::new(EditorServiceInputs {
+    let services = EditorServices::new(EditorServiceInputs {
         session: Rc::new(RefCell::new(session)),
         managed_editor: Rc::default(),
         dock,
         renderers,
         thumbnail_renderer,
         logs,
-    })
+    })?;
+    // The play child opens no devices, so the editor reads the pads for it.
+    #[cfg(feature = "editor-package-acacia-input")]
+    if let Some(gamepads) = acacia_editor_host::play_gamepads::PlayGamepads::system() {
+        services.read_gamepads(gamepads);
+    }
+    Ok(services)
 }

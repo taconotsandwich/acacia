@@ -38,6 +38,7 @@ pub(super) struct ScriptingState {
 }
 
 type ManagedCleanup = fn(&mut acacia_ecs::World) -> Result<(), String>;
+type ManagedReload = fn(&mut App) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum OwnedAppFinishError {
@@ -73,6 +74,7 @@ pub(super) struct OwnedApp {
     managed_setup_in_progress: bool,
     managed_runtime_owned: bool,
     managed_cleanup: ManagedCleanup,
+    managed_reload: ManagedReload,
     #[cfg(test)]
     test_managed_cleanup_required: bool,
 }
@@ -94,6 +96,7 @@ impl OwnedApp {
             managed_setup_in_progress: false,
             managed_runtime_owned: false,
             managed_cleanup: teardown_managed_play,
+            managed_reload: acacia_runtime::reload_managed_play,
             #[cfg(test)]
             test_managed_cleanup_required: false,
         }
@@ -145,6 +148,14 @@ impl OwnedApp {
         result
     }
 
+    /// Reload the managed scripts of the live session in place.
+    pub(super) fn reload_managed(
+        &mut self,
+    ) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
+        let managed_reload = self.managed_reload;
+        managed_reload(self.app_mut())
+    }
+
     #[cfg(test)]
     pub(super) fn managed_cleanup_pending(&self) -> bool {
         self.test_managed_cleanup_required
@@ -177,6 +188,11 @@ impl OwnedApp {
         self.managed_cleanup = managed_cleanup;
         self.managed_runtime_owned = true;
         self.test_managed_cleanup_required = true;
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_managed_reload_for_tests(&mut self, managed_reload: ManagedReload) {
+        self.managed_reload = managed_reload;
     }
 
     #[cfg(test)]

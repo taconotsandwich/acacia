@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
-    PlayCursor, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode,
-    PlayWorldQuery,
+    PlayCursor, PlayError, PlayInput, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress,
+    PlayRunMode, PlayWorldQuery,
 };
 
 use crate::protocol;
@@ -77,6 +77,16 @@ impl PlayLoop {
                 // from the free cursor too and hears the game's again.
                 if matches!(request, Request::ReloadScripts { .. }) {
                     self.cursor = PlayCursor::default();
+                }
+                // The editor freed the game's cursor itself, so it knows the
+                // game's window holds the free one, in the shape it had, and
+                // hears the game ask for another even when it is the one it
+                // held before.
+                if matches!(request, Request::Input(PlayInput::FreeCursor)) {
+                    self.cursor = PlayCursor {
+                        icon: self.cursor.icon,
+                        ..PlayCursor::FREE
+                    };
                 }
                 let mut response = protocol::handle(request, backend, self.frames.as_mut());
                 if let Response::Step(Ok(result)) = &mut response {

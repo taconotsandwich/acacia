@@ -59,7 +59,7 @@ fn falling_body_world(start_y: f32) -> NodeFile {
         .expect("world should serialize")
 }
 
-fn two_root_world() -> NodeFile {
+pub(in crate::full) fn two_root_world() -> NodeFile {
     let mut app = RuntimePlayBackend::build_app();
     let root_a = create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.assign_id(root_a);

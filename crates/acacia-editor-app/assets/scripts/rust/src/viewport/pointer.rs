@@ -28,7 +28,9 @@ pub(super) fn handle(
         UiPointerButton::Primary => "left",
         UiPointerButton::Secondary => "right",
         UiPointerButton::Auxiliary => "middle",
-        _ => "",
+        UiPointerButton::Back => "back",
+        UiPointerButton::Forward => "forward",
+        UiPointerButton::None => "",
     };
     let position = [pointer.window_x - rect.x, pointer.window_y - rect.y];
     Some(

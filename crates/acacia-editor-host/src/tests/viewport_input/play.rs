@@ -8,6 +8,8 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
         ("left", "LeftButton"),
         ("right", "RightButton"),
         ("middle", "MiddleButton"),
+        ("back", "Button4"),
+        ("forward", "Button5"),
     ] {
         let mut held = Vec::new();
         assert_eq!(
@@ -23,9 +25,9 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
         assert!(held.is_empty(), "{button} released");
     }
 
-    // Anything else -- extra mouse buttons, an empty kind, a differently cased
-    // name -- has no runtime mapping and must leave the held set untouched.
-    for unknown in ["back", "forward", "", "Left"] {
+    // Anything else -- an empty name or a differently cased one -- has no
+    // runtime mapping and must leave the held set untouched.
+    for unknown in ["", "Left", "Back"] {
         let mut held = vec!["LeftButton".to_string()];
         let expected = vec!["LeftButton".to_string()];
         assert_eq!(
@@ -40,6 +42,41 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
         );
         assert_eq!(held, expected, "{unknown:?} held");
     }
+}
+
+/// The back and forward buttons reach the game by the names a built game
+/// reads them by, `Mouse/Button4` and `Mouse/Button5`.
+#[test]
+fn back_button_reaches_the_child_as_button4() {
+    use acacia_editor::play::{PlayInput, PlayViewport};
+    let backend = crate::test_play_backend::Backend::default();
+    let inputs = std::sync::Arc::clone(&backend.inputs);
+    let mut session = crate::test_play_backend::session(backend);
+    session.enter_play_mode().unwrap();
+    session
+        .set_play_viewport(PlayViewport {
+            focused: true,
+            ..PlayViewport::default()
+        })
+        .unwrap();
+    inputs.lock().unwrap().clear();
+    let mut input = crate::viewport_input::ViewportInput::default();
+    for edge in [("back", "down"), ("forward", "down"), ("back", "up")] {
+        input.forward_game_pointer(&mut session, [2.0, 4.0], Some(edge));
+    }
+    let held = inputs
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|sent| match sent {
+            PlayInput::Pointer { buttons, .. } => Some(buttons.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        held,
+        [vec!["Button4"], vec!["Button4", "Button5"], vec!["Button5"]]
+    );
 }
 
 #[test]
@@ -75,43 +112,65 @@ fn play_key_names_uppercase_letters_and_prefix_digits() {
     }
 }
 
+/// Each named key text the Game View can send, and the key name it sends.
+const NAMED_KEYS: &[(&str, &str)] = &[
+    ("Return", "Enter"),
+    ("Enter", "Enter"),
+    ("Escape", "Escape"),
+    ("Esc", "Escape"),
+    ("Tab", "Tab"),
+    ("Backspace", "Backspace"),
+    ("Left", "ArrowLeft"),
+    ("ArrowLeft", "ArrowLeft"),
+    ("Right", "ArrowRight"),
+    ("ArrowRight", "ArrowRight"),
+    ("Up", "ArrowUp"),
+    ("ArrowUp", "ArrowUp"),
+    ("Down", "ArrowDown"),
+    ("ArrowDown", "ArrowDown"),
+    ("Shift", "LeftShift"),
+    ("LeftShift", "LeftShift"),
+    ("RightShift", "RightShift"),
+    ("Control", "LeftCtrl"),
+    ("Ctrl", "LeftCtrl"),
+    ("LeftControl", "LeftCtrl"),
+    ("LeftCtrl", "LeftCtrl"),
+    ("RightControl", "RightCtrl"),
+    ("RightCtrl", "RightCtrl"),
+    ("Alt", "LeftAlt"),
+    ("Option", "LeftAlt"),
+    ("LeftAlt", "LeftAlt"),
+    ("RightAlt", "RightAlt"),
+    ("Meta", "LeftSuper"),
+    ("Command", "LeftSuper"),
+    ("Super", "LeftSuper"),
+    ("LeftSuper", "LeftSuper"),
+];
+
 #[test]
 fn play_key_names_cover_every_named_key_alias() {
-    for (text, name) in [
-        ("Return", "Enter"),
-        ("Enter", "Enter"),
-        ("Escape", "Escape"),
-        ("Esc", "Escape"),
-        ("Tab", "Tab"),
-        ("Backspace", "Backspace"),
-        ("Left", "ArrowLeft"),
-        ("ArrowLeft", "ArrowLeft"),
-        ("Right", "ArrowRight"),
-        ("ArrowRight", "ArrowRight"),
-        ("Up", "ArrowUp"),
-        ("ArrowUp", "ArrowUp"),
-        ("Down", "ArrowDown"),
-        ("ArrowDown", "ArrowDown"),
-        ("Shift", "LeftShift"),
-        ("LeftShift", "LeftShift"),
-        ("RightShift", "RightShift"),
-        ("Control", "LeftControl"),
-        ("Ctrl", "LeftControl"),
-        ("LeftControl", "LeftControl"),
-        ("RightControl", "RightControl"),
-        ("Alt", "LeftAlt"),
-        ("Option", "LeftAlt"),
-        ("LeftAlt", "LeftAlt"),
-        ("RightAlt", "RightAlt"),
-        ("Meta", "Command"),
-        ("Command", "Command"),
-        ("Super", "Command"),
-    ] {
+    for &(text, name) in NAMED_KEYS {
         assert_eq!(play_key_name(text).as_deref(), Some(name), "key {text:?}");
     }
 
     // The lookup trims first, so padded key text still resolves.
     assert_eq!(play_key_name(" Tab ").as_deref(), Some("Tab"));
+}
+
+/// The play child refuses a key name the game's input does not know, so
+/// every name the Game View sends must be one of its own.
+#[cfg(feature = "editor-package-acacia-input")]
+#[test]
+fn play_key_names_are_ones_the_play_child_accepts() {
+    let texts = NAMED_KEYS.iter().map(|&(text, _)| text);
+    for text in texts.chain([" ", "a", "Z", "0", "9"]) {
+        let name = play_key_name(text).expect("the text names a key");
+        assert_eq!(
+            acacia_input::injection::controls::validate_key(&name),
+            Ok(()),
+            "{text:?} is sent as {name:?}"
+        );
+    }
 }
 
 #[test]

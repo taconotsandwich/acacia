@@ -550,6 +550,18 @@ impl PlayModeBackend for RuntimePlayBackend {
             PlayInput::Pointer { x, y, buttons } => {
                 input::queue_pointer_held(session, x, y, &buttons)
             }
+            PlayInput::Scroll { x, y } => input::queue_scroll(session, [x, y]),
+            PlayInput::Gamepad {
+                pad,
+                control,
+                value,
+            } => input::queue_gamepad(session, pad, &control, value),
+            // A session without a window holds no cursor to free.
+            PlayInput::FreeCursor => {
+                #[cfg(feature = "editor-package-acacia-window")]
+                super::cursor::free(&mut session.app.world);
+                Ok(())
+            }
         }
     }
 

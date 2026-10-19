@@ -1,4 +1,5 @@
 use acacia_editor::{
+    play::{PlayCursor, PlayCursorIcon},
     presentation::{GameViewSettings, GameViewSize},
     state::EditorPanelSnapshot,
 };
@@ -27,6 +28,9 @@ pub(crate) struct GameView {
     stats: bool,
     /// The stage size the frame was last fitted to.
     stage: Option<[f32; 2]>,
+    /// The game's cursor the frame last showed, while the Game View has the
+    /// keyboard.
+    cursor: Option<PlayCursor>,
     /// What held the keyboard when Play gave it to the frame, until Play
     /// ends.
     before_play: Option<Option<UiElementId>>,
@@ -78,16 +82,41 @@ impl GameView {
 
     /// Publish the toolbar and what the frame shows.
     /// `camera` is the status the Game View camera last reported, empty
-    /// until it renders.
+    /// until it renders. `cursor` is the one the game asks for while the Game
+    /// View has the keyboard: the toolbar tells how to free it while the game
+    /// holds it, so nothing covers the game's frame, and the pointer takes
+    /// the game's shape over the frame.
+    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         camera: &str,
+        cursor: Option<PlayCursor>,
         rows: &mut UiCollectionRows,
         elements: &Elements,
     ) {
+        self.cursor = cursor;
+        flag(
+            commands,
+            document,
+            "game-cursor-hint",
+            cursor.is_some_and(|cursor| cursor.is_held()),
+        );
+        if let Some(frame) = elements.get("game-input") {
+            let property = acacia_ui::longhand_id("cursor").unwrap();
+            match cursor.and_then(|cursor| css_cursor(cursor.icon)) {
+                Some(shape) => commands.set_style(
+                    frame,
+                    property,
+                    UiStyleValue::new(UiStyleValueData::Keyword(acacia_ui::keyword_identity(
+                        shape,
+                    ))),
+                ),
+                None => commands.clear_style(frame, property),
+            };
+        }
         let index = snapshot.presentation.game_view.profile_index;
         let labels = GameViewSettings::sizes(snapshot.player_window_size).map(GameViewSize::label);
         rows.publish(
@@ -207,6 +236,11 @@ impl GameView {
         self.stage == stage
     }
 
+    /// Whether the frame last showed `cursor`, the game's.
+    pub fn shows(&self, cursor: Option<PlayCursor>) -> bool {
+        self.cursor == cursor
+    }
+
     /// Size the frame as Slint's stage does: the largest box at the
     /// profile's aspect that fits the stage, or the whole stage for a free
     /// profile. Whole pixels keep the image the host renders at the frame's
@@ -255,4 +289,28 @@ fn letterbox([width, height]: [f32; 2], aspect: f32) -> [f32; 2] {
         [width, width / aspect]
     };
     size.map(f32::round)
+}
+
+/// The CSS shape the pointer takes over the frame for the game's `icon`, or
+/// none for the arrow the frame shows anyway.
+fn css_cursor(icon: PlayCursorIcon) -> Option<&'static str> {
+    Some(match icon {
+        PlayCursorIcon::Default => return None,
+        PlayCursorIcon::Pointer => "pointer",
+        PlayCursorIcon::Text => "text",
+        PlayCursorIcon::Crosshair => "crosshair",
+        PlayCursorIcon::Move => "move",
+        PlayCursorIcon::Grab => "grab",
+        PlayCursorIcon::Grabbing => "grabbing",
+        PlayCursorIcon::NotAllowed => "not-allowed",
+        PlayCursorIcon::Wait => "wait",
+        PlayCursorIcon::Progress => "progress",
+        PlayCursorIcon::Help => "help",
+        PlayCursorIcon::EwResize => "ew-resize",
+        PlayCursorIcon::NsResize => "ns-resize",
+        PlayCursorIcon::NeswResize => "nesw-resize",
+        PlayCursorIcon::NwseResize => "nwse-resize",
+        PlayCursorIcon::ColResize => "col-resize",
+        PlayCursorIcon::RowResize => "row-resize",
+    })
 }

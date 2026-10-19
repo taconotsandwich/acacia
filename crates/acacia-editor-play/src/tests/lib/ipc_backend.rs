@@ -132,6 +132,13 @@ fn label(request: &Request) -> String {
         Request::Input(PlayInput::Pointer { x, y, buttons }) => {
             format!("Input pointer {x},{y} {}", buttons.join("+"))
         }
+        Request::Input(PlayInput::Scroll { x, y }) => format!("Input scroll {x},{y}"),
+        Request::Input(PlayInput::Gamepad {
+            pad,
+            control,
+            value,
+        }) => format!("Input gamepad {pad} {control} {value:?}"),
+        Request::Input(PlayInput::FreeCursor) => "Input free cursor".to_owned(),
         Request::RenderFrame {
             world,
             project_root,

@@ -5,8 +5,8 @@ use std::sync::Arc;
 use crate::{
     play::{
         frame_ring::FrameRing, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError,
-        PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend, PlaySessionState,
-        PlayViewport, PlayWorldView, RenderedFrame, ScriptReloadResult,
+        PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend,
+        PlaySessionState, PlayViewport, PlayWorldView, RenderedFrame, ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
@@ -151,8 +151,8 @@ impl EditorSession {
         self.play.live_frame()
     }
 
-    /// The cursor the game asks its window for, while a session is active,
-    /// which the Game View holds for it while it has the keyboard.
+    /// The cursor the game asks its window for, while the game runs, which
+    /// the Game View holds for it while it has the keyboard.
     pub fn play_cursor(&self) -> Option<PlayCursor> {
         self.play.cursor()
     }
@@ -292,6 +292,37 @@ impl EditorSession {
             "editor",
             Vec::new(),
         ))
+    }
+
+    /// Tell the game the wheel moved by `delta` this frame. The wheel turns
+    /// many times a second, so this reports nothing back to show.
+    pub fn send_play_scroll(&mut self, delta: [f32; 2]) -> Result<(), String> {
+        self.play.send_input(PlayInput::Scroll {
+            x: delta[0],
+            y: delta[1],
+        })
+    }
+
+    /// Free the game's cursor, as Shift+Escape in the Game View does. The
+    /// game reads its cursor as free until it asks for another, so a game
+    /// that locks it again on a click works as it does in a build.
+    pub fn free_play_cursor(&mut self) -> Result<(), String> {
+        self.play.free_cursor()
+    }
+
+    /// Tell the game one gamepad control changed. Pads change many times a
+    /// second, so this reports nothing back to show.
+    pub fn send_play_gamepad(
+        &mut self,
+        pad: u32,
+        control: &str,
+        value: PlayGamepadValue,
+    ) -> Result<(), String> {
+        self.play.send_input(PlayInput::Gamepad {
+            pad,
+            control: control.to_owned(),
+            value,
+        })
     }
 
     pub fn render_play_frame(

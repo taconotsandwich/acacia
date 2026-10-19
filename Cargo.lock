@@ -803,6 +803,7 @@ dependencies = [
  "acacia-graph",
  "acacia-image",
  "acacia-import",
+ "acacia-input",
  "acacia-light3d",
  "acacia-line",
  "acacia-loader",

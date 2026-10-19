@@ -10,9 +10,10 @@ use acacia_node::NodeFile;
 use crate::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME, WORLD_NAME};
 use crate::ipc::{decode, encode, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayLogLevel, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayCursorIcon, PlayCursorLock,
+    PlayError, PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayProgress,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadMode,
+    ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
@@ -293,6 +294,18 @@ fn injection_requests_round_trip() {
             y: -4.25,
             buttons: vec!["LeftButton".to_owned()],
         },
+        PlayInput::Gamepad {
+            pad: 100,
+            control: "South".to_owned(),
+            value: PlayGamepadValue::Button(true),
+        },
+        PlayInput::Gamepad {
+            pad: 101,
+            control: "LeftStickX".to_owned(),
+            value: PlayGamepadValue::Axis(-0.75),
+        },
+        PlayInput::Scroll { x: 0.0, y: -1.5 },
+        PlayInput::FreeCursor,
     ] {
         match round_trip_request(Request::Input(input.clone())) {
             Request::Input(decoded) => assert_eq!(decoded, input),
@@ -448,6 +461,24 @@ fn observation_responses_round_trip() {
     match round_trip_response(Response::InputState(Ok(input_state()))) {
         Response::InputState(Ok(decoded)) => assert_eq!(decoded, input_state()),
         other => panic!("expected an input state, got {other:?}"),
+    }
+
+    let cursor = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Confined,
+        icon: PlayCursorIcon::Crosshair,
+    };
+    let progress = PlayProgress {
+        cursor: Some(cursor),
+        ..PlayProgress::default()
+    };
+    match round_trip_response(Response::Progress(Ok(progress))) {
+        Response::Progress(Ok(decoded)) => assert_eq!(
+            decoded.cursor,
+            Some(cursor),
+            "the game's whole cursor, shape and all, reaches the editor"
+        ),
+        other => panic!("expected progress, got {other:?}"),
     }
 }
 

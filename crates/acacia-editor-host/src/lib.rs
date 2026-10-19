@@ -41,6 +41,11 @@ pub mod managed_editor;
 pub mod model_thumbnails;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_builds;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-input"
+))]
+pub mod play_gamepads;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_presentation;
 #[cfg(feature = "editor-package-acacia-editor")]
