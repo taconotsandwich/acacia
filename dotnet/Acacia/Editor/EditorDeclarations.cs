@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Windows;
 
 namespace Acacia.Editor;
@@ -100,6 +101,7 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorCommandEntry> commands = new();
     private readonly List<MenuItemDescriptor> menuItems = new();
     private readonly List<Func<EditorPlugin>> plugins = new();
+    private readonly List<AssetImporterEntry> importers = new();
 
     private EditorDeclarationTable()
     {
@@ -108,6 +110,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
     internal IReadOnlyList<Func<EditorPlugin>> Plugins => plugins;
+
+    internal IReadOnlyList<AssetImporterEntry> Importers => importers;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -119,6 +123,9 @@ public sealed class EditorDeclarationTable
         menuItems.Add(new MenuItemDescriptor(path, commandId, order));
 
     public void Plugin(Func<EditorPlugin> create) => plugins.Add(create);
+
+    public void Importer(AssetImporterDescriptor descriptor, Func<AssetImporter> create) =>
+        importers.Add(new AssetImporterEntry(descriptor, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)

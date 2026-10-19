@@ -47,8 +47,9 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
             public readonly List<EditorPluginModel> Plugins = new List<EditorPluginModel>();
+            public readonly List<EditorImporterModel> Importers = new List<EditorImporterModel>();
 
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Plugins.Count == 0;
+            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Plugins.Count == 0 && Importers.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -123,12 +124,15 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol? pluginBase = compilation.GetTypeByMetadataName(EditorNamespace + ".EditorPlugin");
             var scan = new EditorDeclarationScan();
             var menuPaths = new HashSet<string>(StringComparer.Ordinal);
+            var importerIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
                 if (pluginBase is not null && InheritsFrom(type, pluginBase))
                 {
                     AddEditorPlugin(compilation, scan, type);
                 }
+
+                AddEditorImporter(compilation, scan, importerIds, type);
 
                 foreach (ISymbol member in type.GetMembers())
                 {
@@ -149,6 +153,7 @@ namespace Acacia.SourceGenerator
             });
             scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             scan.Plugins.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
+            scan.Importers.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
             return scan;
         }
 
@@ -395,6 +400,8 @@ namespace Acacia.SourceGenerator
             {
                 sb.Append("            table.Plugin(static () => new ").Append(plugin.CodeName).AppendLine("());");
             }
+
+            AppendEditorImporters(sb, scan);
 
             sb.AppendLine("        }");
             sb.AppendLine("    }");
