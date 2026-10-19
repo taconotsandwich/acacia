@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use crate::{
     play::{
         frame_ring::FrameRing, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError,
-        PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend, PlaySessionState,
-        PlayViewport, PlayWorldView, RenderedFrame, ScriptReloadResult,
+        PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayModeBackend,
+        PlaySessionState, PlayViewport, PlayWorldView, RenderedFrame, ScriptReloadResult,
     },
     session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
@@ -274,6 +274,21 @@ impl EditorSession {
             "editor",
             Vec::new(),
         ))
+    }
+
+    /// Tell the game one gamepad control changed. Pads change many times a
+    /// second, so this reports nothing back to show.
+    pub fn send_play_gamepad(
+        &mut self,
+        pad: u32,
+        control: &str,
+        value: PlayGamepadValue,
+    ) -> Result<(), String> {
+        self.play.send_input(PlayInput::Gamepad {
+            pad,
+            control: control.to_owned(),
+            value,
+        })
     }
 
     pub fn render_play_frame(

@@ -249,6 +249,47 @@ pub(super) fn queue_pointer_held(
 }
 
 #[cfg(feature = "editor-package-acacia-input")]
+pub(super) fn queue_gamepad(
+    session: &mut PlaySession,
+    pad: u32,
+    control: &str,
+    value: acacia_editor_play::PlayGamepadValue,
+) -> Result<(), PlayError> {
+    use acacia_editor_play::PlayGamepadValue;
+    controls::validate_gamepad_device(pad).map_err(PlayError::backend)?;
+    match value {
+        PlayGamepadValue::Button(_) => controls::validate_gamepad_button(control),
+        PlayGamepadValue::Axis(value) => controls::validate_gamepad_axis(control, value),
+    }
+    .map_err(PlayError::backend)?;
+    ensure_input_resource(
+        session,
+        "this play session has no input state (only scripted sessions accept input)",
+    )?;
+    match value {
+        PlayGamepadValue::Button(pressed) => session
+            .pending_input
+            .queue_gamepad_button(pad, control, pressed),
+        PlayGamepadValue::Axis(value) => session
+            .pending_input
+            .queue_gamepad_axis(pad, control, value),
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "editor-package-acacia-input"))]
+pub(super) fn queue_gamepad(
+    _session: &mut PlaySession,
+    _pad: u32,
+    _control: &str,
+    _value: acacia_editor_play::PlayGamepadValue,
+) -> Result<(), PlayError> {
+    Err(PlayError::backend(
+        "gamepad injection is not available in this editor build profile",
+    ))
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
 fn ensure_input_resource(session: &PlaySession, message: &str) -> Result<(), PlayError> {
     session
         .app

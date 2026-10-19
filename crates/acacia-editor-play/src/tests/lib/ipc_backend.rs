@@ -131,6 +131,11 @@ fn label(request: &Request) -> String {
         Request::Input(PlayInput::Pointer { x, y, buttons }) => {
             format!("Input pointer {x},{y} {}", buttons.join("+"))
         }
+        Request::Input(PlayInput::Gamepad {
+            pad,
+            control,
+            value,
+        }) => format!("Input gamepad {pad} {control} {value:?}"),
         Request::RenderFrame {
             world,
             project_root,

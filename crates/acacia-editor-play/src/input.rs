@@ -1,0 +1,56 @@
+//! The input the editor sends a live play session, and what the session
+//! reports of its input state back.
+
+use serde::{Deserialize, Serialize};
+
+/// One input event for a live play session.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub enum PlayInput {
+    /// Exactly these keys are held: bare control names (e.g. `"Space"`,
+    /// `"ArrowLeft"`, `"A"`) matching the engine's `Key` enum. Empty releases
+    /// all keys.
+    Keys(Vec<String>),
+    /// Text inserted into the keyboard, read through
+    /// `Keyboard.Current.ReadText()` rather than as physical key names, so
+    /// text-entry UI and held-key controls stay independent.
+    Text(String),
+    /// The cursor at `(x, y)` with exactly `buttons` held: bare names under
+    /// `Mouse/` (e.g. `"LeftButton"`). Empty releases all buttons.
+    Pointer {
+        x: f32,
+        y: f32,
+        buttons: Vec<String>,
+    },
+    /// One control changed on the gamepad numbered `pad`: `control` is the
+    /// bare name under `Gamepad/` (e.g. `"South"`, `"LeftStickX"`). The
+    /// editor reads the pads and numbers them, since the session has no
+    /// devices of its own.
+    Gamepad {
+        pad: u32,
+        control: String,
+        value: PlayGamepadValue,
+    },
+}
+
+/// What a gamepad control did.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+pub enum PlayGamepadValue {
+    /// A button went down (`true`) or up.
+    Button(bool),
+    /// An axis moved to this value.
+    Axis(f32),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct PlayInputState {
+    pub keyboard_down: Vec<String>,
+    pub keyboard_held: Vec<String>,
+    pub keyboard_up: Vec<String>,
+    pub keyboard_text: String,
+    pub mouse_down: Vec<String>,
+    pub mouse_held: Vec<String>,
+    pub mouse_up: Vec<String>,
+    pub mouse_position: [f32; 2],
+    pub mouse_delta: [f32; 2],
+    pub pending_events: usize,
+}

@@ -122,6 +122,11 @@ impl PlayModeBackend for RecordingBackend {
             PlayInput::Pointer { x, y, buttons } => {
                 format!("send_pointer({x}, {y}, {})", buttons.join("+"))
             }
+            PlayInput::Gamepad {
+                pad,
+                control,
+                value,
+            } => format!("send_gamepad({pad}, {control}, {value:?})"),
         });
         if self.refuse_input {
             return Err(PlayError::backend("this session takes no input"));

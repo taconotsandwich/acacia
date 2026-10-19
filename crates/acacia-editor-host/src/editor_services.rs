@@ -50,6 +50,8 @@ pub struct EditorServices {
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     extension_windows: RefCell<windows::ExtensionWindows>,
+    #[cfg(feature = "editor-package-acacia-input")]
+    gamepads: RefCell<Option<crate::play_gamepads::PlayGamepads>>,
     shut_down: Cell<bool>,
 }
 
@@ -88,6 +90,8 @@ impl EditorServices {
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
             extension_windows: RefCell::default(),
+            #[cfg(feature = "editor-package-acacia-input")]
+            gamepads: RefCell::default(),
             shut_down: Cell::new(false),
         };
         // Nothing holds input yet, so Play starts in an unfocused window.
@@ -219,6 +223,21 @@ impl EditorServices {
         };
         let _ = session.set_play_viewport(viewport);
     }
+    /// Read `gamepads` for Play from now on.
+    #[cfg(feature = "editor-package-acacia-input")]
+    pub fn read_gamepads(&self, gamepads: crate::play_gamepads::PlayGamepads) {
+        *self.gamepads.borrow_mut() = Some(gamepads);
+    }
+
+    /// Forward what the gamepads did since the last call to Play, whatever
+    /// holds the editor's input.
+    pub fn forward_gamepads(&self) {
+        #[cfg(feature = "editor-package-acacia-input")]
+        if let Some(gamepads) = self.gamepads.borrow_mut().as_mut() {
+            gamepads.forward(&mut self.session.borrow_mut());
+        }
+    }
+
     pub fn take_input_refresh(&self) -> Vec<acacia_editor::session::EditorRefreshHint> {
         std::mem::take(&mut *self.input_refresh.borrow_mut())
     }

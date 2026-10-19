@@ -124,6 +124,43 @@ pub fn validate_key(key: &str) -> Result<(), String> {
     }
 }
 
+/// The id a pad takes in the injection queue: the two highest belong to the
+/// keyboard and the mouse.
+pub fn validate_gamepad_device(device: u32) -> Result<(), String> {
+    if device >= u32::MAX - 1 {
+        Err("gamepad device id is reserved for the keyboard or mouse".into())
+    } else {
+        Ok(())
+    }
+}
+
+pub fn validate_gamepad_button(button: &str) -> Result<(), String> {
+    if GAMEPAD_BUTTONS.contains(&button) {
+        Ok(())
+    } else {
+        Err(format!("unknown gamepad button '{button}'"))
+    }
+}
+
+/// A stick or d-pad axis reads -1 to 1, a trigger 0 to 1.
+pub fn validate_gamepad_axis(axis: &str, value: f32) -> Result<(), String> {
+    if !GAMEPAD_AXES.contains(&axis) {
+        return Err(format!("unknown gamepad axis '{axis}'"));
+    }
+    let minimum = if matches!(axis, "LeftTrigger" | "RightTrigger") {
+        0.0
+    } else {
+        -1.0
+    };
+    if value.is_finite() && (minimum..=1.0).contains(&value) {
+        Ok(())
+    } else {
+        Err(format!(
+            "gamepad axis {axis} must be finite and within {minimum}..=1"
+        ))
+    }
+}
+
 pub fn validate_finite(values: [f32; 2], label: &str) -> Result<(), String> {
     if values.iter().all(|value| value.is_finite()) {
         Ok(())

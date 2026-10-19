@@ -10,9 +10,9 @@ use acacia_node::NodeFile;
 use crate::backend_contract::{minimal_node, minimal_world, ROOT_NODE_NAME, WORLD_NAME};
 use crate::ipc::{decode, encode, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayLogLevel, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayGamepadValue, PlayInput,
+    PlayInputState, PlayLog, PlayLogLevel, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
+    RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
@@ -283,6 +283,16 @@ fn injection_requests_round_trip() {
             x: 10.5,
             y: -4.25,
             buttons: vec!["LeftButton".to_owned()],
+        },
+        PlayInput::Gamepad {
+            pad: 100,
+            control: "South".to_owned(),
+            value: PlayGamepadValue::Button(true),
+        },
+        PlayInput::Gamepad {
+            pad: 101,
+            control: "LeftStickX".to_owned(),
+            value: PlayGamepadValue::Axis(-0.75),
         },
     ] {
         match round_trip_request(Request::Input(input.clone())) {

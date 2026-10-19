@@ -198,6 +198,8 @@ impl SessionState {
                 }
             }
         }
+        // What the pads did reaches the game before Play steps this tick.
+        services.forward_gamepads();
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
             published,

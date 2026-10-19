@@ -83,6 +83,106 @@ fn play_sees_its_window_focused_while_the_game_view_holds_input() {
     services.shutdown();
 }
 
+/// Services playing on a backend that records what it is sent, reading the
+/// scripted pad 100.
+#[cfg(feature = "editor-package-acacia-input")]
+fn playing_with_a_pad() -> (
+    EditorServices,
+    crate::test_play_backend::Pad,
+    std::sync::Arc<std::sync::Mutex<Vec<acacia_editor::play::PlayInput>>>,
+) {
+    let services = services();
+    let backend = Backend::default();
+    let inputs = std::sync::Arc::clone(&backend.inputs);
+    services
+        .session()
+        .borrow_mut()
+        .install_play_backend(backend)
+        .unwrap();
+    let pad = crate::test_play_backend::Pad::default();
+    pad.connect(100);
+    services.read_gamepads(crate::play_gamepads::PlayGamepads::new(Box::new(
+        pad.clone(),
+    )));
+    (services, pad, inputs)
+}
+
+#[cfg(feature = "editor-package-acacia-input")]
+#[test]
+fn gamepad_button_reaches_the_child_while_the_game_view_is_unfocused() {
+    use crate::input_focus::InputContext;
+    use crate::test_play_backend::gamepad_inputs;
+    use acacia_editor::dock::controller::DockWindow;
+    use acacia_editor::play::PlayGamepadValue;
+    let (services, pad, inputs) = playing_with_a_pad();
+    let session = Rc::clone(services.session());
+
+    pad.button(100, "South", true);
+    services.forward_gamepads();
+    session.borrow_mut().enter_play_mode().unwrap();
+    services.forward_gamepads();
+    assert!(
+        gamepad_inputs(&inputs).is_empty(),
+        "a press before Play is not kept for it"
+    );
+
+    let press = |held: bool| {
+        pad.button(100, "South", held);
+        services.forward_gamepads();
+        gamepad_inputs(&inputs).pop()
+    };
+    let south = |held| Some((100, "South".to_owned(), PlayGamepadValue::Button(held)));
+    assert!(!session.borrow().play_viewport().focused);
+    assert_eq!(press(false), south(false), "nothing holds the input");
+    services.claim_input(DockWindow::Main, InputContext::Text);
+    assert_eq!(press(true), south(true), "a text field holds the input");
+    services.claim_input(DockWindow::Main, InputContext::Viewport);
+    assert_eq!(press(false), south(false), "the Scene view holds the input");
+    services.claim_input(DockWindow::Main, InputContext::Game);
+    assert_eq!(press(true), south(true), "the Game View holds the input");
+
+    pad.axis(100, "LeftStickX", -0.5);
+    services.forward_gamepads();
+    assert_eq!(
+        gamepad_inputs(&inputs).pop(),
+        Some((100, "LeftStickX".to_owned(), PlayGamepadValue::Axis(-0.5)))
+    );
+    services.shutdown();
+}
+
+/// The editor has one Game View, so the one focused last is that one,
+/// wherever it is docked: focus that moves to another window, or a window
+/// that closes, leaves the pads with its game.
+#[cfg(feature = "editor-package-acacia-input")]
+#[test]
+fn gamepads_go_to_the_game_view_focused_last() {
+    use crate::input_focus::InputContext;
+    use crate::test_play_backend::gamepad_inputs;
+    use acacia_editor::dock::controller::DockWindow;
+    use acacia_editor::play::PlayGamepadValue;
+    let (services, pad, inputs) = playing_with_a_pad();
+    let session = Rc::clone(services.session());
+    session.borrow_mut().enter_play_mode().unwrap();
+    let floating = DockWindow::Floating("game".to_owned());
+    services.claim_input(floating.clone(), InputContext::Game);
+    assert!(session.borrow().play_viewport().focused);
+
+    let press = |held: bool| {
+        pad.button(100, "East", held);
+        services.forward_gamepads();
+        gamepad_inputs(&inputs).pop()
+    };
+    let east = |held| Some((100, "East".to_owned(), PlayGamepadValue::Button(held)));
+    services.claim_input(DockWindow::Main, InputContext::Viewport);
+    assert!(!session.borrow().play_viewport().focused);
+    assert_eq!(press(true), east(true), "focus moved to another window");
+    services.claim_input(floating.clone(), InputContext::Game);
+    services.clear_window_input(&floating);
+    assert!(!session.borrow().play_viewport().focused);
+    assert_eq!(press(false), east(false), "the Game View's window let go");
+    services.shutdown();
+}
+
 #[test]
 fn console_and_profiler_actions_publish_results_into_the_shared_session() {
     let services = services();
