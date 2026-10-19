@@ -15,62 +15,15 @@ use crate::{
     actions,
     presentation::{flag, text},
 };
-use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
+use acacia_ui_controls::field::FieldEvent;
+use draft::{commit, Draft, Edit};
 
+mod draft;
 mod fields;
 mod menus;
 mod park;
 mod picker;
 mod rows;
-
-#[derive(Clone)]
-enum Edit {
-    Name(String),
-    Labels(String),
-    Field {
-        stamp: String,
-        channel: Option<usize>,
-    },
-}
-
-#[derive(Clone)]
-struct Draft {
-    edit: Edit,
-    value: String,
-    bound: String,
-    state: FieldEdit,
-}
-
-impl Draft {
-    fn new(edit: Edit, value: String, bound: String) -> Self {
-        let mut draft = Self {
-            edit,
-            value,
-            bound,
-            state: FieldEdit::default(),
-        };
-        draft.transition(FieldEvent::Edit);
-        draft
-    }
-
-    fn transition(&mut self, event: FieldEvent) -> acacia_ui_controls::field::FieldEffect {
-        let target = match &self.edit {
-            Edit::Name(stamp) | Edit::Labels(stamp) | Edit::Field { stamp, .. } => stamp,
-        };
-        self.state.transition(
-            event,
-            &FieldContext {
-                text: &self.value,
-                bound: &self.bound,
-                target,
-                focused: event != FieldEvent::Blur,
-                commit_on_blur: true,
-                clear_on_accept: false,
-                rejected: false,
-            },
-        )
-    }
-}
 
 #[derive(Clone, Default)]
 pub struct Inspector {
@@ -598,39 +551,4 @@ impl Inspector {
             _ => None,
         }
     }
-}
-
-fn commit(session: &SessionHandle, draft: Draft) -> Result<(), String> {
-    session
-        .command(move |session| {
-            let stamp = match &draft.edit {
-                Edit::Name(stamp) | Edit::Labels(stamp) | Edit::Field { stamp, .. } => stamp,
-            };
-            let result = match &draft.edit {
-                Edit::Name(stamp) => session.rename_inspector_target(stamp, &draft.value),
-                Edit::Labels(stamp) => session.set_inspector_asset_labels(stamp, &draft.value),
-                Edit::Field {
-                    stamp,
-                    channel: None,
-                } => session.edit_inspector_field(stamp, InspectorFieldEdit::Value(&draft.value)),
-                Edit::Field {
-                    stamp,
-                    channel: Some(index),
-                } => session.edit_inspector_field(
-                    stamp,
-                    InspectorFieldEdit::Channel {
-                        index: *index,
-                        value: &draft.value,
-                    },
-                ),
-            };
-            session
-                .presentation_mut()
-                .inspector
-                .field_feedback
-                .record(stamp, &result);
-            result
-        })
-        .map(actions::result)
-        .unwrap_or_else(|| Err("Editor session has stopped.".to_owned()))
 }
