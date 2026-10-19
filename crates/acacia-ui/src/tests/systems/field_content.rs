@@ -221,6 +221,24 @@ fn field_content_empty_and_filled_carets_share_one_centre_line() {
 }
 
 #[test]
+fn field_content_empty_and_filled_carets_stand_one_line_high() {
+    let (mut world, entity) = input_canvas(CENTRED_FIELD, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    placeholder_frame(&mut world);
+    let height = |world: &World| {
+        crate::systems::controls::text_input_caret_rect(&canvas(world, entity), input)
+            .unwrap()
+            .height
+    };
+    let empty = height(&world);
+    holding(&mut world, entity, "abc");
+    placeholder_frame(&mut world);
+    let filled = height(&world);
+    assert_close(filled, 24.0, "filled caret height is the line height");
+    assert_close(empty, filled, "empty caret height is the line height");
+}
+
+#[test]
 fn field_content_keeps_textarea_text_at_the_content_top() {
     let html = r#"<style>
         html, body { width:100%; height:100%; margin:0; }

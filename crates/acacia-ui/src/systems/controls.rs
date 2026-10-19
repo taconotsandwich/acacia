@@ -398,7 +398,8 @@ pub(super) fn append_control_parts(
         Some(ControlKind::TextInput) if text_input.focused => {
             let layout = text_layout;
             let shaped = text_input.shaped;
-            let line = text_input_line(layout, style.text_align, style.font_size, shaped);
+            let line_height = style.line_height.resolve(style.font_size);
+            let line = text_input_line(layout, style.text_align, line_height, shaped);
             let color = style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
             // Selected text reads through a translucent fill drawn before the
