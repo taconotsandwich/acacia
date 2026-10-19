@@ -418,11 +418,11 @@ pub(super) fn route_step(
                                 [0.0, 0.0],
                             )),
                         );
-                        // A click is what an indirect pointer completes. A
-                        // direct one completes a tap instead, which gesture
-                        // recognition publishes once it knows the contact was
-                        // not the start of a pan or a pinch.
-                        if hovered_node == Some(target)
+                        // An indirect pointer completes a click by letting go
+                        // inside the control it pressed, whatever is over it
+                        // there now; a direct one completes a tap, published by
+                        // gesture recognition once the contact is no pan or pinch.
+                        if canvas_position.is_some_and(|point| release_lands(state, target, point))
                             && pointer.pointer_type == UiPointerType::Mouse
                             && dragged != Some(pointer.pointer)
                         {

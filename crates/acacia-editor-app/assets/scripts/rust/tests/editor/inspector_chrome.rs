@@ -319,10 +319,9 @@ fn tab_from_the_name_field_walks_into_the_position_channels() {
     thread.stop().unwrap();
 }
 
-/// Tab passes over a checkbox and a dropdown to the next text field, and
-/// Shift+Tab comes back, as Slint's MonoCheck and ComboField take no focus.
-#[test]
-fn tab_passes_over_inspector_checkboxes_and_dropdowns() {
+/// A node with a custom component of a number, a checkbox, a dropdown and a
+/// number, in that order.
+pub(super) fn mixed() -> (App, SessionThread, acacia_core::Entity) {
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };
@@ -363,7 +362,14 @@ fn tab_passes_over_inspector_checkboxes_and_dropdowns() {
         session
     })
     .unwrap();
-    let (mut app, thread, entity) = fixture_from(thread);
+    fixture_from(thread)
+}
+
+/// Tab passes over a checkbox and a dropdown to the next text field, and
+/// Shift+Tab comes back, as Slint's MonoCheck and ComboField take no focus.
+#[test]
+fn tab_passes_over_inspector_checkboxes_and_dropdowns() {
+    let (mut app, thread, entity) = mixed();
     let rows = fields::panel(&thread).rows;
     let index = rows
         .iter()

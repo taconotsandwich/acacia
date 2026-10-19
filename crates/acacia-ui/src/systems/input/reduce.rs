@@ -26,6 +26,23 @@ pub(crate) fn focus_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
     None
 }
 
+/// What a press at `from` clicks once it lets go: the nearest control or
+/// `data-action` owner it is part of, so a press on a button's label that lets
+/// go over its icon clicks the button, or `from` itself, part of neither. A
+/// split view holds its panes rather than being made of them, so what they
+/// hold is no part of it.
+pub(crate) fn click_owner(view: MountedDom<'_>, from: u32) -> u32 {
+    let mut current = Some(from);
+    while let Some(node) = current {
+        let control = control_kind(view, node).filter(|kind| *kind != ControlKind::SplitView);
+        if control.is_some() || view.node(node).attribute("data-action").is_some() {
+            return node;
+        }
+        current = view.parent(node);
+    }
+    from
+}
+
 /// The element a press at `from` focuses, if the press moves focus at all.
 ///
 /// Slint's focus rules: a press focuses what takes focus on a click -- a text

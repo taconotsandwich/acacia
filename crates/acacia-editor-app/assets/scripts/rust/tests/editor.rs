@@ -414,6 +414,58 @@ fn key_in_the_focusing_frame_types_and_fires_no_shortcut() {
     thread.stop().unwrap();
 }
 
+/// With a draft typed into one field, the first click on a dropdown below it
+/// opens the dropdown, though the pointer moved a little across it between
+/// the press and the release.
+#[test]
+fn click_on_second_field_after_drafting_the_first_reaches_it() {
+    let (mut app, thread, entity) = inspector_chrome::mixed();
+    let rows = fields::panel(&thread).rows;
+    let row = |key: &str| rows.iter().find(|row| row.field_key == key).unwrap();
+    let index = rows
+        .iter()
+        .position(|row| row.field_key == "before")
+        .unwrap();
+    fields::scroll(&mut app, entity, index as f32 * 26.0);
+    let before = fields::element(&app, entity, row("before"), "field-value");
+    let point = hierarchy::center(&app, entity, before);
+    click_at(&mut app, point);
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.ingest(&acacia_window::WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
+            "5".into(),
+        )),
+    });
+    run_until_idle(&mut app);
+    assert_eq!(
+        press_focus::focused(&app),
+        Some(before),
+        "the draft is open"
+    );
+
+    let picker = fields::element(&app, entity, row("mode"), "field-picker");
+    let [x, y] = hierarchy::center(&app, entity, picker);
+    pointer_frame(&mut app, [x - 2.0, y], true);
+    run_until_idle(&mut app);
+    pointer_frame(&mut app, [x + 2.0, y + 1.0], true);
+    run_until_idle(&mut app);
+    pointer_frame(&mut app, [x + 2.0, y + 1.0], false);
+    run_until_idle(&mut app);
+    let open = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let popup = document.element_handle("field-picker-popup").unwrap();
+        document
+            .view()
+            .is_open_popup(document.resolve(popup).unwrap())
+    };
+    assert!(open, "the click reaches the dropdown and opens it");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[path = "editor/dock.rs"]
 mod dock;
 #[path = "editor/dock_gestures.rs"]
