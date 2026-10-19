@@ -397,3 +397,25 @@ fn a_node_the_game_created_takes_components_attached_reset_and_removed() {
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
+
+/// A node the game created takes a script attached and detached in the
+/// running game alone.
+#[test]
+fn a_node_the_game_created_takes_scripts_attached_and_detached() {
+    let (mut session, game) = playing_with(lamp_and_fan_session());
+    let bullet = inspect_spawned(&mut session, &game, "Bullet");
+    let undo = session.snapshot().undo_label;
+
+    act(&mut session, InspectorNodeAction::AttachScript("Game.Spin"));
+    assert!(game_node(&game, bullet).scripts.contains_key("Game.Spin"));
+    act(&mut session, InspectorNodeAction::DetachScript("Game.Spin"));
+
+    assert_eq!(
+        sent(&game),
+        [(bullet, LiveNodeEdit::Scripts), (bullet, LiveNodeEdit::Scripts)]
+    );
+    assert!(!game_node(&game, bullet).scripts.contains_key("Game.Spin"));
+    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
+    assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
+    session.exit_play_mode().unwrap();
+}

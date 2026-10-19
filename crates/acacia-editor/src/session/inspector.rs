@@ -267,9 +267,10 @@ impl EditorSession {
         }
     }
 
-    /// Act on `node`, a node only the running game holds. Its components,
-    /// and turning it or one of its sections on or off, reach the game; the
-    /// other actions edit the authored world, which lacks the node.
+    /// Act on `node`, a node only the running game holds. Its components and
+    /// scripts, and turning it or one of its sections on or off, reach the
+    /// game. It links to no node asset, as Unity drops the link from what a
+    /// game instantiates, so the actions on that link do not apply.
     fn act_on_running_node(
         &mut self,
         node: &str,
@@ -280,6 +281,16 @@ impl EditorSession {
             InspectorNodeAction::AttachComponent(component) => {
                 self.edit_running_node(node, named, |state| {
                     state.attach_component_to_node(node, component)
+                })
+            }
+            InspectorNodeAction::AttachScript(script) => {
+                self.edit_running_node(node, named, |state| {
+                    state.attach_script_to_node(node, script)
+                })
+            }
+            InspectorNodeAction::DetachScript(script) => {
+                self.edit_running_node(node, named, |state| {
+                    state.detach_script_from_node(node, script)
                 })
             }
             InspectorNodeAction::RemoveComponent(component) => {
@@ -300,7 +311,12 @@ impl EditorSession {
                     state.set_section_enabled_on_node(node, section, enabled)
                 })
             }
-            _ => rejected("This action does not reach a node the running game created."),
+            InspectorNodeAction::RevertProperty { .. }
+            | InspectorNodeAction::RevertAll
+            | InspectorNodeAction::ApplyNodeAsset
+            | InspectorNodeAction::UnpackNodeAsset => {
+                rejected("A node the running game created links to no node asset.")
+            }
         }
     }
 }
