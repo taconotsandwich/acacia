@@ -1,0 +1,187 @@
+//! A ring that keeps its frames on the GPU: the play child copies each frame
+//! it draws into the texture of a slot the editor shared, and the editor reads
+//! there the frame the built player renders, byte for byte. A ring whose
+//! textures never arrived is refused as not shared, and the backend presents
+//! into a ring in memory next, as the editor falls back to.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use acacia_editor_play::frame_handles::FRAME_SLOT_USAGE;
+use acacia_editor_play::frame_ring::{FrameRing, FrameStorage, FRAME_RING_SLOTS};
+use acacia_editor_play::{PlayError, PlayModeBackend, PresentTarget, SharedFrameSlots};
+use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_gpu::api::{Texture, TextureDescriptor};
+use acacia_gpu::{read_texture_rgba8, Extent3d, GpuDevice, TextureDimension, TextureFormat};
+use acacia_gpu_test_support::gpu_or_skip;
+use acacia_paths::AcaciaPaths;
+
+use super::one_render_at_a_time;
+use super::player_parity::{
+    assert_same_frame, parity_world, render_in_built_player, settle, stage_project, HEIGHT, WIDTH,
+};
+
+/// How long the child's GPU may take to finish copying a frame into a slot.
+const PUBLISH_TIMEOUT: Duration = Duration::from_secs(10);
+
+#[test]
+fn a_ring_on_the_gpu_holds_the_frame_the_built_player_renders() {
+    let _guard = one_render_at_a_time();
+    let world = parity_world();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (project, assets) = stage_project(temp.path());
+    let Some(rendered) = render_in_built_player(
+        &world,
+        &project,
+        &assets,
+        &temp.path().join("data"),
+        (WIDTH, HEIGHT),
+    ) else {
+        return;
+    };
+    let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
+    let Some(editor) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
+        return;
+    };
+    let (textures, memories): (Vec<Texture>, Vec<_>) = (0..FRAME_RING_SLOTS)
+        .map(|_| {
+            editor
+                .create_shared_texture(&slot_descriptor())
+                .expect("the native backends share textures")
+        })
+        .unzip();
+    let (ring, present) = new_ring(temp.path(), 1, FrameStorage::Gpu);
+    let mut backend = backend(temp.path());
+    backend
+        .share_frame_slots(SharedFrameSlots {
+            generation: 1,
+            memories,
+        })
+        .expect("share the slots");
+    backend.set_present(present).expect("set present");
+    backend
+        .enter(&world, &project)
+        .unwrap_or_else(|error| panic!("enter play: {error}"));
+
+    let mut shown = 0;
+    let presented = settle("the shared slots", || {
+        backend.step(1).expect("step");
+        let (slot, sequence) = next_frame(&ring, shown);
+        shown = sequence;
+        let pixels =
+            pollster::block_on(read_texture_rgba8(&editor, &textures[slot], WIDTH, HEIGHT));
+        ring.release_slot(slot);
+        pixels
+    });
+    backend.exit().expect("exit play");
+
+    assert_same_frame("the frame in the shared slot", &presented, &rendered);
+}
+
+#[test]
+fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presents_next() {
+    let _guard = one_render_at_a_time();
+    let world = parity_world();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (project, assets) = stage_project(temp.path());
+    let Some(rendered) = render_in_built_player(
+        &world,
+        &project,
+        &assets,
+        &temp.path().join("data"),
+        (WIDTH, HEIGHT),
+    ) else {
+        return;
+    };
+    let (_gpu_ring, unshared) = new_ring(temp.path(), 1, FrameStorage::Gpu);
+    let mut backend = backend(temp.path());
+    backend.set_present(unshared).expect("set present");
+
+    match backend.enter(&world, &project) {
+        Err(PlayError::FramesNotShared(message)) => assert!(
+            message.contains("generation 1"),
+            "the refusal names the ring it has no textures for: {message}"
+        ),
+        other => panic!("expected a ring without textures to be refused, got {other:?}"),
+    }
+    assert!(
+        !backend.is_active(),
+        "a refused enter left a session behind"
+    );
+
+    let (ring, present) = new_ring(temp.path(), 2, FrameStorage::Memory);
+    backend.set_present(present).expect("set present");
+    backend
+        .enter(&world, &project)
+        .unwrap_or_else(|error| panic!("enter play: {error}"));
+    let presented = settle("the ring in memory", || {
+        backend.step(1).expect("step");
+        let frame = ring.begin_read(0).expect("the session presented a frame");
+        let row = (WIDTH * 4) as usize;
+        frame
+            .bytes()
+            .chunks(ring.row_stride() as usize)
+            .take(HEIGHT as usize)
+            .flat_map(|stride| &stride[..row])
+            .copied()
+            .collect()
+    });
+    backend.exit().expect("exit play");
+
+    assert_same_frame("the frame in memory", &presented, &rendered);
+}
+
+fn backend(temp: &Path) -> RuntimePlayBackend {
+    RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(temp.join("user")))
+}
+
+/// A ring the editor would show, keeping its frames in `storage`, and the
+/// target that names it.
+fn new_ring(temp: &Path, generation: u64, storage: FrameStorage) -> (FrameRing, PresentTarget) {
+    let ring_path: PathBuf = temp.join(format!("game-{generation}.ring"));
+    let ring =
+        FrameRing::create(&ring_path, generation, WIDTH, HEIGHT, storage).expect("create ring");
+    let present = PresentTarget {
+        ring_path,
+        generation,
+        width: WIDTH,
+        height: HEIGHT,
+        scale: 1.0,
+    };
+    (ring, present)
+}
+
+/// The texture behind each slot, as the editor makes it.
+fn slot_descriptor() -> TextureDescriptor<'static> {
+    TextureDescriptor {
+        label: Some("shared play frame slot"),
+        size: Extent3d {
+            width: WIDTH,
+            height: HEIGHT,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba8UnormSrgb,
+        usage: FRAME_SLOT_USAGE,
+        view_formats: &[],
+    }
+}
+
+/// Wait for the child to publish a frame newer than `shown` and claim it.
+/// The child marks a slot Ready only once its GPU has copied the frame in,
+/// which may be after the step that drew it has answered.
+fn next_frame(ring: &FrameRing, shown: u64) -> (usize, u64) {
+    let deadline = Instant::now() + PUBLISH_TIMEOUT;
+    loop {
+        if let Some(claimed) = ring.claim_read(shown) {
+            return claimed;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the child published no frame after sequence {shown}"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}

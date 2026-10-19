@@ -39,6 +39,15 @@ mod player_parity;
 #[path = "render_frame/game_view.rs"]
 mod game_view;
 
+// Frames the play child copies into GPU textures the editor shares.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-window"
+))]
+#[path = "render_frame/shared_frames.rs"]
+mod shared_frames;
+
 const CAMERA_SCENE: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "RenderTest"

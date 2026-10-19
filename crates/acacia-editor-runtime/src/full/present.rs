@@ -1,24 +1,32 @@
 //! Play drawn the way the built player draws it. A session that presents runs
 //! on the player's own plugin assembly for the project, renders offscreen into
-//! a target the size of the Game View, and every step reads its last frame
-//! back into the ring the editor shows.
+//! a target the size of the Game View, and every step hands its last frame to
+//! the ring the editor shows: read back into the ring's memory, or copied on
+//! the GPU into the texture of one of its slots.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_ecs::{FrameExecution, Resource, World};
-use acacia_editor_play::frame_ring::FrameRing;
-use acacia_editor_play::{PlayError, PresentTarget, RenderedFrame};
+use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
+use acacia_editor_play::{PlayError, PresentTarget, RenderedFrame, SharedFrameSlots};
 use acacia_gpu::{read_texture_rgba8_into, GpuDevice, GraphicsConfig, TextureStore};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_runtime::{PlayerComposition, PlayerGraphics, PlayerOutput};
 
 use super::{app_stack, offscreen_render, project_config, RuntimePlayBackend};
 
+mod slots;
+
+use slots::GpuSlots;
+
 /// The ring a presenting session writes its frames into. It lives in the
 /// session's world beside the frame target it reads, and goes with it.
 struct Presenter {
-    ring: FrameRing,
+    ring: Arc<FrameRing>,
+    /// The slots' textures, for a ring that keeps its frames on the GPU.
+    slots: Option<GpuSlots>,
     /// Whether the target holds a frame the game drew at the ring's size.
     drawn: bool,
 }
@@ -91,7 +99,12 @@ pub(super) fn build_player_app(
 
 /// Map the ring `present` names and make the game draw into a target of its
 /// size, in place of the ring and target the session presented into before.
-pub(super) fn open(world: &mut World, present: &PresentTarget) -> Result<(), PlayError> {
+/// A ring that keeps its frames on the GPU takes the textures in `shared`.
+pub(super) fn open(
+    world: &mut World,
+    present: &PresentTarget,
+    shared: &mut Option<SharedFrameSlots>,
+) -> Result<(), PlayError> {
     let ring = FrameRing::open(&present.ring_path, present.generation).map_err(|error| {
         PlayError::backend(format!(
             "failed to open the frame ring at {}: {error}",
@@ -108,6 +121,15 @@ pub(super) fn open(world: &mut World, present: &PresentTarget) -> Result<(), Pla
             present.height
         )));
     }
+    let ring = Arc::new(ring);
+    let gpu = world
+        .get_resource::<GpuDevice>()
+        .ok_or_else(|| PlayError::backend("the play session has no GPU device"))?
+        .clone();
+    let slots = match ring.storage() {
+        FrameStorage::Memory => None,
+        FrameStorage::Gpu => Some(GpuSlots::import(&gpu, &ring, shared.take())?),
+    };
     let previous = world
         .get_resource::<FrameTarget>()
         .map(|target| (target.texture, target.width, target.height));
@@ -118,10 +140,6 @@ pub(super) fn open(world: &mut World, present: &PresentTarget) -> Result<(), Pla
             .get_resource::<Presenter>()
             .is_some_and(|presenter| presenter.drawn);
     if resized {
-        let gpu = world
-            .get_resource::<GpuDevice>()
-            .ok_or_else(|| PlayError::backend("the play session has no GPU device"))?
-            .clone();
         let textures = world
             .get_resource_mut::<TextureStore>()
             .ok_or_else(|| PlayError::backend("the play session has no texture store"))?;
@@ -135,11 +153,11 @@ pub(super) fn open(world: &mut World, present: &PresentTarget) -> Result<(), Pla
             .create(&gpu, textures);
         world.insert_resource(target);
     }
-    world.insert_resource(Presenter { ring, drawn });
+    world.insert_resource(Presenter { ring, slots, drawn });
     Ok(())
 }
 
-/// Read the frame the last tick drew into a free slot and publish it. With
+/// Hand the frame the last tick drew to a free slot and publish it. With
 /// every slot taken the frame is dropped, and the game keeps its own pace
 /// while the editor shows the newest frame it has.
 pub(super) fn present_frame(world: &mut World) -> Result<(), PlayError> {
@@ -149,9 +167,6 @@ pub(super) fn present_frame(world: &mut World) -> Result<(), PlayError> {
     presenter.drawn = true;
     let world = &*world;
     let presenter = world.resource::<Presenter>();
-    let Some(mut slot) = presenter.ring.begin_write() else {
-        return Ok(());
-    };
     let (Some(gpu), Some(target), Some(textures)) = (
         world.get_resource::<GpuDevice>(),
         world.get_resource::<FrameTarget>(),
@@ -164,6 +179,12 @@ pub(super) fn present_frame(world: &mut World) -> Result<(), PlayError> {
     let texture = textures
         .texture(target.texture)
         .map_err(|error| PlayError::backend(error.to_string()))?;
+    if let Some(slots) = &presenter.slots {
+        return slots.copy(&gpu, &presenter.ring, texture);
+    }
+    let Some(mut slot) = presenter.ring.begin_write() else {
+        return Ok(());
+    };
     pollster::block_on(read_texture_rgba8_into(
         &gpu,
         texture,
@@ -223,7 +244,7 @@ impl RuntimePlayBackend {
                          stop and play again to show it",
                     ));
                 }
-                open(&mut session.app.world, &present)?;
+                open(&mut session.app.world, &present, &mut self.frame_slots)?;
                 true
             }
             None => false,

@@ -32,7 +32,7 @@ use std::path::Path;
 use acacia_app::App;
 #[cfg(test)]
 use acacia_editor_play::PlayModeBackend;
-use acacia_editor_play::{PlayError, PlayViewport, PresentTarget};
+use acacia_editor_play::{PlayError, PlayViewport, PresentTarget, SharedFrameSlots};
 #[cfg(test)]
 use acacia_node::{save_world_node, NodeComponentRegistry, NodeFile};
 use acacia_paths::AcaciaPaths;
@@ -97,6 +97,10 @@ pub struct RuntimePlayBackend {
     /// Where play shows its frames. A session entered with it draws through
     /// the player's own plugin assembly; `exit` clears it.
     present: Option<PresentTarget>,
+    /// The textures the editor shared for a ring that keeps its frames on the
+    /// GPU, taken when the session presents into that ring; `exit` clears
+    /// them.
+    frame_slots: Option<SharedFrameSlots>,
 }
 
 impl std::fmt::Debug for RuntimePlayBackend {
