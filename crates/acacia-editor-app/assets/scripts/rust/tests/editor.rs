@@ -568,3 +568,6 @@ mod press_focus;
 
 #[path = "editor/typing.rs"]
 mod typing;
+
+#[path = "editor/press_commit.rs"]
+mod press_commit;

@@ -16,7 +16,7 @@ fn focused(app: &App) -> Option<UiElementId> {
         .get()
 }
 
-fn row(thread: &SessionThread, key: &str) -> InspectorRow {
+pub(super) fn row(thread: &SessionThread, key: &str) -> InspectorRow {
     fields::panel(thread)
         .rows
         .into_iter()
@@ -51,7 +51,7 @@ fn type_text(app: &mut App, text: &str) {
 }
 
 /// Select everything the focused field holds and type `text` over it.
-fn retype(app: &mut App, text: &str) {
+pub(super) fn retype(app: &mut App, text: &str) {
     viewport::keys(app, &[("End", true), ("End", false)]);
     viewport::keys(
         app,
@@ -67,7 +67,7 @@ fn retype(app: &mut App, text: &str) {
 
 /// Scroll the row that edits `key` into view and click its `local` field,
 /// answering the element the click focused.
-fn click_field(
+pub(super) fn click_field(
     app: &mut App,
     thread: &SessionThread,
     entity: acacia_core::Entity,
