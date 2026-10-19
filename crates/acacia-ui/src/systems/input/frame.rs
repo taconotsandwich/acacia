@@ -419,30 +419,56 @@ fn pointer_button_bit(button: UiPointerButton) -> Option<UiPointerButtons> {
 /// `sort_order` ascending is the order a window draws its canvases in, and
 /// canvases stating the same order are drawn in the order they were mounted.
 /// Reversing both is the order the pointer meets them in: topmost first, so
-/// the canvas drawn over another answers for the window before it does.
+/// the canvas drawn over another answers for the window before it does. A
+/// canvas mounted at an element is drawn inside its host, over the element,
+/// so it is met just ahead of the host it is drawn in.
 pub(super) fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
     let Some(store) = world.get_resource::<UiDocumentStore>() else {
         return Vec::new();
     };
     let mut windows: BTreeMap<WindowId, Vec<(i32, acacia_core::Entity)>> = BTreeMap::new();
+    // The placed canvases mounted in each host.
+    let mut mounted: BTreeMap<acacia_core::Entity, Vec<acacia_core::Entity>> = BTreeMap::new();
     for (&entity, state) in store.iter() {
-        // A mounted canvas holds no part of a window of its own: what it is
-        // under is decided where its host is.
-        if state.mount.is_some() {
-            continue;
+        // A mounted canvas holds no part of a window of its own: it is met
+        // where its host is, and one with no place is met nowhere.
+        match state.mount {
+            Some(mount) if mount.placement.is_some() => {
+                mounted.entry(mount.target.host).or_default().push(entity);
+            }
+            Some(_) => {}
+            None => windows
+                .entry(state.target_window)
+                .or_default()
+                .push((state.sort_order, entity)),
         }
-        windows
-            .entry(state.target_window)
-            .or_default()
-            .push((state.sort_order, entity));
     }
     drop(store);
     windows
         .into_iter()
         .map(|(window, mut canvases)| {
             canvases.sort_by(|left, right| right.cmp(left));
-            let order = canvases.into_iter().map(|(_, entity)| entity).collect();
+            let mut order = Vec::new();
+            for (_, entity) in canvases {
+                push_with_mounted(&mounted, entity, &mut order);
+            }
             (window, order)
         })
         .collect()
+}
+
+/// Push `canvas` onto `order` just behind the canvases mounted in it, which
+/// are drawn over it at its elements.
+///
+/// Only a canvas a window holds starts a descent, and each canvas has one
+/// host, so a chain of mounts that loops is never reached.
+fn push_with_mounted(
+    mounted: &BTreeMap<acacia_core::Entity, Vec<acacia_core::Entity>>,
+    canvas: acacia_core::Entity,
+    order: &mut Vec<acacia_core::Entity>,
+) {
+    for &inner in mounted.get(&canvas).into_iter().flatten().rev() {
+        push_with_mounted(mounted, inner, order);
+    }
+    order.push(canvas);
 }

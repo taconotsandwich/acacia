@@ -8,6 +8,7 @@
 //! was laid out, so the two never disagree within a frame.
 
 use acacia_core::Entity;
+use acacia_ui_style::Transform;
 
 use crate::canvas::UICanvasMount;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
@@ -44,9 +45,12 @@ pub(crate) struct MountPlacement {
     /// its host's space, so this is in the host's layout pixels, and it is the
     /// size the mounted canvas is laid out at.
     pub(crate) size: [f32; 2],
-    /// The content box on the host's window, in logical window pixels, or
+    /// What maps the mounted canvas's space into its host's: to the corner of
+    /// the content box, then through everything that moves the element.
+    pub(crate) to_host: Transform,
+    /// What maps it onto the host's window, in logical window pixels, or
     /// `None` when the host is not a rectangle on a window.
-    pub(crate) window_rect: Option<[f32; 4]>,
+    pub(crate) to_window: Option<Transform>,
 }
 
 /// The order canvases are laid out in: every host before the canvases mounted
@@ -137,34 +141,36 @@ fn element_placement(
     let coordinates =
         absolute_node_coordinates(view, &host.layout_tree, &host.inline_layout, node)?;
     let content = content_rect(&host.layout_tree, taffy_node, coordinates.border_box);
-    let window_rect = canvas_window_placement(
-        host,
-        &frame_context.window_sizes,
-        frame_context.authoring_preview.as_ref(),
-        &frame_context.camera_viewports,
-    )
-    .and_then(|(placement, (viewport_width, viewport_height))| {
-        let (layout_width, layout_height) =
-            canvas_layout_size(host, viewport_width, viewport_height);
-        if layout_width <= 0.0 || layout_height <= 0.0 {
-            return None;
-        }
-        let horizontal = placement[2] / layout_width;
-        let vertical = placement[3] / layout_height;
-        let [x, y, width, height] =
-            coordinates
-                .transform
-                .map_rect([content.x, content.y, content.width, content.height]);
-        Some([
-            placement[0] + x * horizontal,
-            placement[1] + y * vertical,
-            width * horizontal,
-            height * vertical,
-        ])
-    });
+    let to_host = Transform::translation(content.x, content.y).then(coordinates.transform);
     Some(MountPlacement {
         node,
         size: [content.width.max(0.0), content.height.max(0.0)],
-        window_rect,
+        to_host,
+        to_window: canvas_to_window(host, frame_context).map(|onto| to_host.then(onto)),
     })
+}
+
+/// What maps `canvas`'s own space onto its window, in logical window pixels,
+/// or `None` while it is not a rectangle on one.
+fn canvas_to_window(
+    canvas: &MountedUiInstance,
+    frame_context: &UiFrameContext,
+) -> Option<Transform> {
+    if let Some(mount) = &canvas.mount {
+        return mount.placement?.to_window;
+    }
+    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
+        canvas,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        &frame_context.camera_viewports,
+    )?;
+    let (layout_width, layout_height) = canvas_layout_size(canvas, viewport_width, viewport_height);
+    if layout_width <= 0.0 || layout_height <= 0.0 {
+        return None;
+    }
+    Some(
+        Transform::scaling(placement[2] / layout_width, placement[3] / layout_height)
+            .then(Transform::translation(placement[0], placement[1])),
+    )
 }

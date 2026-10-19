@@ -11,9 +11,10 @@ use acacia_loader::Handle;
 use acacia_ui_api::UiElementId;
 use acacia_ui_core::CompiledUiDocument;
 
-/// A host with one bordered, padded panel sized as a fraction of the window,
-/// a box drawn over part of it, a box that is laid out but not shown, and a
-/// scroller whose second row is a panel too.
+/// A host with one bordered, padded panel sized as a fraction of the window
+/// and holding a menu it can open as a popup, a box drawn over part of the
+/// panel, a box that is laid out but not shown, and a scroller whose second
+/// row is a panel too.
 const HOST_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { position: absolute; left: 10%; top: 10%; width: 50%; height: 50%;
@@ -21,10 +22,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #scroller { position: absolute; left: 600px; top: 0; width: 100px; height: 100px; overflow: auto; }
 #spacer { width: 100px; height: 80px; }
 #inner { width: 100px; height: 60px; }
+#menu { width: 100px; height: 50px; }
 #hidden { display: none; width: 40px; height: 40px; }
 #cover { position: absolute; left: 100px; top: 100px; width: 50px; height: 50px; background-color: #0000ff; }
 #veiled { position: absolute; left: 0; top: 500px; width: 40px; height: 40px; visibility: hidden; }
-</style></head><body><div id="panel"></div><div id="cover"></div><div id="veiled"></div><div id="scroller"><div id="spacer"></div><div id="inner"></div></div><div id="hidden"></div></body></html>"#;
+</style></head><body><div id="panel"><div id="menu"></div></div><div id="cover"></div><div id="veiled"></div><div id="scroller"><div id="spacer"></div><div id="inner"></div></div><div id="hidden"></div></body></html>"#;
 
 /// A mounted document that fills its viewport, with a box half its width.
 const CHILD_DOC: &str = r#"<html><head><style>
@@ -265,4 +267,5 @@ fn a_mounted_canvas_draws_no_entry_of_its_own() {
     assert!(world.resource::<UiDocumentStore>().contains(child));
 }
 
+mod input;
 mod paint;

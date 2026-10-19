@@ -174,10 +174,9 @@ pub(crate) fn canvas_window_placement(
 ) -> Option<([f32; 4], (f32, f32))> {
     if let Some(mount) = &state.mount {
         let placement = mount.placement?;
-        return Some((
-            placement.window_rect?,
-            (placement.size[0], placement.size[1]),
-        ));
+        let [width, height] = placement.size;
+        let rect = placement.to_window?.map_rect([0.0, 0.0, width, height]);
+        return Some((rect, (width, height)));
     }
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;
