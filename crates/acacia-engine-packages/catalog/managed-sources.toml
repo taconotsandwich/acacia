@@ -847,6 +847,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-rendering"], ["acacia-ui"]]
 files = [
+  "AssetImportWorkerBootstrap.cs",
   "AssetImporter.cs",
   "Authoring.cs",
   "CallbackEditorHostTransport.cs",

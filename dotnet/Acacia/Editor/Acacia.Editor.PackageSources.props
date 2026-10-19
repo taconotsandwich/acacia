@@ -22,6 +22,7 @@
     <Compile Include="Persistence.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+    <Compile Include="AssetImportWorkerBootstrap.cs" />
     <Compile Include="AssetImporter.cs" />
     <Compile Include="Authoring.cs" />
     <Compile Include="CallbackEditorHostTransport.cs" />

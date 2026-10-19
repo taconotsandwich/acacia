@@ -51,7 +51,12 @@ default = [
     "acacia-particles2d",
     "acacia-particles3d",
 ]
-import-worker = ["dep:acacia-dylib", "dep:acacia-engine-packages"]
+import-worker = [
+    "dep:acacia-dylib",
+    "dep:acacia-engine-packages",
+    "dep:acacia-script-cs",
+    "acacia-script-cs/dotnet",
+]
 import-worker-fixtures = ["import-worker"]
 acacia-core = []
 acacia-input = ["acacia-core"]
@@ -205,6 +210,8 @@ acacia-image = { path = "../acacia-image", optional = true }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+# Hosts the .NET runtime that runs managed `[AssetImporter]` classes.
+acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 # The UI compiler and the authoring vocabulary it merges: build-time only.
@@ -256,6 +263,8 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-mesh = { path = "../acacia-mesh" }
+acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
 insta = { workspace = true }
 tempfile.workspace = true
 

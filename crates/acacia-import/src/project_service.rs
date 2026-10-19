@@ -134,7 +134,7 @@ impl ProjectImportService {
             initialization.target().clone(),
             ImporterRegistryFactory::Fixture {
                 executable: executable.to_path_buf(),
-                initialization: initialization.clone(),
+                initialization: Box::new(initialization.clone()),
                 config,
             },
             registry_validation_mode,

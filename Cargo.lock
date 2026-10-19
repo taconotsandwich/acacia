@@ -1299,6 +1299,8 @@ dependencies = [
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-render2d",
+ "acacia-script-cs",
+ "acacia-scripting-build",
  "acacia-shader",
  "acacia-terrain",
  "acacia-terrain-import",
