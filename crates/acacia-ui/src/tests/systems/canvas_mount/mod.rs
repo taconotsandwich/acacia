@@ -270,3 +270,4 @@ fn a_mounted_canvas_draws_no_entry_of_its_own() {
 mod input;
 mod paint;
 mod popup;
+mod stacking;

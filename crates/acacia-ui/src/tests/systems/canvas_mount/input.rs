@@ -13,7 +13,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 /// Where `#panel`'s content box, at (92, 72) and 376 by 276, has the mounted
 /// `#target` and `#field` under it, clear of `#cover` at (100, 100).
-const ON_TARGET: [f32; 2] = [300.0, 200.0];
+pub(super) const ON_TARGET: [f32; 2] = [300.0, 200.0];
 const ON_FIELD: [f32; 2] = [102.0, 82.0];
 /// On `#cover`, which the host draws after the panel.
 const ON_COVER: [f32; 2] = [120.0, 120.0];
@@ -45,7 +45,7 @@ pub(super) fn settle(world: &mut World) {
 }
 
 /// Mount a canvas of [`CONTROLS_DOC`] at `element` of `host`.
-fn mount_controls(
+pub(super) fn mount_controls(
     world: &mut World,
     host: acacia_core::Entity,
     element: UiElementId,

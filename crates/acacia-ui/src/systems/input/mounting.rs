@@ -5,8 +5,11 @@
 //! host's own hit test lands on the element or on what it holds, and so
 //! nowhere a later box or a popup of the host is drawn over it. Its popups are
 //! drawn over the whole window instead, so a pointer on one reaches it
-//! wherever it is. A pointer that reaches a mounted canvas is over nothing on
-//! its hosts, the way a pointer over a nested browsing context has left its
+//! wherever it is. Where a pointer reaches several mounted canvases -- mounted
+//! at one element, at nested elements, or one's popup over another's box --
+//! the one drawn highest takes it, the way the topmost of overlapping elements
+//! does. A pointer a mounted canvas takes is over nothing on the canvases
+//! around it, the way a pointer over a nested browsing context has left its
 //! parent document. A pointer a canvas holds stays that canvas's wherever it
 //! travels until it lifts.
 
@@ -43,83 +46,35 @@ impl Pointing {
         ) else {
             return Self { positions };
         };
-        let count = pointers.all().len();
-        // Which pointers reached each canvas, and which of those a canvas
-        // mounted in it took.
-        let mut reached: HashMap<Entity, Vec<bool>> = HashMap::new();
-        let mut taken: HashMap<Entity, Vec<bool>> = HashMap::new();
+        let mut reading = Reading {
+            store: &store,
+            captures: &captures,
+            window,
+            pointers,
+            reached: HashMap::new(),
+            roots: HashMap::new(),
+            tops: HashMap::new(),
+        };
         // Backwards, every host is read before what is mounted in it.
         for &entity in canvases.iter().rev() {
             let Some(state) = store.get(entity) else {
                 continue;
             };
-            let Some(mount) = state.mount else {
+            if state.mount.is_none() {
                 if state.render_mode != crate::canvas::RenderMode::WorldSpace {
                     let read = canvas_pointer_positions(state, frame_context, pointers, None);
                     positions.insert(entity, read);
                 }
-                reached.insert(entity, vec![true; count]);
+                reading
+                    .reached
+                    .insert(entity, vec![true; pointers.all().len()]);
+                reading.roots.insert(entity, entity);
                 continue;
-            };
-            let host = mount.target.host;
-            let mut mine = vec![None; count];
-            let mut reaches = vec![false; count];
-            let from_host = mount.placement.and_then(|placement| {
-                Some((placement, placement.to_host.inverse()?, store.get(host)?))
-            });
-            if let Some((placement, from_host, host_state)) = from_host {
-                let at_host = positions.get(&host).cloned().unwrap_or_default();
-                let host_reached = reached.get(&host).cloned().unwrap_or_default();
-                for (index, frame) in pointers.all().iter().enumerate() {
-                    let Some(at) = at_host.get(index).copied().flatten() else {
-                        continue;
-                    };
-                    let position = from_host.apply(at);
-                    mine[index] = Some(position);
-                    let [width, height] = placement.size;
-                    let in_box = host_reached.get(index) == Some(&true)
-                        && (0.0..=width).contains(&position[0])
-                        && (0.0..=height).contains(&position[1])
-                        && shows(host_state, at, placement.node);
-                    reaches[index] = holds(&captures, window, frame, entity, state)
-                        || (!captures.is_bound_elsewhere(window, frame.pointer, entity)
-                            && !holds(&captures, window, frame, host, host_state)
-                            && (in_box || on_open_popup(state, position)));
-                }
             }
-            // What a canvas takes, every canvas it is mounted in loses: a popup
-            // is drawn over the window, so it can be outside its host's box
-            // and over a host further out.
-            let mut outer = Some(host);
-            for _ in 0..canvases.len() {
-                let Some(current) = outer else {
-                    break;
-                };
-                let took = taken.entry(current).or_insert_with(|| vec![false; count]);
-                for (took, &reach) in took.iter_mut().zip(&reaches) {
-                    *took |= reach;
-                }
-                outer = store
-                    .get(current)
-                    .and_then(|state| state.mount)
-                    .map(|mount| mount.target.host);
-            }
+            let mine = reading.mounted(&positions, entity, state);
             positions.insert(entity, mine);
-            reached.insert(entity, reaches);
         }
-        // A canvas sees a pointer that reached it and that nothing mounted in
-        // it took.
-        for (entity, list) in &mut positions {
-            let reached = reached.get(entity);
-            let taken = taken.get(entity);
-            for (index, position) in list.iter_mut().enumerate() {
-                let sees = reached.is_some_and(|reached| reached.get(index) == Some(&true))
-                    && !taken.is_some_and(|taken| taken.get(index) == Some(&true));
-                if !sees {
-                    *position = None;
-                }
-            }
-        }
+        reading.settle(&mut positions);
         Self { positions }
     }
 
@@ -127,6 +82,116 @@ impl Pointing {
     /// them.
     pub(super) fn positions(&self, canvas: Entity) -> Vec<Option<[f32; 2]>> {
         self.positions.get(&canvas).cloned().unwrap_or_default()
+    }
+}
+
+/// How high a mounted canvas is under a pointer that reaches it. One holding
+/// the pointer is above every other. The rest are as high as the layer of
+/// theirs the pointer is on was last drawn, and one never drawn is under every
+/// one that was.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Rank {
+    Drawn(Option<u32>),
+    Held,
+}
+
+/// What reading one window's mounted canvases has found so far.
+struct Reading<'a> {
+    store: &'a UiDocumentStore,
+    captures: &'a UiPointerCapture,
+    window: WindowId,
+    pointers: &'a PointerFrames,
+    /// Which pointers reached each canvas, before any was taken from it.
+    reached: HashMap<Entity, Vec<bool>>,
+    /// The canvas the window holds at the end of each canvas's chain of hosts.
+    roots: HashMap<Entity, Entity>,
+    /// Under each such canvas, the mounted canvas drawn highest of those each
+    /// pointer reached.
+    tops: HashMap<Entity, Vec<Option<(Rank, Entity)>>>,
+}
+
+impl Reading<'_> {
+    /// Where every pointer is on the mounted canvas `entity`, read through its
+    /// host, noting which ones reach it and how high.
+    fn mounted(
+        &mut self,
+        positions: &HashMap<Entity, Vec<Option<[f32; 2]>>>,
+        entity: Entity,
+        state: &MountedUiInstance,
+    ) -> Vec<Option<[f32; 2]>> {
+        let count = self.pointers.all().len();
+        let mut mine = vec![None; count];
+        let mut reaches = vec![false; count];
+        let Some(mount) = state.mount else {
+            return mine;
+        };
+        let host = mount.target.host;
+        let root = self.roots.get(&host).copied().unwrap_or(host);
+        self.roots.insert(entity, root);
+        let from_host = mount.placement.and_then(|placement| {
+            Some((
+                placement,
+                placement.to_host.inverse()?,
+                self.store.get(host)?,
+            ))
+        });
+        if let Some((placement, from_host, host_state)) = from_host {
+            let at_host = positions.get(&host).cloned().unwrap_or_default();
+            let host_reached = self.reached.get(&host).cloned().unwrap_or_default();
+            let tops = self.tops.entry(root).or_insert_with(|| vec![None; count]);
+            for (index, frame) in self.pointers.all().iter().enumerate() {
+                let Some(at) = at_host.get(index).copied().flatten() else {
+                    continue;
+                };
+                let position = from_host.apply(at);
+                mine[index] = Some(position);
+                let [width, height] = placement.size;
+                let in_box = host_reached.get(index) == Some(&true)
+                    && (0.0..=width).contains(&position[0])
+                    && (0.0..=height).contains(&position[1])
+                    && shows(host_state, at, placement.node);
+                let layers = mount.layers;
+                let rank = if holds(self.captures, self.window, frame, entity, state) {
+                    Rank::Held
+                } else if self
+                    .captures
+                    .is_bound_elsewhere(self.window, frame.pointer, entity)
+                    || holds(self.captures, self.window, frame, host, host_state)
+                {
+                    continue;
+                } else if on_open_popup(state, position) {
+                    Rank::Drawn(layers.map(|layers| layers.popups))
+                } else if in_box {
+                    Rank::Drawn(layers.map(|layers| layers.document))
+                } else {
+                    continue;
+                };
+                reaches[index] = true;
+                if tops[index].is_none_or(|(highest, _)| rank > highest) {
+                    tops[index] = Some((rank, entity));
+                }
+            }
+        }
+        self.reached.insert(entity, reaches);
+        mine
+    }
+
+    /// Leave each pointer with the mounted canvas drawn highest of those it
+    /// reached: every other canvas under the same window canvas, that one
+    /// included, sees nothing of it.
+    fn settle(&self, positions: &mut HashMap<Entity, Vec<Option<[f32; 2]>>>) {
+        for (entity, list) in positions {
+            let reached = self.reached.get(entity);
+            let tops = self.roots.get(entity).and_then(|root| self.tops.get(root));
+            for (index, position) in list.iter_mut().enumerate() {
+                let top = tops.and_then(|tops| tops.get(index).copied().flatten());
+                let sees = reached.is_some_and(|reached| reached.get(index) == Some(&true))
+                    && top.is_none_or(|(_, top)| top == *entity);
+                if !sees {
+                    *position = None;
+                }
+            }
+        }
     }
 }
 

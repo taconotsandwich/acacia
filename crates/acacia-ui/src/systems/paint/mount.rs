@@ -12,6 +12,10 @@
 //! and through the map the mounted document was drawn through. The canvases
 //! mounted in one window canvas give theirs in the order their documents were
 //! drawn, so one drawn over another has its popups over the other's too.
+//!
+//! Each mounted document and each mounted canvas's popups is a layer over the
+//! ones drawn before it, and the canvas keeps where its two were. That is the
+//! order a pointer is taken in where it reaches several mounted canvases.
 
 use acacia_core::Entity;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
@@ -20,6 +24,7 @@ use acacia_ui_style::Transform;
 
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use crate::systems::coordinates::{content_rect, ChildSpace, NodeCoordinates};
+use crate::systems::mount::MountLayers;
 
 use super::builder::DrawListBuilder;
 use super::paint_node_cached;
@@ -36,6 +41,8 @@ pub(super) struct Mounts {
     /// order it drew them, each with what maps it into that canvas. Their
     /// popups are drawn once the window canvas has drawn its own.
     drawn: Vec<(usize, Transform)>,
+    /// How many layers of mounted canvases this paint has drawn so far.
+    layers: u32,
 }
 
 struct Pending {
@@ -50,6 +57,12 @@ impl Mounts {
     /// Take every mounted canvas that has a place out of `store`. One that has
     /// none stays, and is drawn nowhere.
     pub(super) fn take(store: &mut UiDocumentStore) -> Self {
+        // Every mounted canvas is undrawn until this paint draws it.
+        for (_, state) in store.iter_mut() {
+            if let Some(mount) = state.mount.as_mut() {
+                mount.layers = None;
+            }
+        }
         let placed: Vec<(Entity, Entity, u32)> = store
             .iter()
             .filter_map(|(&entity, state)| {
@@ -72,7 +85,15 @@ impl Mounts {
             pending,
             canvas: None,
             drawn: Vec::new(),
+            layers: 0,
         }
+    }
+
+    /// Count the layer about to be drawn, and answer its place.
+    fn layer(&mut self) -> u32 {
+        let layer = self.layers;
+        self.layers += 1;
+        layer
     }
 
     /// Put every mounted canvas back where [`Self::take`] found it.
@@ -112,6 +133,14 @@ pub(super) fn paint_canvas(
         let Some(mut mounted) = mounts.pending[index].state.take() else {
             continue;
         };
+        let layer = mounts.layer();
+        if let Some(layers) = mounted
+            .mount
+            .as_mut()
+            .and_then(|mount| mount.layers.as_mut())
+        {
+            layers.popups = layer;
+        }
         let scope = builder.enter_mount(base);
         let entity = mounts.pending[index].entity;
         paint_part(entity, &mut mounted, Part::Popups, mounts, builder);
@@ -218,6 +247,13 @@ pub(super) fn paint_at(
             .enter_mount(Transform::translation(content.x, content.y).then(coordinates.transform));
         if let Some(base) = builder.base() {
             mounts.drawn.push((index, base));
+        }
+        let layer = mounts.layer();
+        if let Some(mount) = state.mount.as_mut() {
+            mount.layers = Some(MountLayers {
+                document: layer,
+                popups: layer,
+            });
         }
         paint_part(entity, &mut state, Part::Document, mounts, builder);
         builder.leave_mount(scope);

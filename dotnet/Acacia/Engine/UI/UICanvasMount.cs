@@ -21,6 +21,9 @@ public sealed partial class UICanvas
     /// and takes input first. The mounted canvas's own popups, menus and
     /// tooltips are the window's: they are placed against the window, drawn
     /// over everything the host draws and take input wherever they are.
+    /// Where canvases mounted at one element, or at elements one inside
+    /// another, overlap, the one drawn over the others takes the pointer; one
+    /// mounted at an element is drawn over those mounted inside it.
     /// While mounted, the canvas is drawn on its host's window rather than
     /// <see cref="TargetWindow"/>.
     /// </remarks>

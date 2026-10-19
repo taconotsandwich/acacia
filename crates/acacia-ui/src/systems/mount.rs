@@ -25,6 +25,9 @@ pub(crate) struct CanvasMount {
     /// Where the element was when its host was last laid out, or `None` while
     /// it is not placed.
     pub(crate) placement: Option<MountPlacement>,
+    /// Where it was in the last paint of its window, or `None` while it was
+    /// not drawn.
+    pub(crate) layers: Option<MountLayers>,
 }
 
 impl CanvasMount {
@@ -32,8 +35,19 @@ impl CanvasMount {
         Self {
             target,
             placement: None,
+            layers: None,
         }
     }
+}
+
+/// When a mounted canvas's document and its popups were drawn, counted in
+/// layers from the start of the paint they were drawn in. A layer drawn later
+/// is over every layer drawn before it, so of two mounted canvases a pointer
+/// reaches, the one whose layer under it counts higher is on top there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct MountLayers {
+    pub(crate) document: u32,
+    pub(crate) popups: u32,
 }
 
 /// Where a mounted canvas sits: the content box of an element of its host.
