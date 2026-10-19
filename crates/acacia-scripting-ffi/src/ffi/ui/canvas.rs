@@ -246,9 +246,8 @@ pub unsafe extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCod
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        // A mount places the canvas, so the world removes it with the canvas.
         if world.remove_component::<acacia_ui::UICanvas>(e) {
-            // A mount places the canvas, so it goes with it.
-            world.remove_component::<acacia_ui::UICanvasMount>(e);
             StatusCode::Ok
         } else {
             set_last_error("entity has no UICanvas");

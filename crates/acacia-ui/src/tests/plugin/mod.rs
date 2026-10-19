@@ -11,7 +11,7 @@ use acacia_ui_api::{
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 
 use crate::action_stream::UiActionStream;
-use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
 use crate::CompiledUiDocument;
 
 mod commands;
@@ -276,5 +276,37 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
     assert!(
         cursor <= batch.next_cursor.get(),
         "the batch advances the cursor past the mount"
+    );
+}
+
+#[test]
+fn removing_a_canvas_removes_the_mount_that_placed_it() {
+    let mut app = App::new();
+    app.add_plugin(UiPlugin);
+    let [host, child] = [(); 2].map(|()| {
+        let canvas = app.world.spawn();
+        app.world
+            .add_component(canvas, overlay_canvas(loaded_ui_document(ACTION_DOC)));
+        canvas
+    });
+    let mount = UICanvasMount {
+        host,
+        element: acacia_ui_api::UiElementId::new(1, 1),
+    };
+    app.world.add_component(child, mount);
+
+    assert!(app.world.remove_component::<UICanvas>(child));
+    assert!(
+        app.world.get_component::<UICanvasMount>(child).is_none(),
+        "a mount places a canvas, so it goes with it"
+    );
+
+    app.world
+        .add_component(child, overlay_canvas(loaded_ui_document(ACTION_DOC)));
+    app.world.add_component(child, mount);
+    assert!(app.world.remove_component::<UICanvasMount>(child));
+    assert!(
+        app.world.get_component::<UICanvas>(child).is_some(),
+        "a canvas that is no longer mounted is drawn on its own window"
     );
 }

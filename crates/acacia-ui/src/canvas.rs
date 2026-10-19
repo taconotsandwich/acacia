@@ -1,4 +1,4 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, RemovalPolicy};
 use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
 use acacia_window::WindowId;
@@ -72,7 +72,8 @@ pub struct UICanvas {
 /// mount is not saved with a scene.
 ///
 /// [`set_canvas_mount`] sets one, and refuses a mount that would draw a canvas
-/// inside itself.
+/// inside itself. A mount places the canvas it is on, so removing the canvas
+/// removes the mount with it.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct UICanvasMount {
     pub host: Entity,
@@ -155,4 +156,23 @@ pub fn set_canvas_mount(
 /// Whether `entity` is alive and carries a canvas.
 fn is_canvas(world: &World, entity: Entity) -> bool {
     world.is_alive(entity) && world.get_component::<UICanvas>(entity).is_some()
+}
+
+/// Register the canvas components on `world`, a mount going with the canvas
+/// it places whenever that canvas is removed.
+pub fn register_canvas_components(world: &mut World) {
+    let canvas = world.register_component::<UICanvas>("UICanvas");
+    let mount = world.register_component::<UICanvasMount>("UICanvasMount");
+    let placed = world.component_registry().get(mount).is_some_and(|info| {
+        info.required_components
+            .iter()
+            .any(|required| required.type_id == canvas)
+    });
+    if placed {
+        return;
+    }
+    // No default: a mount alone adds no canvas, it is only removed with one.
+    let mut registry = world.component_registry_mut();
+    registry.add_required_by_id(mount, canvas, "UICanvas", None, RemovalPolicy::Cascade);
+    registry.rebuild_required_by();
 }

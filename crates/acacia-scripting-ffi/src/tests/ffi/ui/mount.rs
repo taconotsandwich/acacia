@@ -1,9 +1,9 @@
 use super::*;
 
-/// [`setup`] with mounts.
+/// [`setup`] with mounts, registered as the UI plugin registers them.
 fn mount_world() -> World {
     let mut world = setup();
-    world.register_component::<acacia_ui::UICanvasMount>("UICanvasMount");
+    acacia_ui::register_canvas_components(&mut world);
     world
 }
 

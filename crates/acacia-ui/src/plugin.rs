@@ -156,9 +156,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         server.register_loader(acacia_ui_text::FontLoader);
     }
 
-    app.world.register_component::<crate::UICanvas>("UICanvas");
-    app.world
-        .register_component::<crate::UICanvasMount>("UICanvasMount");
+    crate::canvas::register_canvas_components(&mut app.world);
     app.world
         .register_component::<crate::TextRenderer>("TextRenderer");
 
