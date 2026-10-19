@@ -37,7 +37,9 @@ pub use project::{
 };
 pub use rust_producer::RustDeclarationProducer;
 
-use bootstrap::{resolve_callback, StartupResultFn, StartupShutdownFn, StartupStringFn};
+use bootstrap::{
+    resolve_callback, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn,
+};
 use paths::resolve_dotnet_dir;
 
 static MANAGED_EDITOR_DOTNET: std::sync::OnceLock<acacia_scripting_build::DotnetSdk> =
@@ -154,10 +156,40 @@ pub fn disabled_commands() -> Result<Vec<String>, ManagedEditorInvokeError> {
     let mut ptr: *mut u8 = std::ptr::null_mut();
     let mut len: i32 = 0;
     let rc = unsafe { read(&mut ptr, &mut len) };
+    startup_strings(rc, ptr, len, host, &editor_dll)
+}
+
+/// Run one stage of the loaded editor code's build processors, as the
+/// JSON `BuildStage` writes, and return the ones that threw.
+pub fn run_build_processors(stage_json: &str) -> Result<Vec<String>, ManagedEditorInvokeError> {
+    let bytes = stage_json.as_bytes();
+    let bytes_len =
+        i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let (host, editor_dll) = bound_editor_host()?;
+    let run = resolve_callback::<StartupStringResultFn>(
+        host.runtime(),
+        &editor_dll,
+        "RunStartupBuildProcessors",
+    )?;
+    let mut ptr: *mut u8 = std::ptr::null_mut();
+    let mut len: i32 = 0;
+    let rc = unsafe { run(bytes.as_ptr(), bytes_len, &mut ptr, &mut len) };
+    startup_strings(rc, ptr, len, host, &editor_dll)
+}
+
+/// The JSON string list a startup call returned in its pinned buffer, or
+/// the error it reported.
+fn startup_strings(
+    rc: i32,
+    ptr: *mut u8,
+    len: i32,
+    host: &acacia_script_cs::hosting::bridge::CoreClrHost,
+    editor_dll: &Path,
+) -> Result<Vec<String>, ManagedEditorInvokeError> {
     if rc != 0 {
         return Err(ManagedEditorInvokeError::BootstrapFailed {
             code: rc,
-            detail: bootstrap::read_error(host.runtime(), &editor_dll),
+            detail: bootstrap::read_error(host.runtime(), editor_dll),
         });
     }
     let len = usize::try_from(len)

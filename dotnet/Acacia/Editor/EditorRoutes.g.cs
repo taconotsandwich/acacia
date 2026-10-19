@@ -181,10 +181,6 @@ internal static class EditorRoutes
     internal const string BUILD_BUILD_PIPELINE_BUILD = "Acacia.Editor.Build.BuildPipeline.Build";
     internal const string BUILD_BUILD_PIPELINE_BUILD_AND_RUN = "Acacia.Editor.Build.BuildPipeline.BuildAndRun";
     internal const string BUILD_BUILD_PIPELINE_CLEAN = "Acacia.Editor.Build.BuildPipeline.Clean";
-    internal const string BUILD_BUILD_PIPELINE_REGISTER_PROCESSOR = "Acacia.Editor.Build.BuildPipeline.RegisterProcessor";
-    internal const string BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS = "Acacia.Editor.Build.BuildPipeline.GetRegisteredProcessors";
-    internal const string BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS = "Acacia.Editor.Build.BuildPipeline.RunPreprocessProcessors";
-    internal const string BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS = "Acacia.Editor.Build.BuildPipeline.RunPostprocessProcessors";
     internal const string EDITOR_EVENTS_SUBSCRIBE = "Acacia.Editor.EditorEvents.Subscribe";
     internal const string EDITOR_EVENTS_UNSUBSCRIBE = "Acacia.Editor.EditorEvents.Unsubscribe";
     internal const string DIAGNOSTICS_EDITOR_PROFILER_CONFIG = "Acacia.Editor.Diagnostics.EditorProfiler.Config";

@@ -20,6 +20,8 @@ public enum BuildTarget
     Web,
     Ios,
     Android,
+    IosSimulator,
+    Bare,
 }
 
 public enum BuildConfiguration
@@ -70,12 +72,21 @@ public sealed record BuildReport(
     IReadOnlyList<string> Warnings,
     IReadOnlyList<string> Errors);
 
+/// <summary>
+/// Runs around every player build the editor makes. The editor finds each
+/// subclass in the loaded editor code by its base class and creates it with
+/// its parameterless constructor for each call. Processors run in
+/// <c>[ExecutionOrder]</c> order, lowest first; equal ones in assembly reference
+/// order, then by type full name.
+/// </summary>
 public abstract class BuildProcessor
 {
+    /// <summary>Before the player build starts. A throw fails the build, which then does not run.</summary>
     public virtual void OnPreprocessBuild(BuildProfile profile)
     {
     }
 
+    /// <summary>After the player build finished, with its report, whether it succeeded or not.</summary>
     public virtual void OnPostprocessBuild(BuildReport report)
     {
     }
@@ -109,20 +120,4 @@ public static class BuildPipeline
 
     public static void Clean(BuildProfileId id) =>
         EditorApi.Invoke(EditorRoutes.BUILD_BUILD_PIPELINE_CLEAN, EditorApi.Arg("id", id));
-
-    public static void RegisterProcessor<TProcessor>(Func<TProcessor> factory)
-        where TProcessor : BuildProcessor =>
-        EditorApi.Invoke(
-            EditorRoutes.BUILD_BUILD_PIPELINE_REGISTER_PROCESSOR,
-            EditorApi.Arg("processorType", typeof(TProcessor)),
-            EditorApi.Arg("factory", factory));
-
-    public static IReadOnlyList<Type> GetRegisteredProcessors() =>
-        EditorApi.Invoke<IReadOnlyList<Type>>(EditorRoutes.BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS);
-
-    public static void RunPreprocessProcessors(BuildProfile profile) =>
-        EditorApi.Invoke(EditorRoutes.BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS, EditorApi.Arg("profile", profile));
-
-    public static void RunPostprocessProcessors(BuildReport report) =>
-        EditorApi.Invoke(EditorRoutes.BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS, EditorApi.Arg("report", report));
 }

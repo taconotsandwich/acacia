@@ -180,11 +180,7 @@ pub fn command(
     if run && !BuildPanel::from_snapshot(&session.read().snapshot).run_supported {
         return Some(Err("Build & Run is unavailable for this target.".into()));
     }
-    let start = session.with_services(move |services| {
-        services
-            .background()
-            .start_selected_platform_build(&mut services.session().borrow_mut(), run)
-    });
+    let start = session.with_services(move |services| services.start_player_build(run));
     Some(match start {
         Some(start) => {
             workflow.is_building |= start.worker_started;

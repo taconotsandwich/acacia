@@ -22,6 +22,7 @@ public static partial class EditorPluginBootstrap
     };
 
     private static System.Runtime.InteropServices.GCHandle resultHandle;
+    private static System.Runtime.InteropServices.GCHandle buildFailuresHandle;
     private static EditorPluginStartupSession? startupSession;
     private static EditorPluginStartupSession? pendingSession;
 
@@ -138,6 +139,31 @@ public static partial class EditorPluginBootstrap
     public static unsafe int RaiseStartupEvent(byte* eventJsonPtr, int eventJsonLen) =>
         WithStartupSession(eventJsonPtr, eventJsonLen, (session, eventJson) => session.RaiseEvent(eventJson));
 
+    /// <summary>
+    /// Run one stage of the loaded session's build processors and write the
+    /// ones that threw as a JSON array. The buffer stays pinned for the
+    /// native caller until the next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupBuildProcessors))]
+    public static unsafe int RunStartupBuildProcessors(
+        byte* stageJsonPtr,
+        int stageJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        IReadOnlyList<string> failures = Array.Empty<string>();
+        var code = WithStartupSession(
+            stageJsonPtr,
+            stageJsonLen,
+            (session, stageJson) => failures = session.RunBuildProcessors(stageJson));
+        if (code == 0)
+        {
+            PinStrings(ref buildFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+        }
+
+        return code;
+    }
+
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static void ShutdownStartupSession()
     {
@@ -242,7 +268,8 @@ public static partial class EditorPluginBootstrap
 
     private static EditorStartupDeclarations CreateDeclarations(
         IReadOnlyList<Assembly> pluginAssemblies,
-        IReadOnlyList<EditorHookEntry> hooks) =>
+        IReadOnlyList<EditorHookEntry> hooks,
+        IReadOnlyList<Type> buildProcessors) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -254,7 +281,7 @@ public static partial class EditorPluginBootstrap
             AssetPreviewProviderRegistry.GetRegisteredProviders().Select(ToDto).ToArray(),
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
             InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
-            BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
+            buildProcessors.Select(ToTypeDto).ToArray(),
             hooks.Select(ToDto).ToArray(),
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -404,6 +431,27 @@ public static partial class EditorPluginBootstrap
             bytes,
             System.Runtime.InteropServices.GCHandleType.Pinned);
         *resultJsonPtr = (byte*)resultHandle.AddrOfPinnedObject();
+        *resultJsonLen = bytes.Length;
+    }
+
+    // Write `strings` as a JSON array pinned in `handle`, which keeps it for
+    // the native caller until the next call of its kind.
+    private static unsafe void PinStrings(
+        ref System.Runtime.InteropServices.GCHandle handle,
+        IReadOnlyList<string> strings,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        if (handle.IsAllocated)
+        {
+            handle.Free();
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(strings, JsonOptions));
+        handle = System.Runtime.InteropServices.GCHandle.Alloc(
+            bytes,
+            System.Runtime.InteropServices.GCHandleType.Pinned);
+        *resultJsonPtr = (byte*)handle.AddrOfPinnedObject();
         *resultJsonLen = bytes.Length;
     }
 

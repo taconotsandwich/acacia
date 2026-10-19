@@ -73,7 +73,6 @@ public static class FixtureHooks
                 "Fixture Sprite Inspector",
                 70),
             () => new FixtureInspectorEditor());
-        BuildPipeline.RegisterProcessor(() => new global::Fixture.Build.StripDebugSymbols());
     }
 }
 

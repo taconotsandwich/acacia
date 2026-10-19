@@ -118,7 +118,6 @@ public sealed partial class EditorApiSurfaceTests
             new WorldDocument(worldDocumentId).SaveAs("assets/worlds/alt.acacia");
             new Viewport(viewportId).Mode = ViewportMode.Play;
             EditorAssets.Import("assets/hero.png", importOptions);
-            BuildPipeline.RegisterProcessor<SampleBuildProcessor>(() => new SampleBuildProcessor());
         }
 
         var rename = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.Rename");
@@ -136,12 +135,6 @@ public sealed partial class EditorApiSurfaceTests
         var import = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
         Assert.Equal("assets/hero.png", import.Arguments["path"]);
         Assert.Equal(importOptions, import.Arguments["options"]);
-
-        var registerProcessor = Assert.Single(
-            bridge.Calls,
-            call => call.Api == "Acacia.Editor.Build.BuildPipeline.RegisterProcessor");
-        Assert.Equal(typeof(SampleBuildProcessor), registerProcessor.Arguments["processorType"]);
-        Assert.IsType<Func<SampleBuildProcessor>>(registerProcessor.Arguments["factory"]);
     }
 
     [Fact]

@@ -49,10 +49,13 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorMenuValidatorModel> MenuValidators = new List<EditorMenuValidatorModel>();
             public readonly List<EditorShortcutModel> Shortcuts = new List<EditorShortcutModel>();
             public readonly List<EditorWindowModel> Windows = new List<EditorWindowModel>();
+            public readonly List<EditorProcessorModel> BuildProcessors = new List<EditorProcessorModel>();
 
             // A validator is listed only beside its item, so it never makes a
             // table on its own.
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Shortcuts.Count == 0 && Windows.Count == 0;
+            public bool IsEmpty =>
+                Hooks.Count == 0 && MenuItems.Count == 0 && Shortcuts.Count == 0 && Windows.Count == 0 &&
+                BuildProcessors.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -119,6 +122,7 @@ namespace Acacia.SourceGenerator
             }
 
             INamedTypeSymbol? windowBase = compilation.GetTypeByMetadataName(EditorNamespace + ".Windows.EditorWindow");
+            INamedTypeSymbol? buildProcessorBase = compilation.GetTypeByMetadataName(BuildProcessorType);
             var scan = new EditorDeclarationScan();
             var menus = new EditorMenuScan();
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
@@ -126,6 +130,11 @@ namespace Acacia.SourceGenerator
                 if (windowBase is not null && InheritsFrom(type, windowBase))
                 {
                     AddEditorWindow(compilation, scan, type, windowBase);
+                }
+
+                if (buildProcessorBase is not null && InheritsFrom(type, buildProcessorBase))
+                {
+                    AddEditorProcessor(compilation, scan, scan.BuildProcessors, type, "BuildProcessor");
                 }
 
                 foreach (ISymbol member in type.GetMembers())
@@ -152,6 +161,7 @@ namespace Acacia.SourceGenerator
             });
             ResolveEditorMenuValidators(scan, menus);
             scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
+            SortEditorProcessors(scan.BuildProcessors);
             return scan;
         }
 
@@ -225,20 +235,21 @@ namespace Acacia.SourceGenerator
         }
 
         // [ExecutionOrder] on the hook method, else on its class; 0 without one.
-        private static int HookOrder(IMethodSymbol method)
+        private static int HookOrder(IMethodSymbol method) =>
+            ExecutionOrder(method) ?? ExecutionOrder(method.ContainingType) ?? 0;
+
+        // The [ExecutionOrder] declared on the symbol itself, or null.
+        private static int? ExecutionOrder(ISymbol symbol)
         {
-            foreach (ISymbol symbol in new ISymbol[] { method, method.ContainingType })
+            foreach (AttributeData attribute in symbol.GetAttributes())
             {
-                foreach (AttributeData attribute in symbol.GetAttributes())
-                {
-                    if (IsExactEngineType(attribute.AttributeClass, "ExecutionOrderAttribute") &&
-                        attribute.ConstructorArguments.Length == 1 &&
-                        attribute.ConstructorArguments[0].Value is int order)
-                        return order;
-                }
+                if (IsExactEngineType(attribute.AttributeClass, "ExecutionOrderAttribute") &&
+                    attribute.ConstructorArguments.Length == 1 &&
+                    attribute.ConstructorArguments[0].Value is int order)
+                    return order;
             }
 
-            return 0;
+            return null;
         }
 
         private static void AddEditorMethod(
@@ -357,6 +368,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("            });");
             }
 
+            AppendEditorProcessors(sb, scan);
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

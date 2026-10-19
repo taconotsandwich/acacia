@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Build;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 
@@ -146,6 +147,7 @@ public sealed class EditorDeclarationTable
     private readonly List<AssetActionDescriptor> assetActions = new();
     private readonly List<NodeCreationDescriptor> nodeCreations = new();
     private readonly List<EditorWindowEntry> windows = new();
+    private readonly List<EditorBuildProcessorEntry> buildProcessors = new();
 
     private EditorDeclarationTable()
     {
@@ -156,6 +158,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorWindowEntry> Windows => windows;
 
     internal IReadOnlyList<EditorMenuValidatorEntry> Validators => validators;
+
+    internal IReadOnlyList<EditorBuildProcessorEntry> BuildProcessors => buildProcessors;
 
     /// <summary>The shortcuts limited to a window, registered once the windows are.</summary>
     internal IEnumerable<EditorShortcutEntry> WindowShortcuts => shortcuts.Where(entry => entry.Context is not null);
@@ -209,6 +213,13 @@ public sealed class EditorDeclarationTable
     /// </summary>
     public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields) =>
         windows.Add(new EditorWindowEntry(windowType, create, fields));
+
+    /// <summary>
+    /// A <see cref="Acacia.Editor.Build.BuildProcessor"/> subclass, its <c>[ExecutionOrder]</c>
+    /// and a factory that creates it for each build.
+    /// </summary>
+    public void BuildProcessor(Type processorType, int order, Func<BuildProcessor> create) =>
+        buildProcessors.Add(new EditorBuildProcessorEntry(processorType, order, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName) =>

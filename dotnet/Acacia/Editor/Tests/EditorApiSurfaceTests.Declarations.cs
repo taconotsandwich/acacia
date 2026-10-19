@@ -26,8 +26,8 @@ public sealed partial class EditorApiSurfaceTests
                 session.Declarations.Hooks);
 
             // The session runs its own copy of this assembly; the build
-            // processor the fixture plugin registers is the way to reach it.
-            var loaded = BuildPipeline.GetRegisteredProcessors()
+            // processor it found there is the way to reach it.
+            var loaded = session.BuildProcessorTypes
                 .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
             var runs = loaded.GetType(typeof(DeclaredMenuItems).FullName!)!
                 .GetProperty(nameof(DeclaredMenuItems.Runs), BindingFlags.Public | BindingFlags.Static)!;

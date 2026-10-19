@@ -18,6 +18,8 @@ pub struct BuildUpdate {
     pub warnings: Vec<String>,
     pub enter_play: bool,
     pub extension_reload: Option<EditorExtensionReload>,
+    /// Player builds that ended, whose build postprocessors are still to run.
+    pub player_builds: Vec<PlayerBuildReport>,
 }
 
 pub struct EditorExtensionReload {
@@ -29,6 +31,7 @@ impl BuildService {
         let completions = self.poll_completions(session);
         let mut update = BuildUpdate {
             refresh_hints: completions.refresh_hints,
+            player_builds: std::mem::take(&mut self.player_builds),
             ..Default::default()
         };
         for event in completions.events {
@@ -154,6 +157,15 @@ impl BuildUpdate {
                     ));
                 self.extend_hints(&[EditorRefreshHint::Console]);
             }
+        }
+    }
+
+    /// Run the build postprocessors of the player builds that ended. Call
+    /// with no session borrow held: they run editor code.
+    pub fn complete_player_builds(&mut self, services: &crate::editor_services::EditorServices) {
+        for report in std::mem::take(&mut self.player_builds) {
+            services.postprocess_player_build(report);
+            self.extend_hints(&[EditorRefreshHint::Console]);
         }
     }
 }

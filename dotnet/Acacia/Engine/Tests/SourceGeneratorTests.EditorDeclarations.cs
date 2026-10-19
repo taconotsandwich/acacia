@@ -117,6 +117,12 @@ public partial class SourceGeneratorTests
                 public void Window(Type windowType, Func<Acacia.Editor.Windows.EditorWindow>? create, EditorWindowField[] fields) =>
                     Entries.Add($"window {windowType.FullName} {(create is null ? "fixed" : "creatable")} [{string.Join(",", Array.ConvertAll(fields, field => field.DeclaringType.Name + "." + field.Name))}]");
 
+                public void BuildProcessor(Type processorType, int order, Func<Acacia.Editor.Build.BuildProcessor> create)
+                {
+                    Entries.Add($"buildProcessor {processorType.FullName} {order}");
+                    Runs.Add(() => create());
+                }
+
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
@@ -132,6 +138,18 @@ public partial class SourceGeneratorTests
         namespace Acacia.Editor.Windows
         {
             public abstract class EditorWindow { }
+        }
+
+        namespace Acacia.Editor.Build
+        {
+            public sealed class BuildProfile { }
+            public sealed class BuildReport { }
+
+            public abstract class BuildProcessor
+            {
+                public virtual void OnPreprocessBuild(BuildProfile profile) { }
+                public virtual void OnPostprocessBuild(BuildReport report) { }
+            }
         }
         """;
 

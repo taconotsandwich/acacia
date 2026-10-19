@@ -1,6 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text;
-using System.Text.Json;
 
 namespace Acacia.Editor;
 
@@ -19,20 +17,11 @@ public static partial class EditorPluginBootstrap
         IReadOnlyList<string> disabled = Array.Empty<string>();
         byte none = 0;
         var code = WithStartupSession(&none, 0, (session, _) => disabled = session.DisabledCommands());
-        if (code != 0)
+        if (code == 0)
         {
-            return code;
+            PinStrings(ref disabledCommandsHandle, disabled, resultJsonPtr, resultJsonLen);
         }
 
-        if (disabledCommandsHandle.IsAllocated)
-        {
-            disabledCommandsHandle.Free();
-        }
-
-        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(disabled, JsonOptions));
-        disabledCommandsHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-        *resultJsonPtr = (byte*)disabledCommandsHandle.AddrOfPinnedObject();
-        *resultJsonLen = bytes.Length;
-        return 0;
+        return code;
     }
 }

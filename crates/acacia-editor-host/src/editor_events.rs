@@ -13,6 +13,10 @@
 //! the code connects, after any change the code is told about, and after one
 //! of its commands ran. Every menu command that changes the editor makes such
 //! a change, so the state is read again after any of them.
+//!
+//! A player build runs the code's build processors: the preprocessors before
+//! it starts, the postprocessors after it ended. The build events follow on
+//! the next delivery, after the observed changes.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -21,6 +25,8 @@ use std::rc::Rc;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor::EditorTransactionId;
+
+use crate::builds::{BuildStage, PlayerBuild, PlayerBuildReport};
 
 /// A play-mode hook: the attribute editor code puts on a static method.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +63,10 @@ pub enum EditorEvent {
     },
     /// A change was recorded, undone or redone.
     UndoChanged,
+    /// A player build passed its build preprocessors.
+    BuildStarted(PlayerBuild),
+    /// A player build ended, and its build postprocessors ran.
+    BuildFinished(PlayerBuildReport),
 }
 
 impl EditorEvent {
@@ -72,6 +82,10 @@ impl EditorEvent {
                 "current": current,
             }),
             Self::UndoChanged => serde_json::json!({ "kind": "undoChanged" }),
+            Self::BuildStarted(build) => {
+                serde_json::json!({ "kind": "buildStarted", "build": build.to_json() })
+            }
+            Self::BuildFinished(report) => report.to_json("kind", "buildFinished"),
         }
         .to_string()
     }
@@ -83,6 +97,9 @@ pub trait EditorCode {
     fn raise(&self, event: &EditorEvent) -> Result<(), String>;
     /// The commands whose validators say they cannot run now.
     fn disabled_commands(&self) -> Result<Vec<String>, String>;
+    /// Run one stage of the build processors; the result lists the ones
+    /// that threw.
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String>;
 }
 
 /// The CoreCLR editor session.
@@ -108,6 +125,11 @@ impl EditorCode for ManagedEditorCode {
 
     fn disabled_commands(&self) -> Result<Vec<String>, String> {
         crate::managed_editor::disabled_commands().map_err(|error| error.to_string())
+    }
+
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
+        crate::managed_editor::run_build_processors(&stage.to_json())
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -158,6 +180,8 @@ pub struct EditorEvents {
     connected: RefCell<Option<(Rc<dyn EditorCode>, Observed)>>,
     disabled: RefCell<BTreeSet<String>>,
     menu_stale: Cell<bool>,
+    /// Events the editor raised rather than observed, in order.
+    pending: RefCell<Vec<EditorEvent>>,
 }
 
 impl EditorEvents {
@@ -166,12 +190,14 @@ impl EditorEvents {
     pub fn connect(&self, code: Rc<dyn EditorCode>, session: &EditorSession) {
         *self.connected.borrow_mut() = Some((code, Observed::of(session)));
         self.disabled.borrow_mut().clear();
+        self.pending.borrow_mut().clear();
         self.menu_stale.set(true);
     }
 
     pub fn disconnect(&self) {
         self.connected.borrow_mut().take();
         self.disabled.borrow_mut().clear();
+        self.pending.borrow_mut().clear();
         self.menu_stale.set(false);
     }
 
@@ -200,10 +226,52 @@ impl EditorEvents {
         }
     }
 
+    /// Run the build preprocessors before `build` starts. The first one that
+    /// throws fails the build, and the error says which and why. They call
+    /// back into the editor, so no session borrow may be held.
+    pub fn preprocess_build(&self, build: &PlayerBuild) -> Result<(), String> {
+        let Some(code) = self.code() else {
+            return Ok(());
+        };
+        match code.run_build_processors(&BuildStage::Preprocess(build)) {
+            Ok(failures) => failures.into_iter().next().map_or(Ok(()), Err),
+            Err(error) => Err(format!("Build preprocessors could not run: {error}")),
+        }
+    }
+
+    /// Tell the code `build` started, on the next delivery.
+    pub fn build_started(&self, build: PlayerBuild) {
+        self.raise_later(EditorEvent::BuildStarted(build));
+    }
+
+    /// Run the build postprocessors with how a build ended, then tell the
+    /// code it finished on the next delivery. One that throws does not stop
+    /// the others; the console says which and why. They call back into the
+    /// editor, so no session borrow may be held.
+    pub fn postprocess_build(&self, report: PlayerBuildReport, session: &RefCell<EditorSession>) {
+        let Some(code) = self.code() else {
+            return;
+        };
+        let failures = code
+            .run_build_processors(&BuildStage::Postprocess(&report))
+            .unwrap_or_else(|error| vec![format!("Build postprocessors could not run: {error}")]);
+        let mut console = session.borrow_mut();
+        for failure in failures {
+            console.push_console_entry(ConsoleEntry::error(failure, "build"));
+        }
+        self.raise_later(EditorEvent::BuildFinished(report));
+    }
+
+    fn raise_later(&self, event: EditorEvent) {
+        if self.connected.borrow().is_some() {
+            self.pending.borrow_mut().push(event);
+        }
+    }
+
     /// Tell the code what changed since it last heard, in a fixed order:
-    /// play mode, world, selection, undo. Handlers call back into the
-    /// editor, so no session borrow may be held. A change a handler makes is
-    /// told on the next delivery.
+    /// play mode, world, selection, undo, then the build events raised
+    /// since. Handlers call back into the editor, so no session borrow may
+    /// be held. A change a handler makes is told on the next delivery.
     pub fn deliver(&self, session: &RefCell<EditorSession>) {
         let (code, events) = {
             let mut connected = self.connected.borrow_mut();
@@ -211,7 +279,8 @@ impl EditorEvents {
                 return;
             };
             let next = Observed::of(&session.borrow());
-            let events = observed.changes(&next);
+            let mut events = observed.changes(&next);
+            events.append(&mut self.pending.borrow_mut());
             *observed = next;
             (Rc::clone(code), events)
         };

@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome};
 use acacia_editor::session::{
@@ -7,12 +8,13 @@ use acacia_editor::session::{
     EditorRefreshHint, EditorSession, ScriptReloadState,
 };
 use acacia_editor::state::ConsoleEntry;
-use acacia_engine_packages::PlatformBuildTargetSpec;
 
 mod workers;
 use workers::*;
 mod completion;
+mod player;
 mod workflow;
+pub use player::{BuildStage, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
 pub use workflow::{BuildFollowUp, BuildUpdate};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -76,6 +78,10 @@ pub struct BuildService {
     platform_rx: std::sync::mpsc::Receiver<PlatformBuildMessage>,
     active: Option<ActiveBuild>,
     follow_up: Option<(EditorJobId, BuildFollowUp)>,
+    /// The running player build, and when it started.
+    player: Option<(EditorJobId, PlayerBuild, Instant)>,
+    /// Player builds that ended since the last poll.
+    player_builds: Vec<PlayerBuildReport>,
 }
 
 impl Default for BuildService {
@@ -98,6 +104,8 @@ impl BuildService {
             platform_rx,
             active: None,
             follow_up: None,
+            player: None,
+            player_builds: Vec::new(),
         }
     }
 
@@ -192,32 +200,46 @@ impl BuildService {
         started(job_id, "Build Plugins started.", "build")
     }
 
-    pub fn start_platform(
-        &mut self,
-        session: &mut EditorSession,
-        target: &PlatformBuildTargetSpec,
-        profile: &str,
-        run: bool,
-    ) -> ScriptBuildStart {
+    /// Why a player build cannot start now, if it cannot: another build
+    /// runs, or the project does not enable platform builds.
+    pub fn refuse_platform(&self, session: &EditorSession) -> Option<ScriptBuildStart> {
         if self.active.is_some() {
-            return busy();
+            return Some(busy());
         }
         let capabilities =
             acacia_editor::project_capabilities::editor_package_capabilities_for_project(
                 Path::new(session.project_path()),
             );
-        if !capabilities.can_open_build_window {
-            return ScriptBuildStart {
-                result: EditorCommandResult::failed(
-                    "acacia-platform-build is not enabled.",
-                    "build",
-                    EditorCommandErrorKind::State,
-                    Vec::new(),
-                ),
-                job_id: None,
-                worker_started: false,
-            };
+        (!capabilities.can_open_build_window).then(|| ScriptBuildStart {
+            result: EditorCommandResult::failed(
+                "acacia-platform-build is not enabled.",
+                "build",
+                EditorCommandErrorKind::State,
+                Vec::new(),
+            ),
+            job_id: None,
+            worker_started: false,
+        })
+    }
+
+    /// Start `build`, whose build preprocessors passed. Its report follows
+    /// on a later poll however it ends, also when it cannot start.
+    pub fn start_platform(
+        &mut self,
+        session: &mut EditorSession,
+        build: PlayerBuild,
+        run: bool,
+    ) -> ScriptBuildStart {
+        if let Some(refused) = self.refuse_platform(session) {
+            self.player_builds.push(PlayerBuildReport {
+                build,
+                result: PlayerBuildResult::Failed,
+                duration: Duration::ZERO,
+                errors: vec![refused.result.message.clone()],
+            });
+            return refused;
         }
+        let PlayerBuild { target, profile } = build;
         let run = run && target.run_supported;
         let label = format!(
             "{} {} ({profile})",
@@ -250,6 +272,7 @@ impl BuildService {
                     cancel,
                     worker: Some(worker),
                 });
+                self.player = Some((job_id, build, Instant::now()));
                 let mut start = started(job_id, "Build started.", "build");
                 start.result.refresh_hints.push(EditorRefreshHint::Console);
                 start
@@ -260,6 +283,12 @@ impl BuildService {
                     EditorCommandErrorKind::ExternalTool,
                     "Build failed to start.",
                 );
+                self.player_builds.push(PlayerBuildReport {
+                    build,
+                    result: PlayerBuildResult::Failed,
+                    duration: Duration::ZERO,
+                    errors: vec![error.to_string()],
+                });
                 ScriptBuildStart {
                     result: EditorCommandResult::failed(
                         error.to_string(),
@@ -297,6 +326,7 @@ impl BuildService {
 
     pub fn shutdown(&mut self) {
         self.follow_up = None;
+        self.player = None;
         if let Some(mut active) = self.active.take() {
             active.cancel.cancel();
             if let Some(worker) = active.worker.take() {

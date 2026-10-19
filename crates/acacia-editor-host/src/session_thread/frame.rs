@@ -215,6 +215,7 @@ impl SessionState {
             now,
         );
         background.builds.complete_extensions(services);
+        background.builds.complete_player_builds(services);
         let surface = crate::game_view_metrics::game_view_surface_metrics(
             metrics.game_view,
             metrics.world,

@@ -1,3 +1,4 @@
+using Acacia.Editor.Build;
 using Acacia.Editor.World;
 
 namespace Acacia.Editor;
@@ -40,6 +41,20 @@ public static class EditorEvents
         remove => Unsubscribe(EditorEventKind.UndoChanged, value);
     }
 
+    /// <summary>A player build passed its build preprocessors and started.</summary>
+    public static event Action<BuildProfile>? BuildStarted
+    {
+        add => Subscribe(EditorEventKind.BuildStarted, value);
+        remove => Unsubscribe(EditorEventKind.BuildStarted, value);
+    }
+
+    /// <summary>A started player build ended, and its build postprocessors ran.</summary>
+    public static event Action<BuildReport>? BuildFinished
+    {
+        add => Subscribe(EditorEventKind.BuildFinished, value);
+        remove => Unsubscribe(EditorEventKind.BuildFinished, value);
+    }
+
     private static void Subscribe(EditorEventKind kind, Delegate? handler)
     {
         if (handler is not null)
@@ -69,4 +84,6 @@ internal enum EditorEventKind
     SelectionChanged,
     WorldChanged,
     UndoChanged,
+    BuildStarted,
+    BuildFinished,
 }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Acacia.Editor.Build;
 using Acacia.Editor.World;
 
 namespace Acacia.Editor;
@@ -76,6 +77,12 @@ internal sealed class ManagedEditorEventHost
                     case Action<string> world:
                         world((string)argument!);
                         break;
+                    case Action<BuildProfile> started:
+                        started((BuildProfile)argument!);
+                        break;
+                    case Action<BuildReport> finished:
+                        finished((BuildReport)argument!);
+                        break;
                 }
             }
             catch (Exception error)
@@ -123,6 +130,8 @@ internal sealed class ManagedEditorEventHost
             EditorEventKind.SelectionChanged => typeof(Action<SelectionChangedEvent>),
             EditorEventKind.WorldChanged => typeof(Action<string>),
             EditorEventKind.UndoChanged => typeof(Action),
+            EditorEventKind.BuildStarted => typeof(Action<BuildProfile>),
+            EditorEventKind.BuildFinished => typeof(Action<BuildReport>),
             _ => throw new ArgumentException($"Unknown editor event kind {kind}."),
         };
         if (handler.GetType() != expected)
@@ -149,6 +158,8 @@ internal sealed class ManagedEditorEventHost
                 new SelectionChangedEvent(Nodes(root.GetProperty("previous")), Nodes(root.GetProperty("current")))),
             "worldChanged" => (EditorEventKind.WorldChanged, root.GetProperty("path").GetString() ?? string.Empty),
             "undoChanged" => (EditorEventKind.UndoChanged, null),
+            "buildStarted" => (EditorEventKind.BuildStarted, PlayerBuildJson.Profile(root.GetProperty("build"))),
+            "buildFinished" => (EditorEventKind.BuildFinished, PlayerBuildJson.Report(root)),
             _ => throw new ArgumentException($"Unknown editor event '{kind}'."),
         };
     }

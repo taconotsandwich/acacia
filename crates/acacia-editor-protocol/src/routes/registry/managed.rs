@@ -31,10 +31,6 @@ managed_routes! {
     BUILD_BUILD_PIPELINE_BUILD => "Acacia.Editor.Build.BuildPipeline.Build";
     BUILD_BUILD_PIPELINE_BUILD_AND_RUN => "Acacia.Editor.Build.BuildPipeline.BuildAndRun";
     BUILD_BUILD_PIPELINE_CLEAN => "Acacia.Editor.Build.BuildPipeline.Clean";
-    BUILD_BUILD_PIPELINE_REGISTER_PROCESSOR => "Acacia.Editor.Build.BuildPipeline.RegisterProcessor";
-    BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS => "Acacia.Editor.Build.BuildPipeline.GetRegisteredProcessors";
-    BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS => "Acacia.Editor.Build.BuildPipeline.RunPreprocessProcessors";
-    BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS => "Acacia.Editor.Build.BuildPipeline.RunPostprocessProcessors";
     EDITOR_EVENTS_SUBSCRIBE => "Acacia.Editor.EditorEvents.Subscribe";
     EDITOR_EVENTS_UNSUBSCRIBE => "Acacia.Editor.EditorEvents.Unsubscribe";
     DIAGNOSTICS_EDITOR_PROFILER_CONFIG => "Acacia.Editor.Diagnostics.EditorProfiler.Config";

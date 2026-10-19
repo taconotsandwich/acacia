@@ -25,6 +25,7 @@ public static partial class EditorPluginBootstrap
         private EditorWindowEntry[] windowTypes = Array.Empty<EditorWindowEntry>();
         private EditorMenuValidatorEntry[] validators = Array.Empty<EditorMenuValidatorEntry>();
         private EditorShortcutEntry[] windowShortcuts = Array.Empty<EditorShortcutEntry>();
+        private ManagedBuildProcessors buildProcessors = ManagedBuildProcessors.Empty;
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
@@ -40,6 +41,9 @@ public static partial class EditorPluginBootstrap
         internal ManagedEditorWindowHost Windows => host.Windows;
 
         internal ManagedEditorEventHost Events => host.Events;
+
+        /// <summary>The <see cref="Acacia.Editor.Build.BuildProcessor"/> subclasses of the loaded code, in the order they run.</summary>
+        internal IReadOnlyList<Type> BuildProcessorTypes => buildProcessors.Types;
 
         /// <summary>The load context this session unloaded, held weakly, once it has stopped.</summary>
         internal WeakReference? UnloadedContext { get; private set; }
@@ -75,7 +79,11 @@ public static partial class EditorPluginBootstrap
                     session.windowTypes = tables.SelectMany(table => table.Windows).ToArray();
                     session.validators = tables.SelectMany(table => table.Validators).ToArray();
                     session.windowShortcuts = tables.SelectMany(table => table.WindowShortcuts).ToArray();
-                    session.Declarations = CreateDeclarations(session.assemblies, session.hooks);
+                    session.buildProcessors = new ManagedBuildProcessors(tables.SelectMany(table => table.BuildProcessors));
+                    session.Declarations = CreateDeclarations(
+                        session.assemblies,
+                        session.hooks,
+                        session.buildProcessors.Types);
                 });
                 return session;
             }
@@ -113,7 +121,7 @@ public static partial class EditorPluginBootstrap
                     }
                 }
 
-                Declarations = CreateDeclarations(assemblies, hooks);
+                Declarations = CreateDeclarations(assemblies, hooks, buildProcessors.Types);
             });
         }
 
@@ -163,6 +171,7 @@ public static partial class EditorPluginBootstrap
                 windowTypes = Array.Empty<EditorWindowEntry>();
                 validators = Array.Empty<EditorMenuValidatorEntry>();
                 windowShortcuts = Array.Empty<EditorShortcutEntry>();
+                buildProcessors = ManagedBuildProcessors.Empty;
                 assemblies = Array.Empty<Assembly>();
                 if (loadContext is not null)
                 {
@@ -221,6 +230,17 @@ public static partial class EditorPluginBootstrap
                 }
             });
             return disabled;
+        }
+
+        /// <summary>
+        /// Run one stage of the build processors, as the native editor sent it,
+        /// and return the ones that threw.
+        /// </summary>
+        public IReadOnlyList<string> RunBuildProcessors(string stageJson)
+        {
+            IReadOnlyList<string> failures = Array.Empty<string>();
+            Invoke(() => failures = buildProcessors.Run(stageJson));
+            return failures;
         }
 
         /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>

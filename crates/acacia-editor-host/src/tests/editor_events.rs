@@ -4,11 +4,15 @@ use crate::test_play_backend::{session, Backend};
 /// Editor code that writes down what it hears: each hook with the play
 /// mode it ran in, and each event as the JSON the managed code receives. Its
 /// validators disable the commands in `disabled`, and it counts the reads.
+/// Each build stage it runs is written down as its JSON plus the number of
+/// jobs, or null when a session borrow was held; the processors in
+/// `build_failures` throw.
 pub(crate) struct Recorder {
     session: Rc<RefCell<EditorSession>>,
     heard: RefCell<Vec<String>>,
     disabled: RefCell<Vec<String>>,
     menu_reads: Cell<usize>,
+    build_failures: RefCell<Vec<String>>,
     fail: bool,
 }
 
@@ -23,6 +27,7 @@ impl Recorder {
             heard: RefCell::default(),
             disabled: RefCell::default(),
             menu_reads: Cell::new(0),
+            build_failures: RefCell::default(),
             fail,
         }
     }
@@ -33,6 +38,11 @@ impl Recorder {
 
     fn disable(&self, commands: &[&str]) {
         *self.disabled.borrow_mut() = commands.iter().map(|id| id.to_string()).collect();
+    }
+
+    pub(crate) fn fail_builds(&self, failures: &[&str]) {
+        *self.build_failures.borrow_mut() =
+            failures.iter().map(|failure| failure.to_string()).collect();
     }
 }
 
@@ -66,6 +76,21 @@ impl EditorCode for Recorder {
             return Err("a validator threw".into());
         }
         Ok(self.disabled.borrow().clone())
+    }
+
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
+        let mut heard: serde_json::Value = serde_json::from_str(&stage.to_json()).unwrap();
+        heard["jobs"] = self
+            .session
+            .try_borrow_mut()
+            .map_or(serde_json::Value::Null, |session| {
+                session.jobs().len().into()
+            });
+        self.heard.borrow_mut().push(heard.to_string());
+        if self.fail {
+            return Err("the session is gone".into());
+        }
+        Ok(self.build_failures.borrow().clone())
     }
 }
 
@@ -204,4 +229,146 @@ fn menu_state_is_read_on_connect_after_any_change_and_after_a_command() {
 
     events.disconnect();
     assert!(events.command_enabled(BAKE), "no code, no validators");
+}
+
+fn web_build() -> PlayerBuild {
+    PlayerBuild {
+        target: acacia_engine_packages::platform_build_target("web").unwrap(),
+        profile: "release",
+    }
+}
+
+fn failed_web_build() -> PlayerBuildReport {
+    PlayerBuildReport {
+        build: web_build(),
+        result: crate::builds::PlayerBuildResult::Failed,
+        duration: std::time::Duration::from_millis(1500),
+        errors: vec!["link failed".into()],
+    }
+}
+
+fn build_console(session: &RefCell<EditorSession>) -> Vec<String> {
+    session
+        .borrow()
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .filter(|entry| entry.source == "build")
+        .map(|entry| entry.message)
+        .collect()
+}
+
+#[test]
+fn preprocess_fails_with_the_first_processor_that_threw() {
+    let session = editor();
+    let events = EditorEvents::default();
+    assert_eq!(
+        events.preprocess_build(&web_build()),
+        Ok(()),
+        "with no code there is nothing to run"
+    );
+
+    let code = Recorder::new(&session);
+    code.fail_builds(&["first", "second"]);
+    events.connect(code.clone(), &session.borrow());
+    assert_eq!(events.preprocess_build(&web_build()), Err("first".into()));
+    let heard: serde_json::Value = serde_json::from_str(&code.take()[0]).unwrap();
+    assert_eq!(
+        heard,
+        serde_json::json!({
+            "stage": "preprocess",
+            "build": { "target": "web", "label": "Web", "profile": "release" },
+            "jobs": 0,
+        })
+    );
+
+    events.connect(
+        Rc::new(Recorder::with_failures(&session, true)),
+        &session.borrow(),
+    );
+    assert_eq!(
+        events.preprocess_build(&web_build()),
+        Err("Build preprocessors could not run: the session is gone".into())
+    );
+}
+
+#[test]
+fn build_events_follow_the_observed_changes() {
+    let session = editor();
+    let events = EditorEvents::default();
+    let code = Recorder::new(&session);
+    events.build_started(web_build());
+    events.connect(code.clone(), &session.borrow());
+    events.deliver(&session);
+    assert!(code.take().is_empty(), "unconnected code hears no build");
+
+    events.build_started(web_build());
+    session.borrow_mut().create_node();
+    events.postprocess_build(failed_web_build(), &session);
+    events.deliver(&session);
+
+    let heard: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    let names: Vec<_> = heard
+        .iter()
+        .map(|json| json.get("kind").unwrap_or(&json["stage"]).as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "postprocess",
+            "selectionChanged",
+            "undoChanged",
+            "buildStarted",
+            "buildFinished"
+        ]
+    );
+    let build = serde_json::json!({ "target": "web", "label": "Web", "profile": "release" });
+    assert_eq!(
+        heard[3],
+        serde_json::json!({ "kind": "buildStarted", "build": build })
+    );
+    assert_eq!(
+        heard[4],
+        serde_json::json!({
+            "kind": "buildFinished",
+            "build": build,
+            "result": "failed",
+            "durationMs": 1500,
+            "errors": ["link failed"],
+        })
+    );
+    assert_eq!(heard[0]["jobs"], 0, "no session borrow is held");
+}
+
+#[test]
+fn postprocessor_failures_reach_the_console_and_the_build_still_finishes() {
+    let session = editor();
+    let events = EditorEvents::default();
+    let code = Recorder::new(&session);
+    code.fail_builds(&["Build postprocessor Studio.Upload failed: offline"]);
+    events.connect(code.clone(), &session.borrow());
+
+    events.postprocess_build(failed_web_build(), &session);
+    events.deliver(&session);
+
+    assert_eq!(
+        build_console(&session),
+        ["Build postprocessor Studio.Upload failed: offline"]
+    );
+    let finished: serde_json::Value = serde_json::from_str(code.take().last().unwrap()).unwrap();
+    assert_eq!(finished["kind"], "buildFinished");
+
+    events.connect(
+        Rc::new(Recorder::with_failures(&session, true)),
+        &session.borrow(),
+    );
+    events.postprocess_build(failed_web_build(), &session);
+    assert_eq!(
+        build_console(&session).last().unwrap(),
+        "Build postprocessors could not run: the session is gone"
+    );
 }

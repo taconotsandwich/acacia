@@ -110,6 +110,19 @@ impl EditorServices {
         self.editor_events.deliver(&self.session);
     }
 
+    /// Start a player build of the selected target once its build
+    /// preprocessors pass. Call with no session borrow held.
+    pub fn start_player_build(&self, run: bool) -> crate::builds::ScriptBuildStart {
+        self.background
+            .start_player_build(&self.session, &self.editor_events, run)
+    }
+
+    /// Run the build postprocessors with how a player build ended. Call
+    /// with no session borrow held.
+    pub fn postprocess_player_build(&self, report: crate::builds::PlayerBuildReport) {
+        self.editor_events.postprocess_build(report, &self.session);
+    }
+
     pub fn dispatch(
         &self,
         host: &acacia_editor::host::EditorHost,

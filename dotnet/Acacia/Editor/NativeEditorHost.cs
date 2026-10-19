@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
-using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
 using Acacia.Engine;
 
@@ -19,7 +18,6 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
     private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
-    private readonly ManagedBuildProcessorRegistry buildProcessors = new();
     private readonly NativeEditorHostEntityMap entities = new();
     private readonly bool presentWindows;
 
@@ -68,42 +66,7 @@ internal sealed class NativeEditorHost : IEditorHost
             return inspectorEditorResponse;
         }
 
-        if (buildProcessors.TryDispatch(request, out var buildProcessorResponse))
-        {
-            return buildProcessorResponse;
-        }
-
-        if (request.Api == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD)
-        {
-            return DispatchBuild(request);
-        }
-
         return DispatchNative(request);
-    }
-
-    private EditorHostResponse DispatchBuild(EditorHostRequest request)
-    {
-        var profile = request.Arguments.TryGetValue("profile", out var rawProfile)
-            && rawProfile is BuildProfile typedProfile
-                ? typedProfile
-                : null;
-        if (profile is not null)
-        {
-            var preprocess = buildProcessors.RunPreprocess(profile);
-            if (preprocess.Error is not null)
-            {
-                return preprocess;
-            }
-        }
-
-        var response = DispatchNative(request);
-        if (response.Error is not null || response.Value is not BuildReport report)
-        {
-            return response;
-        }
-
-        var postprocess = buildProcessors.RunPostprocess(report);
-        return postprocess.Error is not null ? postprocess : response;
     }
 
     private EditorHostResponse DispatchNative(EditorHostRequest request)

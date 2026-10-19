@@ -127,6 +127,93 @@ fn shutdown_cancels_and_joins_the_active_worker() {
     assert!(work.active.is_none());
 }
 
+fn web_build() -> PlayerBuild {
+    PlayerBuild {
+        target: acacia_engine_packages::platform_build_target("web").unwrap(),
+        profile: "dev",
+    }
+}
+
+/// A player build of the web target whose worker is running.
+fn running_player_build(session: &mut EditorSession, work: &mut BuildService) -> EditorJobId {
+    let job_id = session.enqueue_job(
+        EditorJobKind::Custom("PlatformBuild".into()),
+        "Build Web (dev)",
+    );
+    session.start_job(job_id);
+    work.active = Some(ActiveBuild {
+        job_id,
+        kind: BuildKind::Platform,
+        cancel: BuildCancelHandle::new(),
+        worker: None,
+    });
+    work.player = Some((job_id, web_build(), Instant::now()));
+    job_id
+}
+
+#[test]
+fn an_ended_player_build_reports_how_it_ended() {
+    let mut session = EditorSession::new();
+    let mut work = BuildService::new();
+    let failed = project::PlatformBuildError::Failed { code: Some(2) };
+    let failure = failed.to_string();
+    let endings = [
+        (
+            Ok(project::PlatformBuildSummary {
+                label: "Build Web (dev)".into(),
+            }),
+            PlayerBuildResult::Succeeded,
+            Vec::new(),
+        ),
+        (Err(failed), PlayerBuildResult::Failed, vec![failure]),
+        (
+            Err(project::PlatformBuildError::Cancelled),
+            PlayerBuildResult::Cancelled,
+            Vec::new(),
+        ),
+    ];
+
+    for (result, ended, errors) in endings {
+        let job_id = running_player_build(&mut session, &mut work);
+        work.platform_tx
+            .send(PlatformBuildMessage::Done { job_id, result })
+            .unwrap();
+        work.poll_completions(&mut session);
+
+        let reports = std::mem::take(&mut work.player_builds);
+        let [report] = reports.as_slice() else {
+            panic!("one report per ended build, not {reports:?}");
+        };
+        assert_eq!(
+            (report.build, report.result, &report.errors),
+            (web_build(), ended, &errors)
+        );
+        assert!(work.player.is_none());
+        assert!(!work.is_building());
+    }
+}
+
+#[test]
+fn a_player_build_that_cannot_start_still_reports_a_failure() {
+    // No project is open, so the platform build is not enabled.
+    let mut session = EditorSession::new();
+    let mut work = BuildService::new();
+
+    let start = work.start_platform(&mut session, web_build(), false);
+
+    assert!(!start.result.is_success());
+    assert!(!start.worker_started);
+    assert_eq!(
+        work.player_builds,
+        [PlayerBuildReport {
+            build: web_build(),
+            result: PlayerBuildResult::Failed,
+            duration: Duration::ZERO,
+            errors: vec![start.result.message.clone()],
+        }]
+    );
+}
+
 #[cfg(unix)]
 #[path = "builds/declaration_reload.rs"]
 mod declaration_reload;
