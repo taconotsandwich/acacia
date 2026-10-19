@@ -101,3 +101,40 @@ fn wheel_over_the_game_view_reaches_mouse_scroll() {
     );
     play.finish();
 }
+
+fn pointers(sent: Vec<PlayInput>) -> Vec<PlayInput> {
+    sent.into_iter()
+        .filter(|input| matches!(input, PlayInput::Pointer { .. }))
+        .collect()
+}
+
+#[test]
+fn hover_does_not_reach_the_child_while_unfocused() {
+    let mut play = Play::new();
+    let game = play.point("game-input");
+    let status = play.point("status");
+    click_at(&mut play.app, status);
+    play.sent();
+    play.hover(game);
+    play.hover([game[0] + 10.0, game[1] + 10.0]);
+    assert!(
+        pointers(play.sent()).is_empty(),
+        "a Game View without focus keeps the pointer from the game"
+    );
+
+    click_at(&mut play.app, game);
+    let sent = pointers(play.sent());
+    assert!(
+        sent.iter().any(|input| matches!(
+            input,
+            PlayInput::Pointer { buttons, .. } if buttons == &["LeftButton"]
+        )),
+        "the press that focuses the Game View reaches the game: {sent:?}"
+    );
+    play.hover([game[0] + 10.0, game[1] + 10.0]);
+    assert!(
+        !pointers(play.sent()).is_empty(),
+        "and the pointer over it reaches the game from then on"
+    );
+    play.finish();
+}

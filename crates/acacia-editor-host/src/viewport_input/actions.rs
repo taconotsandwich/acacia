@@ -72,13 +72,16 @@ impl EditorServices {
 }
 
 impl ViewportInput {
+    /// Tell the game where the pointer is over the Game View, and the button
+    /// edge it made. Only a focused Game View is the game's window, so a
+    /// pointer over one without focus reaches nothing, as the keyboard does.
     pub fn forward_game_pointer(
         &mut self,
         session: &mut EditorSession,
         position: [f32; 2],
         button: Option<(&str, &str)>,
     ) {
-        if !session.play_session_state().is_active() {
+        if !session.play_session_state().is_active() || !session.play_viewport().focused {
             return;
         }
         let [x, y] = position;
