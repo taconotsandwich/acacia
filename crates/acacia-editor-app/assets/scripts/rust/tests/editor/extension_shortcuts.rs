@@ -109,3 +109,102 @@ fn declared_shortcut_runs_its_command_only_in_its_window() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Declared items on the bracket and digit keys: the menu bar writes each
+/// chord with the character its key types, and the chord runs the item.
+#[test]
+fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
+    use acacia_editor_host::managed_editor::MenuItemDeclaration;
+
+    let (mut app, thread, entity) = service_fixture();
+    let items = [
+        ("fixture.left", "Fixture/Left", "Ctrl+["),
+        ("fixture.right", "Fixture/Right", "Ctrl+]"),
+        ("fixture.one", "Fixture/One", "Alt+1"),
+        ("fixture.equals", "Fixture/Equals", "Ctrl+="),
+        ("fixture.backquote", "Fixture/Backquote", "Shift+`"),
+    ];
+    let declarations = thread
+        .handle()
+        .with_services(move |services| {
+            services
+                .install_extensions(LoadedEditorDeclarations::from_provider(
+                    ManagedEditorDeclarations {
+                        commands: items
+                            .iter()
+                            .map(|(id, _, _)| CommandDeclaration {
+                                id: (*id).into(),
+                                display_name: (*id).into(),
+                                category: "Test".into(),
+                                description: String::new(),
+                            })
+                            .collect(),
+                        menu_items: items
+                            .iter()
+                            .map(|(id, path, _)| MenuItemDeclaration {
+                                path: (*path).into(),
+                                command_id: (*id).into(),
+                                order: 0,
+                            })
+                            .collect(),
+                        shortcuts: items
+                            .iter()
+                            .map(|(id, _, chord)| ShortcutDeclaration {
+                                command_id: (*id).into(),
+                                shortcut: (*chord).into(),
+                                context: None,
+                            })
+                            .collect(),
+                        ..Default::default()
+                    },
+                    ExtensionProvider::Rust,
+                ))
+                .unwrap();
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(&mut app);
+    let labels: Vec<_> = items
+        .iter()
+        .map(|(id, _, _)| {
+            menu_items::row_text(
+                &app,
+                entity,
+                "menu-managed",
+                &format!("managed:{id}"),
+                "shortcut",
+            )
+        })
+        .collect();
+    let (primary, held) = if cfg!(target_os = "macos") {
+        ("Cmd", "LeftSuper")
+    } else {
+        ("Ctrl", "LeftCtrl")
+    };
+    assert_eq!(
+        labels,
+        [
+            format!("{primary}+["),
+            format!("{primary}+]"),
+            "Alt+1".into(),
+            format!("{primary}+="),
+            "Shift+`".into(),
+        ]
+    );
+
+    viewport::keys(
+        &mut app,
+        &[
+            (held, true),
+            ("LeftBracket", true),
+            ("LeftBracket", false),
+            (held, false),
+        ],
+    );
+    let toasts = notifications::toasts(&app, entity);
+    assert_eq!(toasts.len(), 1, "{toasts:?}");
+    assert!(toasts[0].0.contains("'fixture.left'"), "{toasts:?}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

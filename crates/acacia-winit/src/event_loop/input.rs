@@ -440,6 +440,21 @@ pub(super) fn keycode_to_control_name(key: KeyCode) -> &'static str {
         .unwrap_or("Unknown")
 }
 
+/// The W3C code of the key a `Keyboard/<name>` shortcut names, which a
+/// native menu writes its accelerator in: `Alpha1` is `Digit1`, and
+/// `LeftBracket` is `BracketLeft`.
+#[cfg(any(target_os = "macos", test))]
+pub(super) fn shortcut_key_code(key: &str) -> Option<&'static str> {
+    let name = key.strip_prefix("Keyboard/")?;
+    KEYBOARD_CONTROLS
+        .iter()
+        .find_map(|(_, code, control)| (*control == name).then_some(*code))
+}
+
 #[cfg(test)]
 #[path = "../tests/event_loop/input/keyboard_modifier_tests/mod.rs"]
 mod keyboard_modifier_tests;
+
+#[cfg(test)]
+#[path = "../tests/event_loop/input/shortcut_key_codes.rs"]
+mod shortcut_key_codes;
