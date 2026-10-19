@@ -12,6 +12,7 @@ public static class WindowFixture
             EditorWindowRegistry.Register(new EditorWindowDescriptor(id, "GENERATION " + id, "Fixture", DockArea.Right), () => new FixtureWindow(id));
         EditorCommands.Register(new CommandDescriptor("open", "Open", "Fixture", ""), _ => EditorWindowRegistry.Open("main"));
         EditorCommands.Register(new CommandDescriptor("close", "Close", "Fixture", ""), _ => FixtureWindow.Main!.Close());
+        EditorCommands.Register(new CommandDescriptor("repaint", "Repaint", "Fixture", ""), _ => FixtureWindow.Main!.Repaint());
         EditorWindowRegistry.Open("startup");
     }
 
@@ -32,6 +33,7 @@ public sealed class FixtureWindow(string id) : EditorWindow
     protected override void CreateGUI(EditorGui gui)
     {
         WindowFixture.Log(id + ":gui");
+        if (id == "main") gui.Load("Editor/GENERATION.html");
         if (id == "failure" && !failed)
         {
             failed = true;

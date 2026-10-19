@@ -1,16 +1,27 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use super::EditorServices;
-use crate::managed_editor::{self, ExtensionProvider};
+use crate::managed_editor::{self, ExtensionProvider, ManagedWindowContent};
 
 #[derive(Default)]
 pub(super) struct ExtensionWindows {
     attempted: BTreeMap<String, Result<(), String>>,
-    managed_open: Option<BTreeSet<String>>,
+    managed_open: Option<BTreeMap<String, ManagedWindowContent>>,
 }
 
 impl EditorServices {
+    /// What the open extension window `id` presents, as of the last time the
+    /// managed host was asked; `None` while the window is not open.
+    pub fn extension_window_content(&self, id: &str) -> Option<ManagedWindowContent> {
+        self.extension_windows
+            .borrow()
+            .managed_open
+            .as_ref()?
+            .get(id)
+            .cloned()
+    }
+
     pub fn extension_window_error(&self, id: &str) -> Option<String> {
         self.extension_windows
             .borrow()
@@ -58,7 +69,7 @@ impl EditorServices {
         if self.extension_windows.borrow().managed_open.is_none() {
             if let Err(error) = self.refresh_managed_windows() {
                 self.report_window_error(error);
-                self.extension_windows.borrow_mut().managed_open = Some(BTreeSet::new());
+                self.extension_windows.borrow_mut().managed_open = Some(BTreeMap::new());
             }
         }
         let mounted = self.dock.borrow().mounted_extension_panels();
@@ -103,7 +114,8 @@ impl EditorServices {
                     .borrow_mut()
                     .managed_open
                     .get_or_insert_default()
-                    .insert(id.clone());
+                    .entry(id.clone())
+                    .or_default();
             }
             self.extension_windows
                 .borrow_mut()
@@ -120,7 +132,7 @@ impl EditorServices {
 
     pub(super) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), String> {
         if !self.extension_invocations.borrow().uses_coreclr() {
-            self.extension_windows.borrow_mut().managed_open = Some(BTreeSet::new());
+            self.extension_windows.borrow_mut().managed_open = Some(BTreeMap::new());
             return Ok(());
         }
         let _scope = self.extension_scope();
@@ -132,7 +144,7 @@ impl EditorServices {
             .replace(open.clone())
             .unwrap_or_default();
         let mut dock = self.dock.borrow_mut();
-        for id in open.difference(&previous) {
+        for id in open.keys().filter(|id| !previous.contains_key(*id)) {
             if self.extension_window_provider(id).is_ok() {
                 dock.open_or_select_panel(id);
                 self.extension_windows
@@ -141,7 +153,7 @@ impl EditorServices {
                     .insert(id.clone(), Ok(()));
             }
         }
-        for id in previous.difference(&open) {
+        for id in previous.keys().filter(|id| !open.contains_key(*id)) {
             if dock.is_panel_mounted(id) {
                 dock.toggle_panel(id);
             }

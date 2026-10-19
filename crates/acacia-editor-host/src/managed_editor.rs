@@ -13,7 +13,7 @@ mod invocations;
 mod snapshots;
 mod tools;
 pub use gizmos::ManagedGizmoDrawing;
-pub use snapshots::{open_windows, viewport_overlays, ViewportOverlayState};
+pub use snapshots::{open_windows, viewport_overlays, ManagedWindowContent, ViewportOverlayState};
 pub use tools::{
     activate_tool, draw_tool, tool_key, tool_pointer, ToolModifiers, ToolPointer, ToolPointerPhase,
     ToolResponse,

@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using Acacia.Editor.Windows;
 
 namespace Acacia.Editor;
 
@@ -42,7 +41,7 @@ public static partial class EditorPluginBootstrap
             output,
             capacity,
             ref windowSnapshot,
-            _ => JsonSerializer.SerializeToUtf8Bytes(EditorWindowRegistry.GetOpenWindows()),
+            session => JsonSerializer.SerializeToUtf8Bytes(session.Windows.GetOpenWindowContents(), JsonOptions),
             "window");
 
     /// <summary>

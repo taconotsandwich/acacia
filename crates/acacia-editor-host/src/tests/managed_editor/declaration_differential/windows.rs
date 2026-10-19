@@ -88,7 +88,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
         .extension_window_error("failure")
         .unwrap()
         .contains("fixture GUI failed"));
-    assert!(!open_windows().unwrap().contains("failure"));
+    assert!(!open_windows().unwrap().contains_key("failure"));
     assert_eq!(
         drain(),
         "first:failure:enable\nfirst:failure:gui\nfirst:failure:disable\n"
@@ -125,7 +125,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
         drain().is_empty(),
         "a rejected candidate must run none of its code nor stop the running one"
     );
-    assert!(open_windows().unwrap().contains("main"));
+    assert!(open_windows().unwrap().contains_key("main"));
 
     write(
         &fixture.path().join("FixturePlugin.cs"),
@@ -149,4 +149,62 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
         drain(),
         "next:deinitialize\nnext:main:disable\nnext:startup:disable\n"
     );
+}
+
+#[test]
+fn open_window_documents_and_repaints_reach_their_panel_views() {
+    use crate::managed_editor::presentation::{EditorDeclarationSnapshot, RegisteredWindowView};
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("windows.txt");
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source(&marker, "first"));
+    let services =
+        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let document = CoreClrDeclarationProducer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .unwrap();
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            document,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services.sync_extension_windows();
+    let view = |id: &str| {
+        EditorDeclarationSnapshot::from_services(&services)
+            .windows
+            .into_iter()
+            .find(|window| window.id == id)
+            .unwrap()
+    };
+    let closed = RegisteredWindowView {
+        id: "main".into(),
+        ..Default::default()
+    };
+    assert_eq!(view("main"), closed);
+
+    services.dock().borrow_mut().open_or_select_panel("main");
+    services.sync_extension_windows();
+    assert_eq!(
+        view("main"),
+        RegisteredWindowView {
+            document: Some("Editor/first.html".into()),
+            ..closed.clone()
+        }
+    );
+    assert_eq!(
+        view("startup").document,
+        None,
+        "a window that loads no document presents none"
+    );
+    services.execute_extension_command("repaint").unwrap();
+    assert_eq!(view("main").repaints, 1);
+
+    services.dock().borrow_mut().toggle_panel("main");
+    services.sync_extension_windows();
+    assert_eq!(view("main"), closed);
+    shutdown_startup_session().unwrap();
 }

@@ -2,7 +2,7 @@
 //! windows and the overlays of its open viewports. Each is one two-phase read
 //! of a JSON snapshot: a call with no buffer for the size, then one that copies.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -18,7 +18,14 @@ pub struct ViewportOverlayState {
     pub visible: bool,
 }
 
-pub fn open_windows() -> Result<BTreeSet<String>, ManagedEditorInvokeError> {
+/// What one open managed window presents through its `EditorGui`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct ManagedWindowContent {
+    pub document: Option<String>,
+    pub repaints: u64,
+}
+
+pub fn open_windows() -> Result<BTreeMap<String, ManagedWindowContent>, ManagedEditorInvokeError> {
     read_snapshot("ReadStartupWindows", "window")
 }
 
