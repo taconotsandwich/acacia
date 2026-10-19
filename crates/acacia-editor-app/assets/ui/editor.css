@@ -250,6 +250,23 @@ input::selection { background-color: #0078d4; }
 .inspector-section.has-menu-check .field-badge { right: 68px; }
 .inspector-section.has-menu-check .field-modified { right: 46px; }
 .inspector-section.has-menu-check #field-section-enabled { right: 38px; }
+#field-help { position: absolute; right: 6px; top: 4px; }
+.inspector-section.has-help .field-fold { right: 32px; }
+.inspector-section.has-help .field-badge { right: 44px; }
+.inspector-section.has-help .field-modified { right: 46px; }
+.inspector-section.has-menu-help #field-help { right: 32px; }
+.inspector-section.has-menu-help .field-fold { right: 58px; }
+.inspector-section.has-menu-help .field-badge { right: 70px; }
+.inspector-section.has-menu-help .field-modified { right: 72px; }
+.inspector-section.has-check-help #field-help { right: 28px; }
+.inspector-section.has-check-help .field-fold { right: 54px; }
+.inspector-section.has-check-help .field-badge { right: 66px; }
+.inspector-section.has-check-help .field-modified { right: 68px; }
+.inspector-section.has-menu-check-help #field-section-enabled { right: 38px; }
+.inspector-section.has-menu-check-help #field-help { right: 60px; }
+.inspector-section.has-menu-check-help .field-fold { right: 86px; }
+.inspector-section.has-menu-check-help .field-badge { right: 98px; }
+.inspector-section.has-menu-check-help .field-modified { right: 100px; }
 .ui-section-band { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: #111111; border-bottom-width: 1px; border-color: #202020; pointer-events: box-only; }
 .ui-section-band img { position: absolute; top: 5px; width: 16px; height: 16px; pointer-events: none; }
 .ui-section-chevron { left: 8px; }

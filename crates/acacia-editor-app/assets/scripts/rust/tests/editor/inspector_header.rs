@@ -1,9 +1,13 @@
 //! A component section header's icon, drawn before its title as Unity draws
-//! a component's icon.
+//! a component's icon, and its help button, which opens the component's
+//! reference page as Unity's book icon does.
 
 use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
-use acacia_editor_ui::thumbnails::EditorThumbnails;
+use acacia_editor_ui::{
+    platform::{EditorPlatform, PlatformRequest},
+    thumbnails::EditorThumbnails,
+};
 use acacia_ui_api::UiElementId;
 
 const ICON: &str = "assets/icons/health.png";
@@ -162,6 +166,73 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
     let default = fields::element(&app, entity, &health, "field-icon-default");
     assert!(hidden(&app, entity, default));
     assert!(!hidden(&app, entity, image));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
+    let store = app.world.resource::<UiDocumentStore>();
+    acacia_ui::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+}
+
+/// A component with a help page shows a help button in its section header,
+/// beside its other buttons and clear of the title; pressing it asks the
+/// platform to open the page and leaves the section as it was.
+#[test]
+fn a_section_header_opens_its_components_help_page() {
+    let (_temp, mut app, thread, entity) = header_fixture();
+    let (health, plain) = headers(&thread);
+    run_until_idle(&mut app);
+    let help = fields::element(&app, entity, &health, "field-help");
+    assert!(visible(&app, entity, help), "the Health header offers help");
+    let plain_help = fields::element(&app, entity, &plain, "field-help");
+    assert!(
+        !visible(&app, entity, plain_help),
+        "a header without a help page offers none"
+    );
+    let button = rect(&app, entity, help);
+    assert_eq!([button.width.get(), button.height.get()], [22.0, 22.0]);
+    let header = rect(
+        &app,
+        entity,
+        fields::element(&app, entity, &health, "field-header"),
+    );
+    assert!(button.x + button.width.get() <= header.x + header.width.get());
+    for id in ["field-menu", "field-section-enabled", "field-fold"] {
+        let element = fields::element(&app, entity, &health, id);
+        if !visible(&app, entity, element) {
+            continue;
+        }
+        let other = rect(&app, entity, element);
+        assert!(
+            other.x + other.width.get() <= button.x || button.x + button.width.get() <= other.x,
+            "the help button clears {id}"
+        );
+        if id == "field-menu" {
+            assert_eq!(other.y, button.y, "the help button lines up with the menu");
+            assert!(button.x < other.x, "the help button leads the menu");
+        }
+    }
+    let collapsed = health.collapsed;
+    click_at(
+        &mut app,
+        [
+            button.x + button.width.get() / 2.0,
+            button.y + button.height.get() / 2.0,
+        ],
+    );
+    assert!(
+        matches!(
+            app.world.resource::<EditorPlatform>().requests.as_slice(),
+            [PlatformRequest::OpenUrl(url)] if url == HELP
+        ),
+        "pressing help asks to open the component's page"
+    );
+    let (health, _) = headers(&thread);
+    assert_eq!(
+        health.collapsed, collapsed,
+        "help leaves the section folded as it was"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

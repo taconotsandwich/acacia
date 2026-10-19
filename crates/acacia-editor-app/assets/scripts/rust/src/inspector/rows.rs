@@ -54,6 +54,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let removable = section && cx.node && row.is_removable && !cx.multi;
     let check = section && cx.node && row.enableable;
     let icon = section && cx.node;
+    let help = section && !row.help_url.is_empty();
     let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
     UiCollectionRow::new(&row.key)
         .text(
@@ -74,15 +75,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 ""
             },
         )
-        .text(
-            "header",
-            match (removable, check) {
-                (false, false) => "",
-                (true, false) => "has-menu",
-                (false, true) => "has-check",
-                (true, true) => "has-menu-check",
-            },
-        )
+        .text("header", header_class(removable, check, help))
         .text(
             "field-state",
             if invalid {
@@ -186,6 +179,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             },
         )
         .flag("removable", removable)
+        .flag("has-help", help)
         .flag("ui-section", ui_section)
         .flag("style-section", style_section)
         .flag("ui-prepare", prepare)
@@ -253,6 +247,21 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("array-add-tooltip", format!("Add {} element", row.name))
         .flag("array-element", field && structure.structure)
         .flag("array-up", structure.move_up)
+}
+
+/// The class that makes room for a section header's buttons, which sit from
+/// the right edge in this order: the component menu, the enable toggle and
+/// the help button.
+fn header_class(menu: bool, check: bool, help: bool) -> String {
+    let shown = [(menu, "menu"), (check, "check"), (help, "help")]
+        .into_iter()
+        .filter_map(|(shown, name)| shown.then_some(name))
+        .collect::<Vec<_>>();
+    if shown.is_empty() {
+        String::new()
+    } else {
+        format!("has-{}", shown.join("-"))
+    }
 }
 
 /// The glyph a reference field leads with, as Slint's field picks it: the

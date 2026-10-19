@@ -224,6 +224,13 @@ fn update(world: &mut World) {
                     )
                 }),
             PlatformRequest::RebuildBeforePlay(prompt) => Some(rebuild::prompt(world, prompt)),
+            PlatformRequest::OpenUrl(url) => {
+                if let Err(error) = opener::open_browser(&url) {
+                    let entry = open_url_error(&url, error);
+                    session.with_session(move |session| session.push_console_entry(entry));
+                }
+                None
+            }
             PlatformRequest::Document(intent) => {
                 let update = transition(&session, move |services| {
                     services
@@ -275,6 +282,11 @@ fn asset_source_entry(
             ConsoleEntry::error(format!("Failed to open {relative}: {error}"), "assets")
         }
     }
+}
+
+/// The console line written when the browser does not open a page.
+fn open_url_error(url: &str, error: impl std::fmt::Display) -> acacia_editor::state::ConsoleEntry {
+    acacia_editor::state::ConsoleEntry::error(format!("Failed to open {url}: {error}"), "editor")
 }
 
 fn transition(

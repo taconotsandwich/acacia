@@ -426,7 +426,10 @@ impl Update for EditorShell {
             }
             if cx
                 .resource_mut::<EditorPlatform>()
-                .is_some_and(|mut platform| projects::Projects::handle(event, &mut platform))
+                .is_some_and(|mut platform| {
+                    projects::Projects::handle(event, &mut platform)
+                        || self.inspector.open_help(event, &mut platform)
+                })
             {
                 changed = true;
                 continue;

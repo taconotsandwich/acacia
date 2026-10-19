@@ -85,6 +85,28 @@ impl Inspector {
         self.panel.as_ref()?.rows.iter().find(|row| row.key == key)
     }
 
+    /// Asks the platform to open the page a section header's help button
+    /// names, as Unity's book icon opens a component's reference.
+    pub fn open_help(
+        &self,
+        event: &UiActionEvent,
+        platform: &mut crate::platform::EditorPlatform,
+    ) -> bool {
+        let Some(row) = self
+            .row(event)
+            .filter(|row| event.authored_id() == "field-help" && !row.help_url.is_empty())
+            .filter(|_| matches!(event.payload(), Some(UiActionPayloadData::Command(_))))
+        else {
+            return false;
+        };
+        platform
+            .requests
+            .push(crate::platform::PlatformRequest::OpenUrl(
+                row.help_url.clone(),
+            ));
+        true
+    }
+
     pub fn open_components(&mut self) {
         if let Some(panel) = &self.panel {
             if panel.target.target_type == "node" {

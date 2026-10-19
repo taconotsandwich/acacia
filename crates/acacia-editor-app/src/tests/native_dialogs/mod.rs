@@ -42,6 +42,20 @@ fn asset_source_logs_name_the_project_path() {
     }
 }
 
+/// A page the browser does not open, such as a component's help page, is
+/// logged as an error naming the page.
+#[test]
+fn a_page_the_browser_does_not_open_is_logged() {
+    assert_eq!(
+        open_url_error("https://docs.example.com/health", "no browser"),
+        ConsoleEntry {
+            level: ConsoleLevel::Error,
+            message: "Failed to open https://docs.example.com/health: no browser".into(),
+            source: "editor".into(),
+        }
+    );
+}
+
 /// The rebuild prompt answers with the label of the button pressed, on
 /// NSAlert and on zenity alike; any other answer is a prompt that failed to
 /// open or closed without one, which leaves Play unentered.
