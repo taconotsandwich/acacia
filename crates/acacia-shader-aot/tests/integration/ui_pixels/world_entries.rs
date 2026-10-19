@@ -104,8 +104,12 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
                     "the fixture must have an empty layer span"
                 );
                 let list = app.world.resource::<UiDrawList>();
-                let plans =
-                    acacia_ui_paint::layer::ui_layer_plans(&list, &entries.entries, 2, 8192);
+                let canvases: Vec<_> = entries
+                    .entries
+                    .iter()
+                    .map(|entry| (entry.clone(), acacia_ui_paint::UiPixelGrid::CANVAS))
+                    .collect();
+                let plans = acacia_ui_paint::layer::ui_layer_plans(&list, &canvases, 2, 8192);
                 assert!(!plans.is_empty());
                 assert!(
                     plans.iter().all(|plan| plan.canvas == canvas_entry.id()),

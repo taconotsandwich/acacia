@@ -13,6 +13,7 @@ pub mod paint_list;
 pub mod painter;
 pub mod path;
 pub mod pipeline;
+mod pixel_grid;
 pub mod renderer;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
@@ -58,6 +59,7 @@ pub use paint_list::PaintList;
 pub use painter::UiPainter;
 pub use path::UiPathVertex;
 pub use pipeline::{UiPipelineRes, UiPipelines};
+pub use pixel_grid::UiPixelGrid;
 pub use renderer::{
     collect_ui_camera_viewports, current_ui_view_projection, ensure_ui_camera_viewports,
     insert_ui_features, install_authored_feature_constructors, is_ui_camera_target,

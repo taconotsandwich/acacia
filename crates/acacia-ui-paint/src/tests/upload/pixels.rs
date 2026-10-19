@@ -4,7 +4,7 @@ use acacia_window::WindowState;
 
 /// The grids of `draw_list`'s batches, with every canvas in `world` drawing
 /// it and its isolated layers planned the way the frame plans them.
-fn grids_of(mut world: World, draw_list: UiDrawList) -> Vec<PixelGrid> {
+fn grids_of(mut world: World, draw_list: UiDrawList) -> Vec<UiPixelGrid> {
     world.insert_resource(draw_list);
     let plans = ui_frame_layer_plans(&world);
     let mut grids = Vec::new();
@@ -45,7 +45,7 @@ fn a_canvas_on_a_window_at_a_fractional_scale_is_on_the_windows_grid() {
         batch_count: 1,
         ..entry_with_view(0)
     }));
-    let window = PixelGrid {
+    let window = UiPixelGrid {
         scale: [1.25; 2],
         offset: [0.0; 2],
     };
@@ -63,16 +63,17 @@ fn a_canvas_in_a_rectangle_is_on_the_rectangles_grid() {
         batch_count: 1,
         ..entry_with_view(0)
     }));
-    let rectangle = PixelGrid {
+    let rectangle = UiPixelGrid {
         scale: [2.0; 2],
         offset: [8.0, 4.0],
     };
     assert_eq!(grids_of(world, batches(1)), vec![rectangle]);
 }
 
-/// An isolated layer is drawn into a surface of its own, a pixel to a layout
-/// pixel from the layer's corner, whatever the window's scale. The batches
-/// either side of it are drawn on the window.
+/// An isolated layer is drawn into a surface of its own, on the window's
+/// pixels from the pixel the layer's corner falls in: the layer at 2.5
+/// layout pixels starts in window pixel 3. The batches either side of it are
+/// drawn on the window.
 #[test]
 fn a_batch_in_an_isolated_layer_is_on_its_surfaces_grid() {
     let mut world = window_at(1.25);
@@ -85,13 +86,13 @@ fn a_batch_in_an_isolated_layer_is_on_its_surfaces_grid() {
     let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 1, 0.0);
     draw_list.layers.grow(layer, [2.5, 0.0, 20.0, 20.0]);
     draw_list.layers.close(layer, 2);
-    let window = PixelGrid {
+    let window = UiPixelGrid {
         scale: [1.25; 2],
         offset: [0.0; 2],
     };
-    let surface = PixelGrid {
-        scale: [1.0; 2],
-        offset: [-2.5, 0.0],
+    let surface = UiPixelGrid {
+        scale: [1.25; 2],
+        offset: [-3.0, 0.0],
     };
     assert_eq!(grids_of(world, draw_list), vec![window, surface, window]);
 }
@@ -108,5 +109,39 @@ fn a_world_space_canvas_stays_in_canvas_units() {
         ..entry_with_view(0)
     });
     world.insert_resource(world_space);
-    assert_eq!(grids_of(world, batches(1)), vec![PixelGrid::CANVAS]);
+    assert_eq!(grids_of(world, batches(1)), vec![UiPixelGrid::CANVAS]);
+}
+
+/// An isolated layer on a window at twice the scale is drawn into a surface
+/// of the window's own pixels, not of layout pixels stretched across them.
+/// The plan is made again every frame from the window, so a window moved to
+/// a screen at another scale has its surfaces sized for that screen.
+#[test]
+fn an_isolated_layer_is_sized_in_its_windows_pixels() {
+    let mut world = window_at(2.0);
+    world.insert_resource(overlay_of(UiCanvasDrawEntry {
+        layout_size: [40.0, 40.0],
+        batch_count: 1,
+        ..entry_with_view(0)
+    }));
+    let mut draw_list = batches(1);
+    let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 0, 0.0);
+    draw_list.layers.grow(layer, [4.0, 6.0, 20.0, 10.0]);
+    draw_list.layers.close(layer, 1);
+    world.insert_resource(draw_list);
+
+    let plans = ui_frame_layer_plans(&world);
+    assert_eq!(plans.len(), 1);
+    assert_eq!(plans[0].bounds, [4.0, 6.0, 20.0, 10.0]);
+    assert_eq!(plans[0].content, (40, 20), "two pixels to a layout pixel");
+    assert_eq!(plans[0].raster_scale, [2.0; 2]);
+
+    if let Some(window) = world.get_resource_mut::<WindowState>() {
+        window.width = 40;
+        window.height = 40;
+        window.scale_factor = 1.0;
+    }
+    let plans = ui_frame_layer_plans(&world);
+    assert_eq!(plans[0].content, (20, 10), "the window's new scale");
+    assert_eq!(plans[0].raster_scale, [1.0; 2]);
 }

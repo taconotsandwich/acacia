@@ -42,7 +42,7 @@ fn resolve_through(
     natural: [f32; 2],
     transform: Option<[f32; 6]>,
 ) -> UiImageGpuInstance {
-    resolve_onto(placement, area, natural, transform, PixelGrid::CANVAS)
+    resolve_onto(placement, area, natural, transform, UiPixelGrid::CANVAS)
 }
 
 /// [`resolve_through`], with the batch drawn into an attachment on `grid`.
@@ -51,7 +51,7 @@ fn resolve_onto(
     area: [f32; 2],
     natural: [f32; 2],
     transform: Option<[f32; 6]>,
-    grid: PixelGrid,
+    grid: UiPixelGrid,
 ) -> UiImageGpuInstance {
     let mut draw_list = UiDrawList::new();
     draw_list.image_instances = vec![quad_of(area, placement)];
@@ -272,7 +272,7 @@ fn a_scaled_image_lands_on_whole_pixels_where_it_is_drawn() {
 /// again. On the window's own grid it starts 17 pixels in and is 40 wide.
 #[test]
 fn a_centred_image_lands_on_whole_pixels_of_a_window_at_a_fractional_scale() {
-    let grid = PixelGrid {
+    let grid = UiPixelGrid {
         scale: [1.25; 2],
         offset: [0.0; 2],
     };

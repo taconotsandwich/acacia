@@ -7,13 +7,15 @@
 //! the frame's view matrices are sized from, the passes the render graph is
 //! given, and the composites those passes record.
 //!
-//! Surfaces cover the visible sampling region. Oversized regions retain their
-//! effects at a reduced raster scale within the device's texture limit.
+//! Surfaces cover the visible sampling region, in the pixels of whatever they
+//! composite back into. Oversized regions retain their effects at a reduced
+//! raster scale within the device's texture limit.
 
 use std::ops::Range;
 
 use crate::batch::{UiCanvasDrawEntry, UiDrawEntryId, UiDrawList};
 use crate::layer::{UiFilterPass, UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
+use crate::UiPixelGrid;
 
 /// The granularity a surface is allocated at.
 ///
@@ -101,20 +103,35 @@ impl UiLayerPlan {
         ]
     }
 
+    /// The surface's own pixels, from the layer's corner: the grid a layer
+    /// nested in this one composites onto.
+    pub fn surface_grid(&self) -> UiPixelGrid {
+        let [sx, sy] = self.raster_scale;
+        UiPixelGrid {
+            scale: self.raster_scale,
+            offset: [-self.bounds[0] * sx, -self.bounds[1] * sy],
+        }
+    }
+
     /// The whole surface, as a scissor rectangle.
     pub fn surface_rect(&self) -> [u32; 4] {
         [0, 0, self.surface.0.max(1), self.surface.1.max(1)]
     }
 }
 
-/// Plan every isolated layer the canvases in `entries` draw.
+/// Plan every isolated layer the canvases in `canvases` draw.
+///
+/// Each canvas comes with the grid of the pixels it is drawn onto, and a
+/// layer is drawn at that grid's scale: a canvas on a window at twice the
+/// scale has its layers drawn at twice as many pixels as layout pixels. A
+/// layer inside another is drawn on the grid of the surface it sits in.
 ///
 /// Layers are visited in the order they were opened, so a layer is decided
 /// after the one it sits in: a layer whose parent went unplanned goes unplanned
 /// too, because there would be nothing to composite it into.
 pub fn ui_layer_plans(
     draw_list: &UiDrawList,
-    entries: &[UiCanvasDrawEntry],
+    canvases: &[(UiCanvasDrawEntry, UiPixelGrid)],
     first_view_slot: usize,
     max_texture_dimension_2d: u32,
 ) -> Vec<UiLayerPlan> {
@@ -135,7 +152,7 @@ pub fn ui_layer_plans(
         };
         let batches = layers.batches(layer);
         let backdrop = matches!(layers.effect(layer), crate::UiLayerEffect::Backdrop { .. });
-        let Some(canvas) = entries.iter().find(|entry| {
+        let Some((canvas, canvas_grid)) = canvases.iter().find(|(entry, _)| {
             layers
                 .canvas(layer)
                 .is_none_or(|canvas| canvas == entry.id())
@@ -145,6 +162,7 @@ pub fn ui_layer_plans(
             continue;
         };
         let parent_plan = plans.iter().find(|plan| plan.layer == parent);
+        let grid = parent_plan.map_or(*canvas_grid, UiLayerPlan::surface_grid);
         let clip_stop = parent_plan.map_or(crate::ClipId::ROOT, |plan| plan.boundary_clip);
         let clip = draw_list
             .clips
@@ -154,6 +172,7 @@ pub fn ui_layer_plans(
             super::surface::visible_region(parent_plan, canvas),
             clip,
             layers.reach(layer),
+            grid,
             max_texture_dimension_2d,
         ) else {
             continue;

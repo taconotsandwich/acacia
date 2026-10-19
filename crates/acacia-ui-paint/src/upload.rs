@@ -21,6 +21,7 @@ use crate::gradient::UiGradientRamps;
 use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource};
 use crate::layer::ui_layer_view_end;
 use crate::pipeline::{UiPipelineRes, UiPipelines};
+use crate::UiPixelGrid;
 
 mod assets;
 mod background;
@@ -33,7 +34,7 @@ pub mod resolvers;
 use assets::{resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
 use gradients::gradient_gpu_instances_into;
 use instances::resolved_ui_image_instances_into;
-use pixels::{batch_pixel_grids_into, PixelGrid};
+use pixels::{batch_pixel_grids_into, canvas_grid};
 use resolvers::{ResolvedUiImage, UiImageResolvers};
 
 /// Register the loader that turns a catalog image into the pixels the UI
@@ -48,7 +49,7 @@ struct UiGpuUploadScratch {
     image_source_seen: HashSet<UiImageSource>,
     resolved_images: HashMap<UiImageSource, ResolvedUiImage>,
     sample_transforms: HashMap<UiImageSource, [f32; 6]>,
-    pixel_grids: Vec<PixelGrid>,
+    pixel_grids: Vec<UiPixelGrid>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiImageGpuInstance>,
     gradient_instances: Vec<UiGradientGpuInstance>,
@@ -378,20 +379,28 @@ pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPl
     let Some(draw_list) = world.get_resource::<UiDrawList>() else {
         return Vec::new();
     };
-    let mut entries = Vec::new();
+    // A screen canvas is drawn onto its window or its rectangle, and its
+    // layers onto the same pixels. A world-space canvas is seen through a
+    // camera, which has no grid to give, and stays in canvas units.
+    let on_screen = |entry: &UiCanvasDrawEntry| {
+        let grid = canvas_grid(world, entry).unwrap_or(UiPixelGrid::CANVAS);
+        (entry.clone(), grid)
+    };
+    let mut canvases = Vec::new();
     if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
-        entries.extend_from_slice(&list.entries);
+        canvases.extend(list.entries.iter().map(on_screen));
     }
     if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
-        entries.extend_from_slice(&list.entries);
+        canvases.extend(list.entries.iter().map(on_screen));
     }
     if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
-        entries.extend_from_slice(&list.entries);
+        let in_world = |entry: &UiCanvasDrawEntry| (entry.clone(), UiPixelGrid::CANVAS);
+        canvases.extend(list.entries.iter().map(in_world));
     }
     let limit = world
         .get_resource::<acacia_gpu::GpuDevice>()
         .map_or(u32::MAX, |gpu| gpu.limits().max_texture_dimension_2d);
-    crate::layer::ui_layer_plans(&draw_list, &entries, first_view_slot, limit)
+    crate::layer::ui_layer_plans(&draw_list, &canvases, first_view_slot, limit)
 }
 
 /// One past the last view matrix any of `entries` owns.

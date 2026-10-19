@@ -5,51 +5,27 @@ use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::batch::{UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList};
 use crate::layer::{ui_canvas_steps, ui_layer_plan, ui_layer_steps, UiLayerPlan, UiLayerStep};
-
-/// How the units of a canvas map onto the pixels of the attachment a batch
-/// is drawn into: a scale, then an offset, on each axis.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct PixelGrid {
-    pub(super) scale: [f32; 2],
-    pub(super) offset: [f32; 2],
-}
-
-impl PixelGrid {
-    /// The canvas's own units, for a batch no attachment is known to draw.
-    pub(super) const CANVAS: Self = Self {
-        scale: [1.0; 2],
-        offset: [0.0; 2],
-    };
-
-    /// The map from a batch's instances onto these pixels, through the
-    /// batch's own `transform` first.
-    pub(super) fn through(self, transform: Option<[f32; 6]>) -> [f32; 6] {
-        let [a, b, c, d, tx, ty] = transform.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
-        let [sx, sy] = self.scale;
-        let [ox, oy] = self.offset;
-        [sx * a, sy * b, sx * c, sy * d, sx * tx + ox, sy * ty + oy]
-    }
-}
+use crate::UiPixelGrid;
 
 /// The grid each batch of the frame is drawn onto, by batch index.
 ///
 /// A screen canvas is drawn across its window, or into the rectangle a
 /// camera or a preview gives it, at however many pixels that holds per
 /// layout pixel -- a whole number only at a whole scale factor. An isolated
-/// layer is drawn into a surface of its own instead, at its raster scale
-/// from its own corner. The steps walked are the ones the render graph
-/// draws, so a batch is put on the grid of the attachment it lands in. A
-/// backdrop draws again what came before it, which keeps the grid it was
-/// first drawn on. A world-space canvas is seen through a camera, which has
-/// no grid to give, and stays in canvas units.
+/// layer is drawn into a surface of its own instead, on that surface's grid.
+/// The steps walked are the ones the render graph draws, so a batch is put
+/// on the grid of the attachment it lands in. A backdrop draws again what
+/// came before it, which keeps the grid it was first drawn on. A world-space
+/// canvas is seen through a camera, which has no grid to give, and stays in
+/// canvas units.
 pub(super) fn batch_pixel_grids_into(
     world: &World,
     draw_list: &UiDrawList,
     plans: &[UiLayerPlan],
-    grids: &mut Vec<PixelGrid>,
+    grids: &mut Vec<UiPixelGrid>,
 ) {
     grids.clear();
-    grids.resize(draw_list.batches.len(), PixelGrid::CANVAS);
+    grids.resize(draw_list.batches.len(), UiPixelGrid::CANVAS);
     let overlay = world.get_resource::<UiOverlayDrawList>();
     let screen_camera = world.get_resource::<UiScreenCameraDrawList>();
     let entries = overlay
@@ -68,11 +44,11 @@ pub(super) fn batch_pixel_grids_into(
 }
 
 fn place(
-    grids: &mut [PixelGrid],
+    grids: &mut [UiPixelGrid],
     draw_list: &UiDrawList,
     plans: &[UiLayerPlan],
     steps: Vec<UiLayerStep>,
-    grid: PixelGrid,
+    grid: UiPixelGrid,
 ) {
     for step in steps {
         match step {
@@ -87,13 +63,8 @@ fn place(
                 if plan.backdrop {
                     continue;
                 }
-                let [sx, sy] = plan.raster_scale;
-                let surface = PixelGrid {
-                    scale: plan.raster_scale,
-                    offset: [-plan.bounds[0] * sx, -plan.bounds[1] * sy],
-                };
                 let steps = ui_layer_steps(&draw_list.layers, plans, layer);
-                place(grids, draw_list, plans, steps, surface);
+                place(grids, draw_list, plans, steps, plan.surface_grid());
             }
         }
     }
@@ -101,7 +72,7 @@ fn place(
 
 /// The grid a screen canvas's own batches are drawn onto: its layout size
 /// stretched across its rectangle, or across its whole window without one.
-fn canvas_grid(world: &World, entry: &UiCanvasDrawEntry) -> Option<PixelGrid> {
+pub(super) fn canvas_grid(world: &World, entry: &UiCanvasDrawEntry) -> Option<UiPixelGrid> {
     let (offset, pixels) = match entry.screen_rect {
         Some([x, y, width, height]) => (
             [x as f32, y as f32],
@@ -110,7 +81,7 @@ fn canvas_grid(world: &World, entry: &UiCanvasDrawEntry) -> Option<PixelGrid> {
         None => ([0.0; 2], window_pixels(world, entry.target_window)?),
     };
     let [width, height] = entry.layout_size.map(|extent| extent.max(1.0));
-    Some(PixelGrid {
+    Some(UiPixelGrid {
         scale: [pixels[0] / width, pixels[1] / height],
         offset,
     })
