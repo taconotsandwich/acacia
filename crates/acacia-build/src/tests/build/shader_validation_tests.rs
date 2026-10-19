@@ -114,8 +114,8 @@ enabled = ["acacia-rendering2d"]
         .map(|(key, _)| key.shader.as_str())
         .collect::<std::collections::BTreeSet<_>>();
 
-    assert_eq!(library.len(), 4);
-    assert_eq!(names, std::collections::BTreeSet::from(["sprite"]));
+    assert_eq!(library.len(), 5);
+    assert_eq!(names, std::collections::BTreeSet::from(["depth_resolve", "sprite"]));
 }
 
 /// The backend ids of each package a Linux build of a 2D project of `kind`
