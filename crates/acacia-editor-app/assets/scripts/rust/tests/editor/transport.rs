@@ -367,7 +367,7 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     enter(&mut app, &thread, entity);
     activity::show(&mut app, "game-view");
     step(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         held_cursor(&mut app),
         locked,
@@ -378,7 +378,7 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     viewport::keys_in(&mut app, PRIMARY_WINDOW_ID, &[("Escape", false)]);
     assert_eq!(held_cursor(&mut app), free, "Escape frees the cursor");
     step(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         held_cursor(&mut app),
         free,
@@ -394,7 +394,7 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     );
 
     window_focus(&mut app, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         held_cursor(&mut app),
         free,
@@ -409,7 +409,7 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
         .with_session(|session| session.exit_play_mode().map(|_| ()))
         .unwrap()
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(held_cursor(&mut app), free, "leaving Play frees it");
     app.shutdown().unwrap();
     thread.stop().unwrap();
