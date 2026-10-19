@@ -77,3 +77,34 @@ fn analog_triggers_do_not_emit_button_values_on_axis_controls() {
     assert_eq!(map_button(gilrs::Button::LeftTrigger2), None);
     assert_eq!(map_button(gilrs::Button::RightTrigger2), None);
 }
+
+#[test]
+fn events_in_the_connect_poll_carry_the_new_pad() {
+    let mut pads = Pads::<u32>::new();
+    let mut events = Vec::new();
+    pads.map_poll(
+        [
+            (
+                7,
+                PadEvent::Connected {
+                    name: "Pad".to_string(),
+                },
+            ),
+            (7, PadEvent::Button(gilrs::Button::South, true)),
+            (7, PadEvent::Axis(gilrs::Axis::LeftStickX, 0.5)),
+            (9, PadEvent::Button(gilrs::Button::East, true)),
+        ],
+        &mut events,
+    );
+
+    let pad = pads.devices[0].id;
+    let mapped: Vec<(DeviceId, &str)> = events
+        .iter()
+        .map(|event| (event.device_id, event.control_path.as_str()))
+        .collect();
+    assert_eq!(
+        mapped,
+        [(pad, "Gamepad/South"), (pad, "Gamepad/LeftStickX")],
+        "a pad's first events carry its own handle, and a pad never connected maps nothing"
+    );
+}
