@@ -10,6 +10,7 @@ use acacia_editor::state::ConsoleEntry;
 
 use crate::background_work::BackgroundWorkCoordinator;
 use crate::document_workflow::DocumentWorkflow;
+use crate::editor_ui_documents::EditorUiDocuments;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::play_presentation::PlayPresentation;
 use crate::project_window::ProjectWindowCoordinator;
@@ -43,6 +44,7 @@ pub struct EditorServices {
     play_presentation: PlayPresentation,
     viewport_input: Rc<RefCell<ViewportInput>>,
     documents: RefCell<DocumentWorkflow>,
+    editor_ui_documents: RefCell<EditorUiDocuments>,
     input_focus: RefCell<crate::input_focus::InputFocus>,
     input_refresh: RefCell<Vec<acacia_editor::session::EditorRefreshHint>>,
     #[cfg(feature = "editor-package-acacia-graph")]
@@ -81,6 +83,7 @@ impl EditorServices {
             play_presentation,
             viewport_input: Rc::default(),
             documents: RefCell::default(),
+            editor_ui_documents: RefCell::default(),
             input_focus: RefCell::default(),
             input_refresh: RefCell::default(),
             #[cfg(feature = "editor-package-acacia-graph")]
@@ -152,6 +155,10 @@ impl EditorServices {
     }
     pub fn documents(&self) -> &RefCell<DocumentWorkflow> {
         &self.documents
+    }
+    /// The UI documents editor windows have loaded from the open project.
+    pub fn editor_ui_documents(&self) -> &RefCell<EditorUiDocuments> {
+        &self.editor_ui_documents
     }
     pub fn input_focus(&self) -> &RefCell<crate::input_focus::InputFocus> {
         &self.input_focus

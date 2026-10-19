@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
-use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
+use super::content_group_assets::{editor_only_asset_ids, ImportOutputIndex};
 use super::particle_validation::ParticleEffects;
 use super::BuildContext;
 use crate::error::BuildError as CliError;
@@ -242,7 +242,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
     let target = ctx.import_target()?;
     let output_index = ImportOutputIndex::load(&ctx.project_dir, &target)?;
     let registry = output_index.registry();
-    let excluded = editor_only_graph_view_asset_ids(registry, &output_index)?;
+    let excluded = editor_only_asset_ids(registry, &output_index)?;
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
     let mut particle_effects = ParticleEffects::default();

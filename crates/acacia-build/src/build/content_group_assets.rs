@@ -20,6 +20,24 @@ pub(super) fn validate_ui_payload(
     Ok(())
 }
 
+/// Return every asset a player build leaves out: the assets in editor
+/// folders (see [`acacia_asset::AssetKey::is_editor_only`]) and the
+/// editor-only Graph node views with the stylesheets they link.
+pub(super) fn editor_only_asset_ids(
+    registry: &AssetRegistry,
+    output_index: &ImportOutputIndex,
+) -> Result<HashSet<AssetId>, CliError> {
+    let mut excluded = editor_only_graph_view_asset_ids(registry, output_index)?;
+    excluded.extend(
+        registry
+            .all_entries()
+            .iter()
+            .filter(|entry| entry.key().is_editor_only())
+            .map(|entry| entry.id()),
+    );
+    Ok(excluded)
+}
+
 /// Return every editor-only Graph node-view asset and the project-local CSS
 /// files linked by those views. These IDs are source-side editor presentation,
 /// never runtime UI, so content-group packing must omit them even when a broad

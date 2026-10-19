@@ -11,7 +11,9 @@ use acacia_editor::state::ConsoleEntry;
 use acacia_engine_packages::PlatformBuildTargetSpec;
 
 use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, ScriptBuildStart};
-use crate::import_watcher::{build_import_watcher, ImportWatcher, ImportedAssetActionTracker};
+use crate::import_watcher::{
+    build_import_watcher, ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges,
+};
 use crate::logs::LogService;
 use crate::model_thumbnails::ModelThumbnails;
 use crate::project_window::ProjectWindowCoordinator;
@@ -40,6 +42,8 @@ pub struct BackgroundWorkUpdate {
     pub builds: BuildUpdate,
     pub refresh_hints: Vec<EditorRefreshHint>,
     pub is_building: bool,
+    /// The assets the import changed or removed since the last tick.
+    pub imported_assets: ImportedAssetChanges,
 }
 
 impl BackgroundWorkCoordinator {
@@ -247,6 +251,7 @@ impl BackgroundWorkCoordinator {
             }
         }
         state.project_windows.reap_finished();
+        update.imported_assets = asset_changes;
         update
     }
 
