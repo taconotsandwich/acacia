@@ -4,8 +4,8 @@ use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
 use crate::{
-    install, register_zone_override, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape,
-    ZoneValue, Zones,
+    install, register_zone_override, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile,
+    ZoneShape3D, ZoneValue, Zones,
 };
 
 mod asset;
@@ -13,6 +13,7 @@ mod budget;
 mod descriptor;
 mod evaluate;
 mod registry;
+mod zone2d;
 
 /// A stand-in for an engine system's override: two lerped parameters and a
 /// stepped switch.
@@ -81,7 +82,7 @@ fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
     handle
 }
 
-fn zone(shape: ZoneShape, profile: ZoneProfile) -> Zone3D {
+fn zone(shape: ZoneShape3D, profile: ZoneProfile) -> Zone3D {
     Zone3D {
         shape,
         profile: loaded(profile),
@@ -90,7 +91,7 @@ fn zone(shape: ZoneShape, profile: ZoneProfile) -> Zone3D {
 }
 
 fn global(density: f32) -> Zone3D {
-    zone(ZoneShape::Global, ZoneProfile::new().with(fog(density)))
+    zone(ZoneShape3D::Global, ZoneProfile::new().with(fog(density)))
 }
 
 fn transform(position: Vec3) -> GlobalTransform3D {

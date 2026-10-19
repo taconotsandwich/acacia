@@ -136,7 +136,7 @@ fn the_authored_default_decodes_to_the_rust_default() {
 #[test]
 fn zone3d_round_trips_through_its_node_encoding() {
     let zone = Zone3D {
-        shape: ZoneShape::Sphere,
+        shape: ZoneShape3D::Sphere,
         box_size: Vec3::new(1.5, 2.0, 3.25),
         sphere_radius: 4.5,
         priority: -3,

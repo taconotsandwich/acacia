@@ -4,7 +4,7 @@ fn sphere(radius: f32, blend_distance: f32, density: f32) -> Zone3D {
     Zone3D {
         sphere_radius: radius,
         blend_distance,
-        ..zone(ZoneShape::Sphere, ZoneProfile::new().with(fog(density)))
+        ..zone(ZoneShape3D::Sphere, ZoneProfile::new().with(fog(density)))
     }
 }
 
@@ -12,7 +12,7 @@ fn cube(size: Vec3, blend_distance: f32, density: f32) -> Zone3D {
     Zone3D {
         box_size: size,
         blend_distance,
-        ..zone(ZoneShape::Box, ZoneProfile::new().with(fog(density)))
+        ..zone(ZoneShape3D::Box, ZoneProfile::new().with(fog(density)))
     }
 }
 
@@ -306,7 +306,7 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
     };
     world.add_component(
         entity,
-        zone(ZoneShape::Global, ZoneProfile::new().with(off)),
+        zone(ZoneShape3D::Global, ZoneProfile::new().with(off)),
     );
     assert!(
         !Zones::evaluate(&world, Vec3::ZERO, u32::MAX, on)
@@ -328,7 +328,7 @@ fn parameters_a_zone_does_not_override_keep_the_running_value() {
         &mut world,
         Zone3D {
             priority: 1,
-            ..zone(ZoneShape::Global, ZoneProfile::new().with(partial))
+            ..zone(ZoneShape3D::Global, ZoneProfile::new().with(partial))
         },
         None,
     );
@@ -383,7 +383,7 @@ fn zones_without_the_override_a_loaded_profile_or_a_placement_are_skipped() {
         &mut world,
         Zone3D {
             priority: 1,
-            ..zone(ZoneShape::Global, wind_only)
+            ..zone(ZoneShape3D::Global, wind_only)
         },
         None,
     );

@@ -3,7 +3,7 @@ use acacia_loader::{AssetError, AssetLoader, AssetServer, HandleState, LoadConte
 use acacia_node::{NodeComponent, NodeComponentRegistry};
 
 use super::*;
-use crate::{ZoneOverrideRegistry, ZoneProfileLoader};
+use crate::{Zone2D, ZoneOverrideRegistry, ZoneProfileLoader};
 
 /// Parse an authored `.acaciadata` document the way the generic importer
 /// does before it bakes it.
@@ -205,10 +205,10 @@ fn a_reloaded_profile_reaches_the_next_evaluation() {
 }
 
 /// Decode `zone` onto a new entity the way a node file load does.
-fn hydrate(world: &mut World, zone: &Zone3D) -> Entity {
+fn hydrate<Z: NodeComponent>(world: &mut World, zone: &Z) -> Entity {
     let deserialize = world
         .resource::<NodeComponentRegistry>()
-        .get_by_name(Zone3D::COMPONENT_NAME)
+        .get_by_name(Z::COMPONENT_NAME)
         .unwrap()
         .deserialize_fn
         .clone();
@@ -244,6 +244,27 @@ fn a_zone_read_from_a_node_file_starts_its_profile_through_the_asset_server() {
         },
     );
     assert_eq!(density_at(&world, Vec3::ZERO), 0.5);
+}
+
+#[test]
+fn a_zone2d_read_from_a_node_file_starts_its_profile_through_the_asset_server() {
+    let mut world = node_world(true);
+    let id = AssetId::new();
+    world
+        .resource::<AssetServer>()
+        .load_from_bytes::<ZoneProfile>(id, &baked(0.5));
+
+    hydrate(
+        &mut world,
+        &Zone2D {
+            profile: Handle::new(id),
+            ..Zone2D::default()
+        },
+    );
+    let density = Zones::evaluate_2d(&world, glam::Vec2::ZERO, u32::MAX, base())
+        .density
+        .value;
+    assert_eq!(density, 0.5);
 }
 
 #[test]

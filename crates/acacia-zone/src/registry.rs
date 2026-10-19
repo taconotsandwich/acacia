@@ -34,6 +34,11 @@ type DecodeFn<T> = Box<dyn Fn(&mut T, Value) -> Result<(), String> + Send + Sync
 struct Parameter<T> {
     name: &'static str,
     blend: ZoneBlend,
+    // Only an evaluation applies a zone, and evaluation needs a dimension.
+    #[cfg_attr(
+        not(any(feature = "dimension-2d", feature = "dimension-3d")),
+        allow(dead_code)
+    )]
     apply: ApplyFn<T>,
     #[cfg(any(feature = "authoring", test))]
     encode: EncodeFn<T>,
@@ -114,6 +119,10 @@ impl<T: 'static> ZoneParameters<T> {
     }
 
     /// Blend every overridden parameter of `zone` into `running`.
+    #[cfg_attr(
+        not(any(feature = "dimension-2d", feature = "dimension-3d")),
+        allow(dead_code)
+    )]
     pub(crate) fn apply(&self, running: &mut T, zone: &T, factor: f32) {
         for parameter in &self.parameters {
             (parameter.apply)(running, zone, factor);
