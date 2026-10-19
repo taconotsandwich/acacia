@@ -13,6 +13,11 @@ mod managed_reload;
     feature = "editor-package-acacia-ui"
 ))]
 mod recovery;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+mod undo_scope;
 mod windows;
 
 static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

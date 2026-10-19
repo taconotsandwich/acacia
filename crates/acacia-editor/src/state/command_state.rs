@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::EditorTransactionId;
 
+use super::operation_scopes::{OperationScopeError, OperationScopes};
 use super::revised::Revised;
 use super::tool::EditorTool;
 use super::{AssetEntry, EditorState, Node};
@@ -34,25 +35,45 @@ pub(super) struct AssetState {
 pub(super) struct CommandHistory {
     pub(super) undo_stack: Vec<EditorCommand>,
     pub(super) redo_stack: Vec<EditorCommand>,
+    pub(super) scopes: OperationScopes,
 }
 
 impl CommandHistory {
     pub(super) fn push(&mut self, command: EditorCommand) {
-        self.undo_stack.push(command);
+        if let Some(command) = self.scopes.collect(command) {
+            self.undo_stack.push(command);
+        }
         self.redo_stack.clear();
     }
 
+    /// Clear both stacks. Open scopes stay open; what they recorded goes.
     pub(super) fn clear(&mut self) {
         self.undo_stack.clear();
         self.redo_stack.clear();
+        self.scopes.forget_recorded();
     }
 
+    pub(super) fn end_scope(&mut self, id: u64) -> Result<(), OperationScopeError> {
+        if let Some(step) = self.scopes.end(id)? {
+            self.undo_stack.push(step);
+        }
+        Ok(())
+    }
+
+    /// End every scope past `depth` and return the outermost one's label.
+    pub(super) fn end_scopes_past(&mut self, depth: usize) -> Option<String> {
+        let (label, step) = self.scopes.end_past(depth)?;
+        self.undo_stack.extend(step);
+        Some(label)
+    }
+
+    /// Undo and redo are refused while an undo operation scope is open.
     pub(super) fn can_undo(&self) -> bool {
-        !self.undo_stack.is_empty()
+        !self.undo_stack.is_empty() && self.scopes.depth() == 0
     }
 
     pub(super) fn can_redo(&self) -> bool {
-        !self.redo_stack.is_empty()
+        !self.redo_stack.is_empty() && self.scopes.depth() == 0
     }
 
     pub(super) fn undo_label(&self) -> Option<&str> {
@@ -63,12 +84,23 @@ impl CommandHistory {
         self.redo_stack.last().map(EditorCommand::label)
     }
 
-    pub(super) fn undo_transaction_id(&self) -> Option<EditorTransactionId> {
-        self.undo_stack.last().map(EditorCommand::transaction_id)
+    /// The transactions the next undo reverts, newest first.
+    pub(super) fn undo_transaction_ids(&self) -> Vec<EditorTransactionId> {
+        let mut ids = self
+            .undo_stack
+            .last()
+            .map(EditorCommand::transaction_ids)
+            .unwrap_or_default();
+        ids.reverse();
+        ids
     }
 
-    pub(super) fn redo_transaction_id(&self) -> Option<EditorTransactionId> {
-        self.redo_stack.last().map(EditorCommand::transaction_id)
+    /// The transactions the next redo replays, in the order they were made.
+    pub(super) fn redo_transaction_ids(&self) -> Vec<EditorTransactionId> {
+        self.redo_stack
+            .last()
+            .map(EditorCommand::transaction_ids)
+            .unwrap_or_default()
     }
 }
 
@@ -143,6 +175,13 @@ pub(super) enum EditorCommand {
         transaction_id: EditorTransactionId,
         label: String,
     },
+    /// Every command recorded inside one undo operation scope, as one step:
+    /// undone newest first and redone in the order they were made.
+    Group {
+        transaction_id: EditorTransactionId,
+        label: String,
+        commands: Vec<EditorCommand>,
+    },
 }
 
 impl EditorCommand {
@@ -153,7 +192,19 @@ impl EditorCommand {
             | Self::World { transaction_id, .. }
             | Self::TagRename { transaction_id, .. }
             | Self::Assets { transaction_id, .. }
-            | Self::Settings { transaction_id, .. } => *transaction_id,
+            | Self::Settings { transaction_id, .. }
+            | Self::Group { transaction_id, .. } => *transaction_id,
+        }
+    }
+
+    /// The transactions this command made: a group's are its commands', in
+    /// the order they were made.
+    pub(super) fn transaction_ids(&self) -> Vec<EditorTransactionId> {
+        match self {
+            Self::Group { commands, .. } => {
+                commands.iter().flat_map(Self::transaction_ids).collect()
+            }
+            _ => vec![self.transaction_id()],
         }
     }
 
@@ -164,7 +215,8 @@ impl EditorCommand {
             | Self::World { label, .. }
             | Self::TagRename { label, .. }
             | Self::Assets { label, .. }
-            | Self::Settings { label, .. } => label,
+            | Self::Settings { label, .. }
+            | Self::Group { label, .. } => label,
         }
     }
 
@@ -195,6 +247,11 @@ impl EditorCommand {
             // The file restore is the settings journal's job; the inspector
             // re-reads the file, so there is no in-memory state to roll back.
             Self::Settings { .. } => {}
+            Self::Group { commands, .. } => {
+                for command in commands.iter().rev() {
+                    command.undo(state);
+                }
+            }
         }
     }
 
@@ -223,6 +280,11 @@ impl EditorCommand {
                 state.apply_asset_state(after);
             }
             Self::Settings { .. } => {}
+            Self::Group { commands, .. } => {
+                for command in commands {
+                    command.redo(state);
+                }
+            }
         }
     }
 }

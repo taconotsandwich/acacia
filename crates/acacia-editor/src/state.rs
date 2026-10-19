@@ -92,6 +92,8 @@ mod node_transform_overrides;
 mod node_transforms;
 #[path = "state/node_validation.rs"]
 mod node_validation;
+#[path = "state/operation_scopes.rs"]
+mod operation_scopes;
 #[path = "state/reference_field_commands.rs"]
 mod reference_field_commands;
 #[path = "state/requirements.rs"]

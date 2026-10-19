@@ -94,6 +94,8 @@ internal static class EditorRoutes
     internal const string UNDO_EDITOR_UNDO_NEXT_REDO_LABEL = "Acacia.Editor.Undo.EditorUndo.NextRedoLabel";
     internal const string UNDO_EDITOR_UNDO_UNDO = "Acacia.Editor.Undo.EditorUndo.Undo";
     internal const string UNDO_EDITOR_UNDO_REDO = "Acacia.Editor.Undo.EditorUndo.Redo";
+    internal const string UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE = "Acacia.Editor.Undo.EditorUndo.BeginOperationScope";
+    internal const string UNDO_EDITOR_UNDO_END_OPERATION_SCOPE = "Acacia.Editor.Undo.EditorUndo.EndOperationScope";
     internal const string WORLD_SELECTION_NODES = "Acacia.Editor.World.Selection.Nodes";
     internal const string WORLD_SELECTION_ACTIVE = "Acacia.Editor.World.Selection.Active";
     internal const string WORLD_SELECTION_SET = "Acacia.Editor.World.Selection.Set";
@@ -201,8 +203,6 @@ internal static class EditorRoutes
     internal const string REFLECTION_EDITOR_REFLECTION_GET_COMPONENT_TYPE_REF = "Acacia.Editor.Reflection.EditorReflection.GetComponentTypeRef";
     internal const string REFLECTION_EDITOR_REFLECTION_REGISTER_SCHEMA_PROVIDER = "Acacia.Editor.Reflection.EditorReflection.RegisterSchemaProvider";
     internal const string REFLECTION_EDITOR_REFLECTION_UNREGISTER_SCHEMA_PROVIDER = "Acacia.Editor.Reflection.EditorReflection.UnregisterSchemaProvider";
-    internal const string UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE = "Acacia.Editor.Undo.EditorUndo.BeginOperationScope";
-    internal const string UNDO_EDITOR_UNDO_END_OPERATION_SCOPE = "Acacia.Editor.Undo.EditorUndo.EndOperationScope";
     internal const string UNDO_EDITOR_UNDO_EXECUTE = "Acacia.Editor.Undo.EditorUndo.Execute";
     internal const string UNDO_EDITOR_UNDO_RECORD = "Acacia.Editor.Undo.EditorUndo.Record";
     internal const string UNDO_EDITOR_UNDO_CLEAR = "Acacia.Editor.Undo.EditorUndo.Clear";

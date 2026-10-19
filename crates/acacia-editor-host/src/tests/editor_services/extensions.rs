@@ -131,3 +131,49 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
     services.sync_extension_windows();
     assert!(!services.dock().borrow().is_panel_mounted("rust.window"));
 }
+
+#[test]
+fn reloading_the_extension_code_closes_a_scope_left_open() {
+    use acacia_editor_protocol::{routes::api, EditorHostRequest};
+    let services =
+        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+    let dispatch = |request: EditorHostRequest| {
+        services.dispatch(
+            &acacia_editor::host::EditorHost::new(),
+            crate::render_coordinator::tick::EditorSurfaceMetrics {
+                world: None,
+                asset_preview: None,
+                game_view: None,
+            },
+            &request,
+        )
+    };
+    let begun = dispatch(
+        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.BeginOperationScope")
+            .with_argument("label", "Pending".into()),
+    );
+    assert!(begun.is_success(), "begin: {begun:?}");
+    assert!(!dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO)).is_success());
+    let reports = || {
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .filter(|entry| entry.message.contains("'Pending'"))
+            .count()
+    };
+
+    services
+        .install_extensions(LoadedEditorDeclarations::default())
+        .unwrap();
+    assert_eq!(reports(), 1);
+    let undo = dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO));
+    assert!(undo.is_success(), "undo after the reload: {undo:?}");
+
+    services
+        .install_extensions(LoadedEditorDeclarations::default())
+        .unwrap();
+    assert_eq!(reports(), 1);
+}

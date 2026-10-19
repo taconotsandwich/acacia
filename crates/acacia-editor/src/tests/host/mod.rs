@@ -95,6 +95,8 @@ mod scripts;
 mod snapshots_console;
 #[path = "transforms.rs"]
 mod transforms;
+#[path = "undo_scope.rs"]
+mod undo_scope;
 #[path = "world_assets_ui.rs"]
 mod world_assets_ui;
 

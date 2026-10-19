@@ -65,6 +65,8 @@ mod tree_drag;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/ui_documents.rs"]
 mod ui_documents;
+#[path = "session/undo_scopes.rs"]
+mod undo_scopes;
 #[path = "session/workspace.rs"]
 mod workspace;
 mod world_actions;
