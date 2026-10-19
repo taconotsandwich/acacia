@@ -28,7 +28,7 @@ fn parses_managed_node_declarations() {
             "assetActions": [],
             "assetPreviewProviders": [],
             "overlays": [],
-            "inspectorEditors": [],
+            "componentEditors": [],
             "loadedPluginAssemblies": ["Acacia.Editor"]
         }"#;
 
@@ -64,7 +64,7 @@ fn rejects_unknown_node_dimension() {
         asset_actions: Vec::new(),
         asset_preview_providers: Vec::new(),
         overlays: Vec::new(),
-        inspector_editors: Vec::new(),
+        component_editors: Vec::new(),
         build_processors: Vec::new(),
         hooks: Vec::new(),
         gizmos: Vec::new(),
@@ -105,7 +105,7 @@ fn declarations_and_bootstrap_are_split_from_managed_editor_root() {
         "AssetPreviewProviderDeclaration",
         "ManagedTypeDeclaration",
         "EditorOverlayDeclaration",
-        "InspectorEditorDeclaration",
+        "ComponentEditorDeclaration",
         "ManagedEditorDeclarations",
     ] {
         let declaration = format!("{}{}", "pub struct ", name);
@@ -168,7 +168,7 @@ const PRODUCER_FIXTURE_JSON: &str = r#"{
         "assetActions": [],
         "assetPreviewProviders": [],
         "overlays": [],
-        "inspectorEditors": [],
+        "componentEditors": [],
         "loadedPluginAssemblies": ["Acacia.Editor"]
     }"#;
 

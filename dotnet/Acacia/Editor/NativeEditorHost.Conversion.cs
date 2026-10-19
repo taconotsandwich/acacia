@@ -190,11 +190,6 @@ internal static partial class NativeEditorHostWire
             return InspectorContextValue(value, entities);
         }
 
-        if (nonNullableExpectedType == typeof(InspectorEditorDescriptor))
-        {
-            return InspectorEditorDescriptorValue(value);
-        }
-
         if (nonNullableExpectedType == typeof(BuildReport))
         {
             return BuildReportValue(value);
@@ -293,11 +288,6 @@ internal static partial class NativeEditorHostWire
         if (expectedType == typeof(IReadOnlyList<ComponentSchema>))
         {
             return value.AsList().Select(ComponentSchemaValue).ToArray();
-        }
-
-        if (expectedType == typeof(IReadOnlyList<InspectorEditorDescriptor>))
-        {
-            return value.AsList().Select(InspectorEditorDescriptorValue).ToArray();
         }
 
         if (expectedType == typeof(IReadOnlyList<NodeRef>))

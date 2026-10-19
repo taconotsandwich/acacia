@@ -1,16 +1,15 @@
-use std::{collections::BTreeMap, path::Path};
+use std::path::Path;
 
 use acacia_api_manifest::DescriptorManifest;
 
-use super::InspectorEditorDescriptor;
+use super::component_editors::ComponentEditorDomain;
 
 type ManifestResolver = fn(&Path) -> Result<DescriptorManifest, String>;
 
 /// Session-scoped extension registrations and manifest resolution policy.
 #[derive(Debug, Default)]
 pub(super) struct ExtensionDomain {
-    inspector_editors: BTreeMap<String, InspectorEditorDescriptor>,
-    startup_inspector_editors: BTreeMap<String, InspectorEditorDescriptor>,
+    component_editors: ComponentEditorDomain,
     component_manifest_fallback: Option<DescriptorManifest>,
     component_manifest_resolver: Option<ManifestResolver>,
 }
@@ -23,25 +22,12 @@ impl ExtensionDomain {
         }
     }
 
-    pub(super) fn register_inspector_editor(&mut self, descriptor: InspectorEditorDescriptor) {
-        self.inspector_editors
-            .insert(descriptor.id.clone(), descriptor);
+    pub(super) fn component_editors(&self) -> &ComponentEditorDomain {
+        &self.component_editors
     }
 
-    pub(super) fn inspector_editors(&self) -> Vec<InspectorEditorDescriptor> {
-        let mut editors = self.startup_inspector_editors.clone();
-        editors.extend(self.inspector_editors.clone());
-        editors.into_values().collect()
-    }
-
-    pub(super) fn replace_startup_inspector_editors(
-        &mut self,
-        descriptors: Vec<InspectorEditorDescriptor>,
-    ) {
-        self.startup_inspector_editors = descriptors
-            .into_iter()
-            .map(|descriptor| (descriptor.id.clone(), descriptor))
-            .collect();
+    pub(super) fn component_editors_mut(&mut self) -> &mut ComponentEditorDomain {
+        &mut self.component_editors
     }
 
     pub(super) fn set_manifest_fallback(&mut self, manifest: Option<DescriptorManifest>) {

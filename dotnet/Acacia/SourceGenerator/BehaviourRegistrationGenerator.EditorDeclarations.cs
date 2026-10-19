@@ -52,6 +52,7 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorSettingsPageModel> SettingsPages = new List<EditorSettingsPageModel>();
             public readonly List<EditorToolModel> Tools = new List<EditorToolModel>();
             public readonly List<EditorImporterModel> Importers = new List<EditorImporterModel>();
+            public readonly List<EditorComponentEditorModel> ComponentEditors = new List<EditorComponentEditorModel>();
 
             public bool IsEmpty =>
                 Hooks.Count == 0
@@ -61,7 +62,8 @@ namespace Acacia.SourceGenerator
                 && Overlays.Count == 0
                 && SettingsPages.Count == 0
                 && Tools.Count == 0
-                && Importers.Count == 0;
+                && Importers.Count == 0
+                && ComponentEditors.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -145,6 +147,7 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol? overlayBase = compilation.GetTypeByMetadataName(EditorViewportsNamespace + ".EditorOverlay");
             INamedTypeSymbol? settingsPageBase = compilation.GetTypeByMetadataName(EditorSettingsNamespace + ".SettingsPage");
             INamedTypeSymbol? toolBase = compilation.GetTypeByMetadataName(EditorAuthoringNamespace + ".EditorTool");
+            INamedTypeSymbol? componentEditorBase = compilation.GetTypeByMetadataName(ComponentEditorBase);
             var scan = new EditorDeclarationScan();
             var menuPaths = new HashSet<string>(StringComparer.Ordinal);
             var overlayIds = new HashSet<string>(StringComparer.Ordinal);
@@ -166,6 +169,11 @@ namespace Acacia.SourceGenerator
                 }
 
                 AddEditorImporter(compilation, scan, importerIds, type);
+
+                if (componentEditorBase is not null)
+                {
+                    AddComponentEditor(compilation, scan, type, componentEditorBase);
+                }
 
                 foreach (ISymbol member in type.GetMembers())
                 {
@@ -196,6 +204,7 @@ namespace Acacia.SourceGenerator
             scan.SettingsPages.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             scan.Tools.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
             scan.Importers.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
+            SortComponentEditors(scan);
             return scan;
         }
 
@@ -494,6 +503,14 @@ namespace Acacia.SourceGenerator
             AppendEditorSettingsPages(sb, scan);
             AppendEditorTools(sb, scan);
             AppendEditorImporters(sb, scan);
+            foreach (EditorComponentEditorModel editor in scan.ComponentEditors)
+            {
+                sb.Append("            table.ComponentEditor(")
+                    .Append(SymbolDisplay.FormatLiteral(editor.ComponentType, true)).Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(editor.TypeName, true)).Append(", static () => new ")
+                    .Append(editor.CodeName).AppendLine("());");
+            }
+
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

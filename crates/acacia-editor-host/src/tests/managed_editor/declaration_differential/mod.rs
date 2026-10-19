@@ -95,7 +95,7 @@ fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
         ("assetActions", added.asset_actions.len()),
         ("assetPreviewProviders", added.asset_preview_providers.len()),
         ("overlays", added.overlays.len()),
-        ("inspectorEditors", added.inspector_editors.len()),
+        ("componentEditors", added.component_editors.len()),
         ("buildProcessors", added.build_processors.len()),
         ("hooks", added.hooks.len()),
         ("gizmos", added.gizmos.len()),
@@ -154,10 +154,10 @@ fn added_declarations(
         overlays: added(&with_fixture.overlays, &builtin.overlays, |entry| {
             entry.id.clone()
         }),
-        inspector_editors: added(
-            &with_fixture.inspector_editors,
-            &builtin.inspector_editors,
-            |entry| entry.id.clone(),
+        component_editors: added(
+            &with_fixture.component_editors,
+            &builtin.component_editors,
+            |entry| entry.component_type.clone(),
         ),
         build_processors: added(
             &with_fixture.build_processors,

@@ -110,6 +110,7 @@ public sealed class EditorDeclarationTable
     private readonly List<SettingsPageEntry> settingsPages = new();
     private readonly List<EditorToolEntry> tools = new();
     private readonly List<AssetImporterEntry> importers = new();
+    private readonly List<ComponentEditorEntry> componentEditors = new();
 
     private EditorDeclarationTable()
     {
@@ -126,6 +127,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorToolEntry> Tools => tools;
 
     internal IReadOnlyList<AssetImporterEntry> Importers => importers;
+
+    internal IReadOnlyList<ComponentEditorEntry> ComponentEditors => componentEditors;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -184,6 +187,10 @@ public sealed class EditorDeclarationTable
 
     public void Importer(AssetImporterDescriptor descriptor, Func<AssetImporter> create) =>
         importers.Add(new AssetImporterEntry(descriptor, create));
+
+    /// <summary>The <c>ComponentEditor&lt;T&gt;</c> for the component with descriptor key <paramref name="componentType"/>.</summary>
+    public void ComponentEditor(string componentType, string editorType, Func<Inspection.ComponentEditor> create) =>
+        componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)
@@ -267,3 +274,8 @@ public sealed class EditorWindowField
     internal string Key { get; }
 }
 internal sealed record SettingsPageEntry(SettingsPageDescriptor Descriptor, Func<SettingsPage> Create);
+
+internal sealed record ComponentEditorEntry(
+    string ComponentType,
+    string EditorType,
+    Func<Inspection.ComponentEditor> Create);

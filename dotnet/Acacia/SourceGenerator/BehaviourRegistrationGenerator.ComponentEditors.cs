@@ -1,0 +1,122 @@
+// Lists the ComponentEditor<T> subclasses an assembly declares, keyed by the
+// descriptor key of the component each one edits. An assembly has at most
+// one editor per component type; the editor picks between assemblies by
+// level (project over package over engine).
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+
+namespace Acacia.SourceGenerator
+{
+    public partial class BehaviourRegistrationGenerator
+    {
+        private const string ComponentEditorBase = EditorNamespace + ".Inspection.ComponentEditor`1";
+
+        private sealed class EditorComponentEditorModel
+        {
+            public EditorComponentEditorModel(
+                string componentType,
+                string componentName,
+                string typeName,
+                string codeName,
+                string displayName,
+                Location location)
+            {
+                ComponentType = componentType;
+                ComponentName = componentName;
+                TypeName = typeName;
+                CodeName = codeName;
+                DisplayName = displayName;
+                Location = location;
+            }
+
+            // The descriptor key of the edited component.
+            public string ComponentType { get; }
+            public string ComponentName { get; }
+            public string TypeName { get; }
+            public string CodeName { get; }
+            public string DisplayName { get; }
+            public Location Location { get; }
+        }
+
+        private static void AddComponentEditor(
+            Compilation compilation,
+            EditorDeclarationScan scan,
+            INamedTypeSymbol type,
+            INamedTypeSymbol editorBase)
+        {
+            if (type.IsAbstract)
+                return;
+            ITypeSymbol? component = EditedComponentType(type, editorBase);
+            if (component is null)
+                return;
+
+            string name = type.ToDisplayString();
+            string? error = null;
+            if (IsInGenericType(type))
+                error = $"Component editor '{name}' must not be generic.";
+            else if (component is not INamedTypeSymbol script || !InheritsFrom(script, BehaviourName))
+                error = $"Component editor '{name}' edits '{component.ToDisplayString()}', which is not an AcaciaScript.";
+            else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
+                error = $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
+            else if (!type.InstanceConstructors.Any(ctor =>
+                         ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly)))
+                error = $"Component editor '{name}' must have a public or internal parameterless constructor.";
+
+            if (error is not null)
+            {
+                ReportEditorDeclaration(scan, type, error);
+                return;
+            }
+
+            scan.ComponentEditors.Add(new EditorComponentEditorModel(
+                DescriptorKeyForComponentType((INamedTypeSymbol)component),
+                component.ToDisplayString(),
+                MetadataFullName(type),
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                name,
+                type.Locations.FirstOrDefault() ?? Location.None));
+        }
+
+        // The T of the ComponentEditor<T> that `type` derives from, if any.
+        private static ITypeSymbol? EditedComponentType(INamedTypeSymbol type, INamedTypeSymbol editorBase)
+        {
+            for (INamedTypeSymbol? current = type.BaseType; current is not null; current = current.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, editorBase))
+                    return current.TypeArguments[0];
+            }
+
+            return null;
+        }
+
+        // Reports every component type with more than one editor and drops
+        // all of them, so a load never picks one by declaration order.
+        private static void SortComponentEditors(EditorDeclarationScan scan)
+        {
+            var duplicated = new HashSet<string>(StringComparer.Ordinal);
+            foreach (IGrouping<string, EditorComponentEditorModel> group in scan.ComponentEditors
+                         .GroupBy(editor => editor.ComponentType, StringComparer.Ordinal)
+                         .Where(group => group.Count() > 1))
+            {
+                List<EditorComponentEditorModel> editors = group
+                    .OrderBy(editor => editor.DisplayName, StringComparer.Ordinal)
+                    .ToList();
+                EditorComponentEditorModel last = editors[editors.Count - 1];
+                string names = string.Join(", ", editors.Take(editors.Count - 1).Select(editor => $"'{editor.DisplayName}'")) +
+                    $" and '{last.DisplayName}'";
+                string verb = editors.Count == 2 ? "both edit" : "all edit";
+                scan.Diagnostics.Add(Diagnostic.Create(
+                    InvalidEditorDeclarationRule,
+                    last.Location,
+                    $"{names} {verb} '{last.ComponentName}'; an assembly may declare one ComponentEditor<T> per component type."));
+                duplicated.Add(group.Key);
+            }
+
+            scan.ComponentEditors.RemoveAll(editor => duplicated.Contains(editor.ComponentType));
+            scan.ComponentEditors.Sort((left, right) => string.CompareOrdinal(left.ComponentType, right.ComponentType));
+        }
+    }
+}

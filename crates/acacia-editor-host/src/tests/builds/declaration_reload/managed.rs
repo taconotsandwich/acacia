@@ -64,6 +64,10 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     );
     shell.assert_generation(Some(("first", "First")));
     assert_command(&marker, "first", "First");
+    assert_eq!(
+        shell.session.borrow().component_editors(),
+        ["script://GameAssembly/Reload.ReloadComponent"]
+    );
     let assembly = acacia_editor::project::built_script_assembly(project.path())
         .unwrap()
         .unwrap();
@@ -135,4 +139,5 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     );
     shell.assert_generation(None);
     assert!(crate::managed_editor::execute_command("shell.reload.second").is_err());
+    assert!(shell.session.borrow().component_editors().is_empty());
 }

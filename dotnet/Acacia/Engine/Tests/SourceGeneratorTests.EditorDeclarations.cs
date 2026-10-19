@@ -104,6 +104,12 @@ public partial class SourceGeneratorTests
                 public void Importer(Acacia.Editor.Assets.AssetImporterDescriptor descriptor, Func<Acacia.Editor.Assets.AssetImporter> create) =>
                     Entries.Add($"importer {descriptor.Id} {descriptor.AlgorithmVersion} {descriptor.Package} {string.Join(",", descriptor.Extensions)} {descriptor.Stage} {create().GetType().FullName}");
 
+                public void ComponentEditor(
+                    string componentType,
+                    string editorType,
+                    Func<Acacia.Editor.Inspection.ComponentEditor> create) =>
+                    Entries.Add($"componentEditor {componentType} {editorType} {create().GetType().FullName}");
+
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
@@ -239,6 +245,12 @@ public partial class SourceGeneratorTests
                 string Package,
                 IReadOnlyList<string> Extensions,
                 AssetImportStage Stage);
+        }
+
+        namespace Acacia.Editor.Inspection
+        {
+            public abstract class ComponentEditor { }
+            public abstract class ComponentEditor<T> : ComponentEditor where T : class { }
         }
         """;
 

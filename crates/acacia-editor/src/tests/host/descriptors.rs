@@ -89,8 +89,8 @@ fn describe_route_accepts_only_the_canonical_api_argument() {
 #[test]
 fn registry_has_one_spec_per_route_and_expected_surface_distribution() {
     let specs = route_specs().collect::<Vec<_>>();
-    assert_eq!(route_count(), 167);
-    assert_eq!(specs.len(), 167);
+    assert_eq!(route_count(), 165);
+    assert_eq!(specs.len(), 165);
 
     let apis = specs.iter().map(|spec| spec.api).collect::<BTreeSet<_>>();
     assert_eq!(apis.len(), specs.len());
@@ -110,7 +110,7 @@ fn registry_has_one_spec_per_route_and_expected_surface_distribution() {
         .iter()
         .filter(|spec| matches!(spec.binding, RouteBinding::Override { .. }))
         .count();
-    assert_eq!((host_only, live_only, overrides), (156, 9, 2));
+    assert_eq!((host_only, live_only, overrides), (154, 9, 2));
 
     assert!(matches!(
         route_spec(api::BUILD_BUILD_SCRIPTS).unwrap().binding,
@@ -208,8 +208,6 @@ fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
         );
     }
     for api in [
-        api::INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER,
-        api::INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS,
         api::UNDO_EDITOR_UNDO_CAN_UNDO,
         api::UNDO_EDITOR_UNDO_CAN_REDO,
         api::UNDO_EDITOR_UNDO_NEXT_UNDO_LABEL,
@@ -387,40 +385,6 @@ fn registry_argument_shape_is_executable_at_the_host_boundary() {
         mismatch.error.unwrap().kind,
         EditorHostErrorKind::InvalidArguments
     );
-}
-
-#[test]
-fn inspect_surfaces_registered_custom_editors() {
-    let node_id = uuid::Uuid::new_v4().to_string();
-    let node = Node::new(node_id.clone(), "Player");
-    let mut state = EditorState::default();
-    state.set_nodes(vec![node]);
-    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
-    let descriptor = object([
-        ("id", "mesh-editor".to_string().into()),
-        (
-            "componentType",
-            "acacia.render3d.MeshRenderer3D".to_string().into(),
-        ),
-        ("displayName", "Mesh Renderer Editor".to_string().into()),
-    ]);
-    let registered = host.dispatch(
-        EditorHostRequest::new(api::INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER)
-            .with_argument("descriptor", descriptor),
-    );
-    assert!(registered.is_success(), "{registered:?}");
-
-    let response = host.dispatch(
-        EditorHostRequest::new(api::INSPECTION_INSPECTOR_INSPECT)
-            .with_argument("node", node_id.into()),
-    );
-    let Some(EditorHostValue::Object(fields)) = response.value else {
-        panic!("expected an inspect object");
-    };
-    let Some(EditorHostValue::List(editors)) = fields.get("customEditors") else {
-        panic!("Inspect context should carry custom editors");
-    };
-    assert_eq!(editors.len(), 1);
 }
 
 #[test]

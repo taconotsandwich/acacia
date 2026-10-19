@@ -18,6 +18,7 @@ pub struct ExtensionInvocations {
     /// The provider of each gizmo drawer, in the document's drawer order.
     gizmos: Vec<ExtensionProvider>,
     tools: BTreeMap<String, Result<ExtensionProvider, String>>,
+    component_editors: BTreeMap<String, Result<ExtensionProvider, String>>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -42,6 +43,13 @@ impl LoadedEditorDeclarations {
         invocations.gizmos = vec![provider; document.gizmos.len()];
         for tool in &document.tools {
             insert(&mut invocations.tools, &tool.id, Ok(provider));
+        }
+        for editor in &document.component_editors {
+            insert(
+                &mut invocations.component_editors,
+                &editor.component_type,
+                Ok(provider),
+            );
         }
         Self {
             document,
@@ -70,6 +78,9 @@ impl LoadedEditorDeclarations {
         for (id, provider) in other.invocations.tools {
             insert(&mut self.invocations.tools, &id, provider);
         }
+        for (id, provider) in other.invocations.component_editors {
+            insert(&mut self.invocations.component_editors, &id, provider);
+        }
         Ok(())
     }
 }
@@ -93,6 +104,16 @@ impl ExtensionInvocations {
 
     pub fn tool(&self, id: &str) -> Result<ExtensionProvider, String> {
         resolve(&self.tools, id, "tool")
+    }
+
+    /// The descriptor keys of the component types whose `ComponentEditor<T>`
+    /// runs in the managed session. A Rust plugin declares its component
+    /// editors as metadata only.
+    pub fn managed_component_editors(&self) -> impl Iterator<Item = &str> {
+        self.component_editors
+            .iter()
+            .filter(|(_, provider)| matches!(provider, Ok(ExtensionProvider::CoreClr)))
+            .map(|(component_type, _)| component_type.as_str())
     }
 }
 

@@ -18,7 +18,7 @@ const DOCUMENT_FIELDS: [&str; 15] = [
     "assetActions",
     "assetPreviewProviders",
     "overlays",
-    "inspectorEditors",
+    "componentEditors",
     "buildProcessors",
     "hooks",
     "gizmos",
@@ -72,8 +72,8 @@ fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclara
         .overlays
         .sort_by(|left, right| left.id.cmp(&right.id));
     document
-        .inspector_editors
-        .sort_by(|left, right| left.id.cmp(&right.id));
+        .component_editors
+        .sort_by(|left, right| left.component_type.cmp(&right.component_type));
     document
         .build_processors
         .sort_by(|left, right| left.type_name.cmp(&right.type_name));

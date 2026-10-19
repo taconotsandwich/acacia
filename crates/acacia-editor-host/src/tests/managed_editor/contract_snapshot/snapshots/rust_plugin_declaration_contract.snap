@@ -89,15 +89,10 @@ expression: document
       "defaultDisplay": true
     }
   ],
-  "inspectorEditors": [
+  "componentEditors": [
     {
-      "id": "fixture.inspector.sprite",
-      "componentType": {
-        "stableId": "FixtureSprite",
-        "displayName": "Fixture Sprite"
-      },
-      "displayName": "Fixture Sprite Inspector",
-      "priority": 70
+      "componentType": "script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D",
+      "editorType": "AcaciaEditorHostFixture.FixtureCameraFollowEditor"
     }
   ],
   "buildProcessors": [

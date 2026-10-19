@@ -173,12 +173,11 @@ impl EditorState {
             world_document_path: self.world_document_path().map(str::to_string),
             world_document_name: self.world_document_name().map(str::to_string),
             // The state owns no play session, script reload lock, console
-            // policy, inspector-editor registry or package refresh recovery;
+            // policy or package refresh recovery;
             // the session overrides all of these in `EditorSession::snapshot`.
             play_session_state: crate::play::PlaySessionState::Stopped,
             script_reload_locked: false,
             console_collapse_enabled: false,
-            inspector_editors: Vec::new(),
             package_refresh_recovery_pending: false,
             package_refresh_recovery_message: String::new(),
             // The state owns no play session, launcher, import service, project

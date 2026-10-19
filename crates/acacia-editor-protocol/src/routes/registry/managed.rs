@@ -42,7 +42,6 @@ managed_routes! {
     DIAGNOSTICS_EDITOR_PROFILER_PAUSE => "Acacia.Editor.Diagnostics.EditorProfiler.Pause";
     DIAGNOSTICS_EDITOR_PROFILER_RESUME => "Acacia.Editor.Diagnostics.EditorProfiler.Resume";
     DIAGNOSTICS_EDITOR_PROFILER_EXPORT_CHROME_TRACE => "Acacia.Editor.Diagnostics.EditorProfiler.ExportChromeTrace";
-    INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE => "Acacia.Editor.Inspection.InspectorEditorRegistry.Invoke";
     REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_TYPES => "Acacia.Editor.Reflection.EditorReflection.GetInspectableTypes";
     REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_MEMBERS => "Acacia.Editor.Reflection.EditorReflection.GetInspectableMembers";
     REFLECTION_EDITOR_REFLECTION_BUILD_COMPONENT_SCHEMA => "Acacia.Editor.Reflection.EditorReflection.BuildComponentSchema";

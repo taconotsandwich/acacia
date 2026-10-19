@@ -16,7 +16,6 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use std::path::Path;
 use std::{cell::RefCell, rc::Rc};
 
-use acacia_editor::session::InspectorEditorDescriptor;
 use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
 use std::path::PathBuf;
 
@@ -114,11 +113,7 @@ fn run_build(
     status
 }
 
-fn assert_surfaces(
-    services: &EditorServices,
-    session: &Rc<RefCell<EditorSession>>,
-    generation: Option<(&str, &str)>,
-) {
+fn assert_surfaces(services: &EditorServices, generation: Option<(&str, &str)>) {
     let expected_menus = generation
         .map(|(id, title)| {
             (
@@ -148,27 +143,19 @@ fn assert_surfaces(
         .map(|entry| entry.id.clone())
         .collect::<Vec<_>>();
     assert_eq!(nodes, expected_nodes);
-    let snapshot = session.borrow().snapshot();
-    let inspectors = snapshot
-        .inspector_editors
+    let editors = services
+        .managed_editor()
+        .borrow()
+        .component_editors
         .iter()
-        .filter(|entry| entry.id.starts_with("shell.reload."))
-        .map(|entry| (entry.id.clone(), entry.display_name.clone()))
+        .filter(|entry| entry.editor_type.starts_with("Reload."))
+        .map(|entry| entry.editor_type.clone())
         .collect::<Vec<_>>();
-    let expected_inspectors = generation
-        .map(|(id, title)| {
-            (
-                format!("shell.reload.{id}.inspector"),
-                format!("{title} inspector"),
-            )
-        })
+    let expected_editors = generation
+        .map(|(_, title)| format!("Reload.{title}Editor"))
         .into_iter()
         .collect::<Vec<_>>();
-    assert_eq!(inspectors, expected_inspectors);
-    assert!(snapshot
-        .inspector_editors
-        .iter()
-        .any(|entry| entry.id == "independent"));
+    assert_eq!(editors, expected_editors);
 }
 
 struct BuildFixtureHost {
@@ -186,14 +173,6 @@ impl BuildFixtureHost {
         // shell surfaces fell back to.
         session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         let session = Rc::new(RefCell::new(session));
-        session
-            .borrow_mut()
-            .register_inspector_editor(InspectorEditorDescriptor {
-                id: "independent".into(),
-                component_type: "ReloadComponent".into(),
-                display_name: "Independent registration".into(),
-                priority: 20,
-            });
         let declarations = Rc::default();
         let (_, logs) = acacia_console::LogCollector::channel();
         let services = Rc::new(
@@ -226,7 +205,7 @@ impl BuildFixtureHost {
     }
 
     fn assert_generation(&self, generation: Option<(&str, &str)>) {
-        assert_surfaces(&self.services, &self.session, generation);
+        assert_surfaces(&self.services, generation);
     }
 }
 
@@ -251,7 +230,9 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(Some(("first", "First")));
-    let before = shell.session.borrow().snapshot();
+    // A Rust component editor is metadata only: it installs no hooks.
+    assert!(shell.session.borrow().component_editors().is_empty());
+    let before = shell.declarations.borrow().clone();
     let source = project.path().join("plugin/src/lib.rs");
     std::fs::write(
         &source,
@@ -264,9 +245,9 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
     );
     shell.assert_generation(Some(("second", "Second")));
     assert!(before
-        .inspector_editors
+        .component_editors
         .iter()
-        .any(|entry| entry.id == "shell.reload.first.inspector"));
+        .any(|entry| entry.editor_type == "Reload.FirstEditor"));
     let active = shell.declarations.borrow().clone();
     let image = ProjectPlayImage::load(project.path()).unwrap();
     let published = std::fs::read(&image.editor_declarations).unwrap();

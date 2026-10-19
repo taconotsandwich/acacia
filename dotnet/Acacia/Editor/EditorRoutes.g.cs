@@ -135,8 +135,6 @@ internal static class EditorRoutes
     internal const string INSPECTION_INSPECTOR_RESET_COMPONENT = "Acacia.Editor.Inspection.Inspector.ResetComponent";
     internal const string INSPECTION_INSPECTOR_REVERT_PROPERTY = "Acacia.Editor.Inspection.Inspector.RevertProperty";
     internal const string INSPECTION_INSPECTOR_REVERT_ALL = "Acacia.Editor.Inspection.Inspector.RevertAll";
-    internal const string INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER = "Acacia.Editor.Inspection.InspectorEditorRegistry.Register";
-    internal const string INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS = "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_GET_ENTRIES = "Acacia.Editor.Diagnostics.EditorConsole.GetEntries";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_CLEAR = "Acacia.Editor.Diagnostics.EditorConsole.Clear";
     internal const string DIAGNOSTICS_EDITOR_CONSOLE_SET_ERROR_PAUSE_ENABLED = "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled";
@@ -197,7 +195,6 @@ internal static class EditorRoutes
     internal const string DIAGNOSTICS_EDITOR_PROFILER_PAUSE = "Acacia.Editor.Diagnostics.EditorProfiler.Pause";
     internal const string DIAGNOSTICS_EDITOR_PROFILER_RESUME = "Acacia.Editor.Diagnostics.EditorProfiler.Resume";
     internal const string DIAGNOSTICS_EDITOR_PROFILER_EXPORT_CHROME_TRACE = "Acacia.Editor.Diagnostics.EditorProfiler.ExportChromeTrace";
-    internal const string INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE = "Acacia.Editor.Inspection.InspectorEditorRegistry.Invoke";
     internal const string REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_TYPES = "Acacia.Editor.Reflection.EditorReflection.GetInspectableTypes";
     internal const string REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_MEMBERS = "Acacia.Editor.Reflection.EditorReflection.GetInspectableMembers";
     internal const string REFLECTION_EDITOR_REFLECTION_BUILD_COMPONENT_SCHEMA = "Acacia.Editor.Reflection.EditorReflection.BuildComponentSchema";

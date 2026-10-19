@@ -217,29 +217,4 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: [],
     }
-    INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER => InspectionInspectorEditorRegistryRegister {
-        api: "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
-        kind: Command,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorEditorRegistryRegister)),
-        description: "Register an inspector editor descriptor.",
-        arguments: [
-            ("descriptor", "object { id: string, componentType: string|object, displayName?: string, priority?: i64 }", true, "Inspector editor descriptor."),
-        ],
-        result: "command result",
-        requirements: [],
-        refresh: [crate::routes::RefreshTarget::Inspector],
-        notes: [],
-    }
-    INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS => InspectionInspectorEditorRegistryGetRegisteredEditors {
-        api: "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
-        kind: Query,
-        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorEditorRegistryGetRegisteredEditors)),
-        description: "List registered inspector editor descriptors.",
-        arguments: [
-        ],
-        result: "list<InspectorEditorDescriptor>",
-        requirements: [],
-        refresh: [],
-        notes: [],
-    }
 }

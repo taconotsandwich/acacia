@@ -51,3 +51,34 @@ fn conflicting_providers_cannot_dispatch_by_load_order() {
         assert_eq!(loaded.invocations.command("shared"), Ok(first));
     }
 }
+
+#[test]
+fn only_managed_component_editors_run_their_hooks() {
+    let editors = |component_type: &str, provider| {
+        LoadedEditorDeclarations::from_provider(
+            ManagedEditorDeclarations {
+                component_editors: vec![super::super::ComponentEditorDeclaration {
+                    component_type: component_type.into(),
+                    editor_type: format!("{component_type}.Editor"),
+                }],
+                ..Default::default()
+            },
+            provider,
+        )
+    };
+    let mut loaded = editors("managed", ExtensionProvider::CoreClr);
+    loaded
+        .append(
+            editors("rust", ExtensionProvider::Rust),
+            "managed editor",
+            "Rust editor",
+        )
+        .unwrap();
+    assert_eq!(
+        loaded
+            .invocations
+            .managed_component_editors()
+            .collect::<Vec<_>>(),
+        ["managed"]
+    );
+}

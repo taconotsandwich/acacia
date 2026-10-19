@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Inspection;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
@@ -31,11 +32,11 @@ public static partial class EditorPluginBootstrap
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
-        private EditorPluginStartupSession(IReadOnlyList<string> pluginPaths)
+        private EditorPluginStartupSession(EditorPluginPaths paths)
         {
             host = new NativeEditorHost(new CallbackEditorHostTransport(() => startupHostCallback));
             bridge = new EditorHostBridge(host);
-            loadContext = new EditorPluginLoadContext(pluginPaths);
+            loadContext = new EditorPluginLoadContext(paths.All);
         }
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
@@ -47,22 +48,42 @@ public static partial class EditorPluginBootstrap
 
         internal EditorToolHost Tools { get; } = new();
 
-        public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
+        internal ComponentEditorRegistry ComponentEditors { get; private set; } = null!;
+
+        public static EditorPluginStartupSession Create(EditorPluginPaths paths)
         {
-            var session = new EditorPluginStartupSession(pluginPaths);
+            var session = new EditorPluginStartupSession(paths);
             try
             {
                 session.Invoke(() =>
                 {
                     BuiltinEditorDeclarations.RegisterDefaults();
-                    var loaded = new List<Assembly> { typeof(EditorDeclarationTable).Assembly };
-                    loaded.AddRange(pluginPaths.Select(session.loadContext!.LoadPlugin));
-                    session.assemblies = ReferenceOrder(loaded.Distinct().ToArray());
-                    var tables = session.assemblies
-                        .Select(EditorDeclarationTable.Read)
-                        .OfType<EditorDeclarationTable>()
+                    Func<string, Assembly> load = session.loadContext!.LoadPlugin;
+                    var sources = new List<(ComponentEditorLevel Level, Assembly Assembly)>
+                    {
+                        (ComponentEditorLevel.Engine, typeof(EditorDeclarationTable).Assembly),
+                    };
+                    sources.AddRange(paths.Packages.Select(path => (ComponentEditorLevel.Package, load(path))));
+                    if (paths.Project is not null)
+                    {
+                        sources.Add((ComponentEditorLevel.Project, load(paths.Project)));
+                    }
+
+                    // An assembly listed twice is read once, at its highest
+                    // level; the session keeps them in reference order.
+                    var levels = sources
+                        .GroupBy(source => source.Assembly)
+                        .ToDictionary(group => group.Key, group => group.Max(source => source.Level));
+                    session.assemblies = ReferenceOrder(levels.Keys.ToArray());
+                    var assemblies = session.assemblies
+                        .Select(assembly => (Level: levels[assembly], Assembly: assembly))
                         .ToArray();
-                    foreach (var table in tables)
+                    var tables = assemblies
+                        .Select(source => (source.Level, source.Assembly, Table: EditorDeclarationTable.Read(source.Assembly)))
+                        .Where(source => source.Table is not null)
+                        .Select(source => (source.Level, source.Assembly, Table: source.Table!))
+                        .ToArray();
+                    foreach (var (_, _, table) in tables)
                     {
                         table.Register();
                     }
@@ -71,19 +92,24 @@ public static partial class EditorPluginBootstrap
                     // assembly reference order, then each table's type and
                     // method order, for equal keys.
                     session.hooks = tables
-                        .SelectMany(table => table.Hooks)
+                        .SelectMany(source => source.Table.Hooks)
                         .OrderBy(hook => hook.Hook)
                         .ThenBy(hook => hook.Order)
                         .ToArray();
-                    session.windowTypes = tables.SelectMany(table => table.Windows).ToArray();
-                    session.gizmos = tables.SelectMany(table => table.Gizmos).ToArray();
-                    session.settingsPages = tables.SelectMany(table => table.SettingsPages).ToArray();
-                    session.toolEntries = tables.SelectMany(table => table.Tools).ToArray();
+                    session.windowTypes = tables.SelectMany(source => source.Table.Windows).ToArray();
+                    session.gizmos = tables.SelectMany(source => source.Table.Gizmos).ToArray();
+                    session.settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
+                    session.toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
+                    session.ComponentEditors = ComponentEditorRegistry.Create(tables.Select(source => (
+                        source.Level,
+                        source.Assembly.GetName().Name ?? source.Assembly.FullName ?? string.Empty,
+                        source.Table.ComponentEditors)));
                     session.Declarations = CreateDeclarations(
                         session.assemblies,
                         session.hooks,
                         session.gizmos,
-                        session.settingsPages);
+                        session.settingsPages,
+                        session.ComponentEditors.Declarations);
                 });
                 return session;
             }
@@ -121,7 +147,12 @@ public static partial class EditorPluginBootstrap
                     }
                 }
 
-                Declarations = CreateDeclarations(assemblies, hooks, gizmos, settingsPages);
+                Declarations = CreateDeclarations(
+                    assemblies,
+                    hooks,
+                    gizmos,
+                    settingsPages,
+                    ComponentEditors.Declarations);
             });
         }
 

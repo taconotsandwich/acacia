@@ -3,6 +3,7 @@ use std::path::Path;
 use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType};
 use acacia_node::SerializedReferenceTable;
 
+use super::script_model::MANAGED_SCRIPT_KEY_PREFIX;
 use super::value_format::{read_settings_table, settings_csv_slots};
 
 /// Map a [`FieldType`] to the widget kind the inspector renders, the enum
@@ -110,6 +111,18 @@ pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
         })
         .unwrap_or_default();
     Some(names)
+}
+
+/// The project's own `InspectorAttribute` subclasses on `field`, by the
+/// descriptor key the generator names each one with (the managed script key
+/// prefix and the attribute's full name), in the order written. A field
+/// carrying one keeps the row its type and engine attributes give it.
+pub fn inspector_attribute_keys(field: &FieldDescriptor) -> impl Iterator<Item = &str> {
+    field
+        .attributes
+        .iter()
+        .map(|attribute| attribute.name.as_str())
+        .filter(|name| name.starts_with(MANAGED_SCRIPT_KEY_PREFIX))
 }
 
 /// Like `editor_kind_for_field` but consults the descriptor's attributes

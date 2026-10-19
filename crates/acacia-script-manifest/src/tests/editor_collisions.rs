@@ -1,31 +1,26 @@
 use super::*;
 use serde_json::json;
 
-fn inspector(id: &str, component: &str) -> InspectorEditorDeclaration {
-    InspectorEditorDeclaration {
-        id: id.to_string(),
-        component_type: ComponentTypeDeclaration {
-            stable_id: component.to_string(),
-            display_name: component.to_string(),
-        },
-        display_name: id.to_string(),
-        priority: 0,
+fn editor(component: &str, editor_type: &str) -> ComponentEditorDeclaration {
+    ComponentEditorDeclaration {
+        component_type: component.to_string(),
+        editor_type: editor_type.to_string(),
     }
 }
 
-fn inspector_document(id: &str, component: &str) -> ManagedEditorDeclarations {
+fn editor_document(component: &str, editor_type: &str) -> ManagedEditorDeclarations {
     ManagedEditorDeclarations {
-        inspector_editors: vec![inspector(id, component)],
+        component_editors: vec![editor(component, editor_type)],
         ..ManagedEditorDeclarations::default()
     }
 }
 
 #[test]
-fn composed_inspector_conflict_names_both_producers_and_keeps_original() {
-    let mut managed = inspector_document("game.inspector", "managed.Component");
+fn composed_component_editor_conflict_names_both_producers_and_keeps_original() {
+    let mut managed = editor_document("game.Turret", "Managed.TurretEditor");
     managed.loaded_plugin_assemblies = vec!["managed.dll".to_string()];
     let before = managed.clone();
-    let rust = inspector_document("game.inspector", "rust.Component");
+    let rust = editor_document("game.Turret", "Rust.TurretEditor");
 
     let error = managed
         .append(rust, "managed plugin", "Rust plugin")
@@ -33,8 +28,8 @@ fn composed_inspector_conflict_names_both_producers_and_keeps_original() {
 
     let message = error.to_string();
     for expected in [
-        "inspector editor",
-        "game.inspector",
+        "component editor",
+        "game.Turret",
         "managed plugin",
         "Rust plugin",
     ] {
@@ -46,16 +41,16 @@ fn composed_inspector_conflict_names_both_producers_and_keeps_original() {
 #[test]
 fn append_rejects_duplicates_inside_either_producer_before_mutating() {
     for duplicate_on_left in [false, true] {
-        let mut left = inspector_document("left", "left.Component");
-        let mut right = inspector_document("right", "right.Component");
+        let mut left = editor_document("left.Component", "LeftEditor");
+        let mut right = editor_document("right.Component", "RightEditor");
         let (duplicate, owner) = if duplicate_on_left {
             (&mut left, "managed plugin")
         } else {
             (&mut right, "Rust plugin")
         };
         duplicate
-            .inspector_editors
-            .push(duplicate.inspector_editors[0].clone());
+            .component_editors
+            .push(duplicate.component_editors[0].clone());
         let before = left.clone();
 
         let error = left
@@ -116,9 +111,9 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
             json!({"id":"same","title":"Overlay","defaultDisplay":false}),
         ),
         (
-            "inspectorEditors",
-            "inspector editor",
-            serde_json::to_value(inspector("same", "Component")).unwrap(),
+            "componentEditors",
+            "component editor",
+            serde_json::to_value(editor("same", "Editor")).unwrap(),
         ),
         (
             "buildProcessors",
@@ -170,7 +165,7 @@ fn different_commands_cannot_claim_the_same_shortcut_chord() {
 
 #[test]
 fn command_references_and_ids_from_different_kinds_do_not_conflict() {
-    let mut left = inspector_document("game.command", "Component");
+    let mut left = editor_document("game.command", "Editor");
     left.commands.push(CommandDeclaration {
         id: "game.command".to_string(),
         display_name: "Game".to_string(),
@@ -204,21 +199,21 @@ fn command_references_and_ids_from_different_kinds_do_not_conflict() {
     left.append(right, "managed plugin", "Rust plugin").unwrap();
 
     assert_eq!(left.menu_items.len(), 2);
-    assert_eq!(left.inspector_editors.len(), 1);
+    assert_eq!(left.component_editors.len(), 1);
     assert_eq!(left.windows.len(), 1);
     validate_declarations(&left).unwrap();
 }
 
 #[test]
 fn successful_composition_deduplicates_loaded_assemblies() {
-    let mut left = inspector_document("left", "Component");
+    let mut left = editor_document("left.Component", "Editor");
     left.loaded_plugin_assemblies = vec!["shared.dll".to_string(), "managed.dll".to_string()];
-    let mut right = inspector_document("right", "Component");
+    let mut right = editor_document("right.Component", "Editor");
     right.loaded_plugin_assemblies = vec!["rust.dll".to_string(), "shared.dll".to_string()];
 
     left.append(right, "managed plugin", "Rust plugin").unwrap();
 
-    assert_eq!(left.inspector_editors.len(), 2);
+    assert_eq!(left.component_editors.len(), 2);
     assert_eq!(
         left.loaded_plugin_assemblies,
         ["managed.dll", "rust.dll", "shared.dll"]
@@ -227,7 +222,7 @@ fn successful_composition_deduplicates_loaded_assemblies() {
 
 #[test]
 fn invalid_incoming_declaration_leaves_original_unchanged() {
-    let mut left = inspector_document("left", "Component");
+    let mut left = editor_document("left.Component", "Editor");
     let before = left.clone();
     let right = ManagedEditorDeclarations {
         windows: vec![EditorWindowDeclaration {

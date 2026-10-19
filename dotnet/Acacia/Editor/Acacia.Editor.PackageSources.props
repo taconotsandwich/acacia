@@ -5,11 +5,14 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Build.cs" />
+    <Compile Include="ComponentEditor.cs" />
+    <Compile Include="ComponentEditorRegistry.cs" />
     <Compile Include="Diagnostics.cs" />
     <Compile Include="EditorApi.cs" />
     <Compile Include="EditorHostBridge.cs" />
     <Compile Include="EditorRoutes.g.cs" />
     <Compile Include="Inspection.cs" />
+    <Compile Include="InspectorTarget.cs" />
     <Compile Include="Launcher.cs" />
     <Compile Include="ManagedBuildProcessors.cs" />
     <Compile Include="Packages.cs" />
@@ -28,6 +31,7 @@
     <Compile Include="CallbackEditorHostTransport.cs" />
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorDeclarations.cs" />
+    <Compile Include="EditorPluginBootstrap.ComponentEditors.cs" />
     <Compile Include="EditorPluginBootstrap.Tools.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
     <Compile Include="EditorPluginLoadContext.cs" />

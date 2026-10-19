@@ -45,14 +45,9 @@ declaration!(
 );
 
 declaration!(
-    INSPECTOR,
-    EditorDeclarationKind::InspectorEditor(EditorInspectorEditor {
-        id: "shell.reload.first.inspector",
-        component_type: EditorComponentType {
-            stable_id: "ReloadComponent",
-            display_name: "Reload Component",
-        },
-        display_name: "First inspector",
-        priority: 10,
+    COMPONENT_EDITOR,
+    EditorDeclarationKind::ComponentEditor(EditorComponentEditor {
+        component_type: "script://GameAssembly/Reload.ReloadComponent",
+        editor_type: "Reload.FirstEditor",
     })
 );

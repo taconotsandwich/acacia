@@ -186,7 +186,9 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
                 Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
                 Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
-                Assert.Contains(session.Declarations.InspectorEditors, inspector => inspector.Id == StartupPlugin.InspectorId);
+                Assert.Contains(
+                    session.Declarations.ComponentEditors,
+                    editor => editor.EditorType == typeof(CameraFollowTestEditor).FullName);
                 Assert.Contains(
                     session.Declarations.BuildProcessors,
                     processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
@@ -198,9 +200,6 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
                 EditorWindowRegistry.Close(StartupPlugin.WindowId);
                 Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
-
-                InspectorEditorRegistry.Invoke(StartupPlugin.InspectorId, EmptyInspectorContext());
-                Assert.Equal(1, Counter(typeof(SampleInspectorEditor), nameof(SampleInspectorEditor.Invocations)));
 
                 var profile = TestBuildProfile();
                 var report = TestBuildReport(profile.Id);
@@ -281,14 +280,6 @@ public sealed partial class EditorApiSurfaceTests
                 () => EditorWindowRegistry.Register(
                     new EditorWindowDescriptor("acacia.tests.nowhere", "Nowhere", "Tests", (DockArea)999),
                     () => new MountedWindow()));
-            Assert.Throws<ArgumentException>(
-                () => InspectorEditorRegistry.Register(
-                    new InspectorEditorDescriptor("acacia.tests.unnamed-inspector", new ComponentTypeRef("Sprite", "Sprite"), "", 0),
-                    () => new SampleInspectorEditor()));
-            Assert.Throws<ArgumentException>(
-                () => InspectorEditorRegistry.Register(
-                    new InspectorEditorDescriptor("acacia.tests.no-component", default, "No Component", 0),
-                    () => new SampleInspectorEditor()));
 
             foreach (var (id, icon) in new[]
             {
@@ -303,29 +294,6 @@ public sealed partial class EditorApiSurfaceTests
                     () => EditorTools.Register(
                         new EditorToolDescriptor(id, "Bad Tool", EditorTargetDimensions.D2, icon, 0)));
             }
-        }
-
-        Assert.Empty(transport.RequestJsons);
-    }
-
-    [Fact]
-    public void NativeEditorHost_BacksManagedInspectorEditorRegistry()
-    {
-        var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
-        var descriptor = new InspectorEditorDescriptor(
-            "audio-emitter",
-            new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter"),
-            "Audio Emitter Inspector",
-            Priority: 10);
-
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            InspectorEditorRegistry.Register(descriptor, () => new SampleInspectorEditor());
-
-            var registered = InspectorEditorRegistry.GetRegisteredEditors();
-
-            Assert.Equal(descriptor, Assert.Single(registered));
         }
 
         Assert.Empty(transport.RequestJsons);
@@ -476,18 +444,6 @@ public sealed partial class EditorApiSurfaceTests
         }
     }
 
-    private sealed class SampleInspectorEditor : InspectorEditor
-    {
-        public static int Invocations { get; private set; }
-
-        public static void Reset() => Invocations = 0;
-
-        public override void OnInspectorGUI(InspectorContext context)
-        {
-            Invocations++;
-        }
-    }
-
     private sealed class TestPreviewProvider : AssetPreviewProvider
     {
         public override AssetPreviewProviderDescriptor Descriptor =>
@@ -511,7 +467,6 @@ public sealed partial class EditorApiSurfaceTests
         public const string ToolId = "acacia.tests.plugin.tool";
         public const string AssetActionId = "acacia.tests.plugin.asset-action";
         public const string OverlayId = "acacia.tests.plugin.overlay";
-        public const string InspectorId = "acacia.tests.plugin.inspector";
         public const string ComponentStableId = "StartupPluginComponent";
 
         public static int EnableCount { get; private set; }
@@ -557,12 +512,6 @@ public sealed partial class EditorApiSurfaceTests
                     10),
                 _ => { });
             AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
-            InspectorEditorRegistry.Register(
-                new InspectorEditorDescriptor(
-                    InspectorId,
-                    ComponentType,
-                    "Startup Plugin Inspector"),
-                () => new SampleInspectorEditor());
             EditorOverlayRegistry.Register(
                 new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", DefaultDisplay: true),
                 () => new TestOverlay());

@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use super::declarations::{parse_declarations, ManagedEditorDeclarations};
-use super::paths::{editor_plugin_paths, resolve_dotnet_dir};
+use super::paths::{editor_plugin_paths, resolve_dotnet_dir, EditorPluginPaths};
 use super::producer::{default_declaration_producer, DeclarationProducer};
 use super::{required_file, shared_managed_editor_host, ManagedEditorLoadError};
 
@@ -25,11 +25,12 @@ pub fn load_startup_declarations(
     default_declaration_producer().startup_declarations(extra_plugin_assembly, &|_| Ok(()))
 }
 
-/// The CoreCLR producer's body. `extra_plugin_assembly` is appended to the
-/// discovered plugin assembly list (see [`editor_plugin_paths`]); pass the open
-/// project's compiled script assembly to pick up the editor extensions it
-/// declares. Calling this again after the initial startup load is a supported
-/// reload: the CoreCLR host is a process-wide singleton (see
+/// The CoreCLR producer's body. `extra_plugin_assembly` is loaded as the
+/// project assembly, after the configured packages (see
+/// [`editor_plugin_paths`]); pass the open project's compiled script assembly
+/// to pick up the editor extensions and component editors it declares.
+/// Calling this again after the initial startup load is a supported reload:
+/// the CoreCLR host is a process-wide singleton (see
 /// `acacia_runtime::shared_coreclr_host_with_hostfxr`), and the managed
 /// `EditorPluginBootstrap.LoadStartupDeclarations` entry point prepares a fresh
 /// session from the new assemblies' declaration tables without running their
@@ -49,11 +50,11 @@ pub(super) fn coreclr_startup_declarations(
 
 pub(super) fn coreclr_builtin_declarations(
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&[], &|_| Ok(()))
+    coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()))
 }
 
 pub(super) fn coreclr_declarations(
-    plugin_paths: &[String],
+    plugin_paths: &EditorPluginPaths,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let _load = STARTUP_LOAD_GATE
@@ -62,8 +63,7 @@ pub(super) fn coreclr_declarations(
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorLoadError::DotnetDirNotFound)?;
     let runtime_config = required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file(dotnet_dir.join("Acacia.Editor.dll"))?;
-    let plugin_paths_json =
-        serde_json::to_string(plugin_paths).map_err(ManagedEditorLoadError::PluginListEncode)?;
+    let plugin_paths_json = plugin_paths.to_json();
 
     let host = shared_managed_editor_host(&runtime_config)?;
     super::live_host::bind(host.runtime(), &editor_dll)?;

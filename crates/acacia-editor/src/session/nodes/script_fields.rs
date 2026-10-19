@@ -10,14 +10,16 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_selected_node_script_field(script, field, value)
-        {
-            Ok(()) => self.script_field_success(script, field),
-            Err(err) => self.script_field_failure(err),
-        }
+        self.commit_through_component_editors(Some(field), |session| {
+            match session
+                .workspace
+                .state
+                .set_selected_node_script_field(script, field, value)
+            {
+                Ok(()) => session.script_field_success(script, field),
+                Err(err) => session.script_field_failure(err),
+            }
+        })
     }
 
     pub fn set_node_script_field(
@@ -27,14 +29,16 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_node_script_field(node_id, script, field, value)
-        {
-            Ok(()) => self.script_field_success(script, field),
-            Err(err) => self.script_field_failure(err),
-        }
+        self.commit_through_component_editors(Some(field), |session| {
+            match session
+                .workspace
+                .state
+                .set_node_script_field(node_id, script, field, value)
+            {
+                Ok(()) => session.script_field_success(script, field),
+                Err(err) => session.script_field_failure(err),
+            }
+        })
     }
 
     pub fn set_node_script_reference_type(
@@ -44,14 +48,16 @@ impl EditorSession {
         field: &str,
         type_id: Option<u64>,
     ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_node_script_reference_type(node_id, script, field, type_id)
-        {
-            Ok(()) => self.script_field_success(script, field),
-            Err(err) => self.script_field_failure(err),
-        }
+        self.commit_through_component_editors(Some(field), |session| {
+            match session
+                .workspace
+                .state
+                .set_node_script_reference_type(node_id, script, field, type_id)
+            {
+                Ok(()) => session.script_field_success(script, field),
+                Err(err) => session.script_field_failure(err),
+            }
+        })
     }
 
     fn script_field_success(&self, script: &str, field: &str) -> EditorCommandResult {
@@ -86,11 +92,13 @@ impl EditorSession {
         path: &str,
         op: ComponentArrayOp,
     ) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .mutate_selected_node_script_array(script, path, op);
-        self.script_array_result(script, path, result)
+        self.commit_through_component_editors(Some(path), |session| {
+            let result = session
+                .workspace
+                .state
+                .mutate_selected_node_script_array(script, path, op);
+            session.script_array_result(script, path, result)
+        })
     }
 
     /// Insert / remove / reorder an element of an array field on the named node's
@@ -102,11 +110,13 @@ impl EditorSession {
         path: &str,
         op: ComponentArrayOp,
     ) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .mutate_node_script_array(node_id, script, path, op);
-        self.script_array_result(script, path, result)
+        self.commit_through_component_editors(Some(path), |session| {
+            let result = session
+                .workspace
+                .state
+                .mutate_node_script_array(node_id, script, path, op);
+            session.script_array_result(script, path, result)
+        })
     }
 
     fn script_array_result(

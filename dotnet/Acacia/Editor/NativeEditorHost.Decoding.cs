@@ -266,16 +266,6 @@ internal static partial class NativeEditorHostWire
             RequiredBool(fields, "isOverridden"));
     }
 
-    private static InspectorEditorDescriptor InspectorEditorDescriptorValue(EditorHostWireValue value)
-    {
-        var fields = value.AsObject();
-        return new InspectorEditorDescriptor(
-            RequiredString(fields, "id"),
-            ComponentTypeRefValue(RequiredValue(fields, "componentType")),
-            RequiredString(fields, "displayName"),
-            (int)RequiredI64(fields, "priority"));
-    }
-
     private static BuildReport BuildReportValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();

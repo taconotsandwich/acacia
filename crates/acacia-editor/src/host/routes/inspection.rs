@@ -6,8 +6,6 @@ mod args;
 mod components;
 #[path = "inspection/queries.rs"]
 mod queries;
-#[path = "inspection/registry.rs"]
-mod registry;
 #[path = "inspection/schema.rs"]
 mod schema;
 #[path = "inspection/scripts.rs"]
@@ -67,12 +65,6 @@ pub(in crate::host) fn dispatch(
         }
         InspectionRoute::InspectionInspectorRevertAll => {
             session.inspector_revert_all_route(request)
-        }
-        InspectionRoute::InspectionInspectorEditorRegistryRegister => {
-            session.register_inspector_editor_route(request)
-        }
-        InspectionRoute::InspectionInspectorEditorRegistryGetRegisteredEditors => {
-            session.registered_inspector_editors_route()
         }
     }
 }

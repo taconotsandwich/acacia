@@ -1,6 +1,6 @@
 use super::*;
 use crate::managed_editor::{
-    apply_declared_tools, apply_startup_inspector_editors, apply_startup_settings_pages,
+    apply_declared_tools, apply_startup_component_editors, apply_startup_settings_pages,
     load_builtin_editor_declarations, load_project_editor_declarations, ExtensionProvider,
     LoadedEditorDeclarations, ManagedEditorLoadError,
 };
@@ -113,11 +113,11 @@ impl EditorServices {
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
-        let declarations = loaded.document;
-        let result = apply_startup_inspector_editors(&mut self.session.borrow_mut(), &declarations);
+        let result = apply_startup_component_editors(&mut self.session.borrow_mut(), &loaded);
         if !result.is_success() {
             return Err(result.message);
         }
+        let declarations = loaded.document;
         apply_startup_settings_pages(&mut self.session.borrow_mut(), &declarations);
         apply_declared_tools(&mut self.session.borrow_mut(), &declarations);
         {

@@ -36,6 +36,7 @@ pub(super) struct CommandHistory {
     pub(super) undo_stack: Vec<EditorCommand>,
     pub(super) redo_stack: Vec<EditorCommand>,
     pub(super) scopes: OperationScopes,
+    pub(super) hold: super::held_world_command::WorldHold,
 }
 
 impl CommandHistory {

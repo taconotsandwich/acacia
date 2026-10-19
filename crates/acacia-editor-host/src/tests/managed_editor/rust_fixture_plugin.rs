@@ -153,16 +153,11 @@ static FIXTURE_OVERLAY: EditorDeclaration = EditorDeclaration {
     ::acacia_script_rs::editor::EDITOR_DECLARATIONS
 )]
 #[linkme(crate = ::acacia_script_rs::editor::linkme)]
-static FIXTURE_INSPECTOR_EDITOR: EditorDeclaration = EditorDeclaration {
+static FIXTURE_COMPONENT_EDITOR: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
-    kind: EditorDeclarationKind::InspectorEditor(EditorInspectorEditor {
-        id: "fixture.inspector.sprite",
-        component_type: EditorComponentType {
-            stable_id: "FixtureSprite",
-            display_name: "Fixture Sprite",
-        },
-        display_name: "Fixture Sprite Inspector",
-        priority: 70,
+    kind: EditorDeclarationKind::ComponentEditor(EditorComponentEditor {
+        component_type: "script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D",
+        editor_type: "AcaciaEditorHostFixture.FixtureCameraFollowEditor",
     }),
 };
 

@@ -270,11 +270,13 @@ impl EditorSession {
     }
 
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .attach_script_to_selected_node(script_name);
-        self.script_command_result(result, format!("Attached script {script_name}."))
+        self.commit_through_component_editors(None, |session| {
+            let result = session
+                .workspace
+                .state
+                .attach_script_to_selected_node(script_name);
+            session.script_command_result(result, format!("Attached script {script_name}."))
+        })
     }
 
     pub fn attach_script_to_node(
@@ -282,11 +284,13 @@ impl EditorSession {
         node_id: &str,
         script_name: &str,
     ) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .attach_script_to_node(node_id, script_name);
-        self.script_command_result(result, format!("Attached script {script_name}."))
+        self.commit_through_component_editors(None, |session| {
+            let result = session
+                .workspace
+                .state
+                .attach_script_to_node(node_id, script_name);
+            session.script_command_result(result, format!("Attached script {script_name}."))
+        })
     }
 
     pub fn detach_script_from_node(

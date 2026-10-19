@@ -356,9 +356,6 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static InspectorContext EmptyInspectorContext() =>
-        new(Array.Empty<NodeRef>(), Array.Empty<InspectorComponentState>());
-
     private static BuildProfile TestBuildProfile() =>
         new(
             new BuildProfileId("desktop-dev"),

@@ -4,9 +4,11 @@ use std::path::{Path, PathBuf};
 
 #[path = "managed_editor/bootstrap.rs"]
 mod bootstrap;
+mod component_editors;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
 mod gizmos;
+pub use component_editors::ManagedComponentEditors;
 mod invocations;
 mod snapshots;
 mod tools;
@@ -31,15 +33,15 @@ mod rust_producer;
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration,
-    EditorToolDeclaration, EditorWindowDeclaration, InspectorEditorDeclaration,
+    ComponentEditorDeclaration, ComponentTypeDeclaration, EditorOverlayDeclaration,
+    EditorSettingsPageDeclaration, EditorToolDeclaration, EditorWindowDeclaration,
     ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
     NodeCreationDeclaration, ShortcutDeclaration,
 };
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
 pub use project::{
-    apply_declared_tools, apply_startup_inspector_editors, apply_startup_settings_pages,
+    apply_declared_tools, apply_startup_component_editors, apply_startup_settings_pages,
     load_builtin_editor_declarations, load_project_editor_declarations,
     load_project_startup_declarations,
 };
@@ -95,8 +97,6 @@ pub enum ManagedEditorLoadError {
     DotnetDirNotFound,
     #[error("managed editor file was not found: {0}")]
     MissingFile(String),
-    #[error("managed editor plugin list could not be encoded: {0}")]
-    PluginListEncode(serde_json::Error),
     #[error("managed editor bootstrap returned code {code}: {detail}")]
     BootstrapFailed { code: i32, detail: String },
     #[error("managed editor bootstrap returned an invalid buffer")]

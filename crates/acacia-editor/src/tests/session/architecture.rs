@@ -125,9 +125,6 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
         }
     }
 
-    let aggregate = include_str!("../../session.rs");
-    assert!(aggregate.contains("pub struct InspectorEditorDescriptor"));
-
     let workspace = include_str!("../../session/workspace.rs");
     let extensions = include_str!("../../session/extensions.rs");
     let jobs = include_str!("../../session/jobs.rs");
