@@ -1,9 +1,11 @@
+use std::collections::HashSet;
 use std::path::Path;
 
 use crate::state::{
-    asset_type_for_field, editor_kind_for_descriptor_field, field_label, format_component_field,
-    format_component_value, ordered, resolve_layer_names, AssetEntry, EditorPanelSnapshot,
-    FieldHints, InspectorField, InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
+    asset_type_for_field, collapsed_foldouts, editor_kind_for_descriptor_field, field_label,
+    format_component_field, format_component_value, ordered, place_in_foldouts,
+    resolve_layer_names, AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField,
+    InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
 use acacia_api_desc::ComponentDescriptor;
 
@@ -11,7 +13,7 @@ use crate::presentation::inspector::InspectorRow;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_structure::css_stylesheet::css_structure_id_exists;
-use super::inspector::{blank_inspector_row, inspector_row, section_header_row, InspectorOptions};
+use super::inspector::{blank_inspector_row, inspector_section_rows, InspectorOptions};
 #[cfg(feature = "editor-package-acacia-ui")]
 use crate::authoring_source::{is_css_stylesheet_asset, read_css_asset_source};
 use crate::authoring_source::{is_node_asset, read_node_asset_nodes};
@@ -128,6 +130,7 @@ fn node_asset_component_rows(snapshot: &EditorPanelSnapshot, node: &Node) -> Vec
             component_name,
             SectionKind::Component,
             fields,
+            &snapshot.collapsed_sections,
             &options,
         ));
     }
@@ -148,6 +151,7 @@ fn node_asset_script_rows(snapshot: &EditorPanelSnapshot, node: &Node) -> Vec<In
                     "Value",
                     value_display(script_value),
                 )],
+                &snapshot.collapsed_sections,
                 &options,
             ));
             continue;
@@ -162,6 +166,7 @@ fn node_asset_script_rows(snapshot: &EditorPanelSnapshot, node: &Node) -> Vec<In
             script_name,
             SectionKind::Script,
             fields,
+            &snapshot.collapsed_sections,
             &options,
         ));
     }
@@ -195,25 +200,28 @@ fn descriptor_component_fields(
 ) -> Vec<InspectorField> {
     let group = component_display_name(descriptor).to_string();
     let stored_table = component_value.as_table();
-    ordered(
+    let shown = ordered(
         descriptor
             .fields
             .iter()
             .filter(|field| field.visibility.editor_visible),
-    )
-    .into_iter()
-    .map(|field| {
-        let stored = stored_table.and_then(|table| table.get(&field.name));
-        descriptor_field_row(
-            snapshot,
-            group.as_str(),
-            component_name,
-            field,
-            stored,
-            false,
-        )
-    })
-    .collect()
+    );
+    let mut rows = shown
+        .iter()
+        .map(|field| {
+            let stored = stored_table.and_then(|table| table.get(&field.name));
+            descriptor_field_row(
+                snapshot,
+                group.as_str(),
+                component_name,
+                field,
+                stored,
+                false,
+            )
+        })
+        .collect::<Vec<_>>();
+    place_in_foldouts(&mut rows, &shown);
+    rows
 }
 
 fn descriptor_script_fields(
@@ -222,8 +230,9 @@ fn descriptor_script_fields(
     behavior: &ScriptBehaviorEntry,
     table: &acacia_binary::Table,
 ) -> Vec<InspectorField> {
-    ordered(behavior.editor_visible_fields())
-        .into_iter()
+    let shown = ordered(behavior.editor_visible_fields());
+    let mut rows = shown
+        .iter()
         .map(|field| {
             descriptor_field_row(
                 snapshot,
@@ -234,7 +243,9 @@ fn descriptor_script_fields(
                 true,
             )
         })
-        .collect()
+        .collect::<Vec<_>>();
+    place_in_foldouts(&mut rows, &shown);
+    rows
 }
 
 fn descriptor_field_row(
@@ -320,34 +331,36 @@ fn value_display(value: &acacia_binary::Value) -> String {
     }
 }
 
+/// The rows of a read-only section over `fields`, folded as `collapsed`
+/// holds its fold key and those of its `Group` foldouts.
 fn read_only_section_rows(
     title: &str,
     component: &str,
     kind: SectionKind,
     fields: Vec<InspectorField>,
+    collapsed: &HashSet<String>,
     options: &InspectorOptions,
 ) -> Vec<InspectorRow> {
+    let fold_key = format!("asset-structure/{component}");
     let section = InspectorSection {
         title: title.to_string(),
         component: component.to_string(),
-        fold_key: format!("asset-structure/{component}"),
         kind,
-        fields,
         is_modified: false,
         is_removable: false,
         enabled: true,
         enableable: false,
-        collapsed: false,
-        collapsed_foldouts: Vec::new(),
+        collapsed: collapsed.contains(&fold_key),
+        collapsed_foldouts: collapsed_foldouts(&fold_key, &fields, collapsed),
+        fold_key,
+        fields,
         icon: None,
         help_url: None,
     };
-    let mut rows = vec![section_header_row(&section)];
-    rows.extend(section.fields.iter().map(|field| {
-        let mut row = inspector_row(field, options);
+    let mut rows = inspector_section_rows(&section, options);
+    for row in &mut rows {
         row.editable = false;
-        row
-    }));
+    }
     rows
 }
 

@@ -158,6 +158,7 @@ use field_path::{
     set_field_path_value, FieldPathSeg,
 };
 pub(crate) use field_values::parse_component_field_value;
+pub(crate) use inspector::collapsed_foldouts;
 pub use inspector::{
     is_transform_group, DropPosition, InspectorField, InspectorSection, SectionKind,
 };

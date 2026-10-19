@@ -287,7 +287,7 @@ pub(super) fn group_fields_into_sections(
 
 /// The foldouts among `fields` that `collapsed` holds the fold keys of, in
 /// the section `section` folds by.
-fn collapsed_foldouts(
+pub(crate) fn collapsed_foldouts(
     section: &str,
     fields: &[InspectorField],
     collapsed: &HashSet<String>,
