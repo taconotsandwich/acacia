@@ -1,8 +1,11 @@
+/// The name a built game reads a pointer button by, under `Mouse/`.
 fn play_button_name(button: &str) -> Option<&'static str> {
     match button {
         "left" => Some("LeftButton"),
         "right" => Some("RightButton"),
         "middle" => Some("MiddleButton"),
+        "back" => Some("Button4"),
+        "forward" => Some("Button5"),
         _ => None,
     }
 }

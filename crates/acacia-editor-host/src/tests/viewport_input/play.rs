@@ -8,6 +8,8 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
         ("left", "LeftButton"),
         ("right", "RightButton"),
         ("middle", "MiddleButton"),
+        ("back", "Button4"),
+        ("forward", "Button5"),
     ] {
         let mut held = Vec::new();
         assert_eq!(
@@ -23,9 +25,9 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
         assert!(held.is_empty(), "{button} released");
     }
 
-    // Anything else -- extra mouse buttons, an empty kind, a differently cased
-    // name -- has no runtime mapping and must leave the held set untouched.
-    for unknown in ["back", "forward", "", "Left"] {
+    // Anything else -- an empty name or a differently cased one -- has no
+    // runtime mapping and must leave the held set untouched.
+    for unknown in ["", "Left", "Back"] {
         let mut held = vec!["LeftButton".to_string()];
         let expected = vec!["LeftButton".to_string()];
         assert_eq!(
@@ -40,6 +42,41 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
         );
         assert_eq!(held, expected, "{unknown:?} held");
     }
+}
+
+/// The back and forward buttons reach the game by the names a built game
+/// reads them by, `Mouse/Button4` and `Mouse/Button5`.
+#[test]
+fn back_button_reaches_the_child_as_button4() {
+    use acacia_editor::play::{PlayInput, PlayViewport};
+    let backend = crate::test_play_backend::Backend::default();
+    let inputs = std::sync::Arc::clone(&backend.inputs);
+    let mut session = crate::test_play_backend::session(backend);
+    session.enter_play_mode().unwrap();
+    session
+        .set_play_viewport(PlayViewport {
+            focused: true,
+            ..PlayViewport::default()
+        })
+        .unwrap();
+    inputs.lock().unwrap().clear();
+    let mut input = crate::viewport_input::ViewportInput::default();
+    for edge in [("back", "down"), ("forward", "down"), ("back", "up")] {
+        input.forward_game_pointer(&mut session, [2.0, 4.0], Some(edge));
+    }
+    let held = inputs
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|sent| match sent {
+            PlayInput::Pointer { buttons, .. } => Some(buttons.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        held,
+        [vec!["Button4"], vec!["Button4", "Button5"], vec!["Button5"]]
+    );
 }
 
 #[test]
