@@ -79,6 +79,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-dylib"
         | "acacia-ecs"
         | "acacia-engine-identity"
+        | "acacia-environment"
         | "acacia-file-lock"
         | "acacia-fs"
         | "acacia-gizmos"

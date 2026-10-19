@@ -87,6 +87,7 @@ warnings-runtime:
         -p acacia-editor-test-support \
         -p acacia-engine-identity \
         -p acacia-engine-packages \
+        -p acacia-environment \
         -p acacia-fbx \
         -p acacia-file-lock \
         -p acacia-gizmos \
