@@ -272,11 +272,16 @@ impl ViewportRenderer {
     /// pipeline through the shared constructor-registry apply path, giving the
     /// Game View the same authored-renderer treatment built players apply at
     /// boot. Additive: the editor-only routing the app installs is preserved.
-    pub fn apply_authored_renderer(&mut self, config: &PipelineConfig) -> Result<(), String> {
-        apply_authored_pipeline(&mut self.app.world, config)?;
+    /// Returns the merge's message for each feature the renderer turns on that
+    /// its rendering path draws without.
+    pub fn apply_authored_renderer(
+        &mut self,
+        config: &PipelineConfig,
+    ) -> Result<Vec<String>, String> {
+        let dropped = apply_authored_pipeline(&mut self.app.world, config)?;
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         acacia_render2d::apply_sort_settings(&mut self.app.world, config);
-        Ok(())
+        Ok(dropped)
     }
 }
 

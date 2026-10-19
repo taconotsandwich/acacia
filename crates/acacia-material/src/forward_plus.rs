@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -81,6 +81,15 @@ impl Default for ForwardPlusLightingFeature {
 impl RenderFeature for ForwardPlusLightingFeature {
     fn id(&self) -> &'static str {
         "acacia::forward_plus_lighting"
+    }
+
+    // The Forward+ path draws with the clustered lights, and needs them.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::ForwardPlus)
+    }
+
+    fn required_by(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::ForwardPlus)
     }
 
     fn name(&self) -> &str {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::retarget::PipelineTarget;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding the deferred lighting fullscreen pipeline.
@@ -29,6 +30,8 @@ pub struct DeferredLightingPipelineRes {
     /// Empty shadow slot for the IBL-only variant.
     pub empty_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub empty_bg: acacia_gpu::api::BindGroup,
+    /// The targets the pipelines above draw into.
+    pub target: PipelineTarget,
 }
 
 impl Resource for DeferredLightingPipelineRes {}
@@ -465,6 +468,7 @@ impl DeferredLightingPipelineRes {
             ibl_bg_layout,
             empty_bg_layout,
             empty_bg,
+            target: PipelineTarget::of(target_settings),
         })
     }
 

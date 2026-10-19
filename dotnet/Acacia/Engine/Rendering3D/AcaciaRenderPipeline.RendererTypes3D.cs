@@ -18,7 +18,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
     [Group("Renderer")]
     [InspectorName("Rendering Path")]
     [InspectorOrder(0)]
-    internal AcaciaRendererPath rendering_path = AcaciaRendererPath.Forward;
+    internal AcaciaRendererPath rendering_path = AcaciaRendererPath.Deferred;
 
     public AcaciaRendererPath RenderingPath
     {

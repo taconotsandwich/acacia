@@ -10,7 +10,7 @@ use acacia_gpu::api::{
     TextureSampleType, TextureViewDimension,
 };
 use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 
 use crate::uniforms::HiZParamsGpu;
@@ -104,6 +104,11 @@ impl Default for HiZBuildFeature {
 impl RenderFeature for HiZBuildFeature {
     fn id(&self) -> &'static str {
         "acacia::hiz_build"
+    }
+
+    // It builds on the depth copy, which only the deferred path has.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 
     fn name(&self) -> &str {

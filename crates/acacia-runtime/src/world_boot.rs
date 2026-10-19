@@ -260,8 +260,10 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 /// when the `acacia-rendering` feature is compiled in: a renderer-less binary has
 /// no pipeline to merge onto. A clean no-op when the project baked no renderer
 /// payload (the plugin default stands). A malformed payload, an unknown feature
-/// id, or a missing registry/pipeline is a hard failure. The error type is the
-/// portable `String` because `RuntimeError::Startup` is absent on wasm.
+/// id, or a missing registry/pipeline is a hard failure. A feature a renderer
+/// turns on that its rendering path draws without is logged once here, and the
+/// renderer draws without it. The error type is the portable `String` because
+/// `RuntimeError::Startup` is absent on wasm.
 #[cfg(feature = "acacia-rendering")]
 pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
@@ -284,17 +286,28 @@ pub(crate) fn apply_project_renderer_merge(
         if acacia_render::config::is_2d_renderer_config(&pipeline) != draws_2d {
             continue;
         }
-        acacia_render::config::compose_camera_renderer(world, renderer.id, &pipeline)?;
+        let dropped =
+            acacia_render::config::compose_camera_renderer(world, renderer.id, &pipeline)?;
+        log_dropped_features(&dropped);
     }
     let Some(payload) = default.and_then(|id| config.renderers.pipeline(id)) else {
         return Ok(());
     };
     let pipeline = decode_baked_renderer(payload)?;
-    acacia_render::config::apply_authored_pipeline(world, &pipeline)?;
+    log_dropped_features(&acacia_render::config::apply_authored_pipeline(
+        world, &pipeline,
+    )?);
     #[cfg(feature = "acacia-rendering2d")]
     acacia_render2d::apply_sort_settings(world, &pipeline);
     tracing::info!("applied build-compiled project renderer (additive startup merge)");
     Ok(())
+}
+
+#[cfg(feature = "acacia-rendering")]
+fn log_dropped_features(dropped: &[String]) {
+    for message in dropped {
+        tracing::error!("project renderer: {message}");
+    }
 }
 
 #[cfg(feature = "acacia-rendering")]

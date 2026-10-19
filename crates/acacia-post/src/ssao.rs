@@ -18,7 +18,7 @@ use acacia_gpu::api::{
     TextureView, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
 use glam::Mat4;
@@ -67,6 +67,11 @@ impl Default for SsaoFeature {
 impl RenderFeature for SsaoFeature {
     fn id(&self) -> &'static str {
         "acacia::ssao"
+    }
+
+    // It reads the depth copy, and only deferred lighting reads its occlusion.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 
     fn name(&self) -> &str {

@@ -100,7 +100,12 @@ impl RenderFeatureConstructorRegistry {
 /// lets the registry and pipeline be read at once. The merge plans every step
 /// before mutating, so a failed merge leaves the reinserted pipeline exactly as
 /// it was. Errors if the world has no [`RenderPipeline`] or no registry resource.
-pub fn apply_authored_pipeline(world: &mut World, config: &PipelineConfig) -> Result<(), String> {
+/// Returns what [`merge_pipeline_config_into`] reports of the features the
+/// renderer's rendering path draws without, for the caller to show once.
+pub fn apply_authored_pipeline(
+    world: &mut World,
+    config: &PipelineConfig,
+) -> Result<Vec<String>, String> {
     let Some(mut pipeline) = world.remove_resource::<RenderPipeline>() else {
         return Err(MISSING_PIPELINE.to_string());
     };
@@ -117,25 +122,26 @@ pub fn apply_authored_pipeline(world: &mut World, config: &PipelineConfig) -> Re
 /// The copy shares each plugin feature it keeps with the live pipeline, and
 /// builds afresh every feature `config` configures, so two renderers never
 /// share the caches such a feature owns. The live pipeline is left as it was.
+/// Returns what [`apply_authored_pipeline`] does.
 pub fn compose_camera_renderer(
     world: &mut World,
     renderer: AssetId,
     config: &PipelineConfig,
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
     let Some(mut pipeline) = world
         .get_resource::<RenderPipeline>()
         .map(|live| RenderPipeline::clone(&live))
     else {
         return Err(MISSING_PIPELINE.to_string());
     };
-    merge_through_registry(world, config, &mut pipeline)?;
+    let dropped = merge_through_registry(world, config, &mut pipeline)?;
     if world.get_resource::<CameraRenderers>().is_none() {
         world.insert_resource(CameraRenderers::default());
     }
     world
         .resource_mut::<CameraRenderers>()
         .insert(renderer, pipeline);
-    Ok(())
+    Ok(dropped)
 }
 
 const MISSING_PIPELINE: &str = "no RenderPipeline resource present to merge into";
@@ -144,7 +150,7 @@ fn merge_through_registry(
     world: &World,
     config: &PipelineConfig,
     pipeline: &mut RenderPipeline,
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
     match world.get_resource::<RenderFeatureConstructorRegistry>() {
         Some(registry) => merge_pipeline_config_into(config, pipeline, |id, settings, context| {
             registry.construct(id, settings, context)

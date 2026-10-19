@@ -108,8 +108,11 @@ impl TerrainRenderResources {
         let view_bgl = view_bind_group_layout(gpu)?;
         let frame_ring_bgl = frame_ring_bind_group_layout(gpu)?;
         let texture_bgl = terrain_texture_bind_group_layout(gpu)?;
+        // A pass that tests depth, as the G-buffer passes do, draws at the
+        // sample count of the target settings.
         let gbuffer_targets = GBufferTargets {
             depth_format: settings.depth_format,
+            sample_count: settings.sample_count(),
             ..GBufferTargets::default()
         };
         let gbuffer_pipeline = create_gbuffer_pipeline(
@@ -176,7 +179,7 @@ impl TerrainRenderResources {
     }
 
     /// True when the cached pipelines match the current debug colour
-    /// format and the depth format derived from `settings`. The
+    /// format and the depth format and sample count of `settings`. The
     /// lazy-init system uses this to detect a stale cache after a
     /// runtime `RenderTargetSettings` change or a `FrameTarget`
     /// swap (MSAA toggle, swapchain reconfigure).
@@ -187,6 +190,7 @@ impl TerrainRenderResources {
     ) -> bool {
         self.debug_color_format == debug_color_format
             && self.gbuffer_targets.depth_format == settings.depth_format
+            && self.gbuffer_targets.sample_count == settings.sample_count()
     }
 
     /// Get (or lazily build) the shared clipmap grid index buffer for

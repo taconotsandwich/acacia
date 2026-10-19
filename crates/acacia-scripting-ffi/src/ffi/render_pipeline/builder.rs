@@ -3,8 +3,8 @@ use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::SkyboxCubemapConfig;
 use acacia_render::config::{
-    is_2d_renderer_config, validate_authored_pipeline_order, validate_renderer_asset_type,
-    RendererContext,
+    authored_rendering_path, is_2d_renderer_config, shape_for_rendering_path,
+    validate_authored_pipeline_order, validate_renderer_asset_type, RendererContext,
 };
 use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline};
 #[cfg(feature = "acacia-rendering3d")]
@@ -56,6 +56,9 @@ fn is_unsupported_feature(id: &str) -> bool {
 
 pub(super) struct BuiltPipeline {
     pub(super) pipeline: RenderPipeline,
+    /// One message for each feature the config turns on that its rendering
+    /// path draws without.
+    pub(super) dropped: Vec<String>,
     #[cfg(feature = "acacia-rendering3d")]
     pub(super) shadow_config: Option<ShadowConfig>,
     #[cfg(feature = "acacia-rendering3d")]
@@ -169,6 +172,10 @@ fn shadow_quality_defaults(quality: ShadowQuality) -> ShadowConfig {
 /// the caller injects a registry-backed closure so a script can only construct
 /// features whose package plugin is actually in the composition -- the concrete
 /// feature types live downstream of this crate.
+///
+/// The pipeline is shaped for the rendering path the config names the way the
+/// additive merge shapes it, so a feature the path draws without stays in the
+/// pipeline turned off, and each one the config turns on is reported once.
 pub(super) fn build_pipeline_from_config(
     config: &PipelineConfig,
     mut build_feature: impl FnMut(
@@ -186,6 +193,7 @@ pub(super) fn build_pipeline_from_config(
     let mut skybox_config = None;
     validate_renderer_asset_type(config)?;
     validate_authored_pipeline_order(config)?;
+    let path = authored_rendering_path(config)?;
     let builtin_context = if is_2d_renderer_config(config) {
         RendererContext::Renderer2D
     } else {
@@ -233,6 +241,7 @@ pub(super) fn build_pipeline_from_config(
         )?;
         pipeline.add_feature_enabled(feature, feature_config.enabled);
     }
+    let dropped = shape_for_rendering_path(config, path, &mut pipeline);
     if let Err(errors) = pipeline.validate() {
         let message = errors
             .into_iter()
@@ -244,6 +253,7 @@ pub(super) fn build_pipeline_from_config(
 
     Ok(BuiltPipeline {
         pipeline,
+        dropped,
         #[cfg(feature = "acacia-rendering3d")]
         shadow_config,
         #[cfg(feature = "acacia-rendering3d")]

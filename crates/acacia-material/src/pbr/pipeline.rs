@@ -1,4 +1,5 @@
 use super::*;
+use crate::retarget::PipelineTarget;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding the PBR gbuffer render pipeline and its bind group layouts.
@@ -61,6 +62,8 @@ pub struct PbrPipelineRes {
     /// `SceneColorTarget` resource creates its per-frame bind group from it.
     pub scene_color_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub empty_bg: acacia_gpu::api::BindGroup,
+    /// The targets the pipelines above draw into.
+    pub target: PipelineTarget,
 }
 
 impl Resource for PbrPipelineRes {}
@@ -73,10 +76,56 @@ impl PbrPipelineRes {
         layouts: ForwardPipelineLayouts,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        let hdr_format = target_settings.hdr_format;
-        let depth_format = target_settings.depth_format;
-        let sample_count = target_settings.sample_count;
         let material_bg_layout = PbrMaterial::bind_group_layout(gpu, bind_groups);
+        Self::build(
+            gpu,
+            shaders,
+            bind_groups,
+            layouts,
+            material_bg_layout,
+            target_settings,
+        )
+    }
+
+    /// These pipelines rebuilt for the targets of `target_settings`. They
+    /// keep their bind group layouts, so the bind groups made for them stay
+    /// valid.
+    pub fn retargeted(
+        &self,
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        bind_groups: &BindGroupStore,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        let layouts = ForwardPipelineLayouts {
+            camera_bg_layout: self.camera_bg_layout,
+            light_bg_layout: self.light_bg_layout,
+            model_bg_layout: self.model_bg_layout,
+        };
+        Self::build(
+            gpu,
+            shaders,
+            bind_groups,
+            layouts,
+            self.material_bg_layout,
+            target_settings,
+        )
+    }
+
+    fn build(
+        gpu: &GpuDevice,
+        shaders: &ShaderLibrary,
+        bind_groups: &BindGroupStore,
+        layouts: ForwardPipelineLayouts,
+        material_bg_layout: BindGroupLayoutHandle,
+        target_settings: &RenderTargetSettings,
+    ) -> Result<Self, ShaderError> {
+        let target = PipelineTarget::of(target_settings);
+        let PipelineTarget {
+            hdr_format,
+            depth_format,
+            sample_count,
+        } = target;
 
         let shader_package = crate::shader_package::fixed(shaders, "pbr_gbuffer")?;
         let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
@@ -483,6 +532,7 @@ impl PbrPipelineRes {
             material_bg_layout,
             scene_color_bg_layout,
             empty_bg,
+            target,
         })
     }
 

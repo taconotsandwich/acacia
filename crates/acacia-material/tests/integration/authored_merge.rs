@@ -11,6 +11,7 @@ use acacia_ecs::World;
 use acacia_render::config::apply_authored_pipeline;
 use acacia_render::{PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 
+mod rendering_path;
 mod support;
 
 use support::{
@@ -223,25 +224,6 @@ enabled = true
     assert!(position(&ids, "acacia::ssao") < position(&ids, "acacia::deferred_lighting"));
     assert!(position(&ids, "acacia::deferred_lighting") < position(&ids, "acacia::bloom"));
     assert!(position(&ids, "acacia::bloom") < position(&ids, "acacia::tonemap"));
-}
-
-#[test]
-fn additive_rendering_path_mismatch_is_loud_error() {
-    let mut world = world_with_baseline();
-    let before = pipeline_ids(&world);
-
-    // Baseline is deferred; authoring Forward (0) is a loud mismatch.
-    let config = config_from_toml(
-        r#"type = "AcaciaRendererAsset3D"
-rendering_path = 0
-
-[[features]]
-id = "acacia::bloom"
-enabled = true
-"#,
-    );
-    assert!(apply_authored_pipeline(&mut world, &config).is_err());
-    assert_eq!(pipeline_ids(&world), before);
 }
 
 #[test]

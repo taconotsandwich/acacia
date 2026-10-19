@@ -18,7 +18,14 @@ pub struct RenderCorePlugin;
 
 impl Plugin for RenderCorePlugin {
     fn build(&self, app: &mut App) {
+        // Registering the settings applies their defaults, which install the
+        // default target settings. Target settings set before this plugin
+        // stay in force.
+        let target_settings = app.world.remove_resource::<RenderTargetSettings>();
         app.register_settings::<RenderPipelineSettings>();
+        if let Some(target_settings) = target_settings {
+            app.add_resource(target_settings);
+        }
         app.add_resource(RenderGraph::new(0, 0));
         prepare_depth_resolve_gpu(&mut app.world);
         app.schedule
@@ -47,3 +54,7 @@ impl Plugin for RenderCorePlugin {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/plugin/mod.rs"]
+mod tests;

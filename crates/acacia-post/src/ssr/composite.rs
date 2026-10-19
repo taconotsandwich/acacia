@@ -1,14 +1,15 @@
 fn add_ssr_composite_pass(
     graph: &mut RenderGraph,
     resolved_name: &'static str,
-    viewport_width: u32,
-    viewport_height: u32,
-    pipelines: Arc<PostPipelineCell<SsrPipelines>>,
+    hdr_format: TextureFormat,
+    pipeline: Arc<PostPipelineCell<SsrCompositePipeline>>,
     shaders: Arc<SsrShaderPackages>,
 ) {
+    let viewport_width = graph.viewport_width();
+    let viewport_height = graph.viewport_height();
     graph.add_pass("ssr_composite", move |builder| {
         builder.read(resolved_name);
-        builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        builder.write_color("hdr", hdr_format);
         builder.set_execute(move |context, resources| {
             let Some(&ssr_id) = resources.resource_names.get(resolved_name) else {
                 tracing::warn!("ssr_composite: {resolved_name} resource not found");
@@ -31,22 +32,38 @@ fn add_ssr_composite_pass(
             }) else {
                 return;
             };
-            let supports_f16 = gpu.supports_f16();
-            let (Some(trace_package), Some(composite_package)) = (
-                shaders.trace(supports_f16),
-                shaders.composite.as_ref(),
+            let Some(package) = shaders.composite.as_ref() else {
+                return;
+            };
+            // "hdr" is multisampled when a pass that tests the depth writes it
+            // too, and the composite must draw at its sample count.
+            let Some(hdr) = resources
+                .resource_names
+                .get("hdr")
+                .and_then(|id| resources.allocations.attachment_handle(*id))
+            else {
+                tracing::warn!("ssr_composite: hdr attachment missing");
+                return;
+            };
+            let (Ok(format), Ok(sample_count)) = (
+                resources.textures.format(hdr),
+                resources.textures.sample_count(hdr),
             ) else {
                 return;
             };
-            let Ok(pipelines) = pipelines.get_or_try_build(
-                PostPipelineKey::variant_only(supports_f16),
-                || SsrPipelines::build(gpu, trace_package, composite_package),
+            let Ok(pipeline) = pipeline.get_or_try_build(
+                PostPipelineKey {
+                    supports_f16: gpu.supports_f16(),
+                    target_format: format,
+                    sample_count,
+                },
+                || SsrCompositePipeline::build(gpu, package, format, sample_count),
             ) else {
                 return;
             };
             let Ok(bind_group) = gpu.create_bind_group(&BindGroupDescriptor {
                 label: Some("ssr_composite_bg"),
-                layout: &pipelines.composite_layout,
+                layout: &pipeline.layout,
                 entries: &[
                     BindGroupEntry {
                         binding: 0,
@@ -61,7 +78,7 @@ fn add_ssr_composite_pass(
                 return;
             };
             let pass = context.pass();
-            pass.set_pipeline(&pipelines.composite_pipeline);
+            pass.set_pipeline(&pipeline.pipeline);
             pass.set_bind_group(0, &bind_group, &[]);
             pass.draw(0..3, 0..1);
             tracing::trace!(

@@ -8,7 +8,7 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
 };
 use acacia_gpu::{ShaderStages, StorageTextureAccess, TextureFormat};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 
 /// Extracts NDC depth from `emissive.a` into a sampable `R32Float` texture.
@@ -22,6 +22,12 @@ pub struct DepthCopyFeature;
 impl RenderFeature for DepthCopyFeature {
     fn id(&self) -> &'static str {
         "acacia::depth_copy"
+    }
+
+    // It copies the depth the G-buffer packs into `emissive`, which only the
+    // deferred path writes.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 
     fn name(&self) -> &str {

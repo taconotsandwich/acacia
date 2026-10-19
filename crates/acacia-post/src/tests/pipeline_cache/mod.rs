@@ -43,10 +43,12 @@ fn distinct_target_formats_are_distinct_keys() {
     let a = PostPipelineKey {
         supports_f16: true,
         target_format: TextureFormat::Rgba16Float,
+        sample_count: 1,
     };
     let b = PostPipelineKey {
         supports_f16: true,
         target_format: TextureFormat::Rgba8Unorm,
+        sample_count: 1,
     };
     assert_ne!(a, b);
 }

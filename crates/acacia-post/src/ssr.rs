@@ -28,8 +28,9 @@ use acacia_gpu::{
 };
 use acacia_light3d::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::context::ComputePassContext;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
+use acacia_render::RenderTargetSettings;
 use acacia_render3d::render_camera3d;
 use acacia_render3d::skybox::Skybox;
 use glam::Mat4;
@@ -56,9 +57,12 @@ include!("ssr/build.rs");
 ///    `"ssr_result"` over the existing `"hdr"` colour buffer.
 pub struct SsrFeature {
     config: SsrConfig,
-    /// Build-once cache for the SSR compute + composite pipelines, shared by
-    /// both per-frame execute closures. Keyed on the `f16`/`f32` shader variant.
+    /// Build-once cache for the SSR compute pipeline. Keyed on the
+    /// `f16`/`f32` shader variant.
     pipelines: Arc<PostPipelineCell<SsrPipelines>>,
+    /// Build-once cache for the SSR composite pipeline. Keyed on the format
+    /// and sample count of "hdr".
+    composite: Arc<PostPipelineCell<SsrCompositePipeline>>,
 }
 
 impl SsrFeature {
@@ -66,6 +70,7 @@ impl SsrFeature {
         Self {
             config: SsrConfig::default(),
             pipelines: PostPipelineCell::new(),
+            composite: PostPipelineCell::new(),
         }
     }
 
@@ -73,6 +78,7 @@ impl SsrFeature {
         Self {
             config,
             pipelines: PostPipelineCell::new(),
+            composite: PostPipelineCell::new(),
         }
     }
 }
@@ -86,6 +92,11 @@ impl Default for SsrFeature {
 impl RenderFeature for SsrFeature {
     fn id(&self) -> &'static str {
         "acacia::ssr"
+    }
+
+    // It traces the depth copy and the G-buffer's normals and roughness.
+    fn rendering_paths(&self) -> RenderingPaths {
+        RenderingPaths::only(RenderingPath::Deferred)
     }
 
     fn name(&self) -> &str {

@@ -309,15 +309,12 @@ macro_rules! ssr_build {
                 // variant is the only pipeline determinant, so the bundle is
                 // keyed on the device's f16 support.
                 let supports_f16 = res.gpu.supports_f16();
-                let (Some(trace_package), Some(composite_package)) = (
-                    ssr_shaders.trace(supports_f16),
-                    ssr_shaders.composite.as_ref(),
-                ) else {
+                let Some(trace_package) = ssr_shaders.trace(supports_f16) else {
                     return;
                 };
                 let Ok(pipelines) = ssr_cell.get_or_try_build(
                     PostPipelineKey::variant_only(supports_f16),
-                    || SsrPipelines::build(device, trace_package, composite_package),
+                    || SsrPipelines::build(device, trace_package),
                 ) else {
                     return;
                 };
@@ -625,12 +622,16 @@ macro_rules! ssr_build {
                 });
             });
         }
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .hdr_format;
         add_ssr_composite_pass(
             graph,
             resolved_name,
-            vp_width,
-            vp_height,
-            Arc::clone(&self.pipelines),
+            hdr_format,
+            Arc::clone(&self.composite),
             Arc::clone(&shader_packages),
         );
     }

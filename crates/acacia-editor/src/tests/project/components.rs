@@ -129,6 +129,24 @@ fn create_data_asset_rejects_when_no_manifest() {
     feature = "editor-package-acacia-rendering2d"
 ))]
 #[test]
+fn create_data_asset_seeds_the_defaults_of_a_built_in_engine_type() {
+    let (temp, mut state, service) = project_for_create(None);
+    let project_dir = temp.path().join("sample-project");
+
+    let (relative_path, _id) =
+        create_data_asset(&service, &mut state, "AcaciaRendererAsset3D", "Renderer").unwrap();
+
+    let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
+    assert!(body.starts_with("type = \"AcaciaRendererAsset3D\"\n"));
+    // The engine's default path, deferred, rather than the zero, forward.
+    assert!(body.contains("rendering_path = 2\n"));
+}
+
+#[cfg(any(
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-rendering2d"
+))]
+#[test]
 fn create_data_asset_rejects_name_collision() {
     let (_temp, mut state, service) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
     create_data_asset(&service, &mut state, "LootData", "Sword").unwrap();

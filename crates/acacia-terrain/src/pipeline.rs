@@ -430,23 +430,27 @@ pub fn terrain_texture_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLay
 // Render pipelines
 // ---------------------------------------------------------------------------
 
-/// Per-attachment output formats for the GBuffer pipeline. Defaults
-/// match spec §5 ("Render Passes").
+/// The attachments the GBuffer pipeline draws into. The default color
+/// formats are those of the deferred G-buffer the terrain shares with
+/// meshes.
 #[derive(Debug, Clone, Copy)]
 pub struct GBufferTargets {
     pub albedo_format: TextureFormat,
     pub normal_format: TextureFormat,
     pub metallic_roughness_format: TextureFormat,
     pub depth_format: TextureFormat,
+    /// Samples per pixel of every attachment.
+    pub sample_count: u32,
 }
 
 impl Default for GBufferTargets {
     fn default() -> Self {
         Self {
-            albedo_format: TextureFormat::Rgba8UnormSrgb,
+            albedo_format: TextureFormat::Rgba8Unorm,
             normal_format: TextureFormat::Rgba16Float,
             metallic_roughness_format: TextureFormat::Rg8Unorm,
             depth_format: TextureFormat::Depth32Float,
+            sample_count: 1,
         }
     }
 }
@@ -507,7 +511,10 @@ pub fn create_gbuffer_pipeline(
             stencil: StencilState::default(),
             bias: DepthBiasState::default(),
         }),
-        multisample: MultisampleState::default(),
+        multisample: MultisampleState {
+            count: targets.sample_count,
+            ..MultisampleState::default()
+        },
         multiview_mask: None,
         cache: None,
     })

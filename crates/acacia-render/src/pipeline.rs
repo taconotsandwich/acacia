@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
-use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature};
+use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature, RenderingPath};
 use crate::graph::RenderGraph;
 
 /// Validation error when a feature's dependencies are not satisfied.
@@ -47,15 +47,23 @@ impl std::fmt::Display for PipelineValidationError {
 /// camera renderer composed from the plugin baseline keeps the plugin
 /// instances it does not reconfigure.
 #[derive(Clone)]
-struct FeatureEntry {
+pub(crate) struct FeatureEntry {
     feature: Arc<dyn RenderFeature>,
     enabled: bool,
+}
+
+impl FeatureEntry {
+    pub(crate) fn id(&self) -> &'static str {
+        self.feature.id()
+    }
 }
 
 /// Ordered list of rendering features. ECS Resource.
 #[derive(Clone)]
 pub struct RenderPipeline {
     features: Vec<FeatureEntry>,
+    /// The rendering path the pipeline is shaped for, if any.
+    path: Option<RenderingPath>,
 }
 
 impl std::fmt::Debug for RenderPipeline {
@@ -81,6 +89,7 @@ impl RenderPipeline {
     pub fn new() -> Self {
         Self {
             features: Vec::new(),
+            path: None,
         }
     }
 
@@ -97,16 +106,14 @@ impl RenderPipeline {
         });
     }
 
-    /// Keep only the features whose id `keep` accepts, in order.
-    pub fn retain_features(&mut self, mut keep: impl FnMut(&str) -> bool) {
-        self.features.retain(|entry| keep(entry.feature.id()));
+    /// The features, in order, each with its enabled state.
+    pub(crate) fn into_entries(self) -> Vec<FeatureEntry> {
+        self.features
     }
 
-    /// Move every feature of `other`, with its enabled state, to the end of
-    /// this pipeline. Lets config application carry plugin-registered features
-    /// over into a freshly built pipeline.
-    pub fn append(&mut self, mut other: RenderPipeline) {
-        self.features.append(&mut other.features);
+    /// Insert a feature with its enabled state at a specific position.
+    pub(crate) fn insert_entry(&mut self, index: usize, entry: FeatureEntry) {
+        self.features.insert(index, entry);
     }
 
     /// Insert a feature at a specific position.
@@ -130,8 +137,10 @@ impl RenderPipeline {
         }
     }
 
-    /// Toggle a feature on or off at runtime without removing it.
-    /// Returns true when a matching feature was found.
+    /// Toggle a feature on or off at runtime without removing it. A shaped
+    /// pipeline draws it as its path says, whatever its state (see
+    /// [`RenderPipeline::shape_for`]). Returns true when a matching feature
+    /// was found.
     pub fn set_feature_enabled(&mut self, id: &str, enabled: bool) -> bool {
         if let Some(entry) = self.features.iter_mut().find(|e| e.feature.id() == id) {
             entry.enabled = enabled;
@@ -139,6 +148,31 @@ impl RenderPipeline {
         } else {
             false
         }
+    }
+
+    /// Shape this pipeline for `path`, or for no path. A pipeline shaped for
+    /// a path draws none of the features that do not draw on it, and every
+    /// feature it cannot draw without, enabled or not; it draws the others
+    /// when they are enabled. Shaping keeps each feature's enabled state, so
+    /// what the pipeline draws follows from those states and `path` alone,
+    /// whatever it was shaped for before. Returns the ids of the enabled
+    /// features `path` draws without.
+    pub fn shape_for(&mut self, path: Option<RenderingPath>) -> Vec<&'static str> {
+        self.path = path;
+        self.features
+            .iter()
+            .filter(|entry| entry.enabled && !self.draws(entry))
+            .map(|entry| entry.feature.id())
+            .collect()
+    }
+
+    /// Whether the pipeline, as shaped, draws with `entry`.
+    fn draws(&self, entry: &FeatureEntry) -> bool {
+        let Some(path) = self.path else {
+            return entry.enabled;
+        };
+        entry.feature.rendering_paths().contains(path)
+            && (entry.enabled || entry.feature.required_by().contains(path))
     }
 
     /// Move a feature from one position to another (editor drag-and-drop).
@@ -175,7 +209,7 @@ impl RenderPipeline {
                 seen_ids.push(feature_id);
             }
 
-            if !entry.enabled || !entry.feature.is_active() {
+            if !self.draws(entry) || !entry.feature.is_active() {
                 continue;
             }
 
@@ -240,7 +274,7 @@ impl RenderPipeline {
     fn active_features(&self) -> impl Iterator<Item = &FeatureEntry> {
         self.features
             .iter()
-            .filter(|entry| entry.enabled && entry.feature.is_active())
+            .filter(|entry| self.draws(entry) && entry.feature.is_active())
     }
 
     /// Returns read-only metadata about all features for the editor UI.
@@ -251,7 +285,7 @@ impl RenderPipeline {
                 id: entry.feature.id(),
                 name: entry.feature.name().to_string(),
                 description: entry.feature.description().to_string(),
-                enabled: entry.enabled,
+                enabled: self.draws(entry),
                 requires: entry.feature.requires(),
                 produces: entry.feature.produces(),
             })

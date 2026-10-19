@@ -8,6 +8,7 @@ mod merge;
 #[cfg(feature = "authoring")]
 mod project_renderers;
 mod registry;
+mod rendering_path;
 pub mod settings;
 mod validation;
 
@@ -17,12 +18,15 @@ pub use catalog::{
 };
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
-pub use merge::{insert_feature_in_canonical_order, merge_pipeline_config_into};
+pub use merge::{
+    carry_over_features, insert_feature_in_canonical_order, merge_pipeline_config_into,
+};
 #[cfg(feature = "authoring")]
 pub use project_renderers::compile_project_renderers;
 pub use registry::{
     apply_authored_pipeline, compose_camera_renderer, RenderFeatureConstructorRegistry,
 };
+pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
 pub use validation::{
     is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
     validate_renderer_asset_type,
@@ -41,10 +45,11 @@ pub use validation::{
 pub struct PipelineConfig {
     #[serde(rename = "type", default)]
     pub asset_type: Option<String>,
-    /// Authored 3D rendering path (0=Forward, 1=ForwardPlus, 2=Deferred). Only
-    /// consumed for `AcaciaRendererAsset3D` by the additive startup merge, which
-    /// validates it against the plugin-assembled baseline shape. The 2D renderer
-    /// is identified by `type = "AcaciaRendererAsset2D"` instead of a path value.
+    /// Authored 3D rendering path, a [`RenderingPath`](crate::RenderingPath)
+    /// value. Only consumed for `AcaciaRendererAsset3D` by the additive startup
+    /// merge, which shapes the plugin-assembled pipeline for it. The 2D
+    /// renderer is identified by `type = "AcaciaRendererAsset2D"` instead of a
+    /// path value.
     #[serde(default)]
     pub rendering_path: Option<i64>,
     #[serde(default)]
