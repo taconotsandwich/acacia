@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x5E1E_C7BA;
+pub const SCRIPT_ABI_REVISION: u32 = 0xF1E1_DA77;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -133,11 +133,11 @@ pub enum FieldKind {
 }
 
 /// One authored `#[field]`'s metadata: its authored key, its referenced asset
-/// catalog type when applicable, its element [`FieldKind`], and its arity. The
-/// derive emits a `static [FieldMeta; N]` per declared type in `#[field]`
-/// declaration order; [`ScriptRecord::fields`] or [`DataRecord::fields`]
-/// borrows it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// catalog type when applicable, its element [`FieldKind`], its arity and its
+/// inspector attributes. The derive emits a `static [FieldMeta; N]` per
+/// declared type in `#[field]` declaration order; [`ScriptRecord::fields`] or
+/// [`DataRecord::fields`] borrows it.
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct FieldMeta {
     pub replication: acacia_scripting_core::ReplicationPolicy,
     /// The field's authored key (the struct member name).
@@ -156,6 +156,57 @@ pub struct FieldMeta {
     /// kind to an editor type keeps working, gaining one orthogonal question to
     /// ask instead of a doubled match.
     pub list: bool,
+    /// The field's `#[field(..)]` inspector arguments, in the order written.
+    pub attributes: &'static [FieldAttribute],
+}
+
+/// One inspector argument of an authored `#[field]`. Nothing at runtime reads
+/// it; the editor lowers it into the field's descriptor attribute, the same
+/// one the matching C# field attribute gives.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum FieldAttribute {
+    /// `name = ".."`, C# `[InspectorName]`: the label the inspector shows.
+    Name(&'static str),
+    /// `order = n`, C# `[InspectorOrder]`: lower sorts first.
+    Order(i32),
+    /// `tooltip = ".."`, C# `[Tooltip]`.
+    Tooltip(&'static str),
+    /// `range(min, max)`, C# `[Range]`: the slider bounds, finite with
+    /// `min <= max`.
+    Range { min: f32, max: f32 },
+    /// `group = ".."`, C# `[Group]`: this field opens a labelled group.
+    Group(&'static str),
+    /// `end_group`, C# `[EndGroup]`: the open group ends after this field.
+    EndGroup,
+    /// `hide`, C# `[HideInInspector]`: the inspector leaves the field out; it
+    /// still serializes.
+    Hide,
+    /// `file_path` or `file_path = ".."`, C# `[FilePath]`: the field holds a
+    /// file path, picked with this filter (empty for any file).
+    FilePath(&'static str),
+    /// `folder_path`, C# `[DirPath]`: the field holds a folder path.
+    FolderPath,
+    /// `bitmask(".."..)`, C# `[Bitmask]`: the field is a bitmask with these
+    /// bit names; none falls back to the project's layer names.
+    Bitmask(&'static [&'static str]),
+}
+
+impl FieldAttribute {
+    /// The `#[field(..)]` argument this attribute is written as.
+    pub const fn argument(&self) -> &'static str {
+        match self {
+            Self::Name(_) => "name",
+            Self::Order(_) => "order",
+            Self::Tooltip(_) => "tooltip",
+            Self::Range { .. } => "range",
+            Self::Group(_) => "group",
+            Self::EndGroup => "end_group",
+            Self::Hide => "hide",
+            Self::FilePath(_) => "file_path",
+            Self::FolderPath => "folder_path",
+            Self::Bitmask(_) => "bitmask",
+        }
+    }
 }
 
 /// [`LayoutClaim::axis`] value: the claim names an entry of the component

@@ -17,6 +17,7 @@ fn document(kind: &str) -> ScriptManifestJson {
                 list: true,
                 asset_type: Some("acacia.image.texture".into()),
                 default: Some(serde_json::json!(["texture-id"])),
+                attributes: Vec::new(),
             }],
         }],
     }
@@ -75,6 +76,7 @@ fn mover() -> ScriptJson {
             list: false,
             asset_type: None,
             default: Some(serde_json::json!(2.0)),
+            attributes: Vec::new(),
         }],
         layout_claims: Vec::new(),
         menu: None,
@@ -264,4 +266,69 @@ fn native_script_menu_path_lowers_to_category_and_name() {
     })
     .unwrap_err();
     assert!(error.contains("hidden from the menu"), "{error}");
+}
+
+/// The Rust twin of the C# script in the engine's
+/// `GroupAndFilePath_ReachTheDescriptor` generator test. Both must give the
+/// descriptor fields the shared fixture spells.
+#[acacia_script_rs::script]
+#[derive(Default, Clone)]
+struct Fighter {
+    #[field(
+        name = "Health",
+        order = -2,
+        tooltip = "Hit points at spawn.",
+        range(0.1, 12.0),
+        group = "Stats"
+    )]
+    max_health: f32,
+    #[field(file_path = "*.png", end_group)]
+    portrait: String,
+    #[field(folder_path)]
+    save_folder: String,
+    #[field(bitmask("Ground", "Water"))]
+    layers: u32,
+    #[field(hide)]
+    secret: i32,
+}
+
+#[test]
+fn rust_field_attributes_match_csharp_descriptor() {
+    let document = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let fighter = document
+        .scripts
+        .into_iter()
+        .find(|script| script.name.ends_with("::Fighter"))
+        .expect("the Fighter script is linked into this test");
+    let descriptor = behavior_descriptor(fighter).unwrap();
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../dotnet/Acacia/Engine/Tests/Fixtures/field_attribute_parity.json"
+    ))
+    .unwrap();
+
+    let attributes = |value: &serde_json::Value| -> Vec<acacia_api_desc::FieldAttribute> {
+        if value.is_null() {
+            return Vec::new();
+        }
+        serde_json::from_value(value.clone()).unwrap()
+    };
+    let expected = fixture["fields"].as_array().unwrap();
+    let actual = descriptor["fields"].as_array().unwrap();
+    let names = |fields: &[serde_json::Value]| {
+        fields
+            .iter()
+            .map(|field| field["name"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(actual), names(expected));
+    for (actual, expected) in actual.iter().zip(expected) {
+        let name = &expected["name"];
+        assert_eq!(actual["displayName"], expected["displayName"], "{name}");
+        assert_eq!(actual["visibility"], expected["visibility"], "{name}");
+        assert_eq!(
+            attributes(&actual["attributes"]),
+            attributes(&expected["attributes"]),
+            "{name}"
+        );
+    }
 }

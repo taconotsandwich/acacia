@@ -10,6 +10,7 @@ fn field_meta(kind: FieldKind, asset_type: Option<&'static str>) -> FieldMeta {
         asset_type,
         kind,
         list: false,
+        attributes: &[],
     }
 }
 

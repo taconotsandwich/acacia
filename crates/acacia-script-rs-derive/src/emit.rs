@@ -9,7 +9,7 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
-use crate::parse::{DataInput, FieldSpec, Presentation, ScriptInput};
+use crate::parse::{DataInput, FieldAttr, FieldSpec, Presentation, ScriptInput};
 
 /// Expand a `#[script]` application: the struct (unchanged, `#[field]` stripped)
 /// plus a hidden `const _` block that records the type into the plugin's script
@@ -368,7 +368,8 @@ fn bound_assertions(
 }
 
 /// Emit one `FieldMeta` per authored field, in declaration order. The metadata
-/// uses the field type's element kind and independent list flag.
+/// uses the field type's element kind and independent list flag, and carries
+/// the field's `#[field(..)]` inspector arguments in the order written.
 fn field_metadata(
     field_keys: &[String],
     field_types: &[&syn::Type],
@@ -384,6 +385,10 @@ fn field_metadata(
             quote!(::acacia_script_rs::__private::ReplicationPolicy::NONE)
         }
     });
+    let attributes = fields.iter().map(|field| {
+        let attributes = field.attributes.iter().map(field_attribute);
+        quote!(&[ #(#attributes),* ])
+    });
     quote! {
         static __ACACIA_FIELDS:
             [::acacia_script_rs::__private::FieldMeta; #field_count] = [
@@ -394,9 +399,43 @@ fn field_metadata(
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::ASSET_TYPE,
                     #policies,
+                    #attributes,
                 )
             ),*
         ];
+    }
+}
+
+/// The `FieldAttribute` constant one `#[field(..)]` argument records.
+fn field_attribute(attribute: &FieldAttr) -> TokenStream {
+    let path = quote!(::acacia_script_rs::__private::FieldAttribute);
+    match attribute {
+        FieldAttr::Name(name) => quote!(#path::Name(#name)),
+        FieldAttr::Order(order) => quote!(#path::Order(#order)),
+        FieldAttr::Tooltip(text) => quote!(#path::Tooltip(#text)),
+        FieldAttr::Range { min, max } => {
+            let (min, max) = (float(*min), float(*max));
+            quote!(#path::Range { min: #min, max: #max })
+        }
+        FieldAttr::Group(label) => quote!(#path::Group(#label)),
+        FieldAttr::EndGroup => quote!(#path::EndGroup),
+        FieldAttr::Hide => quote!(#path::Hide),
+        FieldAttr::FilePath(filter) => {
+            let filter = filter.as_ref().map_or_else(String::new, syn::LitStr::value);
+            quote!(#path::FilePath(#filter))
+        }
+        FieldAttr::FolderPath => quote!(#path::FolderPath),
+        FieldAttr::Bitmask(names) => quote!(#path::Bitmask(&[ #(#names),* ])),
+    }
+}
+
+/// An `f32` as a suffixed literal, negated when the value is below zero.
+fn float(value: f32) -> TokenStream {
+    let literal = proc_macro2::Literal::f32_suffixed(value.abs());
+    if value.is_sign_negative() {
+        quote!(-#literal)
+    } else {
+        quote!(#literal)
     }
 }
 

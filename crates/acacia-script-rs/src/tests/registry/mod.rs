@@ -20,8 +20,8 @@ use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::identity::ScriptNameError;
 use crate::mask::Callback;
 use crate::registry::records::{
-    AccessList, AccessName, CallbackStatus, DeserializeStatus, FieldKind, FieldMeta, LayoutClaim,
-    ScriptRecord, CLAIM_AXIS_RESOURCE_READ,
+    AccessList, AccessName, CallbackStatus, DeserializeStatus, FieldAttribute, FieldKind,
+    FieldMeta, LayoutClaim, ScriptRecord, CLAIM_AXIS_RESOURCE_READ,
 };
 
 // ---- A real test script and its hand-written ABI thunks --------------------

@@ -135,6 +135,21 @@ pub struct FieldJson {
     /// The field's `Default`-rendered value, or `None` when the record shipped
     /// no defaults blob.
     pub default: Option<serde_json::Value>,
+    /// The field's inspector attributes, in the order written.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attributes: Vec<FieldAttributeJson>,
+}
+
+/// One inspector attribute of an authored `#[field]`, in the shape a C#
+/// script's descriptor carries the matching field attribute: its descriptor
+/// name and its arguments.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FieldAttributeJson {
+    /// The attribute's descriptor name, such as `Range` or `Tooltip`.
+    pub name: String,
+    /// The attribute's arguments by name; null when it takes none.
+    #[serde(default, skip_serializing_if = "serde_json::Value::is_null")]
+    pub arguments: serde_json::Value,
 }
 
 /// One declared-access layout claim.

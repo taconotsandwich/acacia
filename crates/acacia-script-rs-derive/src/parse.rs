@@ -7,8 +7,11 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 
+mod field_args;
 mod presentation;
 
+use field_args::parse_field_args;
+pub use field_args::FieldAttr;
 pub use presentation::Presentation;
 use presentation::PresentationArgs;
 
@@ -54,6 +57,8 @@ pub struct FieldSpec {
     pub ident: syn::Ident,
     /// The field's declared type.
     pub ty: Type,
+    /// The `#[field(..)]` inspector arguments, in the order written.
+    pub attributes: Vec<FieldAttr>,
 }
 
 /// The parsed `#[script(...)]` arguments.
@@ -427,8 +432,9 @@ fn path_to_string(path: &Path) -> syn::Result<String> {
     Ok(out)
 }
 
-/// Strip `#[field]` markers off each field and return the marked fields (name +
-/// type), for the derive to emit the authored-field deserialize impl from.
+/// Strip `#[field]` markers off each field and return the marked fields (name,
+/// type and inspector arguments), for the derive to emit the authored-field
+/// metadata and deserialize impl from.
 fn strip_field_markers<'a>(
     fields: impl Iterator<Item = &'a mut Field>,
 ) -> syn::Result<Vec<FieldSpec>> {
@@ -438,14 +444,10 @@ fn strip_field_markers<'a>(
         let mut replicated = false;
         let mut predict = false;
         let mut interpolate = false;
+        let mut attributes = Vec::new();
         for attr in &field.attrs {
             if attr.path().is_ident("field") {
-                if !matches!(attr.meta, Meta::Path(_)) {
-                    return Err(syn::Error::new_spanned(
-                        &attr.meta,
-                        "#[field] takes no arguments",
-                    ));
-                }
+                parse_field_args(attr, &mut attributes)?;
                 is_field = true;
             }
             if attr.path().is_ident("replicated") {
@@ -502,6 +504,7 @@ fn strip_field_markers<'a>(
                 interpolate,
                 ident,
                 ty: field.ty.clone(),
+                attributes,
             });
         }
     }

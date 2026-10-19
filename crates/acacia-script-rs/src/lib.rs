@@ -209,10 +209,10 @@ pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
 pub use registry::records::{
     AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
-    ScriptPresentation, ScriptRecord, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE,
-    CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
-    SCRIPT_ABI_REVISION,
+    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, LayoutClaim,
+    OptCallbackThunk, ScriptPresentation, ScriptRecord, CLAIM_AXIS_COMPONENT_READ,
+    CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+    CLAIM_AXIS_RESOURCE_WRITE, SCRIPT_ABI_REVISION,
 };
 pub use registry::{
     register_native_records, DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable,

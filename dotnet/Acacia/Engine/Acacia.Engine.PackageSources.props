@@ -35,7 +35,6 @@
     <Compile Include="Cameras/CameraRef.cs" />
     <Compile Include="Cameras/CameraViewport.cs" />
     <Compile Include="Component.cs" />
-    <Compile Include="ComponentDiscovery.cs" />
     <Compile Include="ComponentRegistry.cs" />
     <Compile Include="ContinuationScheduler.cs" />
     <Compile Include="DataBridge.cs" />

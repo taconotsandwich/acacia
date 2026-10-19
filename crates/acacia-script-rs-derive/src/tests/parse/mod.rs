@@ -312,3 +312,123 @@ fn script_requires_parses() {
         assert!(error.contains(message), "`{attr}`: {error}");
     }
 }
+
+#[test]
+fn field_inspector_arguments_parse() {
+    let fields = |marker: TokenStream| {
+        ScriptInput::parse(
+            TokenStream::new(),
+            quote! {
+                struct Fighter { #marker value: f32 }
+            },
+        )
+        .map(|input| input.fields)
+    };
+    let summary = |attribute: &FieldAttr| match attribute {
+        FieldAttr::Name(text) => format!("name {}", text.value()),
+        FieldAttr::Order(order) => format!("order {order}"),
+        FieldAttr::Tooltip(text) => format!("tooltip {}", text.value()),
+        FieldAttr::Range { min, max } => format!("range {min} {max}"),
+        FieldAttr::Group(label) => format!("group {}", label.value()),
+        FieldAttr::EndGroup => "end_group".to_owned(),
+        FieldAttr::Hide => "hide".to_owned(),
+        FieldAttr::FilePath(filter) => {
+            format!("file_path {:?}", filter.as_ref().map(syn::LitStr::value))
+        }
+        FieldAttr::FolderPath => "folder_path".to_owned(),
+        FieldAttr::Bitmask(names) => format!(
+            "bitmask {:?}",
+            names.iter().map(syn::LitStr::value).collect::<Vec<_>>()
+        ),
+    };
+
+    let parsed = fields(quote!(#[field(
+        name = "Health",
+        order = -2,
+        tooltip = "Hit points.",
+        range(-1, 12.5),
+        group = "Stats",
+        end_group,
+        hide,
+        file_path,
+        folder_path,
+        bitmask("Ground", "Water")
+    )]))
+    .unwrap();
+    assert_eq!(
+        parsed[0].attributes.iter().map(summary).collect::<Vec<_>>(),
+        [
+            "name Health",
+            "order -2",
+            "tooltip Hit points.",
+            "range -1 12.5",
+            "group Stats",
+            "end_group",
+            "hide",
+            "file_path None",
+            "folder_path",
+            "bitmask [\"Ground\", \"Water\"]",
+        ],
+        "arguments keep the order they are written in"
+    );
+    let filtered = fields(quote!(#[field(file_path = "*.png", bitmask)])).unwrap();
+    assert_eq!(
+        filtered[0]
+            .attributes
+            .iter()
+            .map(summary)
+            .collect::<Vec<_>>(),
+        ["file_path Some(\"*.png\")", "bitmask []"]
+    );
+    let replicated = fields(quote!(#[replicated] #[field(tooltip = "Synced.")])).unwrap();
+    assert!(replicated[0].replicated);
+    assert_eq!(replicated[0].attributes.len(), 1);
+    assert!(fields(quote!(#[field])).unwrap()[0].attributes.is_empty());
+
+    for (marker, message) in [
+        (
+            quote!(#[field(rename = "speed")]),
+            "unknown `#[field]` argument",
+        ),
+        (quote!(#[field(range = 1)]), "unknown `#[field]` argument"),
+        (quote!(#[field(hide = true)]), "unknown `#[field]` argument"),
+        (quote!(#[field = "speed"]), "takes its arguments in a list"),
+        (quote!(#[field(name = 3)]), "`name` takes a string"),
+        (quote!(#[field(tooltip = text)]), "`tooltip` takes a string"),
+        (
+            quote!(#[field(file_path = 3)]),
+            "`file_path` takes a string",
+        ),
+        (
+            quote!(#[field(order = "first")]),
+            "`order` takes one integer",
+        ),
+        (
+            quote!(#[field(range(1.0))]),
+            "`range` takes two number literals",
+        ),
+        (
+            quote!(#[field(range(low, high))]),
+            "`range` takes two number literals",
+        ),
+        (quote!(#[field(range(2.0, 1.0))]), "must not exceed"),
+        (quote!(#[field(range(0.0, 1e40))]), "finite 32-bit"),
+        (
+            quote!(#[field(bitmask(Ground))]),
+            "`bitmask` takes string literals",
+        ),
+        (quote!(#[field(hide, hide)]), "duplicate `hide`"),
+        (quote!(#[field(name = "A", name = "B")]), "duplicate `name`"),
+        (
+            quote!(#[field(range(0.0, 1.0), range(0.0, 2.0))]),
+            "duplicate `range`",
+        ),
+        (quote!(#[field(hide)] #[field(hide)]), "duplicate `hide`"),
+    ] {
+        let error = match fields(marker.clone()) {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("`{marker}` must fail"),
+        };
+        assert!(error.contains(message), "`{marker}`: {error}");
+    }
+}

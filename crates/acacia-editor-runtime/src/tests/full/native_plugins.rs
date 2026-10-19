@@ -541,6 +541,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             asset_type: None,
             kind: acacia_script_rs::FieldKind::U32,
             list: false,
+            attributes: &[],
         },
         acacia_script_rs::FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -548,6 +549,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             asset_type: Some(ASSET_TYPE),
             kind: acacia_script_rs::FieldKind::AssetRef,
             list: false,
+            attributes: &[],
         },
         acacia_script_rs::FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -555,6 +557,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
             asset_type: Some(ASSET_TYPE),
             kind: acacia_script_rs::FieldKind::AssetRef,
             list: true,
+            attributes: &[],
         },
     ];
     // A record borrows its defaults for as long as the plugin image lives; the

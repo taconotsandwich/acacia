@@ -52,7 +52,6 @@ files = [
   "Cameras/CameraRef.cs",
   "Cameras/CameraViewport.cs",
   "Component.cs",
-  "ComponentDiscovery.cs",
   "ComponentRegistry.cs",
   "ContinuationScheduler.cs",
   "DataBridge.cs",

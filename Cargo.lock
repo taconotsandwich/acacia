@@ -877,6 +877,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-render3d",
  "acacia-script-manifest",
+ "acacia-script-rs",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",

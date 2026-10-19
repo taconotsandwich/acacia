@@ -4,7 +4,8 @@ use std::path::Path;
 
 use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType, FieldVisibility,
+    DescriptorKey, DescriptorRef, DescriptorValue, FieldAttribute, FieldDescriptor, FieldType,
+    FieldVisibility,
 };
 use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson};
 use serde::Serialize;
@@ -262,16 +263,68 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
             })?;
             let ty = field_type_for(kind, field.list, field.asset_type.as_deref())
                 .map_err(|error| format!("{owner}.{}: {error}", field.name))?;
+            let attributes: Vec<FieldAttribute> = field
+                .attributes
+                .iter()
+                .map(|attribute| FieldAttribute {
+                    name: attribute.name.clone(),
+                    arguments: attribute.arguments.clone(),
+                })
+                .collect();
+            let hidden = attributes
+                .iter()
+                .any(|attribute| attribute.name == HIDE_IN_INSPECTOR);
             Ok(FieldDescriptor {
                 name: field.name.clone(),
-                display_name: field.name.clone(),
+                display_name: display_name(&field.name),
                 default_value: field.default.clone().map(DescriptorValue),
                 ty,
-                attributes: Vec::new(),
-                visibility: FieldVisibility::default(),
+                attributes,
+                visibility: FieldVisibility {
+                    editor_visible: !hidden,
+                    ..FieldVisibility::default()
+                },
             })
         })
         .collect()
+}
+
+/// The attribute that keeps a field out of the inspector; it still
+/// serializes and stays visible to scripts.
+const HIDE_IN_INSPECTOR: &str = "HideInInspector";
+
+/// The inspector label of a field named `name`, by the rule the C# generator
+/// applies to a C# script's fields: `_` and `-` become one space, a capital
+/// after a lowercase letter or digit starts a new word, and the first
+/// character is capitalized. `max_health` reads "Max health".
+fn display_name(name: &str) -> String {
+    let mut label = String::with_capacity(name.len());
+    let mut previous_was_lower = false;
+    for ch in name.chars() {
+        if ch == '_' || ch == '-' {
+            if !label.is_empty() && !label.ends_with(' ') {
+                label.push(' ');
+            }
+            previous_was_lower = false;
+            continue;
+        }
+        if ch.is_uppercase() && previous_was_lower {
+            label.push(' ');
+        }
+        label.push(ch);
+        previous_was_lower = ch.is_lowercase() || ch.is_numeric();
+    }
+    let mut chars = label.chars();
+    match chars.next() {
+        None => name.to_owned(),
+        Some(first) => {
+            let mut upper = first.to_uppercase();
+            match (upper.next(), upper.next()) {
+                (Some(single), None) => core::iter::once(single).chain(chars).collect(),
+                _ => label,
+            }
+        }
+    }
 }
 
 /// The editor-facing type of one `#[field]`. A list field records its *element*

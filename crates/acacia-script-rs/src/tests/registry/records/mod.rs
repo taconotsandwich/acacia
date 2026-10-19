@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn abi_revision_is_pinned() {
-    assert_eq!(SCRIPT_ABI_REVISION, 0x5E1E_C7BA);
+    assert_eq!(SCRIPT_ABI_REVISION, 0xF1E1_DA77);
 }
 
 #[test]

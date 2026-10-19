@@ -85,6 +85,10 @@ pub struct ScriptFieldInfo {
     /// native behaviour manifest so a freshly-added script shows its real
     /// defaults instead of zeroes.
     pub default: Option<AuthoredValue>,
+    /// The field's inspector attributes, in the order written, validated at
+    /// registration: a range is finite with its minimum at most its maximum,
+    /// and no argument repeats.
+    pub attributes: &'static [crate::registry::records::FieldAttribute],
 }
 
 /// A registered script's layout claim on one declared access name: the
