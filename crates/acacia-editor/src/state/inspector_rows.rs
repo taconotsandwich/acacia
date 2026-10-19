@@ -2,7 +2,7 @@ use acacia_node::COMPONENT_METADATA_TABLE;
 
 use super::field_display::scalar_value_string;
 use super::field_values::is_numeric_array;
-use super::InspectorField;
+use super::{FieldHints, InspectorField};
 
 pub(super) fn raw_component_rows(
     component_name: &str,
@@ -52,6 +52,7 @@ pub(super) fn script_header_row(script_name: &str, value: String) -> InspectorFi
         array_index: -1,
         fixed_size: false,
         asset_type: None,
+        hints: FieldHints::default(),
     }
 }
 
@@ -72,6 +73,7 @@ pub(super) fn script_notice_row(script_name: &str, message: &str) -> InspectorFi
         array_index: -1,
         fixed_size: false,
         asset_type: None,
+        hints: FieldHints::default(),
     }
 }
 
@@ -102,6 +104,7 @@ pub(super) fn raw_script_field_rows(
                 array_index: -1,
                 fixed_size: false,
                 asset_type: None,
+                hints: FieldHints::default(),
             }
         })
         .collect()

@@ -124,7 +124,8 @@
         <label class="ui-element-tag" data-bind-text="$item.x"></label>
       </button>
       <div class="inspector-field" data-bind-visible="$item.field" data-bind-class="$item.field-state">
-        <label class="field-name" data-bind-text="$item.name"></label>
+        <label id="field-name" class="field-name" data-bind-text="$item.name"></label>
+        <ui-use component="bound-tooltip" text="$item.name-tooltip" anchor="field-name" align="start"></ui-use>
         <div id="field-swatch" class="field-swatch" data-bind-class="$item.swatch-class" data-bind-visible="$item.color"></div>
         <input id="field-value" class="field-value" data-bind-class="$item.value-tone" data-bind-visible="$item.scalar" data-bind-readonly="$item.readonly" data-bind-digits-only="$item.digits-only" data-bind-value="$item.value">
         <label id="field-fixed" class="field-value field-fixed" data-bind-visible="$item.fixed" data-bind-text="$item.value"></label>

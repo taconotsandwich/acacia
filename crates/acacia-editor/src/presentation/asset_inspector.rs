@@ -3,7 +3,7 @@ use std::path::Path;
 use crate::state::{
     asset_type_for_field, editor_kind_for_descriptor_field, field_label, format_component_field,
     format_component_value, ordered, resolve_layer_names, AssetEntry, EditorPanelSnapshot,
-    InspectorField, InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
+    FieldHints, InspectorField, InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
 use acacia_api_desc::ComponentDescriptor;
 
@@ -259,6 +259,7 @@ fn descriptor_field_row(
     row.enum_variants = enum_variants;
     row.is_script = script;
     row.asset_type = asset_type_for_field(&field.ty);
+    row.hints = FieldHints::of(field);
     row
 }
 

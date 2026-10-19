@@ -4,6 +4,27 @@
 
 use acacia_api_desc::FieldDescriptor;
 
+/// What a field's descriptor attributes ask of its Inspector rows beyond
+/// their label and place.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FieldHints {
+    /// The field's `Tooltip`, shown while the pointer rests on its label;
+    /// empty when it has none.
+    pub tooltip: String,
+}
+
+impl FieldHints {
+    /// The hints `field`'s attributes give its rows.
+    pub(crate) fn of(field: &FieldDescriptor) -> Self {
+        Self {
+            tooltip: argument(field, "Tooltip", "text")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        }
+    }
+}
+
 /// The label a field's row shows: its `InspectorName`, else its display
 /// name, else its name.
 pub(crate) fn field_label(field: &FieldDescriptor) -> &str {

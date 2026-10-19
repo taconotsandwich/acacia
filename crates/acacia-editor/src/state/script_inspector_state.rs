@@ -10,6 +10,7 @@ use super::reference_field_commands::{
     reference_role_display, reference_role_option_values, reference_role_variants,
     EditorReferenceRole,
 };
+use super::FieldHints;
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
     ordered, reference_picker_display, reference_type_option_values, resolve_layer_names,
@@ -162,6 +163,7 @@ impl EditorState {
                         array_index: -1,
                         fixed_size: false,
                         asset_type: None,
+                        hints: FieldHints::of(field),
                     });
                 }
                 for (collection_path, count) in collection_counts
@@ -184,6 +186,7 @@ impl EditorState {
                         array_index: -1,
                         fixed_size: false,
                         asset_type: None,
+                        hints: FieldHints::of(field),
                     });
                 }
                 for role in roles {
@@ -217,6 +220,7 @@ impl EditorState {
                         array_index: reference_role_array_index(&role.path),
                         fixed_size: false,
                         asset_type: None,
+                        hints: FieldHints::of(field),
                     });
                 }
                 if had_roles || matches!(&field.ty, FieldType::Array { .. }) {
@@ -257,6 +261,7 @@ impl EditorState {
                         array_index: -1,
                         fixed_size: false,
                         asset_type: None,
+                        hints: FieldHints::of(field),
                     });
                     if let Some(items) = elements {
                         for (index, item) in items.iter().enumerate() {
@@ -278,6 +283,7 @@ impl EditorState {
                                 // move/remove structure strip.
                                 fixed_size: false,
                                 asset_type: asset_type_for_field(element),
+                                hints: FieldHints::of(field),
                             });
                         }
                     }
@@ -303,6 +309,7 @@ impl EditorState {
                 array_index: -1,
                 fixed_size: false,
                 asset_type: asset_type_for_field(&field.ty),
+                hints: FieldHints::of(field),
             });
         }
         rows

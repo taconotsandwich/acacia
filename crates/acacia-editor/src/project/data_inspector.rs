@@ -5,7 +5,7 @@ use crate::data_fields::{
 };
 use crate::material_fields::is_material_type;
 use crate::state::{
-    asset_type_for_field, editor_kind_for_field, format_component_value, InspectorField,
+    asset_type_for_field, editor_kind_for_field, format_component_value, FieldHints, InspectorField,
 };
 
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};
@@ -172,6 +172,7 @@ fn data_inspector_field(
         // catalog key) out for the reference picker to filter by kind. Bare
         // refs and non-asset fields yield `None`.
         asset_type: asset_type_for_field(&descriptor.ty),
+        hints: FieldHints::default(),
     }
 }
 

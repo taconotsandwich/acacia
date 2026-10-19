@@ -141,6 +141,7 @@ pub use dimensions::{
 };
 pub use error::EditorStateError;
 pub use field_display::{format_component_field, format_component_value};
+pub use field_hints::FieldHints;
 pub(crate) use field_hints::{field_label, ordered};
 pub(crate) use field_kinds::editor_kind_for_field;
 #[cfg(test)]

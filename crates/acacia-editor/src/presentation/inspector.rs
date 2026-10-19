@@ -27,8 +27,8 @@ impl FieldFeedback {
 use super::assets::{asset_kind_icon, asset_object_label};
 use super::options::entity_label;
 use crate::state::{
-    is_transform_group, AssetEntry, EditorPanelSnapshot, InspectorField, InspectorSection, Node,
-    SectionKind,
+    is_transform_group, AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField,
+    InspectorSection, Node, SectionKind,
 };
 use crate::theme::Rgba8;
 use std::collections::HashSet;
@@ -80,6 +80,8 @@ pub struct InspectorRow {
     /// A section header's documentation page, an absolute http(s) URL; empty
     /// when the component names none.
     pub help_url: String,
+    /// What the field's descriptor attributes ask of the row.
+    pub hints: FieldHints,
 }
 
 pub fn is_internal_node_section(section: &InspectorSection) -> bool {
@@ -309,6 +311,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         icon_token,
         icon_path: String::new(),
         help_url: String::new(),
+        hints: field.hints.clone(),
     }
 }
 
@@ -364,6 +367,7 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
         icon_token: String::new(),
         icon_path: String::from(section.icon.as_deref().unwrap_or("")),
         help_url: String::from(section.help_url.as_deref().unwrap_or("")),
+        hints: FieldHints::default(),
     }
 }
 
@@ -405,6 +409,7 @@ pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
         icon_token: String::new(),
         icon_path: String::new(),
         help_url: String::new(),
+        hints: FieldHints::default(),
     }
 }
 

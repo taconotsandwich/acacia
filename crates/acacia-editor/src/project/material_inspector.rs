@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::material_fields::{material_fields, MaterialFieldDescriptor};
 use crate::state::{
-    asset_type_for_field, editor_kind_for_field, format_component_value, InspectorField,
+    asset_type_for_field, editor_kind_for_field, format_component_value, FieldHints, InspectorField,
 };
 
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};
@@ -81,5 +81,6 @@ fn material_inspector_field(
         // Material texture slots carry the canonical target catalog key so the
         // picker stays typed instead of falling back to every asset.
         asset_type: asset_type_for_field(&descriptor.ty),
+        hints: FieldHints::default(),
     }
 }

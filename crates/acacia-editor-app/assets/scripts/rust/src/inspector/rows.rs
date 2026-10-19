@@ -87,6 +87,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             },
         )
         .text("name", &row.name)
+        .text("name-tooltip", &row.hints.tooltip)
         .text("axis-x", if kind == "rgba" { "R" } else { "X" })
         .text("axis-y", if kind == "rgba" { "G" } else { "Y" })
         .text("axis-z", if kind == "rgba" { "B" } else { "Z" })

@@ -125,3 +125,24 @@ fn inspector_order_sorts_the_rows() {
         );
     }
 }
+
+/// `Tooltip` gives a field's row the words its label explains it with; a
+/// field without one gives none.
+#[test]
+fn tooltip_rides_the_row() {
+    let state = hinted_state(vec![
+        field(
+            "hp",
+            FieldType::I64,
+            &[("Tooltip", serde_json::json!({ "text": "Health left" }))],
+        ),
+        field("speed", FieldType::F32, &[]),
+    ]);
+    for owner in OWNERS {
+        let tooltips = rows(&state, owner)
+            .into_iter()
+            .map(|row| row.hints.tooltip)
+            .collect::<Vec<_>>();
+        assert_eq!(tooltips, ["Health left", ""], "{owner}");
+    }
+}

@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+use super::FieldHints;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InspectorField {
     pub group: String,
@@ -53,6 +55,9 @@ pub struct InspectorField {
     /// when the field accepts any asset (a bare asset ref, a material-slot
     /// reference, or a script reference) or for any non-asset row.
     pub asset_type: Option<String>,
+    /// What the field's descriptor attributes ask of this row; empty for a
+    /// row no descriptor field backs.
+    pub hints: FieldHints,
 }
 
 impl InspectorField {
@@ -77,6 +82,7 @@ impl InspectorField {
             array_index: -1,
             fixed_size: false,
             asset_type: None,
+            hints: FieldHints::default(),
         }
     }
 

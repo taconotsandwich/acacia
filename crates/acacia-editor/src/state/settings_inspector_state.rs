@@ -3,6 +3,7 @@ use std::path::Path;
 use super::inspector::InspectorField;
 use super::value_format::{format_settings_value, read_settings_table, settings_csv_slots};
 use super::EditorState;
+use super::FieldHints;
 
 impl EditorState {
     /// Build the inspector rows for the project-settings target: one section per
@@ -126,6 +127,7 @@ impl EditorState {
                                 // move/remove structure strip.
                                 fixed_size: true,
                                 asset_type: asset_type.clone(),
+                                hints: FieldHints::default(),
                             });
                         }
                         continue;
@@ -152,6 +154,7 @@ impl EditorState {
                         array_index: -1,
                         fixed_size: false,
                         asset_type,
+                        hints: FieldHints::default(),
                     });
                 }
             }
