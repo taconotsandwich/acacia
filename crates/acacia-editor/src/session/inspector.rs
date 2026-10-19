@@ -157,7 +157,9 @@ impl EditorSession {
             let (id, Some(live_edit)) = (&panel.target.id, live_edit) else {
                 return rejected("This inspector field is read-only.");
             };
-            return self.edit_running_node(id, &live_edit, |state| write.apply(state, id, row));
+            return self.edit_running_node(id, Some(live_edit), |state| {
+                write.apply(state, id, row)
+            });
         }
         let mut result = match write {
             RowWrite::Value { field, value } => {
@@ -265,22 +267,36 @@ impl EditorSession {
         }
     }
 
-    /// Act on `node`, a node only the running game holds. Turning it or one
-    /// of its sections on or off reaches the game; the other actions edit
-    /// the authored world, which lacks the node.
+    /// Act on `node`, a node only the running game holds. Its components,
+    /// and turning it or one of its sections on or off, reach the game; the
+    /// other actions edit the authored world, which lacks the node.
     fn act_on_running_node(
         &mut self,
         node: &str,
         action: InspectorNodeAction<'_>,
     ) -> EditorCommandResult {
+        let named = named_live_edit(&action);
         match action {
-            InspectorNodeAction::SetActive(active) => {
-                self.edit_running_node(node, &LiveNodeEdit::Active, |state| {
-                    state.set_node_active(node, active)
+            InspectorNodeAction::AttachComponent(component) => {
+                self.edit_running_node(node, named, |state| {
+                    state.attach_component_to_node(node, component)
                 })
             }
+            InspectorNodeAction::RemoveComponent(component) => {
+                self.edit_running_node(node, named, |state| {
+                    state.remove_component_from_node(node, component)
+                })
+            }
+            InspectorNodeAction::ResetComponent(component) => {
+                self.edit_running_node(node, named, |state| {
+                    state.reset_component_on_node(node, component)
+                })
+            }
+            InspectorNodeAction::SetActive(active) => {
+                self.edit_running_node(node, named, |state| state.set_node_active(node, active))
+            }
             InspectorNodeAction::SetSectionEnabled { section, enabled } => {
-                self.edit_running_node(node, &section_live_edit(section), |state| {
+                self.edit_running_node(node, named, |state| {
                     state.set_section_enabled_on_node(node, section, enabled)
                 })
             }

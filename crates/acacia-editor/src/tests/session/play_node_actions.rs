@@ -15,7 +15,7 @@ use super::{EditorSession, InspectorNodeAction};
 
 /// The Lamp world, with a Fan component and a Spin script the Inspector
 /// can attach.
-fn lamp_and_fan_session() -> EditorSession {
+pub(super) fn lamp_and_fan_session() -> EditorSession {
     let mut state = lamp_state();
     let mut fan = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Fan").unwrap(),

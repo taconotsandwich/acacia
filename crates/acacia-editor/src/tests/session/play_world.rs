@@ -14,6 +14,7 @@ use crate::play::{
 use crate::presentation::hierarchy::world_hierarchy_rows;
 
 use super::play::{inspector, lamp_session};
+use super::play_node_actions::lamp_and_fan_session;
 use super::{EditorSession, InspectorFieldEdit, InspectorNodeAction};
 
 /// The running game's world, which a test changes the way the game would.
@@ -98,14 +99,21 @@ impl PlayModeBackend for RunningGame {
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
         let mut game = self.game.lock().unwrap();
         game.applied.push((node.clone(), edit.clone()));
+        if let Some(held) = game.nodes.iter_mut().find(|held| held.id == node.id) {
+            *held = node.clone();
+        }
         Ok(())
     }
 }
 
 /// The lamp world in Play, its game shared with the test.
 fn playing() -> (EditorSession, SharedGame) {
+    playing_with(lamp_session())
+}
+
+/// `session` in Play, its game shared with the test.
+fn playing_with(mut session: EditorSession) -> (EditorSession, SharedGame) {
     let game = SharedGame::default();
-    let mut session = lamp_session();
     session
         .install_play_backend(RunningGame::new(&game))
         .unwrap();
@@ -134,6 +142,54 @@ fn spawn(game: &SharedGame, name: &str) -> Uuid {
 
 fn hierarchy_view() -> Option<PlayWorldView> {
     Some(PlayWorldView::default())
+}
+
+/// Spawn `name` in the game and inspect it, as selecting it in the
+/// Hierarchy does.
+fn inspect_spawned(session: &mut EditorSession, game: &SharedGame, name: &str) -> Uuid {
+    session.set_play_world_view(hierarchy_view());
+    let id = spawn(game, name);
+    session.step_play_mode(1).unwrap();
+    session.select_node(&id.to_string());
+    session.set_play_world_view(Some(PlayWorldView {
+        inspect: Some(id),
+        ui_canvases: false,
+    }));
+    session.step_play_mode(1).unwrap();
+    id
+}
+
+/// Do `action` to the node the Inspector shows, then step so the editor
+/// reads back what the game made of it.
+fn act(session: &mut EditorSession, action: InspectorNodeAction<'_>) {
+    let target = inspector(session).target.stamp;
+    let result = session.act_on_inspector_node(&target, action);
+    assert!(result.is_success(), "{result:?}");
+    session.step_play_mode(1).unwrap();
+}
+
+/// The live edits the game got since the last call, by the node each sent.
+fn sent(game: &SharedGame) -> Vec<(Uuid, LiveNodeEdit)> {
+    std::mem::take(&mut game.lock().unwrap().applied)
+        .into_iter()
+        .map(|(node, edit)| (node.id, edit))
+        .collect()
+}
+
+/// The game's node `id`.
+fn game_node(game: &SharedGame, id: Uuid) -> NodeData {
+    let game = game.lock().unwrap();
+    game.nodes.iter().find(|node| node.id == id).unwrap().clone()
+}
+
+/// The authored world's node names.
+fn authored(session: &EditorSession) -> Vec<String> {
+    session
+        .snapshot()
+        .nodes
+        .iter()
+        .map(|node| node.name.clone())
+        .collect()
 }
 
 #[test]
@@ -307,4 +363,37 @@ fn a_node_the_game_created_is_selected_and_edited_in_the_running_game() {
         session.snapshot().selected_node_ids.is_empty(),
         "the selection leaves with the node the game created"
     );
+}
+
+/// A node the game created takes a component attached, reset and removed in
+/// the running game alone, as Unity's Inspector allows in Play.
+#[test]
+fn a_node_the_game_created_takes_components_attached_reset_and_removed() {
+    let (mut session, game) = playing_with(lamp_and_fan_session());
+    let bullet = inspect_spawned(&mut session, &game, "Bullet");
+    let undo = session.snapshot().undo_label;
+
+    act(&mut session, InspectorNodeAction::AttachComponent("Fan"));
+    assert!(
+        inspector(&session)
+            .rows
+            .iter()
+            .any(|row| row.component == "Fan"),
+        "the Inspector shows the Fan the game took"
+    );
+    act(&mut session, InspectorNodeAction::ResetComponent("Light"));
+    act(&mut session, InspectorNodeAction::RemoveComponent("Fan"));
+
+    assert_eq!(
+        sent(&game),
+        [
+            (bullet, LiveNodeEdit::ComponentFields("Fan".to_string())),
+            (bullet, LiveNodeEdit::ComponentFields("Light".to_string())),
+            (bullet, LiveNodeEdit::ComponentRemoved("Fan".to_string())),
+        ]
+    );
+    assert!(!game_node(&game, bullet).components.contains_key("Fan"));
+    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
+    assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
+    session.exit_play_mode().unwrap();
 }
