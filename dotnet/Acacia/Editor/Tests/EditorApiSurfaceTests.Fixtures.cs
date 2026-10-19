@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
@@ -404,6 +405,16 @@ public sealed partial class EditorApiSurfaceTests
         public override void OnPostprocessBuild(BuildReport report)
         {
             PostprocessCalls++;
+        }
+    }
+
+    internal sealed class SampleAssetPostprocessor : AssetPostprocessor
+    {
+        public static int ImportedCount { get; private set; }
+
+        public override void OnPostprocessAllAssets(AssetChanges changes)
+        {
+            ImportedCount += changes.Imported.Count;
         }
     }
 

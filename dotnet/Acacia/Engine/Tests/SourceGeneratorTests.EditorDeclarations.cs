@@ -123,6 +123,12 @@ public partial class SourceGeneratorTests
                     Runs.Add(() => create());
                 }
 
+                public void AssetPostprocessor(Type postprocessorType, int order, Func<Acacia.Editor.Assets.AssetPostprocessor> create)
+                {
+                    Entries.Add($"assetPostprocessor {postprocessorType.FullName} {order}");
+                    Runs.Add(() => create());
+                }
+
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
@@ -149,6 +155,16 @@ public partial class SourceGeneratorTests
             {
                 public virtual void OnPreprocessBuild(BuildProfile profile) { }
                 public virtual void OnPostprocessBuild(BuildReport report) { }
+            }
+        }
+
+        namespace Acacia.Editor.Assets
+        {
+            public sealed class AssetChanges { }
+
+            public abstract class AssetPostprocessor
+            {
+                public virtual void OnPostprocessAllAssets(AssetChanges changes) { }
             }
         }
         """;

@@ -123,6 +123,13 @@ impl EditorServices {
         self.editor_events.postprocess_build(report, &self.session);
     }
 
+    /// Run the asset postprocessors with what an import changed. Call with
+    /// no session borrow held.
+    pub fn postprocess_assets(&self, changes: crate::import_watcher::ImportedAssetChanges) {
+        self.editor_events
+            .postprocess_assets(changes, &self.session);
+    }
+
     pub fn dispatch(
         &self,
         host: &acacia_editor::host::EditorHost,

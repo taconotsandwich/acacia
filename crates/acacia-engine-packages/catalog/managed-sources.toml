@@ -823,6 +823,7 @@ excluded_directories = ["Tests", "bin", "obj"]
 [[projects.groups]]
 requirements = []
 files = [
+  "AssetPostprocessing.cs",
   "Build.cs",
   "Diagnostics.cs",
   "EditorApi.cs",

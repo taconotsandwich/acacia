@@ -11,7 +11,9 @@ use acacia_editor::state::ConsoleEntry;
 
 use crate::builds::{BuildFollowUp, BuildService, BuildUpdate, PlayerBuild, ScriptBuildStart};
 use crate::editor_events::EditorEvents;
-use crate::import_watcher::{build_import_watcher, ImportWatcher, ImportedAssetActionTracker};
+use crate::import_watcher::{
+    build_import_watcher, ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges,
+};
 use crate::logs::LogService;
 use crate::model_thumbnails::ModelThumbnails;
 use crate::project_window::ProjectWindowCoordinator;
@@ -40,6 +42,9 @@ pub struct BackgroundWorkUpdate {
     pub builds: BuildUpdate,
     pub refresh_hints: Vec<EditorRefreshHint>,
     pub is_building: bool,
+    /// The assets this tick saw imported, imported again or removed, for
+    /// the asset postprocessors.
+    pub assets: ImportedAssetChanges,
 }
 
 impl BackgroundWorkCoordinator {
@@ -259,6 +264,7 @@ impl BackgroundWorkCoordinator {
                 session.push_console_entry(ConsoleEntry::error(error, "editor"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
             }
+            update.assets = asset_changes;
         }
         let thumbnail_update = state.model_thumbnails.poll(session);
         if let Some(live) = thumbnail_update.live_keys {

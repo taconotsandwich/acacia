@@ -1,6 +1,7 @@
 // The editor extensions found by base class rather than by attribute: the
-// BuildProcessor subclasses, listed in the order they run, each with a
-// factory, so the editor never scans an assembly to find them.
+// BuildProcessor and AssetPostprocessor subclasses, listed in the order they
+// run, each with a factory, so the editor never scans an assembly to find
+// them.
 
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,6 +14,7 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator
     {
         private const string BuildProcessorType = EditorNamespace + ".Build.BuildProcessor";
+        private const string AssetPostprocessorType = EditorNamespace + ".Assets.AssetPostprocessor";
 
         private sealed class EditorProcessorModel
         {
@@ -73,9 +75,15 @@ namespace Acacia.SourceGenerator
 
         private static void AppendEditorProcessors(StringBuilder sb, EditorDeclarationScan scan)
         {
-            foreach (EditorProcessorModel processor in scan.BuildProcessors)
+            AppendEditorProcessors(sb, "BuildProcessor", scan.BuildProcessors);
+            AppendEditorProcessors(sb, "AssetPostprocessor", scan.AssetPostprocessors);
+        }
+
+        private static void AppendEditorProcessors(StringBuilder sb, string entry, List<EditorProcessorModel> processors)
+        {
+            foreach (EditorProcessorModel processor in processors)
             {
-                sb.Append("            table.BuildProcessor(typeof(").Append(processor.CodeName).Append("), ")
+                sb.Append("            table.").Append(entry).Append("(typeof(").Append(processor.CodeName).Append("), ")
                     .Append(processor.Order.ToString(CultureInfo.InvariantCulture))
                     .Append(", static () => new ").Append(processor.CodeName).AppendLine("());");
             }

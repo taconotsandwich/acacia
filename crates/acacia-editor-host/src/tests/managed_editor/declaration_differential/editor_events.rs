@@ -163,3 +163,73 @@ fn play_mode_hooks_and_editor_events_run_in_order_on_the_session_thread() {
 
     thread.stop().unwrap();
 }
+
+/// Two asset postprocessors, one that throws, and an `AssetsChanged`
+/// handler, the others writing one line each to the marker.
+fn assets_source(marker: &Path) -> String {
+    let marker = literal(marker);
+    format!(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Assets;
+public static class AssetsFixture {{
+    internal static void Log(string what, AssetChanges changes) =>
+        System.IO.File.AppendAllText(
+            {marker},
+            what + " " + string.Join(",", changes.Imported) + " | " + string.Join(",", changes.Removed) + "\n");
+    [OnCodeInitializing]
+    private static void Subscribe() => EditorEvents.AssetsChanged += changes => Log("changed", changes);
+}}
+public sealed class Refuse : AssetPostprocessor {{
+    public override void OnPostprocessAllAssets(AssetChanges changes) =>
+        throw new System.InvalidOperationException("no room");
+}}
+public sealed class Stamp : AssetPostprocessor {{
+    public override void OnPostprocessAllAssets(AssetChanges changes) => AssetsFixture.Log("postprocess", changes);
+}}
+"#
+    )
+}
+
+#[test]
+fn asset_postprocessors_run_before_assets_changed_on_the_session_thread() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("assets.txt");
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &assets_source(&marker));
+    let thread = SessionThread::spawn_services(playable_services).unwrap();
+    let handle = thread.handle();
+    handle
+        .with_services(move |services| install(services, &assembly))
+        .unwrap()
+        .unwrap();
+    let (imported, removed) = (acacia_core::AssetId::new(), acacia_core::AssetId::new());
+
+    let console = handle
+        .with_services(move |services| {
+            services.postprocess_assets(crate::import_watcher::ImportedAssetChanges {
+                changed: vec![imported],
+                removed: vec![removed],
+            });
+            services
+                .session()
+                .borrow()
+                .snapshot()
+                .console_entries
+                .into_iter()
+                .filter(|entry| entry.source == "assets")
+                .map(|entry| entry.message)
+                .collect::<Vec<_>>()
+        })
+        .unwrap();
+
+    assert_eq!(console, ["Asset postprocessor Refuse failed: no room"]);
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap(),
+        format!("postprocess {imported} | {removed}\nchanged {imported} | {removed}\n")
+    );
+    thread.stop().unwrap();
+}

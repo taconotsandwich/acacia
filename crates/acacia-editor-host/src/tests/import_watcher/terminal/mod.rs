@@ -266,3 +266,49 @@ fn cancelled_terminal_preserves_import_diagnostics_without_adding_console_histor
     assert_eq!(effect.refresh_hints, vec![EditorRefreshHint::Jobs]);
     assert!(effect.retry_batch.is_some());
 }
+
+#[test]
+fn import_batch_runs_on_postprocess_all_assets_then_raises_changed() {
+    use crate::editor_events::{tests::Recorder, EditorEvents};
+
+    let session = std::rc::Rc::new(std::cell::RefCell::new(EditorSession::new()));
+    let events = EditorEvents::default();
+    let code = Recorder::new(&session);
+    events.connect(code.clone(), &session.borrow());
+    let (_, flight) = active_flight(&mut session.borrow_mut());
+    let outcomes = vec![changed_outcome()];
+
+    let effect = apply_background_import_terminal(
+        &mut session.borrow_mut(),
+        flight,
+        BackgroundImportResult::Published {
+            outcomes: &outcomes,
+            apply: EditorCommandResult::succeeded(
+                "Applied background auto-import.",
+                "assets",
+                vec![EditorRefreshHint::Assets],
+            ),
+        },
+    );
+    events.postprocess_assets(effect.changes, &session);
+    events.deliver(&session);
+
+    // The postprocessors run first, with no session borrow held; the event
+    // follows on the delivery.
+    let changes = serde_json::json!({
+        "imported": [outcomes[0].asset_id.to_string()],
+        "removed": [],
+    });
+    let heard: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    assert_eq!(
+        heard,
+        [
+            serde_json::json!({ "stage": "postprocessAllAssets", "changes": changes, "jobs": 1 }),
+            serde_json::json!({ "kind": "assetsChanged", "changes": changes }),
+        ]
+    );
+}

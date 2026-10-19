@@ -15,8 +15,9 @@
 //! a change, so the state is read again after any of them.
 //!
 //! A player build runs the code's build processors: the preprocessors before
-//! it starts, the postprocessors after it ended. The build events follow on
-//! the next delivery, after the observed changes.
+//! it starts, the postprocessors after it ended. An import runs the code's
+//! asset postprocessors once its assets are in the asset database. The build
+//! and asset events follow on the next delivery, after the observed changes.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -27,6 +28,7 @@ use acacia_editor::state::ConsoleEntry;
 use acacia_editor::EditorTransactionId;
 
 use crate::builds::{BuildStage, PlayerBuild, PlayerBuildReport};
+use crate::import_watcher::ImportedAssetChanges;
 
 /// A play-mode hook: the attribute editor code puts on a static method.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +69,8 @@ pub enum EditorEvent {
     BuildStarted(PlayerBuild),
     /// A player build ended, and its build postprocessors ran.
     BuildFinished(PlayerBuildReport),
+    /// An import changed assets, and the asset postprocessors ran.
+    AssetsChanged(ImportedAssetChanges),
 }
 
 impl EditorEvent {
@@ -86,9 +90,21 @@ impl EditorEvent {
                 serde_json::json!({ "kind": "buildStarted", "build": build.to_json() })
             }
             Self::BuildFinished(report) => report.to_json("kind", "buildFinished"),
+            Self::AssetsChanged(changes) => serde_json::json!({
+                "kind": "assetsChanged",
+                "changes": asset_changes_json(changes),
+            }),
         }
         .to_string()
     }
+}
+
+/// The changes of an import as editor code reads them: the ids it imported
+/// or imported again, and the ids no longer in the asset database.
+pub fn asset_changes_json(changes: &ImportedAssetChanges) -> serde_json::Value {
+    let ids =
+        |ids: &[acacia_core::AssetId]| ids.iter().map(ToString::to_string).collect::<Vec<_>>();
+    serde_json::json!({ "imported": ids(&changes.changed), "removed": ids(&changes.removed) })
 }
 
 /// The loaded editor code that hooks run in and events go to.
@@ -100,6 +116,12 @@ pub trait EditorCode {
     /// Run one stage of the build processors; the result lists the ones
     /// that threw.
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String>;
+    /// Run the asset postprocessors after an import; the result lists the
+    /// ones that threw.
+    fn run_asset_postprocessors(
+        &self,
+        changes: &ImportedAssetChanges,
+    ) -> Result<Vec<String>, String>;
 }
 
 /// The CoreCLR editor session.
@@ -129,6 +151,14 @@ impl EditorCode for ManagedEditorCode {
 
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
         crate::managed_editor::run_build_processors(&stage.to_json())
+            .map_err(|error| error.to_string())
+    }
+
+    fn run_asset_postprocessors(
+        &self,
+        changes: &ImportedAssetChanges,
+    ) -> Result<Vec<String>, String> {
+        crate::managed_editor::run_asset_postprocessors(&asset_changes_json(changes).to_string())
             .map_err(|error| error.to_string())
     }
 }
@@ -262,6 +292,31 @@ impl EditorEvents {
         self.raise_later(EditorEvent::BuildFinished(report));
     }
 
+    /// Run the asset postprocessors with what an import changed, then tell
+    /// the code on the next delivery. One that throws does not stop the
+    /// others; the console says which and why. They call back into the
+    /// editor, so no session borrow may be held.
+    pub fn postprocess_assets(
+        &self,
+        changes: ImportedAssetChanges,
+        session: &RefCell<EditorSession>,
+    ) {
+        if changes.is_empty() {
+            return;
+        }
+        let Some(code) = self.code() else {
+            return;
+        };
+        let failures = code
+            .run_asset_postprocessors(&changes)
+            .unwrap_or_else(|error| vec![format!("Asset postprocessors could not run: {error}")]);
+        let mut console = session.borrow_mut();
+        for failure in failures {
+            console.push_console_entry(ConsoleEntry::error(failure, "assets"));
+        }
+        self.raise_later(EditorEvent::AssetsChanged(changes));
+    }
+
     fn raise_later(&self, event: EditorEvent) {
         if self.connected.borrow().is_some() {
             self.pending.borrow_mut().push(event);
@@ -269,8 +324,8 @@ impl EditorEvents {
     }
 
     /// Tell the code what changed since it last heard, in a fixed order:
-    /// play mode, world, selection, undo, then the build events raised
-    /// since. Handlers call back into the editor, so no session borrow may
+    /// play mode, world, selection, undo, then the build and asset events
+    /// raised since. Handlers call back into the editor, so no session borrow may
     /// be held. A change a handler makes is told on the next delivery.
     pub fn deliver(&self, session: &RefCell<EditorSession>) {
         let (code, events) = {

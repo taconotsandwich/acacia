@@ -122,6 +122,57 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
     assert!(closed.refresh_hints.is_empty());
 }
 
+#[test]
+fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
+    let temp = tempfile::tempdir().unwrap();
+    let (_sender, receiver) = LogCollector::channel();
+    let background = BackgroundWorkCoordinator::new(
+        receiver,
+        ViewportRenderer::new(1, 1),
+        &isolated_session(&temp),
+        Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
+    );
+    let render = RenderCoordinator::new(
+        VisibleRenderers {
+            viewport: ViewportRenderer::new(1, 1),
+            asset_preview: ViewportRenderer::new(1, 1),
+            game_view: ViewportRenderer::new(1, 1),
+        },
+        0,
+    );
+    let thumbnails = ThumbnailCache::new(|image| image);
+    let id = acacia_core::AssetId::new();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_assets(vec![acacia_editor::state::AssetEntry::new(
+        id.to_string(),
+        "changed.test",
+        "TestAsset",
+        "assets/changed.test",
+    )
+    .with_import_action_sha256("imported")]);
+    let mut session = EditorSession::from_state(state).with_launcher(
+        LauncherService::with_recents_path(temp.path().join("recent-projects.toml")),
+    );
+    let start = Instant::now();
+
+    let imported = background.tick(
+        &mut session,
+        &render,
+        &thumbnails,
+        start + IMPORT_ACTION_SCAN_INTERVAL,
+    );
+    let idle = background.tick(
+        &mut session,
+        &render,
+        &thumbnails,
+        start + IMPORT_ACTION_SCAN_INTERVAL * 2,
+    );
+
+    assert_eq!(imported.assets.changed, [id]);
+    assert!(imported.assets.removed.is_empty());
+    assert!(idle.assets.is_empty());
+}
+
 /// A session on a project in `temp` that enables the platform build and
 /// only the web target.
 fn web_project_session(temp: &tempfile::TempDir) -> EditorSession {

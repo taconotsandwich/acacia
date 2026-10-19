@@ -162,15 +162,28 @@ pub fn disabled_commands() -> Result<Vec<String>, ManagedEditorInvokeError> {
 /// Run one stage of the loaded editor code's build processors, as the
 /// JSON `BuildStage` writes, and return the ones that threw.
 pub fn run_build_processors(stage_json: &str) -> Result<Vec<String>, ManagedEditorInvokeError> {
-    let bytes = stage_json.as_bytes();
+    invoke_startup_strings("RunStartupBuildProcessors", stage_json)
+}
+
+/// Run the loaded editor code's asset postprocessors with the changes of
+/// one import, as `asset_changes_json` writes them, and return the ones
+/// that threw.
+pub fn run_asset_postprocessors(
+    changes_json: &str,
+) -> Result<Vec<String>, ManagedEditorInvokeError> {
+    invoke_startup_strings("RunStartupAssetPostprocessors", changes_json)
+}
+
+/// Call a startup entry that takes one string and returns a string list.
+fn invoke_startup_strings(
+    entry: &str,
+    input: &str,
+) -> Result<Vec<String>, ManagedEditorInvokeError> {
+    let bytes = input.as_bytes();
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let (host, editor_dll) = bound_editor_host()?;
-    let run = resolve_callback::<StartupStringResultFn>(
-        host.runtime(),
-        &editor_dll,
-        "RunStartupBuildProcessors",
-    )?;
+    let run = resolve_callback::<StartupStringResultFn>(host.runtime(), &editor_dll, entry)?;
     let mut ptr: *mut u8 = std::ptr::null_mut();
     let mut len: i32 = 0;
     let rc = unsafe { run(bytes.as_ptr(), bytes_len, &mut ptr, &mut len) };

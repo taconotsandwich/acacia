@@ -209,6 +209,13 @@ public sealed partial class EditorApiSurfaceTests
                     $$"""{"stage":"postprocess","build":{{build}},"result":"succeeded","durationMs":125,"errors":[]}"""));
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
                 Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PostprocessCalls)));
+
+                Assert.Contains(
+                    session.AssetPostprocessorTypes,
+                    type => type.FullName == typeof(SampleAssetPostprocessor).FullName);
+                Assert.Empty(session.RunAssetPostprocessors(
+                    $$"""{"imported":["{{AssetId.New()}}","{{AssetId.New()}}"],"removed":[]}"""));
+                Assert.Equal(2, Counter(typeof(SampleAssetPostprocessor), nameof(SampleAssetPostprocessor.ImportedCount)));
             });
         }
 

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Windows;
@@ -148,6 +149,7 @@ public sealed class EditorDeclarationTable
     private readonly List<NodeCreationDescriptor> nodeCreations = new();
     private readonly List<EditorWindowEntry> windows = new();
     private readonly List<EditorBuildProcessorEntry> buildProcessors = new();
+    private readonly List<EditorAssetPostprocessorEntry> assetPostprocessors = new();
 
     private EditorDeclarationTable()
     {
@@ -160,6 +162,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorMenuValidatorEntry> Validators => validators;
 
     internal IReadOnlyList<EditorBuildProcessorEntry> BuildProcessors => buildProcessors;
+
+    internal IReadOnlyList<EditorAssetPostprocessorEntry> AssetPostprocessors => assetPostprocessors;
 
     /// <summary>The shortcuts limited to a window, registered once the windows are.</summary>
     internal IEnumerable<EditorShortcutEntry> WindowShortcuts => shortcuts.Where(entry => entry.Context is not null);
@@ -220,6 +224,13 @@ public sealed class EditorDeclarationTable
     /// </summary>
     public void BuildProcessor(Type processorType, int order, Func<BuildProcessor> create) =>
         buildProcessors.Add(new EditorBuildProcessorEntry(processorType, order, create));
+
+    /// <summary>
+    /// An <see cref="Acacia.Editor.Assets.AssetPostprocessor"/> subclass, its
+    /// <c>[ExecutionOrder]</c> and a factory that creates it for each import.
+    /// </summary>
+    public void AssetPostprocessor(Type postprocessorType, int order, Func<AssetPostprocessor> create) =>
+        assetPostprocessors.Add(new EditorAssetPostprocessorEntry(postprocessorType, order, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName) =>

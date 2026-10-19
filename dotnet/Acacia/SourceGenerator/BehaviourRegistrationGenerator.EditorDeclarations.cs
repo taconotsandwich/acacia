@@ -50,12 +50,13 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorShortcutModel> Shortcuts = new List<EditorShortcutModel>();
             public readonly List<EditorWindowModel> Windows = new List<EditorWindowModel>();
             public readonly List<EditorProcessorModel> BuildProcessors = new List<EditorProcessorModel>();
+            public readonly List<EditorProcessorModel> AssetPostprocessors = new List<EditorProcessorModel>();
 
             // A validator is listed only beside its item, so it never makes a
             // table on its own.
             public bool IsEmpty =>
                 Hooks.Count == 0 && MenuItems.Count == 0 && Shortcuts.Count == 0 && Windows.Count == 0 &&
-                BuildProcessors.Count == 0;
+                BuildProcessors.Count == 0 && AssetPostprocessors.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -123,6 +124,7 @@ namespace Acacia.SourceGenerator
 
             INamedTypeSymbol? windowBase = compilation.GetTypeByMetadataName(EditorNamespace + ".Windows.EditorWindow");
             INamedTypeSymbol? buildProcessorBase = compilation.GetTypeByMetadataName(BuildProcessorType);
+            INamedTypeSymbol? assetPostprocessorBase = compilation.GetTypeByMetadataName(AssetPostprocessorType);
             var scan = new EditorDeclarationScan();
             var menus = new EditorMenuScan();
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
@@ -135,6 +137,11 @@ namespace Acacia.SourceGenerator
                 if (buildProcessorBase is not null && InheritsFrom(type, buildProcessorBase))
                 {
                     AddEditorProcessor(compilation, scan, scan.BuildProcessors, type, "BuildProcessor");
+                }
+
+                if (assetPostprocessorBase is not null && InheritsFrom(type, assetPostprocessorBase))
+                {
+                    AddEditorProcessor(compilation, scan, scan.AssetPostprocessors, type, "AssetPostprocessor");
                 }
 
                 foreach (ISymbol member in type.GetMembers())
@@ -162,6 +169,7 @@ namespace Acacia.SourceGenerator
             ResolveEditorMenuValidators(scan, menus);
             scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
             SortEditorProcessors(scan.BuildProcessors);
+            SortEditorProcessors(scan.AssetPostprocessors);
             return scan;
         }
 

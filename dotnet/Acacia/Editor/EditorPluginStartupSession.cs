@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
@@ -26,6 +27,7 @@ public static partial class EditorPluginBootstrap
         private EditorMenuValidatorEntry[] validators = Array.Empty<EditorMenuValidatorEntry>();
         private EditorShortcutEntry[] windowShortcuts = Array.Empty<EditorShortcutEntry>();
         private ManagedBuildProcessors buildProcessors = ManagedBuildProcessors.Empty;
+        private ManagedAssetPostprocessors assetPostprocessors = ManagedAssetPostprocessors.Empty;
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
@@ -44,6 +46,9 @@ public static partial class EditorPluginBootstrap
 
         /// <summary>The <see cref="Acacia.Editor.Build.BuildProcessor"/> subclasses of the loaded code, in the order they run.</summary>
         internal IReadOnlyList<Type> BuildProcessorTypes => buildProcessors.Types;
+
+        /// <summary>The <see cref="AssetPostprocessor"/> subclasses of the loaded code, in the order they run.</summary>
+        internal IReadOnlyList<Type> AssetPostprocessorTypes => assetPostprocessors.Types;
 
         /// <summary>The load context this session unloaded, held weakly, once it has stopped.</summary>
         internal WeakReference? UnloadedContext { get; private set; }
@@ -80,6 +85,7 @@ public static partial class EditorPluginBootstrap
                     session.validators = tables.SelectMany(table => table.Validators).ToArray();
                     session.windowShortcuts = tables.SelectMany(table => table.WindowShortcuts).ToArray();
                     session.buildProcessors = new ManagedBuildProcessors(tables.SelectMany(table => table.BuildProcessors));
+                    session.assetPostprocessors = new ManagedAssetPostprocessors(tables.SelectMany(table => table.AssetPostprocessors));
                     session.Declarations = CreateDeclarations(
                         session.assemblies,
                         session.hooks,
@@ -172,6 +178,7 @@ public static partial class EditorPluginBootstrap
                 validators = Array.Empty<EditorMenuValidatorEntry>();
                 windowShortcuts = Array.Empty<EditorShortcutEntry>();
                 buildProcessors = ManagedBuildProcessors.Empty;
+                assetPostprocessors = ManagedAssetPostprocessors.Empty;
                 assemblies = Array.Empty<Assembly>();
                 if (loadContext is not null)
                 {
@@ -240,6 +247,17 @@ public static partial class EditorPluginBootstrap
         {
             IReadOnlyList<string> failures = Array.Empty<string>();
             Invoke(() => failures = buildProcessors.Run(stageJson));
+            return failures;
+        }
+
+        /// <summary>
+        /// Run the asset postprocessors with the changes of one import, as the
+        /// native editor sent them, and return the ones that threw.
+        /// </summary>
+        public IReadOnlyList<string> RunAssetPostprocessors(string changesJson)
+        {
+            IReadOnlyList<string> failures = Array.Empty<string>();
+            Invoke(() => failures = assetPostprocessors.Run(changesJson));
             return failures;
         }
 

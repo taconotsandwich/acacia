@@ -23,6 +23,7 @@ public static partial class EditorPluginBootstrap
 
     private static System.Runtime.InteropServices.GCHandle resultHandle;
     private static System.Runtime.InteropServices.GCHandle buildFailuresHandle;
+    private static System.Runtime.InteropServices.GCHandle assetFailuresHandle;
     private static EditorPluginStartupSession? startupSession;
     private static EditorPluginStartupSession? pendingSession;
 
@@ -159,6 +160,31 @@ public static partial class EditorPluginBootstrap
         if (code == 0)
         {
             PinStrings(ref buildFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+        }
+
+        return code;
+    }
+
+    /// <summary>
+    /// Run the loaded session's asset postprocessors with the changes of one
+    /// import and write the ones that threw as a JSON array. The buffer stays
+    /// pinned for the native caller until the next call.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupAssetPostprocessors))]
+    public static unsafe int RunStartupAssetPostprocessors(
+        byte* changesJsonPtr,
+        int changesJsonLen,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        IReadOnlyList<string> failures = Array.Empty<string>();
+        var code = WithStartupSession(
+            changesJsonPtr,
+            changesJsonLen,
+            (session, changesJson) => failures = session.RunAssetPostprocessors(changesJson));
+        if (code == 0)
+        {
+            PinStrings(ref assetFailuresHandle, failures, resultJsonPtr, resultJsonLen);
         }
 
         return code;

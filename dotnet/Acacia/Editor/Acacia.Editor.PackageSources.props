@@ -4,6 +4,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="AssetPostprocessing.cs" />
     <Compile Include="Build.cs" />
     <Compile Include="Diagnostics.cs" />
     <Compile Include="EditorApi.cs" />

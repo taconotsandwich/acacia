@@ -1,3 +1,4 @@
+using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.World;
 
@@ -55,6 +56,13 @@ public static class EditorEvents
         remove => Unsubscribe(EditorEventKind.BuildFinished, value);
     }
 
+    /// <summary>An import changed assets, and the asset postprocessors ran.</summary>
+    public static event Action<AssetChanges>? AssetsChanged
+    {
+        add => Subscribe(EditorEventKind.AssetsChanged, value);
+        remove => Unsubscribe(EditorEventKind.AssetsChanged, value);
+    }
+
     private static void Subscribe(EditorEventKind kind, Delegate? handler)
     {
         if (handler is not null)
@@ -86,4 +94,5 @@ internal enum EditorEventKind
     UndoChanged,
     BuildStarted,
     BuildFinished,
+    AssetsChanged,
 }

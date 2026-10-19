@@ -6,13 +6,15 @@ use crate::test_play_backend::{session, Backend};
 /// validators disable the commands in `disabled`, and it counts the reads.
 /// Each build stage it runs is written down as its JSON plus the number of
 /// jobs, or null when a session borrow was held; the processors in
-/// `build_failures` throw.
+/// `build_failures` throw. Each asset postprocess is written down the same
+/// way, and the postprocessors in `asset_failures` throw.
 pub(crate) struct Recorder {
     session: Rc<RefCell<EditorSession>>,
     heard: RefCell<Vec<String>>,
     disabled: RefCell<Vec<String>>,
     menu_reads: Cell<usize>,
     build_failures: RefCell<Vec<String>>,
+    asset_failures: RefCell<Vec<String>>,
     fail: bool,
 }
 
@@ -28,6 +30,7 @@ impl Recorder {
             disabled: RefCell::default(),
             menu_reads: Cell::new(0),
             build_failures: RefCell::default(),
+            asset_failures: RefCell::default(),
             fail,
         }
     }
@@ -43,6 +46,19 @@ impl Recorder {
     pub(crate) fn fail_builds(&self, failures: &[&str]) {
         *self.build_failures.borrow_mut() =
             failures.iter().map(|failure| failure.to_string()).collect();
+    }
+
+    pub(crate) fn fail_assets(&self, failures: &[&str]) {
+        *self.asset_failures.borrow_mut() =
+            failures.iter().map(|failure| failure.to_string()).collect();
+    }
+
+    fn jobs(&self) -> serde_json::Value {
+        self.session
+            .try_borrow_mut()
+            .map_or(serde_json::Value::Null, |session| {
+                session.jobs().len().into()
+            })
     }
 }
 
@@ -80,17 +96,28 @@ impl EditorCode for Recorder {
 
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
         let mut heard: serde_json::Value = serde_json::from_str(&stage.to_json()).unwrap();
-        heard["jobs"] = self
-            .session
-            .try_borrow_mut()
-            .map_or(serde_json::Value::Null, |session| {
-                session.jobs().len().into()
-            });
+        heard["jobs"] = self.jobs();
         self.heard.borrow_mut().push(heard.to_string());
         if self.fail {
             return Err("the session is gone".into());
         }
         Ok(self.build_failures.borrow().clone())
+    }
+
+    fn run_asset_postprocessors(
+        &self,
+        changes: &ImportedAssetChanges,
+    ) -> Result<Vec<String>, String> {
+        let heard = serde_json::json!({
+            "stage": "postprocessAllAssets",
+            "changes": asset_changes_json(changes),
+            "jobs": self.jobs(),
+        });
+        self.heard.borrow_mut().push(heard.to_string());
+        if self.fail {
+            return Err("the session is gone".into());
+        }
+        Ok(self.asset_failures.borrow().clone())
     }
 }
 
@@ -370,5 +397,54 @@ fn postprocessor_failures_reach_the_console_and_the_build_still_finishes() {
     assert_eq!(
         build_console(&session).last().unwrap(),
         "Build postprocessors could not run: the session is gone"
+    );
+}
+
+fn asset_console(session: &RefCell<EditorSession>) -> Vec<String> {
+    session
+        .borrow()
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .filter(|entry| entry.source == "assets")
+        .map(|entry| entry.message)
+        .collect()
+}
+
+#[test]
+fn asset_postprocessor_failures_reach_the_console_and_the_change_is_still_told() {
+    let session = editor();
+    let events = EditorEvents::default();
+    let changes = ImportedAssetChanges {
+        changed: vec![acacia_core::AssetId::new()],
+        removed: Vec::new(),
+    };
+    events.postprocess_assets(changes.clone(), &session);
+    let code = Recorder::new(&session);
+    code.fail_assets(&["Asset postprocessor Studio.Atlas failed: no room"]);
+    events.connect(code.clone(), &session.borrow());
+    events.postprocess_assets(ImportedAssetChanges::default(), &session);
+    assert!(code.take().is_empty(), "an empty import runs nothing");
+
+    events.postprocess_assets(changes.clone(), &session);
+    events.deliver(&session);
+
+    assert_eq!(
+        asset_console(&session),
+        ["Asset postprocessor Studio.Atlas failed: no room"]
+    );
+    assert_eq!(
+        code.take().last().unwrap(),
+        &EditorEvent::AssetsChanged(changes.clone()).to_json()
+    );
+
+    events.connect(
+        Rc::new(Recorder::with_failures(&session, true)),
+        &session.borrow(),
+    );
+    events.postprocess_assets(changes, &session);
+    assert_eq!(
+        asset_console(&session).last().unwrap(),
+        "Asset postprocessors could not run: the session is gone"
     );
 }

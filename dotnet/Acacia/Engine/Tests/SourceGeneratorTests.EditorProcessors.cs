@@ -59,6 +59,81 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
+    public void AssetPostprocessorSubclasses_AreListedInExecutionOrder()
+    {
+        // Listed beside the build processors, in their own order; a class
+        // that is both is listed as both.
+        const string source = """
+            using Acacia.Editor.Assets;
+            using Acacia.Editor.Build;
+            using Acacia.Engine;
+
+            namespace Studio
+            {
+                public abstract class Shared : AssetPostprocessor { }
+
+                public sealed class Thumbnails : Shared
+                {
+                    public static int Created;
+                    public Thumbnails() { Created++; }
+                }
+
+                [ExecutionOrder(-1)]
+                public sealed class Atlas : AssetPostprocessor { }
+
+                [ExecutionOrder(3)]
+                public sealed class Stamp : BuildProcessor { }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared =>
+        {
+            Assert.Equal(
+                new[]
+                {
+                    "buildProcessor Studio.Stamp 3",
+                    "assetPostprocessor Studio.Atlas -1",
+                    "assetPostprocessor Studio.Thumbnails 0",
+                },
+                declared.Entries);
+
+            foreach (Action create in declared.Runs)
+                create();
+            Assert.Equal(1, declared.StaticField("Studio.Thumbnails", "Created"));
+        });
+    }
+
+    [Fact]
+    public void AssetPostprocessorTheEditorCannotCreate_IsCompileError()
+    {
+        const string source = """
+            using Acacia.Editor.Assets;
+
+            namespace Studio
+            {
+                public sealed class NeedsName : AssetPostprocessor
+                {
+                    public NeedsName(string name) { }
+                }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Equal(
+            new[]
+            {
+                "AssetPostprocessor 'Studio.NeedsName' must be a non-generic type its assembly can reach, " +
+                "with a parameterless constructor it can call, so the editor can create it.",
+            },
+            fixture.Errors.Where(diagnostic => diagnostic.Id == "ACACIA701").Select(diagnostic => diagnostic.GetMessage()));
+        Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
+    }
+
+    [Fact]
     public void BuildProcessorTheEditorCannotCreate_IsCompileError()
     {
         const string source = """
