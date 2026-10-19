@@ -274,8 +274,7 @@ impl EditorState {
                         section.icon.clone_from(&descriptor.icon);
                         section.help_url.clone_from(&descriptor.help_url);
                     }
-                    section.enableable =
-                        descriptor.is_some_and(|descriptor| descriptor.enableable);
+                    section.enableable = descriptor.is_some_and(|descriptor| descriptor.enableable);
                     section.enabled = node
                         .components
                         .get(&section.component)
