@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use acacia_node::NodeSettings;
 use uuid::Uuid;
 
@@ -45,6 +47,16 @@ impl CommandHistory {
     pub(super) fn clear(&mut self) {
         self.undo_stack.clear();
         self.redo_stack.clear();
+    }
+
+    /// Leave `nodes` out of every selection undo and redo restore.
+    pub(super) fn forget_nodes(&mut self, nodes: &HashSet<String>) {
+        let commands = self.undo_stack.iter_mut().chain(&mut self.redo_stack);
+        for selection in commands.flat_map(EditorCommand::selections_mut) {
+            if nodes.contains(&selection.node_id) {
+                selection.node_id.clear();
+            }
+        }
     }
 
     pub(super) fn can_undo(&self) -> bool {
@@ -165,6 +177,20 @@ impl EditorCommand {
             | Self::TagRename { label, .. }
             | Self::Assets { label, .. }
             | Self::Settings { label, .. } => label,
+        }
+    }
+
+    /// The selections undoing and redoing this command restore.
+    fn selections_mut(&mut self) -> Vec<&mut SelectionState> {
+        match self {
+            Self::Selection { before, after, .. } => vec![before, after],
+            Self::World { before, after, .. } | Self::TagRename { before, after, .. } => {
+                vec![&mut before.selection, &mut after.selection]
+            }
+            Self::Assets { before, after, .. } => {
+                vec![&mut before.selection, &mut after.selection]
+            }
+            Self::Tool { .. } | Self::Settings { .. } => Vec::new(),
         }
     }
 

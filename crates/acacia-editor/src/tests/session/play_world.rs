@@ -462,3 +462,30 @@ fn an_inspector_locked_on_a_node_the_game_created_keeps_it() {
     );
     assert_eq!(inspector(&session).target.name, "Lamp");
 }
+
+/// A selection made off a node the game created goes back to that node on
+/// undo while Play runs, and to nothing once Play has ended and the node
+/// with it, without a warning either way.
+#[test]
+fn undoing_a_selection_made_off_a_node_the_game_created_does_not_warn() {
+    let (mut session, game) = playing();
+    let bullet = inspect_spawned(&mut session, &game, "Bullet").to_string();
+    let lamp = session.snapshot().nodes[0].id.clone();
+    session.select_node(&lamp);
+
+    session.undo();
+    assert_eq!(session.snapshot().selected_node_ids, [bullet]);
+    session.redo();
+    assert_eq!(session.snapshot().selected_node_ids, [lamp]);
+    session.exit_play_mode().unwrap();
+    session.undo();
+    assert!(session.snapshot().selected_node_ids.is_empty());
+
+    let warnings = session
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .filter(|entry| entry.message.contains("no longer exists"))
+        .collect::<Vec<_>>();
+    assert!(warnings.is_empty(), "{warnings:?}");
+}

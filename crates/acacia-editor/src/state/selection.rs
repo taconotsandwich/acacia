@@ -57,12 +57,7 @@ impl EditorState {
         selection: &SelectionState,
         viewport_status: &str,
     ) {
-        if !selection.node_id.is_empty()
-            && !self
-                .expanded_nodes
-                .iter()
-                .any(|node| node.id == selection.node_id)
-        {
+        if !selection.node_id.is_empty() && !self.holds_node(&selection.node_id) {
             self.selected_node_id.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
@@ -220,8 +215,10 @@ impl EditorState {
     }
 
     /// Forget the nodes only the running game held, once Play ends: they
-    /// leave the selection and the Inspector lock.
+    /// leave the selection, the Inspector lock and the selections the
+    /// history restores.
     pub(crate) fn forget_running_nodes(&mut self) {
+        self.history.forget_nodes(&self.running_node_ids);
         self.running_node_ids.clear();
         self.clear_stale_inspector_lock();
         let authored = |id: &String| self.expanded_nodes.iter().any(|node| &node.id == id);
