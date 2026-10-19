@@ -73,6 +73,7 @@ fn the_combined_entry_point_stages_exactly_as_the_script_path_does() {
         asset_type: None,
         kind: FieldKind::F32,
         list: false,
+        attributes: &[],
     }];
     static CLAIMS: [LayoutClaim; 1] = [LayoutClaim {
         name: "test_game::Clock",

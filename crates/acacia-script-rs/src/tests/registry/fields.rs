@@ -13,6 +13,7 @@ fn field_metadata_round_trips_through_the_registry() {
             asset_type: None,
             kind: FieldKind::F32,
             list: false,
+            attributes: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -20,6 +21,7 @@ fn field_metadata_round_trips_through_the_registry() {
             asset_type: None,
             kind: FieldKind::NodeRef,
             list: false,
+            attributes: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -27,6 +29,7 @@ fn field_metadata_round_trips_through_the_registry() {
             asset_type: None,
             kind: FieldKind::Vec3,
             list: true,
+            attributes: &[],
         },
     ];
     let record = ScriptRecord {
@@ -66,6 +69,62 @@ fn field_metadata_is_absent_when_a_script_has_no_fields() {
 }
 
 #[test]
+fn field_attributes_reach_the_host_and_bad_ones_fail() {
+    static ATTRIBUTES: [FieldAttribute; 3] = [
+        FieldAttribute::Tooltip("Units per second."),
+        FieldAttribute::Range { min: 0.0, max: 8.5 },
+        FieldAttribute::Bitmask(&["Ground", "Water"]),
+    ];
+    static FIELDS: [FieldMeta; 1] = [FieldMeta {
+        replication: acacia_scripting_core::ReplicationPolicy::NONE,
+        name: "speed",
+        asset_type: None,
+        kind: FieldKind::F32,
+        list: false,
+        attributes: &ATTRIBUTES,
+    }];
+    let record = ScriptRecord {
+        fields: &FIELDS,
+        ..bare_record("test_game::Mover")
+    };
+    let mut registry = NativeScriptRegistry::new();
+    registry.register_records(core::slice::from_ref(&record), None).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_name("test_game::Mover"))
+        .unwrap();
+    assert_eq!(entry.fields()[0].attributes, &ATTRIBUTES[..]);
+
+    static INVERTED: [FieldAttribute; 1] = [FieldAttribute::Range { min: 2.0, max: 1.0 }];
+    static UNBOUNDED: [FieldAttribute; 1] = [FieldAttribute::Range {
+        min: 0.0,
+        max: f32::INFINITY,
+    }];
+    static REPEATED: [FieldAttribute; 2] = [FieldAttribute::Hide, FieldAttribute::Hide];
+    for (attributes, message) in [
+        (&INVERTED[..], "minimum above its maximum"),
+        (&UNBOUNDED[..], "not finite"),
+        (&REPEATED[..], "more than one `hide`"),
+    ] {
+        let fields: &'static [FieldMeta] = Vec::leak(vec![FieldMeta {
+            attributes,
+            ..FIELDS[0]
+        }]);
+        let record = ScriptRecord {
+            fields,
+            ..bare_record("test_game::Mover")
+        };
+        let err = NativeScriptRegistry::new()
+            .register_records(core::slice::from_ref(&record), None)
+            .unwrap_err();
+        assert!(
+            matches!(&err, RegistryError::MalformedManifest { reason }
+                if reason.contains("test_game::Mover") && reason.contains(message)),
+            "{message}: got {err:?}"
+        );
+    }
+}
+
+#[test]
 fn empty_field_name_is_rejected() {
     static FIELDS: [FieldMeta; 1] = [FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -73,6 +132,7 @@ fn empty_field_name_is_rejected() {
         asset_type: None,
         kind: FieldKind::Bool,
         list: false,
+        attributes: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -94,6 +154,7 @@ fn reserved_metadata_field_name_is_rejected() {
         asset_type: None,
         kind: FieldKind::Bool,
         list: false,
+        attributes: &[],
     }];
     let record = ScriptRecord {
         fields: &FIELDS,
@@ -116,6 +177,7 @@ fn duplicate_field_names_are_rejected() {
             asset_type: None,
             kind: FieldKind::NodeRef,
             list: false,
+            attributes: &[],
         },
         FieldMeta {
             replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -123,6 +185,7 @@ fn duplicate_field_names_are_rejected() {
             asset_type: None,
             kind: FieldKind::NodeRef,
             list: false,
+            attributes: &[],
         },
     ];
     let record = ScriptRecord {
@@ -215,6 +278,7 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         asset_type: None,
         kind: FieldKind::F32,
         list: false,
+        attributes: &[],
     },
     FieldMeta {
         replication: acacia_scripting_core::ReplicationPolicy::NONE,
@@ -222,6 +286,7 @@ static DEFAULTED_FIELDS: [FieldMeta; 2] = [
         asset_type: None,
         kind: FieldKind::String,
         list: true,
+        attributes: &[],
     },
 ];
 
@@ -319,6 +384,7 @@ static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
     asset_type: None,
     kind: FieldKind::NodeRef,
     list: false,
+    attributes: &[],
 }];
 
 /// A `bare_record` with the single `REF_FIELD` reference and the given defaults.

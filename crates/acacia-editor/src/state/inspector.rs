@@ -153,6 +153,11 @@ pub struct InspectorSection {
     pub enableable: bool,
     /// Whether the section is currently collapsed in the UI.
     pub collapsed: bool,
+    /// The component's icon, a project asset path the editor found on disk;
+    /// `None` shows the default icon.
+    pub icon: Option<String>,
+    /// The component's documentation page, an absolute http(s) URL.
+    pub help_url: Option<String>,
 }
 
 impl InspectorSection {
@@ -175,6 +180,8 @@ impl InspectorSection {
             enabled: true,
             enableable: false,
             collapsed: collapsed.contains(component),
+            icon: None,
+            help_url: None,
         }
     }
 }
@@ -255,6 +262,8 @@ pub(super) fn group_fields_into_sections(
                 is_removable,
                 enabled: true,
                 enableable: false,
+                icon: None,
+                help_url: None,
             }),
         }
     }

@@ -1,13 +1,13 @@
 use std::path::Path;
 
-use acacia_api_desc::FieldDescriptor;
+use acacia_api_desc::ComponentDescriptor;
 use serde::Deserialize;
 
 use crate::state::{ConsoleLevel, ScriptBehaviorEntry, ScriptDimension};
 
 use super::super::paths::display_relative;
 use super::super::EditorProjectError;
-use super::field_descriptors::{load_script_field_descriptors, DescriptorManifestStatus};
+use super::field_descriptors::{load_script_descriptors, DescriptorManifestStatus};
 use super::{
     load_optional_script_field_map, BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR,
     MANAGED_BEHAVIOR_SCHEMA_V1, NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_BEHAVIOR_SCHEMA_V1,
@@ -85,26 +85,35 @@ pub(in crate::project) fn load_script_behavior_manifest(
             ))
         })?;
 
-    let (mut script_fields, descriptor_status) = load_script_field_descriptors(project_dir);
+    let (mut script_descriptors, descriptor_status) = load_script_descriptors(project_dir);
 
     let mut behaviors = Vec::with_capacity(parsed.behaviors.len());
     for entry in parsed.behaviors {
-        let Some(dimension) = ScriptDimension::from_wire_key(&entry.dimension) else {
-            return Err(EditorProjectError::BehaviorManifestInvalid(format!(
-                "{}: behavior {} has unsupported dimension {:?}; expected general, 2d, or 3d",
+        let invalid = |reason: String| {
+            EditorProjectError::BehaviorManifestInvalid(format!(
+                "{}: behavior {} {reason}",
                 display_relative(&manifest_path, project_dir),
                 entry.full_name,
+            ))
+        };
+        let Some(dimension) = ScriptDimension::from_wire_key(&entry.dimension) else {
+            return Err(invalid(format!(
+                "has unsupported dimension {:?}; expected general, 2d, or 3d",
                 entry.dimension
             )));
         };
-        behaviors.push(ScriptBehaviorEntry {
-            fields: script_fields.remove(&entry.full_name).unwrap_or_default(),
-            full_name: entry.full_name,
-            simple_name: entry.name,
-            type_id: entry.type_id,
-            callback_mask: entry.callback_mask,
+        let mut behavior = ScriptBehaviorEntry::managed(
+            entry.full_name.as_str(),
+            entry.name.as_str(),
+            entry.type_id,
+            entry.callback_mask,
             dimension,
-        });
+        )
+        .map_err(|error| invalid(format!("has no valid descriptor key: {error}")))?;
+        if let Some(descriptor) = script_descriptors.remove(&entry.full_name) {
+            behavior.descriptor = descriptor;
+        }
+        behaviors.push(behavior);
     }
     behaviors.sort_by(|a, b| {
         a.full_name
@@ -115,10 +124,10 @@ pub(in crate::project) fn load_script_behavior_manifest(
     Ok((behaviors, descriptor_status))
 }
 
-/// The editor's mirror of the runtime's native behaviour manifest. Kept local
-/// (the editor must not depend on `acacia-runtime`); the two meet at this JSON
-/// shape. Each behaviour embeds its fields inline, so there is no sibling
-/// descriptor manifest to join.
+/// The editor's mirror of the native behaviour manifest
+/// `acacia-editor-manifest` writes. Kept local; the two meet at this JSON
+/// shape. Each behaviour embeds its whole descriptor inline, so there is no
+/// sibling descriptor manifest to join.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NativeBehaviorManifestFile {
@@ -137,16 +146,14 @@ struct NativeBehaviorManifestEntry {
     type_id: u64,
     #[serde(rename = "callbackMask")]
     callback_mask: u16,
-    dimension: String,
-    #[serde(default)]
-    fields: Vec<FieldDescriptor>,
+    descriptor: ComponentDescriptor,
 }
 
 /// Load the native (Rust) script behaviours from `native_behavior_manifest.json`,
 /// if present.
 ///
 /// Returns them as language-agnostic [`ScriptBehaviorEntry`]s - each already
-/// carrying its inline fields - so Rust scripts ride the same attach / seed /
+/// carrying its inline descriptor - so Rust scripts ride the same attach / seed /
 /// field-editor / write-back machinery the C# behaviours use. An absent manifest
 /// is *not* an error: a project may carry no Rust scripts, and the manifest is
 /// (re)written from the built plugin dylibs by the host, so it is simply "no
@@ -180,8 +187,8 @@ pub(crate) fn load_native_script_behaviors(
 
 /// Parse native script behaviours out of a `native_behavior_manifest.json` body.
 /// Split from [`load_native_script_behaviors`] so it can be exercised without a
-/// filesystem fixture. Rejects an unsupported schema version or an unrecognized
-/// dimension rather than silently accepting a shape the editor cannot render.
+/// filesystem fixture. Rejects an unsupported schema version or an invalid
+/// descriptor rather than silently accepting a shape the editor cannot render.
 pub(in crate::project) fn parse_native_script_behaviors(
     text: &str,
 ) -> Result<Vec<ScriptBehaviorEntry>, String> {
@@ -195,19 +202,18 @@ pub(in crate::project) fn parse_native_script_behaviors(
     }
     let mut behaviors = Vec::with_capacity(parsed.behaviors.len());
     for entry in parsed.behaviors {
-        let Some(dimension) = ScriptDimension::from_wire_key(&entry.dimension) else {
-            return Err(format!(
-                "native behavior {} has unsupported dimension {:?}; expected general, 2d, or 3d",
-                entry.full_name, entry.dimension
-            ));
-        };
+        entry.descriptor.validate().map_err(|error| {
+            format!(
+                "native behavior {} has an invalid descriptor: {error}",
+                entry.full_name
+            )
+        })?;
         behaviors.push(ScriptBehaviorEntry {
             full_name: entry.full_name,
             simple_name: entry.name,
             type_id: entry.type_id,
             callback_mask: entry.callback_mask,
-            dimension,
-            fields: entry.fields,
+            descriptor: entry.descriptor,
         });
     }
     behaviors.sort_by(|a, b| {

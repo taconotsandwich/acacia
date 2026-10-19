@@ -85,7 +85,7 @@ fn attach_script_storage(
     }
     let tid = ScriptTypeId::from(type_id);
 
-    let (type_name, field_blob_size, mask, required_types) = {
+    let (type_name, field_blob_size, mask, required_types, required_native) = {
         let stm = match world.get_resource::<ScriptTypeMap>() {
             Some(m) => m,
             None => {
@@ -101,6 +101,7 @@ fn attach_script_storage(
                 stm.field_blob_size(tid),
                 stm.callback_mask(tid).unwrap_or(CallbackMask::ALL),
                 stm.required_components(tid).to_vec(),
+                stm.required_native_components(tid).to_vec(),
             )
         } else {
             set_last_error("script type not registered");
@@ -146,6 +147,15 @@ fn attach_script_storage(
             );
             return Err(StatusCode::MissingRequiredComponent);
         }
+    }
+    if let Some(key) = required_native
+        .iter()
+        .find(|key| !acacia_node::has_component_by_key(world, e, key))
+    {
+        set_last_error(&format!(
+            "the required native component '{key}' is missing; add it before this script"
+        ));
+        return Err(StatusCode::MissingRequiredComponent);
     }
 
     let live_handles = collect_live_gc_handles(world).map_err(|error| {
@@ -304,8 +314,9 @@ pub unsafe fn acacia_script_attach_to_world(
 /// `StatusCode::ScriptNotFound` if the type has not been registered via
 /// `acacia_script_register_type`, `StatusCode::AlreadyExists` if the entity
 /// already has this script type, or
-/// `StatusCode::MissingRequiredComponent` if any required component
-/// (declared via `acacia_script_set_required_components`) is absent.
+/// `StatusCode::MissingRequiredComponent` if any required script or native
+/// component (declared via `acacia_script_set_required_components` and
+/// `acacia_script_set_required_native_components`) is absent.
 #[no_mangle]
 pub extern "C" fn acacia_script_attach(
     entity: FfiEntity,

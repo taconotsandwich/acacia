@@ -87,14 +87,14 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
 
     let outcome = project::BuildOutcome {
         output_dir: std::path::PathBuf::from("/tmp/out"),
-        behaviors: vec![crate::state::ScriptBehaviorEntry {
-            full_name: "Game.Player".to_string(),
-            simple_name: "Player".to_string(),
-            type_id: 7,
-            callback_mask: 0,
-            dimension: crate::state::ScriptDimension::General,
-            fields: Vec::new(),
-        }],
+        behaviors: vec![crate::state::ScriptBehaviorEntry::managed(
+            "Game.Player".to_string(),
+            "Player".to_string(),
+            7,
+            0,
+            crate::state::ScriptDimension::General,
+        )
+        .unwrap()],
         reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
             &acacia_scripting_core::field_map::FieldMapResource::new(),
         ),
@@ -220,20 +220,20 @@ fn apply_script_build_result_keeps_native_behaviors() {
 #[test]
 fn reload_native_script_behaviors_installs_the_manifest_on_disk() {
     let temp = tempfile::tempdir().unwrap();
+    let spinner = native_behavior_entry();
     write_native_manifest(
         temp.path(),
-        r#"{
+        &serde_json::json!({
             "schemaVersion": 1,
-            "behaviors": [
-                {
-                    "fullName": "my_game::Spinner",
-                    "name": "Spinner",
-                    "typeId": 7,
-                    "callbackMask": 1,
-                    "dimension": "general"
-                }
-            ]
-        }"#,
+            "behaviors": [{
+                "fullName": spinner.full_name,
+                "name": spinner.simple_name,
+                "typeId": spinner.type_id,
+                "callbackMask": spinner.callback_mask,
+                "descriptor": spinner.descriptor,
+            }],
+        })
+        .to_string(),
     );
     let mut state = EditorState::default();
     state.set_project("demo", temp.path().display().to_string(), "ready");
@@ -285,20 +285,26 @@ fn native_behavior_entry() -> crate::state::ScriptBehaviorEntry {
         simple_name: "Spinner".to_string(),
         type_id: 9,
         callback_mask: 1,
-        dimension: crate::state::ScriptDimension::General,
-        fields: Vec::new(),
+        descriptor: acacia_api_desc::component_descriptor!(
+            acacia_api_desc::DescriptorKey::new("script://Rust/my_game::Spinner").unwrap(),
+            "Spinner",
+            "Spinner",
+            acacia_api_desc::ComponentCategory::Scripting,
+            acacia_api_desc::ComponentClassification::authoring(),
+            acacia_api_desc::ComponentDimension::Any,
+        ),
     }
 }
 
 fn managed_behavior_entry() -> crate::state::ScriptBehaviorEntry {
-    crate::state::ScriptBehaviorEntry {
-        full_name: "Game.Player".to_string(),
-        simple_name: "Player".to_string(),
-        type_id: 7,
-        callback_mask: 0,
-        dimension: crate::state::ScriptDimension::General,
-        fields: Vec::new(),
-    }
+    crate::state::ScriptBehaviorEntry::managed(
+        "Game.Player".to_string(),
+        "Player".to_string(),
+        7,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap()
 }
 
 fn managed_build_outcome() -> project::BuildOutcome {

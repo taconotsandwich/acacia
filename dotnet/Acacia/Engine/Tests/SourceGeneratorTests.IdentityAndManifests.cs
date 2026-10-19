@@ -154,6 +154,10 @@ public partial class SourceGeneratorTests
             $"SetScriptRequiredComponents(0x{identityTypeId:X16}UL",
             registrationSource,
             StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            $"SetScriptRequiredNativeComponents(0x{identityTypeId:X16}UL",
+            registrationSource,
+            StringComparison.Ordinal);
 
         string fieldMetadataSource = Assert.Single(
                 result.GeneratedSources,
@@ -342,5 +346,264 @@ public partial class SourceGeneratorTests
         Assert.Equal("any", dimensions["Player"]);
         Assert.Equal("requires2D", dimensions["Mover2D"]);
         Assert.Equal("requires3D", dimensions["Mover3D"]);
+    }
+
+    [Fact]
+    public void AddComponentMenu_LowersPathOrderAndName()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [AddComponentMenu("Gameplay/Combat/Health", Order = -10)]
+                public class PlayerHealth : AcaciaScript { }
+                [AddComponentMenu("Stamina")]
+                public class PlayerStamina : AcaciaScript { }
+                [HideInAddComponentMenu]
+                public class Internal : AcaciaScript { }
+                public class Plain : AcaciaScript { }
+                public class DerivedHealth : PlayerHealth { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Dictionary<string, JsonElement> components = DescriptorComponents(result);
+
+        JsonElement health = components["PlayerHealth"];
+        Assert.Equal("Health", health.GetProperty("displayName").GetString());
+        Assert.Equal(
+            "Gameplay/Combat",
+            health.GetProperty("category").GetProperty("custom").GetString());
+        Assert.Equal(-10, health.GetProperty("menuOrder").GetInt32());
+        AssertClassification(health, authoring: true, hidden: false);
+
+        JsonElement stamina = components["PlayerStamina"];
+        Assert.Equal("Stamina", stamina.GetProperty("displayName").GetString());
+        Assert.Equal("scripting", stamina.GetProperty("category").GetString());
+        Assert.False(stamina.TryGetProperty("menuOrder", out _));
+
+        // Hidden from the menu, still serialized and visible to scripts.
+        JsonElement hidden = components["Internal"];
+        Assert.Equal("Internal", hidden.GetProperty("displayName").GetString());
+        Assert.Equal("scripting", hidden.GetProperty("category").GetString());
+        AssertClassification(hidden, authoring: false, hidden: true);
+
+        JsonElement plain = components["Plain"];
+        Assert.Equal("Plain", plain.GetProperty("displayName").GetString());
+        Assert.Equal("scripting", plain.GetProperty("category").GetString());
+        Assert.False(plain.TryGetProperty("menuOrder", out _));
+        AssertClassification(plain, authoring: true, hidden: false);
+
+        // The attribute is not inherited: a subclass is listed by its own name.
+        JsonElement derived = components["DerivedHealth"];
+        Assert.Equal("DerivedHealth", derived.GetProperty("displayName").GetString());
+        Assert.Equal("scripting", derived.GetProperty("category").GetString());
+        Assert.False(derived.TryGetProperty("menuOrder", out _));
+
+        static void AssertClassification(JsonElement component, bool authoring, bool hidden)
+        {
+            JsonElement classification = component.GetProperty("classification");
+            Assert.Equal(authoring, classification.GetProperty("authoring").GetBoolean());
+            Assert.Equal(hidden, classification.GetProperty("hidden").GetBoolean());
+            Assert.False(classification.GetProperty("runtimeOnly").GetBoolean());
+            Assert.True(classification.GetProperty("serializable").GetBoolean());
+            Assert.True(classification.GetProperty("scriptVisible").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public void HideInAddComponentMenuWithPath_IsCompileError()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [AddComponentMenu("Gameplay/Health")]
+                [HideInAddComponentMenu]
+                public class Hidden : AcaciaScript { }
+                [AddComponentMenu("Gameplay//Health")]
+                public class EmptySegment : AcaciaScript { }
+                [AddComponentMenu(" Gameplay/Health")]
+                public class Padded : AcaciaScript { }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] errors = diagnostics.Where(d => d.Id == "ACACIA016").ToArray();
+        Assert.Equal(3, errors.Length);
+        Assert.All(errors, error => Assert.Equal(DiagnosticSeverity.Error, error.Severity));
+        Diagnostic hidden = Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.Hidden'"));
+        Assert.Contains("cannot also carry an [AddComponentMenu] path", hidden.GetMessage());
+        Assert.Equal(
+            "HideInAddComponentMenu",
+            hidden.Location.SourceTree!.GetText().ToString(hidden.Location.SourceSpan));
+        Assert.Contains(
+            "every '/'-separated segment must be nonempty",
+            Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.EmptySegment'")).GetMessage());
+        Assert.Contains(
+            "must not start or end with whitespace",
+            Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.Padded'")).GetMessage());
+    }
+
+    [Fact]
+    public void HelpURLAndIcon_ReachTheDescriptor()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [HelpURL("https://docs.example.com/health#top")]
+                [Icon("assets/icons/health.png")]
+                public class Health : AcaciaScript { }
+                public class Plain : AcaciaScript { }
+                public class DerivedHealth : Health { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Dictionary<string, JsonElement> components = DescriptorComponents(result);
+        JsonElement health = components["Health"];
+        Assert.Equal("https://docs.example.com/health#top", health.GetProperty("helpUrl").GetString());
+        Assert.Equal("assets/icons/health.png", health.GetProperty("icon").GetString());
+        Assert.False(components["Plain"].TryGetProperty("helpUrl", out _));
+        Assert.False(components["Plain"].TryGetProperty("icon", out _));
+        // Neither attribute is inherited.
+        Assert.False(components["DerivedHealth"].TryGetProperty("helpUrl", out _));
+        Assert.False(components["DerivedHealth"].TryGetProperty("icon", out _));
+    }
+
+    [Fact]
+    public void SelectionBase_ReachesTheDescriptor()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [SelectionBase]
+                public class Cart : AcaciaScript { }
+                public class Plain : AcaciaScript { }
+                public class DerivedCart : Cart { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Dictionary<string, JsonElement> components = DescriptorComponents(result);
+        Assert.True(components["Cart"].GetProperty("selectionBase").GetBoolean());
+        Assert.False(components["Plain"].TryGetProperty("selectionBase", out _));
+        // The attribute is not inherited.
+        Assert.False(components["DerivedCart"].TryGetProperty("selectionBase", out _));
+    }
+
+    [Fact]
+    public void Icon_WithNonAssetPath_IsCompileError()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [Icon("icons/health.png")]
+                public class OutsideAssets : AcaciaScript { }
+                [Icon("assets/../secret.png")]
+                public class Escaping : AcaciaScript { }
+                [Icon("assets\\icons\\health.png")]
+                public class Backslashes : AcaciaScript { }
+                [Icon(" assets/icons/health.png")]
+                public class Padded : AcaciaScript { }
+                [Icon("assets/icons/health.png")]
+                public class Valid : AcaciaScript { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] errors = diagnostics.Where(d => d.Id == "ACACIA016").ToArray();
+        Assert.Equal(4, errors.Length);
+        Assert.All(errors, error => Assert.Equal(DiagnosticSeverity.Error, error.Severity));
+        Assert.All(errors, error => Assert.Contains("is not a project asset path", error.GetMessage()));
+        Assert.Contains("must start with assets/", MessageFor(errors, "OutsideAssets"));
+        Assert.Contains("without empty, . or .. segments", MessageFor(errors, "Escaping"));
+        Assert.Contains("must use forward slashes", MessageFor(errors, "Backslashes"));
+        Assert.Contains("padding or control characters", MessageFor(errors, "Padded"));
+        Diagnostic outside = Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.OutsideAssets'"));
+        Assert.Equal(
+            "Icon(\"icons/health.png\")",
+            outside.Location.SourceTree!.GetText().ToString(outside.Location.SourceSpan));
+        // A rejected icon is left out, so the descriptor stays well formed.
+        Dictionary<string, JsonElement> components = DescriptorComponents(result);
+        Assert.False(components["OutsideAssets"].TryGetProperty("icon", out _));
+        Assert.Equal("assets/icons/health.png", components["Valid"].GetProperty("icon").GetString());
+    }
+
+    [Fact]
+    public void HelpURL_WithNonHttpUrl_IsCompileError()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [HelpURL("docs/health.html")]
+                public class Relative : AcaciaScript { }
+                [HelpURL("ftp://docs.example.com/health")]
+                public class Ftp : AcaciaScript { }
+                [HelpURL("https:///health")]
+                public class NoHost : AcaciaScript { }
+                [HelpURL("https://docs.example.com/my health")]
+                public class Spaced : AcaciaScript { }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] errors = diagnostics.Where(d => d.Id == "ACACIA016").ToArray();
+        Assert.Equal(4, errors.Length);
+        Assert.All(errors, error => Assert.Equal(DiagnosticSeverity.Error, error.Severity));
+        Assert.All(errors, error => Assert.Contains(
+            "is not an absolute http:// or https:// URL",
+            error.GetMessage()));
+        foreach (string script in new[] { "Relative", "Ftp", "NoHost", "Spaced" })
+            Assert.NotNull(MessageFor(errors, script));
+    }
+
+    private static string MessageFor(Diagnostic[] errors, string script) =>
+        Assert.Single(errors, error => error.GetMessage().Contains($"'MyGame.{script}'")).GetMessage();
+
+    /// <summary>The generated descriptor manifest's components by name.</summary>
+    private static Dictionary<string, JsonElement> DescriptorComponents(GeneratorRunResult result)
+    {
+        string descriptorSource = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedDescriptorManifest.g.cs").SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(
+            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral"));
+        return document.RootElement.GetProperty("components").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("name").GetString()!, item => item.Clone());
     }
 }

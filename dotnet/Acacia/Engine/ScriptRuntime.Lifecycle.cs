@@ -1,3 +1,4 @@
+using System.Text;
 
 namespace Acacia.Engine;
 
@@ -20,6 +21,32 @@ public static partial class ScriptRuntime
                     new ScriptTypeId { Id = typeId },
                     (IntPtr)ptr,
                     componentIds.Length);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Set the native components, by descriptor key, a script type requires.
+    /// </summary>
+    public static void SetScriptRequiredNativeComponents(ulong typeId, string[] descriptorKeys)
+    {
+        ArgumentNullException.ThrowIfNull(descriptorKeys);
+        byte[] bytes = Encoding.UTF8.GetBytes(string.Join('\n', descriptorKeys));
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                StatusCode status = NativeMethods.acacia_script_set_required_native_components(
+                    new ScriptTypeId { Id = typeId },
+                    (IntPtr)ptr,
+                    bytes.Length);
+                if (status != StatusCode.Ok)
+                {
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe(
+                            $"Failed to set the native components script 0x{typeId:X16} requires",
+                            status));
+                }
             }
         }
     }

@@ -225,6 +225,7 @@ public sealed partial class ImportSafetyTests
             method.Name == "RegisterScriptsForNativeHost");
         Assert.Equal(1, CountCalls(registration, "SetScriptExecutionOrder"));
         Assert.Equal(1, CountCalls(registration, "SetScriptRequiredComponents"));
+        Assert.Equal(2, CountCalls(registration, "SetScriptRequiredNativeComponents"));
         Assert.Contains(registration.Body.Instructions, instruction =>
             instruction.OpCode == OpCodes.Ldc_I4 &&
             instruction.Operand is int value && value == 42);

@@ -17,6 +17,7 @@ fn document(kind: &str) -> ScriptManifestJson {
                 list: true,
                 asset_type: Some("acacia.image.texture".into()),
                 default: Some(serde_json::json!(["texture-id"])),
+                attributes: Vec::new(),
             }],
         }],
     }
@@ -52,6 +53,282 @@ fn invalid_data_keeps_both_previous_manifests() {
         assert_eq!(
             std::fs::read_to_string(output.path().join(file)).unwrap(),
             "previous metadata"
+        );
+    }
+}
+
+fn mover() -> ScriptJson {
+    ScriptJson {
+        name: "project::Mover".into(),
+        type_id: 31,
+        callback_mask: 1,
+        execution_order: 0,
+        size: 4,
+        align: 4,
+        component_reads: Vec::new(),
+        component_writes: Vec::new(),
+        resource_reads: Vec::new(),
+        resource_writes: Vec::new(),
+        event_reads: Vec::new(),
+        fields: vec![FieldJson {
+            name: "speed".into(),
+            kind: "f32".into(),
+            list: false,
+            asset_type: None,
+            default: Some(serde_json::json!(2.0)),
+            attributes: Vec::new(),
+        }],
+        layout_claims: Vec::new(),
+        menu: None,
+        menu_order: 0,
+        hide_in_menu: false,
+        help_url: None,
+        icon: None,
+        selection_base: false,
+        requires: Vec::new(),
+    }
+}
+
+/// The descriptor the native behavior manifest publishes for `script`.
+fn behavior_descriptor(script: ScriptJson) -> Result<serde_json::Value, String> {
+    let output = tempfile::tempdir().unwrap();
+    write_behavior(&[script], output.path())?;
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(output.path().join(FILE_NAME)).unwrap()).unwrap();
+    Ok(json["behaviors"][0]["descriptor"].take())
+}
+
+#[test]
+fn native_script_entry_carries_its_classification() {
+    let descriptor = &behavior_descriptor(mover()).unwrap();
+    assert_eq!(
+        descriptor["classification"],
+        serde_json::json!({
+            "authoring": true,
+            "runtimeOnly": false,
+            "hidden": false,
+            "serializable": true,
+            "scriptVisible": true,
+        })
+    );
+    assert_eq!(descriptor["key"], "script://Rust/project::Mover");
+    assert_eq!(descriptor["displayName"], "Mover");
+    assert_eq!(descriptor["category"], "scripting");
+    assert_eq!(descriptor["dimension"], "any");
+    assert_eq!(descriptor["fields"][0]["name"], "speed");
+    let parsed: acacia_api_desc::ComponentDescriptor =
+        serde_json::from_value(descriptor.clone()).unwrap();
+    parsed.validate().unwrap();
+}
+
+#[test]
+fn native_script_requires_lowers_to_required_descriptors() {
+    let descriptor = behavior_descriptor(ScriptJson {
+        requires: vec![
+            "project::Armor".into(),
+            "NavMeshAgent3D".into(),
+            "Listener".into(),
+        ],
+        ..mover()
+    })
+    .unwrap();
+    let keys = descriptor["required"]
+        .as_array()
+        .expect("a script that requires something lists it")
+        .iter()
+        .map(|required| required["key"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        keys,
+        [
+            "script://Rust/project::Armor",
+            "acacia.navigation3d.NavMeshAgent3D",
+            "acacia.component.Listener",
+        ]
+    );
+    assert!(behavior_descriptor(mover())
+        .unwrap()
+        .get("required")
+        .is_none());
+
+    for name in ["", "Bad Name", "acacia.core.Transform3D", "9Lives"] {
+        let error = behavior_descriptor(ScriptJson {
+            requires: vec![name.into()],
+            ..mover()
+        })
+        .unwrap_err();
+        assert!(error.contains("not a component name"), "{name:?}: {error}");
+    }
+}
+
+#[test]
+fn native_script_help_url_and_icon_reach_the_descriptor() {
+    let shown = behavior_descriptor(ScriptJson {
+        help_url: Some("https://docs.example.com/mover".into()),
+        icon: Some("assets/icons/mover.png".into()),
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(shown["helpUrl"], "https://docs.example.com/mover");
+    assert_eq!(shown["icon"], "assets/icons/mover.png");
+    let plain = behavior_descriptor(mover()).unwrap();
+    assert!(plain.get("helpUrl").is_none() && plain.get("icon").is_none());
+
+    let error = behavior_descriptor(ScriptJson {
+        help_url: Some("docs/mover".into()),
+        ..mover()
+    })
+    .unwrap_err();
+    assert!(error.contains("project::Mover"), "{error}");
+    let error = behavior_descriptor(ScriptJson {
+        icon: Some("icons/mover.png".into()),
+        ..mover()
+    })
+    .unwrap_err();
+    assert!(error.contains("assets/"), "{error}");
+}
+
+#[test]
+fn native_script_selection_base_reaches_the_descriptor() {
+    let base = behavior_descriptor(ScriptJson {
+        selection_base: true,
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(base["selectionBase"], true);
+    let plain = behavior_descriptor(mover()).unwrap();
+    assert!(plain.get("selectionBase").is_none());
+}
+
+#[test]
+fn native_script_menu_path_lowers_to_category_and_name() {
+    let placed = behavior_descriptor(ScriptJson {
+        menu: Some("Gameplay/Movement/Walker".into()),
+        menu_order: -3,
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(
+        placed["category"],
+        serde_json::json!({ "custom": "Gameplay/Movement" })
+    );
+    assert_eq!(placed["displayName"], "Walker");
+    assert_eq!(placed["name"], "Mover");
+    assert_eq!(placed["menuOrder"], -3);
+
+    let single = behavior_descriptor(ScriptJson {
+        menu: Some("Walker".into()),
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(single["category"], "scripting");
+    assert_eq!(single["displayName"], "Walker");
+    assert!(single.get("menuOrder").is_none());
+
+    let hidden = behavior_descriptor(ScriptJson {
+        hide_in_menu: true,
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(
+        hidden["classification"],
+        serde_json::json!({
+            "authoring": false,
+            "runtimeOnly": false,
+            "hidden": true,
+            "serializable": true,
+            "scriptVisible": true,
+        })
+    );
+    assert_eq!(hidden["displayName"], "Mover");
+
+    for menu in [
+        "",
+        "Gameplay/",
+        "/Walker",
+        "Gameplay//Walker",
+        " Gameplay/Walker",
+    ] {
+        let error = behavior_descriptor(ScriptJson {
+            menu: Some(menu.into()),
+            ..mover()
+        })
+        .unwrap_err();
+        assert!(
+            error.contains("empty or padded segment"),
+            "{menu:?}: {error}"
+        );
+    }
+    let error = behavior_descriptor(ScriptJson {
+        menu: Some("Gameplay/Walker".into()),
+        hide_in_menu: true,
+        ..mover()
+    })
+    .unwrap_err();
+    assert!(error.contains("hidden from the menu"), "{error}");
+}
+
+/// The Rust twin of the C# script in the engine's
+/// `GroupAndFilePath_ReachTheDescriptor` generator test. Both must give the
+/// descriptor fields the shared fixture spells.
+#[acacia_script_rs::script]
+#[derive(Default, Clone)]
+struct Fighter {
+    #[field(
+        name = "Health",
+        order = -2,
+        tooltip = "Hit points at spawn.",
+        range(0.1, 12.0),
+        group = "Stats"
+    )]
+    max_health: f32,
+    #[field(file_path = "*.png", end_group)]
+    portrait: String,
+    #[field(folder_path)]
+    save_folder: String,
+    #[field(bitmask("Ground", "Water"))]
+    layers: u32,
+    #[field(hide)]
+    secret: i32,
+}
+
+#[test]
+fn rust_field_attributes_match_csharp_descriptor() {
+    let document = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let fighter = document
+        .scripts
+        .into_iter()
+        .find(|script| script.name.ends_with("::Fighter"))
+        .expect("the Fighter script is linked into this test");
+    let descriptor = behavior_descriptor(fighter).unwrap();
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../dotnet/Acacia/Engine/Tests/Fixtures/field_attribute_parity.json"
+    ))
+    .unwrap();
+
+    let attributes = |value: &serde_json::Value| -> Vec<acacia_api_desc::FieldAttribute> {
+        if value.is_null() {
+            return Vec::new();
+        }
+        serde_json::from_value(value.clone()).unwrap()
+    };
+    let expected = fixture["fields"].as_array().unwrap();
+    let actual = descriptor["fields"].as_array().unwrap();
+    let names = |fields: &[serde_json::Value]| {
+        fields
+            .iter()
+            .map(|field| field["name"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(actual), names(expected));
+    for (actual, expected) in actual.iter().zip(expected) {
+        let name = &expected["name"];
+        assert_eq!(actual["displayName"], expected["displayName"], "{name}");
+        assert_eq!(actual["visibility"], expected["visibility"], "{name}");
+        assert_eq!(
+            attributes(&actual["attributes"]),
+            attributes(&expected["attributes"]),
+            "{name}"
         );
     }
 }

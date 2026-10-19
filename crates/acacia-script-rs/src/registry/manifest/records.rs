@@ -12,7 +12,9 @@ use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 use acacia_scripting_core::field_tlv::decode_fields;
 
 use crate::access::AccessAxis;
-use crate::registry::records::{FieldKind, FieldMeta, ScriptRecord, CLAIM_AXIS_COUNT};
+use crate::registry::records::{
+    FieldAttribute, FieldKind, FieldMeta, ScriptRecord, CLAIM_AXIS_COUNT,
+};
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 
 use super::decode::check_default_value;
@@ -78,6 +80,7 @@ fn read_field_metas(
             });
         }
         let asset_type = read_asset_type(meta, owner_kind, owner_name)?;
+        check_field_attributes(meta, owner_kind, owner_name)?;
         out.push(ScriptFieldInfo {
             replication: meta.replication,
             name: name.to_owned(),
@@ -85,9 +88,51 @@ fn read_field_metas(
             asset_type,
             list: meta.list,
             default: None,
+            attributes: meta.attributes,
         });
     }
     Ok(out)
+}
+
+/// Check one field's inspector attributes for what the derive rules out but a
+/// hand-written record could still carry: a range that is not finite or whose
+/// minimum is above its maximum, and an argument given twice.
+fn check_field_attributes(
+    meta: &FieldMeta,
+    owner_kind: &str,
+    owner_name: &str,
+) -> Result<(), RegistryError> {
+    let malformed = |problem: String| RegistryError::MalformedManifest {
+        reason: format!(
+            "{owner_kind} `{owner_name}` field `{}` {problem}",
+            meta.name
+        ),
+    };
+    for (index, attribute) in meta.attributes.iter().enumerate() {
+        if let FieldAttribute::Range { min, max } = *attribute {
+            if !min.is_finite() || !max.is_finite() {
+                return Err(malformed(format!(
+                    "has a range that is not finite: {min} to {max}"
+                )));
+            }
+            if min > max {
+                return Err(malformed(format!(
+                    "has a range with its minimum above its maximum: {min} to {max}"
+                )));
+            }
+        }
+        let kind = core::mem::discriminant(attribute);
+        if meta.attributes[..index]
+            .iter()
+            .any(|earlier| core::mem::discriminant(earlier) == kind)
+        {
+            return Err(malformed(format!(
+                "has more than one `{}`",
+                attribute.argument()
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Validate one field's asset-type name: present exactly for an

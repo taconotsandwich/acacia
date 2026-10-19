@@ -65,14 +65,10 @@ public sealed partial class ImportFacadePass
                         serializable = true,
                         scriptVisible = true,
                     },
-                    required = model.RequiredComponentNames.Select(name =>
+                    required = model.RequiredComponents.Select(required => new
                     {
-                        string requiredKey = DefaultDescriptorKeyForComponent(name);
-                        return new
-                        {
-                            id = DescriptorIdForKey(requiredKey),
-                            key = requiredKey,
-                        };
+                        id = DescriptorIdForKey(required.DescriptorKey),
+                        key = required.DescriptorKey,
                     }),
                     fields = Array.Empty<object>(),
                 };

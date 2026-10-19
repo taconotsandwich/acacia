@@ -41,14 +41,14 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
         "assets/scripts/csharp/Fake.cs",
     )]);
     state.set_script_behavior_manifest(
-        vec![ScriptBehaviorEntry {
-            full_name: "Game.RealBehavior".to_string(),
-            simple_name: "RealBehavior".to_string(),
-            type_id: 1,
-            callback_mask: 0,
-            dimension: crate::state::ScriptDimension::General,
-            fields: Vec::new(),
-        }],
+        vec![ScriptBehaviorEntry::managed(
+            "Game.RealBehavior".to_string(),
+            "RealBehavior".to_string(),
+            1,
+            0,
+            crate::state::ScriptDimension::General,
+        )
+        .unwrap()],
         None,
     );
     let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -69,7 +69,7 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
     state.set_component_manifest(manifest);
     let snapshot = state.snapshot();
 
-    let rows = component_options(&snapshot, "");
+    let rows = component_options(&snapshot, "e");
 
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].kind.as_str(), "Component");
@@ -80,7 +80,9 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
     assert_eq!(rows[0].path.as_str(), "Core");
     assert_eq!(rows[1].kind.as_str(), "Script");
     assert_eq!(rows[1].name.as_str(), "RealBehavior");
-    assert_eq!(rows[1].path.as_str(), "Game.RealBehavior");
+    // One branch serves both kinds now, so a script's caption is its
+    // descriptor category, as a native component's is.
+    assert_eq!(rows[1].path.as_str(), "Script");
     assert_eq!(rows[1].value.as_str(), "Game.RealBehavior");
     assert_eq!(
         component_picker_message(&snapshot),
@@ -123,8 +125,12 @@ fn component_options_use_locked_inspector_target_not_active_selection() {
 
     assert_eq!(snapshot.selected_node_id, "active");
     assert_eq!(snapshot.inspector_target_id, "locked");
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].name.as_str(), "Health");
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.kind.as_str(), row.name.as_str()))
+            .collect::<Vec<_>>(),
+        [(COMPONENT_GROUP_KIND, "Core"), ("Component", "Health")]
+    );
 }
 
 #[test]
@@ -200,14 +206,14 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     state.set_script_behavior_manifest(
-        vec![ScriptBehaviorEntry {
-            full_name: "Game.RealBehavior".to_string(),
-            simple_name: "RealBehavior".to_string(),
-            type_id: 1,
-            callback_mask: 0,
-            dimension: crate::state::ScriptDimension::General,
-            fields: Vec::new(),
-        }],
+        vec![ScriptBehaviorEntry::managed(
+            "Game.RealBehavior".to_string(),
+            "RealBehavior".to_string(),
+            1,
+            0,
+            crate::state::ScriptDimension::General,
+        )
+        .unwrap()],
         None,
     );
     let snapshot = state.snapshot();
@@ -259,22 +265,22 @@ fn component_options_for_general_node_offer_only_any_and_general() {
     ));
     state.set_component_manifest(manifest);
 
-    let general_script = ScriptBehaviorEntry {
-        full_name: "Game.Manager".to_string(),
-        simple_name: "Manager".to_string(),
-        type_id: 1,
-        callback_mask: 0,
-        dimension: ScriptDimension::General,
-        fields: Vec::new(),
-    };
-    let script_3d = ScriptBehaviorEntry {
-        full_name: "Game.Mover3D".to_string(),
-        simple_name: "Mover3D".to_string(),
-        type_id: 2,
-        callback_mask: 0,
-        dimension: ScriptDimension::D3,
-        fields: Vec::new(),
-    };
+    let general_script = ScriptBehaviorEntry::managed(
+        "Game.Manager".to_string(),
+        "Manager".to_string(),
+        1,
+        0,
+        ScriptDimension::General,
+    )
+    .unwrap();
+    let script_3d = ScriptBehaviorEntry::managed(
+        "Game.Mover3D".to_string(),
+        "Mover3D".to_string(),
+        2,
+        0,
+        ScriptDimension::D3,
+    )
+    .unwrap();
     state.set_script_behavior_manifest(vec![general_script, script_3d], None);
 
     let snapshot = state.snapshot();
@@ -344,4 +350,241 @@ fn component_options_never_offer_transforms_or_disabled() {
             .any(|section| section.kind == SectionKind::Transform);
         assert_eq!(has_transform, dimension != NodeDimension::General);
     }
+}
+
+/// A script row is named by its descriptor's display name, the same field a
+/// native component row reads, so a script's presentation reaches the picker
+/// instead of being dropped with the rest of its descriptor at load.
+#[test]
+fn component_options_show_the_script_descriptor_display_name() {
+    let descriptor = acacia_api_desc::component_descriptor!(
+        acacia_api_desc::DescriptorKey::new("script://Rust/game::PlayerHealth").unwrap(),
+        "PlayerHealth",
+        "Player Health",
+        ComponentCategory::Scripting,
+        acacia_api_desc::ComponentClassification::authoring(),
+        acacia_api_desc::ComponentDimension::Any,
+    );
+    let manifest = serde_json::json!({
+        "schemaVersion": 1,
+        "behaviors": [{
+            "fullName": "game::PlayerHealth",
+            "name": "PlayerHealth",
+            "typeId": 5,
+            "callbackMask": 0,
+            "descriptor": descriptor,
+        }],
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let scripts = temp.path().join("builds/editor/debug/scripts-native");
+    std::fs::create_dir_all(&scripts).unwrap();
+    std::fs::write(
+        scripts.join("native_behavior_manifest.json"),
+        manifest.to_string(),
+    )
+    .unwrap();
+    let behaviors = crate::project::load_native_script_behaviors(temp.path()).unwrap();
+
+    let mut state = crate::state::EditorState::default();
+    state.set_nodes(vec![node("node-1", "Player", None, 0)]);
+    state.select_node("node-1");
+    state.set_native_script_behaviors(behaviors);
+    let rows = component_options(&state.snapshot(), "");
+
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.kind.as_str(), row.name.as_str(), row.value.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (COMPONENT_GROUP_KIND, "Script", "Script"),
+            ("Script", "Player Health", "game::PlayerHealth")
+        ]
+    );
+}
+
+/// A descriptor for the picker tests: `name` in `category` at `order`.
+fn placed(
+    key: &str,
+    name: &str,
+    display: &str,
+    category: ComponentCategory,
+    order: i32,
+) -> acacia_api_desc::ComponentDescriptor {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        acacia_api_desc::DescriptorKey::new(key).unwrap(),
+        name,
+        display,
+        category,
+        acacia_api_desc::ComponentClassification::authoring(),
+        acacia_api_desc::ComponentDimension::Any,
+    );
+    descriptor.menu_order = order;
+    descriptor
+}
+
+/// A managed script whose descriptor sits at `display` in `category`.
+fn placed_script(
+    full_name: &str,
+    display: &str,
+    category: ComponentCategory,
+    order: i32,
+) -> ScriptBehaviorEntry {
+    let simple = full_name.rsplit('.').next().unwrap();
+    let mut entry = ScriptBehaviorEntry::managed(
+        full_name.to_string(),
+        simple.to_string(),
+        acacia_scripting_core::ScriptTypeId::from_name(full_name).0,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    entry.descriptor.display_name = display.to_string();
+    entry.descriptor.category = category;
+    entry.descriptor.menu_order = order;
+    entry
+}
+
+/// The Add Component state the picker grouping tests share: two native
+/// components in Core, one in a custom group, and scripts placed by
+/// `AddComponentMenu` into that group and into a group of their own.
+fn grouped_picker_state() -> crate::state::EditorState {
+    let mut state = crate::state::EditorState::default();
+    state.set_nodes(vec![node("node-1", "Player", None, 0)]);
+    state.select_node("node-1");
+    let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+    manifest.components.extend([
+        placed("game.Tag", "Tag", "Tag", ComponentCategory::Core, 0),
+        placed("game.Name", "Name", "Name", ComponentCategory::Core, 0),
+        placed(
+            "game.Spawner",
+            "Spawner",
+            "Spawner",
+            ComponentCategory::Custom("Gameplay".into()),
+            5,
+        ),
+    ]);
+    state.set_component_manifest(manifest);
+    state.set_script_behavior_manifest(
+        vec![
+            placed_script(
+                "Game.Health",
+                "Health",
+                ComponentCategory::Custom("Gameplay".into()),
+                10,
+            ),
+            placed_script(
+                "Game.Armor",
+                "Armor",
+                ComponentCategory::Custom("Gameplay".into()),
+                10,
+            ),
+            placed_script(
+                "Game.Respawn",
+                "Respawn",
+                ComponentCategory::Custom("Gameplay".into()),
+                -1,
+            ),
+            placed_script(
+                "Game.Patrol",
+                "Patrol",
+                ComponentCategory::Custom("AI/Movement".into()),
+                0,
+            ),
+        ],
+        None,
+    );
+    state
+}
+
+/// Without a filter the picker groups by category, a script's
+/// `AddComponentMenu` path naming its group, and orders each group by menu
+/// order and then by name, native components and scripts alike.
+#[test]
+fn component_options_group_by_menu_path_and_order() {
+    let rows = component_options(&grouped_picker_state().snapshot(), "");
+
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.kind.as_str(), row.name.as_str(), row.path.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (COMPONENT_GROUP_KIND, "AI/Movement", ""),
+            ("Script", "Patrol", ""),
+            (COMPONENT_GROUP_KIND, "Core", ""),
+            ("Component", "Name", ""),
+            ("Component", "Tag", ""),
+            (COMPONENT_GROUP_KIND, "Gameplay", ""),
+            ("Script", "Respawn", ""),
+            ("Component", "Spawner", ""),
+            ("Script", "Armor", ""),
+            ("Script", "Health", ""),
+        ]
+    );
+    assert_eq!(rows[1].value, "Game.Patrol");
+    assert_eq!(rows[0].value, "AI/Movement");
+}
+
+/// A filter flattens the picker to the matches, sorted by name and each
+/// captioned with the group it sits in, with no group rows.
+#[test]
+fn component_options_flatten_with_path_caption_while_filtering() {
+    let state = grouped_picker_state();
+
+    let rows = component_options(&state.snapshot(), "a");
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.kind.as_str(), row.name.as_str(), row.path.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("Script", "Armor", "Gameplay"),
+            ("Script", "Health", "Gameplay"),
+            ("Component", "Name", "Core"),
+            ("Script", "Patrol", "AI/Movement"),
+            ("Script", "Respawn", "Gameplay"),
+            ("Component", "Spawner", "Gameplay"),
+            ("Component", "Tag", "Core"),
+        ]
+    );
+
+    let rows = component_options(&state.snapshot(), "movement");
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row.name.as_str(), row.path.as_str()))
+            .collect::<Vec<_>>(),
+        [("Patrol", "AI/Movement")]
+    );
+}
+
+/// `HideInAddComponentMenu` keeps a script out of the picker only: it still
+/// attaches by name and shows its section in the inspector.
+#[test]
+fn hidden_script_is_absent_from_picker_but_inspectable() {
+    let mut state = grouped_picker_state();
+    let mut hidden = placed_script("Game.Internal", "Internal", ComponentCategory::Scripting, 0);
+    hidden.descriptor.classification.authoring = false;
+    hidden.descriptor.classification.hidden = true;
+    let mut behaviors = state.snapshot().script_behaviors;
+    behaviors.push(hidden);
+    state.set_script_behavior_manifest(behaviors, None);
+
+    for filter in ["", "internal"] {
+        assert!(
+            !component_options(&state.snapshot(), filter)
+                .iter()
+                .any(|row| row.value == "Game.Internal"),
+            "a hidden script is offered for {filter:?}"
+        );
+    }
+
+    state
+        .attach_script_to_node("node-1", "Game.Internal")
+        .unwrap();
+    let snapshot = state.snapshot();
+    let section = snapshot
+        .inspector_sections
+        .iter()
+        .find(|section| section.kind == crate::state::SectionKind::Script)
+        .expect("the hidden script has an inspector section");
+    assert_eq!(section.component, "Game.Internal");
+    assert!(section.is_removable);
 }

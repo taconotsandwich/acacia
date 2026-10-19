@@ -1,10 +1,14 @@
 namespace Acacia.Engine;
 
 /// <summary>
-/// When placed on an AcaciaScript subclass, ensures that the specified
-/// component type is automatically added to the entity when the behaviour
-/// is attached (if not already present). Multiple attributes may be applied
-/// to require several components.
+/// When placed on an AcaciaScript subclass, names a script or native
+/// component the entity must also hold. Attaching the script, in the editor
+/// or at runtime, adds whatever is missing with its defaults, in the same undo
+/// step in the editor; a native component already present satisfies it. The
+/// editor refuses to remove a script or component while something on the
+/// same entity still requires it. Multiple attributes may be applied to
+/// require several components, and a subclass inherits the requirements of
+/// its base classes.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = true)]
 public class RequireComponentAttribute : Attribute

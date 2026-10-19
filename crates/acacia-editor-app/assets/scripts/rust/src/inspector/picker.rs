@@ -50,7 +50,8 @@ struct OptionRow {
     icon: &'static str,
     /// "current" for the field's value, "none" or "none-current" for the
     /// leading None leaf, "checked" for a set layer bit, "folder" for a
-    /// folder branch.
+    /// folder branch; "group" for an Add Component group header and
+    /// "grouped" for a component listed under one.
     state: &'static str,
     depth: i32,
     /// Whether a folder branch is expanded; `None` for a leaf.
@@ -208,23 +209,35 @@ impl Picker {
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Vec<OptionRow> {
         match &self.target {
-            Target::Components => options::component_options(snapshot, &self.view.filter)
-                .into_iter()
-                .map(|row| OptionRow {
-                    key: format!("{}\n{}", row.kind, row.value),
-                    label: row.name,
-                    icon: if row.kind == "Script" {
-                        "document-text"
-                    } else {
-                        "document"
-                    },
-                    kind: row.kind,
-                    path: row.path,
-                    state: "",
-                    depth: 0,
-                    folder: None,
-                })
-                .collect(),
+            Target::Components => {
+                let rows = options::component_options(snapshot, &self.view.filter);
+                let grouped = rows
+                    .first()
+                    .is_some_and(|row| row.kind == options::COMPONENT_GROUP_KIND);
+                rows.into_iter()
+                    .map(|row| {
+                        let group = row.kind == options::COMPONENT_GROUP_KIND;
+                        OptionRow {
+                            key: format!("{}\n{}", row.kind, row.value),
+                            label: row.name,
+                            icon: match row.kind.as_str() {
+                                _ if group => "",
+                                "Script" => "document-text",
+                                _ => "document",
+                            },
+                            kind: row.kind,
+                            path: row.path,
+                            state: match (group, grouped) {
+                                (true, _) => "group",
+                                (false, true) => "grouped",
+                                (false, false) => "",
+                            },
+                            depth: 0,
+                            folder: None,
+                        }
+                    })
+                    .collect()
+            }
             Target::Field(row) if matches!(row.editor_kind.as_str(), "asset" | "node") => {
                 options::reference_options(
                     snapshot,
@@ -431,6 +444,9 @@ pub(super) fn handle(
     let (kind, value) = key.split_once('\n')?;
     if kind == "folder" {
         current.view.toggle(value);
+        return Some(Ok(()));
+    }
+    if kind == options::COMPONENT_GROUP_KIND {
         return Some(Ok(()));
     }
     let kind = kind.to_owned();

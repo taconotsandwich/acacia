@@ -233,14 +233,24 @@ namespace Acacia.SourceGenerator
                 {
                     sb.AppendLine($"            ScriptRuntime.SetScriptExecutionOrder(0x{b.TypeId:X16}UL, {b.ExecutionOrder});");
                 }
-                if (b.RequiredComponentTypeIds.Count > 0)
+                List<ulong> requiredScripts = b.RequiredComponents
+                    .Where(required => required.ScriptTypeId.HasValue)
+                    .Select(required => required.ScriptTypeId!.Value)
+                    .ToList();
+                if (requiredScripts.Count > 0)
                 {
                     sb.Append($"            ScriptRuntime.SetScriptRequiredComponents(0x{b.TypeId:X16}UL, new ulong[] {{ ");
-                    for (int i = 0; i < b.RequiredComponentTypeIds.Count; i++)
-                    {
-                        if (i > 0) sb.Append(", ");
-                        sb.Append($"0x{b.RequiredComponentTypeIds[i]:X16}UL");
-                    }
+                    sb.Append(string.Join(", ", requiredScripts.Select(id => $"0x{id:X16}UL")));
+                    sb.AppendLine(" });");
+                }
+                List<string> requiredNative = b.RequiredComponents
+                    .Where(required => !required.ScriptTypeId.HasValue)
+                    .Select(required => required.DescriptorKey)
+                    .ToList();
+                if (requiredNative.Count > 0)
+                {
+                    sb.Append($"            ScriptRuntime.SetScriptRequiredNativeComponents(0x{b.TypeId:X16}UL, new string[] {{ ");
+                    sb.Append(string.Join(", ", requiredNative.Select(JsonString)));
                     sb.AppendLine(" });");
                 }
             }

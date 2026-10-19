@@ -269,6 +269,7 @@ impl EditorState {
                 &self
                     .find_script_behavior(script)
                     .ok_or_else(|| EditorStateError::MissingScriptBehavior(script.to_string()))?
+                    .descriptor
                     .fields
             }
         };
@@ -433,6 +434,7 @@ impl EditorState {
                 ));
             };
             if !behavior
+                .descriptor
                 .fields
                 .iter()
                 .any(|field| field.ty.contains_reference())

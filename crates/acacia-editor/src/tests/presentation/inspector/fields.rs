@@ -13,6 +13,8 @@ fn section_header_row_marks_kind_rollup_and_fold() {
         enabled: true,
         enableable: true,
         collapsed: true,
+        icon: None,
+        help_url: None,
     };
     let row = section_header_row(&section);
     assert_eq!(row.editor_kind.as_str(), "section-header");
@@ -36,6 +38,8 @@ fn section_header_row_marks_kind_rollup_and_fold() {
         enabled: false,
         enableable: true,
         collapsed: false,
+        icon: None,
+        help_url: None,
     };
     let row = section_header_row(&script_section);
     assert!(row.script);
@@ -60,6 +64,8 @@ fn inspector_section_rows_omits_internal_node_fields() {
         enabled: true,
         enableable: false,
         collapsed: false,
+        icon: None,
+        help_url: None,
     };
 
     let rows = inspector_section_rows(&section, &options(&[], &[]));
@@ -96,6 +102,8 @@ fn material_section_rows_reach_the_bridge_editable_and_unprefixed() {
         enabled: true,
         enableable: false,
         collapsed: false,
+        icon: None,
+        help_url: None,
     };
 
     let rows = inspector_section_rows(&section, &options(&[], &[]));

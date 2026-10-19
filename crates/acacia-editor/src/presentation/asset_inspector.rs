@@ -338,6 +338,8 @@ fn read_only_section_rows(
         enabled: true,
         enableable: false,
         collapsed: false,
+        icon: None,
+        help_url: None,
     };
     let mut rows = vec![section_header_row(&section)];
     rows.extend(section.fields.iter().map(|field| {

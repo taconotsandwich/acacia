@@ -382,6 +382,47 @@ impl Default for NodeComponentRegistry {
 
 impl Resource for NodeComponentRegistry {}
 
+/// Whether `entity` has the component the descriptor key `key` names or, for
+/// a group, any member of it, as the world's [`NodeComponentRegistry`] knows
+/// them. False without a registry, or when `key` is not a valid key.
+pub fn has_component_by_key(world: &World, entity: Entity, key: &str) -> bool {
+    let Ok(key) = DescriptorKey::new(key) else {
+        return false;
+    };
+    world
+        .get_resource::<NodeComponentRegistry>()
+        .is_some_and(|registry| registry.has_component_or_member(world, entity, &key))
+}
+
+/// Add to `entity` the component the descriptor key `key` names, every field
+/// at its default: the registration decodes an empty field table, the table a
+/// node file carries when it lists the component without fields. Returns the
+/// component's name. A group is refused, because nothing says which of its
+/// members to add.
+pub fn add_default_component(
+    world: &mut World,
+    entity: Entity,
+    key: &str,
+) -> Result<&'static str, NodeError> {
+    let (name, deserialize) = {
+        let unknown = || NodeError::UnknownComponent(key.to_string());
+        let key = DescriptorKey::new(key).map_err(|_| unknown())?;
+        let registry = world
+            .get_resource::<NodeComponentRegistry>()
+            .ok_or(NodeError::ComponentRegistryMissing)?;
+        match registry.get_by_descriptor_key(&key) {
+            Some(descriptor) => (descriptor.name, descriptor.deserialize_fn.clone()),
+            None => return Err(registry.group_error(&key).unwrap_or_else(unknown)),
+        }
+    };
+    deserialize(
+        world,
+        entity,
+        &acacia_binary::Value::Table(acacia_binary::Table::new()),
+    )?;
+    Ok(name)
+}
+
 fn component_descriptor(
     key: DescriptorKey,
     name: &'static str,

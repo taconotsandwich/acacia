@@ -13,18 +13,18 @@ fn attach_world_document(state: &mut EditorState) {
 }
 
 fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
-    ScriptBehaviorEntry {
-        full_name: full_name.to_string(),
-        simple_name: full_name
+    ScriptBehaviorEntry::managed(
+        full_name.to_string(),
+        full_name
             .rsplit('.')
             .next()
             .unwrap_or(full_name)
             .to_string(),
-        type_id: 1,
-        callback_mask: 0,
-        dimension: ScriptDimension::General,
-        fields: Vec::new(),
-    }
+        1,
+        0,
+        ScriptDimension::General,
+    )
+    .unwrap()
 }
 
 // --- General-node editor behavior ---
@@ -223,7 +223,7 @@ fn attach_dimensional_script_to_general_node_is_rejected_with_status() {
         NodeDimension::General,
     )]);
     let mut behavior = script_behavior("Game.Mover3D");
-    behavior.dimension = ScriptDimension::D3;
+    behavior.descriptor.dimension = ScriptDimension::D3.component_dimension();
     state.set_script_behavior_manifest(vec![behavior], None);
 
     let result = state.attach_script_to_node(&node_id, "Game.Mover3D");
@@ -252,7 +252,7 @@ fn attach_general_script_to_general_node_succeeds() {
         NodeDimension::General,
     )]);
     let mut behavior = script_behavior("Game.Manager");
-    behavior.dimension = ScriptDimension::General;
+    behavior.descriptor.dimension = ScriptDimension::General.component_dimension();
     state.set_script_behavior_manifest(vec![behavior], None);
 
     state

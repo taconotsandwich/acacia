@@ -1,0 +1,5 @@
+error: `help_url` must be an absolute http:// or https:// URL with a host and no whitespace
+ --> tests/fixtures/scripting/fail/script_invalid_help_url.rs:3:21
+  |
+3 | #[script(help_url = "docs/health.html")]
+  |                     ^^^^^^^^^^^^^^^^^^

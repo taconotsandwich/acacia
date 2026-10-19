@@ -201,4 +201,7 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# The field attribute parity test declares a real `#[script]` and renders its
+# manifest, so it checks the derive and the descriptor lowering together.
+acacia-script-rs = { path = "../acacia-script-rs" }
 tempfile.workspace = true

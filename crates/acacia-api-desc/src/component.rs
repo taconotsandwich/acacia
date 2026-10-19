@@ -114,6 +114,24 @@ pub struct ComponentDescriptor {
     pub category: ComponentCategory,
     #[cfg(feature = "authoring")]
     pub classification: ComponentClassification,
+    /// Where the component sits within its category in the add-component
+    /// picker: lower first, ties broken by display name.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub menu_order: i32,
+    /// The component's documentation page: an absolute http(s) URL.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help_url: Option<String>,
+    /// The component's icon: a project asset path under `assets/`.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Whether a viewport pick on a descendant selects the node carrying this
+    /// component first.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub selection_base: bool,
     /// The node dimension this component requires. Builtin descriptors classify
     /// this explicitly at construction so omitting it is a compile error.
     pub dimension: ComponentDimension,
@@ -163,6 +181,14 @@ impl ComponentDescriptor {
             category: ComponentCategory::Custom(String::new()),
             #[cfg(feature = "authoring")]
             classification: ComponentClassification::default(),
+            #[cfg(feature = "authoring")]
+            menu_order: 0,
+            #[cfg(feature = "authoring")]
+            help_url: None,
+            #[cfg(feature = "authoring")]
+            icon: None,
+            #[cfg(feature = "authoring")]
+            selection_base: false,
             dimension,
             required: Vec::new(),
             groups: Vec::new(),
@@ -220,8 +246,78 @@ impl ComponentDescriptor {
                 .validate_reference_contracts(&self.key, &field.name)?;
         }
 
+        #[cfg(feature = "authoring")]
+        self.validate_presentation()?;
+
         Ok(())
     }
+
+    #[cfg(feature = "authoring")]
+    fn validate_presentation(&self) -> Result<(), DescriptorError> {
+        if let Some(icon) = &self.icon {
+            if let Some(reason) = project_asset_path_error(icon) {
+                return Err(DescriptorError::InvalidIcon {
+                    descriptor: self.key.clone(),
+                    icon: icon.clone(),
+                    reason,
+                });
+            }
+        }
+        if let Some(url) = &self.help_url {
+            if !is_absolute_http_url(url) {
+                return Err(DescriptorError::InvalidHelpUrl {
+                    descriptor: self.key.clone(),
+                    url: url.clone(),
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(feature = "authoring")]
+fn is_zero(value: &i32) -> bool {
+    *value == 0
+}
+
+/// Why `path` is not a normalized project asset path (`assets/` then one or
+/// more segments, forward slashes, no `.` or `..`), or `None` when it is one.
+#[cfg(feature = "authoring")]
+fn project_asset_path_error(path: &str) -> Option<&'static str> {
+    if path
+        .chars()
+        .any(|c| (c.is_whitespace() && c != ' ') || c.is_control())
+        || path.trim() != path
+    {
+        return Some("it has padding or control characters");
+    }
+    if path.contains('\\') {
+        return Some("it must use forward slashes");
+    }
+    let Some(rest) = path.strip_prefix("assets/") else {
+        return Some("it must start with assets/");
+    };
+    if rest
+        .split('/')
+        .any(|segment| segment.is_empty() || segment == "." || segment == "..")
+    {
+        return Some("it must name a file without empty, . or .. segments");
+    }
+    None
+}
+
+/// Whether `url` is `http://` or `https://` followed by a host and nothing
+/// that needs escaping.
+#[cfg(feature = "authoring")]
+fn is_absolute_http_url(url: &str) -> bool {
+    let Some(rest) = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+    else {
+        return false;
+    };
+    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    host_end > 0 && !url.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
 #[cfg(feature = "authoring")]

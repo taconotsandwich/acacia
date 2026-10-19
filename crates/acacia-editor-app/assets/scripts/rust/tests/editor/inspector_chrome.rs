@@ -94,6 +94,28 @@ fn open_picker(app: &mut App, thread: &SessionThread, entity: acacia_core::Entit
     assert!(popup_open(app, entity, "component-picker-popup"));
 }
 
+/// Types `text` into the open component picker's search.
+fn search_picker(app: &mut App, entity: acacia_core::Entity, text: &str) {
+    let source = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let filter = document.element_handle("component-filter").unwrap();
+        acacia_ui::UiActionSource::new(document, document.resolve(filter).unwrap())
+    };
+    type_field(app, entity, &source, text);
+}
+
+/// The component picker row keyed `key` ("kind\nvalue"), if it is listed.
+fn picker_option(app: &App, entity: acacia_core::Entity, key: &str) -> Option<UiElementId> {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    document.collection_item_handle(
+        document.element_handle("component-options").unwrap(),
+        &acacia_ui::UiSelectionKey::Text(key.into()),
+        "component-option",
+    )
+}
+
 /// Several selected nodes read "Multiple Nodes" in a read-only name, their
 /// enabled box takes no presses, and the action band holds Slint's note in
 /// place of Add Component.
@@ -214,28 +236,8 @@ fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection
     run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     open_picker(&mut app, &thread, entity);
-    let source = {
-        let store = app.world.resource::<UiDocumentStore>();
-        let document = store.get(entity).unwrap();
-        acacia_ui::UiActionSource::new(
-            document,
-            document
-                .resolve(document.element_handle("component-filter").unwrap())
-                .unwrap(),
-        )
-    };
-    type_field(&mut app, entity, &source, "RenderLayers");
-    let option = {
-        let store = app.world.resource::<UiDocumentStore>();
-        let document = store.get(entity).unwrap();
-        document
-            .collection_item_handle(
-                document.element_handle("component-options").unwrap(),
-                &acacia_ui::UiSelectionKey::Text("Component\nRenderLayers".into()),
-                "component-option",
-            )
-            .unwrap()
-    };
+    search_picker(&mut app, entity, "RenderLayers");
+    let option = picker_option(&app, entity, "Component\nRenderLayers").unwrap();
     let point = hierarchy::center(&app, entity, option);
     click_at(&mut app, point);
     assert!(!popup_open(&app, entity, "component-picker-popup"));
@@ -257,6 +259,38 @@ fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection
         .unwrap();
     run_until_idle(&mut app);
     assert!(!popup_open(&app, entity, "component-picker-popup"));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Unfiltered, the picker heads each group with its label, and a header takes
+/// no press; a search drops the headers for a flat list.
+#[test]
+fn component_picker_heads_its_groups_until_a_search_flattens_them() {
+    let (mut app, thread, entity) = fixture();
+    node(&thread);
+    settle(&mut app);
+    let before = thread.handle().read().snapshot.nodes.clone();
+    open_picker(&mut app, &thread, entity);
+    let rows = acacia_editor::presentation::options::component_options(
+        &thread.handle().read().snapshot,
+        "",
+    );
+    let group = &rows[0];
+    assert_eq!(
+        group.kind,
+        acacia_editor::presentation::options::COMPONENT_GROUP_KIND
+    );
+    let header_key = format!("{}\n{}", group.kind, group.value);
+    let header = picker_option(&app, entity, &header_key).expect("the first header");
+    let point = hierarchy::center(&app, entity, header);
+    click_at(&mut app, point);
+    assert!(popup_open(&app, entity, "component-picker-popup"));
+    assert_eq!(thread.handle().read().snapshot.nodes, before);
+
+    search_picker(&mut app, entity, "RenderLayers");
+    assert!(picker_option(&app, entity, "Component\nRenderLayers").is_some());
+    assert!(picker_option(&app, entity, &header_key).is_none());
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

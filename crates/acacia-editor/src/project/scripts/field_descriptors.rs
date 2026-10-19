@@ -1,20 +1,21 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use acacia_api_desc::FieldDescriptor;
+use acacia_api_desc::ComponentDescriptor;
 use acacia_api_manifest::DescriptorManifest;
 
-use crate::state::{ConsoleLevel, EditorState};
+use crate::state::{ConsoleLevel, EditorState, MANAGED_SCRIPT_KEY_PREFIX};
 
-use super::{DESCRIPTOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR, SCRIPT_DESCRIPTOR_KEY_PREFIX};
+use super::{DESCRIPTOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR};
 
 /// How the sibling `descriptor_manifest.json` load went. Tracked alongside the
-/// harvested fields so the caller can emit one clear console message: every
-/// non-`Loaded` state leaves scripts field-less in the inspector, and the user
-/// deserves to know why. The status drives only the console, never the field map.
+/// harvested descriptors so the caller can emit one clear console message:
+/// every non-`Loaded` state leaves scripts field-less in the inspector, and the
+/// user deserves to know why. The status drives only the console, never the
+/// descriptor map.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::project) enum DescriptorManifestStatus {
-    /// The manifest was read and parsed. Scripts carry their fields.
+    /// The manifest was read and parsed. Scripts carry their descriptors.
     Loaded,
     /// No `descriptor_manifest.json` next to the behaviour manifest. Normal for a
     /// never-built project; only worth a console note when behaviours nonetheless
@@ -24,10 +25,10 @@ pub(in crate::project) enum DescriptorManifestStatus {
     Broken(PathBuf, String),
 }
 
-pub(in crate::project) fn load_script_field_descriptors(
+pub(in crate::project) fn load_script_descriptors(
     project_dir: &Path,
 ) -> (
-    HashMap<String, Vec<FieldDescriptor>>,
+    HashMap<String, ComponentDescriptor>,
     DescriptorManifestStatus,
 ) {
     let manifest_path = project_dir
@@ -45,8 +46,8 @@ pub(in crate::project) fn load_script_field_descriptors(
             );
         }
     };
-    let fields = match parse_validated_script_field_descriptors(&text) {
-        Ok(fields) => fields,
+    let descriptors = match parse_validated_script_descriptors(&text) {
+        Ok(descriptors) => descriptors,
         Err(reason) => {
             return (
                 HashMap::new(),
@@ -54,22 +55,23 @@ pub(in crate::project) fn load_script_field_descriptors(
             );
         }
     };
-    (fields, DescriptorManifestStatus::Loaded)
+    (descriptors, DescriptorManifestStatus::Loaded)
 }
 
-/// Parse the script field descriptors out of a `descriptor_manifest.json` body.
-/// Split from `load_script_field_descriptors` so it can be exercised without a
-/// filesystem fixture. Invalid or non-V1 manifests produce no fields.
+/// Parse the script descriptors out of a `descriptor_manifest.json` body, keyed
+/// by script full name. Split from `load_script_descriptors` so it can be
+/// exercised without a filesystem fixture. Invalid or non-V1 manifests produce
+/// no descriptors.
 #[cfg(test)]
-pub(in crate::project) fn parse_script_field_descriptors(
+pub(in crate::project) fn parse_script_descriptors(
     text: &str,
-) -> HashMap<String, Vec<FieldDescriptor>> {
-    parse_validated_script_field_descriptors(text).unwrap_or_default()
+) -> HashMap<String, ComponentDescriptor> {
+    parse_validated_script_descriptors(text).unwrap_or_default()
 }
 
-fn parse_validated_script_field_descriptors(
+fn parse_validated_script_descriptors(
     text: &str,
-) -> Result<HashMap<String, Vec<FieldDescriptor>>, String> {
+) -> Result<HashMap<String, ComponentDescriptor>, String> {
     let manifest = serde_json::from_str::<DescriptorManifest>(text)
         .map_err(|error| format!("parse error: {error}"))?;
     manifest
@@ -80,11 +82,12 @@ fn parse_validated_script_field_descriptors(
         let Some(full_name) = descriptor
             .key
             .as_str()
-            .strip_prefix(SCRIPT_DESCRIPTOR_KEY_PREFIX)
+            .strip_prefix(MANAGED_SCRIPT_KEY_PREFIX)
+            .map(str::to_owned)
         else {
             continue;
         };
-        by_full_name.insert(full_name.to_string(), descriptor.fields);
+        by_full_name.insert(full_name, descriptor);
     }
     Ok(by_full_name)
 }

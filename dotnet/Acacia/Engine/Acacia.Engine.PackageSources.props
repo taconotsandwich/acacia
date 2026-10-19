@@ -21,6 +21,7 @@
     <Compile Include="AcaciaScriptList.cs" />
     <Compile Include="AcaciaWeavedAttribute.cs" />
     <Compile Include="AcaciaWovenFieldsAttribute.cs" />
+    <Compile Include="AddComponentMenuAttribute.cs" />
     <Compile Include="Application.cs" />
     <Compile Include="AssemblyInfo.cs" />
     <Compile Include="Asset.cs" />
@@ -34,7 +35,6 @@
     <Compile Include="Cameras/CameraRef.cs" />
     <Compile Include="Cameras/CameraViewport.cs" />
     <Compile Include="Component.cs" />
-    <Compile Include="ComponentDiscovery.cs" />
     <Compile Include="ComponentRegistry.cs" />
     <Compile Include="ContinuationScheduler.cs" />
     <Compile Include="DataBridge.cs" />
@@ -61,6 +61,8 @@
     <Compile Include="GameplayRegistrationOwner.cs" />
     <Compile Include="GraphViewAsset.cs" />
     <Compile Include="GroupAttribute.cs" />
+    <Compile Include="HelpURLAttribute.cs" />
+    <Compile Include="HideInAddComponentMenuAttribute.cs" />
     <Compile Include="HideInInspectorAttribute.cs" />
     <Compile Include="Http/AcaciaHttp.Operations.cs" />
     <Compile Include="Http/AcaciaHttp.OutboundRequests.cs" />
@@ -86,6 +88,7 @@
     <Compile Include="IHandle.cs" />
     <Compile Include="IGeneratedScriptMethods.cs" />
     <Compile Include="ILifecycle.cs" />
+    <Compile Include="IconAttribute.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
     <Compile Include="InvalidEntityException.cs" />
@@ -187,6 +190,7 @@
     <Compile Include="ScriptRuntime.cs" />
     <Compile Include="ScriptThread.cs" />
     <Compile Include="ScriptContinuationScope.cs" />
+    <Compile Include="SelectionBaseAttribute.cs" />
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.CanonicalEncoding.cs" />
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.cs" />
     <Compile Include="Serialization/BinaryValueReader.cs" />

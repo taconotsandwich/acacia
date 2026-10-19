@@ -44,9 +44,6 @@ namespace Acacia.SourceGenerator
             ushort callbackMask = ComputeCallbackMask(symbol);
 
             int executionOrder = 0;
-            List<ulong> requiredComponentTypeIds = new List<ulong>();
-            List<string> requiredComponentNames = new List<string>();
-
             foreach (var attr in symbol.GetAttributes())
             {
                 if (IsExactEngineType(attr.AttributeClass, "ExecutionOrderAttribute") &&
@@ -55,18 +52,8 @@ namespace Acacia.SourceGenerator
                 {
                     executionOrder = order;
                 }
-                else if (IsExactEngineType(attr.AttributeClass, "RequireComponentAttribute") &&
-                    attr.ConstructorArguments.Length == 1 &&
-                    attr.ConstructorArguments[0].Value is INamedTypeSymbol reqType)
-                {
-                    string reqFqn = reqType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                        .Replace("global::", string.Empty);
-                    byte[] reqBytes = Encoding.UTF8.GetBytes(reqFqn);
-                    ulong reqTypeId = XxHash64.Hash(reqBytes);
-                    requiredComponentTypeIds.Add(reqTypeId);
-                    requiredComponentNames.Add(reqType.Name);
-                }
             }
+            List<RequiredComponentInfo> requiredComponents = ReadRequiredComponents(symbol);
 
             Compilation compilation = ctx.SemanticModel.Compilation;
             var referenceBuilder = new ReferenceModelBuilder(compilation);
@@ -87,9 +74,11 @@ namespace Acacia.SourceGenerator
                 ApplyReplicationPolicies(symbol, fixedNativeFields, dynamicFields);
 
             IReadOnlyList<ReferenceTypeInfo> referenceTypes = referenceBuilder.ReferenceTypes;
+            var classAttributeViolations = new List<ClassAttributeViolation>();
+            ScriptPresentationInfo presentation = ReadPresentation(symbol, classAttributeViolations);
 
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, referenceTypes, referenceBuilder.Violations, replicationViolations);
+            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponents, referenceTypes, referenceBuilder.Violations, replicationViolations, presentation, classAttributeViolations);
         }
 
         private static IReadOnlyList<ReplicatedFieldViolation> ApplyReplicationPolicies(

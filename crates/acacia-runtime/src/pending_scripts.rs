@@ -1,6 +1,7 @@
 mod attach;
 mod entries;
 mod ordering;
+mod requirements;
 mod response;
 
 #[cfg(test)]
@@ -9,6 +10,7 @@ mod tests;
 
 use attach::attach_pending_managed_scripts_in_scope;
 use entries::{collect_pending_managed_script_entries, encode_pending_managed_script_entries};
+use requirements::complete_pending_requirements;
 use response::record_pending_script_attach_failures;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -32,8 +34,10 @@ pub(crate) struct ManagedScriptAttachReport {
 /// once at boot after `load_startup_node`, and again at the end of every frame
 /// (`Phase::PostRender`, or `Schedule::end_unrendered_frame` in a frame that
 /// does not render) so node assets spawned at runtime (`World.Spawn` from a
-/// script) get their authored scripts too. Each load batch completes Awake and
-/// Enable waves before Start enters the recurring script graph.
+/// script) get their authored scripts too. What each pending script requires
+/// and the entity lacks is staged or added first, with its defaults. Each load
+/// batch completes Awake and Enable waves before Start enters the recurring
+/// script graph.
 #[cfg(test)]
 pub(crate) fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     let _ = attach_pending_managed_scripts_report(world);
@@ -42,8 +46,10 @@ pub(crate) fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
 pub(crate) fn attach_pending_managed_scripts_report(
     world: &mut acacia_ecs::World,
 ) -> ManagedScriptAttachReport {
-    let (entries, ordering_failures) = collect_pending_managed_script_entries(world);
-    if entries.is_empty() && ordering_failures.is_empty() {
+    let requirement_failures = complete_pending_requirements(world);
+    let (entries, ordering_failures) =
+        collect_pending_managed_script_entries(world, &requirement_failures);
+    if entries.is_empty() && ordering_failures.is_empty() && requirement_failures.is_empty() {
         return ManagedScriptAttachReport::default();
     }
     let mut attempted_names = entries
@@ -56,7 +62,20 @@ pub(crate) fn attach_pending_managed_scripts_report(
             .iter()
             .map(|entry| entry.script_name.clone())
     }));
-    let mut failed_details = Vec::new();
+    attempted_names.extend(
+        requirement_failures
+            .iter()
+            .map(|failure| failure.script_name.clone()),
+    );
+    let mut failed_details = requirement_failures
+        .iter()
+        .map(|failure| {
+            format!(
+                "{} on entity {:#x}: {}",
+                failure.script_name, failure.entity_bits, failure.detail
+            )
+        })
+        .collect::<Vec<_>>();
     for failure in &ordering_failures {
         let blocked = failure.blocked_names.join(", ");
         failed_details.extend(failure.entries.iter().map(|entry| {
@@ -71,9 +90,9 @@ pub(crate) fn attach_pending_managed_scripts_report(
         .map(|failure| failure.entries.len())
         .sum::<usize>();
     let mut report = ManagedScriptAttachReport {
-        attempted: entries.len() + ordering_failure_count,
+        attempted: entries.len() + ordering_failure_count + requirement_failures.len(),
         attached: 0,
-        failed: ordering_failure_count,
+        failed: ordering_failure_count + requirement_failures.len(),
         attempted_names,
         failed_details,
         missing_scripts: 0,

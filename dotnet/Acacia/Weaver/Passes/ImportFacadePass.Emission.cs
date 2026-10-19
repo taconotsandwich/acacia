@@ -81,19 +81,42 @@ public sealed partial class ImportFacadePass
                 cil.Emit(OpCodes.Call, api.SetScriptExecutionOrder);
             }
 
-            if (model.RequiredComponents.Count > 0)
+            List<ulong> requiredScripts = model.RequiredComponents
+                .Where(required => required.ScriptTypeId.HasValue)
+                .Select(required => required.ScriptTypeId!.Value)
+                .ToList();
+            if (requiredScripts.Count > 0)
             {
                 cil.Emit(OpCodes.Ldc_I8, unchecked((long)model.TypeId));
-                cil.Emit(OpCodes.Ldc_I4, model.RequiredComponents.Count);
+                cil.Emit(OpCodes.Ldc_I4, requiredScripts.Count);
                 cil.Emit(OpCodes.Newarr, module.TypeSystem.UInt64);
-                for (int i = 0; i < model.RequiredComponents.Count; i++)
+                for (int i = 0; i < requiredScripts.Count; i++)
                 {
                     cil.Emit(OpCodes.Dup);
                     cil.Emit(OpCodes.Ldc_I4, i);
-                    cil.Emit(OpCodes.Ldc_I8, unchecked((long)model.RequiredComponents[i]));
+                    cil.Emit(OpCodes.Ldc_I8, unchecked((long)requiredScripts[i]));
                     cil.Emit(OpCodes.Stelem_I8);
                 }
                 cil.Emit(OpCodes.Call, api.SetScriptRequiredComponents);
+            }
+
+            List<string> requiredNative = model.RequiredComponents
+                .Where(required => !required.ScriptTypeId.HasValue)
+                .Select(required => required.DescriptorKey)
+                .ToList();
+            if (requiredNative.Count > 0)
+            {
+                cil.Emit(OpCodes.Ldc_I8, unchecked((long)model.TypeId));
+                cil.Emit(OpCodes.Ldc_I4, requiredNative.Count);
+                cil.Emit(OpCodes.Newarr, module.TypeSystem.String);
+                for (int i = 0; i < requiredNative.Count; i++)
+                {
+                    cil.Emit(OpCodes.Dup);
+                    cil.Emit(OpCodes.Ldc_I4, i);
+                    cil.Emit(OpCodes.Ldstr, requiredNative[i]);
+                    cil.Emit(OpCodes.Stelem_Ref);
+                }
+                cil.Emit(OpCodes.Call, api.SetScriptRequiredNativeComponents);
             }
         }
 

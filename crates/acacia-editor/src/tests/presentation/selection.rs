@@ -327,3 +327,85 @@ fn hierarchy_range_uses_filtered_rows_and_viewport_empty_click_policy() {
     session.select_viewport_pick(None, false);
     assert!(session.snapshot().selected_node_ids.is_empty());
 }
+
+/// A cart whose `Game.Cart` script marks it as a selection base, with a body
+/// and a wheel under it, and an unrelated crate.
+fn session_with_a_selection_base() -> EditorSession {
+    let mut state = crate::state::EditorState::default();
+    let mut cart = crate::state::ScriptBehaviorEntry::managed(
+        "Game.Cart",
+        "Cart",
+        1,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    cart.descriptor.selection_base = true;
+    let plain = crate::state::ScriptBehaviorEntry::managed(
+        "Game.Plain",
+        "Plain",
+        2,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    state.set_script_behavior_manifest(vec![cart, plain], None);
+    let node = |id: &str, parent: Option<&str>, script: &str| {
+        let mut node = crate::state::Node::new(id, id);
+        node.parent_id = parent.map(str::to_owned);
+        node.scripts.insert(
+            script.to_owned(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        );
+        node
+    };
+    state.set_nodes(vec![
+        node("cart", None, "Game.Cart"),
+        node("body", Some("cart"), "Game.Plain"),
+        node("wheel", Some("body"), "Game.Plain"),
+        node("crate", None, "Game.Plain"),
+    ]);
+    EditorSession::from_state(state)
+}
+
+#[test]
+fn pick_selects_selection_base_then_the_child_on_a_second_click() {
+    let mut session = session_with_a_selection_base();
+    let selected = |session: &EditorSession| session.snapshot().selected_node_ids;
+
+    session.select_viewport_pick(Some("wheel"), false);
+    assert_eq!(selected(&session), ids(&["cart"]), "the nearest base first");
+    session.select_viewport_pick(Some("wheel"), false);
+    assert_eq!(
+        selected(&session),
+        ids(&["wheel"]),
+        "then the clicked child"
+    );
+    session.select_viewport_pick(Some("wheel"), false);
+    assert_eq!(selected(&session), ids(&["wheel"]), "and the child stays");
+
+    // With the body selected, between the base and the wheel, a click on the
+    // wheel reaches the wheel.
+    session.select_node("body");
+    session.select_viewport_pick(Some("wheel"), false);
+    assert_eq!(selected(&session), ids(&["wheel"]));
+
+    // Away from the object, the next click on it starts at the base again.
+    session.select_viewport_pick(Some("crate"), false);
+    assert_eq!(
+        selected(&session),
+        ids(&["crate"]),
+        "no base above the crate"
+    );
+    session.select_viewport_pick(Some("wheel"), false);
+    assert_eq!(selected(&session), ids(&["cart"]));
+    session.select_viewport_pick(Some("cart"), false);
+    assert_eq!(selected(&session), ids(&["cart"]), "a base picks itself");
+
+    // An additive click resolves the same way.
+    session.select_viewport_pick(Some("crate"), false);
+    session.select_viewport_pick(Some("body"), true);
+    assert_eq!(selected(&session), ids(&["cart", "crate"]));
+    session.select_viewport_pick(Some("body"), true);
+    assert_eq!(selected(&session), ids(&["body", "cart", "crate"]));
+}

@@ -298,3 +298,87 @@ fn reference_contract_rejects_malformed_dotted_type_names() {
             if reason.contains("valid dotted type name")
     ));
 }
+
+/// `transform_descriptor` as JSON with the presentation fields set.
+#[cfg(feature = "authoring")]
+fn presentation_json(icon: &str, help_url: &str) -> serde_json::Value {
+    let mut json = serde_json::to_value(transform_descriptor()).unwrap();
+    json["menuOrder"] = (-5).into();
+    json["helpUrl"] = help_url.into();
+    json["icon"] = icon.into();
+    json["selectionBase"] = true.into();
+    json
+}
+
+#[test]
+#[cfg(feature = "authoring")]
+fn descriptor_with_presentation_fields_round_trips() {
+    let json = presentation_json(
+        "assets/icons/transform.png",
+        "https://example.com/transform",
+    );
+    let decoded: ComponentDescriptor = serde_json::from_value(json.clone()).unwrap();
+    decoded.validate().unwrap();
+    assert_eq!(serde_json::to_value(&decoded).unwrap(), json);
+
+    // Unset, they stay out of the JSON, so manifests written before them are
+    // unchanged and still parse.
+    let plain = serde_json::to_value(transform_descriptor()).unwrap();
+    for key in ["menuOrder", "helpUrl", "icon", "selectionBase"] {
+        assert!(plain.get(key).is_none(), "{key} written while unset");
+    }
+}
+
+#[test]
+#[cfg(feature = "authoring")]
+fn descriptor_rejects_an_icon_outside_project_assets() {
+    for icon in [
+        "",
+        "icons/transform.png",
+        "/assets/icons/transform.png",
+        "C:/assets/icons/transform.png",
+        "assets",
+        "assets/",
+        "assets/../secrets.png",
+        "assets/./icons/transform.png",
+        "assets//transform.png",
+        "assets\\icons\\transform.png",
+        " assets/icons/transform.png",
+        "assets/icons/transform.png\n",
+    ] {
+        let json = presentation_json(icon, "https://example.com/transform");
+        let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
+        let error = decoded.validate().unwrap_err().to_string();
+        assert!(
+            error.contains("icon"),
+            "{icon:?} accepted or wrong error: {error}"
+        );
+    }
+}
+
+#[test]
+#[cfg(feature = "authoring")]
+fn descriptor_rejects_a_help_url_that_is_not_absolute_http() {
+    for url in [
+        "",
+        "example.com/transform",
+        "/docs/transform",
+        "ftp://example.com/transform",
+        "file:///docs/transform.html",
+        "https://",
+        "https:///transform",
+        "https://example.com/a b",
+        "javascript:alert(1)",
+    ] {
+        let json = presentation_json("assets/icons/transform.png", url);
+        let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
+        let error = decoded.validate().unwrap_err().to_string();
+        assert!(
+            error.contains("help URL"),
+            "{url:?} accepted or wrong error: {error}"
+        );
+    }
+    let json = presentation_json("assets/icons/transform.png", "http://localhost:8080/docs");
+    let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
+    decoded.validate().unwrap();
+}

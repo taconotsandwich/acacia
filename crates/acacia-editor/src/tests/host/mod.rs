@@ -596,14 +596,14 @@ fn script_attach_host() -> (EditorFixture, String) {
     let mut state = EditorState::default();
     state.set_nodes(vec![node]);
     state.set_script_behavior_manifest(
-        vec![crate::state::ScriptBehaviorEntry {
-            full_name: "Game.SampleBehaviour".to_string(),
-            simple_name: "SampleBehaviour".to_string(),
-            type_id: 1,
-            callback_mask: 0,
-            dimension: crate::state::ScriptDimension::General,
-            fields: Vec::new(),
-        }],
+        vec![crate::state::ScriptBehaviorEntry::managed(
+            "Game.SampleBehaviour".to_string(),
+            "SampleBehaviour".to_string(),
+            1,
+            0,
+            crate::state::ScriptDimension::General,
+        )
+        .unwrap()],
         None,
     );
     (

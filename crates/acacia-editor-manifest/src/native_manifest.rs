@@ -3,15 +3,17 @@
 use std::path::Path;
 
 use acacia_api_desc::{
-    DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType, FieldVisibility,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
+    DescriptorKey, DescriptorRef, DescriptorValue, FieldAttribute, FieldDescriptor, FieldType,
+    FieldVisibility,
 };
 use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson};
 use serde::Serialize;
 
 const SCHEMA_VERSION: u32 = 1;
-/// Rust scripts carry no authored dimension; the editor's manifest spells that
-/// as the general one.
-const DIMENSION: &str = "general";
+/// The descriptor key prefix of a Rust script: `script://Rust/<crate>::<Type>`.
+/// C# scripts sit under `script://GameAssembly/`, so the two never collide.
+const SCRIPT_KEY_PREFIX: &str = "script://Rust/";
 pub(super) const FILE_NAME: &str = "native_behavior_manifest.json";
 pub(super) const DATA_FILE_NAME: &str = "native_data_manifest.json";
 
@@ -33,8 +35,10 @@ struct NativeBehaviorEntry {
     type_id: u64,
     #[serde(rename = "callbackMask")]
     callback_mask: u16,
-    dimension: String,
-    fields: Vec<FieldDescriptor>,
+    /// The script's whole component descriptor, the same shape a C# script's
+    /// descriptor manifest carries: presentation, classification, dimension
+    /// and fields.
+    descriptor: ComponentDescriptor,
 }
 
 #[derive(Serialize)]
@@ -126,15 +130,101 @@ fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> R
 }
 
 fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, String> {
-    let fields = document_fields(&script.fields, &script.name)?;
     let full_name = script.name.clone();
+    let name = short_name(&full_name);
     Ok(NativeBehaviorEntry {
-        name: short_name(&full_name),
+        descriptor: script_descriptor(script, &name)?,
+        name,
         full_name,
         type_id: script.type_id,
         callback_mask: script.callback_mask,
-        dimension: DIMENSION.to_owned(),
-        fields,
+    })
+}
+
+/// The component descriptor of one Rust script. A Rust script authors no node
+/// dimension, so it attaches to any node, as a C# `AcaciaScript` does.
+fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescriptor, String> {
+    let key = DescriptorKey::new(format!("{SCRIPT_KEY_PREFIX}{}", script.name))
+        .map_err(|error| format!("{}: not a descriptor key: {error}", script.name))?;
+    let (category, display_name) = menu_place(script, name)?;
+    let classification = if script.hide_in_menu {
+        ComponentClassification {
+            authoring: false,
+            hidden: true,
+            ..ComponentClassification::authoring()
+        }
+    } else {
+        ComponentClassification::authoring()
+    };
+    let mut descriptor = ComponentDescriptor::new(key, name, ComponentDimension::Any)
+        .with_authoring(display_name, category, classification);
+    descriptor.menu_order = script.menu_order;
+    descriptor.help_url = script.help_url.clone();
+    descriptor.icon = script.icon.clone();
+    descriptor.selection_base = script.selection_base;
+    descriptor.required = script
+        .requires
+        .iter()
+        .map(|required| {
+            required_ref(required).ok_or_else(|| {
+                format!(
+                    "{}: requires {required:?}, not a component name",
+                    script.name
+                )
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    descriptor.fields = document_fields(&script.fields, &script.name)?;
+    descriptor
+        .validate()
+        .map_err(|error| format!("{}: {error}", script.name))?;
+    Ok(descriptor)
+}
+
+/// What one name a script requires refers to: a derived `<crate>::<Type>`
+/// name is that Rust script, and a plain identifier is the engine component
+/// registered under it, keyed the way the node registry keys it.
+fn required_ref(name: &str) -> Option<DescriptorRef> {
+    if name.contains("::") {
+        return DescriptorKey::new(format!("{SCRIPT_KEY_PREFIX}{name}"))
+            .ok()
+            .map(DescriptorRef::new);
+    }
+    let identifier = !name.is_empty()
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    identifier.then(|| acacia_node::default_descriptor_ref_for_component(name))
+}
+
+/// The category and display name a script's menu path places it under:
+/// `Group/Name` is the custom category `Group` and the name `Name` (a group
+/// may itself hold `/`), a one-segment path is that name in the Scripting
+/// category, and no path keeps the type's short name there.
+fn menu_place(script: &ScriptJson, name: &str) -> Result<(ComponentCategory, String), String> {
+    let Some(path) = script.menu.as_deref() else {
+        return Ok((ComponentCategory::Scripting, name.to_owned()));
+    };
+    if script.hide_in_menu {
+        return Err(format!(
+            "{}: a script hidden from the menu cannot name the menu path {path:?}",
+            script.name
+        ));
+    }
+    if path
+        .split('/')
+        .any(|segment| segment.trim().is_empty() || segment.trim() != segment)
+    {
+        return Err(format!(
+            "{}: menu path {path:?} has an empty or padded segment",
+            script.name
+        ));
+    }
+    Ok(match path.rsplit_once('/') {
+        Some((group, display)) => (
+            ComponentCategory::Custom(group.to_owned()),
+            display.to_owned(),
+        ),
+        None => (ComponentCategory::Scripting, path.to_owned()),
     })
 }
 
@@ -173,16 +263,68 @@ fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescrip
             })?;
             let ty = field_type_for(kind, field.list, field.asset_type.as_deref())
                 .map_err(|error| format!("{owner}.{}: {error}", field.name))?;
+            let attributes: Vec<FieldAttribute> = field
+                .attributes
+                .iter()
+                .map(|attribute| FieldAttribute {
+                    name: attribute.name.clone(),
+                    arguments: attribute.arguments.clone(),
+                })
+                .collect();
+            let hidden = attributes
+                .iter()
+                .any(|attribute| attribute.name == HIDE_IN_INSPECTOR);
             Ok(FieldDescriptor {
                 name: field.name.clone(),
-                display_name: field.name.clone(),
+                display_name: display_name(&field.name),
                 default_value: field.default.clone().map(DescriptorValue),
                 ty,
-                attributes: Vec::new(),
-                visibility: FieldVisibility::default(),
+                attributes,
+                visibility: FieldVisibility {
+                    editor_visible: !hidden,
+                    ..FieldVisibility::default()
+                },
             })
         })
         .collect()
+}
+
+/// The attribute that keeps a field out of the inspector; it still
+/// serializes and stays visible to scripts.
+const HIDE_IN_INSPECTOR: &str = "HideInInspector";
+
+/// The inspector label of a field named `name`, by the rule the C# generator
+/// applies to a C# script's fields: `_` and `-` become one space, a capital
+/// after a lowercase letter or digit starts a new word, and the first
+/// character is capitalized. `max_health` reads "Max health".
+fn display_name(name: &str) -> String {
+    let mut label = String::with_capacity(name.len());
+    let mut previous_was_lower = false;
+    for ch in name.chars() {
+        if ch == '_' || ch == '-' {
+            if !label.is_empty() && !label.ends_with(' ') {
+                label.push(' ');
+            }
+            previous_was_lower = false;
+            continue;
+        }
+        if ch.is_uppercase() && previous_was_lower {
+            label.push(' ');
+        }
+        label.push(ch);
+        previous_was_lower = ch.is_lowercase() || ch.is_numeric();
+    }
+    let mut chars = label.chars();
+    match chars.next() {
+        None => name.to_owned(),
+        Some(first) => {
+            let mut upper = first.to_uppercase();
+            match (upper.next(), upper.next()) {
+                (Some(single), None) => core::iter::once(single).chain(chars).collect(),
+                _ => label,
+            }
+        }
+    }
 }
 
 /// The editor-facing type of one `#[field]`. A list field records its *element*
