@@ -9,9 +9,9 @@ use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
     ComponentTypeDeclaration, EditorHookDeclaration, EditorOverlayDeclaration,
     EditorSettingsPageDeclaration, EditorToolDeclaration, EditorWindowDeclaration,
-    GizmoDrawerDeclaration,
-    InspectorEditorDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration,
-    MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration, EDITOR_HOOK_KINDS,
+    GizmoDrawerDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
+    ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
+    EDITOR_HOOK_KINDS,
 };
 
 /// Render the editor extensions linked into this project image.

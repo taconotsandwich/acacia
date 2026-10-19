@@ -52,8 +52,8 @@ pub use ::linkme;
 /// [`EDITOR_DECLARATIONS`] like a hand-written declaration.
 pub use acacia_script_rs_derive::{
     draw_gizmo, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
-    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode,
-    overlay, settings_page,
+    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
+    settings_page,
 };
 
 /// One editor extension, declared by one plugin.
