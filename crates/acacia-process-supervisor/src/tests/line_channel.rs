@@ -31,6 +31,24 @@ fn close_after_shutdown_exchange_sends_no_extra_frame_and_preserves_exit_status(
 
 #[test]
 #[cfg(unix)]
+fn a_spawned_child_speaks_over_one_socket_that_ends_when_this_side_closes() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg(
+        "IFS= read -r request; \
+         if test -S /dev/stdin && test -S /dev/stdout; then printf 'socket\\n'; \
+         else printf 'not a socket\\n'; fi; \
+         if IFS= read -r extra; then exit 19; fi; exit 0",
+    );
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(2)).unwrap();
+    assert_eq!(
+        channel.exchange("kind\n".to_owned()).unwrap(),
+        ("socket\n".to_owned(), true)
+    );
+    assert!(channel.close(None).unwrap().unwrap().success());
+}
+
+#[test]
+#[cfg(unix)]
 fn final_partial_frame_is_returned_for_the_callers_protocol_validation() {
     let mut command = Command::new("/bin/sh");
     command
