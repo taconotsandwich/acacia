@@ -2,6 +2,7 @@ use acacia_api_desc::FieldType;
 
 use super::command_state::EditorCommand;
 use super::console::ConsoleEntry;
+use super::field_hints::clamp_to_range;
 use super::field_path::{
     array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value, ComponentArrayOp, FieldPathSeg,
@@ -72,18 +73,13 @@ impl EditorState {
             })?;
         let existing = (!nested).then(|| table.get(field).cloned()).flatten();
 
-        let descriptor_root_ty = self
-            .find_script_behavior(script)
-            .and_then(|behavior| {
-                behavior
-                    .descriptor
-                    .fields
-                    .iter()
-                    .find(|f| f.name == root_field)
-            })
-            .map(|f| f.ty.clone());
-        let parsed = match &descriptor_root_ty {
-            Some(root_ty) => {
+        let descriptor_root = self.find_script_behavior(script).and_then(|behavior| {
+            let fields = &behavior.descriptor.fields;
+            let root = fields.iter().find(|f| f.name == root_field)?;
+            Some((fields, &root.ty))
+        });
+        let parsed = match descriptor_root {
+            Some((fields, root_ty)) => {
                 let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
                     invalid_script_field(
                         script,
@@ -92,7 +88,8 @@ impl EditorState {
                         "field path does not match the script's shape",
                     )
                 })?;
-                parse_component_field_value(leaf_ty, value, script, field)?
+                let parsed = parse_component_field_value(leaf_ty, value, script, field)?;
+                clamp_to_range(fields, &segments, parsed)
             }
             None => {
                 if nested {

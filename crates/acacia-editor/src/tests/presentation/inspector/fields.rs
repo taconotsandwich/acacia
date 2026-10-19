@@ -13,6 +13,7 @@ fn section_header_row_marks_kind_rollup_and_fold() {
         enabled: true,
         enableable: true,
         collapsed: true,
+        collapsed_foldouts: Vec::new(),
         icon: None,
         help_url: None,
     };
@@ -38,6 +39,7 @@ fn section_header_row_marks_kind_rollup_and_fold() {
         enabled: false,
         enableable: true,
         collapsed: false,
+        collapsed_foldouts: Vec::new(),
         icon: None,
         help_url: None,
     };
@@ -64,6 +66,7 @@ fn inspector_section_rows_omits_internal_node_fields() {
         enabled: true,
         enableable: false,
         collapsed: false,
+        collapsed_foldouts: Vec::new(),
         icon: None,
         help_url: None,
     };
@@ -102,6 +105,7 @@ fn material_section_rows_reach_the_bridge_editable_and_unprefixed() {
         enabled: true,
         enableable: false,
         collapsed: false,
+        collapsed_foldouts: Vec::new(),
         icon: None,
         help_url: None,
     };

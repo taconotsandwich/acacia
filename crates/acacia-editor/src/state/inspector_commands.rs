@@ -3,10 +3,14 @@ use super::component_tables::component_default_table;
 use super::console::ConsoleEntry;
 use super::field_path::default_value_for_type;
 use super::field_values::invalid_component_input;
+use super::node_instance_overrides::{
+    prune_overrides, remove_override_owner, remove_override_refs, set_override_owner_removed,
+    set_override_owner_table, set_override_refs, v1_override_delta,
+};
 use super::requirements::with_requirements;
 use super::{
     component_attaches_to, component_dimension_label, dimension_label, EditorState,
-    EditorStateError, NodeDimension,
+    EditorStateError, Node, NodeDimension,
 };
 
 impl EditorState {
@@ -19,7 +23,15 @@ impl EditorState {
             .find_component_descriptor(component)
             .cloned()
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
+        // A node instance's root and members are expanded from its source, so
+        // what they hold is the source's node with the instance's overrides.
+        let instance = self.expansion.contains_key(node_id);
+        let nodes = if instance {
+            &self.expanded_nodes
+        } else {
+            &self.nodes
+        };
+        let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "inspector",
@@ -30,9 +42,9 @@ impl EditorState {
         // direct session call, an automation, a stale UI): a `Requires2D`/
         // `Requires3D` component lands only on a matching node, and a general node
         // accepts only `Any` components.
-        let node_dim = self.nodes[index].dimension();
+        let node_dim = node.dimension();
         if !component_attaches_to(descriptor.dimension, node_dim) {
-            let label_name = self.nodes[index].label_for_status();
+            let label_name = node.label_for_status();
             self.console_entries.push(ConsoleEntry::warn(
                 format!(
                     "Cannot attach {} ({}) to {label_name}: a {} node accepts only {} components.",
@@ -54,11 +66,11 @@ impl EditorState {
                 node_dim: dimension_label(node_dim),
             });
         }
-        if self.nodes[index].components.contains_key(&descriptor.name) {
+        if node.components.contains_key(&descriptor.name) {
             return Ok(());
         }
 
-        let mut next_node = self.nodes[index].clone();
+        let mut next_node = node.clone();
         next_node.components.insert(
             descriptor.name.clone(),
             acacia_binary::Value::Table(component_default_table(&descriptor)),
@@ -68,9 +80,21 @@ impl EditorState {
             .map_err(|message| invalid_component_input(&descriptor.name, "", "", message))?;
         next_node.refresh_inspector_fields();
 
-        let label_name = self.nodes[index].label_for_status();
+        let label_name = node.label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        if instance {
+            let (root, overrides) =
+                self.instance_overrides_holding(node_id, &node, &next_node, &descriptor.name)?;
+            after.nodes[root].overrides = overrides;
+            after.nodes[root].refresh_inspector_fields();
+        } else {
+            let index = self
+                .nodes
+                .iter()
+                .position(|node| node.id == node_id)
+                .expect("the node was found among the world's nodes");
+            after.nodes[index] = next_node;
+        }
         after.selection = SelectionState::node(node_id.to_string());
         after.viewport_status = format!(
             "Attached {} to {label_name}{}.",
@@ -85,6 +109,59 @@ impl EditorState {
             after,
         });
         Ok(())
+    }
+
+    /// The overrides of the node instance holding `node_id`, which expanded
+    /// as `before`, once the node holds `after`'s components and references,
+    /// with the index of the instance's root. Each component `after` adds or
+    /// changes is no longer removed and overrides its source node with its
+    /// table, or drops its override where the table is the source's again.
+    fn instance_overrides_holding(
+        &self,
+        node_id: &str,
+        before: &Node,
+        after: &Node,
+        component: &str,
+    ) -> Result<(usize, Option<acacia_binary::Table>), EditorStateError> {
+        let meta = &self.expansion[node_id];
+        let key = meta.source_node_key.as_str();
+        let root = self
+            .nodes
+            .iter()
+            .position(|node| node.id == meta.instance_root_id)
+            .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
+        let mut overrides =
+            v1_override_delta(self.nodes[root].overrides.as_ref(), &meta.instance_root_id)?;
+        for (name, value) in &after.components {
+            if before.components.get(name) == Some(value) {
+                continue;
+            }
+            set_override_owner_removed(&mut overrides, key, "removed_components", name, false);
+            let table = value.as_table().cloned().unwrap_or_default();
+            let source = meta.source_baseline_components.get(name);
+            if source.and_then(acacia_binary::Value::as_table) == Some(&table) {
+                remove_override_owner(&mut overrides, key, "components", name);
+            } else {
+                set_override_owner_table(&mut overrides, key, "components", name, table);
+            }
+        }
+        if after.refs != before.refs {
+            if after.refs == meta.source_baseline_refs {
+                remove_override_refs(&mut overrides, key);
+            } else {
+                let refs = acacia_binary::to_value(&after.refs).map_err(|error| {
+                    invalid_component_input(
+                        component,
+                        "",
+                        "",
+                        format!("serialized-reference override: {error}"),
+                    )
+                })?;
+                set_override_refs(&mut overrides, key, refs);
+            }
+        }
+        prune_overrides(&mut overrides);
+        Ok((root, (!overrides.is_empty()).then_some(overrides)))
     }
 
     pub fn remove_component_from_node(

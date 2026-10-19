@@ -10,10 +10,11 @@ use super::reference_field_commands::{
     reference_role_display, reference_role_option_values, reference_role_variants,
     EditorReferenceRole,
 };
+use super::FieldHints;
 use super::{
-    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field,
-    reference_picker_display, reference_type_option_values, resolve_layer_names, EditorState, Node,
-    ScriptBehaviorEntry,
+    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
+    ordered, place_in_foldouts, reference_picker_display, reference_type_option_values,
+    resolve_layer_names, EditorState, Node, ScriptBehaviorEntry,
 };
 
 impl EditorState {
@@ -108,7 +109,8 @@ impl EditorState {
                     .unwrap_or_default()
             })
             .unwrap_or_default();
-        for field in behavior.editor_visible_fields() {
+        let shown = ordered(behavior.editor_visible_fields());
+        for field in shown.iter().copied() {
             let stored = table.get(&field.name);
             let value = reference_picker_display(
                 &field.ty,
@@ -119,11 +121,7 @@ impl EditorState {
             .unwrap_or_else(|| {
                 format_component_field(&field.ty, stored, field.default_value.as_ref())
             });
-            let name = if field.display_name.is_empty() {
-                field.name.as_str()
-            } else {
-                field.display_name.as_str()
-            };
+            let name = field_label(field);
             let (editor_kind, mut enum_variants, editable) =
                 editor_kind_for_descriptor_field(field);
             // A C# `[Flags]` script field shares the layer-mask checklist: its
@@ -166,6 +164,7 @@ impl EditorState {
                         array_index: -1,
                         fixed_size: false,
                         asset_type: None,
+                        hints: FieldHints::of(field),
                     });
                 }
                 for (collection_path, count) in collection_counts
@@ -188,6 +187,7 @@ impl EditorState {
                         array_index: -1,
                         fixed_size: false,
                         asset_type: None,
+                        hints: FieldHints::of(field),
                     });
                 }
                 for role in roles {
@@ -221,6 +221,7 @@ impl EditorState {
                         array_index: reference_role_array_index(&role.path),
                         fixed_size: false,
                         asset_type: None,
+                        hints: FieldHints::of(field),
                     });
                 }
                 if had_roles || matches!(&field.ty, FieldType::Array { .. }) {
@@ -261,6 +262,7 @@ impl EditorState {
                         array_index: -1,
                         fixed_size: false,
                         asset_type: None,
+                        hints: FieldHints::of(field),
                     });
                     if let Some(items) = elements {
                         for (index, item) in items.iter().enumerate() {
@@ -282,6 +284,7 @@ impl EditorState {
                                 // move/remove structure strip.
                                 fixed_size: false,
                                 asset_type: asset_type_for_field(element),
+                                hints: FieldHints::of(field),
                             });
                         }
                     }
@@ -307,8 +310,10 @@ impl EditorState {
                 array_index: -1,
                 fixed_size: false,
                 asset_type: asset_type_for_field(&field.ty),
+                hints: FieldHints::of(field),
             });
         }
+        place_in_foldouts(&mut rows, &shown);
         rows
     }
 }

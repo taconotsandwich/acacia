@@ -1,11 +1,23 @@
-//! A tick reads the running world only for a panel that shows it.
+//! A tick reads the running world only for a panel that shows it, and
+//! reads it again for one once a game on a loop of its own moved on unread.
+
+use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+
+use acacia_editor::panels::{ASSET_PREVIEW, ASSET_STRUCTURE};
+use acacia_editor::play::{
+    PlayError, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport,
+    PlayWorldDiff, PlayWorldQuery,
+};
+use acacia_editor::presentation::hierarchy::world_hierarchy_rows;
+use acacia_node::{NodeData, NodeFile};
+use uuid::Uuid;
 
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
 use crate::test_play_backend::{session, Backend};
 use crate::viewport_contract::ViewportRenderer;
-use acacia_editor::panels::{ASSET_PREVIEW, ASSET_STRUCTURE};
-use std::sync::atomic::Ordering;
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
@@ -72,6 +84,159 @@ fn a_tick_asks_for_no_world_while_no_panel_shows_it() {
         entered + 1,
         "the editor holds the world it read"
     );
+    session.exit_play_mode().unwrap();
+    render.shutdown();
+}
+
+/// A game on a loop of its own, as the play child runs it: it moves on
+/// between the polls that read it. The test changes its world the way the
+/// game would.
+#[derive(Debug, Default)]
+struct Looping {
+    world: Arc<Mutex<Vec<NodeData>>>,
+    active: bool,
+}
+
+impl PlayModeBackend for Looping {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(&mut self, world: &NodeFile, _root: &Path) -> Result<PlayStepResult, PlayError> {
+        self.active = true;
+        *self.world.lock().unwrap() = world.nodes.clone();
+        Ok(PlayStepResult::default())
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        Ok(PlayStepResult {
+            frame: u64::from(frames),
+            logs: Vec::new(),
+        })
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        self.active = false;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        Err(PlayError::backend("the editor reads the world as diffs"))
+    }
+
+    fn snapshot_since(&mut self, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
+        let nodes = self.world.lock().unwrap().clone();
+        Ok(PlayWorldDiff::whole(query, nodes, None))
+    }
+
+    fn set_run_mode(&mut self, _mode: PlayRunMode) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
+        let world = world.map(|query| {
+            self.snapshot_since(query)
+                .map_err(|error| error.to_string())
+        });
+        Ok(PlayProgress {
+            world,
+            ..PlayProgress::default()
+        })
+    }
+
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+type World = Arc<Mutex<Vec<NodeData>>>;
+
+/// Play on a loop of its own, run by a first tick that draws the scene
+/// view and lists the Hierarchy. The Inspector is closed, so only those two
+/// read the world.
+fn looping() -> (EditorSession, World, RenderCoordinator, DockState) {
+    let backend = Looping::default();
+    let world = Arc::clone(&backend.world);
+    let mut session = session(backend);
+    session.enter_play_mode().unwrap();
+    let render = render();
+    let mut dock = DockState::new();
+    dock.toggle_panel(INSPECTOR);
+    assert!(dock.is_viewport_visible() && dock.is_panel_visible(WORLD_HIERARCHY));
+    tick(&render, &mut session, &dock);
+    assert_eq!(hierarchy(&session), ["Root"]);
+    (session, world, render, dock)
+}
+
+/// A node the game spawns at the root, shaped like the root.
+fn spawn(world: &World, name: &str) {
+    let mut world = world.lock().unwrap();
+    let mut node = world[0].clone();
+    node.id = Uuid::new_v4();
+    node.name = name.into();
+    world.push(node);
+}
+
+fn hierarchy(session: &EditorSession) -> Vec<String> {
+    world_hierarchy_rows(&session.snapshot())
+        .into_iter()
+        .map(|row| row.name)
+        .collect()
+}
+
+#[test]
+fn a_hierarchy_shown_again_in_paused_play_lists_what_the_game_did_while_hidden() {
+    let (mut session, world, render, mut dock) = looping();
+    dock.select_panel(ASSET_PREVIEW);
+    assert!(!dock.is_viewport_visible() && !dock.is_game_view_visible());
+    tick(&render, &mut session, &dock);
+    dock.select_panel(ASSET_STRUCTURE);
+    tick(&render, &mut session, &dock);
+
+    spawn(&world, "Bullet");
+    tick(&render, &mut session, &dock);
+    session.pause_play_mode().unwrap();
+    tick(&render, &mut session, &dock);
+
+    dock.select_panel(WORLD_HIERARCHY);
+    assert!(
+        tick(&render, &mut session, &dock).play_world_changed,
+        "the game moved on while nothing read it"
+    );
+    assert_eq!(hierarchy(&session), ["Root", "Bullet"]);
+    session.exit_play_mode().unwrap();
+    render.shutdown();
+}
+
+#[test]
+fn a_shown_hierarchy_follows_a_game_that_runs_while_no_view_draws_it() {
+    let (mut session, world, render, mut dock) = looping();
+    dock.select_panel(ASSET_PREVIEW);
+    tick(&render, &mut session, &dock);
+
+    spawn(&world, "Bullet");
+    assert!(tick(&render, &mut session, &dock).play_world_changed);
+    assert_eq!(hierarchy(&session), ["Root", "Bullet"]);
+    assert!(
+        !tick(&render, &mut session, &dock).play_world_changed,
+        "a world read again unchanged changes nothing"
+    );
+    session.exit_play_mode().unwrap();
+    render.shutdown();
+}
+
+#[test]
+fn pausing_reads_what_the_game_did_after_its_last_poll() {
+    let (mut session, world, render, dock) = looping();
+
+    spawn(&world, "Bullet");
+    session.pause_play_mode().unwrap();
+    assert!(tick(&render, &mut session, &dock).play_world_changed);
+    assert_eq!(hierarchy(&session), ["Root", "Bullet"]);
     session.exit_play_mode().unwrap();
     render.shutdown();
 }

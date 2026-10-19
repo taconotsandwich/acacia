@@ -10,6 +10,8 @@ use crate::play::{
 mod commands;
 mod domain;
 mod frames;
+mod live_edits;
+mod running_node;
 mod world;
 
 /// The running world as the editor last heard of it, for a surface that

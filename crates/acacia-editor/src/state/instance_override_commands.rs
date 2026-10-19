@@ -1,7 +1,9 @@
-use acacia_api_desc::{FieldId, FieldType};
+use acacia_api_desc::FieldId;
 use acacia_node::NodeFile;
 
 use super::command_state::{EditorCommand, SelectionState};
+use super::field_hints::clamp_to_range;
+use super::field_path::FieldPathSeg;
 use super::field_values::parse_component_field_value;
 use super::node_instance_overrides::{
     apply_node_asset_overrides_to_node_file, prune_overrides, remove_override_field,
@@ -25,24 +27,29 @@ enum OverrideDeltaTarget {
 }
 
 impl EditorState {
-    /// Resolve a component field's [`FieldType`] from the manifest.
-    fn component_field_type(
+    /// Parse `value` for a component field by its type in the manifest,
+    /// clamped to the field's `Range`.
+    fn parse_component_field(
         &self,
         component: &str,
         field: &str,
-    ) -> Result<FieldType, EditorStateError> {
+        value: &str,
+    ) -> Result<acacia_binary::Value, EditorStateError> {
         let descriptor = self
             .find_component_descriptor(component)
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
-        descriptor
+        let ty = &descriptor
             .fields
             .iter()
             .find(|candidate| candidate.name == field)
-            .map(|candidate| candidate.ty.clone())
             .ok_or_else(|| EditorStateError::UnknownComponentField {
                 component: component.to_string(),
                 field: field.to_string(),
-            })
+            })?
+            .ty;
+        let parsed = parse_component_field_value(ty, value, component, field)?;
+        let path = [FieldPathSeg::Key(field.to_string())];
+        Ok(clamp_to_range(&descriptor.fields, &path, parsed))
     }
 
     /// Resolve how an override delta on `component.field` must be encoded for
@@ -78,8 +85,7 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
-        let field_ty = self.component_field_type(component, field)?;
-        let parsed = parse_component_field_value(&field_ty, value, component, field)?;
+        let parsed = self.parse_component_field(component, field, value)?;
         self.set_instance_override_value(meta, component, field, parsed)
     }
 

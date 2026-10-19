@@ -20,10 +20,10 @@ use crate::{
 use super::{EditorSession, InspectorFieldEdit, InspectorNodeAction};
 
 /// The live edits a backend received, as (node name, edited part).
-type LiveEdits = Arc<Mutex<Vec<(String, LiveNodeEdit)>>>;
+pub(super) type LiveEdits = Arc<Mutex<Vec<(String, LiveNodeEdit)>>>;
 
 #[derive(Debug)]
-struct LifecycleBackend {
+pub(super) struct LifecycleBackend {
     active: bool,
     world: Option<NodeFile>,
     enter_logs: Vec<PlayLog>,
@@ -40,7 +40,7 @@ impl LifecycleBackend {
         }
     }
 
-    fn recording(live_edits: &LiveEdits) -> Self {
+    pub(super) fn recording(live_edits: &LiveEdits) -> Self {
         Self {
             active: false,
             world: None,
@@ -416,6 +416,11 @@ fn settings_edits_report_next_play_only_when_changed_during_active_play() {
 
 /// A world with one 3D node, Lamp, that carries an enableable Light.
 pub(super) fn lamp_session() -> EditorSession {
+    EditorSession::from_state(lamp_state())
+}
+
+/// The authored state of [`lamp_session`], Lamp selected.
+pub(super) fn lamp_state() -> EditorState {
     let mut light = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Light").unwrap(),
         "Light",
@@ -453,7 +458,7 @@ pub(super) fn lamp_session() -> EditorSession {
     );
     state.set_nodes(vec![lamp]);
     state.select_node(&id);
-    EditorSession::from_state(state)
+    state
 }
 
 pub(super) fn inspector(session: &EditorSession) -> InspectorPanel {

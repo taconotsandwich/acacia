@@ -1040,6 +1040,7 @@ dependencies = [
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",
+ "acacia-ui-style",
  "acacia-window",
  "pollster 1.0.1",
  "serde",

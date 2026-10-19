@@ -40,16 +40,27 @@ impl InspectorTarget {
             target.enabled = true;
             return target;
         }
-        if let Some(node) = snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == snapshot.inspector_target_id)
-        {
+        let id = &snapshot.inspector_target_id;
+        let authored = snapshot.nodes.iter().find(|node| &node.id == id);
+        let node = authored.or_else(|| {
+            // A node the running game created is in its world alone.
+            snapshot
+                .play_nodes
+                .as_deref()?
+                .iter()
+                .find(|node| &node.id == id)
+        });
+        if let Some(node) = node {
             target.has_selection = true;
             target.name = node.name.clone();
-            target.source = "World Node".into();
+            target.source = if authored.is_some() {
+                "World Node"
+            } else {
+                "Running Node"
+            }
+            .into();
             target.target_type = "node".into();
-            target.can_rename = true;
+            target.can_rename = authored.is_some();
             target.has_enabled_toggle = true;
             target.enabled = node.active;
             return target;

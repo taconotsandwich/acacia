@@ -77,8 +77,9 @@
     <div class="inspector-row" data-item-key="$key" data-bind-class="$item.kind" focusable="false">
       <div id="field-header" class="inspector-section" data-bind-visible="$item.section" data-bind-class="$item.header">
         <div class="field-accent" data-bind-visible="$item.accent"></div>
-        <div id="field-fold" class="field-fold" data-action="inspector-section">
-          <label class="field-title" data-bind-class="$item.title-tone" data-bind-text="$item.section-title"></label>
+        <div id="field-fold" class="field-fold" data-action="inspector-section" data-bind-class="$item.fold-class">
+          <div id="field-icon" class="field-icon" data-bind-visible="$item.icon-visible"><div id="field-icon-default" class="asset-icon field-icon-default" data-bind-class="$item.default-icon"></div><img id="field-icon-image" class="field-icon-image"></div>
+          <label id="field-title" class="field-title" data-bind-class="$item.title-tone" data-bind-text="$item.section-title"></label>
         </div>
         <button id="field-section" class="field-chevron" data-action="inspector-section" focusable="false" context-menu="none">
           <img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
@@ -90,6 +91,7 @@
         <toggle id="field-section-enabled" focusable="false" data-bind-visible="$item.section-toggle" data-bind-enabled="$item.section-editable" data-bind-checked="$item.section-enabled"></toggle>
         <ui-use component="bound-tooltip" text="$item.section-tooltip" anchor="field-section-enabled" align="start"></ui-use>
         <button id="field-menu" class="icon-button" data-action="inspector-component-menu" data-bind-visible="$item.removable" focusable="false"><img src="project://assets/ui/icons/ellipsis-vertical.png"><ui-use component="tooltip" text="Component actions"></ui-use></button>
+        <button id="field-help" class="icon-button" data-action="inspector-help" data-bind-visible="$item.has-help" focusable="false"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="Open reference page"></ui-use></button>
       </div>
       <button id="field-ui-section" class="ui-section-band" data-action="inspector-section" data-bind-visible="$item.ui-section" focusable="false">
         <img class="ui-section-chevron" src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
@@ -97,6 +99,12 @@
         <img class="ui-section-icon" src="project://assets/ui/icons/rectangle-group.png">
         <label class="ui-section-title" data-bind-text="$item.section-title"></label>
         <ui-use component="bound-tooltip" text="$item.fold-tooltip" align="start" offset="3" variant="section-tip"></ui-use>
+      </button>
+      <button id="field-foldout" class="field-foldout" data-action="inspector-section" data-bind-visible="$item.foldout" focusable="false" context-menu="none">
+        <img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
+        <img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded">
+        <label class="field-foldout-title" data-bind-text="$item.section-title"></label>
+        <ui-use component="bound-tooltip" text="$item.fold-tooltip" align="start" offset="3"></ui-use>
       </button>
       <div class="ui-style-section" data-bind-visible="$item.style-section">
         <label class="ui-style-name" data-bind-text="$item.name"></label>
@@ -122,8 +130,10 @@
         <label class="ui-element-tag" data-bind-text="$item.x"></label>
       </button>
       <div class="inspector-field" data-bind-visible="$item.field" data-bind-class="$item.field-state">
-        <label class="field-name" data-bind-text="$item.name"></label>
+        <label id="field-name" class="field-name" data-bind-text="$item.name"></label>
+        <ui-use component="bound-tooltip" text="$item.name-tooltip" anchor="field-name" align="start"></ui-use>
         <div id="field-swatch" class="field-swatch" data-bind-class="$item.swatch-class" data-bind-visible="$item.color"></div>
+        <slider id="field-range" class="flat-slider field-range" min="0" max="1" data-bind-value="$item.range-value" data-bind-visible="$item.range" data-bind-enabled="$item.editable" accessibility-label="Value within its range"><div class="slider-track"><div id="field-range-fill" class="slider-fill"></div><div id="field-range-knob" class="slider-knob"></div></div></slider>
         <input id="field-value" class="field-value" data-bind-class="$item.value-tone" data-bind-visible="$item.scalar" data-bind-readonly="$item.readonly" data-bind-digits-only="$item.digits-only" data-bind-value="$item.value">
         <label id="field-fixed" class="field-value field-fixed" data-bind-visible="$item.fixed" data-bind-text="$item.value"></label>
         <ui-use component="bound-tooltip" text="$item.value-tooltip" anchor="field-fixed" align="start"></ui-use>

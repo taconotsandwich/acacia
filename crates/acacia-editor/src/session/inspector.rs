@@ -2,7 +2,7 @@ use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, Edit
 use crate::play::LiveNodeEdit;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::{InspectorPanel, InspectorRow};
-use crate::state::{ComponentArrayOp, ConsoleEntry};
+use crate::state::{ComponentArrayOp, ConsoleEntry, EditorState, EditorStateError};
 
 pub enum InspectorFieldEdit<'a> {
     Value(&'a str),
@@ -43,17 +43,11 @@ impl EditorSession {
             return rejected("Inspector node changed or is not individually editable.");
         }
         let node = &panel.target.id;
-        let live_edit = match action {
-            InspectorNodeAction::SetActive(_) => Some(LiveNodeEdit::Active),
-            InspectorNodeAction::SetSectionEnabled { section, .. } => {
-                Some(if section.starts_with("script:") {
-                    LiveNodeEdit::Scripts
-                } else {
-                    LiveNodeEdit::ComponentEnabled(section.to_string())
-                })
-            }
-            _ => None,
-        };
+        if self.is_running_only_node(node) {
+            return self.act_on_running_node(node, action);
+        }
+        let named = named_live_edit(&action);
+        let before = self.world_before_action();
         let mut result = match action {
             InspectorNodeAction::AttachComponent(component) => {
                 self.presentation.inspector.component_filter.clear();
@@ -81,12 +75,7 @@ impl EditorSession {
             InspectorNodeAction::ApplyNodeAsset => self.apply_node_asset_overrides(node),
             InspectorNodeAction::UnpackNodeAsset => self.unpack_node_instance(node),
         };
-        if let Some(edit) = live_edit.filter(|_| result.is_success()) {
-            if let Err(error) = self.apply_live_node_edit(node, &edit) {
-                self.push_console_entry(ConsoleEntry::warn(error, "play"));
-                result.extend_refresh([EditorRefreshHint::Console]);
-            }
-        }
+        self.push_action_to_game(before, node, named, &mut result);
         result
     }
 
@@ -101,7 +90,15 @@ impl EditorSession {
         }
         match panel.target.target_type.as_str() {
             "node" if snapshot.inspector_selection_count <= 1 => {
-                self.rename_node(&panel.target.id, name)
+                let before = self.world_before_action();
+                let mut result = self.rename_node(&panel.target.id, name);
+                self.push_action_to_game(
+                    before,
+                    &panel.target.id,
+                    Some(LiveNodeEdit::Name),
+                    &mut result,
+                );
+                result
             }
             "asset" => self.rename_asset(&panel.target.id, name),
             _ => rejected("This inspector target cannot be renamed."),
@@ -144,70 +141,38 @@ impl EditorSession {
         let live_edit = (panel.target.target_type == "node")
             .then(|| live_edit_for_row(row))
             .flatten();
-        let mut result = match edit {
-            InspectorFieldEdit::Value(value) => {
-                self.commit_inspector_value(&panel, row, &row.field_key, value)
+        let write = match RowWrite::resolve(&panel, row, edit) {
+            Ok(write) => write,
+            Err(message) => return rejected(message),
+        };
+        if panel.target.target_type == "node" && self.is_running_only_node(&panel.target.id) {
+            let (id, Some(live_edit)) = (&panel.target.id, live_edit) else {
+                return rejected("This inspector field is read-only.");
+            };
+            return self.edit_running_node(id, &live_edit, |state| write.apply(state, id, row));
+        }
+        let mut result = match write {
+            RowWrite::Value { field, value } => {
+                self.commit_inspector_value(&panel, row, field, &value)
             }
-            InspectorFieldEdit::Channel { index, value } => {
-                let count = match row.editor_kind.as_str() {
-                    "vec2" => 2,
-                    "vec3" | "euler" => 3,
-                    "vec4" | "quat" | "rgba" => 4,
-                    _ => 0,
-                };
-                if index >= count {
-                    return rejected("This inspector row has no such channel.");
-                }
-                let keys = [
-                    &row.field_key_x,
-                    &row.field_key_y,
-                    &row.field_key_z,
-                    &row.field_key_w,
-                ];
-                if row.editor_kind == "rgba" && keys.iter().any(|key| *key != keys[0]) {
-                    self.commit_inspector_value(&panel, row, keys[index], value)
-                } else {
-                    let mut values = [
-                        row.value_x.as_str(),
-                        row.value_y.as_str(),
-                        row.value_z.as_str(),
-                        row.value_w.as_str(),
-                    ];
-                    values[index] = value;
-                    self.commit_inspector_value(
-                        &panel,
-                        row,
-                        &row.field_key,
-                        &values[..count].join(", "),
-                    )
-                }
+            RowWrite::ReferenceType { type_id } if row.script => self
+                .set_node_script_reference_type(
+                    &panel.target.id,
+                    &row.component,
+                    &row.field_key,
+                    type_id,
+                ),
+            RowWrite::ReferenceType { type_id } => self.set_node_component_reference_type(
+                &panel.target.id,
+                &row.component,
+                &row.field_key,
+                type_id,
+            ),
+            RowWrite::Array { path, op } if row.script => {
+                self.mutate_node_script_array(&panel.target.id, &row.component, path, op)
             }
-            InspectorFieldEdit::Array(op) => {
-                if panel.target.target_type != "node"
-                    || row.fixed_size
-                    || (row.editor_kind != "array-header" && row.array_index < 0)
-                {
-                    return rejected("This inspector row has no editable array structure.");
-                }
-                let path =
-                    crate::presentation::inspector::array_path_from_field_key(&row.field_key);
-                if row.script {
-                    self.mutate_node_script_array(&panel.target.id, &row.component, path, op)
-                } else {
-                    self.mutate_node_component_array(&panel.target.id, &row.component, path, op)
-                }
-            }
-            InspectorFieldEdit::LayerBit { bit, checked } => {
-                if row.editor_kind != "flags" || bit >= 32 {
-                    return rejected("Invalid layer-mask bit.");
-                }
-                let current = row.raw_value.trim().parse::<u32>().unwrap_or(0);
-                let mask = if checked {
-                    current | (1u32 << bit)
-                } else {
-                    current & !(1u32 << bit)
-                };
-                self.commit_inspector_value(&panel, row, &row.field_key, &mask.to_string())
+            RowWrite::Array { path, op } => {
+                self.mutate_node_component_array(&panel.target.id, &row.component, path, op)
             }
         };
         if let Some(edit) = live_edit.filter(|_| result.is_success()) {
@@ -227,26 +192,6 @@ impl EditorSession {
         value: &str,
     ) -> EditorCommandResult {
         match row.editor_kind.as_str() {
-            "reference-type" => {
-                let Ok(type_id) = value.parse::<u64>() else {
-                    return rejected("Invalid reference type.");
-                };
-                let type_id = (type_id != 0).then_some(type_id);
-                if row.script {
-                    return self.set_node_script_reference_type(
-                        &panel.target.id,
-                        &row.component,
-                        field,
-                        type_id,
-                    );
-                }
-                return self.set_node_component_reference_type(
-                    &panel.target.id,
-                    &row.component,
-                    field,
-                    type_id,
-                );
-            }
             kind if kind.starts_with("node-asset-") => {
                 self.presentation_mut()
                     .select_structure(&row.raw_value, &row.component);
@@ -310,6 +255,179 @@ impl EditorSession {
             "node" => self.set_node_component_field(&panel.target.id, &row.component, field, value),
             _ => rejected("This inspector field has no authoring target."),
         }
+    }
+
+    /// Act on `node`, a node only the running game holds. Turning it or one
+    /// of its sections on or off reaches the game; the other actions edit
+    /// the authored world, which lacks the node.
+    fn act_on_running_node(
+        &mut self,
+        node: &str,
+        action: InspectorNodeAction<'_>,
+    ) -> EditorCommandResult {
+        match action {
+            InspectorNodeAction::SetActive(active) => {
+                self.edit_running_node(node, &LiveNodeEdit::Active, |state| {
+                    state.set_node_active(node, active)
+                })
+            }
+            InspectorNodeAction::SetSectionEnabled { section, enabled } => {
+                self.edit_running_node(node, &section_live_edit(section), |state| {
+                    state.set_section_enabled_on_node(node, section, enabled)
+                })
+            }
+            _ => rejected("This action does not reach a node the running game created."),
+        }
+    }
+}
+
+/// What a field edit writes through its row, resolved from the row as the
+/// Inspector showed it.
+enum RowWrite<'a> {
+    /// A value for one of the row's fields.
+    Value { field: &'a str, value: String },
+    /// The type of the reference the row holds, or none.
+    ReferenceType { type_id: Option<u64> },
+    /// A change to the array the row heads or belongs to.
+    Array { path: &'a str, op: ComponentArrayOp },
+}
+
+impl<'a> RowWrite<'a> {
+    fn resolve(
+        panel: &InspectorPanel,
+        row: &'a InspectorRow,
+        edit: InspectorFieldEdit<'_>,
+    ) -> Result<Self, &'static str> {
+        Ok(match edit {
+            InspectorFieldEdit::Value(value) if row.editor_kind == "reference-type" => {
+                let type_id = value
+                    .parse::<u64>()
+                    .map_err(|_| "Invalid reference type.")?;
+                Self::ReferenceType {
+                    type_id: (type_id != 0).then_some(type_id),
+                }
+            }
+            InspectorFieldEdit::Value(value) => Self::Value {
+                field: &row.field_key,
+                value: value.to_owned(),
+            },
+            InspectorFieldEdit::Channel { index, value } => {
+                let count = match row.editor_kind.as_str() {
+                    "vec2" => 2,
+                    "vec3" | "euler" => 3,
+                    "vec4" | "quat" | "rgba" => 4,
+                    _ => 0,
+                };
+                if index >= count {
+                    return Err("This inspector row has no such channel.");
+                }
+                let keys = [
+                    &row.field_key_x,
+                    &row.field_key_y,
+                    &row.field_key_z,
+                    &row.field_key_w,
+                ];
+                if row.editor_kind == "rgba" && keys.iter().any(|key| *key != keys[0]) {
+                    Self::Value {
+                        field: keys[index],
+                        value: value.to_owned(),
+                    }
+                } else {
+                    let mut values = [
+                        row.value_x.as_str(),
+                        row.value_y.as_str(),
+                        row.value_z.as_str(),
+                        row.value_w.as_str(),
+                    ];
+                    values[index] = value;
+                    Self::Value {
+                        field: &row.field_key,
+                        value: values[..count].join(", "),
+                    }
+                }
+            }
+            InspectorFieldEdit::Array(op) => {
+                if panel.target.target_type != "node"
+                    || row.fixed_size
+                    || (row.editor_kind != "array-header" && row.array_index < 0)
+                {
+                    return Err("This inspector row has no editable array structure.");
+                }
+                Self::Array {
+                    path: crate::presentation::inspector::array_path_from_field_key(&row.field_key),
+                    op,
+                }
+            }
+            InspectorFieldEdit::LayerBit { bit, checked } => {
+                if row.editor_kind != "flags" || bit >= 32 {
+                    return Err("Invalid layer-mask bit.");
+                }
+                let current = row.raw_value.trim().parse::<u32>().unwrap_or(0);
+                let mask = if checked {
+                    current | (1u32 << bit)
+                } else {
+                    current & !(1u32 << bit)
+                };
+                Self::Value {
+                    field: &row.field_key,
+                    value: mask.to_string(),
+                }
+            }
+        })
+    }
+
+    /// Write this to node `id` of `state`, through `row` of a world node.
+    fn apply(
+        self,
+        state: &mut EditorState,
+        id: &str,
+        row: &InspectorRow,
+    ) -> Result<(), EditorStateError> {
+        let owner = row.component.as_str();
+        match self {
+            Self::Value { field, value } if row.script => {
+                state.set_node_script_field(id, owner, field, &value)
+            }
+            Self::Value { field, value } if owner.is_empty() => {
+                state.set_node_transform_field(id, field, &value)
+            }
+            Self::Value { field, value } => {
+                state.set_node_component_field(id, owner, field, &value)
+            }
+            Self::ReferenceType { type_id } if row.script => {
+                state.set_node_script_reference_type(id, owner, &row.field_key, type_id)
+            }
+            Self::ReferenceType { type_id } => {
+                state.set_node_component_reference_type(id, owner, &row.field_key, type_id)
+            }
+            Self::Array { path, op } if row.script => {
+                state.mutate_node_script_array(id, owner, path, op)
+            }
+            Self::Array { path, op } => state.mutate_node_component_array(id, owner, path, op),
+        }
+    }
+}
+
+/// The part of the node `action` names. The game gets it even where the
+/// authored node already held what the action writes, since the game may
+/// have changed that part itself.
+fn named_live_edit(action: &InspectorNodeAction<'_>) -> Option<LiveNodeEdit> {
+    match action {
+        InspectorNodeAction::SetActive(_) => Some(LiveNodeEdit::Active),
+        InspectorNodeAction::SetSectionEnabled { section, .. } => Some(section_live_edit(section)),
+        InspectorNodeAction::ResetComponent(component) => {
+            Some(LiveNodeEdit::ComponentFields(component.to_string()))
+        }
+        _ => None,
+    }
+}
+
+/// The part of a node that turning `section` on or off writes.
+fn section_live_edit(section: &str) -> LiveNodeEdit {
+    if section.starts_with("script:") {
+        LiveNodeEdit::Scripts
+    } else {
+        LiveNodeEdit::ComponentEnabled(section.to_string())
     }
 }
 

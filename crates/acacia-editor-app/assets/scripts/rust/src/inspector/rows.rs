@@ -1,7 +1,7 @@
 //! What each inspector row shows, as Slint's `InspectorDataRow` picks its
-//! delegate: a component section header, a UI document header, a style or
-//! authoring section, the authoring-ids action, the trailing action band, or
-//! a field editor.
+//! delegate: a component section header, a UI document header, a field
+//! group's foldout, a style or authoring section, the authoring-ids action,
+//! the trailing action band, or a field editor.
 
 use acacia_editor::presentation::inspector::{ArrayActions, FieldFeedback, InspectorRow};
 use acacia_ui::script::UiCollectionRow;
@@ -39,11 +39,13 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     };
     let section = kind == "section-header";
     let ui_section = kind == "ui-section-header";
+    let foldout = kind == "group-header";
     let style_section = matches!(kind, "ui-style-section" | "ui-authoring-section");
     let prepare = kind == "ui-authoring-action-row";
     let actions = kind == "inspector-actions";
     let ui_element = kind == "ui-element";
-    let field = !(section || ui_section || style_section || prepare || actions || ui_element);
+    let field =
+        !(section || ui_section || foldout || style_section || prepare || actions || ui_element);
     let array = kind == "array-header";
     let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
     let reference = matches!(kind, "asset" | "node");
@@ -53,6 +55,9 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
     let removable = section && cx.node && row.is_removable && !cx.multi;
     let check = section && cx.node && row.enableable;
+    let icon = section && cx.node;
+    let help = section && !row.help_url.is_empty();
+    let ranged = super::range::shows(row);
     let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
     UiCollectionRow::new(&row.key)
         .text(
@@ -61,6 +66,8 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 "section"
             } else if ui_section {
                 "ui-section"
+            } else if foldout {
+                "foldout"
             } else if style_section {
                 "ui-style"
             } else if prepare {
@@ -69,19 +76,13 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 "actions"
             } else if ui_element {
                 "ui-element"
+            } else if !row.hints.foldout.is_empty() {
+                "in-foldout"
             } else {
                 ""
             },
         )
-        .text(
-            "header",
-            match (removable, check) {
-                (false, false) => "",
-                (true, false) => "has-menu",
-                (false, true) => "has-check",
-                (true, true) => "has-menu-check",
-            },
-        )
+        .text("header", header_class(removable, check, help))
         .text(
             "field-state",
             if invalid {
@@ -93,6 +94,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             },
         )
         .text("name", &row.name)
+        .text("name-tooltip", &row.hints.tooltip)
         .text("axis-x", if kind == "rgba" { "R" } else { "X" })
         .text("axis-y", if kind == "rgba" { "G" } else { "Y" })
         .text("axis-z", if kind == "rgba" { "B" } else { "Z" })
@@ -108,16 +110,29 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         )
         .text("value", &row.value)
         .text("section-title", &row.group)
+        // A node's section shows its component's icon before the title, or
+        // the icon the Add Component picker shows for its kind.
+        .flag("icon-visible", icon)
+        .text("fold-class", if icon { "has-icon" } else { "" })
+        .text(
+            "default-icon",
+            if row.script {
+                "document-text"
+            } else {
+                "document"
+            },
+        )
         .text(
             "title-tone",
             if section && !row.enabled { "dim" } else { "" },
         )
         .text(
             "fold-tooltip",
-            if row.collapsed {
-                "Expand section"
-            } else {
-                "Collapse section"
+            match (foldout, row.collapsed) {
+                (false, true) => "Expand section",
+                (false, false) => "Collapse section",
+                (true, true) => "Expand group",
+                (true, false) => "Collapse group",
             },
         )
         .text("tooltip", field_tooltip(kind, row))
@@ -129,7 +144,17 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("w", &row.value_w)
         .flag("editable", row.editable)
         .flag("readonly", !row.editable)
-        .text("value-tone", if !row.editable { "readonly" } else { "" })
+        .text(
+            "value-tone",
+            match (row.editable, ranged) {
+                (true, false) => "",
+                (false, false) => "readonly",
+                (true, true) => "ranged",
+                (false, true) => "ranged-readonly",
+            },
+        )
+        .flag("range", ranged)
+        .number("range-value", super::range::fraction(row).into())
         .text(
             "value-tooltip",
             if kind == "none" {
@@ -173,7 +198,9 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             },
         )
         .flag("removable", removable)
+        .flag("has-help", help)
         .flag("ui-section", ui_section)
+        .flag("foldout", foldout)
         .flag("style-section", style_section)
         .flag("ui-prepare", prepare)
         .flag("actions", actions)
@@ -240,6 +267,21 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("array-add-tooltip", format!("Add {} element", row.name))
         .flag("array-element", field && structure.structure)
         .flag("array-up", structure.move_up)
+}
+
+/// The class that makes room for a section header's buttons, which sit from
+/// the right edge in this order: the component menu, the enable toggle and
+/// the help button.
+fn header_class(menu: bool, check: bool, help: bool) -> String {
+    let shown = [(menu, "menu"), (check, "check"), (help, "help")]
+        .into_iter()
+        .filter_map(|(shown, name)| shown.then_some(name))
+        .collect::<Vec<_>>();
+    if shown.is_empty() {
+        String::new()
+    } else {
+        format!("has-{}", shown.join("-"))
+    }
 }
 
 /// The glyph a reference field leads with, as Slint's field picks it: the

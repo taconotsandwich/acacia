@@ -231,6 +231,12 @@ input::selection { background-color: #0078d4; }
 .field-fold { position: absolute; left: 18px; right: 0; top: 0; height: 100%; cursor: pointer; pointer-events: box-only; }
 .field-title { position: absolute; left: 0; right: 78px; top: 0; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; pointer-events: none; }
 .field-title.dim { color: #9a9a9a; }
+.field-fold.has-icon .field-title { left: 22px; }
+.field-icon { position: absolute; left: 0; top: 5px; width: 16px; height: 16px; pointer-events: none; }
+.field-icon > .field-icon-default, .field-icon > .field-icon-image { position: absolute; left: 0; top: 0; width: 16px; height: 16px; background-size: 16px 16px; object-fit: contain; pointer-events: none; }
+.field-icon-image { visibility: hidden; }
+.field-icon.has-thumbnail .field-icon-image { visibility: visible; }
+.field-icon.has-thumbnail .field-icon-default { visibility: hidden; }
 .field-badge { position: absolute; right: 12px; top: 8px; height: 16px; padding: 0 5px; align-content: center; background-color: #151515; border-width: 1px; border-color: #343434; border-radius: 2px; font-size: 10px; white-space: nowrap; pointer-events: none; }
 .field-modified { position: absolute; right: 14px; top: 7px; width: 68px; height: 20px; align-content: center; text-align: right; color: #9a9a9a; font-size: 10px; white-space: nowrap; pointer-events: none; }
 #field-section-enabled { position: absolute; right: 6px; top: 0; width: 18px; height: 32px; }
@@ -244,12 +250,34 @@ input::selection { background-color: #0078d4; }
 .inspector-section.has-menu-check .field-badge { right: 68px; }
 .inspector-section.has-menu-check .field-modified { right: 46px; }
 .inspector-section.has-menu-check #field-section-enabled { right: 38px; }
+#field-help { position: absolute; right: 6px; top: 4px; }
+.inspector-section.has-help .field-fold { right: 32px; }
+.inspector-section.has-help .field-badge { right: 44px; }
+.inspector-section.has-help .field-modified { right: 46px; }
+.inspector-section.has-menu-help #field-help { right: 32px; }
+.inspector-section.has-menu-help .field-fold { right: 58px; }
+.inspector-section.has-menu-help .field-badge { right: 70px; }
+.inspector-section.has-menu-help .field-modified { right: 72px; }
+.inspector-section.has-check-help #field-help { right: 28px; }
+.inspector-section.has-check-help .field-fold { right: 54px; }
+.inspector-section.has-check-help .field-badge { right: 66px; }
+.inspector-section.has-check-help .field-modified { right: 68px; }
+.inspector-section.has-menu-check-help #field-section-enabled { right: 38px; }
+.inspector-section.has-menu-check-help #field-help { right: 60px; }
+.inspector-section.has-menu-check-help .field-fold { right: 86px; }
+.inspector-section.has-menu-check-help .field-badge { right: 98px; }
+.inspector-section.has-menu-check-help .field-modified { right: 100px; }
 .ui-section-band { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: #111111; border-bottom-width: 1px; border-color: #202020; pointer-events: box-only; }
 .ui-section-band img { position: absolute; top: 5px; width: 16px; height: 16px; pointer-events: none; }
 .ui-section-chevron { left: 8px; }
 .ui-section-icon { left: 32px; }
 .ui-section-title { position: absolute; left: 56px; right: 8px; top: 0; height: 100%; align-content: center; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; pointer-events: none; }
 .tooltip.section-tip { padding-left: 6px; }
+.field-foldout { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: transparent; pointer-events: box-only; }
+.field-foldout:hover { background-color: #ffffff0a; }
+.field-foldout img { position: absolute; left: 6px; top: 7px; width: 12px; height: 12px; pointer-events: none; }
+.field-foldout-title { position: absolute; left: 22px; right: 8px; top: 0; height: 100%; align-content: center; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; pointer-events: none; }
+.inspector-row.in-foldout .field-name { margin-left: 22px; }
 .ui-style-section { position: relative; width: 100%; height: 100%; background-color: #0a0a0a; }
 .ui-style-section::after { content: ""; position: absolute; left: 14px; right: 10px; bottom: 0; height: 1px; background-color: #202020; }
 .ui-style-section > label { position: absolute; top: 0; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -270,6 +298,8 @@ input::selection { background-color: #0078d4; }
 .field-name { width: 30%; min-width: 72px; max-width: 128px; flex-shrink: 0; margin-left: 6px; margin-right: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9a9a9a; }
 .inspector-field.overridden .field-name { color: #eeeeee; font-weight: 700; }
 .field-value, .field-channels { flex-grow: 1; min-width: 0; }
+.field-range { flex-grow: 1; width: 0; min-width: 0; height: 20px; margin-right: 4px; }
+.field-value.ranged, .field-value.ranged-readonly { flex-grow: 0; flex-shrink: 0; width: 56px; }
 .field-end { width: 6px; flex-shrink: 0; }
 .field-channels { gap: 2px; align-items: center; }
 .field-channel { position: relative; flex-grow: 1; width: 0; min-width: 0; height: 20px; }
@@ -278,7 +308,7 @@ input::selection { background-color: #0078d4; }
 .inspector-field .field-channel input { width: 100%; min-width: 0; padding: 0 1px 0 13px; }
 .inspector-field input:focus { border-color: #ffffff; }
 .inspector-field.invalid input { border-color: #ff6b6b; }
-.inspector-field input.readonly { background-color: #0a0a0a; color: #9a9a9a; }
+.inspector-field input.readonly, .inspector-field input.ranged-readonly { background-color: #0a0a0a; color: #9a9a9a; }
 .field-fixed { height: 20px; padding: 0 5px; align-content: center; border-width: 1px; border-color: #202020; border-radius: 2px; background-color: #0a0a0a; color: #eeeeee; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .field-swatch { width: 14px; height: 14px; margin-right: 4px; align-self: center; flex-shrink: 0; border-width: 1px; border-color: #343434; border-radius: 0; }
 .field-swatch.css-color { width: 16px; height: 16px; margin-right: 8px; }

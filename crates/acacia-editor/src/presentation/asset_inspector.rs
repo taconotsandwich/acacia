@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use crate::state::{
-    asset_type_for_field, editor_kind_for_descriptor_field, format_component_field,
-    format_component_value, resolve_layer_names, AssetEntry, EditorPanelSnapshot, InspectorField,
-    InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
+    asset_type_for_field, editor_kind_for_descriptor_field, field_label, format_component_field,
+    format_component_value, ordered, resolve_layer_names, AssetEntry, EditorPanelSnapshot,
+    FieldHints, InspectorField, InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
 use acacia_api_desc::ComponentDescriptor;
 
@@ -195,22 +195,25 @@ fn descriptor_component_fields(
 ) -> Vec<InspectorField> {
     let group = component_display_name(descriptor).to_string();
     let stored_table = component_value.as_table();
-    descriptor
-        .fields
-        .iter()
-        .filter(|field| field.visibility.editor_visible)
-        .map(|field| {
-            let stored = stored_table.and_then(|table| table.get(&field.name));
-            descriptor_field_row(
-                snapshot,
-                group.as_str(),
-                component_name,
-                field,
-                stored,
-                false,
-            )
-        })
-        .collect()
+    ordered(
+        descriptor
+            .fields
+            .iter()
+            .filter(|field| field.visibility.editor_visible),
+    )
+    .into_iter()
+    .map(|field| {
+        let stored = stored_table.and_then(|table| table.get(&field.name));
+        descriptor_field_row(
+            snapshot,
+            group.as_str(),
+            component_name,
+            field,
+            stored,
+            false,
+        )
+    })
+    .collect()
 }
 
 fn descriptor_script_fields(
@@ -219,8 +222,8 @@ fn descriptor_script_fields(
     behavior: &ScriptBehaviorEntry,
     table: &acacia_binary::Table,
 ) -> Vec<InspectorField> {
-    behavior
-        .editor_visible_fields()
+    ordered(behavior.editor_visible_fields())
+        .into_iter()
         .map(|field| {
             descriptor_field_row(
                 snapshot,
@@ -243,11 +246,7 @@ fn descriptor_field_row(
     script: bool,
 ) -> InspectorField {
     let value = format_component_field(&field.ty, stored, field.default_value.as_ref());
-    let name = if field.display_name.is_empty() {
-        field.name.as_str()
-    } else {
-        field.display_name.as_str()
-    };
+    let name = field_label(field);
     let (editor_kind, mut enum_variants, _editable) = editor_kind_for_descriptor_field(field);
     if editor_kind == "flags" {
         enum_variants = resolve_layer_names(Path::new(&snapshot.project_path), field);
@@ -260,6 +259,7 @@ fn descriptor_field_row(
     row.enum_variants = enum_variants;
     row.is_script = script;
     row.asset_type = asset_type_for_field(&field.ty);
+    row.hints = FieldHints::of(field);
     row
 }
 
@@ -338,6 +338,7 @@ fn read_only_section_rows(
         enabled: true,
         enableable: false,
         collapsed: false,
+        collapsed_foldouts: Vec::new(),
         icon: None,
         help_url: None,
     };

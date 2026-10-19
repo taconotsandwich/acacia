@@ -41,6 +41,8 @@ mod direct_reference;
 mod document_state;
 #[path = "duplication.rs"]
 mod duplication;
+#[path = "field_hints.rs"]
+mod field_hints;
 #[path = "field_paths.rs"]
 mod field_paths;
 #[path = "general_nodes.rs"]
@@ -51,6 +53,8 @@ mod hierarchy;
 mod inspector_gestures;
 #[path = "inspector_scripts.rs"]
 mod inspector_scripts;
+#[path = "instance_components.rs"]
+mod instance_components;
 #[path = "instances.rs"]
 mod instances;
 #[path = "presets.rs"]
@@ -369,6 +373,26 @@ fn typed_node_asset_file_with_child(gain: f64) -> NodeFile {
         overrides: None,
     });
     file
+}
+
+/// A world with one node instance, selected, whose child the world moved to
+/// (5, 6, 7) as an instance override.
+pub(crate) fn instance_with_moved_child() -> EditorState {
+    let path = "node_asset://typed-child";
+    let instance = Uuid::from_u128(0xF02);
+    let child = acacia_node::remap_descendant_id(instance, Uuid::from_u128(0x702)).to_string();
+    let mut state = EditorState::default();
+    state.set_component_manifest(typed_component_manifest());
+    state
+        .node_asset_sources
+        .insert(path.to_string(), typed_node_asset_file_with_child(100.0));
+    attach_world_document(&mut state);
+    state.set_nodes(vec![instance_node(&instance.to_string(), path, None)]);
+    state
+        .set_node_transform_field(&child, "position", "5, 6, 7")
+        .unwrap();
+    state.select_node(&instance.to_string());
+    state
 }
 
 fn instance_node(id: &str, source_path: &str, gain_override: Option<f64>) -> Node {

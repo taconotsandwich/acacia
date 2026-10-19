@@ -15,62 +15,16 @@ use crate::{
     actions,
     presentation::{flag, text},
 };
-use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
+use acacia_ui_controls::field::FieldEvent;
+use draft::{commit, Draft, Edit};
 
+mod draft;
 mod fields;
 mod menus;
 mod park;
 mod picker;
+mod range;
 mod rows;
-
-#[derive(Clone)]
-enum Edit {
-    Name(String),
-    Labels(String),
-    Field {
-        stamp: String,
-        channel: Option<usize>,
-    },
-}
-
-#[derive(Clone)]
-struct Draft {
-    edit: Edit,
-    value: String,
-    bound: String,
-    state: FieldEdit,
-}
-
-impl Draft {
-    fn new(edit: Edit, value: String, bound: String) -> Self {
-        let mut draft = Self {
-            edit,
-            value,
-            bound,
-            state: FieldEdit::default(),
-        };
-        draft.transition(FieldEvent::Edit);
-        draft
-    }
-
-    fn transition(&mut self, event: FieldEvent) -> acacia_ui_controls::field::FieldEffect {
-        let target = match &self.edit {
-            Edit::Name(stamp) | Edit::Labels(stamp) | Edit::Field { stamp, .. } => stamp,
-        };
-        self.state.transition(
-            event,
-            &FieldContext {
-                text: &self.value,
-                bound: &self.bound,
-                target,
-                focused: event != FieldEvent::Blur,
-                commit_on_blur: true,
-                clear_on_accept: false,
-                rejected: false,
-            },
-        )
-    }
-}
 
 #[derive(Clone, Default)]
 pub struct Inspector {
@@ -130,6 +84,28 @@ impl Inspector {
     ) -> Option<&acacia_editor::presentation::inspector::InspectorRow> {
         let key = event.item_text_key()?;
         self.panel.as_ref()?.rows.iter().find(|row| row.key == key)
+    }
+
+    /// Asks the platform to open the page a section header's help button
+    /// names, as Unity's book icon opens a component's reference.
+    pub fn open_help(
+        &self,
+        event: &UiActionEvent,
+        platform: &mut crate::platform::EditorPlatform,
+    ) -> bool {
+        let Some(row) = self
+            .row(event)
+            .filter(|row| event.authored_id() == "field-help" && !row.help_url.is_empty())
+            .filter(|_| matches!(event.payload(), Some(UiActionPayloadData::Command(_))))
+        else {
+            return false;
+        };
+        platform
+            .requests
+            .push(crate::platform::PlatformRequest::OpenUrl(
+                row.help_url.clone(),
+            ));
+        true
     }
 
     pub fn open_components(&mut self) {
@@ -300,6 +276,7 @@ impl Inspector {
             document,
             &panel,
             &snapshot.presentation.inspector.field_feedback,
+            &snapshot.assets,
             collections,
             elements,
             cx,
@@ -392,6 +369,24 @@ impl Inspector {
             .and_then(|panel| self.menus.handle(event, panel, session, elements, commands))
         {
             return Some(result);
+        }
+        if event.authored_id() == range::ID {
+            let row = self.row(event).cloned();
+            let value = self.fields.ranges.handle(event, row.as_ref(), commands);
+            return Some(match value.zip(row) {
+                Some((value, row)) => commit(
+                    session,
+                    Draft::new(
+                        Edit::Field {
+                            stamp: row.stamp,
+                            channel: None,
+                        },
+                        value,
+                        String::new(),
+                    ),
+                ),
+                None => Ok(()),
+            });
         }
         let id = event.authored_id();
         let text_field = matches!(id, "inspector-name" | "inspector-labels" | "field-value")
@@ -535,7 +530,7 @@ impl Inspector {
                 self.reset_picker = true;
                 Some(Ok(()))
             }
-            "field-section" | "field-fold" | "field-ui-section" => {
+            "field-section" | "field-fold" | "field-ui-section" | "field-foldout" => {
                 if row.editor_kind == "ui-section-header" {
                     session.with_session(|session| {
                         let view = &mut session.presentation_mut().inspector.ui_document;
@@ -588,39 +583,4 @@ impl Inspector {
             _ => None,
         }
     }
-}
-
-fn commit(session: &SessionHandle, draft: Draft) -> Result<(), String> {
-    session
-        .command(move |session| {
-            let stamp = match &draft.edit {
-                Edit::Name(stamp) | Edit::Labels(stamp) | Edit::Field { stamp, .. } => stamp,
-            };
-            let result = match &draft.edit {
-                Edit::Name(stamp) => session.rename_inspector_target(stamp, &draft.value),
-                Edit::Labels(stamp) => session.set_inspector_asset_labels(stamp, &draft.value),
-                Edit::Field {
-                    stamp,
-                    channel: None,
-                } => session.edit_inspector_field(stamp, InspectorFieldEdit::Value(&draft.value)),
-                Edit::Field {
-                    stamp,
-                    channel: Some(index),
-                } => session.edit_inspector_field(
-                    stamp,
-                    InspectorFieldEdit::Channel {
-                        index: *index,
-                        value: &draft.value,
-                    },
-                ),
-            };
-            session
-                .presentation_mut()
-                .inspector
-                .field_feedback
-                .record(stamp, &result);
-            result
-        })
-        .map(actions::result)
-        .unwrap_or_else(|| Err("Editor session has stopped.".to_owned()))
 }

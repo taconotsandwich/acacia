@@ -18,7 +18,7 @@ use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const MAX_NODE_NAME_LEN: usize = acacia_node::name::MAX_BYTES;
-const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
+pub(crate) const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
 
 #[path = "state/asset_model.rs"]
 mod asset_model;
@@ -46,6 +46,8 @@ mod document_state;
 mod error;
 #[path = "state/field_display.rs"]
 mod field_display;
+#[path = "state/field_hints.rs"]
+mod field_hints;
 #[path = "state/field_kinds.rs"]
 mod field_kinds;
 #[path = "state/field_path.rs"]
@@ -139,6 +141,8 @@ pub use dimensions::{
 };
 pub use error::EditorStateError;
 pub use field_display::{format_component_field, format_component_value};
+pub(crate) use field_hints::{field_label, foldout_key, ordered, place_in_foldouts};
+pub use field_hints::{FieldHints, FieldRange};
 pub(crate) use field_kinds::editor_kind_for_field;
 #[cfg(test)]
 pub(crate) use field_kinds::LAYER_COUNT;
@@ -302,4 +306,4 @@ impl EditorState {
 
 #[cfg(test)]
 #[path = "tests/state/mod.rs"]
-mod tests;
+pub(crate) mod tests;

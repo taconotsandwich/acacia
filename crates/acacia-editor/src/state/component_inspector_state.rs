@@ -10,10 +10,11 @@ use super::reference_field_commands::{
     reference_role_display, reference_role_option_values, reference_role_variants,
     EditorReferenceRole,
 };
+use super::FieldHints;
 use super::{
-    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field,
-    reference_picker_display, reference_type_option_values, resolve_layer_names, EditorState, Node,
-    DISABLED_COMPONENT_KEY,
+    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
+    ordered, place_in_foldouts, reference_picker_display, reference_type_option_values,
+    resolve_layer_names, EditorState, Node, DISABLED_COMPONENT_KEY,
 };
 
 impl EditorState {
@@ -60,10 +61,13 @@ impl EditorState {
                         .unwrap_or_default()
                 })
                 .unwrap_or_default();
-            for field in &descriptor.fields {
-                if !field.visibility.editor_visible {
-                    continue;
-                }
+            let shown = ordered(
+                descriptor
+                    .fields
+                    .iter()
+                    .filter(|field| field.visibility.editor_visible),
+            );
+            for field in shown.iter().copied() {
                 let stored = stored_table.and_then(|table| table.get(&field.name));
                 let value = reference_picker_display(
                     &field.ty,
@@ -74,11 +78,7 @@ impl EditorState {
                 .unwrap_or_else(|| {
                     format_component_field(&field.ty, stored, field.default_value.as_ref())
                 });
-                let name = if field.display_name.is_empty() {
-                    field.name.as_str()
-                } else {
-                    field.display_name.as_str()
-                };
+                let name = field_label(field);
                 let (editor_kind, mut enum_variants, editable) =
                     editor_kind_for_descriptor_field(field);
                 // A layer-mask row carries its 32 resolved layer names in
@@ -121,6 +121,7 @@ impl EditorState {
                             array_index: -1,
                             fixed_size: false,
                             asset_type: None,
+                            hints: FieldHints::of(field),
                         });
                     }
                     for (collection_path, count) in collection_counts
@@ -143,6 +144,7 @@ impl EditorState {
                             array_index: -1,
                             fixed_size: false,
                             asset_type: None,
+                            hints: FieldHints::of(field),
                         });
                     }
                     for role in roles {
@@ -180,6 +182,7 @@ impl EditorState {
                             array_index: reference_role_array_index(&role.path),
                             fixed_size: false,
                             asset_type: None,
+                            hints: FieldHints::of(field),
                         });
                     }
                     if had_roles || matches!(&field.ty, FieldType::Array { .. }) {
@@ -261,6 +264,7 @@ impl EditorState {
                             array_index: -1,
                             fixed_size: false,
                             asset_type: None,
+                            hints: FieldHints::of(field),
                         });
                         if let Some(items) = elements {
                             for (index, item) in items.iter().enumerate() {
@@ -282,6 +286,7 @@ impl EditorState {
                                     // move/remove structure strip.
                                     fixed_size: false,
                                     asset_type: asset_type_for_field(element),
+                                    hints: FieldHints::of(field),
                                 });
                             }
                         }
@@ -338,8 +343,10 @@ impl EditorState {
                     array_index: -1,
                     fixed_size: false,
                     asset_type: asset_type_for_field(&field.ty),
+                    hints: FieldHints::of(field),
                 });
             }
+            place_in_foldouts(&mut fields, &shown);
             if let Some(meta) = self.expansion.get(&node.id) {
                 for row in &mut fields {
                     let root = if matches!(component_name.as_str(), "Tags" | "acacia.core.Tags") {
@@ -458,10 +465,11 @@ fn append_table_fields(
     stored: Option<&acacia_binary::Value>,
     project: &Path,
 ) {
-    for field in fields
-        .iter()
-        .filter(|field| field.visibility.editor_visible)
-    {
+    for field in ordered(
+        fields
+            .iter()
+            .filter(|field| field.visibility.editor_visible),
+    ) {
         let key = format!("{path}.{}", field.name);
         let value = stored.and_then(|value| value.get(&field.name));
         if let FieldType::Table { fields } = &field.ty {
@@ -474,11 +482,7 @@ fn append_table_fields(
         }
         let mut row = InspectorField::new(
             group,
-            if field.display_name.is_empty() {
-                &field.name
-            } else {
-                &field.display_name
-            },
+            field_label(field),
             format_component_field(&field.ty, value, field.default_value.as_ref()),
         );
         row.component = component.to_string();
@@ -486,6 +490,7 @@ fn append_table_fields(
         row.editor_kind = kind.to_string();
         row.enum_variants = variants;
         row.editable = editable;
+        row.hints = FieldHints::of(field);
         out.push(row);
     }
 }

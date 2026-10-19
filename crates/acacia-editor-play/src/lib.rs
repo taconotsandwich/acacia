@@ -344,6 +344,10 @@ pub enum LiveNodeEdit {
     ComponentEnabled(String),
     /// The node's scripts and references, which managed play reconciles as one.
     Scripts,
+    /// The component stored under this key, which the node no longer has.
+    ComponentRemoved(String),
+    /// The node's name.
+    Name,
 }
 
 /// Failure modes a [`PlayModeBackend`] can report to the host.
