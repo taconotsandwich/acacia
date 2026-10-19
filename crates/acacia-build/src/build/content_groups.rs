@@ -6,9 +6,7 @@ use acacia_loader::{BinaryCatalog, Catalog};
 use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
 use super::authoring_registry::{authoring_components, AuthoringComponents};
-use super::content_group_assets::{
-    editor_only_graph_view_asset_ids, validate_ui_payload, ImportOutputIndex,
-};
+use super::content_group_assets::{editor_only_asset_ids, validate_ui_payload, ImportOutputIndex};
 use super::content_group_format::{
     write_staged_group, GroupAsset, StagedGroup, STORED_GROUP_SUFFIX,
 };
@@ -81,10 +79,11 @@ pub(super) fn step_pack_content_groups(
     let output_index = ImportOutputIndex::load(&ctx.project_dir, &import_target)?;
     let registry = output_index.registry().clone();
 
-    // Graph authoring node-views (and the stylesheets they link) are editor-only
-    // source presentation, never runtime UI. Exclude them from every group,
-    // including any project label that explicitly names them.
-    let editor_only_graph_views = editor_only_graph_view_asset_ids(&registry, &output_index)?;
+    // Editor-folder assets and Graph authoring node-views (with the
+    // stylesheets they link) are editor-only source presentation, never
+    // runtime content. Exclude them from every group, including any project
+    // label that explicitly names them.
+    let editor_only = editor_only_asset_ids(&registry, &output_index)?;
 
     let default_compression = default_compression_for(ctx.profile, &ctx.manifest.build.release);
     let zstd_level = zstd_level_for(ctx.profile);
@@ -145,7 +144,7 @@ that name. Rename the group"
 
         let mut assets: Vec<GroupAsset> = Vec::new();
         for asset_id in &group_asset_ids {
-            if editor_only_graph_views.contains(asset_id) {
+            if editor_only.contains(asset_id) {
                 // Consume the label reference without packing: mark assigned so
                 // the default group also skips it.
                 assigned.insert(*asset_id);
@@ -203,7 +202,7 @@ that name. Rename the group"
 
     let mut default_assets: Vec<GroupAsset> = Vec::new();
     for entry in registry.all_entries() {
-        if assigned.contains(&entry.id()) || editor_only_graph_views.contains(&entry.id()) {
+        if assigned.contains(&entry.id()) || editor_only.contains(&entry.id()) {
             continue;
         }
         if let Some(imported) = output_index.read(entry.id())? {

@@ -42,6 +42,7 @@ const PROJECT_SCHEME: &str = "project://";
 const PACKAGE_SCHEME: &str = "pkg://";
 const BUILTIN_SCHEME: &str = "builtin://";
 const ASSET_ID_URI_PREFIX: &str = "acacia://asset/";
+const EDITOR_FOLDER: &str = "editor";
 
 /// Canonical authoring identity for an asset.
 ///
@@ -176,6 +177,23 @@ impl AssetKey {
 
     pub fn fragment(&self) -> Option<&str> {
         self.0.split_once('#').map(|(_, fragment)| fragment)
+    }
+
+    /// Whether the asset lies in an editor folder: a directory named
+    /// `editor`, in any case, anywhere on its path below the project's
+    /// `assets` folder or a package's root. What sits there belongs to
+    /// editor code, so the editor imports and loads it and a player build
+    /// leaves it out.
+    pub fn is_editor_only(&self) -> bool {
+        let path = self.path_without_scheme();
+        let path = if self.scheme() == "pkg" {
+            path.split_once('/').map_or("", |(_, path)| path)
+        } else {
+            path
+        };
+        let mut directories = path.split('/');
+        directories.next_back();
+        directories.any(|directory| directory.eq_ignore_ascii_case(EDITOR_FOLDER))
     }
 
     pub fn deterministic_id(&self) -> AssetId {

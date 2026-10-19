@@ -48,6 +48,31 @@ fn subasset_fragment_rejects_traversal() {
 }
 
 #[test]
+fn editor_only_names_an_editor_directory_anywhere_on_the_path() {
+    for path in [
+        "editor/palette.html",
+        "tools/Editor/brushes.html",
+        "ui/EDITOR/panels/tool.css",
+    ] {
+        assert!(AssetKey::project(path).unwrap().is_editor_only(), "{path}");
+    }
+    for path in ["ui/editor.html", "editors/palette.html", "ui/hud.html"] {
+        assert!(!AssetKey::project(path).unwrap().is_editor_only(), "{path}");
+    }
+    let subasset = AssetKey::project("editor/model.glb")
+        .unwrap()
+        .with_subasset("mesh/Main")
+        .unwrap();
+    assert!(subasset.is_editor_only());
+    assert!(AssetKey::package("pixel-fx", "Editor/panel.html")
+        .unwrap()
+        .is_editor_only());
+    assert!(!AssetKey::package("editor", "effects/bloom.wgsl")
+        .unwrap()
+        .is_editor_only());
+}
+
+#[test]
 fn deterministic_id_is_stable() {
     let key = AssetKey::package("pixel-fx", "effects/bloom.wgsl").unwrap();
     assert_eq!(key.deterministic_id(), key.deterministic_id());
