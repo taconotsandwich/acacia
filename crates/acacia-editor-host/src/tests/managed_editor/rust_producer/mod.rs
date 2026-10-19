@@ -47,7 +47,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(creation.component_names(), vec!["FixtureSprite"]);
 
     let tool = document.tools.first().unwrap();
-    assert_eq!(tool.tool, "Move");
+    assert_eq!(tool.icon, "assets/icons/fixture-move.png");
     assert_eq!(tool.dimensions, vec!["2d".to_string()]);
 
     let action = document.asset_actions.first().unwrap();

@@ -1,5 +1,6 @@
 use super::*;
 mod play;
+mod tools;
 
 #[test]
 fn physical_controls_track_chords_and_release_without_generating_text() {
@@ -40,7 +41,7 @@ fn fly_keys_and_tool_shortcuts_follow_the_camera_drag_mode() {
     let mut input = ViewportInput::default();
     assert_eq!(
         input.key("w", true),
-        ViewportKeyAction::Tool(EditorTool::Move)
+        ViewportKeyAction::Tool(BuiltinTool::Move)
     );
     assert_eq!(input.fly_dir(), Vec3::ZERO);
     input.begin_camera_drag("right", false);

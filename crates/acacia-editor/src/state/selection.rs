@@ -1,4 +1,6 @@
-use super::tool::EditorTool;
+use acacia_api_desc::DescriptorKey;
+
+use super::tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId};
 use super::{AssetEntry, ConsoleEntry, EditorCommand, EditorState, Node, SelectionState};
 
 impl EditorState {
@@ -407,24 +409,132 @@ impl EditorState {
         });
     }
 
-    pub fn activate_tool(&mut self, id: &str) {
-        let Some(tool) = EditorTool::from_id(id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Unknown editor tool {id}"),
-                "toolbar",
-            ));
-            return;
+    /// Activate the tool `id` names. An id the tool set does not have, or a
+    /// tool whose component target no selected node holds, is a console
+    /// warning and changes nothing; the error is that warning.
+    pub fn activate_tool(&mut self, id: &str) -> Result<(), String> {
+        let Some(tool) = self.tools.get(id).cloned() else {
+            return Err(self.refuse_tool(format!("Unknown editor tool {id}")));
         };
+        if let Some(target) = &tool.component_target {
+            if !self.selection_holds(target) {
+                return Err(self.refuse_tool(format!(
+                    "Editor tool '{id}' needs a selected node with {target}"
+                )));
+            }
+        }
 
-        if self.active_tool == tool {
-            return;
+        if self.active_tool == tool.id {
+            return Ok(());
         }
 
         self.execute_command(EditorCommand::Tool {
             transaction_id: crate::EditorTransactionId::new(),
             before: self.active_tool.clone(),
-            after: tool.clone(),
-            label: format!("Set tool {}", tool.label()),
+            after: tool.id,
+            label: format!("Set tool {}", tool.display_name),
         });
+        Ok(())
+    }
+
+    pub fn active_tool(&self) -> &ToolId {
+        &self.active_tool
+    }
+
+    /// Make Select active when a declared tool is, without an undo step, as
+    /// Escape or the viewport losing focus does. Returns whether the active
+    /// tool changed.
+    pub fn deactivate_declared_tool(&mut self) -> bool {
+        if self.active_tool.builtin().is_some() {
+            return false;
+        }
+        self.active_tool = BuiltinTool::Select.into();
+        true
+    }
+
+    /// Make Select active when the active tool's component target is no
+    /// longer held by a selected node. Returns whether the active tool changed.
+    pub fn settle_declared_tool(&mut self) -> bool {
+        let Some(target) = self
+            .tools
+            .get(self.active_tool.as_str())
+            .and_then(|tool| tool.component_target.clone())
+        else {
+            return false;
+        };
+        if self.selection_holds(&target) {
+            return false;
+        }
+        self.console_entries.push(ConsoleEntry::info(
+            format!(
+                "Editor tool '{}' needs a selected node with {target}, so Select is active",
+                self.active_tool.as_str()
+            ),
+            "toolbar",
+        ));
+        self.deactivate_declared_tool()
+    }
+
+    fn refuse_tool(&mut self, message: String) -> String {
+        self.console_entries
+            .push(ConsoleEntry::warn(message.clone(), "toolbar"));
+        message
+    }
+
+    /// Whether a selected node holds the component or script `key` names.
+    fn selection_holds(&self, key: &str) -> bool {
+        let Ok(key) = DescriptorKey::new(key) else {
+            return false;
+        };
+        self.selected_node_ids.iter().any(|id| {
+            self.expanded_nodes
+                .iter()
+                .find(|node| node.id == *id)
+                .is_some_and(|node| self.node_holds(node, &key))
+        })
+    }
+
+    /// Replace the tools plugins declare. Each refusal is a console warning:
+    /// a tool reusing a built-in or an earlier id is left out, an icon the
+    /// project does not have shows the default icon, and an active tool the
+    /// set loses gives way to Select.
+    pub fn replace_declared_tools(&mut self, declared: Vec<ToolEntry>) {
+        let root = std::path::Path::new(&self.project_path);
+        let mut warnings = Vec::new();
+        let mut checked = Vec::with_capacity(declared.len());
+        for mut entry in declared {
+            if let ToolIcon::Asset(icon) = &entry.icon {
+                if self.project_path.is_empty() || !root.join(icon).is_file() {
+                    warnings.push(format!(
+                        "Editor tool '{}': icon '{icon}' is not in the project, so the default icon is shown",
+                        entry.id.as_str()
+                    ));
+                    entry.icon = ToolIcon::Default;
+                }
+            }
+            checked.push(entry);
+        }
+        for entry in self.tools.replace_declared(checked) {
+            warnings.push(format!(
+                "Editor tool '{}' is left out: a built-in tool or an earlier declared tool has that id",
+                entry.id.as_str()
+            ));
+        }
+        self.console_entries.extend(
+            warnings
+                .into_iter()
+                .map(|message| ConsoleEntry::warn(message, "editor extensions")),
+        );
+        let active = self.tools.known(&self.active_tool);
+        if active != self.active_tool {
+            self.console_entries.push(ConsoleEntry::info(
+                format!(
+                    "Editor tool '{}' is no longer declared, so Select is active",
+                    self.active_tool.as_str()
+                ),
+                "editor extensions",
+            ));
+            self.active_tool = active;
+        }
     }
 }

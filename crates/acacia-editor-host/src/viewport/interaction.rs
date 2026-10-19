@@ -185,7 +185,7 @@ impl ViewportRenderer {
 
     /// Build the world-space ray (origin, normalized direction) through viewport
     /// pixel `(x, y)` of the camera the view draws its 3D world from.
-    fn camera_ray(&self, x: f32, y: f32) -> (Vec3, Vec3) {
+    pub(super) fn camera_ray(&self, x: f32, y: f32) -> (Vec3, Vec3) {
         camera_ray_through_pixel(
             self.editor_view_projection_3d(),
             self.width.max(1) as f32,

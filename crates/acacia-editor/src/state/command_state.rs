@@ -4,7 +4,7 @@ use uuid::Uuid;
 use crate::EditorTransactionId;
 
 use super::revised::Revised;
-use super::tool::EditorTool;
+use super::tool::ToolId;
 use super::{AssetEntry, EditorState, Node};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -111,8 +111,8 @@ pub(super) enum EditorCommand {
     Tool {
         transaction_id: EditorTransactionId,
         label: String,
-        before: EditorTool,
-        after: EditorTool,
+        before: ToolId,
+        after: ToolId,
     },
     World {
         transaction_id: EditorTransactionId,
@@ -176,7 +176,7 @@ impl EditorCommand {
                 ..
             } => state.apply_selection_state(before, before_status),
             Self::Tool { before, .. } => {
-                state.active_tool = before.clone();
+                state.active_tool = state.tools.known(before);
             }
             Self::World { before, .. } => {
                 state.apply_world_state(before);
@@ -206,7 +206,7 @@ impl EditorCommand {
                 ..
             } => state.apply_selection_state(after, after_status),
             Self::Tool { after, .. } => {
-                state.active_tool = after.clone();
+                state.active_tool = state.tools.known(after);
             }
             Self::World { after, .. } => {
                 state.apply_world_state(after);

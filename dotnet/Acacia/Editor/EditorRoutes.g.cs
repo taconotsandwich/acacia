@@ -24,6 +24,7 @@ internal static class EditorRoutes
     internal const string AUTHORING_NAVIGATION_BAKE = "Acacia.Editor.Authoring.Navigation.Bake";
     internal const string AUTHORING_LIGHTING_BAKE_PROBES = "Acacia.Editor.Authoring.Lighting.BakeProbes";
     internal const string AUTHORING_SHADER_GRAPH_COMPILE = "Acacia.Editor.Authoring.ShaderGraph.Compile";
+    internal const string AUTHORING_EDITOR_TOOLS_SET_ACTIVE = "Acacia.Editor.Authoring.EditorTools.SetActive";
     internal const string BUILD_BUILD_SCRIPTS = "Acacia.Editor.Build.BuildScripts";
     internal const string SCRIPTING_SCRIPT_RELOAD_STATE = "Acacia.Editor.Scripting.ScriptReloadState";
     internal const string SCRIPTING_SET_SCRIPT_CHANGE_POLICY = "Acacia.Editor.Scripting.SetScriptChangePolicy";

@@ -13,9 +13,10 @@ public static partial class EditorPluginBootstrap
     /// One load of the editor assemblies. <see cref="Create"/> loads them and
     /// reads their declaration tables without running any of their code, so
     /// the host can validate the declarations first. <see cref="Start"/> runs
-    /// the load-side hooks and reopens the windows a previous session had open;
-    /// <see cref="Stop"/> runs the unload-side hooks, closes the windows,
-    /// captures their fields and unloads the assemblies.
+    /// the load-side hooks, enables the tools and reopens the windows a
+    /// previous session had open; <see cref="Stop"/> runs the unload-side
+    /// hooks, disables the tools, closes the windows, captures their fields
+    /// and unloads the assemblies.
     /// </summary>
     internal sealed class EditorPluginStartupSession : IDisposable
     {
@@ -26,6 +27,7 @@ public static partial class EditorPluginBootstrap
         private EditorWindowEntry[] windowTypes = Array.Empty<EditorWindowEntry>();
         private GizmoDrawerEntry[] gizmos = Array.Empty<GizmoDrawerEntry>();
         private SettingsPageEntry[] settingsPages = Array.Empty<SettingsPageEntry>();
+        private EditorToolEntry[] toolEntries = Array.Empty<EditorToolEntry>();
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
@@ -42,6 +44,8 @@ public static partial class EditorPluginBootstrap
 
         /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
         internal ManagedEditorOverlayHost Overlays => host.Overlays;
+
+        internal EditorToolHost Tools { get; } = new();
 
         public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
         {
@@ -74,6 +78,7 @@ public static partial class EditorPluginBootstrap
                     session.windowTypes = tables.SelectMany(table => table.Windows).ToArray();
                     session.gizmos = tables.SelectMany(table => table.Gizmos).ToArray();
                     session.settingsPages = tables.SelectMany(table => table.SettingsPages).ToArray();
+                    session.toolEntries = tables.SelectMany(table => table.Tools).ToArray();
                     session.Declarations = CreateDeclarations(
                         session.assemblies,
                         session.hooks,
@@ -91,8 +96,9 @@ public static partial class EditorPluginBootstrap
 
         /// <summary>
         /// Run the load side of a reload: <c>[OnCodeLoaded]</c>, restore the
-        /// captured window fields, <c>[OnCodeInitializing]</c>, then reopen the
-        /// windows, which runs their OnEnable and CreateGUI.
+        /// captured window fields, <c>[OnCodeInitializing]</c>, enable the
+        /// tools, then reopen the windows, which runs their OnEnable and
+        /// CreateGUI.
         /// </summary>
         public void Start(IReadOnlyList<EditorWindowState> previous)
         {
@@ -102,6 +108,7 @@ public static partial class EditorPluginBootstrap
                 RunHooks(EditorHook.CodeLoaded);
                 var restored = previous.Select(state => (state.Id, Window: Restore(state))).ToArray();
                 RunHooks(EditorHook.CodeInitializing);
+                Tools.Enable(toolEntries);
                 foreach (var (id, window) in restored)
                 {
                     try
@@ -128,9 +135,9 @@ public static partial class EditorPluginBootstrap
 
         /// <summary>
         /// Run the unload side of a reload: <c>[OnCodeDeinitializing]</c>,
-        /// close the windows (OnDisable), capture their fields, then
-        /// <c>[OnCodeUnloading]</c>, and unload the assemblies. Returns the
-        /// captured windows for the next session.
+        /// disable the tools, close the windows (OnDisable), capture their
+        /// fields, then <c>[OnCodeUnloading]</c>, and unload the assemblies.
+        /// Returns the captured windows for the next session.
         /// </summary>
         public IReadOnlyList<EditorWindowState> Stop() => Retire(capture: true);
 
@@ -152,6 +159,7 @@ public static partial class EditorPluginBootstrap
                     Invoke(() =>
                     {
                         RunHooks(EditorHook.CodeDeinitializing);
+                        Tools.Disable();
                         var closed = host.Windows.CloseAll();
                         if (capture)
                         {
@@ -181,6 +189,7 @@ public static partial class EditorPluginBootstrap
                 windowTypes = Array.Empty<EditorWindowEntry>();
                 gizmos = Array.Empty<GizmoDrawerEntry>();
                 settingsPages = Array.Empty<SettingsPageEntry>();
+                toolEntries = Array.Empty<EditorToolEntry>();
                 assemblies = Array.Empty<Assembly>();
                 loadContext?.Unload();
                 loadContext = null;

@@ -119,7 +119,7 @@ fn visible_host_dispatch_runs_undo_and_preserves_refresh_hints() {
     let response = host.dispatch_spec(&mut session, spec, &request);
 
     assert!(response.is_success(), "{response:?}");
-    assert_eq!(session.snapshot().active_tool.id(), "select");
+    assert_eq!(session.snapshot().active_tool.as_str(), "select");
     assert!(response.refresh_hints.iter().any(|hint| hint == "World"));
     assert!(response
         .refresh_hints

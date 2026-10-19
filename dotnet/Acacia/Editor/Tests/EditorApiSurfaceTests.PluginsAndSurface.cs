@@ -34,6 +34,17 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void ViewportTool_NamesToolsById()
+    {
+        Assert.Equal(
+            new[] { "select", "move", "rotate", "scale" },
+            new[] { ViewportTool.Select, ViewportTool.Move, ViewportTool.Rotate, ViewportTool.Scale }
+                .Select(tool => tool.Id));
+        Assert.Equal(ViewportTool.Move, new ViewportTool("move"));
+        Assert.Equal("acme.paint", new ViewportTool("acme.paint").ToString());
+    }
+
+    [Fact]
     public void NativeEditorHost_BacksManagedEditorDeclarations()
     {
         var transport = new RecordingTransport();
@@ -67,11 +78,10 @@ public sealed partial class EditorApiSurfaceTests
                 0,
                 NodeCreationPlacement.Transform2D));
             EditorTools.Register(new EditorToolDescriptor(
-                "acacia.tests.tool.move",
-                "Move",
-                ViewportTool.Move,
+                "acacia.tests.tool.paint",
+                "Paint",
                 EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-                "move",
+                "assets/icons/paint.png",
                 0));
             AssetActionRegistry.Register(
                 new AssetActionDescriptor(
@@ -95,7 +105,7 @@ public sealed partial class EditorApiSurfaceTests
             AssetActionRegistry.Execute(actionContext);
 
             Assert.Equal("acacia.tests.create.node2d", Assert.Single(EditorCreateMenu.GetNodeEntries()).Id);
-            Assert.Equal("acacia.tests.tool.move", Assert.Single(EditorTools.GetRegisteredTools()).Id);
+            Assert.Equal("acacia.tests.tool.paint", Assert.Single(EditorTools.GetRegisteredTools()).Id);
             Assert.Equal("acacia.tests.asset.inspect-css", Assert.Single(AssetActionRegistry.GetRegisteredActions()).Id);
             Assert.Equal("acacia.tests.preview", Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Id);
             Assert.Equal("acacia.tests.overlay", Assert.Single(EditorOverlayRegistry.GetRegisteredOverlays()).Id);
@@ -117,7 +127,8 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
         Assert.DoesNotContain(declarations.NodeCreations, creation =>
             creation.Components.Any(component => component.StableId == "UIElement"));
-        Assert.Contains(declarations.Tools, tool => tool.Id == "acacia.tool.move");
+        // The built-in tools belong to the editor; only plugins declare tools.
+        Assert.Empty(declarations.Tools);
     }
 
     [Fact]
@@ -278,6 +289,20 @@ public sealed partial class EditorApiSurfaceTests
                 () => InspectorEditorRegistry.Register(
                     new InspectorEditorDescriptor("acacia.tests.no-component", default, "No Component", 0),
                     () => new SampleInspectorEditor()));
+
+            foreach (var (id, icon) in new[]
+            {
+                ("move", "assets/icons/move.png"),
+                ("acacia.tests.tool.heroicon", "move"),
+                ("acacia.tests.tool.capitalised", "Assets/Icons/Paint.png"),
+                ("acacia.tests.tool.backslash", "assets\\icons\\paint.png"),
+                ("acacia.tests.tool.parent", "assets/../paint.png"),
+            })
+            {
+                Assert.Throws<ArgumentException>(
+                    () => EditorTools.Register(
+                        new EditorToolDescriptor(id, "Bad Tool", EditorTargetDimensions.D2, icon, 0)));
+            }
         }
 
         Assert.Empty(transport.RequestJsons);
@@ -518,10 +543,9 @@ public sealed partial class EditorApiSurfaceTests
                 NodeCreationPlacement.Transform2D));
             EditorTools.Register(new EditorToolDescriptor(
                 ToolId,
-                "Plugin Move",
-                ViewportTool.Move,
+                "Plugin Paint",
                 EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-                "move",
+                "assets/icons/plugin-paint.png",
                 10));
             AssetActionRegistry.Register(
                 new AssetActionDescriptor(

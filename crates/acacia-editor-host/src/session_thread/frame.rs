@@ -214,6 +214,11 @@ impl SessionState {
             changed = true;
             services.sync_viewport_overlays();
         }
+        // The managed session follows the active tool, which runs a declared
+        // tool's OnActivated or OnWillBeDeactivated, and the active tool draws
+        // before the viewport renders. Either may change the session.
+        changed |= services.sync_active_tool();
+        changed |= services.draw_extension_tool();
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
             published,

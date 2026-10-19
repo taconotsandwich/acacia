@@ -6,16 +6,16 @@ fn state_models_are_split_from_state_facade() {
     let tool_src = include_str!("../../state/tool.rs");
 
     assert!(
-        state_src.contains("pub use tool::EditorTool;"),
+        state_src.contains("pub use tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId, ToolSet};"),
         "state facade must re-export the focused tool model"
     );
     assert!(
-        !state_src.contains("pub enum EditorTool"),
-        "state facade must not own editor tool variants"
+        !state_src.contains("pub struct ToolSet"),
+        "state facade must not own the tool set"
     );
     assert!(
-        tool_src.contains("pub enum EditorTool"),
-        "tool module must own editor tool variants"
+        tool_src.contains("pub struct ToolSet"),
+        "tool module must own the tool set"
     );
 
     assert!(

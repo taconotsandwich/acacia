@@ -9,8 +9,13 @@ mod declarations;
 mod gizmos;
 mod invocations;
 mod snapshots;
+mod tools;
 pub use gizmos::ManagedGizmoDrawing;
 pub use snapshots::{open_windows, viewport_overlays, ViewportOverlayState};
+pub use tools::{
+    activate_tool, draw_tool, tool_key, tool_pointer, ToolModifiers, ToolPointer, ToolPointerPhase,
+    ToolResponse,
+};
 pub(crate) mod live_host;
 mod node_creation;
 #[path = "managed_editor/paths.rs"]
@@ -34,7 +39,7 @@ pub use declarations::{
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
 pub use project::{
-    apply_startup_inspector_editors, apply_startup_settings_pages,
+    apply_declared_tools, apply_startup_inspector_editors, apply_startup_settings_pages,
     load_builtin_editor_declarations, load_project_editor_declarations,
     load_project_startup_declarations,
 };
@@ -205,6 +210,6 @@ fn required_file_for_invoke(path: PathBuf) -> Result<PathBuf, ManagedEditorInvok
 
 #[cfg(test)]
 #[path = "tests/managed_editor/mod.rs"]
-mod tests;
+pub(crate) mod tests;
 
 pub mod presentation;

@@ -73,9 +73,60 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         RequireId(descriptor.Id, "editor tool id");
         RequireText(descriptor.DisplayName, "editor tool display name");
-        ValidateEnum(descriptor.Tool, "editor tool kind");
+        if (BuiltinToolIds.Contains(descriptor.Id))
+        {
+            throw new ArgumentException(
+                $"Editor tool id '{descriptor.Id}' is a built-in tool id; built-in tools are not declared.");
+        }
+
         ValidateDimensions(descriptor.Dimensions);
-        ValidateIcon(descriptor.IconId);
+        ValidateProjectAssetPath(descriptor.Icon, "editor tool icon");
+        if (descriptor.ComponentTarget is not null)
+        {
+            RequireText(descriptor.ComponentTarget, "editor tool component target");
+        }
+    }
+
+    private static readonly string[] BuiltinToolIds =
+    {
+        ViewportTool.Select.Id,
+        ViewportTool.Move.Id,
+        ViewportTool.Rotate.Id,
+        ViewportTool.Scale.Id,
+    };
+
+    /// <summary>
+    /// Requires <paramref name="path"/> to be a project asset path
+    /// (<c>assets/</c> then one or more segments, forward slashes, no
+    /// <c>.</c> or <c>..</c>), as a script icon is given. Whether the asset
+    /// exists is checked when the editor loads the declarations.
+    /// </summary>
+    private static void ValidateProjectAssetPath(string path, string label)
+    {
+        RequireText(path, label);
+        string? reason = null;
+        if (path.Any(c => (char.IsWhiteSpace(c) && c != ' ') || char.IsControl(c)) || path.Trim() != path)
+        {
+            reason = "it has padding or control characters";
+        }
+        else if (path.Contains('\\'))
+        {
+            reason = "it must use forward slashes";
+        }
+        else if (!path.StartsWith("assets/", StringComparison.Ordinal))
+        {
+            reason = "it must start with assets/";
+        }
+        else if (path.Substring("assets/".Length).Split('/')
+            .Any(segment => segment.Length == 0 || segment == "." || segment == ".."))
+        {
+            reason = "it must name a file without empty, . or .. segments";
+        }
+
+        if (reason != null)
+        {
+            throw new ArgumentException($"{label} '{path}' is not a project asset path: {reason}.");
+        }
     }
 
     private static void ValidateAssetActionDescriptor(AssetActionDescriptor descriptor)

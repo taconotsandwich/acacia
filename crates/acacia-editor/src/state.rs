@@ -177,7 +177,7 @@ pub use script_model::{
 };
 pub use snapshot::{ComponentReferenceValues, EditorDirtyState, EditorPanelSnapshot};
 pub use snapshot_handle::{PublishedSnapshot, SnapshotHandle};
-pub use tool::EditorTool;
+pub use tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId, ToolSet};
 pub use views::{
     AnimationKeyView, AnimationLaneView, AnimationPanelView, TimelineClipView, TimelinePanelView,
     TimelineSampleEdit, TimelineSampleValue, TimelineTrackView,
@@ -240,7 +240,8 @@ pub struct EditorState {
     user_paths: Option<acacia_paths::AcaciaPaths>,
     inspector_debug: bool,
     asset_browser_folder: String,
-    active_tool: EditorTool,
+    tools: ToolSet,
+    active_tool: ToolId,
     viewport_status: String,
     history: CommandHistory,
     component_manifest: Option<DescriptorManifest>,
@@ -289,7 +290,8 @@ impl Default for EditorState {
             user_paths: None,
             inspector_debug: false,
             asset_browser_folder: String::new(),
-            active_tool: EditorTool::Select,
+            tools: ToolSet::default(),
+            active_tool: BuiltinTool::Select.into(),
             viewport_status: "No world loaded.".to_string(),
             history: CommandHistory::default(),
             component_manifest: None,

@@ -17,6 +17,7 @@ pub struct ExtensionInvocations {
     windows: BTreeMap<String, Result<ExtensionProvider, String>>,
     /// The provider of each gizmo drawer, in the document's drawer order.
     gizmos: Vec<ExtensionProvider>,
+    tools: BTreeMap<String, Result<ExtensionProvider, String>>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -39,6 +40,9 @@ impl LoadedEditorDeclarations {
             insert(&mut invocations.windows, &window.id, Ok(provider));
         }
         invocations.gizmos = vec![provider; document.gizmos.len()];
+        for tool in &document.tools {
+            insert(&mut invocations.tools, &tool.id, Ok(provider));
+        }
         Self {
             document,
             invocations,
@@ -63,6 +67,9 @@ impl LoadedEditorDeclarations {
             insert(&mut self.invocations.windows, &id, provider);
         }
         self.invocations.gizmos.extend(other.invocations.gizmos);
+        for (id, provider) in other.invocations.tools {
+            insert(&mut self.invocations.tools, &id, provider);
+        }
         Ok(())
     }
 }
@@ -82,6 +89,10 @@ impl ExtensionInvocations {
     /// The provider of each of the document's gizmo drawers, in its order.
     pub fn gizmos(&self) -> &[ExtensionProvider] {
         &self.gizmos
+    }
+
+    pub fn tool(&self, id: &str) -> Result<ExtensionProvider, String> {
+        resolve(&self.tools, id, "tool")
     }
 }
 

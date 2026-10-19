@@ -166,7 +166,7 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
         .hints
         .contains(&acacia_editor::session::EditorRefreshHint::World));
     assert_eq!(
-        services.session().borrow().snapshot().active_tool.id(),
+        services.session().borrow().snapshot().active_tool.as_str(),
         "select"
     );
     assert!(!outcome.dock_changed);

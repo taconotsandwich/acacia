@@ -428,10 +428,10 @@ fn asset_selection_clears_node_selection() {
 fn tool_activation_changes_tool_and_can_clear_console() {
     let mut state = EditorState::default();
 
-    state.activate_tool("move");
+    state.activate_tool("move").unwrap();
     let snapshot = state.snapshot();
 
-    assert_eq!(snapshot.active_tool, EditorTool::Move);
+    assert_eq!(snapshot.active_tool, ToolId::from(BuiltinTool::Move));
     assert_eq!(snapshot.console_entries.len(), 1);
 
     state.clear_console();
@@ -470,14 +470,20 @@ fn selection_commands_support_undo_and_redo() {
 fn tool_commands_support_undo_and_redo() {
     let mut state = EditorState::default();
 
-    state.activate_tool("move");
+    state.activate_tool("move").unwrap();
     state.undo();
 
-    assert_eq!(state.snapshot().active_tool, EditorTool::Select);
+    assert_eq!(
+        state.snapshot().active_tool,
+        ToolId::from(BuiltinTool::Select)
+    );
 
     state.redo();
 
-    assert_eq!(state.snapshot().active_tool, EditorTool::Move);
+    assert_eq!(
+        state.snapshot().active_tool,
+        ToolId::from(BuiltinTool::Move)
+    );
 }
 
 #[test]

@@ -291,10 +291,10 @@ public static partial class EditorPluginBootstrap
         new(
             descriptor.Id,
             descriptor.DisplayName,
-            descriptor.Tool.ToString(),
             TargetDimensionsKey(descriptor.Dimensions),
-            descriptor.IconId,
-            descriptor.Order);
+            descriptor.Icon,
+            descriptor.Order,
+            descriptor.ComponentTarget);
 
     private static AssetActionDeclaration ToDto(AssetActionDescriptor descriptor) =>
         new(
@@ -450,10 +450,12 @@ internal sealed record NodeCreationDeclaration(
 internal sealed record EditorToolDeclaration(
     string Id,
     string DisplayName,
-    string Tool,
     IReadOnlyList<string> Dimensions,
-    string IconId,
-    int Order);
+    string Icon,
+    int Order,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? ComponentTarget);
 
 internal sealed record AssetActionDeclaration(
     string Id,

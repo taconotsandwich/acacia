@@ -408,12 +408,38 @@ impl EditorSession {
     }
 
     pub fn activate_tool(&mut self, id: &str) -> EditorCommandResult {
-        self.workspace.state.activate_tool(id);
-        EditorCommandResult::succeeded(
-            format!("Activated tool {id}."),
-            "toolbar",
-            vec![EditorRefreshHint::Console, EditorRefreshHint::History],
-        )
+        let hints = vec![EditorRefreshHint::Console, EditorRefreshHint::History];
+        match self.workspace.state.activate_tool(id) {
+            Ok(()) => {
+                EditorCommandResult::succeeded(format!("Activated tool {id}."), "toolbar", hints)
+            }
+            Err(message) => EditorCommandResult::failed(
+                format!("{message}."),
+                "toolbar",
+                EditorCommandErrorKind::Validation,
+                hints,
+            ),
+        }
+    }
+
+    pub fn active_tool(&self) -> &crate::state::ToolId {
+        self.workspace.state.active_tool()
+    }
+
+    /// See [`EditorState::deactivate_declared_tool`].
+    pub fn deactivate_declared_tool(&mut self) -> bool {
+        self.workspace.state.deactivate_declared_tool()
+    }
+
+    /// See [`EditorState::settle_declared_tool`].
+    pub fn settle_declared_tool(&mut self) -> bool {
+        self.workspace.state.settle_declared_tool()
+    }
+
+    /// Replace the tools editor plugins declare; see
+    /// [`EditorState::replace_declared_tools`].
+    pub fn replace_declared_tools(&mut self, declared: Vec<crate::state::ToolEntry>) {
+        self.workspace.state.replace_declared_tools(declared);
     }
 
     pub fn log_view(&self) -> &crate::presentation::activity::LogView {

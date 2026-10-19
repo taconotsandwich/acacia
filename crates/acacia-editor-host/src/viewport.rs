@@ -78,6 +78,8 @@ mod startup;
 mod surfaces;
 #[path = "viewport/texture_presentation.rs"]
 mod texture_presentation;
+#[path = "viewport/tool_overlay.rs"]
+mod tool_overlay;
 #[path = "viewport/transforms.rs"]
 mod transforms;
 #[cfg(all(
@@ -236,6 +238,8 @@ pub struct ViewportRenderer {
     painted_overlay: presentation::PaintedOverlay,
     /// The segments edit-mode gizmo drawers drew for the current world.
     extension_gizmos: Vec<crate::viewport_contract::GizmoLine>,
+    /// The world lines the active editor tool drew for the next frames.
+    tool_lines: Vec<crate::viewport_contract::ToolLine>,
     /// Made on the first frame presented as a texture.
     presentation: Option<texture_presentation::TexturePresentation>,
     scale_factor: f64,

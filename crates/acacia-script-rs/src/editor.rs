@@ -184,14 +184,17 @@ pub struct EditorTool {
     pub id: &'static str,
     /// Name shown in the toolbar.
     pub display_name: &'static str,
-    /// The tool behaviour this entry selects.
-    pub tool: &'static str,
     /// The world dimensions the tool applies to.
     pub dimensions: &'static [&'static str],
-    /// Icon shown in the toolbar.
-    pub icon_id: &'static str,
+    /// The toolbar image: a project asset path such as
+    /// `"assets/icons/paint.png"`, as a script icon is given.
+    pub icon: &'static str,
     /// Sort order within the toolbar.
     pub order: i32,
+    /// The descriptor key of the component a selected node must hold for
+    /// the tool to be active, such as `"acacia.render3d.Camera3D"`, or `None`
+    /// for a tool that needs no selection.
+    pub component_target: Option<&'static str>,
 }
 
 /// An action offered on an asset.

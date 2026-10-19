@@ -94,6 +94,28 @@ pub fn apply_startup_settings_pages(
     );
 }
 
+/// Install the tools the declarations name into the session's tool set.
+pub fn apply_declared_tools(
+    session: &mut acacia_editor::session::EditorSession,
+    declarations: &ManagedEditorDeclarations,
+) {
+    session.replace_declared_tools(
+        declarations
+            .tools
+            .iter()
+            .map(|tool| {
+                acacia_editor::state::ToolEntry::declared(
+                    tool.id.clone(),
+                    tool.display_name.clone(),
+                    tool.icon.clone(),
+                    tool.order,
+                )
+                .with_component_target(tool.component_target.clone())
+            })
+            .collect(),
+    );
+}
+
 pub fn load_project_editor_declarations(
     project_root: &Path,
     extra_plugin_assembly: Option<&Path>,

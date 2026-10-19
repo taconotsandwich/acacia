@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor::state::EditorTool;
+use acacia_editor::state::{BuiltinTool, ToolId};
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
 
 pub(super) fn keys(app: &mut App, edges: &[(&str, bool)]) {
@@ -32,14 +32,14 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
     keys(&mut app, &[("E", true), ("E", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
-        EditorTool::Rotate
+        ToolId::from(BuiltinTool::Rotate)
     );
     let status = menus::point(&app, entity, "status", None);
     click_at(&mut app, status);
     keys(&mut app, &[("R", true), ("R", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
-        EditorTool::Rotate,
+        ToolId::from(BuiltinTool::Rotate),
         "a press on bare chrome focuses the window root, as Slint's root FocusScope does"
     );
     click_at(&mut app, world);
@@ -47,12 +47,12 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
     click_at(&mut app, tool);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
-        EditorTool::Move
+        ToolId::from(BuiltinTool::Move)
     );
     keys(&mut app, &[("R", true), ("R", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
-        EditorTool::Scale,
+        ToolId::from(BuiltinTool::Scale),
         "the tool pill takes no focus from the World View"
     );
     keys(&mut app, &[("E", true), ("E", false)]);
@@ -61,13 +61,13 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
     keys(&mut app, &[("R", true), ("R", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
-        EditorTool::Rotate
+        ToolId::from(BuiltinTool::Rotate)
     );
     let scale = menus::point(&app, entity, "viewport-tool-scale", None);
     click_at(&mut app, scale);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
-        EditorTool::Scale
+        ToolId::from(BuiltinTool::Scale)
     );
     let node = thread
         .handle()
@@ -99,7 +99,7 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
     keys(&mut app, &[("E", true), ("E", false)]);
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
-        EditorTool::Rotate,
+        ToolId::from(BuiltinTool::Rotate),
         "a row press leaves the World View its keys, as Slint's row touch area does"
     );
     app.shutdown().unwrap();

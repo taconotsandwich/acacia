@@ -1,5 +1,5 @@
 use crate::viewport_contract::TransformValues;
-use acacia_editor::state::EditorTool;
+use acacia_editor::state::BuiltinTool;
 use glam::Vec3;
 use std::collections::HashSet;
 mod actions;
@@ -7,7 +7,7 @@ mod interaction;
 pub use interaction::{frame_selection, ViewportPointer};
 mod play;
 mod tool;
-pub use tool::{active_tool_index, apply_active_tool};
+pub use tool::{apply_active_tool, WorldPointer, WorldPointerPhase};
 
 /// Drag interaction the viewport mouse is currently driving.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,7 +72,7 @@ impl ViewportInput {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ViewportKeyAction {
     Frame,
-    Tool(EditorTool),
+    Tool(BuiltinTool),
     None,
 }
 
@@ -149,10 +149,10 @@ impl ViewportInput {
         }
         let action = if pressed && !self.right_down {
             match key.as_str() {
-                "q" => ViewportKeyAction::Tool(EditorTool::Select),
-                "w" => ViewportKeyAction::Tool(EditorTool::Move),
-                "e" => ViewportKeyAction::Tool(EditorTool::Rotate),
-                "r" => ViewportKeyAction::Tool(EditorTool::Scale),
+                "q" => ViewportKeyAction::Tool(BuiltinTool::Select),
+                "w" => ViewportKeyAction::Tool(BuiltinTool::Move),
+                "e" => ViewportKeyAction::Tool(BuiltinTool::Rotate),
+                "r" => ViewportKeyAction::Tool(BuiltinTool::Scale),
                 _ => ViewportKeyAction::None,
             }
         } else {

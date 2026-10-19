@@ -5,7 +5,7 @@ use acacia_api_desc::ComponentDescriptor;
 use acacia_import::ImporterMetadata;
 
 use super::reference_field_commands::SerializedReferenceFieldValue;
-use super::tool::EditorTool;
+use super::tool::{ToolId, ToolSet};
 use super::{
     AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, TimelinePanelView,
@@ -60,7 +60,9 @@ pub struct EditorPanelSnapshot {
     pub inspector_debug: bool,
     /// Folder the asset browser is currently scoped to (`""` = assets root).
     pub asset_browser_folder: String,
-    pub active_tool: EditorTool,
+    pub active_tool: ToolId,
+    /// The tools the editor can activate: the built-ins and the declared ones.
+    pub tools: ToolSet,
     pub viewport_status: String,
     pub dirty_state: EditorDirtyState,
     pub is_world_dirty: bool,

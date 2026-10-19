@@ -17,7 +17,7 @@ mod overlays;
 mod recovery;
 mod windows;
 
-pub(super) static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 use super::*;
 
@@ -234,7 +234,7 @@ fn pretty(json: &str) -> String {
 /// looks under the current directory, which for a cargo test is the crate
 /// directory and never the workspace root, so the workspace's build is handed to
 /// the host through the environment variable that same function reads.
-pub(super) fn managed_editor_dir() -> PathBuf {
+pub(crate) fn managed_editor_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         if let Some(dir) = resolve_dotnet_dir() {
@@ -273,7 +273,7 @@ pub(super) fn managed_editor_dir() -> PathBuf {
 /// editor's csproj: the differential compares against the editor the host loads,
 /// and referencing what is already built keeps the fixture build to one small
 /// assembly with nothing to restore.
-pub(super) fn build_fixture_assembly(
+pub(crate) fn build_fixture_assembly(
     dotnet_dir: &Path,
     directory: &Path,
     plugin_source: &str,
@@ -394,7 +394,7 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
-pub(super) fn write(path: &Path, contents: &str) {
+pub(crate) fn write(path: &Path, contents: &str) {
     std::fs::write(path, contents)
         .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }

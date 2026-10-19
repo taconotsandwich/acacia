@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 164,
-  "registeredRouteCount": 164,
+  "describedRouteCount": 165,
+  "registeredRouteCount": 165,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -532,6 +532,26 @@ expression: value
         "acacia-rendering"
       ],
       "result": "string: the generated WGSL fragment shader",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.EditorTools.SetActive",
+      "arguments": [
+        {
+          "name": "tool",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "viewport",
+        "history"
+      ],
+      "requirements": [],
+      "result": "command result",
       "surfaces": [
         "host"
       ]

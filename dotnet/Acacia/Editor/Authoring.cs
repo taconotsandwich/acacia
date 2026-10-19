@@ -1,3 +1,4 @@
+using System.Reflection;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
@@ -32,13 +33,22 @@ public sealed record NodeCreationDescriptor(
     int Order,
     NodeCreationPlacement Placement = NodeCreationPlacement.None);
 
+/// <summary>
+/// A viewport tool a plugin adds to the toolbar, as its
+/// <see cref="EditorToolAttribute"/> declares it. <paramref name="Icon"/> is a
+/// project asset path such as <c>assets/icons/paint.png</c>, as a script icon
+/// is given. <paramref name="ComponentTarget"/> is the descriptor key of the
+/// component the tool works on, such as <c>acacia.render3d.Camera3D</c>. The
+/// built-in tools (<c>select</c>, <c>move</c>, <c>rotate</c>, <c>scale</c>)
+/// belong to the editor and are not declared.
+/// </summary>
 public sealed record EditorToolDescriptor(
     string Id,
     string DisplayName,
-    ViewportTool Tool,
     EditorTargetDimensions Dimensions,
-    string IconId,
-    int Order);
+    string Icon,
+    int Order,
+    string? ComponentTarget = null);
 
 public static class EditorCreateMenu
 {
@@ -51,11 +61,30 @@ public static class EditorCreateMenu
 
 public static class EditorTools
 {
-    public static void Register(EditorToolDescriptor descriptor) =>
+    // Tools are declared with [EditorTool]; the declaration table registers them.
+    internal static void Register(EditorToolDescriptor descriptor) =>
         EditorApi.Invoke(EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER, EditorApi.Arg("descriptor", descriptor));
 
     public static IReadOnlyList<EditorToolDescriptor> GetRegisteredTools() =>
         EditorApi.Invoke<IReadOnlyList<EditorToolDescriptor>>(EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS);
+
+    /// <summary>
+    /// Make the declared tool <typeparamref name="TTool"/> the active viewport
+    /// tool. Its OnActivated runs before the next frame; a tool whose
+    /// component target the selection does not hold is refused.
+    /// </summary>
+    public static void SetActive<TTool>()
+        where TTool : EditorTool
+    {
+        var attribute = typeof(TTool).GetCustomAttribute<EditorToolAttribute>()
+            ?? throw new ArgumentException(
+                $"'{typeof(TTool).FullName}' has no [EditorTool] attribute, so it is not a declared tool.");
+        SetActive(new ViewportTool(attribute.Id));
+    }
+
+    /// <summary>Make <paramref name="tool"/>, a built-in or declared tool, the active viewport tool.</summary>
+    public static void SetActive(ViewportTool tool) =>
+        EditorApi.Invoke(EditorRoutes.AUTHORING_EDITOR_TOOLS_SET_ACTIVE, EditorApi.Arg("tool", tool.Id));
 }
 
 public static class BuiltinEditorDeclarations
@@ -139,42 +168,6 @@ public static class BuiltinEditorDeclarations
             "photo",
             130,
             new ComponentTypeRef("UICanvas", "UICanvas"));
-
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.select",
-            "Select",
-            ViewportTool.View,
-            EditorTargetDimensions.All,
-            "select",
-            0));
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.move",
-            "Move",
-            ViewportTool.Move,
-            EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-            "move",
-            10));
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.rotate",
-            "Rotate",
-            ViewportTool.Rotate,
-            EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-            "rotate",
-            20));
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.scale",
-            "Scale",
-            ViewportTool.Scale,
-            EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-            "scale",
-            30));
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.rect",
-            "Rect",
-            ViewportTool.Rect,
-            EditorTargetDimensions.General,
-            "move",
-            40));
 
         EditorCommands.Register(
             new CommandDescriptor(

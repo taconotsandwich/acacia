@@ -26,10 +26,13 @@
     <Compile Include="CallbackEditorHostTransport.cs" />
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorDeclarations.cs" />
+    <Compile Include="EditorPluginBootstrap.Tools.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
     <Compile Include="EditorPluginLoadContext.cs" />
     <Compile Include="EditorPluginLiveHost.cs" />
     <Compile Include="EditorPluginStartupSession.cs" />
+    <Compile Include="EditorTool.cs" />
+    <Compile Include="EditorToolHost.cs" />
     <Compile Include="Gizmos.cs" />
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />

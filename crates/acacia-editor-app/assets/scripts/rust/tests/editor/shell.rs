@@ -161,7 +161,10 @@ fn authored_editor_mounts_and_tracks_the_session() {
     ));
     app.update();
     app.update();
-    assert_eq!(thread.handle().read().snapshot.active_tool.id(), "select");
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool.as_str(),
+        "select"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

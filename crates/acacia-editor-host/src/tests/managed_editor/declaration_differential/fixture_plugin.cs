@@ -15,8 +15,8 @@ namespace AcaciaEditorHostFixture;
 /// fourteen kinds, carrying the same ids, titles, categories, paths, orders and
 /// shortcut strings as the Rust fixture plugin in
 /// <c>src/tests/managed_editor/rust_producer</c>. The hook is the hooks kind's
-/// declaration and registers ten of the others; the gizmo drawer, the overlay
-/// and the settings page are declared by their attributes.
+/// declaration and registers nine of the others; the tool, the gizmo drawer,
+/// the overlay and the settings page are declared by their attributes.
 /// </summary>
 public static class FixtureHooks
 {
@@ -48,13 +48,6 @@ public static class FixtureHooks
             "photo",
             20,
             NodeCreationPlacement.None));
-        EditorTools.Register(new EditorToolDescriptor(
-            "fixture.tool.move",
-            "Fixture Move",
-            ViewportTool.Move,
-            EditorTargetDimensions.D2,
-            "move",
-            30));
         AssetActionRegistry.Register(
             new AssetActionDescriptor(
                 "fixture.asset.reimport",
@@ -83,6 +76,16 @@ public static class FixtureHooks
 
 /// <summary>The script the fixture's gizmo drawer draws for; abstract, so nothing registers it.</summary>
 public abstract class FixtureTurret : AcaciaScript
+{
+}
+
+[EditorTool(
+    "fixture.tool.move",
+    Name = "Fixture Move",
+    Dimensions = EditorTargetDimensions.D2,
+    Icon = "assets/icons/fixture-move.png",
+    Order = 30)]
+public sealed class FixtureMoveTool : EditorTool
 {
 }
 

@@ -99,10 +99,10 @@ static FIXTURE_TOOL: EditorDeclaration = EditorDeclaration {
     kind: EditorDeclarationKind::Tool(EditorTool {
         id: "fixture.tool.move",
         display_name: "Fixture Move",
-        tool: "Move",
         dimensions: &["2d"],
-        icon_id: "move",
+        icon: "assets/icons/fixture-move.png",
         order: 30,
+        component_target: None,
     }),
 };
 

@@ -53,11 +53,10 @@ expression: document
     {
       "id": "fixture.tool.move",
       "displayName": "Fixture Move",
-      "tool": "Move",
       "dimensions": [
         "2d"
       ],
-      "iconId": "move",
+      "icon": "assets/icons/fixture-move.png",
       "order": 30
     }
   ],
