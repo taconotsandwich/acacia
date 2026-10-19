@@ -77,9 +77,9 @@
         w.sync_entity(dead, &rb, Vec2::ZERO, 0.0, None, None);
         assert_eq!(w.body_count(), 2);
 
-        let mut alive_set: HashSet<Entity> = HashSet::new();
-        alive_set.insert(alive);
-        w.cleanup_dead(&alive_set);
+        let mut live = PhysicsLiveEntities2D::default();
+        live.bodies.insert(alive);
+        w.cleanup_dead(&live);
         assert_eq!(w.body_count(), 1);
         assert!(w.lookup_body(alive).is_some());
         assert!(w.lookup_body(dead).is_none());
@@ -89,16 +89,16 @@
     fn cleanup_dead_reuses_tracked_entity_scratch() {
         let mut w = RapierBackend2D::new();
         let rb = Rigidbody2D::default();
-        let mut alive_set: HashSet<Entity> = HashSet::new();
+        let mut live = PhysicsLiveEntities2D::default();
         for index in 0..32 {
             let entity = Entity::new(index, 1);
             w.sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
-            alive_set.insert(entity);
+            live.bodies.insert(entity);
         }
 
         // First cleanup grows the reused scratch buffer to fit the tracked working
         // set and drains it in place.
-        w.cleanup_dead(&alive_set);
+        w.cleanup_dead(&live);
         let capacity = w.cleanup_tracked_entities.capacity();
         assert!(
             capacity >= 32,
@@ -110,7 +110,7 @@
         // scratch is a retained `Vec` drained with `pop`, never reallocated, so its
         // capacity is stable across calls.
         for _ in 0..3 {
-            w.cleanup_dead(&alive_set);
+            w.cleanup_dead(&live);
             assert_eq!(w.cleanup_tracked_entities.capacity(), capacity);
             assert!(w.cleanup_tracked_entities.is_empty());
         }

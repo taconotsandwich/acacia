@@ -192,12 +192,12 @@ macro_rules! physics_backend_core {
         }
     }
 
-    fn cleanup_dead(&mut self, alive: &HashSet<Entity>) {
+    fn cleanup_dead(&mut self, live: &PhysicsLiveEntities2D) {
         self.cleanup_tracked_entities.clear();
         self.cleanup_tracked_entities
             .extend(self.entity_to_body.keys().copied());
         while let Some(e) = self.cleanup_tracked_entities.pop() {
-            if !alive.contains(&e) {
+            if !live.bodies.contains(&e) {
                 self.remove_body(e);
             }
         }
@@ -205,16 +205,16 @@ macro_rules! physics_backend_core {
         self.cleanup_tracked_entities
             .extend(self.entity_to_collider.keys().copied());
         while let Some(e) = self.cleanup_tracked_entities.pop() {
-            if !alive.contains(&e) {
+            if !live.bodies.contains(&e) {
                 self.remove_collider(e);
             }
         }
-        // Drop joint entries whose owning ECS entity no longer exists.
+        // Drop joints whose `Joint2D` entity is no longer active.
         self.cleanup_tracked_entities.clear();
         self.cleanup_tracked_entities
             .extend(self.entity_to_joint.keys().copied());
         while let Some(e) = self.cleanup_tracked_entities.pop() {
-            if !alive.contains(&e) {
+            if !live.joints.contains(&e) {
                 self.remove_joint(e);
             }
         }

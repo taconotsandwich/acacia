@@ -9,17 +9,18 @@ fn physics_worlds_cleanup_alive_set_reuses_capacity() {
         Vec2::ZERO,
     );
     let capacity = {
-        let alive = worlds.cleanup_live_entities_mut();
+        let live = worlds.cleanup_live_entities_mut();
         for index in 0..64 {
-            alive.insert(Entity::new(index, 1));
+            live.bodies.insert(Entity::new(index, 1));
+            live.joints.insert(Entity::new(index, 1));
         }
-        alive.capacity()
+        (live.bodies.capacity(), live.joints.capacity())
     };
-    assert!(capacity >= 64);
+    assert!(capacity.0 >= 64 && capacity.1 >= 64);
 
     worlds.cleanup_dead_all();
 
-    let alive = worlds.cleanup_live_entities_mut();
-    assert_eq!(alive.capacity(), capacity);
-    assert!(alive.is_empty());
+    let live = worlds.cleanup_live_entities_mut();
+    assert_eq!((live.bodies.capacity(), live.joints.capacity()), capacity);
+    assert!(live.bodies.is_empty() && live.joints.is_empty());
 }
