@@ -8,13 +8,13 @@ use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
 
 use crate::play::{
-    PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
-    PlayWorldTracker, PlayWorldView,
+    LiveNodeEdit, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery, PlayWorldTracker, PlayWorldView,
 };
 use crate::presentation::hierarchy::world_hierarchy_rows;
 
 use super::play::{inspector, lamp_session};
-use super::EditorSession;
+use super::{EditorSession, InspectorFieldEdit, InspectorNodeAction};
 
 /// The running game's world, which a test changes the way the game would.
 #[derive(Debug, Default)]
@@ -22,6 +22,8 @@ struct Game {
     nodes: Vec<NodeData>,
     /// How many times the editor asked for the world.
     asked: usize,
+    /// The live edits the editor sent, with the node it sent each with.
+    applied: Vec<(NodeData, LiveNodeEdit)>,
 }
 
 type SharedGame = Arc<Mutex<Game>>;
@@ -91,6 +93,12 @@ impl PlayModeBackend for RunningGame {
 
     fn scripts_loaded(&self) -> bool {
         false
+    }
+
+    fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
+        let mut game = self.game.lock().unwrap();
+        game.applied.push((node.clone(), edit.clone()));
+        Ok(())
     }
 }
 
@@ -231,4 +239,72 @@ fn the_inspector_shows_the_running_values_of_the_node_it_targets() {
         "the running weight, not the authored one"
     );
     session.exit_play_mode().unwrap();
+}
+
+/// A node the game created is selected and edited like an authored one: the
+/// Inspector shows it from the running world, and its edits reach the game
+/// without changing the authored world or its history.
+#[test]
+fn a_node_the_game_created_is_selected_and_edited_in_the_running_game() {
+    let (mut session, game) = playing();
+    session.set_play_world_view(hierarchy_view());
+    let bullet = spawn(&game, "Bullet");
+    session.step_play_mode(1).unwrap();
+    let undo = session.snapshot().undo_label;
+
+    session.select_node(&bullet.to_string());
+    session.set_play_world_view(Some(PlayWorldView {
+        inspect: Some(bullet),
+        ui_canvases: false,
+    }));
+    session.step_play_mode(1).unwrap();
+    let panel = inspector(&session);
+    assert_eq!(panel.target.name, "Bullet");
+    let weight = panel
+        .rows
+        .iter()
+        .find(|row| row.component == "Light" && row.field_key == "weight")
+        .expect("the Inspector shows the Bullet's Light");
+    assert!(session
+        .edit_inspector_field(&weight.stamp, InspectorFieldEdit::Value("0.5"))
+        .is_success());
+    let node = inspector(&session).target.stamp;
+    assert!(session
+        .act_on_inspector_node(&node, InspectorNodeAction::SetActive(false))
+        .is_success());
+
+    let applied = std::mem::take(&mut game.lock().unwrap().applied);
+    let sent = applied
+        .iter()
+        .map(|(node, edit)| (node.id, edit.clone()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        sent,
+        [
+            (bullet, LiveNodeEdit::ComponentFields("Light".to_string())),
+            (bullet, LiveNodeEdit::Active),
+        ]
+    );
+    let light = applied[0].0.components.get("Light");
+    assert_eq!(
+        light
+            .and_then(acacia_binary::Value::as_table)
+            .and_then(|light| light.get("weight")),
+        Some(&acacia_binary::Value::Float(0.5)),
+        "the game gets the edited weight"
+    );
+    let snapshot = session.snapshot();
+    let authored = snapshot
+        .nodes
+        .iter()
+        .map(|node| node.name.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(authored, ["Lamp"], "the authored world is unchanged");
+    assert_eq!(snapshot.undo_label, undo, "nothing is recorded");
+
+    session.exit_play_mode().unwrap();
+    assert!(
+        session.snapshot().selected_node_ids.is_empty(),
+        "the selection leaves with the node the game created"
+    );
 }

@@ -109,6 +109,7 @@ impl EditorSession {
 
     pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, String> {
         let result = self.play.exit().map(project_command);
+        self.workspace.state.drop_missing_node_selection();
         self.publish_snapshot();
         result
     }
@@ -325,7 +326,9 @@ impl EditorSession {
     }
 
     pub fn stop_play_for_script_reload(&mut self) -> Result<(), String> {
-        self.play.stop_for_script_reload()
+        let result = self.play.stop_for_script_reload();
+        self.workspace.state.drop_missing_node_selection();
+        result
     }
 
     fn forward_play_logs(&mut self, logs: Vec<PlayLog>) {

@@ -2,7 +2,9 @@ use super::{EditorCommandResult, EditorRefreshHint, EditorSession};
 
 impl EditorSession {
     pub fn select_node(&mut self, id: &str) -> EditorCommandResult {
-        self.workspace.state.select_node(id);
+        if !self.select_running_nodes(&[id.to_owned()]) {
+            self.workspace.state.select_node(id);
+        }
         self.reconcile_presentation_selection();
         #[cfg(feature = "editor-package-acacia-graph")]
         self.clear_graph_session();
@@ -19,7 +21,9 @@ impl EditorSession {
 
     /// Select multiple nodes at once (the first becomes the active node).
     pub fn select_nodes(&mut self, ids: &[String]) -> EditorCommandResult {
-        self.workspace.state.select_nodes(ids);
+        if !self.select_running_nodes(ids) {
+            self.workspace.state.select_nodes(ids);
+        }
         self.reconcile_presentation_selection();
         #[cfg(feature = "editor-package-acacia-graph")]
         self.clear_graph_session();
@@ -124,6 +128,13 @@ impl EditorSession {
             "editor",
             vec![EditorRefreshHint::Inspector],
         )
+    }
+
+    /// Select `ids` when one of them is a node only the running game holds,
+    /// and say whether it did.
+    fn select_running_nodes(&mut self, ids: &[String]) -> bool {
+        self.play_world_nodes()
+            .is_some_and(|running| self.workspace.state.select_running_nodes(ids, &running))
     }
 
     pub(super) fn reconcile_presentation_selection(&mut self) {

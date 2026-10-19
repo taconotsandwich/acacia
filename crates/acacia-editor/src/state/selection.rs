@@ -184,6 +184,58 @@ impl EditorState {
         self.selected_node_ids = valid;
     }
 
+    /// Select `ids` when one of them is a node of `running`, the running
+    /// world, that the authored world lacks, and say whether it did. The
+    /// first id either world holds becomes the active node. The history
+    /// records selections in the authored world alone, so this one is not
+    /// recorded.
+    pub(crate) fn select_running_nodes(&mut self, ids: &[String], running: &[Node]) -> bool {
+        let authored = |id: &str| self.expanded_nodes.iter().any(|node| node.id == id);
+        let held = |id: &str| running.iter().any(|node| node.id == id);
+        if !ids.iter().any(|id| !authored(id) && held(id)) {
+            return false;
+        }
+        let valid: Vec<String> = ids
+            .iter()
+            .filter(|id| authored(id) || held(id))
+            .cloned()
+            .collect();
+        let name = running
+            .iter()
+            .chain(&self.expanded_nodes)
+            .find(|node| node.id == valid[0])
+            .map(|node| node.name.clone())
+            .unwrap_or_default();
+        self.project_settings_target = false;
+        self.selected_asset_id.clear();
+        self.selected_node_id = valid[0].clone();
+        self.selected_node_ids = valid;
+        self.viewport_status = format!("Selected node: {name}");
+        true
+    }
+
+    /// Leave the nodes the authored world lacks out of the selection: the
+    /// ones the running game held, once Play ends.
+    pub(crate) fn drop_missing_node_selection(&mut self) {
+        let authored = |id: &String| self.expanded_nodes.iter().any(|node| &node.id == id);
+        if self.selected_node_ids.iter().all(authored)
+            && (self.selected_node_id.is_empty() || authored(&self.selected_node_id))
+        {
+            return;
+        }
+        let kept: Vec<String> = self
+            .selected_node_ids
+            .iter()
+            .filter(|id| authored(id))
+            .cloned()
+            .collect();
+        self.selected_node_id = kept.first().cloned().unwrap_or_default();
+        self.selected_node_ids = kept;
+        if self.selected_node_id.is_empty() {
+            self.viewport_status = "Selection cleared.".to_string();
+        }
+    }
+
     /// The current multi-selection set (the active node is its primary).
     pub fn selected_node_ids(&self) -> &[String] {
         &self.selected_node_ids
