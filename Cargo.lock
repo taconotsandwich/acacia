@@ -3084,6 +3084,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-water"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.7",
+]
+
+[[package]]
 name = "acacia-wgsl-minify"
 version = "0.1.0"
 

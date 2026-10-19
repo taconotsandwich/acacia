@@ -1,0 +1,107 @@
+use std::f32::consts::PI;
+
+use glam::Vec2;
+
+use super::*;
+
+fn open_sea() -> WaveSpectrum {
+    WaveSpectrum::new(10.0, Vec2::X, 100_000.0)
+}
+
+#[test]
+fn energy_peaks_at_the_fetch_limited_frequency() {
+    let sea = open_sea();
+    let peak = sea.peak_frequency();
+    let expected = 22.0 * (GRAVITY * GRAVITY / (10.0 * 100_000.0)).cbrt();
+    assert!((peak - expected).abs() < 1e-5);
+
+    let strongest = (0..2000)
+        .map(|step| peak * (0.5 + 1.5 * step as f32 / 2000.0))
+        .max_by(|a, b| {
+            sea.frequency_density(*a)
+                .total_cmp(&sea.frequency_density(*b))
+        })
+        .unwrap();
+    assert!(
+        (strongest - peak).abs() < 0.01 * peak,
+        "{strongest} against {peak}"
+    );
+}
+
+#[test]
+fn spreading_is_normalised_over_the_circle_and_follows_the_wind() {
+    let sea = open_sea();
+    let peak = sea.peak_frequency();
+    for ratio in [0.7, 1.0, 1.3, 2.5] {
+        let omega = ratio * peak;
+        let steps = 4000;
+        let step = 2.0 * PI / steps as f32;
+        let integral: f32 = (0..steps)
+            .map(|index| sea.spreading(omega, -PI + (index as f32 + 0.5) * step) * step)
+            .sum();
+        assert!((integral - 1.0).abs() < 1e-3, "ratio {ratio}: {integral}");
+        assert!(sea.spreading(omega, 0.0) > sea.spreading(omega, 0.5));
+        assert!((sea.spreading(omega, 0.4) - sea.spreading(omega, -0.4)).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn the_wavenumber_spectrum_holds_the_same_variance_as_the_frequency_spectrum() {
+    let sea = WaveSpectrum::new(8.0, Vec2::new(1.0, 1.0), 50_000.0);
+    let total = sea.height_variance(0.0, f32::INFINITY);
+
+    // Polar midpoint sums over the plane, out to where the tail no longer
+    // matters at this tolerance.
+    let peak_k = sea.peak_frequency().powi(2) / GRAVITY;
+    let (radial_steps, angular_steps) = (6000, 180);
+    let k_step = 40.0 * peak_k / radial_steps as f32;
+    let angle_step = 2.0 * PI / angular_steps as f32;
+    let mut sum = 0.0f64;
+    for radial in 0..radial_steps {
+        let k = (radial as f32 + 0.5) * k_step;
+        for angular in 0..angular_steps {
+            let angle = (angular as f32 + 0.5) * angle_step;
+            let vector = Vec2::new(angle.cos(), angle.sin()) * k;
+            sum += f64::from(sea.wavenumber_density(vector) * k * k_step * angle_step);
+        }
+    }
+    let sum = sum as f32;
+    assert!((sum - total).abs() < 0.01 * total, "{sum} against {total}");
+}
+
+#[test]
+fn a_ten_metre_per_second_wind_raises_a_two_metre_sea() {
+    let significant_height = 4.0 * open_sea().height_variance(0.0, f32::INFINITY).sqrt();
+    assert!(
+        (1.5..3.0).contains(&significant_height),
+        "{significant_height}"
+    );
+}
+
+#[test]
+fn more_wind_or_fetch_raises_longer_higher_waves() {
+    let sea = open_sea();
+    let windier = WaveSpectrum::new(15.0, Vec2::X, 100_000.0);
+    let longer = WaveSpectrum::new(10.0, Vec2::X, 300_000.0);
+    let variance = |spectrum: &WaveSpectrum| spectrum.height_variance(0.0, f32::INFINITY);
+
+    assert!(windier.peak_frequency() < sea.peak_frequency());
+    assert!(longer.peak_frequency() < sea.peak_frequency());
+    assert!(variance(&windier) > variance(&sea));
+    assert!(variance(&longer) > variance(&sea));
+}
+
+#[test]
+fn band_variances_add_up_to_the_whole() {
+    let sea = open_sea();
+    let whole = sea.height_variance(0.0, f32::INFINITY);
+    let parts = sea.height_variance(0.0, 0.1)
+        + sea.height_variance(0.1, 0.5)
+        + sea.height_variance(0.5, f32::INFINITY);
+    assert!(
+        (whole - parts).abs() < 1e-3 * whole,
+        "{whole} against {parts}"
+    );
+    assert_eq!(sea.wavenumber_density(Vec2::ZERO), 0.0);
+    assert_eq!(sea.frequency_density(0.0), 0.0);
+}

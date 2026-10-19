@@ -181,6 +181,7 @@ warnings-runtime:
         -p acacia-video-fixtures \
         -p acacia-video-videotoolbox \
         -p acacia-video-vulkan \
+        -p acacia-water \
         -p acacia-wgsl-minify \
         -p acacia-window \
         -p acacia-winit \
