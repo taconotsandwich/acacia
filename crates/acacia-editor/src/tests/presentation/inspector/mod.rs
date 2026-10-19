@@ -30,6 +30,7 @@ fn material_field(name: &str, key: &str, value: &str, editor_kind: &str) -> Insp
     field
 }
 
+mod asset_structure;
 mod colors;
 mod fields;
 mod references;

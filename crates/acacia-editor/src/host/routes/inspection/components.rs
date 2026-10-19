@@ -4,7 +4,7 @@ use super::{
     schema::{component_descriptor, missing_component_manifest_response},
 };
 use crate::host::{command_response, string_arg};
-use crate::session::EditorSession;
+use crate::session::{EditorSession, InspectorNodeAction};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 impl EditorSession {
@@ -36,7 +36,8 @@ impl EditorSession {
             Ok(component) => component,
             Err(response) => return response,
         };
-        command_response(self.attach_component_to_node(&entity, &component), None)
+        let action = InspectorNodeAction::AttachComponent(&component);
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_remove_component_route(
@@ -51,7 +52,8 @@ impl EditorSession {
             Ok(component) => component,
             Err(response) => return response,
         };
-        command_response(self.remove_component_from_node(&entity, &component), None)
+        let action = InspectorNodeAction::RemoveComponent(&component);
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_component_name_arg(

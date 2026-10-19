@@ -150,6 +150,7 @@ impl EditorState {
                 .map(|(id, meta)| (id.clone(), meta.source_baseline_components.clone()))
                 .collect(),
             inspector_sections,
+            collapsed_sections: self.collapsed_sections.clone(),
             selected_is_node_instance: self.expansion.contains_key(&inspector_target.node_id),
             selected_node_asset_path: self
                 .expansion

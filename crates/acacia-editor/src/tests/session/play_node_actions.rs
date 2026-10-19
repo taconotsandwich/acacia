@@ -5,13 +5,17 @@ use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
 };
 
+use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
+
+use crate::host::{object, EditorHost};
 use crate::play::LiveNodeEdit;
 
 use super::play::{inspector, lamp_state, LifecycleBackend, LiveEdits};
 use super::{EditorSession, InspectorNodeAction};
 
-/// The Lamp world, with a Fan component the Inspector can attach.
-fn lamp_and_fan_session() -> EditorSession {
+/// The Lamp world, with a Fan component and a Spin script the Inspector
+/// can attach.
+pub(super) fn lamp_and_fan_session() -> EditorSession {
     let mut state = lamp_state();
     let mut fan = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Fan").unwrap(),
@@ -29,6 +33,15 @@ fn lamp_and_fan_session() -> EditorSession {
     let mut manifest = state.component_manifest().cloned().expect("lamp manifest");
     manifest.components.push(fan);
     state.set_component_manifest(manifest);
+    let spin = crate::state::ScriptBehaviorEntry::managed(
+        "Game.Spin",
+        "Spin",
+        1,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    state.set_script_behavior_manifest(vec![spin], None);
     EditorSession::from_state(state)
 }
 
@@ -86,6 +99,89 @@ fn reverting_an_instance_during_play_reaches_each_member_it_changed() {
     assert_eq!(
         *live_edits.lock().unwrap(),
         [("NodeAssetChild".to_string(), LiveNodeEdit::Transform)]
+    );
+    session.exit_play_mode().unwrap();
+}
+
+fn route(session: &mut EditorSession, api: &str, arguments: Vec<(&str, EditorHostValue)>) {
+    let node = session.snapshot().nodes[0].id.clone();
+    let request = arguments.into_iter().fold(
+        EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}"))
+            .with_argument("node", node.into()),
+        |request, (name, value)| request.with_argument(name, value),
+    );
+    let response = EditorHost::new().dispatch(session, request);
+    assert!(response.is_success(), "{api}: {response:?}");
+}
+
+/// What a script or a tool changes through the host's Inspector routes
+/// during play reaches the running game as the part of the node it changes,
+/// the way the same change made in the Inspector does.
+#[test]
+fn host_inspector_routes_during_play_reach_the_running_game() {
+    let (mut session, live_edits) = playing(lamp_and_fan_session());
+
+    route(
+        &mut session,
+        "AttachComponent",
+        vec![("componentType", "Fan".into())],
+    );
+    route(
+        &mut session,
+        "SetValue",
+        vec![
+            ("componentType", "Fan".into()),
+            ("path", "speed".into()),
+            (
+                "value",
+                object([
+                    ("kind", "Double".into()),
+                    ("doubleValue", EditorHostValue::F64(3.0)),
+                ]),
+            ),
+        ],
+    );
+    route(
+        &mut session,
+        "ResetComponent",
+        vec![("componentType", "Light".into())],
+    );
+    route(
+        &mut session,
+        "SetSectionEnabled",
+        vec![
+            ("section", "Light".into()),
+            ("enabled", EditorHostValue::Bool(false)),
+        ],
+    );
+    route(
+        &mut session,
+        "RemoveComponent",
+        vec![("componentType", "Fan".into())],
+    );
+    route(
+        &mut session,
+        "AttachScript",
+        vec![("script", "Game.Spin".into())],
+    );
+    route(
+        &mut session,
+        "DetachScript",
+        vec![("script", "Game.Spin".into())],
+    );
+
+    let sent = |edit| ("Lamp".to_string(), edit);
+    assert_eq!(
+        *live_edits.lock().unwrap(),
+        [
+            sent(LiveNodeEdit::ComponentFields("Fan".to_string())),
+            sent(LiveNodeEdit::ComponentFields("Fan".to_string())),
+            sent(LiveNodeEdit::ComponentFields("Light".to_string())),
+            sent(LiveNodeEdit::ComponentEnabled("Light".to_string())),
+            sent(LiveNodeEdit::ComponentRemoved("Fan".to_string())),
+            sent(LiveNodeEdit::Scripts),
+            sent(LiveNodeEdit::Scripts),
+        ]
     );
     session.exit_play_mode().unwrap();
 }

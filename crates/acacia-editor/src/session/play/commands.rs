@@ -111,7 +111,7 @@ impl EditorSession {
 
     pub fn exit_play_mode(&mut self) -> Result<EditorCommandResult, String> {
         let result = self.play.exit().map(project_command);
-        self.workspace.state.drop_missing_node_selection();
+        self.workspace.state.forget_running_nodes();
         self.publish_snapshot();
         result
     }
@@ -173,6 +173,12 @@ impl EditorSession {
         if let Some(node) = self.play.inspected_live_node(&snapshot.inspector_target_id) {
             self.workspace.state.show_live_node(snapshot, node);
         }
+    }
+
+    /// Whether the session runs on a loop of its own, as the play child does,
+    /// which moves the game on whether or not a view draws it.
+    pub fn play_has_own_loop(&self) -> bool {
+        self.play.has_own_loop()
     }
 
     /// The ring holding the newest frame the play session presented, which
@@ -357,10 +363,11 @@ impl EditorSession {
         if !self.play_backend_active() {
             return Ok(false);
         }
+        let skipped = |error: String| format!("Live edit skipped: {error}");
         let node = self
             .node_data_for_live_edit(node_id)
-            .map_err(|error| format!("Live edit skipped: {error}"))?;
-        self.play.apply_node(&node, edit)?;
+            .map_err(|error| skipped(error.to_string()))?;
+        self.play.apply_node(&node, edit).map_err(skipped)?;
         Ok(true)
     }
 
@@ -375,7 +382,7 @@ impl EditorSession {
 
     pub fn stop_play_for_script_reload(&mut self) -> Result<(), String> {
         let result = self.play.stop_for_script_reload();
-        self.workspace.state.drop_missing_node_selection();
+        self.workspace.state.forget_running_nodes();
         result
     }
 

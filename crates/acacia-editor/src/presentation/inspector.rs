@@ -113,20 +113,19 @@ pub fn inspector_section_rows_for_mode(
             .filter(|field| include_internal || !is_internal_node_field(field))
             .collect::<Vec<_>>();
         let mut emitted_color_prefixes = HashSet::new();
-        let mut foldout = "";
+        let mut open: &[String] = &[];
         for field in fields.iter().copied() {
-            let label = field.hints.foldout.as_str();
-            if label != foldout {
-                foldout = label;
-                if !label.is_empty() {
-                    rows.push(foldout_header_row(section, label));
+            let path = field.hints.foldout.as_slice();
+            if path != open {
+                let kept = open.iter().zip(path).take_while(|(a, b)| a == b).count();
+                for depth in kept + 1..=path.len() {
+                    if !folded_within(section, &path[..depth - 1]) {
+                        rows.push(foldout_header_row(section, &path[..depth]));
+                    }
                 }
+                open = path;
             }
-            if section
-                .collapsed_foldouts
-                .iter()
-                .any(|folded| folded == label)
-            {
+            if folded_within(section, path) {
                 continue;
             }
             if let Some((prefix, _)) = color_channel_parts(&field.name) {
@@ -185,10 +184,11 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
 
     // Reference editors override the displayed value (UUID -> human label) and
     // carry the raw UUID in `raw_value` so the searchable picker can highlight
-    // the selected option; the color editor derives a swatch preview. Every
-    // other kind keeps the raw value with an empty `raw_value`.
+    // the selected option; the color editor derives a swatch preview. A
+    // number row carries its full-precision number in `raw_value`, which its
+    // shown value may round; every other kind leaves it empty.
     let mut value = String::from(field.value.as_str());
-    let mut raw_value = String::new();
+    let mut raw_value = field.raw_value.clone();
     let mut swatch_color = Rgba8::new(0, 0, 0, 0);
     let mut values = split_scalar_values(&field.value);
 
@@ -386,18 +386,29 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
     }
 }
 
-/// Build the pseudo-row that heads `section`'s `Group` foldout `label`.
+/// Whether a collapsed foldout of `section` holds what sits in the foldouts
+/// `path`: one of them, or one they sit in.
+fn folded_within(section: &InspectorSection, path: &[String]) -> bool {
+    section
+        .collapsed_foldouts
+        .iter()
+        .any(|folded| path.starts_with(folded))
+}
+
+/// Build the pseudo-row that heads `section`'s `Group` foldout at `path`, its
+/// label last after those of the foldouts it sits in, which its hints carry.
 /// `field_key` carries the foldout's fold key the toggle callback reports.
-fn foldout_header_row(section: &InspectorSection, label: &str) -> InspectorRow {
+fn foldout_header_row(section: &InspectorSection, path: &[String]) -> InspectorRow {
     let mut row = blank_inspector_row("group-header");
-    row.group = label.to_owned();
-    row.field_key = foldout_key(&section.fold_key, label);
+    row.group = path.last().cloned().unwrap_or_default();
+    row.field_key = foldout_key(&section.fold_key, path);
     row.component.clone_from(&section.component);
     row.script = matches!(section.kind, SectionKind::Script);
     row.collapsed = section
         .collapsed_foldouts
         .iter()
-        .any(|folded| folded == label);
+        .any(|folded| folded == path);
+    row.hints.foldout = path.to_vec();
     row
 }
 

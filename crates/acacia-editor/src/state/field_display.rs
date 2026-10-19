@@ -16,6 +16,45 @@ pub fn format_component_field(
     }
 }
 
+/// The number a number field of type `ty` holds, `stored` or else its
+/// `default`, at the full precision the text its row shows may round; empty
+/// for a field that holds no number.
+pub(crate) fn raw_number_field(
+    ty: &FieldType,
+    stored: Option<&acacia_binary::Value>,
+    default: Option<&DescriptorValue>,
+) -> String {
+    let default = default.and_then(|default| match default.0.as_i64() {
+        Some(number) => Some(acacia_binary::Value::Integer(number)),
+        None => default.0.as_f64().map(acacia_binary::Value::Float),
+    });
+    stored
+        .or(default.as_ref())
+        .map(|value| raw_number_value(ty, value))
+        .unwrap_or_default()
+}
+
+/// The number `value` holds as a field of type `ty`, at full precision: an
+/// `F32`'s shortest decimal that reads back as the same `f32`. Empty when
+/// `ty` is not a number type or `value` not a number.
+pub(crate) fn raw_number_value(ty: &FieldType, value: &acacia_binary::Value) -> String {
+    use acacia_binary::Value;
+    match (ty, value) {
+        (FieldType::F32, Value::Float(number)) => (*number as f32).to_string(),
+        (FieldType::F64, Value::Float(number)) => number.to_string(),
+        (
+            FieldType::F32
+            | FieldType::F64
+            | FieldType::I32
+            | FieldType::I64
+            | FieldType::U32
+            | FieldType::U64,
+            Value::Integer(number),
+        ) => number.to_string(),
+        _ => String::new(),
+    }
+}
+
 /// A field's scalar or vector components are `f32`-origin (declared `F32`, or
 /// packed into a `Vec2`/`Vec3`/`Vec4`/`Quat`/`Color`) when this is true. Those
 /// values round-trip through an `f64` TOML/JSON slot, which surfaces long tails

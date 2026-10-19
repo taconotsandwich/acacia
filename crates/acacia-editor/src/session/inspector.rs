@@ -42,41 +42,54 @@ impl EditorSession {
         {
             return rejected("Inspector node changed or is not individually editable.");
         }
-        let node = &panel.target.id;
+        if matches!(
+            action,
+            InspectorNodeAction::AttachComponent(_) | InspectorNodeAction::AttachScript(_)
+        ) {
+            self.presentation.inspector.component_filter.clear();
+        }
+        self.act_on_node(&panel.target.id, action)
+    }
+
+    /// Do `action` to `node` as the Inspector does. During play the running
+    /// game gets what it changed, and a node only the game holds takes the
+    /// actions that reach the game.
+    pub(crate) fn act_on_node(
+        &mut self,
+        node: &str,
+        action: InspectorNodeAction<'_>,
+    ) -> EditorCommandResult {
         if self.is_running_only_node(node) {
             return self.act_on_running_node(node, action);
         }
         let named = named_live_edit(&action);
-        let before = self.world_before_action();
-        let mut result = match action {
+        self.acting_on_game(node, named, |session| match action {
             InspectorNodeAction::AttachComponent(component) => {
-                self.presentation.inspector.component_filter.clear();
-                self.attach_component_to_node(node, component)
+                session.attach_component_to_node(node, component)
             }
             InspectorNodeAction::AttachScript(script) => {
-                self.presentation.inspector.component_filter.clear();
-                self.attach_script_to_node(node, script)
+                session.attach_script_to_node(node, script)
             }
             InspectorNodeAction::RemoveComponent(component) => {
-                self.remove_component_from_node(node, component)
+                session.remove_component_from_node(node, component)
             }
             InspectorNodeAction::ResetComponent(component) => {
-                self.reset_component_on_node(node, component)
+                session.reset_component_on_node(node, component)
             }
-            InspectorNodeAction::DetachScript(script) => self.detach_script_from_node(node, script),
+            InspectorNodeAction::DetachScript(script) => {
+                session.detach_script_from_node(node, script)
+            }
             InspectorNodeAction::SetSectionEnabled { section, enabled } => {
-                self.set_section_enabled_on_node(node, section, enabled)
+                session.set_section_enabled_on_node(node, section, enabled)
             }
-            InspectorNodeAction::SetActive(active) => self.set_node_active(node, active),
+            InspectorNodeAction::SetActive(active) => session.set_node_active(node, active),
             InspectorNodeAction::RevertProperty { component, field } => {
-                self.revert_instance_property(node, component, field)
+                session.revert_instance_property(node, component, field)
             }
-            InspectorNodeAction::RevertAll => self.revert_all_instance_overrides(node),
-            InspectorNodeAction::ApplyNodeAsset => self.apply_node_asset_overrides(node),
-            InspectorNodeAction::UnpackNodeAsset => self.unpack_node_instance(node),
-        };
-        self.push_action_to_game(before, node, named, &mut result);
-        result
+            InspectorNodeAction::RevertAll => session.revert_all_instance_overrides(node),
+            InspectorNodeAction::ApplyNodeAsset => session.apply_node_asset_overrides(node),
+            InspectorNodeAction::UnpackNodeAsset => session.unpack_node_instance(node),
+        })
     }
 
     pub fn rename_inspector_target(&mut self, stamp: &str, name: &str) -> EditorCommandResult {
@@ -90,15 +103,15 @@ impl EditorSession {
         }
         match panel.target.target_type.as_str() {
             "node" if snapshot.inspector_selection_count <= 1 => {
-                let before = self.world_before_action();
-                let mut result = self.rename_node(&panel.target.id, name);
-                self.push_action_to_game(
-                    before,
-                    &panel.target.id,
-                    Some(LiveNodeEdit::Name),
-                    &mut result,
-                );
-                result
+                let id = &panel.target.id;
+                if self.is_running_only_node(id) {
+                    return self.edit_running_node(id, Some(LiveNodeEdit::Name), |state| {
+                        state.rename_node(id, name)
+                    });
+                }
+                self.acting_on_game(id, Some(LiveNodeEdit::Name), |session| {
+                    session.rename_node(id, name)
+                })
             }
             "asset" => self.rename_asset(&panel.target.id, name),
             _ => rejected("This inspector target cannot be renamed."),
@@ -149,7 +162,8 @@ impl EditorSession {
             let (id, Some(live_edit)) = (&panel.target.id, live_edit) else {
                 return rejected("This inspector field is read-only.");
             };
-            return self.edit_running_node(id, &live_edit, |state| write.apply(state, id, row));
+            return self
+                .edit_running_node(id, Some(live_edit), |state| write.apply(state, id, row));
         }
         let mut result = match write {
             RowWrite::Value { field, value } => {
@@ -257,26 +271,56 @@ impl EditorSession {
         }
     }
 
-    /// Act on `node`, a node only the running game holds. Turning it or one
-    /// of its sections on or off reaches the game; the other actions edit
-    /// the authored world, which lacks the node.
+    /// Act on `node`, a node only the running game holds. Its components and
+    /// scripts, and turning it or one of its sections on or off, reach the
+    /// game. It links to no node asset, as Unity drops the link from what a
+    /// game instantiates, so the actions on that link do not apply.
     fn act_on_running_node(
         &mut self,
         node: &str,
         action: InspectorNodeAction<'_>,
     ) -> EditorCommandResult {
+        let named = named_live_edit(&action);
         match action {
-            InspectorNodeAction::SetActive(active) => {
-                self.edit_running_node(node, &LiveNodeEdit::Active, |state| {
-                    state.set_node_active(node, active)
+            InspectorNodeAction::AttachComponent(component) => {
+                self.edit_running_node(node, named, |state| {
+                    state.attach_component_to_node(node, component)
                 })
             }
+            InspectorNodeAction::AttachScript(script) => {
+                self.edit_running_node(node, named, |state| {
+                    state.attach_script_to_node(node, script)
+                })
+            }
+            InspectorNodeAction::DetachScript(script) => {
+                self.edit_running_node(node, named, |state| {
+                    state.detach_script_from_node(node, script)
+                })
+            }
+            InspectorNodeAction::RemoveComponent(component) => {
+                self.edit_running_node(node, named, |state| {
+                    state.remove_component_from_node(node, component)
+                })
+            }
+            InspectorNodeAction::ResetComponent(component) => {
+                self.edit_running_node(node, named, |state| {
+                    state.reset_component_on_node(node, component)
+                })
+            }
+            InspectorNodeAction::SetActive(active) => {
+                self.edit_running_node(node, named, |state| state.set_node_active(node, active))
+            }
             InspectorNodeAction::SetSectionEnabled { section, enabled } => {
-                self.edit_running_node(node, &section_live_edit(section), |state| {
+                self.edit_running_node(node, named, |state| {
                     state.set_section_enabled_on_node(node, section, enabled)
                 })
             }
-            _ => rejected("This action does not reach a node the running game created."),
+            InspectorNodeAction::RevertProperty { .. }
+            | InspectorNodeAction::RevertAll
+            | InspectorNodeAction::ApplyNodeAsset
+            | InspectorNodeAction::UnpackNodeAsset => {
+                rejected("A node the running game created links to no node asset.")
+            }
         }
     }
 }

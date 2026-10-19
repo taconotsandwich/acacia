@@ -40,10 +40,7 @@ impl EditorState {
 
     fn target_exists(&self, target: &SelectionState) -> bool {
         if !target.node_id.is_empty() {
-            return self
-                .expanded_nodes
-                .iter()
-                .any(|node| node.id == target.node_id);
+            return self.holds_node(&target.node_id);
         }
         if !target.asset_id.is_empty() {
             return self.assets.iter().any(|asset| asset.id == target.asset_id);
@@ -51,17 +48,18 @@ impl EditorState {
         false
     }
 
+    /// Whether `id` names a node of the authored world, or one only the
+    /// running game holds that a selection named.
+    fn holds_node(&self, id: &str) -> bool {
+        self.expanded_nodes.iter().any(|node| node.id == id) || self.running_node_ids.contains(id)
+    }
+
     pub(super) fn apply_selection_state(
         &mut self,
         selection: &SelectionState,
         viewport_status: &str,
     ) {
-        if !selection.node_id.is_empty()
-            && !self
-                .expanded_nodes
-                .iter()
-                .any(|node| node.id == selection.node_id)
-        {
+        if !selection.node_id.is_empty() && !self.holds_node(&selection.node_id) {
             self.selected_node_id.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
@@ -202,6 +200,8 @@ impl EditorState {
             .filter(|id| authored(id) || held(id))
             .cloned()
             .collect();
+        self.running_node_ids
+            .extend(valid.iter().filter(|id| !authored(id)).cloned());
         let name = running
             .iter()
             .chain(&self.expanded_nodes)
@@ -216,9 +216,13 @@ impl EditorState {
         true
     }
 
-    /// Leave the nodes the authored world lacks out of the selection: the
-    /// ones the running game held, once Play ends.
-    pub(crate) fn drop_missing_node_selection(&mut self) {
+    /// Forget the nodes only the running game held, once Play ends: they
+    /// leave the selection, the Inspector lock and the selections the
+    /// history restores.
+    pub(crate) fn forget_running_nodes(&mut self) {
+        self.history.forget_nodes(&self.running_node_ids);
+        self.running_node_ids.clear();
+        self.clear_stale_inspector_lock();
         let authored = |id: &String| self.expanded_nodes.iter().any(|node| &node.id == id);
         if self.selected_node_ids.iter().all(authored)
             && (self.selected_node_id.is_empty() || authored(&self.selected_node_id))

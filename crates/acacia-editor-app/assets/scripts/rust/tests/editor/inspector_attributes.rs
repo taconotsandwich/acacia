@@ -149,6 +149,104 @@ fn a_ranged_fields_slider_sets_its_value() {
     thread.stop().unwrap();
 }
 
+/// A ranged field's knob sits where the number it holds does, though the
+/// text it shows rounds that number away.
+#[test]
+fn a_ranged_fields_knob_sits_at_the_number_its_text_rounds() {
+    let (mut app, thread, entity) = attributes_fixture(vec![field(
+        "speed",
+        FieldType::F32,
+        &[("Range", serde_json::json!({ "min": 0, "max": 0.001 }))],
+    )]);
+    thread
+        .handle()
+        .with_session(|session| {
+            let node = session.snapshot().selected_node_id;
+            let result = session.set_node_component_field(&node, "Health", "speed", "0.0004");
+            assert!(result.is_success(), "{result:?}");
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    let speed = row(&mut app, &thread, entity, "speed");
+    assert_eq!(speed.value, "0.000");
+    let slider = rect(
+        &app,
+        entity,
+        fields::element(&app, entity, &speed, "field-range"),
+    );
+    let track = [slider[0] + 6.0, slider[2] - 12.0];
+    let knob = rect(
+        &app,
+        entity,
+        fields::element(&app, entity, &speed, "field-range-knob"),
+    );
+    let centre = knob[0] + knob[2] / 2.0;
+    let expected = track[0] + track[1] * 0.4;
+    assert!((centre - expected).abs() < 1.5, "{centre} {expected}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A `Range` on an array of numbers shows a slider on each element's row,
+/// between its label and its value and clear of its move and remove
+/// buttons, and a press on the track sets that element alone.
+#[test]
+fn a_ranged_arrays_elements_slide_their_values() {
+    let (mut app, thread, entity) = attributes_fixture(vec![field(
+        "weights",
+        FieldType::Array {
+            element: Box::new(FieldType::F32),
+        },
+        &[("Range", serde_json::json!({ "min": 0, "max": 2 }))],
+    )]);
+    thread
+        .handle()
+        .with_session(|session| {
+            let node = session.snapshot().selected_node_id;
+            for _ in 0..2 {
+                let op = acacia_editor::state::ComponentArrayOp::Insert;
+                let result = session.mutate_node_component_array(&node, "Health", "weights", op);
+                assert!(result.is_success(), "{result:?}");
+            }
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    let values = |thread: &SessionThread| -> Vec<f32> {
+        fields::panel(thread)
+            .rows
+            .into_iter()
+            .filter(|row| row.component == "Health" && row.array_index >= 0)
+            .map(|row| row.value.parse().unwrap())
+            .collect()
+    };
+    let element = row(&mut app, &thread, entity, "[1]");
+    let part = |app: &App, id| fields::element(app, entity, &element, id);
+    let range = part(&app, "field-range");
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let shown = acacia_ui::presentation_visible(store.get(entity).unwrap(), range).unwrap();
+        assert!(shown, "the element row shows a slider");
+    }
+    let slider = rect(&app, entity, range);
+    let name = rect(&app, entity, part(&app, "field-name"));
+    let value = rect(&app, entity, part(&app, "field-value"));
+    let up = rect(&app, entity, part(&app, "field-array-up"));
+    assert!(name[0] + name[2] <= slider[0], "{name:?} {slider:?}");
+    assert!(slider[0] + slider[2] <= value[0], "{slider:?} {value:?}");
+    assert!(value[0] + value[2] <= up[0], "{value:?} {up:?}");
+    let track = [slider[0] + 6.0, slider[2] - 12.0];
+    click_at(
+        &mut app,
+        [track[0] + track[1] * 0.75, slider[1] + slider[3] / 2.0],
+    );
+    let set = values(&thread);
+    assert_eq!(set.len(), 2);
+    assert_eq!(set[0], 0.0);
+    assert!((1.4..=1.6).contains(&set[1]), "{set:?}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// The Health rows below the section header, a foldout header named in
 /// brackets.
 fn shown(thread: &SessionThread) -> Vec<String> {
@@ -218,6 +316,79 @@ fn a_group_folds_its_fields_under_a_foldout() {
             &mut app,
             [header[0] + header[2] / 2.0, header[1] + header[3] / 2.0],
         );
+        assert_eq!(shown(&thread), expected);
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A `Group` inside a nested table heads the table's rows after it with a
+/// foldout inside the table's own, its header and rows a step deeper than
+/// the outer one's, and a click on it folds its rows alone.
+#[test]
+fn a_group_inside_a_table_folds_a_step_deeper() {
+    let group = |label: &str| ("Group", serde_json::json!({ "label": label }));
+    let limits = FieldType::Table {
+        fields: vec![
+            field("low", FieldType::F32, &[]),
+            field("high", FieldType::F32, &[group("Upper")]),
+            field("cap", FieldType::F32, &[]),
+        ],
+    };
+    let (mut app, thread, entity) = attributes_fixture(vec![
+        field("hp", FieldType::I64, &[]),
+        field(
+            "limits",
+            limits,
+            &[group("Bounds"), ("EndGroup", serde_json::Value::Null)],
+        ),
+        field("armor", FieldType::F32, &[]),
+    ]);
+    run_until_idle(&mut app);
+    let open = ["hp", "[Bounds]", "low", "[Upper]", "high", "cap", "armor"];
+    assert_eq!(shown(&thread), open);
+    let name = |app: &mut App, name| {
+        let found = row(app, &thread, entity, name);
+        rect(
+            app,
+            entity,
+            fields::element(app, entity, &found, "field-name"),
+        )[0]
+    };
+    let [hp, low, high, cap, armor] =
+        ["hp", "low", "high", "cap", "armor"].map(|label| name(&mut app, label));
+    assert!(low > hp + 8.0, "{hp} {low}");
+    assert!(high > low + 8.0, "{low} {high}");
+    assert_eq!(cap, high);
+    assert_eq!(armor, hp);
+    let header = |label: &str| {
+        fields::panel(&thread)
+            .rows
+            .into_iter()
+            .find(|row| row.editor_kind == "group-header" && row.group == label)
+            .unwrap()
+    };
+    let title = |app: &App, label: &str| {
+        rect(
+            app,
+            entity,
+            fields::element(app, entity, &header(label), "field-foldout-title"),
+        )[0]
+    };
+    let (bounds, upper) = (title(&app, "Bounds"), title(&app, "Upper"));
+    assert!(upper > bounds + 8.0, "{bounds} {upper}");
+    assert_eq!(bounds, low);
+    assert_eq!(upper, high);
+    for expected in [
+        vec!["hp", "[Bounds]", "low", "[Upper]", "armor"],
+        open.to_vec(),
+    ] {
+        let band = rect(
+            &app,
+            entity,
+            fields::element(&app, entity, &header("Upper"), "field-foldout"),
+        );
+        click_at(&mut app, [band[0] + band[2] / 2.0, band[1] + band[3] / 2.0]);
         assert_eq!(shown(&thread), expected);
     }
     app.shutdown().unwrap();

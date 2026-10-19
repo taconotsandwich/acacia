@@ -241,6 +241,11 @@ impl PlayDomain {
         }
     }
 
+    /// Whether the session runs on a loop of its own, as the play child does.
+    pub(super) fn has_own_loop(&self) -> bool {
+        self.own_loop.is_some()
+    }
+
     /// The cursor the game asks its window for, while the game runs. A
     /// paused game gives the editor its cursor back until it resumes, as
     /// Unity's paused Game View does.
@@ -511,7 +516,7 @@ impl PlayDomain {
             .as_mut()
             .expect("active backend checked above")
             .apply_node(node, edit)
-            .map_err(|error| format!("Live edit skipped: {error}"))?;
+            .map_err(|error| error.to_string())?;
         self.world_may_change();
         Ok(())
     }

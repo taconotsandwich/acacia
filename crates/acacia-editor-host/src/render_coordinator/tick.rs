@@ -81,7 +81,10 @@ impl RenderCoordinator {
         let mut step_error = None;
         let mut play_world_changed = false;
         session.set_play_world_view(play_world_view(published, dock));
-        if stepping && (viewport_visible || game_view_visible) {
+        // A game on a loop of its own runs whether or not a view draws it,
+        // and only a poll brings what it logs and the error it stops on to
+        // the Console.
+        if stepping && (viewport_visible || game_view_visible || session.play_has_own_loop()) {
             let current = session.play_viewport();
             let viewport = shared_game_view_surface.map(|surface| surface.play_viewport(current));
             if let Err(error) = session.step_play_at(1, viewport) {

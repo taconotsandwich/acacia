@@ -1,7 +1,7 @@
 use super::schema::{property_schema_value, property_value_for_field};
 use crate::{
     host::{bool_arg, command_response, object, optional_string_arg, string_arg},
-    session::EditorSession,
+    session::{EditorSession, InspectorNodeAction},
     state::{EditorPanelSnapshot, Node},
 };
 use acacia_editor_protocol::{
@@ -39,7 +39,8 @@ impl EditorSession {
             Ok(script) => script,
             Err(response) => return response,
         };
-        command_response(self.attach_script_to_node(&entity, &script), None)
+        let action = InspectorNodeAction::AttachScript(&script);
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_detach_script_route(
@@ -54,7 +55,8 @@ impl EditorSession {
             Ok(script) => script,
             Err(response) => return response,
         };
-        command_response(self.detach_script_from_node(&entity, &script), None)
+        let action = InspectorNodeAction::DetachScript(&script);
+        command_response(self.act_on_node(&entity, action), None)
     }
 
     pub(super) fn inspector_set_section_enabled_route(
@@ -73,10 +75,11 @@ impl EditorSession {
             Ok(enabled) => enabled,
             Err(response) => return response,
         };
-        command_response(
-            self.set_section_enabled_on_node(&entity, &section, enabled),
-            None,
-        )
+        let action = InspectorNodeAction::SetSectionEnabled {
+            section: &section,
+            enabled,
+        };
+        command_response(self.act_on_node(&entity, action), None)
     }
 }
 

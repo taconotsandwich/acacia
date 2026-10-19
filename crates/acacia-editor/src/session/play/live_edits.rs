@@ -15,12 +15,27 @@ use crate::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::state::{ConsoleEntry, EditorState, DISABLED_COMPONENT_KEY};
 
 /// The authored world's nodes before an action, by id.
-pub(in crate::session) struct WorldBeforeAction(HashMap<Uuid, NodeData>);
+struct WorldBeforeAction(HashMap<Uuid, NodeData>);
 
 impl EditorSession {
+    /// Do `action` to the authored world, and send the running game what it
+    /// changed: `named`, the part of node `id` the action names, then each
+    /// part of a node it changed.
+    pub(crate) fn acting_on_game(
+        &mut self,
+        id: &str,
+        named: Option<LiveNodeEdit>,
+        action: impl FnOnce(&mut Self) -> EditorCommandResult,
+    ) -> EditorCommandResult {
+        let before = self.world_before_action();
+        let mut result = action(self);
+        self.push_action_to_game(before, id, named, &mut result);
+        result
+    }
+
     /// The authored world before an action, while a game runs that what the
     /// action changes must reach.
-    pub(in crate::session) fn world_before_action(&self) -> Option<WorldBeforeAction> {
+    fn world_before_action(&self) -> Option<WorldBeforeAction> {
         self.play_backend_active().then(|| {
             WorldBeforeAction(
                 authored_nodes(&self.workspace.state)
@@ -34,7 +49,7 @@ impl EditorSession {
     /// `before`: `named`, the part of node `id` the action names, then each
     /// part of a node it changed. The named part goes whether or not the
     /// authored node changed there, since the game may have changed it.
-    pub(in crate::session) fn push_action_to_game(
+    fn push_action_to_game(
         &mut self,
         before: Option<WorldBeforeAction>,
         id: &str,
@@ -54,7 +69,7 @@ impl EditorSession {
             let named = named.clone().filter(|_| Some(node.id) == id);
             for edit in live_edits(named, old, node) {
                 if let Err(error) = self.play.apply_node(node, &edit) {
-                    failures.push(error);
+                    failures.push(format!("Live edit skipped: {error}"));
                 }
             }
         }

@@ -112,16 +112,18 @@ impl EditorState {
     }
 
     /// The overrides of the node instance holding `node_id`, which expanded
-    /// as `before`, once the node holds `after`'s components and references,
-    /// with the index of the instance's root. Each component `after` adds or
-    /// changes is no longer removed and overrides its source node with its
-    /// table, or drops its override where the table is the source's again.
-    fn instance_overrides_holding(
+    /// as `before`, once the node holds `after`'s components, scripts and
+    /// references, with the index of the instance's root. Each component or
+    /// script `after` adds or changes is no longer removed and overrides its
+    /// source node with its table, or drops its override where the table is
+    /// the source's again. `owner`, the component or script the change is
+    /// for, names a reference table that does not serialize.
+    pub(super) fn instance_overrides_holding(
         &self,
         node_id: &str,
         before: &Node,
         after: &Node,
-        component: &str,
+        owner: &str,
     ) -> Result<(usize, Option<acacia_binary::Table>), EditorStateError> {
         let meta = &self.expansion[node_id];
         let key = meta.source_node_key.as_str();
@@ -132,17 +134,34 @@ impl EditorState {
             .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
         let mut overrides =
             v1_override_delta(self.nodes[root].overrides.as_ref(), &meta.instance_root_id)?;
-        for (name, value) in &after.components {
-            if before.components.get(name) == Some(value) {
-                continue;
-            }
-            set_override_owner_removed(&mut overrides, key, "removed_components", name, false);
-            let table = value.as_table().cloned().unwrap_or_default();
-            let source = meta.source_baseline_components.get(name);
-            if source.and_then(acacia_binary::Value::as_table) == Some(&table) {
-                remove_override_owner(&mut overrides, key, "components", name);
-            } else {
-                set_override_owner_table(&mut overrides, key, "components", name, table);
+        let sections = [
+            (
+                "components",
+                "removed_components",
+                &before.components,
+                &after.components,
+                &meta.source_baseline_components,
+            ),
+            (
+                "scripts",
+                "removed_scripts",
+                &before.scripts,
+                &after.scripts,
+                &meta.source_baseline_scripts,
+            ),
+        ];
+        for (section, removed, held, holds, source) in sections {
+            for (name, value) in holds {
+                if held.get(name) == Some(value) {
+                    continue;
+                }
+                set_override_owner_removed(&mut overrides, key, removed, name, false);
+                let table = value.as_table().cloned().unwrap_or_default();
+                if source.get(name).and_then(acacia_binary::Value::as_table) == Some(&table) {
+                    remove_override_owner(&mut overrides, key, section, name);
+                } else {
+                    set_override_owner_table(&mut overrides, key, section, name, table);
+                }
             }
         }
         if after.refs != before.refs {
@@ -151,7 +170,7 @@ impl EditorState {
             } else {
                 let refs = acacia_binary::to_value(&after.refs).map_err(|error| {
                     invalid_component_input(
-                        component,
+                        owner,
                         "",
                         "",
                         format!("serialized-reference override: {error}"),

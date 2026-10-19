@@ -5,13 +5,13 @@
 //! A step asks with the step itself, and a session that does not advance
 //! is asked only when a panel wants what the editor does not hold. A
 //! session on a loop of its own advances with no step, so what the editor
-//! holds of it may be behind while that loop runs, and once it stops.
+//! holds of it may be behind once that loop stops.
 
 use std::sync::Arc;
 
 use acacia_node::NODE_FILE_FORMAT;
 
-use crate::play::{PlayRunMode, PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldView};
+use crate::play::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldView};
 use crate::state::Node;
 
 use super::{PlayDomain, PlayFrame};
@@ -91,13 +91,9 @@ impl PlayDomain {
 
     /// Bring the editor's copy of the running world up to date for a panel
     /// that reads what the editor does not hold yet, and say whether it
-    /// changed. A session that advances does this as it steps, but a loop of
-    /// its own moves the world on between steps, and while it runs nothing
-    /// the editor holds is current.
+    /// changed. A session that advances, its own loop running included, does
+    /// this as it steps.
     pub(super) fn sync_world(&mut self) -> Result<bool, String> {
-        if self.own_loop == Some(PlayRunMode::Running) {
-            self.world_may_change();
-        }
         if !matches!(
             self.session_state,
             crate::play::PlaySessionState::Playing | crate::play::PlaySessionState::Paused

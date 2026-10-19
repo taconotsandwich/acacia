@@ -156,6 +156,7 @@ fn data_inspector_field(
         group: type_name.to_string(),
         name: descriptor.key.clone(),
         value,
+        raw_value: String::new(),
         editable,
         field_key: descriptor.key.clone(),
         component: String::new(),

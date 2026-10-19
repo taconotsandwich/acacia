@@ -7,6 +7,9 @@ pub struct InspectorField {
     pub group: String,
     pub name: String,
     pub value: String,
+    /// The number a number row holds at full precision, which `value` may
+    /// round; empty for any other row.
+    pub raw_value: String,
     /// Whether the UI should render an editable widget for this row. The
     /// intrinsic Transform rows and editable component fields opt in; read-only
     /// rows (Node Id/Parent/Order, scripts, non-inline field types) stay false.
@@ -70,6 +73,7 @@ impl InspectorField {
             group: group.into(),
             name: name.into(),
             value: value.into(),
+            raw_value: String::new(),
             editable: false,
             field_key: String::new(),
             component: String::new(),
@@ -159,8 +163,9 @@ pub struct InspectorSection {
     pub enableable: bool,
     /// Whether the section is currently collapsed in the UI.
     pub collapsed: bool,
-    /// The labels of the section's `Group` foldouts that are collapsed.
-    pub collapsed_foldouts: Vec<String>,
+    /// The section's `Group` foldouts that are collapsed, each as the
+    /// labels of the foldouts it sits in and its own, the outermost first.
+    pub collapsed_foldouts: Vec<Vec<String>>,
     /// The component's icon, a project asset path the editor found on disk;
     /// `None` shows the default icon.
     pub icon: Option<String>,
@@ -284,21 +289,23 @@ pub(super) fn group_fields_into_sections(
     sections
 }
 
-/// The labels of the foldouts among `fields` that `collapsed` holds the fold
-/// keys of, in the section `section` folds by.
-fn collapsed_foldouts(
+/// The foldouts among `fields` that `collapsed` holds the fold keys of, in
+/// the section `section` folds by.
+pub(crate) fn collapsed_foldouts(
     section: &str,
     fields: &[InspectorField],
     collapsed: &HashSet<String>,
-) -> Vec<String> {
-    let mut labels = Vec::<String>::new();
-    for label in fields.iter().map(|field| &field.hints.foldout) {
-        if !label.is_empty()
-            && !labels.contains(label)
-            && collapsed.contains(&foldout_key(section, label))
-        {
-            labels.push(label.clone());
+) -> Vec<Vec<String>> {
+    let mut paths = Vec::<Vec<String>>::new();
+    for path in fields.iter().map(|field| &field.hints.foldout) {
+        for depth in 1..=path.len() {
+            let foldout = &path[..depth];
+            if !paths.iter().any(|folded| folded == foldout)
+                && collapsed.contains(&foldout_key(section, foldout))
+            {
+                paths.push(foldout.to_vec());
+            }
         }
     }
-    labels
+    paths
 }

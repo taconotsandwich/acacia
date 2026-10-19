@@ -60,7 +60,7 @@ impl InspectorTarget {
             }
             .into();
             target.target_type = "node".into();
-            target.can_rename = authored.is_some();
+            target.can_rename = true;
             target.has_enabled_toggle = true;
             target.enabled = node.active;
             return target;

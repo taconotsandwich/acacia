@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_api_desc::ComponentDescriptor;
@@ -80,6 +80,10 @@ pub struct EditorPanelSnapshot {
     pub instance_baselines: HashMap<String, acacia_binary::Table>,
     /// The selected node's inspector rows grouped into collapsible sections.
     pub inspector_sections: Vec<InspectorSection>,
+    /// The fold keys of the Inspector's collapsed sections and `Group`
+    /// foldouts, which fold the rows built beside `inspector_sections`, a
+    /// node asset's structure.
+    pub collapsed_sections: HashSet<String>,
     /// Whether the selected node is part of a node instance.
     pub selected_is_node_instance: bool,
     /// The node_asset source path when the selected node is a node_asset-instance member.

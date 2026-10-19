@@ -44,13 +44,13 @@ pub fn shows(row: &InspectorRow) -> bool {
     row.hints.range.is_some() && matches!(row.editor_kind.as_str(), "text" | "int")
 }
 
-/// Where in its range the value `row` shows sits, from 0 to 1. A number
-/// field keeps no raw value beside the text it shows.
+/// Where in its range the number `row` holds sits, from 0 to 1, read from
+/// the row's raw value, which the text it shows may round.
 pub fn fraction(row: &InspectorRow) -> f32 {
     let Some(range) = row.hints.range else {
         return 0.0;
     };
-    let value = row.value.trim().parse::<f64>().unwrap_or(range.min);
+    let value = row.raw_value.trim().parse::<f64>().unwrap_or(range.min);
     acacia_ui_controls::fraction_of_value(range.min as f32, range.max as f32, value as f32)
 }
 
