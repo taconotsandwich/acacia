@@ -64,8 +64,7 @@ fn queue_pending(
             pending.queue_mouse_button(button, matches!(command, TestCommand::PressMouse { .. }));
         }
         TestCommand::Scroll { x, y, .. } => {
-            controls::validate_finite([*x, *y], "scroll delta")?;
-            controls::validate_finite(pending.scroll_after([*x, *y]), "accumulated scroll delta")?;
+            controls::validate_scroll(pending, [*x, *y])?;
             pending.queue_scroll([*x, *y]);
         }
         TestCommand::SetGamepadButton {

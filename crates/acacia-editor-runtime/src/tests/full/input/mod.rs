@@ -83,3 +83,37 @@ fn a_forwarded_gamepad_reaches_the_game_as_its_own_pad() {
     );
     backend.exit().unwrap();
 }
+
+#[test]
+fn a_forwarded_scroll_reaches_the_game_as_mouse_scroll_delta() {
+    let mut backend = input_backend();
+    let scroll = |backend: &RuntimePlayBackend| {
+        backend
+            .session
+            .as_ref()
+            .unwrap()
+            .app
+            .world
+            .resource::<InputResource>()
+            .raw_state
+            .mouse
+            .scroll_delta
+    };
+    backend
+        .send_input(PlayInput::Scroll { x: 0.0, y: -1.0 })
+        .unwrap();
+    backend
+        .send_input(PlayInput::Scroll { x: 0.5, y: -2.0 })
+        .unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(scroll(&backend), [0.5, -3.0], "a frame's wheel adds up");
+    backend.step(1).unwrap();
+    assert_eq!(scroll(&backend), [0.0, 0.0], "and lasts that frame only");
+    assert!(backend
+        .send_input(PlayInput::Scroll {
+            x: f32::NAN,
+            y: 0.0
+        })
+        .is_err());
+    backend.exit().unwrap();
+}

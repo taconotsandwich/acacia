@@ -21,6 +21,9 @@ pub enum PlayInput {
         y: f32,
         buttons: Vec<String>,
     },
+    /// The wheel moved by `(x, y)` this frame, the deltas the platform
+    /// reported, which a built game reads as `Mouse/ScrollDelta`.
+    Scroll { x: f32, y: f32 },
     /// One control changed on the gamepad numbered `pad`: `control` is the
     /// bare name under `Gamepad/` (e.g. `"South"`, `"LeftStickX"`). The
     /// editor reads the pads and numbers them, since the session has no

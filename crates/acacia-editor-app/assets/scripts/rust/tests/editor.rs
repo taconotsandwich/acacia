@@ -557,6 +557,8 @@ mod graph;
 #[path = "editor/build.rs"]
 mod build;
 
+#[path = "editor/game_input.rs"]
+mod game_input;
 #[path = "editor/transport.rs"]
 mod transport;
 

@@ -294,6 +294,7 @@ fn injection_requests_round_trip() {
             control: "LeftStickX".to_owned(),
             value: PlayGamepadValue::Axis(-0.75),
         },
+        PlayInput::Scroll { x: 0.0, y: -1.5 },
     ] {
         match round_trip_request(Request::Input(input.clone())) {
             Request::Input(decoded) => assert_eq!(decoded, input),

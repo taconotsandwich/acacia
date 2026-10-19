@@ -169,6 +169,13 @@ pub fn validate_finite(values: [f32; 2], label: &str) -> Result<(), String> {
     }
 }
 
+/// A wheel movement `pending` can take: finite, and still finite once added
+/// to what this frame already scrolled.
+pub fn validate_scroll(pending: &PendingInput, delta: [f32; 2]) -> Result<(), String> {
+    validate_finite(delta, "scroll delta")?;
+    validate_finite(pending.scroll_after(delta), "accumulated scroll delta")
+}
+
 pub fn validate_pointer(
     pending: &PendingInput,
     input: Option<&InputResource>,

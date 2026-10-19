@@ -1,8 +1,8 @@
 use super::*;
 use acacia_editor::{
     play::{
-        PlayCursor, PlayCursorLock, PlayError, PlayModeBackend, PlaySessionState, PlayStepResult,
-        PlayViewport,
+        PlayCursor, PlayCursorLock, PlayError, PlayInput, PlayModeBackend, PlaySessionState,
+        PlayStepResult, PlayViewport,
     },
     session::EditorSession,
     state::EditorState,
@@ -22,6 +22,8 @@ pub(super) struct Backend {
     broken: Arc<AtomicBool>,
     /// The cursor the game asks its window for.
     cursor: Arc<Mutex<PlayCursor>>,
+    /// The input the editor sent the game, in order.
+    pub(super) inputs: Arc<Mutex<Vec<PlayInput>>>,
 }
 
 impl PlayModeBackend for Backend {
@@ -66,6 +68,11 @@ impl PlayModeBackend for Backend {
     fn cursor(&self) -> PlayCursor {
         *self.cursor.lock().unwrap()
     }
+
+    fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        self.inputs.lock().unwrap().push(input);
+        Ok(())
+    }
 }
 
 fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
@@ -93,7 +100,9 @@ fn play_state(thread: &SessionThread) -> PlaySessionState {
 }
 
 /// A project with one world, playing on `backend`.
-fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+pub(super) fn project(
+    backend: Backend,
+) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
         temp.path().join("acacia.toml"),
@@ -114,7 +123,7 @@ fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThread, acacia_c
 }
 
 /// Press play and wait out the build check until play mode runs.
-fn enter(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) {
+pub(super) fn enter(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) {
     press(app, entity, "world-transport-play");
     for _ in 0..200 {
         if play_state(thread) == PlaySessionState::Playing {

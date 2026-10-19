@@ -276,6 +276,15 @@ impl EditorSession {
         ))
     }
 
+    /// Tell the game the wheel moved by `delta` this frame. The wheel turns
+    /// many times a second, so this reports nothing back to show.
+    pub fn send_play_scroll(&mut self, delta: [f32; 2]) -> Result<(), String> {
+        self.play.send_input(PlayInput::Scroll {
+            x: delta[0],
+            y: delta[1],
+        })
+    }
+
     /// Tell the game one gamepad control changed. Pads change many times a
     /// second, so this reports nothing back to show.
     pub fn send_play_gamepad(
