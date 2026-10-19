@@ -351,6 +351,10 @@ impl PlayDomain {
             .expect("a backend with a loop of its own is installed")
             .set_run_mode(wanted)?;
         self.own_loop = Some(wanted);
+        // What a running loop did after its last poll is still unread.
+        if current == PlayRunMode::Running {
+            self.world_may_change();
+        }
         Ok(())
     }
 
