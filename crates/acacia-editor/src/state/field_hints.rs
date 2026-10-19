@@ -17,7 +17,8 @@ pub struct FieldHints {
     /// The field's `Tooltip`, shown while the pointer rests on its label;
     /// empty when it has none.
     pub tooltip: String,
-    /// The field's `Range`, which its row slides between.
+    /// The field's `Range`, which its row slides between, or each element's
+    /// row of an array of numbers.
     pub range: Option<FieldRange>,
     /// The label of the `Group` foldout the row sits in; empty outside one.
     pub foldout: String,
@@ -51,14 +52,19 @@ pub struct FieldRange {
 impl Eq for FieldRange {}
 
 impl FieldRange {
-    /// The range `field`'s `Range` attribute gives it: a single number with
-    /// finite bounds, the lower first.
+    /// The range `field`'s `Range` attribute gives it: a number, or an array
+    /// of numbers whose every element it bounds, as Unity's does, with finite
+    /// bounds, the lower first.
     fn of(field: &FieldDescriptor) -> Option<Self> {
+        let ty = match &field.ty {
+            FieldType::Array { element } => element.as_ref(),
+            ty => ty,
+        };
         let whole = matches!(
-            field.ty,
+            ty,
             FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64
         );
-        let number = whole || matches!(field.ty, FieldType::F32 | FieldType::F64);
+        let number = whole || matches!(ty, FieldType::F32 | FieldType::F64);
         let bound = |name| {
             argument(field, "Range", name)?
                 .as_f64()
@@ -87,7 +93,8 @@ impl FieldRange {
 }
 
 /// `value` clamped into the `Range` of the field `path` ends at among
-/// `fields`, when that field is a ranged number.
+/// `fields`, when that field is a ranged number or `path` names an element
+/// of a ranged array.
 pub(super) fn clamp_to_range(
     fields: &[FieldDescriptor],
     path: &[FieldPathSeg],

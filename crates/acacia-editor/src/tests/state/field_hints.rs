@@ -188,6 +188,72 @@ fn range_bounds_the_row_and_clamps_its_values() {
     }
 }
 
+/// `Range` on an array of numbers bounds each element's row and clamps a
+/// value set on an element, as Unity's `Range` does for each element.
+#[test]
+fn range_on_an_array_bounds_and_clamps_its_elements() {
+    let range = |min: f64, max: f64| [("Range", serde_json::json!({ "min": min, "max": max }))];
+    let array = |element| FieldType::Array {
+        element: Box::new(element),
+    };
+    let mut state = hinted_state(vec![
+        field("weights", array(FieldType::F32), &range(0.0, 1.0)),
+        field("counts", array(FieldType::I64), &range(0.0, 10.0)),
+    ]);
+    let id = Uuid::from_u128(0x7).to_string();
+    let mut node = state.nodes[0].clone();
+    let values = |values: Vec<acacia_binary::Value>| acacia_binary::Value::Array(values);
+    for tables in [&mut node.components, &mut node.scripts] {
+        for table in tables.values_mut() {
+            let table = table.as_table_mut().unwrap();
+            table.insert(
+                "weights".into(),
+                values(vec![acacia_binary::Value::Float(0.5); 2]),
+            );
+            table.insert(
+                "counts".into(),
+                values(vec![acacia_binary::Value::Integer(3)]),
+            );
+        }
+    }
+    state.set_nodes(vec![node]);
+    state.select_node(&id);
+    let bounds = |min, max, whole| Some(FieldRange { min, max, whole });
+    for owner in OWNERS {
+        let elements = rows(&state, owner)
+            .into_iter()
+            .filter(|row| row.array_index >= 0)
+            .map(|row| (row.field_key, row.hints.range))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            elements,
+            [
+                ("weights[0]".to_string(), bounds(0.0, 1.0, false)),
+                ("weights[1]".to_string(), bounds(0.0, 1.0, false)),
+                ("counts[0]".to_string(), bounds(0.0, 10.0, true)),
+            ],
+            "{owner}"
+        );
+    }
+    for (field, value, clamped) in [
+        ("weights[1]", "4", acacia_binary::Value::Float(1.0)),
+        ("counts[0]", "-3", acacia_binary::Value::Integer(0)),
+    ] {
+        state
+            .set_node_component_field(&id, "Health", field, value)
+            .unwrap();
+        state
+            .set_node_script_field(&id, "Game.Mover", field, value)
+            .unwrap();
+        let (root, index) = field.trim_end_matches(']').split_once('[').unwrap();
+        let index = index.parse::<usize>().unwrap();
+        let node = &state.nodes[0];
+        for stored in [&node.components["Health"], &node.scripts["Game.Mover"]] {
+            assert_eq!(stored[root].as_array().unwrap()[index], clamped, "{field}");
+        }
+    }
+}
+
 /// The rows of `owner`'s fields and foldouts its section shows, a foldout
 /// header named in brackets.
 fn shown(state: &EditorState, owner: &str) -> Vec<String> {

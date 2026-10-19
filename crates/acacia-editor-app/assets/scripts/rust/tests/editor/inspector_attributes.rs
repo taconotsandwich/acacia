@@ -149,6 +149,66 @@ fn a_ranged_fields_slider_sets_its_value() {
     thread.stop().unwrap();
 }
 
+/// A `Range` on an array of numbers shows a slider on each element's row,
+/// between its label and its value and clear of its move and remove
+/// buttons, and a press on the track sets that element alone.
+#[test]
+fn a_ranged_arrays_elements_slide_their_values() {
+    let (mut app, thread, entity) = attributes_fixture(vec![field(
+        "weights",
+        FieldType::Array {
+            element: Box::new(FieldType::F32),
+        },
+        &[("Range", serde_json::json!({ "min": 0, "max": 2 }))],
+    )]);
+    thread
+        .handle()
+        .with_session(|session| {
+            let node = session.snapshot().selected_node_id;
+            for _ in 0..2 {
+                let op = acacia_editor::state::ComponentArrayOp::Insert;
+                let result = session.mutate_node_component_array(&node, "Health", "weights", op);
+                assert!(result.is_success(), "{result:?}");
+            }
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    let values = |thread: &SessionThread| -> Vec<f32> {
+        fields::panel(thread)
+            .rows
+            .into_iter()
+            .filter(|row| row.component == "Health" && row.array_index >= 0)
+            .map(|row| row.value.parse().unwrap())
+            .collect()
+    };
+    let element = row(&mut app, &thread, entity, "[1]");
+    let part = |app: &App, id| fields::element(app, entity, &element, id);
+    let range = part(&app, "field-range");
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let shown = acacia_ui::presentation_visible(store.get(entity).unwrap(), range).unwrap();
+        assert!(shown, "the element row shows a slider");
+    }
+    let slider = rect(&app, entity, range);
+    let name = rect(&app, entity, part(&app, "field-name"));
+    let value = rect(&app, entity, part(&app, "field-value"));
+    let up = rect(&app, entity, part(&app, "field-array-up"));
+    assert!(name[0] + name[2] <= slider[0], "{name:?} {slider:?}");
+    assert!(slider[0] + slider[2] <= value[0], "{slider:?} {value:?}");
+    assert!(value[0] + value[2] <= up[0], "{value:?} {up:?}");
+    let track = [slider[0] + 6.0, slider[2] - 12.0];
+    click_at(
+        &mut app,
+        [track[0] + track[1] * 0.75, slider[1] + slider[3] / 2.0],
+    );
+    let set = values(&thread);
+    assert_eq!(set.len(), 2);
+    assert_eq!(set[0], 0.0);
+    assert!((1.4..=1.6).contains(&set[1]), "{set:?}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// The Health rows below the section header, a foldout header named in
 /// brackets.
 fn shown(thread: &SessionThread) -> Vec<String> {
