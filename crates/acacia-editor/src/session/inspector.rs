@@ -162,9 +162,8 @@ impl EditorSession {
             let (id, Some(live_edit)) = (&panel.target.id, live_edit) else {
                 return rejected("This inspector field is read-only.");
             };
-            return self.edit_running_node(id, Some(live_edit), |state| {
-                write.apply(state, id, row)
-            });
+            return self
+                .edit_running_node(id, Some(live_edit), |state| write.apply(state, id, row));
         }
         let mut result = match write {
             RowWrite::Value { field, value } => {

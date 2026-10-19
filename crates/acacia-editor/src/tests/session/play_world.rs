@@ -184,7 +184,11 @@ fn sent(game: &SharedGame) -> Vec<(Uuid, LiveNodeEdit)> {
 /// The game's node `id`.
 fn game_node(game: &SharedGame, id: Uuid) -> NodeData {
     let game = game.lock().unwrap();
-    game.nodes.iter().find(|node| node.id == id).unwrap().clone()
+    game.nodes
+        .iter()
+        .find(|node| node.id == id)
+        .unwrap()
+        .clone()
 }
 
 /// The authored world's node names.
@@ -398,7 +402,11 @@ fn a_node_the_game_created_takes_components_attached_reset_and_removed() {
         ]
     );
     assert!(!game_node(&game, bullet).components.contains_key("Fan"));
-    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
+    assert_eq!(
+        authored(&session),
+        ["Lamp"],
+        "the authored world is unchanged"
+    );
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
@@ -417,10 +425,17 @@ fn a_node_the_game_created_takes_scripts_attached_and_detached() {
 
     assert_eq!(
         sent(&game),
-        [(bullet, LiveNodeEdit::Scripts), (bullet, LiveNodeEdit::Scripts)]
+        [
+            (bullet, LiveNodeEdit::Scripts),
+            (bullet, LiveNodeEdit::Scripts)
+        ]
     );
     assert!(!game_node(&game, bullet).scripts.contains_key("Game.Spin"));
-    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
+    assert_eq!(
+        authored(&session),
+        ["Lamp"],
+        "the authored world is unchanged"
+    );
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
@@ -434,14 +449,21 @@ fn a_node_the_game_created_is_renamed_in_the_running_game() {
     let undo = session.snapshot().undo_label;
 
     let target = inspector(&session).target;
-    assert!(target.can_rename, "the Inspector offers the running node's name");
+    assert!(
+        target.can_rename,
+        "the Inspector offers the running node's name"
+    );
     let renamed = session.rename_inspector_target(&target.stamp, "Shell");
     assert!(renamed.is_success(), "{renamed:?}");
     session.step_play_mode(1).unwrap();
 
     assert_eq!(sent(&game), [(bullet, LiveNodeEdit::Name)]);
     assert_eq!(hierarchy(&session), ["Lamp", "Shell"]);
-    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
+    assert_eq!(
+        authored(&session),
+        ["Lamp"],
+        "the authored world is unchanged"
+    );
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
