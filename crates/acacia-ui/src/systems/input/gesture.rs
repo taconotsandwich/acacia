@@ -500,7 +500,11 @@ fn finish_pan(
 }
 
 /// Stop following the contacts the window no longer reports, publishing a tap
-/// for each one that lifted where it landed without driving anything else.
+/// for each one that lifted near where it landed without driving anything
+/// else.
+///
+/// A tap lands the way a click does, as Slint's touch area takes both: the
+/// contact lifts inside the control it pressed, whatever is over it there now.
 fn close_contacts(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
@@ -518,7 +522,9 @@ fn close_contacts(
     for contact in lifted {
         if contact.role != ContactRole::Undecided
             || length(contact.travel()) > TAP_SLOP
-            || frame.target(contact.pointer) != Some(contact.node)
+            || !frame
+                .position(contact.pointer)
+                .is_some_and(|point| release_lands(state, contact.node, point))
             || !node_accepts_input(state, contact.node)
         {
             continue;
