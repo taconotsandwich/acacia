@@ -69,10 +69,14 @@ impl PlayLoop {
                     self.cursor = PlayCursor::default();
                 }
                 // The editor freed the game's cursor itself, so it knows the
-                // game's window holds the free one, and hears the game ask
-                // for another even when it is the one it held before.
+                // game's window holds the free one, in the shape it had, and
+                // hears the game ask for another even when it is the one it
+                // held before.
                 if matches!(request, Request::Input(PlayInput::FreeCursor)) {
-                    self.cursor = PlayCursor::default();
+                    self.cursor = PlayCursor {
+                        icon: self.cursor.icon,
+                        ..PlayCursor::FREE
+                    };
                 }
                 let mut response = protocol::handle(request, backend);
                 if let Response::Step(Ok(result)) = &mut response {

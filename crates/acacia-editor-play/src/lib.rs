@@ -48,7 +48,7 @@ mod input;
 // last heard, and only while one of its panels shows it.
 mod world_diff;
 
-pub use cursor::{PlayCursor, PlayCursorLock};
+pub use cursor::{PlayCursor, PlayCursorIcon, PlayCursorLock};
 pub use input::{PlayGamepadValue, PlayInput, PlayInputState};
 pub use play_child::PlayChild;
 pub use world_diff::{

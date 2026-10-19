@@ -2,8 +2,8 @@
 //! holds for it.
 
 use acacia_ecs::World;
-use acacia_editor_play::{PlayCursor, PlayCursorLock};
-use acacia_window::{WindowCommand, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_editor_play::{PlayCursor, PlayCursorIcon, PlayCursorLock};
+use acacia_window::{WindowCommand, WindowCursorIcon, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 /// The cursor the game's window holds, or the free cursor while it has no
 /// window state.
@@ -17,6 +17,7 @@ pub(super) fn requested(world: &World) -> PlayCursor {
                 acacia_app::CursorLockMode::Locked => PlayCursorLock::Locked,
                 acacia_app::CursorLockMode::Confined => PlayCursorLock::Confined,
             },
+            icon: icon(state.cursor_icon),
         })
 }
 
@@ -46,4 +47,29 @@ pub(super) fn free(world: &mut World) {
         }
     }
     acacia_window::report_input_cursor(world);
+}
+
+/// The shape `icon` names. A hidden pointer is a cursor that does not show,
+/// which the window state already says, so it reaches the editor as the
+/// arrow it shows again as.
+fn icon(icon: WindowCursorIcon) -> PlayCursorIcon {
+    match icon {
+        WindowCursorIcon::Default | WindowCursorIcon::Hidden => PlayCursorIcon::Default,
+        WindowCursorIcon::Pointer => PlayCursorIcon::Pointer,
+        WindowCursorIcon::Text => PlayCursorIcon::Text,
+        WindowCursorIcon::Crosshair => PlayCursorIcon::Crosshair,
+        WindowCursorIcon::Move => PlayCursorIcon::Move,
+        WindowCursorIcon::Grab => PlayCursorIcon::Grab,
+        WindowCursorIcon::Grabbing => PlayCursorIcon::Grabbing,
+        WindowCursorIcon::NotAllowed => PlayCursorIcon::NotAllowed,
+        WindowCursorIcon::Wait => PlayCursorIcon::Wait,
+        WindowCursorIcon::Progress => PlayCursorIcon::Progress,
+        WindowCursorIcon::Help => PlayCursorIcon::Help,
+        WindowCursorIcon::EwResize => PlayCursorIcon::EwResize,
+        WindowCursorIcon::NsResize => PlayCursorIcon::NsResize,
+        WindowCursorIcon::NeswResize => PlayCursorIcon::NeswResize,
+        WindowCursorIcon::NwseResize => PlayCursorIcon::NwseResize,
+        WindowCursorIcon::ColResize => PlayCursorIcon::ColResize,
+        WindowCursorIcon::RowResize => PlayCursorIcon::RowResize,
+    }
 }

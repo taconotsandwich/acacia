@@ -72,7 +72,11 @@ impl PlayModeBackend for Backend {
     fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
         // A freed cursor reads free to the game, as it does in the play child.
         if input == PlayInput::FreeCursor {
-            *self.cursor.lock().unwrap() = PlayCursor::default();
+            let mut cursor = self.cursor.lock().unwrap();
+            *cursor = PlayCursor {
+                icon: cursor.icon,
+                ..PlayCursor::FREE
+            };
         }
         self.inputs.lock().unwrap().push(input);
         Ok(())
@@ -363,6 +367,7 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     *backend.cursor.lock().unwrap() = PlayCursor {
         visible: false,
         lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
     };
     let (_temp, mut app, thread, entity) = project(backend);
     let free = (acacia_app::CursorLockMode::None, true);

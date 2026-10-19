@@ -1,7 +1,7 @@
 //! The cursor the game asks its window for, as Play reports it to the editor.
 
-use acacia_editor_play::{PlayCursor, PlayCursorLock, PlayInput};
-use acacia_window::{WindowCommands, WindowState};
+use acacia_editor_play::{PlayCursor, PlayCursorIcon, PlayCursorLock, PlayInput};
+use acacia_window::{WindowCommands, WindowCursorIcon, WindowState};
 
 use super::*;
 
@@ -33,6 +33,7 @@ fn the_cursor_is_the_one_the_game_asks_its_window_for() {
         PlayCursor {
             visible: false,
             lock: PlayCursorLock::Locked,
+            ..PlayCursor::FREE
         }
     );
     backend.exit().unwrap();
@@ -53,6 +54,7 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
     let locked = PlayCursor {
         visible: false,
         lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
     };
     let mut backend = RuntimePlayBackend::new();
     backend.enter(&two_root_world(), Path::new(".")).unwrap();
@@ -84,6 +86,42 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
         backend.cursor(),
         locked,
         "a game that locks it again has it"
+    );
+    backend.exit().unwrap();
+}
+
+/// The shape the game asks its window's pointer for reaches the editor with
+/// the rest of its cursor; a hidden pointer reaches it as one that does not
+/// show.
+#[test]
+fn the_cursor_icon_the_game_asks_for_reaches_the_editor() {
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&two_root_world(), Path::new(".")).unwrap();
+    let ask = |backend: &mut RuntimePlayBackend, icon: WindowCursorIcon| {
+        let world = &mut backend.session.as_mut().unwrap().app.world;
+        world.resource_mut::<WindowCommands>().set_cursor_icon(icon);
+        backend.step(1).unwrap();
+        backend.cursor()
+    };
+    assert_eq!(
+        ask(&mut backend, WindowCursorIcon::Crosshair),
+        PlayCursor {
+            icon: PlayCursorIcon::Crosshair,
+            ..PlayCursor::FREE
+        }
+    );
+    assert_eq!(
+        ask(&mut backend, WindowCursorIcon::Hidden),
+        PlayCursor {
+            visible: false,
+            ..PlayCursor::FREE
+        },
+        "a hidden pointer is a cursor that does not show"
+    );
+    assert_eq!(
+        ask(&mut backend, WindowCursorIcon::Default),
+        PlayCursor::FREE,
+        "and shows again as the arrow"
     );
     backend.exit().unwrap();
 }

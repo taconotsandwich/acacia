@@ -323,6 +323,7 @@ fn play_keeps_the_cursor_the_game_last_asked_for() {
     let locked = PlayCursor {
         visible: false,
         lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
     };
     *next_progress.lock().unwrap() = Some(PlayProgress {
         cursor: Some(locked),

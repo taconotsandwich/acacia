@@ -381,6 +381,7 @@ fn a_poll_reports_the_cursor_the_game_asks_for_once_it_changes() {
     let locked = PlayCursor {
         visible: false,
         lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
     };
     let mut served = Served::start(TickingBackend {
         cursor: locked,
@@ -410,6 +411,7 @@ fn a_poll_after_the_editor_frees_the_cursor_reports_the_game_holding_it_again() 
     let locked = PlayCursor {
         visible: false,
         lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
     };
     let mut served = Served::start(TickingBackend {
         cursor: locked,

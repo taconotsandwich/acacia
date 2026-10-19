@@ -1,7 +1,8 @@
 //! The game's cursor in the Game View. While the Game View has the keyboard
 //! in Play, its window holds the cursor the game asks for, as Unity's Game
-//! View does. Shift+Escape frees it and tells the game so, and a Game View
-//! that loses the keyboard, a paused game, or a Play that ends frees it.
+//! View does, and the pointer takes the game's shape over the frame.
+//! Shift+Escape frees it and tells the game so, and a Game View that loses
+//! the keyboard, a paused game, or a Play that ends frees it.
 
 use acacia_app::CursorLockMode;
 use acacia_editor::play::{PlayCursor, PlayCursorLock};
@@ -12,12 +13,20 @@ use super::{View, Viewport};
 
 #[derive(Clone, Default)]
 pub(super) struct GameCursor {
-    /// The window holding the game's cursor, and the cursor it holds.
-    held: Option<(WindowId, PlayCursor)>,
+    /// The window of the Game View that has the keyboard, and the cursor the
+    /// game asks it for.
+    shown: Option<(WindowId, PlayCursor)>,
+}
+
+/// The window holding a cursor the game holds from the user, and how.
+fn held(shown: Option<(WindowId, PlayCursor)>) -> Option<(WindowId, bool, PlayCursorLock)> {
+    shown
+        .filter(|(_, cursor)| cursor.is_held())
+        .map(|(window, cursor)| (window, cursor.visible, cursor.lock))
 }
 
 impl GameCursor {
-    /// Hold `request` on `window`, the window of the Game View that has the
+    /// Show `request` on `window`, the window of the Game View that has the
     /// keyboard, or free the cursor where it is held when there is none.
     fn hold(
         &mut self,
@@ -25,21 +34,20 @@ impl GameCursor {
         request: Option<PlayCursor>,
         commands: &mut WindowCommands,
     ) {
-        let wanted = window
-            .zip(request)
-            .filter(|(_, cursor)| *cursor != PlayCursor::default());
-        if wanted == self.held {
+        let wanted = window.zip(request);
+        let (before, after) = (held(self.shown), held(wanted));
+        self.shown = wanted;
+        if before == after {
             return;
         }
-        if let Some((window, _)) = self.held.take() {
+        if let Some((window, _, _)) = before {
             commands.set_cursor_grab_for(window, CursorLockMode::None);
             commands.set_cursor_visible_for(window, true);
         }
-        if let Some((window, cursor)) = wanted {
-            commands.set_cursor_grab_for(window, lock_mode(cursor.lock));
-            commands.set_cursor_visible_for(window, cursor.visible);
+        if let Some((window, visible, lock)) = after {
+            commands.set_cursor_grab_for(window, lock_mode(lock));
+            commands.set_cursor_visible_for(window, visible);
         }
-        self.held = wanted;
     }
 }
 
@@ -63,8 +71,8 @@ impl Viewport {
         self.cursor.hold(window, request, commands);
     }
 
-    /// Whether a window holds the cursor the game asked for.
-    pub fn holds_cursor(&self) -> bool {
-        self.cursor.held.is_some()
+    /// The cursor the game asks for while the Game View has the keyboard.
+    pub fn game_cursor(&self) -> Option<PlayCursor> {
+        self.cursor.shown.map(|(_, cursor)| cursor)
     }
 }

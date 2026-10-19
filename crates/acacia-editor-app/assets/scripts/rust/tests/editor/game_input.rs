@@ -4,8 +4,10 @@
 
 use super::transport::{enter, held_cursor, project, Backend};
 use super::*;
-use acacia_editor::play::{PlayCursor, PlayCursorLock, PlayInput};
-use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
+use acacia_editor::play::{PlayCursor, PlayCursorIcon, PlayCursorLock, PlayInput};
+use acacia_window::{
+    WindowCursorIcon, WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit,
+};
 use std::sync::{Arc, Mutex};
 
 /// Play running in a project, with its Game View shown and focused, as
@@ -109,6 +111,17 @@ impl Play {
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     }
 
+    /// The shape the editor's window shows its pointer in.
+    fn icon(&mut self) -> WindowCursorIcon {
+        held_cursor(&mut self.app);
+        self.app
+            .world
+            .resource::<Windows>()
+            .get(PRIMARY_WINDOW_ID)
+            .unwrap()
+            .cursor_icon
+    }
+
     fn finish(mut self) {
         self.app.shutdown().unwrap();
         self.thread.stop().unwrap();
@@ -191,6 +204,7 @@ fn pausing_play_releases_and_resuming_restores_the_cursor() {
     *backend.cursor.lock().unwrap() = PlayCursor {
         visible: false,
         lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
     };
     let mut play = Play::with(backend);
     let free = (acacia_app::CursorLockMode::None, true);
@@ -227,6 +241,7 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
     let locked_cursor = PlayCursor {
         visible: false,
         lock: PlayCursorLock::Locked,
+        ..PlayCursor::FREE
     };
     let backend = Backend::default();
     let cursor = Arc::clone(&backend.cursor);
@@ -292,6 +307,7 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
 const LOCKED: PlayCursor = PlayCursor {
     visible: false,
     lock: PlayCursorLock::Locked,
+    ..PlayCursor::FREE
 };
 
 /// The toolbar tells how to free the cursor only while the game holds it,
@@ -373,6 +389,60 @@ fn game_view_capture_is_unchanged_while_the_hint_shows() {
     assert!(
         hint[1] + hint[3] <= frame[1],
         "the hint sits above the frame, in the toolbar: {hint:?} over {frame:?}"
+    );
+    play.finish();
+}
+
+/// The pointer takes the shape the game asks for over the Game View's frame
+/// while the Game View has the keyboard and the game runs, as it does over a
+/// built game's window, and the editor's own shapes elsewhere.
+#[test]
+fn the_games_cursor_icon_shows_over_the_focused_game_view() {
+    let backend = Backend::default();
+    *backend.cursor.lock().unwrap() = PlayCursor {
+        icon: PlayCursorIcon::Crosshair,
+        ..PlayCursor::FREE
+    };
+    let mut play = Play::with(backend);
+    play.step();
+    let game = play.point("game-input");
+    let status = play.point("status");
+    play.hover(game);
+    assert_eq!(
+        play.icon(),
+        WindowCursorIcon::Crosshair,
+        "the game's shape shows over its frame"
+    );
+    assert!(
+        !play.shown("game-cursor-hint"),
+        "a shape alone holds no cursor to free"
+    );
+    play.hover(status);
+    assert_eq!(
+        play.icon(),
+        WindowCursorIcon::Default,
+        "the editor's own shape shows elsewhere"
+    );
+
+    click_at(&mut play.app, status);
+    play.hover(game);
+    assert_eq!(
+        play.icon(),
+        WindowCursorIcon::Default,
+        "a Game View without the keyboard shows the editor's arrow"
+    );
+    click_at(&mut play.app, game);
+    assert_eq!(
+        play.icon(),
+        WindowCursorIcon::Crosshair,
+        "the game's shape shows once the Game View has the keyboard"
+    );
+
+    play.session(|session| session.pause_play_mode().map(|_| ()));
+    assert_eq!(
+        play.icon(),
+        WindowCursorIcon::Default,
+        "a paused game gives the editor its arrow back"
     );
     play.finish();
 }
