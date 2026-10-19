@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_import::{HostPluginRole, ProjectImportService};
+use acacia_import::{ArtifactChangeKind, HostPluginRole, ProjectImportService};
 use acacia_ui_core::compiled::CompiledNodeId;
 
 use super::*;
@@ -125,4 +125,69 @@ fn a_changed_document_moves_on_and_loads_its_new_content() {
 
     documents.refresh_imported_assets(&[], &[palette]);
     assert_eq!(documents.revision(palette), Some(loaded.revision + 2));
+}
+
+/// A window applies the stylesheets its document links, so editing one moves
+/// on every loaded document that links it, from whichever folder, and no
+/// other document.
+#[test]
+fn an_edited_stylesheet_moves_on_every_document_that_links_it() {
+    let project = imported_project(&[
+        ("assets/editor/palette.css", "button { color: red; }"),
+        (
+            "assets/editor/palette.html",
+            r#"<html><head><link rel="stylesheet" href="palette.css"></head><body><button>Paint</button></body></html>"#,
+        ),
+        (
+            "assets/editor/tools/brushes.html",
+            r#"<html><head><link rel="stylesheet" href="../palette.css"></head><body><button>Brush</button></body></html>"#,
+        ),
+        (
+            "assets/editor/layers.html",
+            "<html><body><button>Layer</button></body></html>",
+        ),
+    ]);
+    let root = project.path();
+    let stylesheet = asset_id(root, "assets/editor/palette.css");
+    let linking = [
+        asset_id(root, "assets/editor/palette.html"),
+        asset_id(root, "assets/editor/tools/brushes.html"),
+    ];
+    let layers = asset_id(root, "assets/editor/layers.html");
+    let mut documents = EditorUiDocuments::default();
+    for id in linking.into_iter().chain([layers]) {
+        assert_eq!(documents.load(root, id).unwrap().revision, 0);
+    }
+
+    let source = root.join("assets/editor/palette.css");
+    std::fs::write(&source, "button { color: blue; }").unwrap();
+    let service = import_service(root);
+    let outcome = service.import_file(&source).unwrap();
+    service.shutdown().unwrap();
+    let changed: Vec<AssetId> = outcome
+        .artifacts
+        .iter()
+        .filter(|artifact| artifact.kind != ArtifactChangeKind::Unchanged)
+        .map(|artifact| artifact.asset_id)
+        .collect();
+    assert_eq!(changed, [stylesheet], "the import changed the stylesheet");
+
+    documents.refresh_imported_assets(&changed, &[]);
+    for id in linking {
+        assert_eq!(
+            documents.revision(id),
+            Some(1),
+            "a document that links the stylesheet stayed put"
+        );
+    }
+    assert_eq!(
+        documents.revision(layers),
+        Some(0),
+        "a document that links no stylesheet moved on"
+    );
+
+    documents.refresh_imported_assets(&[], &[stylesheet]);
+    for id in linking {
+        assert_eq!(documents.revision(id), Some(2));
+    }
 }
