@@ -110,18 +110,22 @@ impl PlayDomain {
             .as_mut()
             .expect("backend checked before world serialization");
         // The session learns its ring before it enters, so its first frame
-        // already reaches the Game View. A backend that does not draw its own
-        // frames refuses it, and the editor draws the game instead.
+        // already reaches the Game View. The Game View shows Play only as the
+        // session draws it, so without a ring it stays empty.
         let mut logs = Vec::new();
-        match PlayFrames::ring(self.viewport) {
-            Ok((ring, target)) => {
-                if backend.set_present(target).is_ok() {
-                    self.frames = Some(PlayFrames::new(ring, self.viewport.scale_factor));
-                }
-            }
+        let presented = PlayFrames::ring(self.viewport)
+            .map_err(|error| error.to_string())
+            .and_then(|(ring, target)| {
+                backend
+                    .set_present(target)
+                    .map_err(|error| error.to_string())?;
+                Ok(PlayFrames::new(ring, self.viewport.scale_factor))
+            });
+        match presented {
+            Ok(frames) => self.frames = Some(frames),
             Err(error) => logs.push(PlayLog::new(
                 PlayLogLevel::Warn,
-                format!("The editor draws the Game View itself: {error}"),
+                format!("The Game View cannot show Play: {error}"),
                 "play",
             )),
         }
@@ -274,7 +278,6 @@ impl PlayDomain {
         }
         self.session_state = PlaySessionState::Stepping;
         let query = self.world_query();
-        let draws_own_frames = self.frames.is_some();
         let backend = self.backend.as_mut().expect("backend checked above");
         let (logs, outcome, world, camera_status) = if self.own_loop == Some(PlayRunMode::Running) {
             match backend.poll(query) {
@@ -309,9 +312,7 @@ impl PlayDomain {
                             .snapshot_since(query)
                             .map_err(|error| error.to_string())
                     });
-                    // Only a session that draws its own frames knows its
-                    // camera; the editor describes the one it draws with.
-                    let camera_status = draws_own_frames.then(|| backend.camera_status()).flatten();
+                    let camera_status = backend.camera_status();
                     (result.logs, Ok(()), world, camera_status)
                 }
                 Err(error) => (Vec::new(), Err(error), None, None),

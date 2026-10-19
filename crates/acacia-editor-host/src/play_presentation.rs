@@ -309,9 +309,10 @@ impl PlayPresentation {
     }
 
     /// Step one or more frames through the canonical session command, then
-    /// project the resulting runtime snapshot onto both visible play surfaces.
-    /// Unlike the toolbar/live adapters, this accepts both Playing and Paused,
-    /// matching `EditorApplication.StepFrame` exactly.
+    /// project the resulting runtime snapshot onto the scene view; the Game
+    /// View shows the frame the session drew. Unlike the toolbar/live
+    /// adapters, this accepts both Playing and Paused, matching
+    /// `EditorApplication.StepFrame` exactly.
     pub fn step(
         &self,
         surface: Option<RenderBufferMetrics>,

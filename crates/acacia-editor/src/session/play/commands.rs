@@ -172,16 +172,16 @@ impl EditorSession {
         }
     }
 
-    /// The ring holding the newest frame a session that draws its own frames
-    /// presented, which the Game View shows in place of drawing the game. It
-    /// is `None` while the editor draws the game itself.
+    /// The ring holding the newest frame the play session presented, which
+    /// is what the Game View shows of Play. It is `None` while no session
+    /// presents frames, and the Game View then shows none.
     pub fn play_frames(&self) -> Option<&FrameRing> {
         self.play.frames()
     }
 
-    /// The size a session that draws its own frames draws them at, which a
-    /// frame rendered in Play is drawn at too. It is `None` while the editor
-    /// draws the game itself.
+    /// The size the play session draws its frames at, which a frame rendered
+    /// in Play is drawn at too. It is `None` while no session presents
+    /// frames.
     pub fn play_frame_size(&self) -> Option<(u32, u32)> {
         self.play.frame_size()
     }
