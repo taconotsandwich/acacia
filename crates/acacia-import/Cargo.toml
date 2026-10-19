@@ -37,6 +37,7 @@ default = [
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-cloth",
+    "acacia-environment3d",
     "acacia-animation3d",
     "acacia-timeline",
     "acacia-tweening",
@@ -186,6 +187,7 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
 ]
+acacia-environment3d = ["acacia-rendering3d"]
 
 [dependencies]
 acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }

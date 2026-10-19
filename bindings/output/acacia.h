@@ -44,6 +44,7 @@ typedef struct acacia_circle_collider2_d acacia_circle_collider2_d;
 typedef struct acacia_box_collider2_d acacia_box_collider2_d;
 typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
 typedef struct acacia_edge_collider2_d acacia_edge_collider2_d;
+typedef struct acacia_ffi_atmosphere acacia_ffi_atmosphere;
 typedef struct acacia_action_event acacia_action_event;
 typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
@@ -52,6 +53,8 @@ typedef struct acacia_joint2_d acacia_joint2_d;
 typedef struct acacia_light acacia_light;
 typedef struct acacia_audio_play_options acacia_audio_play_options;
 typedef struct acacia_light2_d acacia_light2_d;
+typedef struct acacia_ffi_atmosphere_medium acacia_ffi_atmosphere_medium;
+typedef struct acacia_ffi_medium_sample acacia_ffi_medium_sample;
 typedef struct acacia_mesh_filter acacia_mesh_filter;
 typedef struct acacia_mesh_renderer acacia_mesh_renderer;
 typedef struct acacia_skin_influence acacia_skin_influence;
@@ -903,6 +906,38 @@ struct acacia_box_collider {
     acacia_vec3 half_extents;
 };
 
+struct acacia_ffi_atmosphere {
+    float sea_level;
+    float planet_radius;
+    float thickness;
+    acacia_vec3 rayleigh;
+    acacia_vec3 mie;
+    acacia_vec3 ozone;
+    float haze;
+    acacia_vec3 ground_albedo;
+};
+
+struct acacia_ffi_atmosphere_medium {
+    float bottom_radius;
+    float top_radius;
+    acacia_vec3 rayleigh_scattering;
+    float rayleigh_scale_height;
+    acacia_vec3 mie_scattering;
+    acacia_vec3 mie_absorption;
+    float mie_scale_height;
+    float mie_anisotropy;
+    acacia_vec3 ozone_absorption;
+    float ozone_peak_altitude;
+    float ozone_width;
+    acacia_vec3 ground_albedo;
+};
+
+struct acacia_ffi_medium_sample {
+    acacia_vec3 rayleigh_scattering;
+    acacia_vec3 mie_scattering;
+    acacia_vec3 extinction;
+};
+
 struct acacia_nav_mesh_hit_ffi {
     acacia_vec3 position;
     acacia_vec3 normal;
@@ -1659,6 +1694,8 @@ acacia_status_code acacia_entity_is_alive_batch(const acacia_entity* entities, u
 uint32_t acacia_entity_get_render_layers(acacia_entity entity);
 acacia_status_code acacia_entity_set_render_layers(acacia_entity entity, uint32_t mask);
 acacia_status_code acacia_entity_destroy_deferred(acacia_entity entity, float delay_seconds);
+acacia_status_code acacia_environment_atmosphere_get(acacia_entity entity, acacia_ffi_atmosphere* out_data);
+acacia_status_code acacia_environment_atmosphere_set(acacia_entity entity, const acacia_ffi_atmosphere* data);
 int32_t acacia_get_last_error(uint8_t* buf, int32_t buf_len);
 void acacia_clear_error(void);
 acacia_entity acacia_find_entity_by_name(const uint8_t* name_ptr, int32_t name_len);
@@ -1835,8 +1872,27 @@ acacia_status_code acacia_material_set_offset(uint64_t id_lo, uint64_t id_hi, fl
 acacia_status_code acacia_material_create_pbr(uint64_t id_lo, uint64_t id_hi, float r, float g, float b, float a, float metallic, float roughness);
 acacia_status_code acacia_material_get_shininess(uint64_t id_lo, uint64_t id_hi, float* out_shininess);
 acacia_status_code acacia_material_set_shininess(uint64_t id_lo, uint64_t id_hi, float shininess);
-acacia_status_code acacia_material_get_pbr_slot(uint64_t id_lo, uint64_t id_hi, uint8_t slot, uint32_t* words, size_t word_count);
-acacia_status_code acacia_material_set_pbr_slot(uint64_t id_lo, uint64_t id_hi, uint8_t slot, const uint32_t* words, size_t word_count);
+acacia_status_code acacia_material_get_metallic(uint64_t id_lo, uint64_t id_hi, float* out_metallic);
+acacia_status_code acacia_material_set_metallic(uint64_t id_lo, uint64_t id_hi, float metallic);
+acacia_status_code acacia_material_get_roughness(uint64_t id_lo, uint64_t id_hi, float* out_roughness);
+acacia_status_code acacia_material_set_roughness(uint64_t id_lo, uint64_t id_hi, float roughness);
+acacia_status_code acacia_material_get_emissive(uint64_t id_lo, uint64_t id_hi, float* out_r, float* out_g, float* out_b);
+acacia_status_code acacia_material_set_emissive(uint64_t id_lo, uint64_t id_hi, float r, float g, float b);
+acacia_status_code acacia_environment_medium_earth(acacia_ffi_atmosphere_medium* out);
+acacia_status_code acacia_environment_atmosphere_medium(const acacia_ffi_atmosphere* data, acacia_ffi_atmosphere_medium* out);
+float acacia_environment_rayleigh_phase(float cos_theta);
+float acacia_environment_mie_phase(float cos_theta, float g);
+acacia_status_code acacia_environment_medium_thickness(const acacia_ffi_atmosphere_medium* data, float* out);
+acacia_status_code acacia_environment_medium_rayleigh_density(const acacia_ffi_atmosphere_medium* data, float altitude, float* out);
+acacia_status_code acacia_environment_medium_mie_density(const acacia_ffi_atmosphere_medium* data, float altitude, float* out);
+acacia_status_code acacia_environment_medium_ozone_density(const acacia_ffi_atmosphere_medium* data, float altitude, float* out);
+acacia_status_code acacia_environment_medium_sample(const acacia_ffi_atmosphere_medium* data, float altitude, acacia_ffi_medium_sample* out);
+acacia_status_code acacia_environment_medium_ray_hits_ground(const acacia_ffi_atmosphere_medium* data, float r, float mu, uint8_t* out);
+acacia_status_code acacia_environment_medium_distance_to_top(const acacia_ffi_atmosphere_medium* data, float r, float mu, float* out);
+acacia_status_code acacia_environment_medium_distance_to_ground(const acacia_ffi_atmosphere_medium* data, float r, float mu, float* out);
+acacia_status_code acacia_environment_medium_optical_depth(const acacia_ffi_atmosphere_medium* data, float r, float mu, float distance, acacia_vec3* out);
+acacia_status_code acacia_environment_medium_transmittance(const acacia_ffi_atmosphere_medium* data, float r, float mu, float distance, acacia_vec3* out);
+acacia_status_code acacia_environment_medium_transmittance_to_top(const acacia_ffi_atmosphere_medium* data, float r, float mu, acacia_vec3* out);
 acacia_status_code acacia_mesh_create_primitive(uint8_t kind, uint32_t param0, uint32_t param1, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_mesh_create_from_data(const uint8_t* asset_id_ptr, const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const uint32_t* indices_ptr, uint32_t index_count);
 acacia_status_code acacia_mesh_update_from_data(const uint8_t* asset_id_ptr, const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const uint32_t* indices_ptr, uint32_t index_count);

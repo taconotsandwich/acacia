@@ -350,6 +350,11 @@
     <Compile Include="Rendering/ComputeBuffer.cs" />
     <Compile Include="Rendering/ComputeShader.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D'))))">
+    <Compile Include="Environments/Atmosphere.cs" />
+    <Compile Include="Environments/AtmosphereMedium.cs" />
+    <Compile Include="Enablement/Atmosphere.g.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_INPUT'))))">
     <Compile Include="ControlScheme.cs" />
     <Compile Include="Gamepad.cs" />

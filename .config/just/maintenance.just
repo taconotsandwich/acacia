@@ -197,6 +197,7 @@ warnings-runtime:
         --features acacia-dylib/loader \
         --features acacia-ecs/dimension-2d \
         --features acacia-ecs/dimension-3d \
+        --features acacia-environment/ffi \
         --features acacia-import/acacia-animation3d \
         --features acacia-import/acacia-graph \
         --features acacia-import/acacia-import-fbx \

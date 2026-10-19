@@ -136,6 +136,7 @@ public sealed partial class ImportFacadePass
             "SpriteRenderer" => "acacia.render2d.SpriteRenderer",
             "Animator2D" => "acacia.animation.Animator2D",
             "Cloth" => "acacia.cloth.Cloth",
+            "Atmosphere" => "acacia.environment.Atmosphere",
             "BoxCollider3D" or "SphereCollider3D" or "CapsuleCollider3D" or
                 "CylinderCollider3D" or "ConeCollider3D" or "MeshCollider3D" or
                 "HeightfieldCollider3D" or "Collider3D" => "acacia.physics3d.Collider3D",

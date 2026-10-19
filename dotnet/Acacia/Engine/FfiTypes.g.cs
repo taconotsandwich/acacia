@@ -373,6 +373,21 @@ internal struct FfiEdgeCollider2D
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAtmosphere
+{
+    public float SeaLevel;
+    public float PlanetRadius;
+    public float Thickness;
+    public Vec3 Rayleigh;
+    public Vec3 Mie;
+    public Vec3 Ozone;
+    public float Haze;
+    public Vec3 GroundAlbedo;
+}
+
+#endif
 public enum ActionPhase : byte
 {
     Waiting = 0,
@@ -568,6 +583,35 @@ internal struct FfiLight
     public float Radius;
     public float Luminance;
     public AtmosphereLight AtmosphereLight;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAtmosphereMedium
+{
+    public float BottomRadius;
+    public float TopRadius;
+    public Vec3 RayleighScattering;
+    public float RayleighScaleHeight;
+    public Vec3 MieScattering;
+    public Vec3 MieAbsorption;
+    public float MieScaleHeight;
+    public float MieAnisotropy;
+    public Vec3 OzoneAbsorption;
+    public float OzonePeakAltitude;
+    public float OzoneWidth;
+    public Vec3 GroundAlbedo;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMediumSample
+{
+    public Vec3 RayleighScattering;
+    public Vec3 MieScattering;
+    public Vec3 Extinction;
 }
 
 #endif

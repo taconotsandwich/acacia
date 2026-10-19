@@ -346,6 +346,8 @@ namespace Acacia.SourceGenerator
                     return "acacia.animation.Animator2D";
                 case "Cloth":
                     return "acacia.cloth.Cloth";
+                case "Atmosphere":
+                    return "acacia.environment.Atmosphere";
                 case "BoxCollider3D":
                 case "SphereCollider3D":
                 case "CapsuleCollider3D":

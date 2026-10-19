@@ -48,6 +48,7 @@ acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-animation3d = { path = "../acacia-animation3d" }
 acacia-audio = { path = "../acacia-audio", features = ["dimension-2d", "dimension-3d"] }
 acacia-cloth = { path = "../acacia-cloth", features = ["runtime"] }
+acacia-environment = { path = "../acacia-environment", features = ["runtime"] }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui" }
 acacia-light2d = { path = "../acacia-light2d" }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"] }

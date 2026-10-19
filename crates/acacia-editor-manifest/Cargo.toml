@@ -27,6 +27,7 @@ default = [
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
+    "editor-package-acacia-environment3d",
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-tweening",
@@ -167,6 +168,11 @@ editor-package-acacia-animation2d = [
     "dep:acacia-animation2d",
     "acacia-animation2d/authoring",
 ]
+editor-package-acacia-environment3d = [
+    "editor-package-acacia-rendering3d",
+    "dep:acacia-environment",
+    "acacia-environment/authoring",
+]
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
@@ -176,6 +182,7 @@ acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
+acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
 acacia-input = { path = "../acacia-input", optional = true }

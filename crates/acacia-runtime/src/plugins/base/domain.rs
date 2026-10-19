@@ -61,6 +61,10 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-cloth") {
         app.add_plugin(acacia_cloth_runtime::ClothSimulationPlugin);
     }
+    #[cfg(feature = "acacia-environment3d")]
+    if config.has_package("acacia-environment3d") {
+        app.add_plugin(acacia_environment::EnvironmentPlugin);
+    }
     #[cfg(feature = "acacia-tweening")]
     if config.has_package("acacia-tweening") {
         app.add_plugin(acacia_tween::TweenPlugin::default());

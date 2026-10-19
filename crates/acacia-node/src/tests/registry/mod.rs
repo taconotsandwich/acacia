@@ -249,6 +249,10 @@ fn default_descriptor_keys_use_package_owned_namespaces() {
         default_descriptor_key_for_component("GpuParticleSystem2D").as_str(),
         "acacia.particles2d.GpuParticleSystem2D"
     );
+    assert_eq!(
+        default_descriptor_key_for_component("Atmosphere").as_str(),
+        "acacia.environment.Atmosphere"
+    );
 }
 
 #[test]

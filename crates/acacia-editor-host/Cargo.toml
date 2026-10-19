@@ -31,6 +31,7 @@ default = [
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
+    "editor-package-acacia-environment3d",
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-tweening",
@@ -73,6 +74,7 @@ editor-package-acacia-editor = [
     "dep:acacia-import",
     "dep:acacia-ui-core",
 ]
+editor-package-acacia-environment3d = ["acacia-editor-manifest?/editor-package-acacia-environment3d"]
 editor-package-acacia-graph = [
     "acacia-editor?/editor-package-acacia-graph",
     "dep:acacia-graph",

@@ -49,6 +49,7 @@ fn authoring_registry_resolves_authorable_component_names() {
         "Rigidbody3D",
         "Rigidbody2D",
         "Cloth",
+        "Atmosphere",
         "PointLight2D",
         "CpuParticleSystem3D",
         "GpuParticleSystem3D",
@@ -158,6 +159,7 @@ fn spot_check_descriptor_attributions() {
     assert_eq!(owner_of("GpuParticleSystem2D"), &["acacia-particles2d"][..]);
     assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
     assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
+    assert_eq!(owner_of("Atmosphere"), &["acacia-environment3d"][..]);
     assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);
 }
 

@@ -402,6 +402,14 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-environment3d"]]
+files = [
+  "Environments/Atmosphere.cs",
+  "Environments/AtmosphereMedium.cs",
+  "Enablement/Atmosphere.g.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-input"]]
 files = [
   "ControlScheme.cs",

@@ -125,6 +125,20 @@ internal static class RuntimeReferenceGuards
             throw new ArgumentOutOfRangeException(name, value, $"{name} components must be greater than zero.");
     }
 
+    internal static void RequireNonNegative(Vector3 value, string name)
+    {
+        RequireFinite(value, name);
+        if (value.X < 0f || value.Y < 0f || value.Z < 0f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} components must be non-negative.");
+    }
+
+    internal static void RequireUnitInterval(Vector3 value, string name)
+    {
+        RequireFinite(value, name);
+        if (value.X < 0f || value.X > 1f || value.Y < 0f || value.Y > 1f || value.Z < 0f || value.Z > 1f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} components must be in [0, 1].");
+    }
+
     internal static void RequireNonZero(Vector3 value, string name)
     {
         RequireFinite(value, name);

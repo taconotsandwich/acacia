@@ -35,6 +35,7 @@ default = [
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
+    "editor-package-acacia-environment3d",
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-tweening",
@@ -155,6 +156,10 @@ editor-package-acacia-persistence = ["acacia-import/acacia-persistence"]
 editor-package-acacia-animation2d = [
     "editor-package-acacia-rendering2d",
     "acacia-import/acacia-animation2d",
+]
+editor-package-acacia-environment3d = [
+    "editor-package-acacia-rendering3d",
+    "acacia-import/acacia-environment3d",
 ]
 
 [dependencies]

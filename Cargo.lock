@@ -32,6 +32,7 @@ dependencies = [
  "acacia-collections",
  "acacia-core",
  "acacia-ecs",
+ "acacia-environment",
  "acacia-gpu",
  "acacia-graph-view-ui",
  "acacia-http",
@@ -408,6 +409,7 @@ dependencies = [
  "acacia-core",
  "acacia-engine-identity",
  "acacia-engine-packages",
+ "acacia-environment",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-graph-view-ui",
@@ -874,6 +876,7 @@ dependencies = [
  "acacia-binary",
  "acacia-cloth",
  "acacia-engine-packages",
+ "acacia-environment",
  "acacia-input",
  "acacia-light2d",
  "acacia-navigation-core",
@@ -1112,7 +1115,16 @@ dependencies = [
 name = "acacia-environment"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-scripting-core",
  "glam 0.33.7",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2240,6 +2252,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-engine-identity",
+ "acacia-environment",
  "acacia-fs",
  "acacia-gpu",
  "acacia-graph-view-ui",
@@ -2445,6 +2458,7 @@ dependencies = [
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
+ "acacia-environment",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",

@@ -81,6 +81,7 @@ default = [
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
+    "editor-package-acacia-environment3d",
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-tweening",
@@ -298,6 +299,12 @@ editor-package-acacia-animation2d = [
     "acacia-editor?/editor-package-acacia-animation2d",
     "acacia-editor-host/editor-package-acacia-animation2d",
     "acacia-editor-runtime/editor-package-acacia-animation2d",
+]
+editor-package-acacia-environment3d = [
+    "editor-package-acacia-rendering3d",
+    "acacia-editor?/editor-package-acacia-environment3d",
+    "acacia-editor-host/editor-package-acacia-environment3d",
+    "acacia-editor-runtime/editor-package-acacia-environment3d",
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]
