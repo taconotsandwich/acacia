@@ -46,8 +46,9 @@ pub const SPRITE_LIT_SHADER_SRC: &str =
 /// rather than a define of the base sprite shader (see
 /// [`SPRITE_LIT_SHADER_SRC`]), so both register with no includes: one variant
 /// per atlas alpha mode and target encoding. The base shader's variants for a
-/// 3D camera's scene-referred target register as a set of their own, which
-/// only a player with both 2D and 3D rendering selects.
+/// scene-referred target, such as a 3D camera's or the `hdr` a 2D post chain
+/// tone maps, register as a set of their own, which only a player with 2D
+/// rendering and either 3D rendering or post effects selects.
 ///
 /// `tests/integration/shader_parse.rs` validates every entry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
@@ -79,7 +80,7 @@ pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
     define_sets: DISPLAY_DEFINE_SETS,
 };
 
-/// The base sprite shader drawing into a 3D camera's scene-referred light.
+/// The base sprite shader drawing into scene-referred light.
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_SCENE_REFERRED_VARIANT: ShaderVariantSet = ShaderVariantSet {
     name: SPRITE_SCENE_REFERRED_SHADER,
@@ -161,8 +162,8 @@ pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct ViewUniform {
     pub view_projection: [[f32; 4]; 4],
-    /// Carries the authored colours into the view's scene-referred light, so
-    /// its tone map's exposure returns them; `1.0` for a 2D view.
+    /// Carries the authored colours into the scene-referred light of the
+    /// output being rendered, so its tone map's exposure returns them.
     pub color_scale: f32,
     pub _padding: [f32; 3],
 }
@@ -182,8 +183,8 @@ impl ViewUniform {
 pub enum SpriteTargetSpace {
     /// The colours the display shows, which a non-sRGB format stores encoded.
     Display,
-    /// A 3D camera's linear, scene-referred light, which its tone map returns
-    /// to the display.
+    /// Linear, scene-referred light, as a 3D camera's meshes write it, which a
+    /// tone map returns to the display.
     SceneReferred,
 }
 

@@ -25,16 +25,23 @@ use acacia_gpu::api::{
     ShaderModuleDescriptor, ShaderStages, TextureFormat, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render2d::SpriteTargetSpace;
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-/// Compile the tilemap WGSL shader.
+/// Compile the tilemap WGSL shader for a `color_format` target holding
+/// `space`'s light.
 pub fn compile_tilemap_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
     color_format: TextureFormat,
+    space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
+    let name = match space {
+        SpriteTargetSpace::Display => TILEMAP_SHADER,
+        SpriteTargetSpace::SceneReferred => TILEMAP_SCENE_REFERRED_SHADER,
+    };
     let package = shaders
-        .package(&VariantKey::new("tilemap", target_defines(color_format)))?
+        .package(&VariantKey::new(name, target_defines(color_format, space)))?
         .clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader"),
@@ -180,12 +187,14 @@ pub fn create_tilemap_pipeline(
     })
 }
 
-fn target_defines(color_format: TextureFormat) -> BTreeSet<String> {
-    if color_format.is_srgb() {
-        BTreeSet::new()
-    } else {
-        ["TARGET_NEEDS_SRGB_ENCODE".to_string()]
-            .into_iter()
-            .collect()
-    }
+pub(crate) const TILEMAP_SHADER: &str = "tilemap";
+pub(crate) const TILEMAP_SCENE_REFERRED_SHADER: &str = "tilemap_scene_referred";
+
+fn target_defines(color_format: TextureFormat, space: SpriteTargetSpace) -> BTreeSet<String> {
+    let define = match space {
+        SpriteTargetSpace::SceneReferred => Some("SCENE_REFERRED_TARGET"),
+        SpriteTargetSpace::Display if color_format.is_srgb() => None,
+        SpriteTargetSpace::Display => Some("TARGET_NEEDS_SRGB_ENCODE"),
+    };
+    define.into_iter().map(str::to_string).collect()
 }

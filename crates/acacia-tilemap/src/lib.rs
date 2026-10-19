@@ -125,18 +125,43 @@ pub const TILEMAP_SHADER_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/tilemap.wgsl"));
 
 /// Every WGSL module this crate feeds to wgpu, as statically enumerable
-/// shader variant sets: the single static tilemap shader, with no includes
-/// and one empty define set.
+/// shader variant sets: the single static tilemap shader, with no includes.
+/// Its variants for display colours encode them for a non-sRGB target; its
+/// variants for a scene-referred target, the `hdr` a tone map resolves,
+/// register as a set of their own, which only a player with either 3D
+/// rendering or post effects selects.
 ///
 /// `tests/integration/shader_parse.rs` validates the registry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates it to
 /// learn the crate's full shader surface without scanning source.
 #[cfg(feature = "shader-authoring")]
 pub const TILEMAP_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] =
-    &[acacia_shader::ShaderVariantSet {
-        name: "tilemap",
+    &[TILEMAP_VARIANT, TILEMAP_SCENE_REFERRED_VARIANT];
+
+/// The tilemap shader's variants for a target of display colours.
+#[cfg(feature = "shader-authoring")]
+pub const TILEMAP_DISPLAY_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[TILEMAP_VARIANT];
+
+/// The tilemap shader's variants for a scene-referred target.
+#[cfg(feature = "shader-authoring")]
+pub const TILEMAP_SCENE_REFERRED_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] =
+    &[TILEMAP_SCENE_REFERRED_VARIANT];
+
+#[cfg(feature = "shader-authoring")]
+const TILEMAP_VARIANT: acacia_shader::ShaderVariantSet = acacia_shader::ShaderVariantSet {
+    name: pipeline::TILEMAP_SHADER,
+    root_path: "tilemap.wgsl",
+    root_source: TILEMAP_SHADER_SRC,
+    includes: &[],
+    define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
+};
+
+#[cfg(feature = "shader-authoring")]
+const TILEMAP_SCENE_REFERRED_VARIANT: acacia_shader::ShaderVariantSet =
+    acacia_shader::ShaderVariantSet {
+        name: pipeline::TILEMAP_SCENE_REFERRED_SHADER,
         root_path: "tilemap.wgsl",
         root_source: TILEMAP_SHADER_SRC,
         includes: &[],
-        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
-    }];
+        define_sets: &[&["SCENE_REFERRED_TARGET"]],
+    };

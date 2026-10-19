@@ -61,9 +61,13 @@ fn submit_tilemap_draw(
     };
     let shaders = world.get_resource::<ShaderVariantCache>();
     let shaders = shaders.as_deref().map(|cache| &**cache.library());
-    let Some(pipeline) =
-        resources.pipeline_for(gpu, shaders, target.color_format, target.sample_count)
-    else {
+    let Some(pipeline) = resources.pipeline_for(
+        gpu,
+        shaders,
+        target.color_format,
+        target.sample_count,
+        target.space,
+    ) else {
         return;
     };
 

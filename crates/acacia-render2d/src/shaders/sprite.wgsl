@@ -8,7 +8,7 @@
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
-    // Carries the authored colours into a 3D camera's scene-referred light,
+    // Carries the authored colours into the output's scene-referred light,
     // where its tone map's exposure returns them.
     color_scale: f32,
 };
@@ -140,7 +140,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let encoded = linear_to_srgb(filled);
 #else
 #ifdef SCENE_REFERRED_TARGET
-    // A 3D camera's target holds linear light, as its meshes write it.
+    // A scene-referred target holds linear light, which a tone map resolves.
     let encoded = filled * view.color_scale;
 #else
     let encoded = filled;

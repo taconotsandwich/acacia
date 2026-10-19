@@ -166,6 +166,17 @@ fn render2d_target_format(
     settings.hdr_format
 }
 
+/// The light the 2D layer writes into `target`: display colours into the
+/// frame's output and the tone-mapped `ldr`, and linear, scene-referred light
+/// into every other target, an `hdr` intermediate a tone map resolves.
+fn render2d_target_space(target: &str) -> SpriteTargetSpace {
+    if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT || target == "ldr" {
+        SpriteTargetSpace::Display
+    } else {
+        SpriteTargetSpace::SceneReferred
+    }
+}
+
 impl RenderFeature for RenderFeature2D {
     fn id(&self) -> &'static str {
         match self.layer {
@@ -214,6 +225,13 @@ impl RenderFeature for RenderFeature2D {
         // 2D lighting composites onto the tone-mapped image, so it cannot
         // light the sprites drawn among a 3D camera's meshes before that.
         let lit = self.layer != Render2DLayer::World3D && light2d_active(world);
+        // The lighting pass composites the lit sprites onto the display image.
+        let space = if lit {
+            SpriteTargetSpace::Display
+        } else {
+            render2d_target_space(&self.target)
+        };
+        let color_scale = output_color_scale(world);
         let job = current_camera2d_job(world);
 
         // A Camera2D job clears every target it draws into. When its viewport
@@ -232,9 +250,19 @@ impl RenderFeature for RenderFeature2D {
                     } else {
                         format
                     };
-                    graph.set_clear_color(camera2d_clear_color(background, output_format));
+                    graph.set_clear_color(camera2d_clear_color(
+                        background,
+                        output_format,
+                        space,
+                        color_scale,
+                    ));
                 } else {
-                    fill = Some(camera2d_clear_color(background, format));
+                    fill = Some(camera2d_clear_color(
+                        background,
+                        format,
+                        space,
+                        color_scale,
+                    ));
                 }
             }
             Some(_) => {}
@@ -244,7 +272,12 @@ impl RenderFeature for RenderFeature2D {
                 if let Some(Render2DView::Camera2D(camera)) = view {
                     if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
                         let background = camera.camera.background_color;
-                        graph.set_clear_color(camera2d_clear_color(background, format));
+                        graph.set_clear_color(camera2d_clear_color(
+                            background,
+                            format,
+                            space,
+                            color_scale,
+                        ));
                     }
                 }
             }
@@ -260,13 +293,9 @@ impl RenderFeature for RenderFeature2D {
         .then_some(settings.depth_format);
 
         let target: &str = &self.target;
-        // The sprites drawn among a 3D camera's meshes write its linear,
-        // scene-referred light, as the meshes do.
-        let (pass_name, space) = match self.layer {
-            Render2DLayer::World3D => ("world_sprites", SpriteTargetSpace::SceneReferred),
-            Render2DLayer::All | Render2DLayer::Camera2D => {
-                ("render2d_forward", SpriteTargetSpace::Display)
-            }
+        let pass_name = match self.layer {
+            Render2DLayer::World3D => "world_sprites",
+            Render2DLayer::All | Render2DLayer::Camera2D => "render2d_forward",
         };
 
         graph.add_pass(pass_name, move |builder| {
@@ -370,6 +399,7 @@ impl RenderFeature for RenderFeature2D {
                 let pass_target = RenderPassTarget2D {
                     color_format: format,
                     sample_count,
+                    space,
                     lit,
                 };
                 let registry = world.get_resource::<RenderDrawRegistry2D>();

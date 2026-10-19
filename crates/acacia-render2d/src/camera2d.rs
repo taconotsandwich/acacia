@@ -11,6 +11,7 @@ pub use acacia_render::ScreenSize;
 use glam::Vec2;
 
 use crate::camera_selection::active_camera2d;
+use crate::pipeline::SpriteTargetSpace;
 use crate::rect2::Rect2;
 pub use crate::units::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
 
@@ -348,20 +349,22 @@ pub fn active_camera2d_clear_color(
     })
 }
 
-/// The clear colour that stores `background` in a `format` attachment. Sprites
-/// write sRGB-encoded values to a non-sRGB target, so the authored colour
-/// clears such a target as it is, and is linearized for an sRGB target, which
-/// encodes it on store. Alpha is passed through unchanged.
+/// The clear colour that stores `background` in a `format` attachment holding
+/// `space`'s light, as the sprites write it there. They write sRGB-encoded
+/// display colours to a non-sRGB target, so the authored colour clears such a
+/// target as it is, and is linearized for an sRGB target, which encodes it on
+/// store. A scene-referred target holds linear light scaled by
+/// `color_scale`. Alpha is passed through unchanged.
 pub(crate) fn camera2d_clear_color(
     background: [f32; 4],
     format: acacia_gpu::api::TextureFormat,
+    space: SpriteTargetSpace,
+    color_scale: f32,
 ) -> acacia_gpu::api::Color {
-    let channel = |value: f32| {
-        if format.is_srgb() {
-            srgb_to_linear(value) as f64
-        } else {
-            value as f64
-        }
+    let channel = |value: f32| match space {
+        SpriteTargetSpace::SceneReferred => (srgb_to_linear(value) * color_scale) as f64,
+        SpriteTargetSpace::Display if format.is_srgb() => srgb_to_linear(value) as f64,
+        SpriteTargetSpace::Display => value as f64,
     };
     acacia_gpu::api::Color {
         r: channel(background[0]),

@@ -1,6 +1,6 @@
 //! `SpriteViewBuffer` — GPU uniform buffer + bind group holding the active
-//! `Camera2D`'s orthographic view-projection matrix, or a 3D camera's view and
-//! the scale into its scene-referred light.
+//! `Camera2D`'s orthographic view-projection matrix, or a 3D camera's view, and
+//! the scale into the scene-referred light of the output being rendered.
 //!
 //! Built lazily once `SpriteRenderResources` is ready (the bind group layout
 //! comes from there). Updated each frame by
@@ -149,26 +149,25 @@ fn sprite_view_buffer_is_stale(world: &World) -> bool {
 /// first).
 pub fn prepare_sprite_view_uniform_system(world: &mut World) {
     let camera = active_render_camera2d(world);
-    prepare_sprite_view_uniform(world, camera.as_ref());
+    prepare_sprite_view_uniform(world, camera.as_ref(), 1.0);
 }
 
-/// Write `camera`'s view-projection into `SpriteViewBuffer`, so the draws that
-/// follow render from it.
-pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&RenderCamera2D>) {
+/// Write `camera`'s view-projection and the `color_scale` into the light of
+/// the output it draws in into `SpriteViewBuffer`, so the draws that follow
+/// render from it.
+pub(crate) fn prepare_sprite_view_uniform(
+    world: &mut World,
+    camera: Option<&RenderCamera2D>,
+    color_scale: f32,
+) {
     let Some(created_buffer) = ensure_sprite_view_buffer(world) else {
         return;
     };
 
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
-
     // Phase 2: build the camera's shared view data.
-    let Some((current_view, uniform)) = camera.map(|camera| {
-        let size = camera2d_target_size(world, &camera.camera);
-        sprite_view_data(camera, &size, &ppu)
-    }) else {
+    let Some((current_view, uniform)) =
+        camera.map(|camera| camera2d_view_data(world, camera, color_scale))
+    else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never received an initial upload and reads as all-zeros. Later frames
         // keep whatever VP the last camera frame produced. The render feature
@@ -181,6 +180,41 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
     // Phase 3: compute VP and upload via the queue.
     world.insert_resource(current_view);
     upload_sprite_view_uniform(world, &uniform, created_buffer);
+}
+
+/// Write the `color_scale` into the light of the output being rendered into
+/// the uniform of `camera`, whose view and draws are already prepared.
+pub(crate) fn rescale_sprite_view_uniform(
+    world: &mut World,
+    camera: &RenderCamera2D,
+    color_scale: f32,
+) {
+    let Some(created_buffer) = ensure_sprite_view_buffer(world) else {
+        return;
+    };
+    let (_, uniform) = camera2d_view_data(world, camera, color_scale);
+    upload_sprite_view_uniform(world, &uniform, created_buffer);
+}
+
+/// `camera`'s view in its target, and its uniform with `color_scale`.
+fn camera2d_view_data(
+    world: &World,
+    camera: &RenderCamera2D,
+    color_scale: f32,
+) -> (CurrentRenderView, ViewUniform) {
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .map(|ppu| *ppu)
+        .unwrap_or_default();
+    let size = camera2d_target_size(world, &camera.camera);
+    let (view, uniform) = sprite_view_data(camera, &size, &ppu);
+    (
+        view,
+        ViewUniform {
+            color_scale,
+            ..uniform
+        },
+    )
 }
 
 /// Write a 3D camera's `view_projection` and the `color_scale` into its

@@ -26,7 +26,8 @@
 // oversized rects (tall iso walls, trees) draw past their cell while the
 // CPU keeps painter's back-to-front order by base cell.
 //
-// Group 0 binding 0 = view-projection uniform (mat4x4, shared with sprite).
+// Group 0 binding 0 = view uniform (view-projection and colour scale, shared
+//                      with sprite).
 // Group 1 binding 0 = TilemapInfo uniform.
 // Group 1 binding 1 = visible-tile storage buffer (`array<vec2<u32>>`, length
 //                      depends on projection mode).
@@ -46,6 +47,9 @@
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
+    // Carries the authored colours into the output's scene-referred light,
+    // where its tone map's exposure returns them.
+    color_scale: f32,
 };
 
 struct TilemapInfo {
@@ -223,7 +227,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 #ifdef TARGET_NEEDS_SRGB_ENCODE
     let encoded = linear_to_srgb(sampled.rgb);
 #else
+#ifdef SCENE_REFERRED_TARGET
+    // A scene-referred target holds linear light, which a tone map resolves.
+    let encoded = sampled.rgb * view.color_scale;
+#else
     let encoded = sampled.rgb;
+#endif
 #endif
     // The tilemap pipeline blends premultiplied (`One, OneMinusSrcAlpha`), but
     // the atlas is straight (non-premultiplied) alpha. Premultiply here so a

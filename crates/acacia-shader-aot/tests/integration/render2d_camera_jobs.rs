@@ -15,6 +15,8 @@ use glam::Vec2;
 
 use super::render2d_frame::{texture, tilemap_app, SIZE};
 
+mod post_chain;
+
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
 
@@ -23,7 +25,20 @@ fn camera_app(gpu: &GpuDevice) -> (App, TextureHandle) {
 }
 
 fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
-    let mut app = tilemap_app(gpu);
+    camera_app_from(gpu, tilemap_app(gpu), format)
+}
+
+/// `app` rendering each `Camera2D` as its own job into a 64x64 window of
+/// `format`.
+fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, TextureHandle) {
+    let (mut app, output) = window_app(gpu, app, format);
+    app.add_exclusive_system(Phase::Render, render2d_pipeline_system);
+    (app, output)
+}
+
+/// `app` with the render graph and a 64x64 window of `format` to draw into,
+/// and no system rendering it.
+fn window_app(gpu: &GpuDevice, mut app: App, format: TextureFormat) -> (App, TextureHandle) {
     let output = texture(gpu, app.world.resource_mut::<TextureStore>(), format);
     app.add_resource(RenderGraph::new(SIZE, SIZE));
     app.add_resource(BufferStore::new());
@@ -36,7 +51,6 @@ fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, Textu
         SIZE,
         format,
     ));
-    app.add_exclusive_system(Phase::Render, render2d_pipeline_system);
     (app, output)
 }
 
