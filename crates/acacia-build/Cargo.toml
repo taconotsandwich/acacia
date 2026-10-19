@@ -65,6 +65,7 @@ acacia-ui = { path = "../acacia-ui" }
 # to their owning packages (acacia-particles3d / acacia-particles2d); pin the
 # features rather than leaning on defaults.
 acacia-vfx = { path = "../acacia-vfx", features = ["particles2d", "particles3d"] }
+acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
 acacia-storage = { path = "../acacia-storage" }
 # Content-group packing reads the compiled UI documents the import wrote;
 # nothing in a build parses markup, so the compiler stays out of the graph.

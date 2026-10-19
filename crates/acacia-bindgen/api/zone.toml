@@ -1,0 +1,100 @@
+# Zones: the authored fields of a Zone2D and a Zone3D. Zone layers resolve
+# through the layer lookup as domain 2, next to render (0) and physics (1).
+
+ffi_group = "Zones"
+
+[[types]]
+name = "ZoneShape2D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+doc = "The region a 2D zone covers."
+variants = ["Global", "Rect", "Circle"]
+
+[[types]]
+name = "Zone2D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZone2D"
+doc = "A 2D zone's authored fields."
+fields = [
+    { name = "profile", type = "AssetRef<ZoneProfile>" },
+    { name = "rect_size", type = "Vec2" },
+    { name = "circle_radius", type = "f32" },
+    { name = "priority", type = "i32" },
+    { name = "blend_distance", type = "f32" },
+    { name = "weight", type = "f32" },
+    { name = "layers", type = "u32" },
+    { name = "shape", type = "ZoneShape2D" },
+]
+
+[[functions]]
+name = "acacia_zone2d_get"
+package = "dimension-2d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Zone2D" },
+]
+doc = "Read a 2D zone's authored fields."
+
+[[functions]]
+name = "acacia_zone2d_set"
+package = "dimension-2d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Zone2D" },
+]
+doc = "Update a 2D zone's authored fields in place; never inserts the component."
+
+[[types]]
+name = "ZoneShape3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+doc = "The region a 3D zone covers."
+variants = ["Global", "Box", "Sphere"]
+
+[[types]]
+name = "Zone3D"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiZone3D"
+doc = "A 3D zone's authored fields."
+fields = [
+    { name = "profile", type = "AssetRef<ZoneProfile>" },
+    { name = "box_size", type = "Vec3" },
+    { name = "sphere_radius", type = "f32" },
+    { name = "priority", type = "i32" },
+    { name = "blend_distance", type = "f32" },
+    { name = "weight", type = "f32" },
+    { name = "layers", type = "u32" },
+    { name = "shape", type = "ZoneShape3D" },
+]
+
+[[functions]]
+name = "acacia_zone3d_get"
+package = "dimension-3d"
+ffi_mode = "snapshot_read"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Zone3D" },
+]
+doc = "Read a 3D zone's authored fields."
+
+[[functions]]
+name = "acacia_zone3d_set"
+package = "dimension-3d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const Zone3D" },
+]
+doc = "Update a 3D zone's authored fields in place; never inserts the component."

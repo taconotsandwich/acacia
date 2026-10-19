@@ -200,6 +200,35 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    // Zones are core to every game: the runtime registers Zone2D exactly
+    // when it is built with 2D and Zone3D when it is built with 3D, which
+    // these packages enable.
+    register_owned(
+        &mut registry,
+        &mut owners,
+        &[
+            "acacia-rendering2d",
+            "acacia-physics2d",
+            "acacia-navigation2d",
+        ],
+        |registry| {
+            acacia_zone::register_zone2d_descriptor(registry);
+        },
+    );
+
+    register_owned(
+        &mut registry,
+        &mut owners,
+        &[
+            "acacia-rendering3d",
+            "acacia-physics3d",
+            "acacia-navigation3d",
+        ],
+        |registry| {
+            acacia_zone::register_zone3d_descriptor(registry);
+        },
+    );
+
     AuthoringComponents { registry, owners }
 }
 

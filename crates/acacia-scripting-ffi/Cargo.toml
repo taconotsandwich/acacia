@@ -22,6 +22,8 @@ dimension-2d = [
     "acacia-audio?/dimension-2d",
     "acacia-scripting-core/dimension-2d",
     "acacia-ui?/dimension-2d",
+    "dep:acacia-zone",
+    "acacia-zone?/dimension-2d",
 ]
 dimension-3d = [
     "acacia-ecs/dimension-3d",
@@ -29,6 +31,8 @@ dimension-3d = [
     "acacia-audio?/dimension-3d",
     "acacia-scripting-core/dimension-3d",
     "acacia-ui?/dimension-3d",
+    "dep:acacia-zone",
+    "acacia-zone?/dimension-3d",
 ]
 acacia-ui = [
     "acacia-input",
@@ -219,6 +223,7 @@ acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optiona
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # Video lifecycle events are shared with managed scripts without enabling UI or audio here.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
+acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 dashmap.workspace = true
 glam.workspace = true
 uuid.workspace = true
@@ -244,6 +249,8 @@ acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+# Zone tests save a profile document to load it.
+acacia-zone = { path = "../acacia-zone", default-features = false, features = ["authoring"] }
 criterion.workspace = true
 crossbeam-channel.workspace = true
 tempfile.workspace = true

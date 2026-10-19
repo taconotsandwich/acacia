@@ -106,6 +106,8 @@ typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
 typedef struct acacia_video_snapshot acacia_video_snapshot;
 typedef struct acacia_video_event acacia_video_event;
 typedef struct acacia_window_descriptor acacia_window_descriptor;
+typedef struct acacia_zone2_d acacia_zone2_d;
+typedef struct acacia_zone3_d acacia_zone3_d;
 
 typedef uint8_t acacia_root_motion_mode;
 #define ACACIA_ROOT_MOTION_MODE_NONE 0
@@ -1255,6 +1257,38 @@ struct acacia_window_descriptor {
     uint8_t cursor_lock_mode;
 };
 
+typedef uint8_t acacia_zone_shape2_d;
+#define ACACIA_ZONE_SHAPE2_D_GLOBAL 0
+#define ACACIA_ZONE_SHAPE2_D_RECT 1
+#define ACACIA_ZONE_SHAPE2_D_CIRCLE 2
+
+struct acacia_zone2_d {
+    acacia_asset_ref_t profile;
+    acacia_vec2 rect_size;
+    float circle_radius;
+    int32_t priority;
+    float blend_distance;
+    float weight;
+    uint32_t layers;
+    acacia_zone_shape2_d shape;
+};
+
+typedef uint8_t acacia_zone_shape3_d;
+#define ACACIA_ZONE_SHAPE3_D_GLOBAL 0
+#define ACACIA_ZONE_SHAPE3_D_BOX 1
+#define ACACIA_ZONE_SHAPE3_D_SPHERE 2
+
+struct acacia_zone3_d {
+    acacia_asset_ref_t profile;
+    acacia_vec3 box_size;
+    float sphere_radius;
+    int32_t priority;
+    float blend_distance;
+    float weight;
+    uint32_t layers;
+    acacia_zone_shape3_d shape;
+};
+
 uint8_t acacia_entity_get_active(acacia_entity entity);
 acacia_status_code acacia_entity_get_active_batch(const acacia_entity* entities, uint8_t* out_values, size_t count);
 acacia_status_code acacia_entity_set_active(acacia_entity entity, uint8_t active);
@@ -2273,6 +2307,10 @@ acacia_status_code acacia_window_set_cursor_lock_mode_by_id(uint64_t window_id, 
 uint8_t acacia_window_is_text_input_enabled_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_text_input_enabled_by_id(uint64_t window_id, uint8_t enabled);
 acacia_status_code acacia_window_request_close_by_id(uint64_t window_id);
+acacia_status_code acacia_zone2d_get(acacia_entity entity, acacia_zone2_d* out);
+acacia_status_code acacia_zone2d_set(acacia_entity entity, const acacia_zone2_d* data);
+acacia_status_code acacia_zone3d_get(acacia_entity entity, acacia_zone3_d* out);
+acacia_status_code acacia_zone3d_set(acacia_entity entity, const acacia_zone3_d* data);
 
 #ifdef __cplusplus
 }

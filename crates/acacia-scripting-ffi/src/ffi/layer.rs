@@ -1,4 +1,4 @@
-use acacia_ecs::layers::{NamedLayers, PhysicsLayerNames, RenderLayerNames};
+use acacia_ecs::layers::{NamedLayers, PhysicsLayerNames, RenderLayerNames, ZoneLayerNames};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_or_default;
 
@@ -6,6 +6,7 @@ fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<
     match domain {
         0 => read_resource_or_default(|names: &RenderLayerNames| f(names)),
         1 => read_resource_or_default(|names: &PhysicsLayerNames| f(names)),
+        2 => read_resource_or_default(|names: &ZoneLayerNames| f(names)),
         _ => {
             set_last_error("invalid layer namespace");
             None

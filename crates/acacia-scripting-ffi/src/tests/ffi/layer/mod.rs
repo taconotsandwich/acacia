@@ -72,3 +72,30 @@ fn namespaces_and_collision_presets_resolve_independently() {
     assert_eq!((membership, mask), (0x80000002, 0x80000004));
     clear_world_ptr();
 }
+
+#[test]
+fn zone_layers_resolve_as_their_own_namespace() {
+    let mut world = World::new();
+    world.insert_resource(RenderLayerNames::from_csv("Default,UI"));
+    world.insert_resource(acacia_ecs::layers::ZoneLayerNames::from_csv(
+        "Default,Water",
+    ));
+    set_world_ptr(&mut world);
+    assert_eq!(
+        unsafe { acacia_layer_get_by_name(2, b"Water".as_ptr(), 5) },
+        1
+    );
+    assert_eq!(
+        unsafe { acacia_layer_get_by_name(0, b"Water".as_ptr(), 5) },
+        -1
+    );
+    assert_eq!(
+        unsafe { acacia_layer_get_by_name(2, b"UI".as_ptr(), 2) },
+        -1
+    );
+
+    let mut buf = [0u8; 16];
+    let len = unsafe { acacia_layer_get_name(2, 1, buf.as_mut_ptr(), buf.len() as i32) };
+    assert_eq!(&buf[..len.max(0) as usize], b"Water");
+    clear_world_ptr();
+}

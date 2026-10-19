@@ -1,0 +1,225 @@
+use super::*;
+use acacia_binary::binary_value;
+use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_ecs::world::World;
+use acacia_loader::{AssetServer, HandleState};
+use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::ffi::entity::acacia_entity_create;
+use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
+use acacia_zone::ZoneProfile;
+use glam::Vec2;
+
+fn zone_world() -> World {
+    let mut world = World::new();
+    world.register_component::<Zone2D>("Zone2D");
+    world
+}
+
+/// An entity carrying a default `Zone2D`: the setter updates an existing
+/// zone and never inserts one.
+fn create_zone() -> FfiEntity {
+    let entity = acacia_entity_create();
+    write_world(|world| world.add_component(Entity::from(entity), Zone2D::default()))
+        .expect("world pointer set");
+    entity
+}
+
+/// The fields of a default `Zone2D`, as they cross the boundary.
+fn defaults() -> FfiZone2D {
+    FfiZone2D {
+        profile: AssetRef::<ZoneProfile>::new(AssetId::NIL).to_bytes(),
+        rect_size: Vec2::ONE,
+        circle_radius: 0.5,
+        priority: 0,
+        blend_distance: 0.0,
+        weight: 1.0,
+        layers: 1,
+        shape: FfiZoneShape2D::GLOBAL,
+    }
+}
+
+fn get(entity: FfiEntity) -> Result<FfiZone2D, StatusCode> {
+    let mut out = defaults();
+    match unsafe { acacia_zone2d_get(entity, &mut out) } {
+        StatusCode::Ok => Ok(out),
+        status => Err(status),
+    }
+}
+
+fn set(entity: FfiEntity, data: FfiZone2D) -> StatusCode {
+    unsafe { acacia_zone2d_set(entity, &data) }
+}
+
+#[test]
+fn a_2d_zone_reads_its_authored_fields() {
+    let mut world = zone_world();
+    let _context = enter_world_ptr(&mut world).unwrap();
+    let entity = create_zone();
+
+    assert_eq!(get(entity), Ok(defaults()));
+}
+
+#[test]
+fn authored_fields_written_through_the_boundary_reach_the_2d_zone() {
+    let mut world = zone_world();
+    let _context = enter_world_ptr(&mut world).unwrap();
+    let entity = create_zone();
+    let profile = AssetId::new();
+    let data = FfiZone2D {
+        profile: AssetRef::<ZoneProfile>::new(profile).to_bytes(),
+        rect_size: Vec2::new(2.0, 3.0),
+        circle_radius: 5.0,
+        priority: -2,
+        blend_distance: 1.5,
+        weight: 0.25,
+        layers: 0b110,
+        shape: FfiZoneShape2D::CIRCLE,
+    };
+
+    assert_eq!(set(entity, data), StatusCode::Ok);
+    assert_eq!(get(entity), Ok(data));
+    read_world(|world| {
+        let zone = world.get_component::<Zone2D>(Entity::from(entity)).unwrap();
+        assert_eq!(zone.shape, ZoneShape2D::Circle);
+        assert_eq!(zone.rect_size, Vec2::new(2.0, 3.0));
+        assert_eq!(zone.circle_radius, 5.0);
+        assert_eq!(zone.priority, -2);
+        assert_eq!(zone.blend_distance, 1.5);
+        assert_eq!(zone.weight, 0.25);
+        assert_eq!(zone.layers, 0b110);
+        assert_eq!(zone.profile.id(), profile);
+    })
+    .unwrap();
+
+    let data = FfiZone2D {
+        shape: FfiZoneShape2D::RECT,
+        ..data
+    };
+    assert_eq!(set(entity, data), StatusCode::Ok);
+    assert_eq!(get(entity), Ok(data));
+}
+
+#[test]
+fn invalid_2d_fields_are_refused_and_leave_the_zone_unchanged() {
+    let mut world = zone_world();
+    let _context = enter_world_ptr(&mut world).unwrap();
+    let entity = create_zone();
+    let valid = defaults();
+    let cases: [(FfiZone2D, &str); 7] = [
+        (
+            FfiZone2D {
+                shape: FfiZoneShape2D(3),
+                ..valid
+            },
+            "shape must be 0 (Global), 1 (Rect) or 2 (Circle)",
+        ),
+        (
+            FfiZone2D {
+                rect_size: Vec2::new(1.0, -1.0),
+                ..valid
+            },
+            "rect_size must be finite and not negative",
+        ),
+        (
+            FfiZone2D {
+                rect_size: Vec2::new(f32::NAN, 1.0),
+                ..valid
+            },
+            "rect_size must be finite and not negative",
+        ),
+        (
+            FfiZone2D {
+                circle_radius: -0.5,
+                ..valid
+            },
+            "circle_radius must be finite and not negative",
+        ),
+        (
+            FfiZone2D {
+                circle_radius: f32::INFINITY,
+                ..valid
+            },
+            "circle_radius must be finite and not negative",
+        ),
+        (
+            FfiZone2D {
+                blend_distance: f32::NAN,
+                ..valid
+            },
+            "blend_distance must be finite and not negative",
+        ),
+        (
+            FfiZone2D {
+                weight: 1.5,
+                ..valid
+            },
+            "weight must be in [0, 1]",
+        ),
+    ];
+
+    for (data, message) in cases {
+        assert_eq!(set(entity, data), StatusCode::InvalidArgument, "{message}");
+        assert_eq!(peek_last_error(), message);
+        assert_eq!(get(entity), Ok(valid), "a refused write changed the zone");
+    }
+}
+
+#[test]
+fn an_entity_without_a_2d_zone_is_reported() {
+    let mut world = zone_world();
+    let _context = enter_world_ptr(&mut world).unwrap();
+    let entity = acacia_entity_create();
+
+    assert_eq!(get(entity), Err(StatusCode::ComponentNotFound));
+    assert_eq!(peek_last_error(), "entity has no Zone2D");
+    assert_eq!(set(entity, defaults()), StatusCode::ComponentNotFound);
+    assert_eq!(peek_last_error(), "entity has no Zone2D");
+    assert!(read_world(|world| world
+        .get_component::<Zone2D>(Entity::from(entity))
+        .is_none())
+    .unwrap());
+}
+
+#[test]
+fn null_2d_zone_pointers_are_refused() {
+    let mut world = zone_world();
+    let _context = enter_world_ptr(&mut world).unwrap();
+    let entity = create_zone();
+
+    let status = unsafe { acacia_zone2d_get(entity, std::ptr::null_mut()) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    let status = unsafe { acacia_zone2d_set(entity, std::ptr::null()) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "null pointer argument");
+}
+
+#[test]
+fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
+    let mut world = World::new();
+    world.insert_resource(AssetServer::new());
+    acacia_zone::install(&mut world);
+    let id = AssetId::new();
+    let empty = binary_value::encode(&ZoneProfile::new().to_value().unwrap());
+    world
+        .resource::<AssetServer>()
+        .load_from_bytes::<ZoneProfile>(id, &empty);
+    let _context = enter_world_ptr(&mut world).unwrap();
+    let entity = create_zone();
+    let profile_of = || {
+        read_world(|world| {
+            let zone = world.get_component::<Zone2D>(Entity::from(entity)).unwrap();
+            (zone.profile.id(), zone.profile.state())
+        })
+        .unwrap()
+    };
+
+    let data = FfiZone2D {
+        profile: AssetRef::<ZoneProfile>::new(id).to_bytes(),
+        ..defaults()
+    };
+    assert_eq!(set(entity, data), StatusCode::Ok);
+    assert_eq!(profile_of(), (id, HandleState::Loaded));
+    assert_eq!(set(entity, defaults()), StatusCode::Ok);
+    assert_eq!(profile_of(), (AssetId::NIL, HandleState::NotLoaded));
+}

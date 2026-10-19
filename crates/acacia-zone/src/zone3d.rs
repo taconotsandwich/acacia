@@ -30,7 +30,7 @@ pub enum ZoneShape3D {
 /// take part. A disabled `Zone3D`, or one on an inactive node, does not take
 /// part either.
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
-#[node_component(key = "acacia.zone.Zone3D", category = Core, dimension = Requires3D)]
+#[node_component(key = "acacia.zone.Zone3D", category = Core, icon = acacia_node::EditorIcons::MAP_PIN, dimension = Requires3D)]
 #[component(enableable)]
 pub struct Zone3D {
     #[node_component(rename = "Shape")]

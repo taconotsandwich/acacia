@@ -235,6 +235,12 @@ files = [
   "Transform3D.cs",
   "TransformFrameCache.cs",
   "World.cs",
+  "Zone2D.cs",
+  "Enablement/Zone2D.g.cs",
+  "Zone3D.cs",
+  "Enablement/Zone3D.g.cs",
+  "ZoneLayerMask.cs",
+  "ZoneProfile.cs",
 ]
 
 [[projects.groups]]

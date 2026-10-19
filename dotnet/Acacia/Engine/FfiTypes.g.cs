@@ -1348,3 +1348,43 @@ internal struct FfiWindowDescriptor
     public byte CursorLockMode;
 }
 
+public enum ZoneShape2D : byte
+{
+    Global = 0,
+    Rect = 1,
+    Circle = 2,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZone2D
+{
+    public FfiAssetRef Profile;
+    public Vec2 RectSize;
+    public float CircleRadius;
+    public int Priority;
+    public float BlendDistance;
+    public float Weight;
+    public uint Layers;
+    public ZoneShape2D Shape;
+}
+
+public enum ZoneShape3D : byte
+{
+    Global = 0,
+    Box = 1,
+    Sphere = 2,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiZone3D
+{
+    public FfiAssetRef Profile;
+    public Vec3 BoxSize;
+    public float SphereRadius;
+    public int Priority;
+    public float BlendDistance;
+    public float Weight;
+    public uint Layers;
+    public ZoneShape3D Shape;
+}
+

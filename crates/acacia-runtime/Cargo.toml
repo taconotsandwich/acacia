@@ -89,6 +89,7 @@ editor-host = [
     "acacia-terrain-runtime?/authoring",
     "acacia-tilemap?/authoring",
     "acacia-ui?/authoring",
+    "acacia-zone?/authoring",
 ]
 # `[build.features]` capability forwards (hand-managed, like `default`).
 # Selected by the acacia-build game-compile boundary and default-on here so
@@ -249,6 +250,8 @@ dimension-2d = [
     "acacia-scripting-core?/dimension-2d",
     "acacia-tween?/dimension-2d",
     "acacia-ui?/dimension-2d",
+    "dep:acacia-zone",
+    "acacia-zone?/dimension-2d",
 ]
 dimension-3d = [
     "acacia-app/dimension-3d",
@@ -261,6 +264,8 @@ dimension-3d = [
     "acacia-scripting-core?/dimension-3d",
     "acacia-tween?/dimension-3d",
     "acacia-ui?/dimension-3d",
+    "dep:acacia-zone",
+    "acacia-zone?/dimension-3d",
 ]
 # Dedicated-server data/simulation slices for packages whose ordinary runtime
 # features also install presentation systems. These names are selected by the
@@ -561,6 +566,7 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true
 acacia-video = { path = "../acacia-video", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", default-features = false, optional = true }
+acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "=0.6.1", default-features = false, features = ["native-activity"] }

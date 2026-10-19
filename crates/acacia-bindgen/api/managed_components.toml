@@ -492,21 +492,14 @@ rust_probe = "world.get_component::<acacia_vfx::GpuParticleSystem2D>(entity).is_
 
 [[managed_components]]
 id = 68
-name = "RectLight"
+name = "Zone3D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Lighting3D.RectLight"
-rust_probe = "world.get_component::<acacia_light3d::RectLight>(entity).is_some()"
+csharp_type = "Zone3D"
+rust_probe = "world.get_component::<acacia_zone::Zone3D>(entity).is_some()"
 
 [[managed_components]]
 id = 69
-name = "DiscLight"
+name = "Zone2D"
 enableable = true
-csharp_type = "global::Acacia.Engine.Lighting3D.DiscLight"
-rust_probe = "world.get_component::<acacia_light3d::DiscLight>(entity).is_some()"
-
-[[managed_components]]
-id = 70
-name = "ReflectionProbe"
-enableable = true
-csharp_type = "global::Acacia.Engine.Lighting3D.ReflectionProbe"
-rust_probe = "world.get_component::<acacia_light3d::ReflectionProbe>(entity).is_some()"
+csharp_type = "Zone2D"
+rust_probe = "world.get_component::<acacia_zone::Zone2D>(entity).is_some()"

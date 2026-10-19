@@ -31,7 +31,7 @@ pub enum ZoneShape2D {
 /// take part. A disabled `Zone2D`, or one on an inactive node, does not take
 /// part either.
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
-#[node_component(key = "acacia.zone.Zone2D", category = Core, dimension = Requires2D)]
+#[node_component(key = "acacia.zone.Zone2D", category = Core, icon = acacia_node::EditorIcons::MAP_PIN, dimension = Requires2D)]
 #[component(enableable)]
 pub struct Zone2D {
     #[node_component(rename = "Shape")]

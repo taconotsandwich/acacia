@@ -54,6 +54,8 @@ fn authoring_registry_resolves_authorable_component_names() {
         "GpuParticleSystem3D",
         "CpuParticleSystem2D",
         "GpuParticleSystem2D",
+        "Zone2D",
+        "Zone3D",
     ] {
         let descriptor = registry
             .get_by_name(name)
@@ -157,6 +159,41 @@ fn spot_check_descriptor_attributions() {
     assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
     assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
     assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);
+}
+
+/// Zone2D ships in every game whose runtime has 2D and Zone3D in every game
+/// whose runtime has 3D, so each is owned by exactly the packages that turn
+/// that dimension of the runtime on.
+#[test]
+fn zones_are_owned_by_the_packages_that_enable_their_dimension() {
+    let authoring = authoring_components();
+    for (zone, dimension) in [("Zone2D", "dimension-2d"), ("Zone3D", "dimension-3d")] {
+        let id = authoring
+            .registry
+            .get_by_name(zone)
+            .unwrap_or_else(|| panic!("'{zone}' must be registered"))
+            .descriptor
+            .id;
+        let mut owners = authoring
+            .owners
+            .get(&id)
+            .unwrap_or_else(|| panic!("'{zone}' must be attributed to a package"))
+            .to_vec();
+        owners.sort_unstable();
+        let mut enabling: Vec<&str> = acacia_engine_packages::catalog()
+            .iter()
+            .map(|spec| spec.id)
+            .filter(|package| {
+                acacia_engine_packages::cargo_feature_entries_for_package(
+                    acacia_engine_packages::CargoFeatureContext::Runtime,
+                    package,
+                )
+                .contains(&dimension)
+            })
+            .collect();
+        enabling.sort_unstable();
+        assert_eq!(owners, enabling, "{zone}");
+    }
 }
 
 #[test]

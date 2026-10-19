@@ -61,7 +61,7 @@ pub(crate) fn blend_factor(weight: f32, blend_distance: f32, distance: f32) -> f
 /// The handle a zone holds for profile `id`: started through the world's
 /// [`AssetServer`], so the profile loads, or a bare handle when the world has
 /// no server. The nil id is no profile.
-pub(crate) fn profile_handle(world: &World, id: AssetId) -> Handle<ZoneProfile> {
+pub fn profile_handle(world: &World, id: AssetId) -> Handle<ZoneProfile> {
     if id == AssetId::NIL {
         return Handle::new(id);
     }

@@ -33,6 +33,8 @@ pub use loader::ZoneProfileLoader;
 pub use profile::{ZoneProfile, ZoneProfileError};
 pub use registry::{ZoneOverride, ZoneOverrideRegistry, ZoneParameters};
 pub use value::{ZoneBlend, ZoneLerp, ZoneValue};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub use zone::profile_handle;
 #[cfg(feature = "dimension-2d")]
 pub use zone2d::{register_zone2d_descriptor, Zone2D, ZoneShape2D};
 #[cfg(feature = "dimension-3d")]
