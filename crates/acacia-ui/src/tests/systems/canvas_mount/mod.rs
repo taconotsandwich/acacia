@@ -12,7 +12,8 @@ use acacia_ui_api::UiElementId;
 use acacia_ui_core::CompiledUiDocument;
 
 /// A host with one bordered, padded panel sized as a fraction of the window,
-/// and a scroller whose second row is a panel too.
+/// a box drawn over part of it, a box that is laid out but not shown, and a
+/// scroller whose second row is a panel too.
 const HOST_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { position: absolute; left: 10%; top: 10%; width: 50%; height: 50%;
@@ -21,12 +22,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #spacer { width: 100px; height: 80px; }
 #inner { width: 100px; height: 60px; }
 #hidden { display: none; width: 40px; height: 40px; }
-</style></head><body><div id="panel"></div><div id="scroller"><div id="spacer"></div><div id="inner"></div></div><div id="hidden"></div></body></html>"#;
+#cover { position: absolute; left: 100px; top: 100px; width: 50px; height: 50px; background-color: #0000ff; }
+#veiled { position: absolute; left: 0; top: 500px; width: 40px; height: 40px; visibility: hidden; }
+</style></head><body><div id="panel"></div><div id="cover"></div><div id="veiled"></div><div id="scroller"><div id="spacer"></div><div id="inner"></div></div><div id="hidden"></div></body></html>"#;
 
 /// A mounted document that fills its viewport, with a box half its width.
 const CHILD_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-#fill { width: 100%; height: 100%; }
+#fill { width: 100%; height: 100%; background-color: #ff0000; }
 #half { position: absolute; left: 0; top: 0; width: 50vw; height: 10px; }
 </style></head><body><div id="fill"></div><div id="half"></div></body></html>"#;
 
@@ -261,3 +264,5 @@ fn a_mounted_canvas_draws_no_entry_of_its_own() {
     );
     assert!(world.resource::<UiDocumentStore>().contains(child));
 }
+
+mod paint;

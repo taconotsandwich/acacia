@@ -41,6 +41,22 @@ pub(super) struct DrawListBuilder {
     /// this list's order, so the batch ranges built while walking still name
     /// the instances they named.
     gradient_sources: Vec<UiGradientQuad>,
+    /// What maps the canvas being walked into the canvas its batches are
+    /// drawn in, while the walk is inside a canvas mounted at an element.
+    /// Everything stated in canvas space -- a transform, a clip, the box a
+    /// layer grows to hold -- goes through it on the way in.
+    base: Option<acacia_ui_style::Transform>,
+    /// How many of the open clips belong to the canvas the mounted one is
+    /// drawn inside. A mounted canvas's popups start from these rather than
+    /// from nothing: they are drawn inside the box the canvas is mounted in.
+    clip_floor: usize,
+}
+
+/// What [`DrawListBuilder::enter_mount`] replaced, for the matching
+/// [`DrawListBuilder::leave_mount`] to put back.
+pub(super) struct MountScope {
+    base: Option<acacia_ui_style::Transform>,
+    clip_floor: usize,
 }
 
 impl DrawListBuilder {
@@ -65,7 +81,31 @@ impl DrawListBuilder {
             current_view_slot: 0,
             canvas_transforms: Vec::new(),
             gradient_sources: Vec::new(),
+            base: None,
+            clip_floor: 0,
         }
+    }
+
+    /// Walk a canvas mounted inside the one being built, whose own canvas
+    /// space reaches this one through `to_host`.
+    ///
+    /// Its batches join this canvas's: they are drawn under its view, in its
+    /// layers and inside the clips it has open, so the mounted canvas is in
+    /// its host's paint order at the element it is mounted at.
+    pub(super) fn enter_mount(&mut self, to_host: acacia_ui_style::Transform) -> MountScope {
+        let scope = MountScope {
+            base: self.base,
+            clip_floor: self.clip_floor,
+        };
+        self.base = Some(self.base.map_or(to_host, |base| to_host.then(base)));
+        self.clip_floor = self.open_clips.len();
+        scope
+    }
+
+    /// Return to the canvas the matching [`Self::enter_mount`] left.
+    pub(super) fn leave_mount(&mut self, scope: MountScope) {
+        self.base = scope.base;
+        self.clip_floor = scope.clip_floor;
     }
 
     /// Begin the batches of one canvas, whose view slots are numbered from its
@@ -98,6 +138,15 @@ impl DrawListBuilder {
     /// instances: they stay in the space they were tessellated in, and the
     /// transform reaches the GPU as the view matrix the batch samples.
     pub(super) fn set_transform(&mut self, transform: Option<[f32; 6]>) {
+        let transform = match (transform, self.base) {
+            (transform, None) => transform,
+            (None, Some(base)) => Some(base.matrix()),
+            (Some(matrix), Some(base)) => Some(
+                acacia_ui_style::Transform::from_matrix(matrix)
+                    .then(base)
+                    .matrix(),
+            ),
+        };
         if transform == self.current_transform {
             return;
         }
@@ -131,6 +180,10 @@ impl DrawListBuilder {
     /// and pops it exactly as it does a rectangle; what a shaped clip costs to
     /// draw is settled where the batch is drawn, not here.
     pub(super) fn push_clip_shape(&mut self, shape: ClipShape) {
+        let shape = match self.base {
+            Some(base) => super::mount::map_clip(shape, base),
+            None => shape,
+        };
         let clip = self.draw_list.clips.push_shape(self.current_clip, shape);
         self.open_clips.push(clip);
         self.enter_clip(clip);
@@ -186,15 +239,23 @@ impl DrawListBuilder {
     /// the box that emitted them, and it is the walk that knows what maps that
     /// space into the canvas -- which is the space a surface is sized in.
     pub(super) fn grow_layers(&mut self, rect: [f32; 4]) {
+        self.grow_drawn(self.base.map_or(rect, |base| base.map_rect(rect)));
+    }
+
+    /// The same, for a rectangle already in the space the batches are drawn
+    /// in.
+    fn grow_drawn(&mut self, rect: [f32; 4]) {
         for layer in &self.open_layers {
             self.draw_list.layers.grow(*layer, rect);
         }
     }
 
-    /// Drop every open clip, so what is pushed next is cut by nothing.
+    /// Drop every open clip, so what is pushed next is cut by nothing -- or,
+    /// inside a mounted canvas, by nothing but the box it is mounted in.
     pub(super) fn clip_to_root(&mut self) {
-        self.open_clips.clear();
-        self.enter_clip(ClipId::ROOT);
+        self.open_clips.truncate(self.clip_floor);
+        let clip = self.open_clips.last().copied().unwrap_or(ClipId::ROOT);
+        self.enter_clip(clip);
     }
 
     /// A batch is drawn under exactly one clip, so changing clip ends the one
@@ -221,7 +282,9 @@ impl DrawListBuilder {
             acacia_ui_style::Transform::from_matrix(matrix).map_rect(bounds)
         });
         // An isolated effect must retain the halo outside the element's box.
-        self.grow_layers(bounds);
+        // The bounds were mapped through the batch's whole transform, mount
+        // included, so they are already where the halo is drawn.
+        self.grow_drawn(bounds);
         self.ensure_batch(BatchKind::Shadow);
         self.draw_list.shadow_instances.push(shadow);
     }

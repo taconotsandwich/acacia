@@ -38,6 +38,8 @@ impl CanvasMount {
 /// Where a mounted canvas sits: the content box of an element of its host.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct MountPlacement {
+    /// The element's node in its host's document.
+    pub(crate) node: u32,
     /// The size of the element's content box. The mounted canvas is drawn in
     /// its host's space, so this is in the host's layout pixels, and it is the
     /// size the mounted canvas is laid out at.
@@ -161,6 +163,7 @@ fn element_placement(
         ])
     });
     Some(MountPlacement {
+        node,
         size: [content.width.max(0.0), content.height.max(0.0)],
         window_rect,
     })
