@@ -7,14 +7,13 @@ const PLUGIN_SOURCE: &str = r#"
 using Acacia.Editor;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Windows;
-public sealed class UndoScopeFixture : EditorPlugin {
-    public override void OnEnable(EditorPluginContext editor) {
-        editor.Commands.Register(
+public static class UndoScopeFixture {
+    [OnCodeInitializing]
+    public static void Initialize() {
+        EditorCommands.Register(
             new CommandDescriptor("fixture.undo.leave_open", "Leave Scope Open", "Fixture", ""),
             _ => { EditorUndo.BeginOperationScope("Left open"); });
     }
-
-    public override void OnDisable(EditorPluginContext editor) { }
 }
 "#;
 
