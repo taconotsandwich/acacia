@@ -25,19 +25,32 @@ impl InputResource {
             }
         }
 
-        // 2. Poll and validate provider events before advancing any frame state.
+        // 2. Poll provider events. A malformed event is logged and skipped on
+        // its own, so the valid events of the same poll still apply.
         self.scratch.events.clear();
         self.scratch.text_events.clear();
         self.providers
             .poll(&mut self.scratch.events, &mut self.scratch.text_events);
-        // Only action maps carry the custom-value schemas a value is checked
-        // against, so without them there is nothing to validate here.
+        self.rejected_events.clear();
         #[cfg(feature = "action-maps")]
-        for event in &self.scratch.events {
-            validate_raw_event_value(&self.action_maps, event)?;
-        }
+        let action_maps = &self.action_maps;
+        let rejected_events = &mut self.rejected_events;
+        self.scratch.events.retain(|event| {
+            #[cfg(feature = "action-maps")]
+            let checked = validate_raw_event_value(action_maps, event);
+            #[cfg(not(feature = "action-maps"))]
+            let checked = validate_raw_event_finite(event);
+            match checked {
+                Ok(()) => true,
+                Err(error) => {
+                    tracing::warn!(%error, "Skipped malformed input event");
+                    rejected_events.push(error);
+                    false
+                }
+            }
+        });
 
-        // 3. Advance the frame only after every submitted value is valid.
+        // 3. Advance the frame.
         self.frame += 1;
         self.time += self.tick_rate;
         #[cfg(feature = "action-maps")]
@@ -342,11 +355,40 @@ impl InputResource {
     }
 }
 
+/// Rejects NaN and infinite components, which no control can report and which
+/// would otherwise poison every processor and interaction downstream.
+fn validate_raw_event_finite(event: &RawInputEvent) -> Result<(), InputPollError> {
+    let finite = match &event.value {
+        ActionValue::None | ActionValue::Bool(_) => true,
+        ActionValue::Axis(value) => value.is_finite(),
+        ActionValue::Vector2(value) => value.iter().all(|v| v.is_finite()),
+        ActionValue::Vector3(value) => value.iter().all(|v| v.is_finite()),
+        ActionValue::Quaternion(value) => value.iter().all(|v| v.is_finite()),
+        ActionValue::Pose { position, rotation } => position
+            .iter()
+            .chain(rotation.iter())
+            .all(|v| v.is_finite()),
+        ActionValue::Custom {
+            actuation_amount, ..
+        } => actuation_amount.is_finite(),
+    };
+    if finite {
+        Ok(())
+    } else {
+        Err(InputPollError::NonFiniteValue {
+            location: InputValueLocation::RawEvent {
+                control_path: event.control_path.clone(),
+            },
+        })
+    }
+}
+
 #[cfg(feature = "action-maps")]
 fn validate_raw_event_value(
     action_maps: &ActionMapSet,
     event: &RawInputEvent,
 ) -> Result<(), InputPollError> {
+    validate_raw_event_finite(event)?;
     match &event.value {
         ActionValue::Custom {
             type_id,

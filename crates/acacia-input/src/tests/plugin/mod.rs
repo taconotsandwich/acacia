@@ -6,6 +6,7 @@ include!("schemes.rs");
 include!("retained_changes.rs");
 include!("actions.rs");
 include!("button_edges.rs");
+include!("poll.rs");
 
 pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
     let detected_scheme = detect_scheme(events, &input.action_maps);

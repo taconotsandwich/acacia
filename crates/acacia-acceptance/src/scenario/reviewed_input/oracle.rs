@@ -45,7 +45,7 @@ pub(in crate::scenario) const JUMP_EVENT_SEQUENCE: &str =
     "frames=[2,3,4] with exact reviewed Started, Performed, and Canceled values";
 pub(in crate::scenario) const UNRELATED_PHASE_SEQUENCE: &str = "Waiting on frames 1,2,3,4,5";
 pub(in crate::scenario) const MALFORMED_PROJECTION_UNCHANGED: &str =
-    "devices, actions, pending events, frame number, and snapshot history equal the recorded pre-submit projection";
+    "devices, raw controls, actions, and pending events equal the recorded pre-submit projection, and the frame advanced by one";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::scenario) enum ReviewedPhase {
@@ -368,6 +368,22 @@ impl InputProjection {
         }
     }
 
+    /// The projection without the frame clock and the snapshot history, which
+    /// advance on every poll whatever its events were.
+    pub(in crate::scenario) fn without_clock(&self) -> Self {
+        Self {
+            frame: 0,
+            time_bits: 0,
+            snapshot_history: Vec::new(),
+            ..self.clone()
+        }
+    }
+
+    #[cfg(test)]
+    pub(in crate::scenario) fn frame(&self) -> u64 {
+        self.frame
+    }
+
     #[cfg(test)]
     pub(in crate::scenario) fn action_actuated(&self) -> bool {
         self.action_value.as_bool()
@@ -436,7 +452,7 @@ pub(in crate::scenario) fn malformed_projection_observation(
     before: &InputProjection,
     after: &InputProjection,
 ) -> String {
-    if before == after {
+    if after.frame == before.frame + 1 && before.without_clock() == after.without_clock() {
         MALFORMED_PROJECTION_UNCHANGED.to_owned()
     } else {
         format!("input projection changed from {before:?} to {after:?}")

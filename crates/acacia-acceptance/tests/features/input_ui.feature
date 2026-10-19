@@ -17,11 +17,11 @@ Feature: Runtime input and semantic UI
   @oracle:state-transition @independence:independently-derived
   @automation:automated @timestep:1/60 @randomness:none
   @environment:headless @adapter:input-frame
-  Scenario: A malformed custom input payload leaves frame state unchanged
+  Scenario: A malformed custom input payload is skipped without reaching input state
     Given a recorded input projection for the HandJoint custom value schema
     When I submit a HandJoint payload with a mismatched schema hash
-    Then a typed malformed-input error is returned
-    And devices, actions, pending events, frame number, and snapshot history remain exactly unchanged
+    Then a typed malformed-input error is reported
+    And devices, raw controls, actions, and pending events remain exactly unchanged while the frame advances
 
   @scenario:runtime-ui-semantic-hit-testing-001
   @requirement:runtime.ui.semantic-hit-testing @criticality:required

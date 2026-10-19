@@ -289,7 +289,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                 ),
                 text(
                     "input.projection-digest",
-                    "devices, actions, pending events, frame number, and snapshot history equal the recorded pre-submit projection",
+                    "devices, raw controls, actions, and pending events equal the recorded pre-submit projection, and the frame advanced by one",
                 ),
             ],
             controls: &[],

@@ -307,17 +307,17 @@ fn poll_tick_rejects_unregistered_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
-    let error = res
-        .poll_tick()
-        .expect_err("unregistered custom input must be rejected");
+    res.poll_tick()
+        .expect("a malformed event is skipped, not a failed poll");
     assert_eq!(
-        error,
+        res.rejected_events,
+        vec![
         InputPollError::UnregisteredCustomValue {
             location: InputValueLocation::RawEvent {
                 control_path: "XRController/Left/Joint".to_string(),
             },
             type_id,
-        }
+        }]
     );
     assert!(res.interner.lookup("XRController/Left/Joint").is_none());
 }
@@ -474,11 +474,11 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
-    let error = res
-        .poll_tick()
-        .expect_err("wrong custom schema hash must be rejected");
+    res.poll_tick()
+        .expect("a malformed event is skipped, not a failed poll");
     assert_eq!(
-        error,
+        res.rejected_events,
+        vec![
         InputPollError::CustomValueSchemaHashMismatch {
             location: InputValueLocation::RawEvent {
                 control_path: "XRController/Left/Joint".to_string(),
@@ -487,7 +487,7 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
             type_id,
             expected: expected_schema_hash,
             actual: 12345,
-        }
+        }]
     );
     assert!(res.interner.lookup("XRController/Left/Joint").is_none());
 }

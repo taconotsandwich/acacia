@@ -249,7 +249,10 @@ impl AcceptanceWorld {
                 });
                 let mut input = self.scope.input_frame()?.resource_mut()?;
                 input.set_provider(Box::new(provider));
-                let error = input.poll_tick().err().ok_or_else(|| {
+                input
+                    .poll_tick()
+                    .map_err(|error| format!("a malformed raw event failed the poll: {error}"))?;
+                let error = input.rejected_events.first().cloned().ok_or_else(|| {
                     "poll_tick accepted the malformed HandJoint schema-hash mismatch".to_owned()
                 })?;
                 let after = oracle::InputProjection::capture(&input, action);

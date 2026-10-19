@@ -94,6 +94,8 @@ impl fmt::Display for InputValueLocation {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputPollError {
+    #[error("typed malformed-input error for a non-finite value at {location}")]
+    NonFiniteValue { location: InputValueLocation },
     #[error("typed malformed-input error for unregistered custom value type {type_id}")]
     UnregisteredCustomValue {
         location: InputValueLocation,
@@ -170,7 +172,10 @@ pub struct InputResource {
     /// Pending action events emitted during the current frame's binding resolution.
     #[cfg(feature = "action-maps")]
     pub pending_action_events: Vec<ActionEvent>,
-    pub known_devices: HashMap<DeviceId, KnownDevice>,
+    pub known_device_ids: HashSet<DeviceId>,
+    /// Provider events the last poll rejected, in provider order. Each one was
+    /// logged and skipped; the rest of that poll still applied.
+    pub rejected_events: Vec<InputPollError>,
     pub pending_device_connected: Vec<DeviceConnectedEvent>,
     pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
     #[cfg(feature = "action-maps")]
@@ -240,7 +245,8 @@ impl InputResource {
             pending_scheme_changes: Vec::new(),
             #[cfg(feature = "action-maps")]
             pending_action_events: Vec::new(),
-            known_devices: HashMap::default(),
+            known_device_ids: HashSet::default(),
+            rejected_events: Vec::new(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
             #[cfg(feature = "action-maps")]
@@ -275,7 +281,8 @@ impl InputResource {
             active_scheme: None,
             pending_scheme_changes: Vec::new(),
             pending_action_events: Vec::new(),
-            known_devices: HashMap::default(),
+            known_device_ids: HashSet::default(),
+            rejected_events: Vec::new(),
             pending_device_connected: Vec::new(),
             pending_device_disconnected: Vec::new(),
             last_rebind_status: None,
