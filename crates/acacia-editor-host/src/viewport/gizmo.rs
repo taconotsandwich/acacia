@@ -120,10 +120,9 @@ impl ViewportRenderer {
         }
     }
 
-    /// Hit-test the gizmo axis handles at viewport pixel `(x, y)`. Always tests
-    /// the straight axis handles (matching the rendered boxes) regardless of the
-    /// active tool, so grab zones line up with what is drawn. `GizmoAxis::None`
-    /// when no handle is near or nothing is selected.
+    /// Hit-test the gizmo handles at viewport pixel `(x, y)`: the handles the
+    /// view draws for the active tool, so grab zones line up with what is
+    /// drawn. `GizmoAxis::None` when no handle is near or nothing is selected.
     pub fn gizmo_axis_at(&self, x: f64, y: f64) -> GizmoAxis {
         if !self.gizmo_visible {
             return GizmoAxis::None;
@@ -131,7 +130,7 @@ impl ViewportRenderer {
         let Some(origin) = self.selected_world_position() else {
             return GizmoAxis::None;
         };
-        self.gizmo_camera().hit_test(origin, x, y)
+        self.gizmo_camera().hit_test(origin, self.gizmo_tool, x, y)
     }
 
     /// Hit-test the gizmo at `(x, y)` and, if an axis handle is grabbed, begin a
