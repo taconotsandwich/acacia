@@ -1,6 +1,6 @@
 //! Compile the project's authored camera renderer into the pipeline config the
-//! Game View applies, giving editor play mode the same authored-renderer
-//! treatment built players get at boot.
+//! scene view and the Game View apply, giving the editor the same
+//! authored-renderer treatment built players get at boot.
 //!
 //! This mirrors acacia-build's boot-time renderer bake
 //! (`runtime_manifest::compile_project_renderer_payload`): the same settings
@@ -19,10 +19,10 @@ use acacia_render::config::{compile_authored_renderer, PipelineConfig};
 use acacia_render::settings::RenderPipelineSettings;
 
 /// Compile the project's selected camera renderer into the pipeline config the
-/// Game View merges once per project load. Resolves the renderer asset the
-/// `render_pipeline` project settings name for this project's camera dimension,
-/// then its feature assets, through the project asset registry, and runs the
-/// render crate's authoring compiler.
+/// scene view and the Game View merge once per project load. Resolves the
+/// renderer asset the `render_pipeline` project settings name for this
+/// project's camera dimension, then its feature assets, through the project
+/// asset registry, and runs the render crate's authoring compiler.
 ///
 /// Returns `Ok(None)` when the project authors no renderer for the selected
 /// dimension (settings file absent or the named renderer is empty), so an

@@ -54,27 +54,37 @@ pub fn initialize_renderers(
     visible
         .viewport
         .set_view_mode(saved.unwrap_or_else(|| scene_view_mode::project_default(&project)));
+    // The scene view and the Game View both draw with the project's authored
+    // renderer. The editor camera names none, so the scene view takes the
+    // project default, as any camera that names none does.
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    {
-        let result = crate::viewport_world::compile_project_renderer(&project).and_then(|config| {
-            config.map_or(Ok(Vec::new()), |config| {
-                visible.game_view.apply_authored_renderer(&config)
-            })
-        });
-        match result {
-            Ok(dropped) => {
-                for message in dropped {
-                    session.push_console_entry(ConsoleEntry::error(
-                        format!("game view authored renderer: {message}"),
-                        "game view",
-                    ));
+    match crate::viewport_world::compile_project_renderer(&project) {
+        Ok(Some(config)) => {
+            for (renderer, source) in [
+                (&mut visible.viewport, "viewport"),
+                (&mut visible.game_view, "game view"),
+            ] {
+                match renderer.apply_authored_renderer(&config) {
+                    Ok(dropped) => {
+                        for message in dropped {
+                            session.push_console_entry(ConsoleEntry::error(
+                                format!("{source} authored renderer: {message}"),
+                                source,
+                            ));
+                        }
+                    }
+                    Err(error) => session.push_console_entry(ConsoleEntry::error(
+                        format!("{source} authored renderer failed: {error}"),
+                        source,
+                    )),
                 }
             }
-            Err(error) => session.push_console_entry(ConsoleEntry::error(
-                format!("game view authored renderer failed: {error}"),
-                "game view",
-            )),
         }
+        Ok(None) => {}
+        Err(error) => session.push_console_entry(ConsoleEntry::error(
+            format!("authored renderer failed: {error}"),
+            "viewport",
+        )),
     }
     match load_initial_world(session) {
         Ok(Some(world)) => {
