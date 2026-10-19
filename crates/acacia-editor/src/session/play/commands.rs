@@ -148,8 +148,8 @@ impl EditorSession {
         self.play.live_frame()
     }
 
-    /// The cursor the game asks its window for, while a session is active,
-    /// which the Game View holds for it while it has the keyboard.
+    /// The cursor the game asks its window for, while the game runs, which
+    /// the Game View holds for it while it has the keyboard.
     pub fn play_cursor(&self) -> Option<PlayCursor> {
         self.play.cursor()
     }

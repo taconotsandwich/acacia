@@ -337,6 +337,14 @@ fn play_keeps_the_cursor_the_game_last_asked_for() {
         "a poll that reports no change keeps the cursor"
     );
     assert_eq!(session.snapshot().play_cursor, Some(locked));
+    session.pause_play_mode().unwrap();
+    assert_eq!(
+        session.play_cursor(),
+        None,
+        "a paused game gives the cursor back"
+    );
+    session.resume_play_mode().unwrap();
+    assert_eq!(session.play_cursor(), Some(locked), "and has it on resume");
 
     session.exit_play_mode().unwrap();
     assert_eq!(

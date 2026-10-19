@@ -226,9 +226,11 @@ impl PlayDomain {
         }
     }
 
-    /// The cursor the game asks its window for, while a session is active.
+    /// The cursor the game asks its window for, while the game runs. A
+    /// paused game gives the editor its cursor back until it resumes, as
+    /// Unity's paused Game View does.
     pub(super) fn cursor(&self) -> Option<PlayCursor> {
-        self.session_state.is_active().then_some(self.cursor)
+        (self.session_state == PlaySessionState::Playing).then_some(self.cursor)
     }
 
     /// The size a session that draws its own frames draws them at, while it

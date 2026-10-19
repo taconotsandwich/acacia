@@ -2,9 +2,9 @@
 //! pointer reach the game only while the Game View has focus, which counts as
 //! the focus of the game's own window in a built game.
 
-use super::transport::{enter, project, Backend};
+use super::transport::{enter, held_cursor, project, Backend};
 use super::*;
-use acacia_editor::play::PlayInput;
+use acacia_editor::play::{PlayCursor, PlayCursorLock, PlayInput};
 use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
 use std::sync::{Arc, Mutex};
 
@@ -20,7 +20,10 @@ struct Play {
 
 impl Play {
     fn new() -> Self {
-        let backend = Backend::default();
+        Self::with(Backend::default())
+    }
+
+    fn with(backend: Backend) -> Self {
         let inputs = backend.inputs.clone();
         let (temp, mut app, thread, entity) = project(backend);
         enter(&mut app, &thread, entity);
@@ -62,6 +65,17 @@ impl Play {
                 delta: [0.0, lines],
             },
         );
+        run_until_idle(&mut self.app);
+    }
+
+    /// Run `change` on the session, then let the shell catch up.
+    fn session<F>(&mut self, change: F)
+    where
+        F: FnOnce(&mut acacia_editor::session::EditorSession) -> Result<(), String>
+            + Send
+            + 'static,
+    {
+        self.thread.handle().with_session(change).unwrap().unwrap();
         run_until_idle(&mut self.app);
     }
 
@@ -135,6 +149,41 @@ fn hover_does_not_reach_the_child_while_unfocused() {
     assert!(
         !pointers(play.sent()).is_empty(),
         "and the pointer over it reaches the game from then on"
+    );
+    play.finish();
+}
+
+/// A paused game gives the editor its cursor back, whatever the game asked
+/// for, and the game has it again once Play resumes.
+#[test]
+fn pausing_play_releases_and_resuming_restores_the_cursor() {
+    let backend = Backend::default();
+    *backend.cursor.lock().unwrap() = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Locked,
+    };
+    let mut play = Play::with(backend);
+    let free = (acacia_app::CursorLockMode::None, true);
+    let locked = (acacia_app::CursorLockMode::Locked, false);
+    play.session(|session| session.step_play_mode(1).map(|_| ()));
+    assert_eq!(
+        held_cursor(&mut play.app),
+        locked,
+        "the running game holds its cursor"
+    );
+
+    play.session(|session| session.pause_play_mode().map(|_| ()));
+    assert_eq!(
+        held_cursor(&mut play.app),
+        free,
+        "a paused game frees the cursor"
+    );
+
+    play.session(|session| session.resume_play_mode().map(|_| ()));
+    assert_eq!(
+        held_cursor(&mut play.app),
+        locked,
+        "resuming gives the game its cursor back"
     );
     play.finish();
 }

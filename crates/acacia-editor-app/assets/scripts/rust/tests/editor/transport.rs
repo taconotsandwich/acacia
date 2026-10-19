@@ -21,7 +21,7 @@ pub(super) struct Backend {
     /// Whether a step fails.
     broken: Arc<AtomicBool>,
     /// The cursor the game asks its window for.
-    cursor: Arc<Mutex<PlayCursor>>,
+    pub(super) cursor: Arc<Mutex<PlayCursor>>,
     /// The input the editor sent the game, in order.
     pub(super) inputs: Arc<Mutex<Vec<PlayInput>>>,
 }
@@ -335,7 +335,7 @@ fn a_failed_play_action_is_reported_in_the_console() {
 
 /// The cursor the window holds once the platform applied the commands the
 /// shell queued, as its grab and whether it shows.
-fn held_cursor(app: &mut App) -> (acacia_app::CursorLockMode, bool) {
+pub(super) fn held_cursor(app: &mut App) -> (acacia_app::CursorLockMode, bool) {
     let queued = std::mem::take(
         &mut app
             .world
