@@ -25,6 +25,8 @@ mod camera;
 mod display;
 #[path = "viewport/drawing.rs"]
 mod drawing;
+#[path = "viewport/frame_slots.rs"]
+mod frame_slots;
 #[path = "viewport/gizmo.rs"]
 mod gizmo;
 #[cfg(feature = "editor-package-acacia-rendering2d")]

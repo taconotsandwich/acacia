@@ -1,8 +1,9 @@
 //! A ring that keeps its frames on the GPU: the play child copies each frame
 //! it draws into the texture of a slot the editor shared, and the editor reads
-//! there the frame the built player renders, byte for byte. A ring whose
-//! textures never arrived is refused as not shared, and the backend presents
-//! into a ring in memory next, as the editor falls back to.
+//! there the frame the built player renders, byte for byte. A new ring holds
+//! the redrawn frame once the session answers, as a ring in memory does. A
+//! ring whose textures never arrived is refused as not shared, and the
+//! backend presents into a ring in memory next, as the editor falls back to.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -43,21 +44,9 @@ fn a_ring_on_the_gpu_holds_the_frame_the_built_player_renders() {
     let Some(editor) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
         return;
     };
-    let (textures, memories): (Vec<Texture>, Vec<_>) = (0..FRAME_RING_SLOTS)
-        .map(|_| {
-            editor
-                .create_shared_texture(&slot_descriptor())
-                .expect("the native backends share textures")
-        })
-        .unzip();
     let (ring, present) = new_ring(temp.path(), 1, FrameStorage::Gpu);
     let mut backend = backend(temp.path());
-    backend
-        .share_frame_slots(SharedFrameSlots {
-            generation: 1,
-            memories,
-        })
-        .expect("share the slots");
+    let textures = share_slots(&mut backend, &editor, 1);
     backend.set_present(present).expect("set present");
     backend
         .enter(&world, &project)
@@ -76,6 +65,72 @@ fn a_ring_on_the_gpu_holds_the_frame_the_built_player_renders() {
     backend.exit().expect("exit play");
 
     assert_same_frame("the frame in the shared slot", &presented, &rendered);
+}
+
+#[test]
+fn a_session_redraws_into_a_new_ring_on_the_gpu_before_it_answers() {
+    let _guard = one_render_at_a_time();
+    let world = parity_world();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (project, assets) = stage_project(temp.path());
+    let Some(rendered) = render_in_built_player(
+        &world,
+        &project,
+        &assets,
+        &temp.path().join("data"),
+        (WIDTH, HEIGHT),
+    ) else {
+        return;
+    };
+    let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
+    let Some(editor) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
+        return;
+    };
+    let (first, present) = new_ring(temp.path(), 1, FrameStorage::Gpu);
+    let mut backend = backend(temp.path());
+    let first_textures = share_slots(&mut backend, &editor, 1);
+    backend.set_present(present).expect("set present");
+    backend
+        .enter(&world, &project)
+        .unwrap_or_else(|error| panic!("enter play: {error}"));
+    let mut shown = 0;
+    settle("the first ring", || {
+        backend.step(1).expect("step");
+        let (slot, sequence) = next_frame(&first, shown);
+        shown = sequence;
+        let pixels = pollster::block_on(read_texture_rgba8(
+            &editor,
+            &first_textures[slot],
+            WIDTH,
+            HEIGHT,
+        ));
+        first.release_slot(slot);
+        pixels
+    });
+    let frame = backend.step(0).expect("ask for the frame").frame;
+
+    // A paused Game View that resizes shows the new ring as soon as the
+    // session answers, as a ring in memory does.
+    let (second, present) = new_ring(temp.path(), 2, FrameStorage::Gpu);
+    let second_textures = share_slots(&mut backend, &editor, 2);
+    backend
+        .set_present(present)
+        .expect("present into the new ring");
+    let (slot, _) = second
+        .claim_read(0)
+        .expect("the session answered before its redrawn frame was in the new ring");
+    let redrawn = pollster::block_on(read_texture_rgba8(
+        &editor,
+        &second_textures[slot],
+        WIDTH,
+        HEIGHT,
+    ));
+    second.release_slot(slot);
+    let after = backend.step(0).expect("ask for the frame").frame;
+    backend.exit().expect("exit play");
+
+    assert_eq!(after, frame, "a redraw advanced the game");
+    assert_same_frame("the frame redrawn into the new ring", &redrawn, &rendered);
 }
 
 #[test]
@@ -133,6 +188,29 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
 
 fn backend(temp: &Path) -> RuntimePlayBackend {
     RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(temp.join("user")))
+}
+
+/// Make the slot textures of the ring of `generation` on `editor`, as the
+/// editor does, and share them with `backend`.
+fn share_slots(
+    backend: &mut RuntimePlayBackend,
+    editor: &GpuDevice,
+    generation: u64,
+) -> Vec<Texture> {
+    let (textures, memories): (Vec<Texture>, Vec<_>) = (0..FRAME_RING_SLOTS)
+        .map(|_| {
+            editor
+                .create_shared_texture(&slot_descriptor())
+                .expect("the native backends share textures")
+        })
+        .unzip();
+    backend
+        .share_frame_slots(SharedFrameSlots {
+            generation,
+            memories,
+        })
+        .expect("share the slots");
+    textures
 }
 
 /// A ring the editor would show, keeping its frames in `storage`, and the

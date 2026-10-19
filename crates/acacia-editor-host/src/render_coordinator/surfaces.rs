@@ -463,7 +463,7 @@ fn drive_game_view_surface(
     // session that presents no frames leaves the view without one.
     if playing {
         let frame = match session.play_frames().filter(|_| visible) {
-            Some(ring) => match renderer.present_ring_frame(ring) {
+            Some(ring) => match renderer.present_ring_frame(ring, session.play_frame_textures()) {
                 Presentation::Published(surface) => Some(surface),
                 Presentation::Busy | Presentation::Unavailable => None,
             },

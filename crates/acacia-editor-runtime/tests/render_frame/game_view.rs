@@ -1,7 +1,8 @@
 //! Play in the editor shows the game the play child draws: the Game View's
 //! capture, read from the ring the child presents into, is the frame the
-//! built player renders of the same world, byte for byte, and so is the
-//! frame a RenderFrame in Play answers with. The ring leaves no file behind
+//! built player renders of the same world, byte for byte, whether the child
+//! copies its frames into textures the Game View shares or reads them back
+//! into memory, and so is the frame a RenderFrame in Play answers with. The ring leaves no file behind
 //! once the child maps it. Paused, the Game View redraws the current frame at
 //! a new size or scale, as a resize or a capture asks, and the game stays on
 //! the frame it was paused on.
@@ -13,10 +14,12 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorState;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use acacia_editor_host::viewport_contract::ViewportRenderer;
-use acacia_editor_play::frame_ring::ring_directory;
+use acacia_editor_play::frame_handles::FRAME_SLOT_USAGE;
+use acacia_editor_play::frame_ring::{ring_directory, FrameRing, FrameStorage};
 use acacia_editor_play::ipc_backend::CHILD_PATH_VAR;
 use acacia_editor_play::PlayChild;
-use acacia_gpu::GpuDevice;
+use acacia_gpu::api::TextureDescriptor;
+use acacia_gpu::{Extent3d, GpuDevice, TextureDimension, TextureFormat};
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_node::NodeFile;
 
@@ -37,6 +40,23 @@ fn the_game_view_in_play_shows_the_frame_the_built_player_renders() {
     let shown = parity.play_in_editor(|_, _, shown| shown);
 
     assert_same_frame("the Game View's capture", &shown, &parity.rendered);
+}
+
+#[test]
+fn the_game_view_in_play_through_memory_shows_the_frame_the_built_player_renders() {
+    let _guard = one_render_at_a_time();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let Some(parity) = stage_parity(temp.path()) else {
+        return;
+    };
+
+    let shown = parity.play_in_editor_through(FrameStorage::Memory, |_, _, shown| shown);
+
+    assert_same_frame(
+        "the Game View's capture through memory",
+        &shown,
+        &parity.rendered,
+    );
 }
 
 #[test]
@@ -206,13 +226,24 @@ impl Parity {
         render_in_built_player(&self.world, &self.project, &self.assets, data, size)
     }
 
+    /// [`Self::play_in_editor_through`] the textures the Game View shares,
+    /// as the editor plays.
+    fn play_in_editor<T>(
+        &self,
+        then: impl FnOnce(&mut EditorSession, &RenderCoordinator, Vec<u8>) -> T,
+    ) -> T {
+        self.play_in_editor_through(FrameStorage::Gpu, then)
+    }
+
     /// Open the project in an editor whose Game View renders on the parity
-    /// device, enter Play with the play child the editor spawns, capture the
+    /// device, enter Play with the play child the editor spawns, presenting
+    /// through `storage` wherever the device shares textures, capture the
     /// Game View as the editor's ticks step Play until the frame settles,
     /// and hand the session, the editor's renderers and that frame to `then`
     /// before Play stops.
-    fn play_in_editor<T>(
+    fn play_in_editor_through<T>(
         &self,
+        storage: FrameStorage,
         then: impl FnOnce(&mut EditorSession, &RenderCoordinator, Vec<u8>) -> T,
     ) -> T {
         let mut state = EditorState::default();
@@ -224,11 +255,20 @@ impl Parity {
             .install_play_backend(PlayChild::new())
             .expect("install the play child");
         let renderer = || ViewportRenderer::new_with_gpu(1, 1, self.gpu.clone());
+        let game_view = renderer();
+        // As the editor does, the session takes the Game View's exporter.
+        if storage == FrameStorage::Gpu {
+            session.set_play_frame_exporter(
+                game_view
+                    .frame_slot_exporter()
+                    .expect("the Game View makes textures to share"),
+            );
+        }
         let render = RenderCoordinator::new(
             VisibleRenderers {
                 viewport: renderer(),
                 asset_preview: renderer(),
-                game_view: renderer(),
+                game_view,
             },
             0,
         );
@@ -246,6 +286,15 @@ impl Parity {
             ring_files(),
             Vec::<PathBuf>::new(),
             "a ring's file outlived the play child mapping it"
+        );
+        let expected = match storage {
+            FrameStorage::Gpu if shares_textures(&self.gpu) => FrameStorage::Gpu,
+            _ => FrameStorage::Memory,
+        };
+        assert_eq!(
+            session.play_frames().map(FrameRing::storage),
+            Some(expected),
+            "Play presents through {expected:?}"
         );
 
         let shown = settle("the Game View", || {
@@ -265,6 +314,26 @@ impl Parity {
         render.shutdown();
         result
     }
+}
+
+/// Whether `gpu` shares textures at all; where it does not, Play presents
+/// through memory.
+fn shares_textures(gpu: &GpuDevice) -> bool {
+    gpu.create_shared_texture(&TextureDescriptor {
+        label: Some("play frame slot"),
+        size: Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format: TextureFormat::Rgba8UnormSrgb,
+        usage: FRAME_SLOT_USAGE,
+        view_formats: &[],
+    })
+    .is_ok()
 }
 
 /// The ring files this editor process has in the directory it makes rings in.

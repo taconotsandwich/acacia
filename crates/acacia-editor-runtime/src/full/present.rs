@@ -270,6 +270,20 @@ impl RuntimePlayBackend {
                 panic.message
             )));
         }
-        present_frame(&mut session.app.world)
+        present_frame(&mut session.app.world)?;
+        // The editor reads the new ring once this answers, so the redrawn
+        // frame is in it by then, as it is in a ring in memory.
+        flush_presented(&session.app.world);
+        Ok(())
+    }
+}
+
+/// Wait until the frames handed to a ring on the GPU are Ready in it.
+fn flush_presented(world: &World) {
+    let Some(presenter) = world.get_resource::<Presenter>() else {
+        return;
+    };
+    if let Some(slots) = &presenter.slots {
+        slots.flush();
     }
 }

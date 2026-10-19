@@ -1,6 +1,7 @@
 //! A play session that draws its own frames shows them in the Game View as
 //! it presented them, and the Game View reads nothing else of the game to
-//! show them.
+//! show them, whether it presents them through memory or into textures
+//! the Game View shares with it.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -12,10 +13,10 @@ use std::time::Instant;
 use acacia_ecs::LocalTransform2D;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
-use acacia_editor::play::frame_ring::FrameRing;
+use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::play::{
     PlayError, PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget,
-    RenderedFrame,
+    RenderedFrame, SharedFrameSlots,
 };
 use acacia_editor::session::EditorSession;
 use acacia_node::NodeFile;
@@ -30,6 +31,11 @@ use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use crate::test_play_backend::{session, Backend};
 use crate::viewport::{gpu_ready_or_skip, ViewportRenderer};
 use crate::viewport_input::ViewportInput;
+
+#[path = "presented_game_view/shared_frames.rs"]
+mod shared_frames;
+
+use shared_frames::SessionGpu;
 
 /// 70 pixels make 280-byte rows, which the ring pads to 512, so a frame
 /// that reaches the view row for row was not read as one tight block.
@@ -48,6 +54,9 @@ struct PresentingBackend {
     frame: u8,
     /// How often the editor read the game's UI canvases.
     canvas_reads: Arc<AtomicUsize>,
+    /// The device the session draws on when it takes the Game View's
+    /// textures; without one it presents through memory.
+    gpu: Option<SessionGpu>,
 }
 
 /// The frame the game draws on `frame`: every pixel names where it is.
@@ -65,7 +74,18 @@ impl PlayModeBackend for PresentingBackend {
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let ring = FrameRing::open(&present.ring_path, present.generation)
             .map_err(|error| PlayError::backend(error.to_string()))?;
+        if let Some(gpu) = self.gpu.as_mut() {
+            gpu.import(&ring)?;
+        }
         self.ring = Some(ring);
+        Ok(())
+    }
+
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        let gpu = self.gpu.as_mut().ok_or_else(|| {
+            PlayError::FramesNotShared("this session presents through memory".to_owned())
+        })?;
+        gpu.share(slots);
         Ok(())
     }
 
@@ -77,13 +97,22 @@ impl PlayModeBackend for PresentingBackend {
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         self.frame = self.frame.wrapping_add(frames as u8);
         if let Some(ring) = self.ring.as_ref().filter(|_| frames > 0) {
-            if let Some(mut slot) = ring.begin_write() {
-                let (row, stride) = (ring.width() as usize * 4, ring.row_stride() as usize);
-                let frame = drawn(ring.width(), ring.height(), self.frame);
-                for (y, pixels) in frame.chunks(row).enumerate() {
-                    slot.bytes_mut()[y * stride..y * stride + row].copy_from_slice(pixels);
+            let frame = drawn(ring.width(), ring.height(), self.frame);
+            match self
+                .gpu
+                .as_ref()
+                .filter(|_| ring.storage() == FrameStorage::Gpu)
+            {
+                Some(gpu) => gpu.present(ring, &frame)?,
+                None => {
+                    if let Some(mut slot) = ring.begin_write() {
+                        let (row, stride) = (ring.width() as usize * 4, ring.row_stride() as usize);
+                        for (y, pixels) in frame.chunks(row).enumerate() {
+                            slot.bytes_mut()[y * stride..y * stride + row].copy_from_slice(pixels);
+                        }
+                        slot.commit();
+                    }
                 }
-                slot.commit();
             }
         }
         Ok(PlayStepResult {
@@ -180,6 +209,16 @@ fn tick_game_view(
     session: &mut EditorSession,
     dock: &DockState,
 ) -> EditorFrameUpdate {
+    tick_game_view_at(render, session, dock, (WIDTH, HEIGHT))
+}
+
+/// One tick with only the Game View shown, measured at `size`.
+fn tick_game_view_at(
+    render: &RenderCoordinator,
+    session: &mut EditorSession,
+    dock: &DockState,
+    (width, height): (u32, u32),
+) -> EditorFrameUpdate {
     let published = session.publish_snapshot();
     render.tick_visible(
         session,
@@ -189,7 +228,7 @@ fn tick_game_view(
         EditorSurfaceMetrics {
             world: None,
             asset_preview: None,
-            game_view: Some(RenderBufferMetrics::new(WIDTH, HEIGHT, 1.0)),
+            game_view: Some(RenderBufferMetrics::new(width, height, 1.0)),
         },
         Instant::now(),
     )

@@ -58,10 +58,15 @@ impl EditorServices {
         let project_windows = Rc::new(
             ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
         );
-        inputs
-            .session
-            .borrow_mut()
-            .install_play_backend(PlayChild::new())?;
+        {
+            let mut session = inputs.session.borrow_mut();
+            session.install_play_backend(PlayChild::new())?;
+            // Play presents into textures the Game View samples where the
+            // frames land, while the session can use them.
+            if let Some(exporter) = inputs.renderers.game_view.frame_slot_exporter() {
+                session.set_play_frame_exporter(exporter);
+            }
+        }
         let render = RenderCoordinator::new(inputs.renderers, VIEWPORT_SETTLE_FRAME_REQUESTS);
         let background = BackgroundWorkCoordinator::new(
             inputs.logs,

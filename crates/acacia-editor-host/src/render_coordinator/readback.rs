@@ -60,7 +60,10 @@ impl super::RenderCoordinator {
                 return Err("play stopped before it presented a frame".to_string());
             };
             if at_size(ring) {
-                match state.game_view.present_ring_frame(ring) {
+                match state
+                    .game_view
+                    .present_ring_frame(ring, session.play_frame_textures())
+                {
                     Presentation::Published(_) => break,
                     Presentation::Unavailable if state.game_view.shows_ring_frame(ring) => break,
                     Presentation::Unavailable => {

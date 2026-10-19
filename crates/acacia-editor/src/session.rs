@@ -79,7 +79,10 @@ pub use jobs::{
     EditorJobStatus,
 };
 use play::PlayDomain;
-pub use play::{overlay_live_transforms, PlayFrame, PlayStatus};
+pub use play::{
+    overlay_live_transforms, ExportedFrameSlots, FrameSlotExporter, PlayFrame, PlayStatus,
+    SlotTextures,
+};
 pub use project_context::ProjectReplacementError;
 use scripts::ScriptDomain;
 pub use scripts::{ScriptChangePolicy, ScriptReloadState};

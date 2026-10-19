@@ -96,6 +96,12 @@ impl GpuSlots {
             }
         }
     }
+
+    /// Wait until every frame copied so far is Ready in its slot, for an
+    /// answer the editor reads the ring after, as a redraw is.
+    pub(super) fn flush(&self) {
+        self.publisher.flush();
+    }
 }
 
 /// The texture behind each slot of a `width` x `height` ring that keeps its
@@ -129,24 +135,37 @@ fn whole(texture: &Texture) -> TexelCopyTextureInfo<'_> {
 /// Marks each slot Ready once the copy into it has run, in the order the
 /// copies were submitted, and stops once its ring is no longer presented.
 struct Publisher {
-    copies: Option<mpsc::Sender<(usize, SubmissionId)>>,
+    jobs: Option<mpsc::Sender<Job>>,
     thread: Option<JoinHandle<()>>,
+}
+
+/// What the publisher thread does next, in the order it was asked.
+enum Job {
+    /// Mark the slot Ready once the submission that copies into it has run.
+    Publish(usize, SubmissionId),
+    /// Answer once every copy asked for before has been published.
+    Flush(mpsc::Sender<()>),
 }
 
 impl Publisher {
     fn spawn(gpu: GpuDevice, ring: Arc<FrameRing>) -> Result<Self, PlayError> {
-        let (copies, submitted) = mpsc::channel::<(usize, SubmissionId)>();
+        let (jobs, asked) = mpsc::channel::<Job>();
         let thread = thread::Builder::new()
             .name("play-frame-publisher".to_string())
             .spawn(move || {
-                for (slot, submission) in submitted {
-                    match gpu.wait_for(submission) {
-                        Ok(_) => {
-                            ring.commit_slot(slot);
+                for job in asked {
+                    match job {
+                        Job::Publish(slot, submission) => match gpu.wait_for(submission) {
+                            Ok(_) => {
+                                ring.commit_slot(slot);
+                            }
+                            // A lost device fails the session's next
+                            // submission too; the slot just goes back unshown.
+                            Err(_) => ring.abandon_slot(slot),
+                        },
+                        Job::Flush(done) => {
+                            let _ = done.send(());
                         }
-                        // A lost device fails the session's next submission
-                        // too; the slot just goes back unshown.
-                        Err(_) => ring.abandon_slot(slot),
                     }
                 }
             })
@@ -154,26 +173,36 @@ impl Publisher {
                 PlayError::backend(format!("failed to start the frame publisher: {error}"))
             })?;
         Ok(Self {
-            copies: Some(copies),
+            jobs: Some(jobs),
             thread: Some(thread),
         })
     }
 
     fn publish(&self, ring: &FrameRing, slot: usize, submission: SubmissionId) {
-        let sent = self
-            .copies
-            .as_ref()
-            .is_some_and(|copies| copies.send((slot, submission)).is_ok());
-        if !sent {
+        if !self.ask(Job::Publish(slot, submission)) {
             ring.abandon_slot(slot);
         }
+    }
+
+    fn flush(&self) {
+        let (done, flushed) = mpsc::channel();
+        if self.ask(Job::Flush(done)) {
+            // A publisher that stopped drops the sender, which ends the wait.
+            let _ = flushed.recv();
+        }
+    }
+
+    fn ask(&self, job: Job) -> bool {
+        self.jobs
+            .as_ref()
+            .is_some_and(|jobs| jobs.send(job).is_ok())
     }
 }
 
 impl Drop for Publisher {
     fn drop(&mut self) {
         // The thread finishes the copies already submitted, then stops.
-        drop(self.copies.take());
+        drop(self.jobs.take());
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }

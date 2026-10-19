@@ -12,6 +12,8 @@ mod domain;
 mod frames;
 mod world;
 
+pub use frames::{ExportedFrameSlots, FrameSlotExporter, SlotTextures};
+
 /// The running world as the editor last heard of it, for a surface that
 /// draws it.
 #[derive(Clone, Debug)]
@@ -53,6 +55,8 @@ pub(super) struct PlayDomain {
     /// The rings the backend presents its frames into, or `None` while it
     /// presents none and the Game View shows nothing of Play.
     frames: Option<frames::PlayFrames>,
+    /// Whether the rings made for the session keep their frames on the GPU.
+    sharing: frames::FrameSharing,
     console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,

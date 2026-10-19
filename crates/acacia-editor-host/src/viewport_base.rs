@@ -1,6 +1,8 @@
 //! Render-disabled viewport contract for editor builds without acacia-rendering.
 
+use std::any::Any;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use acacia_asset::ImportTarget;
@@ -8,6 +10,7 @@ use acacia_console::CommandResult;
 use acacia_core::AssetId;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::session::FrameSlotExporter;
 use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
@@ -206,8 +209,18 @@ impl ViewportRenderer {
         Presentation::Unavailable
     }
 
-    pub fn present_ring_frame(&mut self, _ring: &FrameRing) -> Presentation {
+    pub fn present_ring_frame(
+        &mut self,
+        _ring: &FrameRing,
+        _textures: Option<&(dyn Any + Send + Sync)>,
+    ) -> Presentation {
         Presentation::Unavailable
+    }
+
+    /// A renderer that draws nothing makes no textures for Play to present
+    /// into.
+    pub fn frame_slot_exporter(&self) -> Option<Arc<dyn FrameSlotExporter>> {
+        None
     }
 
     pub fn shows_ring_frame(&self, _ring: &FrameRing) -> bool {

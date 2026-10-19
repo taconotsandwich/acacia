@@ -1,4 +1,6 @@
+use std::any::Any;
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::play::frame_ring::FrameRing;
 use crate::play::{
@@ -7,7 +9,7 @@ use crate::play::{
     RenderedFrame, ScriptReloadResult,
 };
 
-use super::frames::PlayFrames;
+use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
 use super::{overlay_live_transforms, PlayDomain, PlayStatus};
 
 impl PlayDomain {
@@ -113,23 +115,27 @@ impl PlayDomain {
         // already reaches the Game View. The Game View shows Play only as the
         // session draws it, so without a ring it stays empty.
         let mut logs = Vec::new();
-        let presented = PlayFrames::ring(self.viewport)
-            .map_err(|error| error.to_string())
-            .and_then(|(ring, target)| {
-                backend
-                    .set_present(target)
-                    .map_err(|error| error.to_string())?;
-                Ok(PlayFrames::new(ring, self.viewport.scale_factor))
-            });
-        match presented {
-            Ok(frames) => self.frames = Some(frames),
-            Err(error) => logs.push(PlayLog::new(
-                PlayLogLevel::Warn,
-                format!("The Game View cannot show Play: {error}"),
-                "play",
-            )),
+        self.frames = present_frames(
+            &mut self.sharing,
+            backend.as_mut(),
+            self.viewport,
+            &mut logs,
+        );
+        let mut outcome = backend.enter(world, project_root);
+        // A session that cannot use the textures shared with it enters once
+        // more, presenting through memory.
+        if let Err(PlayError::FramesNotShared(reason)) = &outcome {
+            if self.frames.as_ref().is_some_and(PlayFrames::on_gpu) {
+                self.sharing.refuse(reason.clone());
+                self.frames = present_frames(
+                    &mut self.sharing,
+                    backend.as_mut(),
+                    self.viewport,
+                    &mut logs,
+                );
+                outcome = backend.enter(world, project_root);
+            }
         }
-        let outcome = backend.enter(world, project_root);
         let result = match self.finish_step(outcome, PlaySessionState::Playing) {
             Ok(result) => result,
             Err(error) => {
@@ -138,6 +144,7 @@ impl PlayDomain {
             }
         };
         self.frame = result.frame;
+        logs.extend(self.sharing.take_report());
         logs.extend(result.logs);
         // The session mapped its ring as it entered.
         self.unlink_ring();
@@ -217,11 +224,15 @@ impl PlayDomain {
         let (Some(backend), Some(frames)) = (self.backend.as_mut(), self.frames.as_mut()) else {
             return Ok(());
         };
-        let (ring, target) =
-            PlayFrames::ring(viewport).map_err(|error| PlayError::backend(error.to_string()))?;
-        backend.set_present(target)?;
+        let ring = self.sharing.present(backend.as_mut(), viewport)?;
         frames.replace(ring, viewport.scale_factor);
         Ok(())
+    }
+
+    /// Let the rings sessions present into keep their frames in textures
+    /// `exporter` makes.
+    pub(super) fn set_frame_exporter(&mut self, exporter: Arc<dyn FrameSlotExporter>) {
+        self.sharing.set_exporter(exporter);
     }
 
     fn unlink_ring(&mut self) {
@@ -251,6 +262,15 @@ impl PlayDomain {
             .as_ref()
             .filter(|_| self.session_state.is_active())
             .map(PlayFrames::shown)
+    }
+
+    /// The textures behind the slots of the ring [`Self::frames`] returns,
+    /// when it keeps its frames on the GPU.
+    pub(super) fn frame_textures(&self) -> Option<&(dyn Any + Send + Sync)> {
+        self.frames
+            .as_ref()
+            .filter(|_| self.session_state.is_active())
+            .and_then(PlayFrames::shown_textures)
     }
 
     /// Advance the session by `frames` frames, or, while Play runs on the
@@ -330,6 +350,8 @@ impl PlayDomain {
         } else {
             Ok(())
         };
+        // A resize the session refused the textures for says so here.
+        let logs = self.sharing.take_report().into_iter().chain(logs).collect();
         (logs, outcome.and(world))
     }
 
@@ -561,6 +583,27 @@ impl PlayDomain {
             // Only a backend that lost its process fails to take a run
             // mode, and its next answer reports that loss on its own.
             let _ = self.sync_loop();
+        }
+    }
+}
+
+/// Present into a new ring of `viewport`'s size, or log why the Game View
+/// cannot show Play.
+fn present_frames(
+    sharing: &mut FrameSharing,
+    backend: &mut (dyn PlayModeBackend + Send),
+    viewport: PlayViewport,
+    logs: &mut Vec<PlayLog>,
+) -> Option<PlayFrames> {
+    match sharing.present(backend, viewport) {
+        Ok(ring) => Some(PlayFrames::new(ring, viewport.scale_factor)),
+        Err(error) => {
+            logs.push(PlayLog::new(
+                PlayLogLevel::Warn,
+                format!("The Game View cannot show Play: {error}"),
+                "play",
+            ));
+            None
         }
     }
 }
