@@ -269,7 +269,7 @@ fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection
 fn component_picker_heads_its_groups_until_a_search_flattens_them() {
     let (mut app, thread, entity) = fixture();
     node(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     open_picker(&mut app, &thread, entity);
     let rows = acacia_editor::presentation::options::component_options(
