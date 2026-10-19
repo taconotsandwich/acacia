@@ -74,6 +74,12 @@ pub struct InspectorRow {
     pub fixed_size: bool,
     pub asset_type: String,
     pub icon_token: String,
+    /// A section header's icon, a project asset path; empty shows the default
+    /// icon.
+    pub icon_path: String,
+    /// A section header's documentation page, an absolute http(s) URL; empty
+    /// when the component names none.
+    pub help_url: String,
 }
 
 pub fn is_internal_node_section(section: &InspectorSection) -> bool {
@@ -301,6 +307,8 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         // list to the expected asset kind.
         asset_type: String::from(field.asset_type.as_deref().unwrap_or("")),
         icon_token,
+        icon_path: String::new(),
+        help_url: String::new(),
     }
 }
 
@@ -354,6 +362,8 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
         // Section headers are not asset references.
         asset_type: String::new(),
         icon_token: String::new(),
+        icon_path: String::from(section.icon.as_deref().unwrap_or("")),
+        help_url: String::from(section.help_url.as_deref().unwrap_or("")),
     }
 }
 
@@ -393,6 +403,8 @@ pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
         fixed_size: false,
         asset_type: String::new(),
         icon_token: String::new(),
+        icon_path: String::new(),
+        help_url: String::new(),
     }
 }
 

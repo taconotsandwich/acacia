@@ -116,6 +116,8 @@ fn script_json(name: &str, fields: &[(&str, &str)]) -> ScriptJson {
         menu: None,
         menu_order: 0,
         hide_in_menu: false,
+        help_url: None,
+        icon: None,
         requires: Vec::new(),
     }
 }

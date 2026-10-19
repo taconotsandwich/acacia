@@ -55,6 +55,24 @@ public static partial class ShippedMetadataCompiler
         }
     }
 
+    /// <summary>
+    /// Checks a script descriptor's [HelpURL] page and [Icon] path: each, when
+    /// present, a nonblank string. The generator has already checked their
+    /// shape, and the editor checks it again when it loads the descriptor.
+    /// </summary>
+    private static void ValidateDescriptorHelpAndIcon(JsonElement component, string ownerName)
+    {
+        foreach (string property in new[] { "helpUrl", "icon" })
+        {
+            if (component.TryGetProperty(property, out JsonElement value) &&
+                (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString())))
+            {
+                throw new WeaverException(
+                    $"descriptor script owner '{ownerName}' has an invalid {property}.");
+            }
+        }
+    }
+
     private static void ValidateDescriptorRequirements(JsonElement component, string ownerName)
     {
         if (!component.TryGetProperty("required", out JsonElement required) ||

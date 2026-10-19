@@ -80,6 +80,8 @@ fn mover() -> ScriptJson {
         menu: None,
         menu_order: 0,
         hide_in_menu: false,
+        help_url: None,
+        icon: None,
         requires: Vec::new(),
     }
 }
@@ -154,6 +156,33 @@ fn native_script_requires_lowers_to_required_descriptors() {
         .unwrap_err();
         assert!(error.contains("not a component name"), "{name:?}: {error}");
     }
+}
+
+#[test]
+fn native_script_help_url_and_icon_reach_the_descriptor() {
+    let shown = behavior_descriptor(ScriptJson {
+        help_url: Some("https://docs.example.com/mover".into()),
+        icon: Some("assets/icons/mover.png".into()),
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(shown["helpUrl"], "https://docs.example.com/mover");
+    assert_eq!(shown["icon"], "assets/icons/mover.png");
+    let plain = behavior_descriptor(mover()).unwrap();
+    assert!(plain.get("helpUrl").is_none() && plain.get("icon").is_none());
+
+    let error = behavior_descriptor(ScriptJson {
+        help_url: Some("docs/mover".into()),
+        ..mover()
+    })
+    .unwrap_err();
+    assert!(error.contains("project::Mover"), "{error}");
+    let error = behavior_descriptor(ScriptJson {
+        icon: Some("icons/mover.png".into()),
+        ..mover()
+    })
+    .unwrap_err();
+    assert!(error.contains("assets/"), "{error}");
 }
 
 #[test]

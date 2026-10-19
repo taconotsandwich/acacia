@@ -454,6 +454,118 @@ public partial class SourceGeneratorTests
             Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.Padded'")).GetMessage());
     }
 
+    [Fact]
+    public void HelpURLAndIcon_ReachTheDescriptor()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [HelpURL("https://docs.example.com/health#top")]
+                [Icon("assets/icons/health.png")]
+                public class Health : AcaciaScript { }
+                public class Plain : AcaciaScript { }
+                public class DerivedHealth : Health { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Dictionary<string, JsonElement> components = DescriptorComponents(result);
+        JsonElement health = components["Health"];
+        Assert.Equal("https://docs.example.com/health#top", health.GetProperty("helpUrl").GetString());
+        Assert.Equal("assets/icons/health.png", health.GetProperty("icon").GetString());
+        Assert.False(components["Plain"].TryGetProperty("helpUrl", out _));
+        Assert.False(components["Plain"].TryGetProperty("icon", out _));
+        // Neither attribute is inherited.
+        Assert.False(components["DerivedHealth"].TryGetProperty("helpUrl", out _));
+        Assert.False(components["DerivedHealth"].TryGetProperty("icon", out _));
+    }
+
+    [Fact]
+    public void Icon_WithNonAssetPath_IsCompileError()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [Icon("icons/health.png")]
+                public class OutsideAssets : AcaciaScript { }
+                [Icon("assets/../secret.png")]
+                public class Escaping : AcaciaScript { }
+                [Icon("assets\\icons\\health.png")]
+                public class Backslashes : AcaciaScript { }
+                [Icon(" assets/icons/health.png")]
+                public class Padded : AcaciaScript { }
+                [Icon("assets/icons/health.png")]
+                public class Valid : AcaciaScript { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] errors = diagnostics.Where(d => d.Id == "ACACIA016").ToArray();
+        Assert.Equal(4, errors.Length);
+        Assert.All(errors, error => Assert.Equal(DiagnosticSeverity.Error, error.Severity));
+        Assert.All(errors, error => Assert.Contains("is not a project asset path", error.GetMessage()));
+        Assert.Contains("must start with assets/", MessageFor(errors, "OutsideAssets"));
+        Assert.Contains("without empty, . or .. segments", MessageFor(errors, "Escaping"));
+        Assert.Contains("must use forward slashes", MessageFor(errors, "Backslashes"));
+        Assert.Contains("padding or control characters", MessageFor(errors, "Padded"));
+        Diagnostic outside = Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.OutsideAssets'"));
+        Assert.Equal(
+            "Icon(\"icons/health.png\")",
+            outside.Location.SourceTree!.GetText().ToString(outside.Location.SourceSpan));
+        // A rejected icon is left out, so the descriptor stays well formed.
+        Dictionary<string, JsonElement> components = DescriptorComponents(result);
+        Assert.False(components["OutsideAssets"].TryGetProperty("icon", out _));
+        Assert.Equal("assets/icons/health.png", components["Valid"].GetProperty("icon").GetString());
+    }
+
+    [Fact]
+    public void HelpURL_WithNonHttpUrl_IsCompileError()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [HelpURL("docs/health.html")]
+                public class Relative : AcaciaScript { }
+                [HelpURL("ftp://docs.example.com/health")]
+                public class Ftp : AcaciaScript { }
+                [HelpURL("https:///health")]
+                public class NoHost : AcaciaScript { }
+                [HelpURL("https://docs.example.com/my health")]
+                public class Spaced : AcaciaScript { }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] errors = diagnostics.Where(d => d.Id == "ACACIA016").ToArray();
+        Assert.Equal(4, errors.Length);
+        Assert.All(errors, error => Assert.Equal(DiagnosticSeverity.Error, error.Severity));
+        Assert.All(errors, error => Assert.Contains(
+            "is not an absolute http:// or https:// URL",
+            error.GetMessage()));
+        foreach (string script in new[] { "Relative", "Ftp", "NoHost", "Spaced" })
+            Assert.NotNull(MessageFor(errors, script));
+    }
+
+    private static string MessageFor(Diagnostic[] errors, string script) =>
+        Assert.Single(errors, error => error.GetMessage().Contains($"'MyGame.{script}'")).GetMessage();
+
     /// <summary>The generated descriptor manifest's components by name.</summary>
     private static Dictionary<string, JsonElement> DescriptorComponents(GeneratorRunResult result)
     {

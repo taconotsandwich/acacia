@@ -7,6 +7,11 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Field, Meta, Path, Token, Type};
 
+mod presentation;
+
+pub use presentation::Presentation;
+use presentation::PresentationArgs;
+
 /// The declared-access axes, parsed from
 /// `access(read(..), write(..), resource_read(..), resource_write(..),
 /// event_read(..))`. Names are recorded verbatim as they were written
@@ -51,28 +56,12 @@ pub struct FieldSpec {
     pub ty: Type,
 }
 
-/// Where a script sits in the Add Component menu, from
-/// `#[script(menu = "Group/Name", menu_order = <int>)]` or
-/// `#[script(hide_in_menu)]`.
-#[derive(Default)]
-pub struct MenuPlacement {
-    /// The authored `menu` path; `None` leaves the script under its type name
-    /// in the Scripting group.
-    pub path: Option<syn::LitStr>,
-    /// The authored `menu_order`, `0` when absent: lower sorts first within
-    /// its group.
-    pub order: i32,
-    /// `hide_in_menu`: the script is left out of the menu but still attaches,
-    /// serializes and shows in the inspector.
-    pub hidden: bool,
-}
-
 /// The parsed `#[script(...)]` arguments.
 struct ScriptArgs {
     access: AccessLists,
     execution_order: i32,
     network_contract: Option<syn::LitStr>,
-    menu: MenuPlacement,
+    presentation: Presentation,
     requires: Vec<Path>,
 }
 
@@ -89,8 +78,9 @@ pub struct ScriptInput {
     /// script type id.
     pub execution_order: i32,
     pub network_contract: Option<syn::LitStr>,
-    /// Where the script sits in the Add Component menu.
-    pub menu: MenuPlacement,
+    /// How the editor presents the script: its Add Component menu placement,
+    /// documentation page and icon.
+    pub presentation: Presentation,
     /// The scripts and components named in `requires(..)`: attaching the
     /// script adds whichever the node lacks.
     pub requires: Vec<Path>,
@@ -115,7 +105,7 @@ impl ScriptInput {
             access: args.access,
             execution_order: args.execution_order,
             network_contract: args.network_contract,
-            menu: args.menu,
+            presentation: args.presentation,
             requires: args.requires,
             fields: parsed.fields,
         })
@@ -220,13 +210,14 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
     let mut access = AccessLists::default();
     let mut execution_order: Option<i32> = None;
     let mut network_contract = None;
-    let mut menu = MenuPlacement::default();
-    let mut menu_order: Option<i32> = None;
-    let mut hide_in_menu: Option<Path> = None;
+    let mut presentation = PresentationArgs::default();
     let mut requires: Option<Vec<Path>> = None;
 
     let metas = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attr)?;
     for meta in metas {
+        if presentation.accept(&meta)? {
+            continue;
+        }
         match meta {
             Meta::NameValue(value) if value.path.is_ident("network_contract") => {
                 let syn::Expr::Lit(syn::ExprLit {
@@ -246,47 +237,6 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                     ));
                 }
                 network_contract = Some(name);
-            }
-            Meta::NameValue(value) if value.path.is_ident("menu") => {
-                if menu.path.is_some() {
-                    return Err(syn::Error::new_spanned(&value.path, "duplicate `menu`"));
-                }
-                let syn::Expr::Lit(syn::ExprLit {
-                    lit: syn::Lit::Str(path),
-                    ..
-                }) = value.value
-                else {
-                    return Err(syn::Error::new_spanned(
-                        value,
-                        "`menu` takes a string, e.g. `menu = \"Gameplay/Health\"`",
-                    ));
-                };
-                if let Some(reason) = menu_path_error(&path.value()) {
-                    return Err(syn::Error::new_spanned(
-                        path,
-                        format!("`menu` path is invalid: {reason}"),
-                    ));
-                }
-                menu.path = Some(path);
-            }
-            Meta::NameValue(value) if value.path.is_ident("menu_order") => {
-                if menu_order.is_some() {
-                    return Err(syn::Error::new_spanned(
-                        &value.path,
-                        "duplicate `menu_order`",
-                    ));
-                }
-                menu_order = Some(int_literal(
-                    &value.value,
-                    "`menu_order` takes one integer literal, e.g. `menu_order = 10`",
-                    "`menu_order`",
-                )?);
-            }
-            Meta::Path(path) if path.is_ident("hide_in_menu") => {
-                if hide_in_menu.is_some() {
-                    return Err(syn::Error::new_spanned(path, "duplicate `hide_in_menu`"));
-                }
-                hide_in_menu = Some(path);
             }
             Meta::List(list) if list.path.is_ident("requires") => {
                 if requires.is_some() {
@@ -311,27 +261,16 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                     other,
                     "unknown `#[script]` argument; expected `access(..)`, \
                      `execution_order(..)`, `network_contract`, `menu`, `menu_order`, \
-                     `hide_in_menu` or `requires(..)`",
+                     `hide_in_menu`, `help_url`, `icon` or `requires(..)`",
                 ));
             }
         }
     }
-    if let Some(hide) = hide_in_menu {
-        if menu.path.is_some() {
-            return Err(syn::Error::new_spanned(
-                hide,
-                "`hide_in_menu` leaves the script out of the Add Component menu, so it \
-                 cannot also name a `menu` path",
-            ));
-        }
-        menu.hidden = true;
-    }
-    menu.order = menu_order.unwrap_or(0);
     Ok(ScriptArgs {
         access,
         execution_order: execution_order.unwrap_or(0),
         network_contract,
-        menu,
+        presentation: presentation.finish()?,
         requires: requires.unwrap_or_default(),
     })
 }
@@ -358,19 +297,6 @@ fn parse_requires(list: &syn::MetaList) -> syn::Result<Vec<Path>> {
         seen.push(spelled);
     }
     Ok(paths.into_iter().collect())
-}
-
-/// Why `path` is not an Add Component menu path (one or more `/`-separated
-/// segments, each nonempty and unpadded), or `None` when it is one. The C#
-/// generator applies the same rule to `[AddComponentMenu]`.
-fn menu_path_error(path: &str) -> Option<&'static str> {
-    if path.split('/').any(|segment| segment.trim().is_empty()) {
-        return Some("every `/`-separated segment must be nonempty");
-    }
-    if path.split('/').any(|segment| segment.trim() != segment) {
-        return Some("segments must not start or end with whitespace");
-    }
-    None
 }
 
 /// Parse `execution_order(<int>)`: a possibly-negated integer literal that fits

@@ -103,6 +103,28 @@ public sealed partial class ShippedMetadataTests
     }
 
     [Fact]
+    public void Merge_accepts_a_script_help_url_and_icon_and_rejects_a_blank_one()
+    {
+        const string fullName = "DescriptorLinks.Script";
+        JsonObject descriptor = ValidDescriptorManifest(fullName);
+        JsonObject component = descriptor["components"]![0]!.AsObject();
+        component["helpUrl"] = "https://docs.example.com/script";
+        component["icon"] = "assets/icons/script.png";
+        ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+            fullName.Replace('.', '_'),
+            ScriptManifest(fullName, 1),
+            descriptorManifest: descriptor.ToJsonString()))]);
+
+        component["icon"] = " ";
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+                fullName.Replace('.', '_') + "_Blank",
+                ScriptManifest(fullName, 1),
+                descriptorManifest: descriptor.ToJsonString()))]));
+        Assert.Contains("has an invalid icon", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Merge_rejects_cross_assembly_data_conflicts_and_malformed_descriptors()
     {
         string data =

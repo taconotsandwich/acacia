@@ -9,7 +9,7 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
-use crate::parse::{DataInput, FieldSpec, MenuPlacement, ScriptInput};
+use crate::parse::{DataInput, FieldSpec, Presentation, ScriptInput};
 
 /// Expand a `#[script]` application: the struct (unchanged, `#[field]` stripped)
 /// plus a hidden `const _` block that records the type into the plugin's script
@@ -62,7 +62,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let (claims_static, claims_assign) = layout_claims(input);
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
     let execution_order = input.execution_order;
-    let presentation = presentation(&input.menu);
+    let presentation = presentation(&input.presentation);
     let (requires_static, requires_assign) = requires(&input.requires);
 
     let (probe_traits, slots) = callback_slots(ident);
@@ -212,19 +212,25 @@ pub fn data(input: &DataInput) -> TokenStream {
 }
 
 /// The record's `presentation`: where `#[script(menu = ..., menu_order = ...,
-/// hide_in_menu)]` places the script in the editor's Add Component menu.
-fn presentation(menu: &MenuPlacement) -> TokenStream {
-    let path = match &menu.path {
-        Some(path) => quote!(::core::option::Option::Some(#path)),
+/// hide_in_menu)]` places the script in the editor's Add Component menu, and
+/// the `help_url` and `icon` its inspector header shows.
+fn presentation(presentation: &Presentation) -> TokenStream {
+    let optional = |text: &Option<syn::LitStr>| match text {
+        Some(text) => quote!(::core::option::Option::Some(#text)),
         None => quote!(::core::option::Option::None),
     };
-    let order = menu.order;
-    let hidden = menu.hidden;
+    let menu = optional(&presentation.menu);
+    let help_url = optional(&presentation.help_url);
+    let icon = optional(&presentation.icon);
+    let order = presentation.menu_order;
+    let hidden = presentation.hide_in_menu;
     quote! {
         ::acacia_script_rs::__private::ScriptPresentation {
-            menu: #path,
+            menu: #menu,
             menu_order: #order,
             hide_in_menu: #hidden,
+            help_url: #help_url,
+            icon: #icon,
         }
     }
 }

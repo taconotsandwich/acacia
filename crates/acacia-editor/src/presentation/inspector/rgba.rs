@@ -70,6 +70,8 @@ pub fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow
         // A packed-RGBA row is never an asset reference.
         asset_type: String::new(),
         icon_token: String::new(),
+        icon_path: String::new(),
+        help_url: String::new(),
     })
 }
 

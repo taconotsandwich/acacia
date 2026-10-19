@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x3B7E_0D52;
+pub const SCRIPT_ABI_REVISION: u32 = 0x5C1A_7E93;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -210,8 +210,10 @@ pub struct LayoutClaim {
     pub align: usize,
 }
 
-/// Where a script sits in the editor's Add Component menu. Nothing at runtime
-/// reads it; the editor lowers it into the script's component descriptor.
+/// How the editor presents a script: where it sits in the Add Component menu,
+/// and the documentation page and icon its inspector header shows. Nothing at
+/// runtime reads it; the editor lowers it into the script's component
+/// descriptor.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScriptPresentation {
     /// The authored `menu` path, `Group/Name` (a group may itself hold `/`);
@@ -222,14 +224,23 @@ pub struct ScriptPresentation {
     /// The script is left out of the menu. It still attaches, serializes and
     /// shows in the inspector.
     pub hide_in_menu: bool,
+    /// The script's documentation page, an absolute `http://` or `https://`
+    /// URL.
+    pub help_url: Option<&'static str>,
+    /// The script's icon, a project asset path under `assets/`; `None` keeps
+    /// the default icon.
+    pub icon: Option<&'static str>,
 }
 
 impl ScriptPresentation {
-    /// The default place: the type name in the Scripting group, order `0`.
+    /// The default presentation: the type name in the Scripting group, order
+    /// `0`, no documentation page and the default icon.
     pub const NONE: Self = Self {
         menu: None,
         menu_order: 0,
         hide_in_menu: false,
+        help_url: None,
+        icon: None,
     };
 }
 

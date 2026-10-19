@@ -35,10 +35,11 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>
-        /// Reads the script's own <c>[AddComponentMenu]</c> and
-        /// <c>[HideInAddComponentMenu]</c>; neither is inherited. An argument
-        /// the script cannot carry is recorded in <paramref name="violations"/>
-        /// and left out of the presentation, so emission stays well formed.
+        /// Reads the script's own <c>[AddComponentMenu]</c>,
+        /// <c>[HideInAddComponentMenu]</c>, <c>[HelpURL]</c> and <c>[Icon]</c>;
+        /// none is inherited. An argument the script cannot carry is recorded in
+        /// <paramref name="violations"/> and left out of the presentation, so
+        /// emission stays well formed.
         /// </summary>
         private static ScriptPresentationInfo ReadPresentation(
             INamedTypeSymbol symbol,
@@ -47,6 +48,8 @@ namespace Acacia.SourceGenerator
             string? menuPath = null;
             int menuOrder = 0;
             AttributeData? hide = null;
+            string? helpUrl = null;
+            string? icon = null;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
                 if (IsExactEngineType(attr.AttributeClass, "AddComponentMenuAttribute") &&
@@ -74,6 +77,38 @@ namespace Acacia.SourceGenerator
                 {
                     hide = attr;
                 }
+                else if (IsExactEngineType(attr.AttributeClass, "HelpURLAttribute") &&
+                    attr.ConstructorArguments.Length == 1)
+                {
+                    string? url = attr.ConstructorArguments[0].Value as string;
+                    if (IsAbsoluteHttpUrl(url))
+                    {
+                        helpUrl = url;
+                    }
+                    else
+                    {
+                        violations.Add(new ClassAttributeViolation(
+                            "[HelpURL] " + QuoteLiteral(url) + " is not an absolute http:// or " +
+                            "https:// URL with a host and no whitespace",
+                            AttributeLocation(attr)));
+                    }
+                }
+                else if (IsExactEngineType(attr.AttributeClass, "IconAttribute") &&
+                    attr.ConstructorArguments.Length == 1)
+                {
+                    string? path = attr.ConstructorArguments[0].Value as string;
+                    string? reason = ProjectAssetPathError(path);
+                    if (reason != null)
+                    {
+                        violations.Add(new ClassAttributeViolation(
+                            "[Icon] path " + QuoteLiteral(path) + " is not a project asset path: " + reason,
+                            AttributeLocation(attr)));
+                    }
+                    else
+                    {
+                        icon = path;
+                    }
+                }
             }
             if (hide != null && menuPath != null)
             {
@@ -83,7 +118,7 @@ namespace Acacia.SourceGenerator
                     AttributeLocation(hide)));
                 menuPath = null;
             }
-            return new ScriptPresentationInfo(menuPath, menuOrder, hide != null);
+            return new ScriptPresentationInfo(menuPath, menuOrder, hide != null, helpUrl, icon);
         }
 
         /// <summary>
@@ -137,6 +172,57 @@ namespace Acacia.SourceGenerator
                 return "every '/'-separated segment must be nonempty";
             if (segments.Any(segment => segment.Trim() != segment))
                 return "segments must not start or end with whitespace";
+            return null;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="url"/> is <c>http://</c> or <c>https://</c>
+        /// followed by a host, with no whitespace or control character. The
+        /// component descriptor and the Rust <c>#[script(help_url = ...)]</c>
+        /// apply the same rule.
+        /// </summary>
+        private static bool IsAbsoluteHttpUrl(string? url)
+        {
+            if (url == null)
+                return false;
+            string? rest = url.StartsWith("https://", StringComparison.Ordinal)
+                ? url.Substring("https://".Length)
+                : url.StartsWith("http://", StringComparison.Ordinal)
+                    ? url.Substring("http://".Length)
+                    : null;
+            if (rest == null)
+                return false;
+            int hostEnd = rest.IndexOfAny(new[] { '/', '?', '#' });
+            return (hostEnd < 0 ? rest.Length : hostEnd) > 0 &&
+                !url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
+        }
+
+        /// <summary>
+        /// Why <paramref name="path"/> is not a project asset path
+        /// (<c>assets/</c> then one or more segments, forward slashes, no
+        /// <c>.</c> or <c>..</c>), or null when it is one. The component
+        /// descriptor and the Rust <c>#[script(icon = ...)]</c> apply the same
+        /// rule; whether the asset exists is checked when the editor loads the
+        /// script.
+        /// </summary>
+        private static string? ProjectAssetPathError(string? path)
+        {
+            if (path == null)
+                return "it must be a string";
+            if (path.Any(c => (char.IsWhiteSpace(c) && c != ' ') || char.IsControl(c)) ||
+                path.Trim() != path)
+            {
+                return "it has padding or control characters";
+            }
+            if (path.IndexOf('\\') >= 0)
+                return "it must use forward slashes";
+            if (!path.StartsWith("assets/", StringComparison.Ordinal))
+                return "it must start with assets/";
+            if (path.Substring("assets/".Length).Split('/')
+                .Any(segment => segment.Length == 0 || segment == "." || segment == ".."))
+            {
+                return "it must name a file without empty, . or .. segments";
+            }
             return null;
         }
 

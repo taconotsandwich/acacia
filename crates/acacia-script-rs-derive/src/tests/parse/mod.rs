@@ -100,21 +100,26 @@ fn script_menu_arguments_parse() {
 
     let placed = script(quote!(menu = "Gameplay/Health", menu_order = -10)).unwrap();
     assert_eq!(
-        placed.menu.path.as_ref().map(syn::LitStr::value).as_deref(),
+        placed
+            .presentation
+            .menu
+            .as_ref()
+            .map(syn::LitStr::value)
+            .as_deref(),
         Some("Gameplay/Health")
     );
-    assert_eq!(placed.menu.order, -10);
-    assert!(!placed.menu.hidden);
+    assert_eq!(placed.presentation.menu_order, -10);
+    assert!(!placed.presentation.hide_in_menu);
 
     let hidden = script(quote!(hide_in_menu, execution_order(2))).unwrap();
-    assert!(hidden.menu.hidden);
-    assert!(hidden.menu.path.is_none());
+    assert!(hidden.presentation.hide_in_menu);
+    assert!(hidden.presentation.menu.is_none());
     assert_eq!(hidden.execution_order, 2);
 
     let unplaced = script(TokenStream::new()).unwrap();
-    assert!(unplaced.menu.path.is_none());
-    assert_eq!(unplaced.menu.order, 0);
-    assert!(!unplaced.menu.hidden);
+    assert!(unplaced.presentation.menu.is_none());
+    assert_eq!(unplaced.presentation.menu_order, 0);
+    assert!(!unplaced.presentation.hide_in_menu);
 
     for (attr, message) in [
         (
@@ -143,6 +148,86 @@ fn script_menu_arguments_parse() {
             "duplicate `hide_in_menu`",
         ),
         (quote!(hide_in_menu = true), "unknown `#[script]` argument"),
+    ] {
+        let error = match script(attr.clone()) {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("`{attr}` must fail"),
+        };
+        assert!(error.contains(message), "`{attr}`: {error}");
+    }
+}
+
+#[test]
+fn script_help_url_and_icon_parse() {
+    let script = |attr: TokenStream| {
+        ScriptInput::parse(
+            attr,
+            quote!(
+                struct Health;
+            ),
+        )
+    };
+    let text = |text: &Option<syn::LitStr>| text.as_ref().map(syn::LitStr::value);
+
+    let shown = script(quote!(
+        help_url = "https://docs.example.com/health#top",
+        icon = "assets/icons/health.png",
+        menu = "Gameplay/Health"
+    ))
+    .unwrap();
+    assert_eq!(
+        text(&shown.presentation.help_url).as_deref(),
+        Some("https://docs.example.com/health#top")
+    );
+    assert_eq!(
+        text(&shown.presentation.icon).as_deref(),
+        Some("assets/icons/health.png")
+    );
+    let plain = script(TokenStream::new()).unwrap();
+    assert!(plain.presentation.help_url.is_none() && plain.presentation.icon.is_none());
+
+    for (attr, message) in [
+        (
+            quote!(help_url = "docs/health"),
+            "absolute http:// or https://",
+        ),
+        (
+            quote!(help_url = "ftp://example.com/health"),
+            "absolute http://",
+        ),
+        (quote!(help_url = "https:///health"), "with a host"),
+        (
+            quote!(help_url = "https://example.com/a b"),
+            "no whitespace",
+        ),
+        (quote!(help_url = 3), "`help_url` takes a string"),
+        (
+            quote!(
+                help_url = "https://a.example",
+                help_url = "https://b.example"
+            ),
+            "duplicate `help_url`",
+        ),
+        (quote!(icon = "icons/health.png"), "must start with assets/"),
+        (
+            quote!(icon = "Assets/icons/health.png"),
+            "must start with assets/",
+        ),
+        (
+            quote!(icon = "assets/../secret.png"),
+            "without empty, . or ..",
+        ),
+        (quote!(icon = "assets/"), "without empty, . or .."),
+        (
+            quote!(icon = "assets\\icons\\health.png"),
+            "forward slashes",
+        ),
+        (quote!(icon = " assets/icons/health.png"), "padding"),
+        (quote!(icon = health), "`icon` takes a string"),
+        (
+            quote!(icon = "assets/a.png", icon = "assets/b.png"),
+            "duplicate `icon`",
+        ),
     ] {
         let error = match script(attr.clone()) {
             Err(error) => error.to_string(),

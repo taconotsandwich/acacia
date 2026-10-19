@@ -263,3 +263,86 @@ fn node_action_rejects_stale_selection_and_project_without_creating_history() {
     assert_eq!(second.snapshot().can_undo, before.can_undo);
     assert_eq!(second.snapshot().undo_label, before.undo_label);
 }
+
+/// A session on the project at `project` whose node carries the `Game.Health`
+/// script, which names `icon` and a documentation page.
+fn session_with_script_icon(project: &std::path::Path, icon: &str) -> EditorSession {
+    let mut state = EditorState::default();
+    state.set_project("Inspector", project.to_str().unwrap(), "Loaded");
+    let mut health = crate::state::ScriptBehaviorEntry::managed(
+        "Game.Health",
+        "Health",
+        1,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    health.descriptor.icon = Some(icon.to_string());
+    health.descriptor.help_url = Some("https://docs.example.com/health".to_string());
+    state.set_script_behavior_manifest(vec![health], None);
+    let mut node = Node::new("a", "A");
+    node.scripts.insert(
+        "Game.Health".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    state.set_nodes(vec![node]);
+    state.select_node("a");
+    EditorSession::from_state(state)
+}
+
+/// The icon path and help URL the script's section header carries.
+fn script_header_links(session: &EditorSession) -> (String, String) {
+    let header = panel(session)
+        .rows
+        .into_iter()
+        .find(|row| row.editor_kind == "section-header" && row.component == "Game.Health")
+        .expect("the script's section header");
+    (header.icon_path, header.help_url)
+}
+
+fn icon_warnings(session: &EditorSession) -> Vec<String> {
+    session
+        .snapshot()
+        .console_entries
+        .into_iter()
+        .filter(|entry| {
+            entry.level == crate::state::ConsoleLevel::Warn && entry.message.contains("icon")
+        })
+        .map(|entry| entry.message)
+        .collect()
+}
+
+#[test]
+fn script_header_row_shows_icon_and_help_link() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(project.path().join("assets/icons")).unwrap();
+    std::fs::write(project.path().join("assets/icons/health.png"), b"png").unwrap();
+    let session = session_with_script_icon(project.path(), "assets/icons/health.png");
+
+    assert_eq!(
+        script_header_links(&session),
+        (
+            "assets/icons/health.png".to_string(),
+            "https://docs.example.com/health".to_string()
+        )
+    );
+    assert_eq!(icon_warnings(&session), Vec::<String>::new());
+}
+
+#[test]
+fn a_missing_script_icon_warns_and_shows_the_default() {
+    let project = tempfile::tempdir().unwrap();
+    let session = session_with_script_icon(project.path(), "assets/icons/missing.png");
+
+    assert_eq!(
+        script_header_links(&session),
+        (String::new(), "https://docs.example.com/health".to_string())
+    );
+    let warnings = icon_warnings(&session);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains("script://GameAssembly/Game.Health")
+            && warnings[0].contains("assets/icons/missing.png"),
+        "{warnings:?}"
+    );
+}

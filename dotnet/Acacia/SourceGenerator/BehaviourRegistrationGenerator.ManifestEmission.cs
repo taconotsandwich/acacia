@@ -356,6 +356,16 @@ namespace Acacia.SourceGenerator
                     sb.Append(",\"menuOrder\":");
                     sb.Append(presentation.MenuOrder.ToString(CultureInfo.InvariantCulture));
                 }
+                if (presentation.HelpUrl != null)
+                {
+                    sb.Append(',');
+                    AppendJsonProperty(sb, "helpUrl", presentation.HelpUrl);
+                }
+                if (presentation.Icon != null)
+                {
+                    sb.Append(',');
+                    AppendJsonProperty(sb, "icon", presentation.Icon);
+                }
                 sb.Append(',');
                 AppendJsonProperty(sb, "dimension", Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(behaviour.Dimension));
                 // A script left out of the Add Component menu is not offered

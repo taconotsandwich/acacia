@@ -62,6 +62,7 @@
     <Compile Include="GameplayRegistrationOwner.cs" />
     <Compile Include="GraphViewAsset.cs" />
     <Compile Include="GroupAttribute.cs" />
+    <Compile Include="HelpURLAttribute.cs" />
     <Compile Include="HideInAddComponentMenuAttribute.cs" />
     <Compile Include="HideInInspectorAttribute.cs" />
     <Compile Include="Http/AcaciaHttp.Operations.cs" />
@@ -88,6 +89,7 @@
     <Compile Include="IHandle.cs" />
     <Compile Include="IGeneratedScriptMethods.cs" />
     <Compile Include="ILifecycle.cs" />
+    <Compile Include="IconAttribute.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
     <Compile Include="InvalidEntityException.cs" />

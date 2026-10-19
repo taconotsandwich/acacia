@@ -158,6 +158,8 @@ fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescrip
     let mut descriptor = ComponentDescriptor::new(key, name, ComponentDimension::Any)
         .with_authoring(display_name, category, classification);
     descriptor.menu_order = script.menu_order;
+    descriptor.help_url = script.help_url.clone();
+    descriptor.icon = script.icon.clone();
     descriptor.required = script
         .requires
         .iter()

@@ -78,6 +78,14 @@ pub struct ScriptJson {
     /// Whether the script is left out of the Add Component menu.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub hide_in_menu: bool,
+    /// The authored documentation page, an absolute `http://` or `https://`
+    /// URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help_url: Option<String>,
+    /// The authored icon, a project asset path under `assets/`; absent keeps
+    /// the default icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     /// The names of the scripts and engine components the script requires on
     /// its entity, in declaration order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
