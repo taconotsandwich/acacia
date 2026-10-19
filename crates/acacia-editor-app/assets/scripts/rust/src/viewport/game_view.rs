@@ -27,6 +27,9 @@ pub(crate) struct GameView {
     stats: bool,
     /// The stage size the frame was last fitted to.
     stage: Option<[f32; 2]>,
+    /// Whether the toolbar last showed the hint that Shift+Escape frees the
+    /// cursor the game holds.
+    hint: bool,
     /// What held the keyboard when Play gave it to the frame, until Play
     /// ends.
     before_play: Option<Option<UiElementId>>,
@@ -78,16 +81,22 @@ impl GameView {
 
     /// Publish the toolbar and what the frame shows.
     /// `camera` is the status the Game View camera last reported, empty
-    /// until it renders.
+    /// until it renders. `held` is whether the Game View's window holds the
+    /// cursor the game asked for, which the toolbar's hint tells how to free;
+    /// the hint shows in the toolbar, so nothing covers the game's frame.
+    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         camera: &str,
+        held: bool,
         rows: &mut UiCollectionRows,
         elements: &Elements,
     ) {
+        self.hint = held;
+        flag(commands, document, "game-cursor-hint", held);
         let index = snapshot.presentation.game_view.profile_index;
         let labels = GameViewSettings::sizes(snapshot.player_window_size).map(GameViewSize::label);
         rows.publish(
@@ -205,6 +214,11 @@ impl GameView {
     /// Whether the frame was last fitted to a stage of this size.
     pub fn fitted(&self, stage: Option<[f32; 2]>) -> bool {
         self.stage == stage
+    }
+
+    /// Whether the toolbar last showed the cursor hint as `held` asks.
+    pub fn hinted(&self, held: bool) -> bool {
+        self.hint == held
     }
 
     /// Size the frame as Slint's stage does: the largest box at the

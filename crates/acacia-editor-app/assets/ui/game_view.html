@@ -8,6 +8,7 @@
 .game-combo.picker-open { border-color: #343434; }
 .game-combo.picker-open .tooltip { visibility: hidden; }
 .game-separator { align-self: flex-start; width: 1px; height: 16px; flex-shrink: 0; background-color: #343434; }
+#game-cursor-hint { flex-shrink: 0; height: 22px; align-content: center; white-space: nowrap; color: #9a9a9a; font-size: 11px; pointer-events: none; }
 .game-status { position: relative; flex-grow: 1; min-width: 0; height: 22px; }
 #game-camera-status { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; font-size: 11px; pointer-events: none; }
 .game-stage { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; overflow: hidden; background-color: #000000; }
@@ -30,14 +31,16 @@
   <button id="game-profile-option" class="game-option" data-action="game-profile-option" data-item-key="$key" data-bind-class="$item.state" focusable="false"><label data-bind-text="$item.label"></label></button>
 </ui-template>
 <!-- Slint's GameViewPanel: the preview profile combo, the camera stats
-     toggle and the camera status over a black stage, which centres the
-     frame at the profile's aspect. The script sizes the frame. -->
+     toggle, the hint that shows while the game holds the cursor, and the
+     camera status over a black stage, which centres the frame at the
+     profile's aspect. The script sizes the frame. -->
 <ui-component name="game-view-panel">
   <div id="game-panel" class="panel">
     <div class="game-toolbar">
       <button id="game-profile" class="game-combo" data-action="game-profile" focusable="false"><label id="game-profile-value" data-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Choose Game View preview profile"></ui-use></button>
       <div class="game-separator"></div>
       <toggle id="game-stats" class="flat-toggle" data-bind-checked="game-stats" focusable="false" accessibility-label="Show camera stats"><img src="project://assets/ui/icons/chart-bar.png"><ui-use component="tooltip" text="Show camera stats"></ui-use></toggle>
+      <label id="game-cursor-hint" data-bind-visible="game-cursor-hint">Shift+Esc releases the cursor</label>
       <div class="game-status"><label id="game-camera-status" data-bind-text="game-camera-status"></label><ui-use component="bound-tooltip" text="game-camera-status" align="end"></ui-use></div>
     </div>
     <div id="game-stage" class="game-stage">

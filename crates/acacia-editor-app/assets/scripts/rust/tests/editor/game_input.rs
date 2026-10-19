@@ -84,6 +84,31 @@ impl Play {
         run_until_idle(&mut self.app);
     }
 
+    /// Run the game one frame, so the editor reads the cursor it asks for.
+    fn step(&mut self) {
+        self.session(|session| session.step_play_mode(1).map(|_| ()));
+    }
+
+    /// Whether `id` shows.
+    fn shown(&self, id: &str) -> bool {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.entity).unwrap();
+        acacia_ui::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
+    }
+
+    /// Where `id` sits in the window, and its size.
+    fn rect(&self, id: &str) -> [f32; 4] {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.entity).unwrap();
+        let rect = acacia_ui::presentation_element_rect(
+            &self.app.world,
+            document,
+            document.element_handle(id).unwrap(),
+        )
+        .unwrap();
+        [rect.x, rect.y, rect.width.get(), rect.height.get()]
+    }
+
     fn finish(mut self) {
         self.app.shutdown().unwrap();
         self.thread.stop().unwrap();
@@ -259,6 +284,95 @@ fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
         held_cursor(&mut play.app),
         locked,
         "a game that locks it again has it"
+    );
+    play.finish();
+}
+
+/// A game that locked its cursor and hid it.
+const LOCKED: PlayCursor = PlayCursor {
+    visible: false,
+    lock: PlayCursorLock::Locked,
+};
+
+/// The toolbar tells how to free the cursor only while the game holds it,
+/// never while the game leaves it free, while the Game View has lost the
+/// keyboard, or once Shift+Escape freed it.
+#[test]
+fn release_hint_shows_only_while_the_game_holds_the_cursor() {
+    let backend = Backend::default();
+    let cursor = Arc::clone(&backend.cursor);
+    let mut play = Play::with(backend);
+    play.step();
+    assert!(
+        !play.shown("game-cursor-hint"),
+        "a game that leaves the cursor free shows no hint"
+    );
+
+    *cursor.lock().unwrap() = LOCKED;
+    play.step();
+    assert!(
+        play.shown("game-cursor-hint"),
+        "a game that holds the cursor shows the hint"
+    );
+
+    let status = play.point("status");
+    click_at(&mut play.app, status);
+    assert!(
+        !play.shown("game-cursor-hint"),
+        "a Game View without the keyboard holds no cursor to free"
+    );
+    let game = play.point("game-input");
+    click_at(&mut play.app, game);
+    assert!(
+        play.shown("game-cursor-hint"),
+        "the hint shows again once the Game View has the keyboard"
+    );
+
+    play.keys(&[("LeftShift", true)]);
+    play.keys(&[("Escape", true)]);
+    assert!(
+        !play.shown("game-cursor-hint"),
+        "Shift+Escape frees the cursor and hides the hint"
+    );
+    play.keys(&[("Escape", false), ("LeftShift", false)]);
+    play.finish();
+}
+
+/// The hint shows in the toolbar, beside the game's image rather than over
+/// it. A Game View capture reads the frame the game draws at the size of the
+/// Game View's frame, and that frame keeps its place and size, and the game
+/// the viewport it draws at, while the hint shows.
+#[test]
+fn game_view_capture_is_unchanged_while_the_hint_shows() {
+    let backend = Backend::default();
+    let cursor = Arc::clone(&backend.cursor);
+    let mut play = Play::with(backend);
+    let viewport = |play: &Play| {
+        play.thread
+            .handle()
+            .with_session(|session| session.play_viewport())
+            .unwrap()
+    };
+    play.step();
+    assert!(!play.shown("game-cursor-hint"));
+    let frame = play.rect("game-input");
+    let image = play.rect("game-surface");
+    let drawn = viewport(&play);
+
+    *cursor.lock().unwrap() = LOCKED;
+    play.step();
+    assert!(play.shown("game-cursor-hint"));
+    assert_eq!(
+        play.rect("game-input"),
+        frame,
+        "the frame keeps its place and size"
+    );
+    assert_eq!(play.rect("game-surface"), image, "and so does the image");
+    assert_eq!(viewport(&play), drawn, "the game draws as it did");
+    let hint = play.rect("game-cursor-hint");
+    assert!(
+        hint[1] + hint[3] <= frame[1],
+        "the hint sits above the frame, in the toolbar: {hint:?} over {frame:?}"
     );
     play.finish();
 }

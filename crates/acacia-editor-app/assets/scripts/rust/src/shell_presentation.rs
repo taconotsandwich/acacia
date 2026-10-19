@@ -67,6 +67,7 @@ impl EditorShell {
             && self.revision == revision
             && self.viewport_view == viewport_view
             && self.viewport.game.fitted(game_stage)
+            && self.viewport.game.hinted(self.viewport.holds_cursor())
             && !changed
             && found.is_empty()
             && self.workflow == workflow
@@ -148,11 +149,13 @@ impl EditorShell {
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot);
         viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view.0);
+        let held = self.viewport.holds_cursor();
         self.viewport.game.publish(
             &mut commands,
             document,
             &snapshot.snapshot,
             &viewport_view.1,
+            held,
             &mut self.collections,
             &self.elements,
         );

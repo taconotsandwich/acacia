@@ -62,4 +62,9 @@ impl Viewport {
         let request = window.and_then(|_| session.read().snapshot.play_cursor);
         self.cursor.hold(window, request, commands);
     }
+
+    /// Whether a window holds the cursor the game asked for.
+    pub fn holds_cursor(&self) -> bool {
+        self.cursor.held.is_some()
+    }
 }
