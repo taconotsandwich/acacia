@@ -143,11 +143,17 @@ pub(crate) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFiel
 /// Walk from `start` up through ancestors to the nearest enabled interactive
 /// control (self included). A disabled control is skipped so it does not
 /// respond to input; an enabled control ancestor may still handle the event.
+///
+/// A split view holds its panes rather than being made of them, so the walk
+/// stops at one it reaches from inside: what a pane holds is no part of it,
+/// and a press there is no press on its handle.
 pub(super) fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u32> {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if control_kind(view, idx).is_some() && !view.is_disabled(idx) {
-            return Some(idx);
+        match control_kind(view, idx) {
+            Some(ControlKind::SplitView) if idx != start => return None,
+            Some(_) if !view.is_disabled(idx) => return Some(idx),
+            _ => {}
         }
         current = view.parent(idx);
     }
