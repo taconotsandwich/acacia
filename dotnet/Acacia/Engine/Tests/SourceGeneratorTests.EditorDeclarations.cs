@@ -14,6 +14,7 @@ public partial class SourceGeneratorTests
     // table records every call, so a test can run the generated Declare and
     // read back exactly what the assembly declared.
     private const string FakeEditorSource = """
+        #nullable enable
         using System;
         using System.Collections.Generic;
         using System.Reflection;
@@ -54,7 +55,17 @@ public partial class SourceGeneratorTests
                 public abstract void Declare(EditorDeclarationTable table);
             }
 
-            public abstract class EditorPlugin { }
+            public sealed class EditorWindowField
+            {
+                public EditorWindowField(Type declaringType, string name)
+                {
+                    DeclaringType = declaringType;
+                    Name = name;
+                }
+
+                public Type DeclaringType { get; }
+                public string Name { get; }
+            }
 
             public sealed class EditorDeclarationTable
             {
@@ -76,14 +87,19 @@ public partial class SourceGeneratorTests
                 public void MenuItem(string path, string commandId, int order) =>
                     Entries.Add($"menu {path}|{commandId}|{order}");
 
-                public void Plugin(Func<EditorPlugin> create) =>
-                    Entries.Add("plugin " + create().GetType().FullName);
+                public void Window(Type windowType, Func<Acacia.Editor.Windows.EditorWindow>? create, EditorWindowField[] fields) =>
+                    Entries.Add($"window {windowType.FullName} {(create is null ? "fixed" : "creatable")} [{string.Join(",", Array.ConvertAll(fields, field => field.DeclaringType.Name + "." + field.Name))}]");
 
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
                         type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
             }
+        }
+
+        namespace Acacia.Editor.Windows
+        {
+            public abstract class EditorWindow { }
         }
         """;
 
@@ -161,10 +177,13 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void Hooks_AreListedByHookThenTypeThenMethod_AndPluginsByName()
+    public void Hooks_AreListedByHookThenTypeThenMethod_AndWindowsByName()
     {
         const string source = """
+            using System;
             using Acacia.Editor;
+            using Acacia.Editor.Windows;
+            using Acacia.Engine;
 
             namespace Studio
             {
@@ -183,9 +202,28 @@ public partial class SourceGeneratorTests
                     }
                 }
 
-                public sealed class LaterPlugin : EditorPlugin { }
-                public sealed class EarlierPlugin : EditorPlugin { }
-                public abstract class AbstractPlugin : EditorPlugin { }
+                public abstract class ToolWindow : EditorWindow
+                {
+                    public float Zoom;
+                }
+
+                public sealed class LaterWindow : ToolWindow
+                {
+                    public int Count;
+                    [SerializeField] private string note = "";
+                    [NonSerialized] public int Skipped;
+                    private int hidden;
+                    public readonly int Fixed;
+                    public static int Shared;
+                    public string Title { get; set; } = "";
+                }
+
+                public sealed class EarlierWindow : EditorWindow
+                {
+                    private EarlierWindow() { }
+                }
+
+                public sealed class GenericWindow<T> : EditorWindow { }
             }
             """;
 
@@ -200,8 +238,63 @@ public partial class SourceGeneratorTests
                 "hook CodeInitializing Studio.Zeta A 0",
                 "hook CodeInitializing Studio.Zeta B 0",
                 "hook EnteringEditMode Studio.Alpha+Nested Init 0",
-                "plugin Studio.EarlierPlugin",
-                "plugin Studio.LaterPlugin",
+                "window Studio.EarlierWindow fixed []",
+                "window Studio.LaterWindow creatable [LaterWindow.Count,LaterWindow.note,ToolWindow.Zoom]",
+            },
+            declared.Entries));
+    }
+
+    [Fact]
+    public void LifecycleHooks_EmitInFixedOrder_WithExecutionOrderOverride()
+    {
+        // Declared out of order: the table lists the reload's hooks in the
+        // order they run, then [ExecutionOrder] (the method's over its
+        // class's), then type full name, then method name.
+        const string source = """
+            using Acacia.Editor;
+            using Acacia.Engine;
+
+            namespace Studio
+            {
+                public static class Beta
+                {
+                    [OnCodeInitializing] public static void Initialize() { }
+                    [OnCodeLoaded] public static void Loaded() { }
+                    [OnCodeUnloading] public static void Unloading() { }
+                    [OnCodeDeinitializing] public static void Deinitialize() { }
+                }
+
+                public static class Alpha
+                {
+                    [OnCodeInitializing, ExecutionOrder(10)] public static void Late() { }
+                    [OnCodeInitializing] public static void Initialize() { }
+                    [OnCodeDeinitializing] public static void Deinitialize() { }
+                }
+
+                [ExecutionOrder(-10)]
+                public static class Zeta
+                {
+                    [OnCodeInitializing] public static void Initialize() { }
+                    [OnCodeInitializing, ExecutionOrder(20)] public static void Last() { }
+                }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared => Assert.Equal(
+            new[]
+            {
+                "hook CodeDeinitializing Studio.Alpha Deinitialize 0",
+                "hook CodeDeinitializing Studio.Beta Deinitialize 0",
+                "hook CodeUnloading Studio.Beta Unloading 0",
+                "hook CodeLoaded Studio.Beta Loaded 0",
+                "hook CodeInitializing Studio.Zeta Initialize -10",
+                "hook CodeInitializing Studio.Alpha Initialize 0",
+                "hook CodeInitializing Studio.Beta Initialize 0",
+                "hook CodeInitializing Studio.Alpha Late 10",
+                "hook CodeInitializing Studio.Zeta Last 20",
             },
             declared.Entries));
     }

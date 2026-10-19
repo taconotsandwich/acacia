@@ -851,7 +851,6 @@ files = [
   "CallbackEditorHostTransport.cs",
   "EditorAssets.cs",
   "EditorDeclarations.cs",
-  "EditorPlugin.cs",
   "EditorPluginBootstrap.cs",
   "EditorPluginLoadContext.cs",
   "EditorPluginLiveHost.cs",

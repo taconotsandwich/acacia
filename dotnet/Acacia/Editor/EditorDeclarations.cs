@@ -99,7 +99,7 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorHookEntry> hooks = new();
     private readonly List<EditorCommandEntry> commands = new();
     private readonly List<MenuItemDescriptor> menuItems = new();
-    private readonly List<Func<EditorPlugin>> plugins = new();
+    private readonly List<EditorWindowEntry> windows = new();
 
     private EditorDeclarationTable()
     {
@@ -107,7 +107,7 @@ public sealed class EditorDeclarationTable
 
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
-    internal IReadOnlyList<Func<EditorPlugin>> Plugins => plugins;
+    internal IReadOnlyList<EditorWindowEntry> Windows => windows;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -118,7 +118,14 @@ public sealed class EditorDeclarationTable
     public void MenuItem(string path, string commandId, int order) =>
         menuItems.Add(new MenuItemDescriptor(path, commandId, order));
 
-    public void Plugin(Func<EditorPlugin> create) => plugins.Add(create);
+    /// <summary>
+    /// An <see cref="EditorWindow"/> subclass and the fields a reload keeps:
+    /// its public and <c>[SerializeField]</c> instance fields that are not
+    /// <c>[NonSerialized]</c>. <paramref name="create"/> is null when the
+    /// window has no parameterless constructor the generated code can call.
+    /// </summary>
+    public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields) =>
+        windows.Add(new EditorWindowEntry(windowType, create, fields));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)
@@ -170,3 +177,24 @@ public sealed class EditorDeclarationTable
 internal sealed record EditorHookEntry(EditorHook Hook, string TypeName, string MethodName, int Order, Action Run);
 
 internal sealed record EditorCommandEntry(CommandDescriptor Descriptor, Action Run);
+
+internal sealed record EditorWindowEntry(Type WindowType, Func<EditorWindow>? Create, IReadOnlyList<EditorWindowField> Fields);
+
+/// <summary>One window field a reload keeps, bound by its declaring type and name.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+public sealed class EditorWindowField
+{
+    public EditorWindowField(Type declaringType, string name)
+    {
+        Field = declaringType.GetField(
+            name,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            ?? throw new MissingFieldException(declaringType.FullName, name);
+        Key = declaringType.FullName + ":" + name;
+    }
+
+    internal FieldInfo Field { get; }
+
+    /// <summary>The name a captured value is matched by in the reloaded type.</summary>
+    internal string Key { get; }
+}

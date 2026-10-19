@@ -46,22 +46,24 @@ namespace Acacia.SourceGenerator
             public readonly List<Diagnostic> Diagnostics = new List<Diagnostic>();
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
-            public readonly List<EditorPluginModel> Plugins = new List<EditorPluginModel>();
+            public readonly List<EditorWindowModel> Windows = new List<EditorWindowModel>();
 
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Plugins.Count == 0;
+            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Windows.Count == 0;
         }
 
         private sealed class EditorHookModel
         {
-            public EditorHookModel(int hookIndex, string typeName, string methodName, string run)
+            public EditorHookModel(int hookIndex, int order, string typeName, string methodName, string run)
             {
                 HookIndex = hookIndex;
+                Order = order;
                 TypeName = typeName;
                 MethodName = methodName;
                 Run = run;
             }
 
             public int HookIndex { get; }
+            public int Order { get; }
             public string TypeName { get; }
             public string MethodName { get; }
             public string Run { get; }
@@ -81,16 +83,22 @@ namespace Acacia.SourceGenerator
             public string Run { get; }
         }
 
-        private sealed class EditorPluginModel
+        // An EditorWindow subclass, whether the generated code can construct
+        // it, and the fields a reload keeps as (declaring type, field name).
+        private sealed class EditorWindowModel
         {
-            public EditorPluginModel(string typeName, string codeName)
+            public EditorWindowModel(string typeName, string codeName, bool creatable, List<KeyValuePair<string, string>> fields)
             {
                 TypeName = typeName;
                 CodeName = codeName;
+                Creatable = creatable;
+                Fields = fields;
             }
 
             public string TypeName { get; }
             public string CodeName { get; }
+            public bool Creatable { get; }
+            public List<KeyValuePair<string, string>> Fields { get; }
         }
 
         private static void RegisterEditorDeclarations(IncrementalGeneratorInitializationContext context)
@@ -120,14 +128,14 @@ namespace Acacia.SourceGenerator
                 return EditorDeclarationScan.Empty;
             }
 
-            INamedTypeSymbol? pluginBase = compilation.GetTypeByMetadataName(EditorNamespace + ".EditorPlugin");
+            INamedTypeSymbol? windowBase = compilation.GetTypeByMetadataName(EditorNamespace + ".Windows.EditorWindow");
             var scan = new EditorDeclarationScan();
             var menuPaths = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
-                if (pluginBase is not null && InheritsFrom(type, pluginBase))
+                if (windowBase is not null && InheritsFrom(type, windowBase))
                 {
-                    AddEditorPlugin(compilation, scan, type);
+                    AddEditorWindow(compilation, scan, type, windowBase);
                 }
 
                 foreach (ISymbol member in type.GetMembers())
@@ -139,16 +147,21 @@ namespace Acacia.SourceGenerator
                 }
             }
 
+            // The run order within one hook: [ExecutionOrder], then type full
+            // name, then method name, both ordinal.
             scan.Hooks.Sort((left, right) =>
             {
                 int byHook = left.HookIndex.CompareTo(right.HookIndex);
                 if (byHook != 0)
                     return byHook;
+                int byOrder = left.Order.CompareTo(right.Order);
+                if (byOrder != 0)
+                    return byOrder;
                 int byType = string.CompareOrdinal(left.TypeName, right.TypeName);
                 return byType != 0 ? byType : string.CompareOrdinal(left.MethodName, right.MethodName);
             });
             scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
-            scan.Plugins.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
+            scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
             return scan;
         }
 
@@ -185,30 +198,57 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        private static void AddEditorPlugin(Compilation compilation, EditorDeclarationScan scan, INamedTypeSymbol type)
+        // A window the generated code can name is listed with the fields a
+        // reload keeps, by the rule script fields follow. A generic window, or
+        // one nested out of the assembly's reach, is not listed and reopens
+        // fresh after a reload.
+        private static void AddEditorWindow(
+            Compilation compilation,
+            EditorDeclarationScan scan,
+            INamedTypeSymbol type,
+            INamedTypeSymbol windowBase)
         {
-            if (type.IsAbstract)
+            if (type.IsAbstract || IsInGenericType(type) ||
+                !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 return;
 
-            string name = type.ToDisplayString();
-            string? error = null;
-            if (IsInGenericType(type))
-                error = $"Editor plugin '{name}' must not be generic.";
-            else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
-                error = $"Editor plugin '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
-            else if (!type.InstanceConstructors.Any(ctor =>
-                         ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly)))
-                error = $"Editor plugin '{name}' must have a public or internal parameterless constructor.";
-
-            if (error is not null)
+            var fields = new List<KeyValuePair<string, string>>();
+            for (INamedTypeSymbol? current = type;
+                 current is not null && !SymbolEqualityComparer.Default.Equals(current, windowBase);
+                 current = current.BaseType)
             {
-                ReportEditorDeclaration(scan, type, error);
-                return;
+                string declaring = current.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                foreach (IFieldSymbol field in current.GetMembers().OfType<IFieldSymbol>())
+                {
+                    if (!field.IsImplicitlyDeclared && IsSerializableAggregateField(field))
+                        fields.Add(new KeyValuePair<string, string>(declaring, field.Name));
+                }
             }
 
-            scan.Plugins.Add(new EditorPluginModel(
+            bool creatable = type.InstanceConstructors.Any(ctor =>
+                ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly));
+            scan.Windows.Add(new EditorWindowModel(
                 MetadataFullName(type),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                creatable,
+                fields));
+        }
+
+        // [ExecutionOrder] on the hook method, else on its class; 0 without one.
+        private static int HookOrder(IMethodSymbol method)
+        {
+            foreach (ISymbol symbol in new ISymbol[] { method, method.ContainingType })
+            {
+                foreach (AttributeData attribute in symbol.GetAttributes())
+                {
+                    if (IsExactEngineType(attribute.AttributeClass, "ExecutionOrderAttribute") &&
+                        attribute.ConstructorArguments.Length == 1 &&
+                        attribute.ConstructorArguments[0].Value is int order)
+                        return order;
+                }
+            }
+
+            return 0;
         }
 
         private static void AddEditorMethod(
@@ -237,6 +277,7 @@ namespace Acacia.SourceGenerator
                 {
                     scan.Hooks.Add(new EditorHookModel(
                         hookIndex,
+                        HookOrder(method),
                         MetadataFullName(method.ContainingType),
                         method.Name,
                         run));
@@ -371,7 +412,8 @@ namespace Acacia.SourceGenerator
                 sb.Append("            table.Hook(global::Acacia.Editor.EditorHook.")
                     .Append(EditorHookAttributes[hook.HookIndex].Value).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(hook.TypeName, true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(hook.MethodName, true)).Append(", 0, ")
+                    .Append(SymbolDisplay.FormatLiteral(hook.MethodName, true)).Append(", ")
+                    .Append(hook.Order.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(", ")
                     .Append(hook.Run).AppendLine(");");
             }
 
@@ -391,9 +433,20 @@ namespace Acacia.SourceGenerator
                     .AppendLine(");");
             }
 
-            foreach (EditorPluginModel plugin in scan.Plugins)
+            foreach (EditorWindowModel window in scan.Windows)
             {
-                sb.Append("            table.Plugin(static () => new ").Append(plugin.CodeName).AppendLine("());");
+                sb.Append("            table.Window(typeof(").Append(window.CodeName).Append("), ")
+                    .Append(window.Creatable ? "static () => new " + window.CodeName + "()" : "null")
+                    .AppendLine(", new global::Acacia.Editor.EditorWindowField[]")
+                    .AppendLine("            {");
+                foreach (KeyValuePair<string, string> field in window.Fields)
+                {
+                    sb.Append("                new global::Acacia.Editor.EditorWindowField(typeof(")
+                        .Append(field.Key).Append("), ")
+                        .Append(SymbolDisplay.FormatLiteral(field.Value, true)).AppendLine("),");
+                }
+
+                sb.AppendLine("            });");
             }
 
             sb.AppendLine("        }");

@@ -2,7 +2,7 @@ use super::*;
 use crate::session_thread::SessionThread;
 
 #[test]
-fn plugin_enable_reload_and_disable_can_call_the_live_editor() {
+fn code_hooks_on_load_reload_and_shutdown_can_call_the_live_editor() {
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -17,12 +17,14 @@ fn plugin_enable_reload_and_disable_can_call_the_live_editor() {
             r#"
 using Acacia.Editor;
 using Acacia.Editor.Diagnostics;
-public sealed class LiveLifecyclePlugin : EditorPlugin {{
-    public override void OnEnable(EditorPluginContext editor) {{
+public static class LiveLifecycleHooks {{
+    [OnCodeInitializing]
+    private static void Initialize() {{
         EditorConsole.Clear();
         System.IO.File.AppendAllText({marker_literal}, "enable\n");
     }}
-    public override void OnDisable(EditorPluginContext editor) {{
+    [OnCodeDeinitializing]
+    private static void Deinitialize() {{
         EditorConsole.Clear();
         System.IO.File.AppendAllText({marker_literal}, "disable\n");
     }}
@@ -45,7 +47,7 @@ public sealed class LiveLifecyclePlugin : EditorPlugin {{
     let thread = SessionThread::spawn_services(move || {
         let prepared = crate::startup::prepare_editor(&project_path, true)
             .map_err(|error| error.to_string())?;
-        // Preparation must not execute plugin code before the services exist.
+        // Preparation must not run editor code before the services exist.
         assert!(!project_path.join("lifecycle.txt").exists());
         std::rc::Rc::try_unwrap(crate::startup::tests::services_for_session(
             prepared.session,
@@ -65,11 +67,11 @@ public sealed class LiveLifecyclePlugin : EditorPlugin {{
         .unwrap();
     assert_eq!(
         std::fs::read_to_string(&marker).unwrap(),
-        "enable\nenable\ndisable\n"
+        "enable\ndisable\nenable\n"
     );
     thread.stop().unwrap();
     assert_eq!(
         std::fs::read_to_string(&marker).unwrap(),
-        "enable\nenable\ndisable\ndisable\n"
+        "enable\ndisable\nenable\ndisable\n"
     );
 }

@@ -103,7 +103,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
 
     private static Assembly? SharedContract(AssemblyName requested)
     {
-        foreach (var assembly in new[] { typeof(EditorPlugin).Assembly, typeof(Entity).Assembly })
+        foreach (var assembly in new[] { typeof(EditorDeclarationTable).Assembly, typeof(Entity).Assembly })
         {
             if (AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), requested))
             {

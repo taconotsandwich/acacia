@@ -44,14 +44,7 @@ public static partial class EditorPluginBootstrap
         {
             startupError = null;
             var pluginPaths = DecodePluginPaths(pluginPathsJsonPtr, pluginPathsJsonLen);
-            var snapshot = PrepareStartupSession(pluginPaths);
-            var json = JsonSerializer.Serialize(snapshot, JsonOptions);
-            var bytes = Encoding.UTF8.GetBytes(json);
-            resultHandle = System.Runtime.InteropServices.GCHandle.Alloc(
-                bytes,
-                System.Runtime.InteropServices.GCHandleType.Pinned);
-            *resultJsonPtr = (byte*)resultHandle.AddrOfPinnedObject();
-            *resultJsonLen = bytes.Length;
+            WriteResult(PrepareStartupSession(pluginPaths), resultJsonPtr, resultJsonLen);
             return 0;
         }
         catch (Exception ex)
@@ -74,21 +67,51 @@ public static partial class EditorPluginBootstrap
         }
     }
 
+    /// <summary>
+    /// Retire the running session and start the prepared one, in the reload
+    /// order: the old session's unload side, then the new one's load side.
+    /// The result is the new session's full declaration document, with what
+    /// its <c>[OnCodeInitializing]</c> hooks registered.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(CommitStartupDeclarations))]
-    public static int CommitStartupDeclarations()
+    public static unsafe int CommitStartupDeclarations(byte** resultJsonPtr, int* resultJsonLen)
     {
-        lock (StartupGate)
+        if (resultJsonPtr is null || resultJsonLen is null)
         {
-            if (pendingSession is null)
+            return -1;
+        }
+
+        *resultJsonPtr = null;
+        *resultJsonLen = 0;
+        try
+        {
+            startupError = null;
+            lock (StartupGate)
             {
-                return -1;
+                if (pendingSession is null)
+                {
+                    return -1;
+                }
+
+                var next = pendingSession;
+                pendingSession = null;
+                FreeResultHandle();
+                var previous = startupSession;
+                startupSession = null;
+                var windows = previous?.Stop() ?? Array.Empty<EditorWindowState>();
+                startupSession = next;
+                next.Start(windows);
+                WriteResult(next.Declarations, resultJsonPtr, resultJsonLen);
             }
 
-            var previous = startupSession;
-            startupSession = pendingSession;
-            pendingSession = null;
-            previous?.Dispose();
             return 0;
+        }
+        catch (Exception ex)
+        {
+            var message = ex.ToString();
+            startupError = Encoding.UTF8.GetBytes(message);
+            Console.Error.WriteLine("Acacia editor plugin commit failed: " + message);
+            return -2;
         }
     }
 
@@ -124,8 +147,22 @@ public static partial class EditorPluginBootstrap
     }
 
     internal static EditorPluginStartupSession CreateStartupSessionForTesting(
-        IReadOnlyList<string> pluginPaths) =>
-        EditorPluginStartupSession.Create(pluginPaths);
+        IReadOnlyList<string> pluginPaths)
+    {
+        var session = EditorPluginStartupSession.Create(pluginPaths);
+        session.Start(Array.Empty<EditorWindowState>());
+        return session;
+    }
+
+    /// <summary>Reload <paramref name="current"/> as a commit does, without the native host.</summary>
+    internal static EditorPluginStartupSession ReloadForTesting(
+        EditorPluginStartupSession current,
+        IReadOnlyList<string> pluginPaths)
+    {
+        var next = EditorPluginStartupSession.Create(pluginPaths);
+        next.Start(current.Stop());
+        return next;
+    }
 
     private static EditorStartupDeclarations PrepareStartupSession(IReadOnlyList<string> pluginPaths)
     {
@@ -183,7 +220,7 @@ public static partial class EditorPluginBootstrap
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
             InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
             BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
-            hooks.OrderBy(hook => hook.Hook).ThenBy(hook => hook.Order).Select(ToDto).ToArray(),
+            hooks.Select(ToDto).ToArray(),
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
@@ -318,6 +355,20 @@ public static partial class EditorPluginBootstrap
         }
     }
 
+    // The document stays pinned for the native caller until the next load,
+    // commit or free.
+    private static unsafe void WriteResult(
+        EditorStartupDeclarations declarations,
+        byte** resultJsonPtr,
+        int* resultJsonLen)
+    {
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(declarations, JsonOptions));
+        resultHandle = System.Runtime.InteropServices.GCHandle.Alloc(
+            bytes,
+            System.Runtime.InteropServices.GCHandleType.Pinned);
+        *resultJsonPtr = (byte*)resultHandle.AddrOfPinnedObject();
+        *resultJsonLen = bytes.Length;
+    }
 
 }
 

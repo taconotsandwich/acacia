@@ -485,55 +485,15 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void EditorPluginContext_ExposesRegistrationSpine()
+    public void EditorPlugin_IsReplacedByCodeHooks()
     {
-        var properties = typeof(EditorPluginContext).GetProperties(BindingFlags.Public | BindingFlags.Instance);
-        var methods = typeof(EditorPluginContext).GetMethods(
-            BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        var editor = typeof(EditorDeclarationTable).Assembly;
 
+        Assert.Null(editor.GetType("Acacia.Editor.EditorPlugin"));
+        Assert.Null(editor.GetType("Acacia.Editor.EditorPluginContext"));
         Assert.Equal(
-            new[]
-            {
-                "Assets",
-                "Build",
-                "Commands",
-                "Creation",
-                "Inspectors",
-                "Menus",
-                "PlayMode",
-                "Shortcuts",
-                "Viewports",
-                "Windows",
-            },
-            properties.Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray());
-        Assert.DoesNotContain(methods, method => !method.IsSpecialName);
-
-        Assert.Contains(typeof(EditorCommandRegistry).GetMethods(), method => method.Name == "Register");
-        Assert.Contains(typeof(EditorMenuRegistry).GetMethods(), method => method.Name == "Add");
-        Assert.Contains(typeof(EditorShortcutRegistry).GetMethods(), method => method.Name == "Bind");
-        Assert.Contains(typeof(EditorWindowRegistrationRegistry).GetMethods(), method => method.Name == "Register");
-        Assert.Contains(typeof(EditorCreationRegistry).GetMethods(), method => method.Name == "RegisterNode");
-        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterAction");
-        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPreviewProvider");
-        Assert.DoesNotContain(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterImporter");
-        Assert.DoesNotContain(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPostprocessor");
-        Assert.Contains(typeof(EditorInspectorRegistry).GetMethods(), method => method.Name == "Register");
-        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterTool");
-        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterOverlay");
-        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterGizmo");
-        Assert.Contains(typeof(EditorBuildRegistry).GetMethods(), method => method.Name == "RegisterProcessor");
-        Assert.Contains(typeof(EditorPlayModeRegistry).GetMethods(), method => method.Name == "RegisterStateChanged");
-        Assert.Contains(typeof(EditorPlayModeRegistry).GetMethods(), method => method.Name == "UnregisterStateChanged");
-    }
-
-    [Fact]
-    public void EditorPluginLifecycle_RequiresExplicitEnableAndDisable()
-    {
-        var enable = typeof(EditorPlugin).GetMethod(nameof(EditorPlugin.OnEnable))!;
-        var disable = typeof(EditorPlugin).GetMethod(nameof(EditorPlugin.OnDisable))!;
-
-        Assert.True(enable.IsAbstract);
-        Assert.True(disable.IsAbstract);
+            AttributeTargets.Class | AttributeTargets.Method,
+            typeof(ExecutionOrderAttribute).GetCustomAttribute<AttributeUsageAttribute>()!.ValidOn);
     }
 
     [Fact]

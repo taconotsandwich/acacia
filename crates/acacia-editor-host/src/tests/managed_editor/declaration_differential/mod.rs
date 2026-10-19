@@ -16,7 +16,7 @@ mod managed_reload;
 mod recovery;
 mod windows;
 
-static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 use super::*;
 
@@ -27,7 +27,7 @@ use super::*;
 /// declaration. Naming the fixture assembly after the Rust fixture's plugin is
 /// what lets that field take part in the comparison like every other: the
 /// difference against the pluginless document is this one name on both sides.
-const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
+pub(super) const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
 
 /// The C# fixture plugin, kept beside this module as real C# so it reads and
 /// diffs as C#. It declares the same twelve declarations as the Rust fixture in
@@ -219,7 +219,7 @@ fn pretty(json: &str) -> String {
 /// looks under the current directory, which for a cargo test is the crate
 /// directory and never the workspace root, so the workspace's build is handed to
 /// the host through the environment variable that same function reads.
-fn managed_editor_dir() -> PathBuf {
+pub(super) fn managed_editor_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         if let Some(dir) = resolve_dotnet_dir() {
@@ -258,7 +258,11 @@ fn managed_editor_dir() -> PathBuf {
 /// editor's csproj: the differential compares against the editor the host loads,
 /// and referencing what is already built keeps the fixture build to one small
 /// assembly with nothing to restore.
-fn build_fixture_assembly(dotnet_dir: &Path, directory: &Path, plugin_source: &str) -> PathBuf {
+pub(super) fn build_fixture_assembly(
+    dotnet_dir: &Path,
+    directory: &Path,
+    plugin_source: &str,
+) -> PathBuf {
     let project = directory.join("fixture.csproj");
     write(&project, &fixture_project(dotnet_dir));
     write(&directory.join("FixturePlugin.cs"), plugin_source);
@@ -278,7 +282,7 @@ fn build_fixture_assembly(dotnet_dir: &Path, directory: &Path, plugin_source: &s
     assembly
 }
 
-fn fixture_project(dotnet_dir: &Path) -> String {
+pub(super) fn fixture_project(dotnet_dir: &Path) -> String {
     let mut references: Vec<String> = std::fs::read_dir(dotnet_dir)
         .expect("read the managed editor directory")
         .filter_map(|entry| entry.ok())
@@ -344,7 +348,7 @@ fn source_generator_dll() -> PathBuf {
     .clone()
 }
 
-fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
+pub(super) fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
     let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("the pinned .NET SDK must be available to build the C# fixture");
     let output = sdk
@@ -375,7 +379,7 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn write(path: &Path, contents: &str) {
+pub(super) fn write(path: &Path, contents: &str) {
     std::fs::write(path, contents)
         .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }

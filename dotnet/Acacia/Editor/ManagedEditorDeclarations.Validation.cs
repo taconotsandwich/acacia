@@ -124,6 +124,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         RequireId(descriptor.Id, "command id");
         RequireText(descriptor.DisplayName, "command display name");
         RequireText(descriptor.Category, "command category");
+        RequireNotNull(descriptor.Description, "command description");
     }
 
     private static void ValidateMenuItem(MenuItemDescriptor descriptor)
@@ -199,6 +200,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         foreach (var component in components)
         {
             ValidateComponent(component, "node creation component");
+            RequireNotNull(component.DisplayName, "node creation component display name");
         }
     }
 
@@ -267,6 +269,17 @@ internal sealed partial class ManagedEditorDeclarationHost
         if (value.Trim() != value)
         {
             throw new ArgumentException($"{label} must not contain leading or trailing whitespace.");
+        }
+    }
+
+    // Hooks register after the old code has stopped, so a value the
+    // declaration document cannot carry is refused here, where it fails only
+    // the registration that made it.
+    private static void RequireNotNull(string? value, string label)
+    {
+        if (value is null)
+        {
+            throw new ArgumentException($"{label} must not be null.");
         }
     }
 

@@ -26,7 +26,6 @@
     <Compile Include="CallbackEditorHostTransport.cs" />
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorDeclarations.cs" />
-    <Compile Include="EditorPlugin.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
     <Compile Include="EditorPluginLoadContext.cs" />
     <Compile Include="EditorPluginLiveHost.cs" />

@@ -1,20 +1,12 @@
 use super::*;
 
-fn source(marker: &Path, generation: &str, fail: bool) -> String {
+fn source(marker: &Path, generation: &str) -> String {
     include_str!("window_fixture.cs")
         .replace(
             "MARKER",
             &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
         )
         .replace("GENERATION", generation)
-        .replace(
-            "FAILURE",
-            if fail {
-                "throw new InvalidOperationException(\"reject candidate\");"
-            } else {
-                ""
-            },
-        )
 }
 
 #[test]
@@ -25,8 +17,7 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("windows.txt");
-    let assembly =
-        build_fixture_assembly(&dotnet, fixture.path(), &source(&marker, "first", false));
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source(&marker, "first"));
     let services =
         crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
     let install = || {
@@ -121,30 +112,41 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
 
     write(
         &fixture.path().join("FixturePlugin.cs"),
-        &source(&marker, "rejected", true),
+        &source(&marker, "rejected"),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     assert!(CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .startup_declarations(Some(&assembly), &|_| {
+            Err(ManagedEditorLoadError::Project("rejected".into()))
+        })
         .is_err());
     services.sync_extension_windows();
-    assert_eq!(drain(), "rejected:startup:enable\nrejected:startup:gui\nrejected:startup:disable\nrejected:plugin-disable\n");
+    assert!(
+        drain().is_empty(),
+        "a rejected candidate must run none of its code nor stop the running one"
+    );
     assert!(open_windows().unwrap().contains("main"));
 
     write(
         &fixture.path().join("FixturePlugin.cs"),
-        &source(&marker, "next", false),
+        &source(&marker, "next"),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     install();
-    assert_eq!(drain(), "next:startup:enable\nnext:startup:gui\nfirst:main:disable\nfirst:startup:disable\nfirst:plugin-disable\n");
+    // The old code stops before the new code starts, and the windows open
+    // across the reload reopen in the new code without a round trip.
+    assert_eq!(
+        drain(),
+        "first:deinitialize\nfirst:main:disable\nfirst:startup:disable\nnext:startup:enable\nnext:startup:gui\nnext:main:enable\nnext:main:gui\n"
+    );
     services.sync_extension_windows();
-    assert_eq!(drain(), "next:main:enable\nnext:main:gui\n");
+    assert!(drain().is_empty());
+    assert!(services.dock().borrow().is_panel_mounted("main"));
     assert_eq!(services.dock().borrow().title_for("main"), "next main");
     shutdown_startup_session().unwrap();
     shutdown_startup_session().unwrap();
     assert_eq!(
         drain(),
-        "next:main:disable\nnext:startup:disable\nnext:plugin-disable\n"
+        "next:deinitialize\nnext:main:disable\nnext:startup:disable\n"
     );
 }
