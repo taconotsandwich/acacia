@@ -14,6 +14,10 @@
 // Types inlined here; must stay in sync with `GpuLight2D` in
 // `crates/acacia-light2d/src/light_buffer.rs`.
 //
+// `sprite_color` holds premultiplied linear light. The pass lights it in
+// linear light, and `TARGET_NEEDS_SRGB_ENCODE` encodes the result for a target
+// whose format does not encode on store.
+//
 // Shadow encoding (Phase 5): `light.spot_angles[1]` carries the shadow-map
 // row index for point lights — `-1.0` if the light is not shadow-casting,
 // otherwise `0.0..15.0`. See `crates/acacia-light2d/src/frame_prep.rs`.
@@ -81,12 +85,33 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
 
 // -- Fragment stage --------------------------------------------------------
 
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let cutoff = vec3<f32>(0.0031308);
+    let srgb_lo = c * 12.92;
+    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(srgb_hi, srgb_lo, c <= cutoff);
+}
+
+// `color`, premultiplied linear light, as the target stores it. A target that
+// does not encode on store gets the encoded colour, premultiplied again so the
+// blend still lays it over what the target holds.
+fn target_color(color: vec4<f32>) -> vec4<f32> {
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    if (color.a <= 0.0) {
+        return vec4<f32>(linear_to_srgb(color.rgb), color.a);
+    }
+    return vec4<f32>(linear_to_srgb(color.rgb / color.a) * color.a, color.a);
+#else
+    return color;
+#endif
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let sprite = textureSample(sprite_color_texture, sprite_color_sampler, in.uv);
     let count = light_buffer.count;
     if (count == 0u) {
-        return sprite;
+        return target_color(sprite);
     }
 
     // sprite_normal is `Rgba16Float`: the sprite shader writes the normalized
@@ -171,5 +196,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
 
-    return vec4<f32>(lit, sprite.a);
+    return target_color(vec4<f32>(lit, sprite.a));
 }

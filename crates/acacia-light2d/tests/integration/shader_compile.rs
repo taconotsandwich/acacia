@@ -19,8 +19,8 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // light2d + shadow2d, one static variant each.
-    assert_eq!(total, 2);
+    // light2d for linear and encoded outputs, plus shadow2d.
+    assert_eq!(total, 3);
 }
 
 #[test]

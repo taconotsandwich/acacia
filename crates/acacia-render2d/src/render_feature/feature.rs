@@ -225,9 +225,10 @@ impl RenderFeature for RenderFeature2D {
         // 2D lighting composites onto the tone-mapped image, so it cannot
         // light the sprites drawn among a 3D camera's meshes before that.
         let lit = self.layer != Render2DLayer::World3D && light2d_active(world);
-        // The lighting pass composites the lit sprites onto the display image.
+        // The lighting pass lights the sprites in linear light and stores
+        // them in the display image it composites them onto.
         let space = if lit {
-            SpriteTargetSpace::Display
+            SpriteTargetSpace::Linear
         } else {
             render2d_target_space(&self.target)
         };
@@ -242,18 +243,19 @@ impl RenderFeature for RenderFeature2D {
             Some(job) if camera2d_clears_color(&job.camera) => {
                 let background = job.camera.background_color;
                 if graph.color_clear().is_some() {
-                    // A lit camera's lighting pass writes the output the
-                    // graph clears.
-                    let output_format = if lit {
-                        acacia_render::graph_output_format(graph, world)
-                            .unwrap_or(settings.ldr_format)
+                    // A lit camera's lighting pass writes the display image
+                    // the graph clears.
+                    let (output_format, output_space) = if lit {
+                        let format = acacia_render::graph_output_format(graph, world)
+                            .unwrap_or(settings.ldr_format);
+                        (format, SpriteTargetSpace::Display)
                     } else {
-                        format
+                        (format, space)
                     };
                     graph.set_clear_color(camera2d_clear_color(
                         background,
                         output_format,
-                        space,
+                        output_space,
                         color_scale,
                     ));
                 } else {

@@ -37,7 +37,7 @@ pub fn compile_tilemap_shader(
     space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
     let name = match space {
-        SpriteTargetSpace::Display => TILEMAP_SHADER,
+        SpriteTargetSpace::Display | SpriteTargetSpace::Linear => TILEMAP_SHADER,
         SpriteTargetSpace::SceneReferred => TILEMAP_SCENE_REFERRED_SHADER,
     };
     let package = shaders
@@ -193,6 +193,7 @@ pub(crate) const TILEMAP_SCENE_REFERRED_SHADER: &str = "tilemap_scene_referred";
 fn target_defines(color_format: TextureFormat, space: SpriteTargetSpace) -> BTreeSet<String> {
     let define = match space {
         SpriteTargetSpace::SceneReferred => Some("SCENE_REFERRED_TARGET"),
+        SpriteTargetSpace::Linear => None,
         SpriteTargetSpace::Display if color_format.is_srgb() => None,
         SpriteTargetSpace::Display => Some("TARGET_NEEDS_SRGB_ENCODE"),
     };

@@ -91,8 +91,8 @@ impl RenderFeature for LightRenderFeature2D {
                 .ldr_format
         };
         let target: &str = &self.target;
-        let shader_package = crate::shader_package::fixed(world, "light2d");
-        let view_stream = self.view.clone();
+        let shader_package =
+            crate::shader_package::variant(world, "light2d", light2d_defines(format));
 
         graph.add_pass("light2d", move |b| {
             b.read("sprite_color");
@@ -195,6 +195,17 @@ impl RenderFeature for LightRenderFeature2D {
             });
         });
     }
+}
+
+/// The defines the lighting pass compiles with for a `format` target: the lit
+/// sprites are linear light, which a format that does not encode to sRGB on
+/// store takes encoded.
+fn light2d_defines(format: acacia_gpu::api::TextureFormat) -> std::collections::BTreeSet<String> {
+    let mut defines = std::collections::BTreeSet::new();
+    if !format.is_srgb() {
+        defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
+    }
+    defines
 }
 
 struct LightDrawResources2D {

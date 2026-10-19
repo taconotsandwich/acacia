@@ -90,6 +90,17 @@ pub(super) fn render2d_app(
     registries: &[CrateRegistry],
     pipeline: RenderPipeline,
 ) -> App {
+    let mut app = render2d_resources(gpu, registries, pipeline);
+    add_render2d_plugins(&mut app);
+    app
+}
+
+/// The app [`render2d_app`] builds, without its plugins.
+pub(super) fn render2d_resources(
+    gpu: &GpuDevice,
+    registries: &[CrateRegistry],
+    pipeline: RenderPipeline,
+) -> App {
     let shaders = Arc::new(build_shader_library(registries, &[shader_backend(gpu)]).unwrap());
     let mut app = App::new();
     app.add_resource(gpu.clone());
@@ -102,10 +113,14 @@ pub(super) fn render2d_app(
         height: SIZE,
     });
     app.add_resource(PixelsPerUnit(1.0));
+    app
+}
+
+/// The plugins [`render2d_app`] draws with.
+pub(super) fn add_render2d_plugins(app: &mut App) {
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin);
-    app
 }
 
 /// Spawn one white 64x64 tile covering world [-32, 32] on both axes.

@@ -99,7 +99,7 @@ pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
     root_path: "sprite_lit.wgsl",
     root_source: SPRITE_LIT_SHADER_SRC,
     includes: &[],
-    define_sets: DISPLAY_DEFINE_SETS,
+    define_sets: LINEAR_DEFINE_SETS,
 };
 
 /// Every define set [`sprite_defines`] can produce for a display target.
@@ -113,6 +113,11 @@ const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
     &["PREMULTIPLIED_ALPHA"],
     &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
 ];
+
+/// Every define set [`sprite_defines`] can produce for a target holding
+/// linear display light, where only the atlas alpha mode varies.
+#[cfg(feature = "shader-authoring")]
+const LINEAR_DEFINE_SETS: &[&[&str]] = &[&[], &["PREMULTIPLIED_ALPHA"]];
 
 /// Every define set [`sprite_defines`] can produce for a scene-referred
 /// target, where `SCENE_REFERRED_TARGET` writes linear light scaled by the
@@ -186,6 +191,10 @@ pub enum SpriteTargetSpace {
     /// Linear, scene-referred light, as a 3D camera's meshes write it, which a
     /// tone map returns to the display.
     SceneReferred,
+    /// The display's colours as linear light, unencoded whatever the format,
+    /// as the 2D lighting pass reads the lit sprites before it stores them in
+    /// its own target.
+    Linear,
 }
 
 /// Vertex buffer layout for [`SpriteQuadVertex`].
@@ -221,7 +230,7 @@ pub fn compile_sprite_shader(
     space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
     let name = match space {
-        SpriteTargetSpace::Display => SPRITE_SHADER,
+        SpriteTargetSpace::Display | SpriteTargetSpace::Linear => SPRITE_SHADER,
         SpriteTargetSpace::SceneReferred => SPRITE_SCENE_REFERRED_SHADER,
     };
     let package = shaders
@@ -237,9 +246,10 @@ pub fn compile_sprite_shader(
 }
 
 /// Resolve the baked lit (MRT) sprite package for `color_format` and
-/// `alpha_mode`. It emits `@location(0)` color and `@location(1)` float normal
-/// (`Rgba16Float`; see [`SPRITE_NORMAL_FORMAT`]). Used by sprite pipelines
-/// built with `lit: true` when `LightPlugin2D` is installed.
+/// `alpha_mode`. It emits `@location(0)` color, as linear light for the 2D
+/// lighting pass to light and encode for its target, and `@location(1)` float
+/// normal (`Rgba16Float`; see [`SPRITE_NORMAL_FORMAT`]). Used by sprite
+/// pipelines built with `lit: true` when `LightPlugin2D` is installed.
 pub fn compile_sprite_lit_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
@@ -249,7 +259,7 @@ pub fn compile_sprite_lit_shader(
     let package = shaders
         .package(&VariantKey::new(
             "sprite_lit",
-            sprite_defines(color_format, alpha_mode, SpriteTargetSpace::Display),
+            sprite_defines(color_format, alpha_mode, SpriteTargetSpace::Linear),
         ))?
         .clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
@@ -582,7 +592,7 @@ fn sprite_defines(
         SpriteTargetSpace::Display if !color_format.is_srgb() => {
             defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
         }
-        SpriteTargetSpace::Display => {}
+        SpriteTargetSpace::Display | SpriteTargetSpace::Linear => {}
     }
     if alpha_mode == AlphaMode::Premultiplied {
         defines.insert("PREMULTIPLIED_ALPHA".to_string());

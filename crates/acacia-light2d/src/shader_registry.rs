@@ -2,11 +2,14 @@
 //!
 //! Declares the WGSL modules this crate feeds to `wgpu` so they are
 //! statically enumerable for AOT composition and validation via
-//! [`acacia_shader::validate_variant_set`]. Both feed sites hand a plain
-//! static module to the GPU with no imports or defines:
+//! [`acacia_shader::validate_variant_set`]. Both feed sites hand a static
+//! module with no imports to the GPU:
 //!
-//! * `render_feature.rs` — the 2D lighting composite (`light2d.wgsl`).
-//! * `shadow_pass.rs` — the 2D shadow-geometry pass (`shadow2d.wgsl`).
+//! * `render_feature.rs` — the 2D lighting composite (`light2d.wgsl`), with
+//!   `TARGET_NEEDS_SRGB_ENCODE` for a target whose format does not encode to
+//!   sRGB on store.
+//! * `shadow_pass.rs` — the 2D shadow-geometry pass (`shadow2d.wgsl`), with
+//!   no defines.
 //!
 //! Sources are the minified `OUT_DIR` copies — byte-identical to what the
 //! feed sites hand to `wgpu` — and canonical paths follow the workspace
@@ -24,7 +27,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         root_path: "shaders/light2d/light2d.wgsl",
         root_source: LIGHT2D,
         includes: &[],
-        define_sets: &[&[]],
+        define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     ShaderVariantSet {
         name: "shadow2d",

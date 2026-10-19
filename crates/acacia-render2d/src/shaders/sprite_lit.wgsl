@@ -21,6 +21,9 @@
 // bitangent = (+Y), surface normal = (+Z out of screen). A sampled tangent-
 // space normal of (0, 0, 1) (i.e. neutral) maps to view-space (+Z), matching
 // the implicit normal a non-normal-mapped sprite would emit.
+//
+// The color output is linear light, whatever the attachment's format: the
+// `light2d` pass lights it and encodes the result for its own target.
 
 struct ViewUniform {
     view_projection: mat4x4<f32>,
@@ -67,13 +70,6 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     let linear_lo = c / 12.92;
     let linear_hi = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
     return select(linear_hi, linear_lo, c <= cutoff);
-}
-
-fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = vec3<f32>(0.0031308);
-    let srgb_lo = c * 12.92;
-    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
-    return select(srgb_hi, srgb_lo, c <= cutoff);
 }
 
 fn safe_normalize(v: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
@@ -171,26 +167,17 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     // Fill mixes toward the fill colour and keeps the alpha mask (see
     // sprite.wgsl).
 #ifdef PREMULTIPLIED_ALPHA
-#ifdef TARGET_NEEDS_SRGB_ENCODE
-    let fill_linear = srgb_to_linear(in.fill.rgb * sampled.a);
-#else
     let fill_linear = srgb_to_linear(in.fill.rgb) * sampled.a;
-#endif
 #else
     let fill_linear = srgb_to_linear(in.fill.rgb);
 #endif
     let filled = mix(color, fill_linear, in.fill.a);
-#ifdef TARGET_NEEDS_SRGB_ENCODE
-    let encoded = linear_to_srgb(filled);
-#else
-    let encoded = filled;
-#endif
     // Premultiplied atlases blend `(One, OneMinusSrcAlpha)`, so the tint alpha
-    // scales the encoded RGB as well (see sprite.wgsl).
+    // scales the RGB as well (see sprite.wgsl).
 #ifdef PREMULTIPLIED_ALPHA
-    let rgb = encoded * tint_linear.a;
+    let rgb = filled * tint_linear.a;
 #else
-    let rgb = encoded;
+    let rgb = filled;
 #endif
     out.color = vec4<f32>(rgb, sampled.a * tint_linear.a);
     out.normal = vec4<f32>(view_normal, 1.0);
