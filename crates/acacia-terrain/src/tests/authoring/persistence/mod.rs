@@ -495,3 +495,39 @@ fn atomic_write_leaves_no_leftover_tmp_and_full_payload() {
         "leftover .tmp file present at {tmp_path:?} after successful write",
     );
 }
+
+/// The plugin runs the collider sync, which consumes the stroke-end latch,
+/// in the same phase as the persistence system, which saves on it. A
+/// latched tile must still reach the disk while both systems run.
+#[cfg(feature = "physics-3d")]
+#[test]
+fn plugin_saves_a_latched_tile_while_the_collider_sync_runs() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let prefix = dir.path().join("tile").to_string_lossy().into_owned();
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::TerrainPlugin);
+    app.world.register_component::<Parent>("Parent");
+    app.world.register_component::<Children>("Children");
+    app.world
+        .register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
+    let terrain_entity = spawn_terrain(&mut app.world, prefix.clone(), /* auto_save */ true);
+    let original = small_tile(UVec2::new(0, 0), u16::MAX / 2);
+    spawn_active_tile(
+        &mut app.world,
+        terrain_entity,
+        UVec2::new(0, 0),
+        original.clone(),
+        /* latched */ true,
+    );
+
+    app.run_once();
+    join_all_writes(&mut app.world);
+
+    let path = PathBuf::from(format!("{prefix}-x0-y0.terrain-tile"));
+    assert!(
+        path.exists(),
+        "the stroke-end latch must reach the persistence system",
+    );
+    let decoded = decode_tile(&std::fs::read(&path).expect("read back")).expect("decode");
+    assert_eq!(decoded, original);
+}

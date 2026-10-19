@@ -155,16 +155,17 @@ impl Plugin for TerrainPlugin3D {
         // in the previous frame.
         app.add_exclusive_system(Phase::EarlyUpdate, despawn_orphaned_terrain_tiles_system);
         app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_sources);
-        #[cfg(feature = "physics-3d")]
-        app.add_exclusive_system(Phase::EarlyUpdate, sync_terrain_colliders_system);
         // Persist authoring edits to disk on stroke end. Reads the
-        // same `pending_collider_rebuild` latch as
-        // `sync_terrain_colliders_system` — the two are independent
-        // (disjoint writes), so ordering is irrelevant. Gated by
-        // `StreamingConfig::auto_save` (default off) so production
-        // play-mode never touches disk; the editor flips the flag.
+        // `pending_collider_rebuild` latch that
+        // `sync_terrain_colliders_system` clears, so it runs first:
+        // registered after the sync, it would never see a latched tile.
+        // Gated by `StreamingConfig::auto_save` (default off) so
+        // production play-mode never touches disk; the editor flips
+        // the flag.
         #[cfg(feature = "authoring")]
         app.add_exclusive_system(Phase::EarlyUpdate, persist_tile_edits_system);
+        #[cfg(feature = "physics-3d")]
+        app.add_exclusive_system(Phase::EarlyUpdate, sync_terrain_colliders_system);
     }
 }
 

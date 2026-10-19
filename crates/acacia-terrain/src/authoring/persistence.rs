@@ -181,12 +181,10 @@ impl PersistWorkers {
 /// permit, encodes the tile via [`encode_tile`] and writes the bytes
 /// to disk on a background thread.
 ///
-/// Runs in `Phase::EarlyUpdate` alongside the physics sync (insertion
+/// Runs in `Phase::EarlyUpdate` before the physics sync (insertion
 /// order is preserved by the schedule). The system does NOT clear the
-/// latch — that's the physics sync's job. Both systems read the same
-/// latch in the same phase; the order is irrelevant because they
-/// touch disjoint state (this writes disk; the physics sync writes
-/// components).
+/// latch — that's the physics sync's job, so this system must run
+/// first to see it.
 ///
 /// Safe to invoke from a headless test (the spawn happens on a
 /// `std::thread` rather than a runtime executor, so no async runtime
