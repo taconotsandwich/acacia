@@ -183,6 +183,22 @@ pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) 
     hovered_node
 }
 
+/// Whether `canvas_position` is on one of `state`'s open popups.
+pub(in crate::systems) fn on_open_popup(
+    state: &MountedUiInstance,
+    canvas_position: [f32; 2],
+) -> bool {
+    let view = state.view();
+    let mut walked = hit_test_canvas_at(state, canvas_position);
+    while let Some(node) = walked {
+        if view.is_open_popup(node) {
+            return true;
+        }
+        walked = view.parent(node);
+    }
+    false
+}
+
 /// Whether a release at `canvas_position` lets go inside what `pressed` is
 /// part of, [`super::reduce::click_owner`], on the layout pointers are hit
 /// tested against: its box where it is drawn, cut by every clip above it,
@@ -499,12 +515,14 @@ pub(in crate::systems) fn canvas_pointer_position(
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
     // A mounted canvas is the content box of its element, wherever that is on
-    // the window, and a point outside the box is not on it.
+    // the window, and its popups, which are the window's. A point outside both
+    // is not on it.
     if let Some(mount) = &state.mount {
         let placement = mount.placement?;
         let [x, y] = placement.to_window?.inverse()?.apply(window_position);
         let [width, height] = placement.size;
-        return ((0.0..=width).contains(&x) && (0.0..=height).contains(&y)).then_some([x, y]);
+        let inside = (0.0..=width).contains(&x) && (0.0..=height).contains(&y);
+        return (inside || on_open_popup(state, [x, y])).then_some([x, y]);
     }
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;

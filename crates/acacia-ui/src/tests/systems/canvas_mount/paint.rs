@@ -9,18 +9,18 @@ use acacia_ui_paint::BatchKind;
 /// hands the GPU.
 const FILL: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 /// The fill of the host's `#cover`, drawn after the panel.
-const COVER: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+pub(super) const COVER: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
 /// One solid fill of `color` the frame drew.
 #[derive(Debug, PartialEq)]
-struct Fill {
-    batch: usize,
-    transform: Option<[f32; 6]>,
-    clip: Option<[f32; 4]>,
-    rect: [f32; 4],
+pub(super) struct Fill {
+    pub(super) batch: usize,
+    pub(super) transform: Option<[f32; 6]>,
+    pub(super) clip: Option<[f32; 4]>,
+    pub(super) rect: [f32; 4],
 }
 
-fn fills(world: &World, color: [f32; 4]) -> Vec<Fill> {
+pub(super) fn fills(world: &World, color: [f32; 4]) -> Vec<Fill> {
     let list = world.resource::<UiDrawList>();
     let list: &UiDrawList = &list;
     list.batches
@@ -49,7 +49,7 @@ fn fills(world: &World, color: [f32; 4]) -> Vec<Fill> {
 }
 
 /// The batches `canvas`'s overlay entry draws.
-fn entry_batches(world: &World, canvas: acacia_core::Entity) -> std::ops::Range<usize> {
+pub(super) fn entry_batches(world: &World, canvas: acacia_core::Entity) -> std::ops::Range<usize> {
     let list = world.resource::<UiOverlayDrawList>();
     let entry = list
         .entries

@@ -51,6 +51,10 @@ pub(crate) struct MountPlacement {
     /// What maps it onto the host's window, in logical window pixels, or
     /// `None` when the host is not a rectangle on a window.
     pub(crate) to_window: Option<Transform>,
+    /// The box its popups are kept inside, in its own space: the box of the
+    /// canvas at the root of its chain of hosts, which is the one a window
+    /// holds. A popup is the window's, not the element's.
+    pub(crate) popup_viewport: [f32; 4],
 }
 
 /// The order canvases are laid out in: every host before the canvases mounted
@@ -142,11 +146,18 @@ fn element_placement(
         absolute_node_coordinates(view, &host.layout_tree, &host.inline_layout, node)?;
     let content = content_rect(&host.layout_tree, taffy_node, coordinates.border_box);
     let to_host = Transform::translation(content.x, content.y).then(coordinates.transform);
+    let size = [content.width.max(0.0), content.height.max(0.0)];
+    let popup_viewport = to_host
+        .inverse()
+        .map_or([0.0, 0.0, size[0], size[1]], |from_host| {
+            from_host.map_rect(host.popup_viewport())
+        });
     Some(MountPlacement {
         node,
-        size: [content.width.max(0.0), content.height.max(0.0)],
+        size,
         to_host,
         to_window: canvas_to_window(host, frame_context).map(|onto| to_host.then(onto)),
+        popup_viewport,
     })
 }
 

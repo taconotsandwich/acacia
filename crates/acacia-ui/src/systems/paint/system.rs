@@ -69,7 +69,7 @@ pub fn ui_paint_system(world: &mut World) {
             overlay_builder.push_layer(0.0, acacia_ui_paint::UiLayerEffect::None);
         }
 
-        super::mount::paint_document(*entity, state, &mut mounts, &mut overlay_builder);
+        super::mount::paint_canvas(*entity, state, &mut mounts, &mut overlay_builder);
         overlay_builder.flush();
         // Editor-only: append the selection outline into this canvas's batch
         // range so the GPU renderer replays it under the same per-mode transform

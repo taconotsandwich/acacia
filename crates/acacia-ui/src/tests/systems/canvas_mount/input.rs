@@ -23,7 +23,7 @@ const ON_PADDING: [f32; 2] = [86.0, 66.0];
 const PAST_PANEL: [f32; 2] = [700.0, 500.0];
 
 /// [`host_world`] with everything routing reads.
-fn input_world() -> (World, acacia_core::Entity) {
+pub(super) fn input_world() -> (World, acacia_core::Entity) {
     let (mut world, host) = host_world();
     world.insert_resource(UiActionStream::new());
     world.insert_resource(acacia_window::WindowInputFrames::default());
@@ -34,7 +34,7 @@ fn input_world() -> (World, acacia_core::Entity) {
 }
 
 /// Every pass from the canvases to their paint, text and popups included.
-fn settle(world: &mut World) {
+pub(super) fn settle(world: &mut World) {
     ui_canvas_sync_system(world);
     ui_frame_context_system(world);
     ui_style_resolution_system(world);
@@ -78,7 +78,7 @@ fn sent(world: &World, kind: UiActionKind) -> Vec<(acacia_core::Entity, u32)> {
 }
 
 /// Press at `position`, report where the press went, and let go.
-fn press(world: &mut World, position: [f32; 2]) -> Vec<(acacia_core::Entity, u32)> {
+pub(super) fn press(world: &mut World, position: [f32; 2]) -> Vec<(acacia_core::Entity, u32)> {
     pointer(world, position, &["LeftButton"]);
     let pressed = sent(world, UiActionKind::PointerDown);
     pointer(world, position, &[]);

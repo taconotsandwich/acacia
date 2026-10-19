@@ -57,8 +57,10 @@ pub struct UICanvas {
 /// units are hundredths of it, and it follows the box as the host lays out,
 /// scrolls and resizes. It is drawn on the window its host is drawn on, in
 /// the host's paint order at that element, so whatever the host paints later
-/// stays above it. While mounted, the canvas's own window, render mode, scale
-/// mode and sort order are not read.
+/// stays above it. Its own popups are the window's: they are placed against
+/// the window, drawn over everything the host draws and pointed at wherever
+/// they are. While mounted, the canvas's own window, render mode, scale mode
+/// and sort order are not read.
 ///
 /// An element that is not shown, a handle that no longer names an element of
 /// the host, or a host that is not placed itself leaves the canvas laid out in

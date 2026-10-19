@@ -46,17 +46,12 @@ pub(super) struct DrawListBuilder {
     /// Everything stated in canvas space -- a transform, a clip, the box a
     /// layer grows to hold -- goes through it on the way in.
     base: Option<acacia_ui_style::Transform>,
-    /// How many of the open clips belong to the canvas the mounted one is
-    /// drawn inside. A mounted canvas's popups start from these rather than
-    /// from nothing: they are drawn inside the box the canvas is mounted in.
-    clip_floor: usize,
 }
 
 /// What [`DrawListBuilder::enter_mount`] replaced, for the matching
 /// [`DrawListBuilder::leave_mount`] to put back.
 pub(super) struct MountScope {
     base: Option<acacia_ui_style::Transform>,
-    clip_floor: usize,
 }
 
 impl DrawListBuilder {
@@ -82,7 +77,6 @@ impl DrawListBuilder {
             canvas_transforms: Vec::new(),
             gradient_sources: Vec::new(),
             base: None,
-            clip_floor: 0,
         }
     }
 
@@ -93,19 +87,20 @@ impl DrawListBuilder {
     /// layers and inside the clips it has open, so the mounted canvas is in
     /// its host's paint order at the element it is mounted at.
     pub(super) fn enter_mount(&mut self, to_host: acacia_ui_style::Transform) -> MountScope {
-        let scope = MountScope {
-            base: self.base,
-            clip_floor: self.clip_floor,
-        };
+        let scope = MountScope { base: self.base };
         self.base = Some(self.base.map_or(to_host, |base| to_host.then(base)));
-        self.clip_floor = self.open_clips.len();
         scope
     }
 
     /// Return to the canvas the matching [`Self::enter_mount`] left.
     pub(super) fn leave_mount(&mut self, scope: MountScope) {
         self.base = scope.base;
-        self.clip_floor = scope.clip_floor;
+    }
+
+    /// What maps the canvas being walked into the one its batches are drawn
+    /// in, or `None` outside every mounted canvas.
+    pub(super) fn base(&self) -> Option<acacia_ui_style::Transform> {
+        self.base
     }
 
     /// Begin the batches of one canvas, whose view slots are numbered from its
@@ -250,12 +245,10 @@ impl DrawListBuilder {
         }
     }
 
-    /// Drop every open clip, so what is pushed next is cut by nothing -- or,
-    /// inside a mounted canvas, by nothing but the box it is mounted in.
+    /// Drop every open clip, so what is pushed next is cut by nothing.
     pub(super) fn clip_to_root(&mut self) {
-        self.open_clips.truncate(self.clip_floor);
-        let clip = self.open_clips.last().copied().unwrap_or(ClipId::ROOT);
-        self.enter_clip(clip);
+        self.open_clips.clear();
+        self.enter_clip(ClipId::ROOT);
     }
 
     /// A batch is drawn under exactly one clip, so changing clip ends the one

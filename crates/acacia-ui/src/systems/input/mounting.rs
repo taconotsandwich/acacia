@@ -3,14 +3,17 @@
 //! A mounted canvas is drawn inside its host at its element, so a pointer
 //! reaches it through its host: inside the element's content box, where the
 //! host's own hit test lands on the element or on what it holds, and so
-//! nowhere a later box or a popup of the host is drawn over it. A pointer that
-//! reaches a mounted canvas is over nothing on its host, the way a pointer over
-//! a nested browsing context has left its parent document. A pointer a canvas
-//! holds stays that canvas's wherever it travels until it lifts.
+//! nowhere a later box or a popup of the host is drawn over it. Its popups are
+//! drawn over the whole window instead, so a pointer on one reaches it
+//! wherever it is. A pointer that reaches a mounted canvas is over nothing on
+//! its hosts, the way a pointer over a nested browsing context has left its
+//! parent document. A pointer a canvas holds stays that canvas's wherever it
+//! travels until it lifts.
 
 use acacia_core::Entity;
 
 use super::frame::{PointerFrame, PointerFrames};
+use super::hit_test::on_open_popup;
 use super::*;
 
 /// Where every pointer is on each canvas of one window, in that canvas's own
@@ -74,18 +77,32 @@ impl Pointing {
                     let position = from_host.apply(at);
                     mine[index] = Some(position);
                     let [width, height] = placement.size;
+                    let in_box = host_reached.get(index) == Some(&true)
+                        && (0.0..=width).contains(&position[0])
+                        && (0.0..=height).contains(&position[1])
+                        && shows(host_state, at, placement.node);
                     reaches[index] = holds(&captures, window, frame, entity, state)
-                        || (host_reached.get(index) == Some(&true)
-                            && !captures.is_bound_elsewhere(window, frame.pointer, entity)
+                        || (!captures.is_bound_elsewhere(window, frame.pointer, entity)
                             && !holds(&captures, window, frame, host, host_state)
-                            && (0.0..=width).contains(&position[0])
-                            && (0.0..=height).contains(&position[1])
-                            && shows(host_state, at, placement.node));
+                            && (in_box || on_open_popup(state, position)));
                 }
             }
-            let host_taken = taken.entry(host).or_insert_with(|| vec![false; count]);
-            for (took, &reach) in host_taken.iter_mut().zip(&reaches) {
-                *took |= reach;
+            // What a canvas takes, every canvas it is mounted in loses: a popup
+            // is drawn over the window, so it can be outside its host's box
+            // and over a host further out.
+            let mut outer = Some(host);
+            for _ in 0..canvases.len() {
+                let Some(current) = outer else {
+                    break;
+                };
+                let took = taken.entry(current).or_insert_with(|| vec![false; count]);
+                for (took, &reach) in took.iter_mut().zip(&reaches) {
+                    *took |= reach;
+                }
+                outer = store
+                    .get(current)
+                    .and_then(|state| state.mount)
+                    .map(|mount| mount.target.host);
             }
             positions.insert(entity, mine);
             reached.insert(entity, reaches);

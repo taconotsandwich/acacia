@@ -408,7 +408,7 @@ impl MountedUiInstance {
         if self.popups.is_empty() {
             return;
         }
-        let viewport = self.last_layout_size.unwrap_or(self.reference_resolution);
+        let viewport = self.popup_viewport();
         let popups: Vec<OpenPopup> = self.popups.open.clone();
         for popup in popups {
             let Some(size) = self.popup_box_size(popup.node) else {
@@ -438,6 +438,20 @@ impl MountedUiInstance {
                 mark_subtree_repaint(self, popup.node);
             }
         }
+    }
+
+    /// The box this canvas's popups are kept inside, in its own space.
+    ///
+    /// A canvas mounted in another keeps them inside the canvas its window
+    /// draws the two in, not inside its element: a popup is drawn over the
+    /// whole window, the way one opened by a component a Slint container
+    /// embeds is.
+    pub(crate) fn popup_viewport(&self) -> [f32; 4] {
+        if let Some(placement) = self.mount.and_then(|mount| mount.placement) {
+            return placement.popup_viewport;
+        }
+        let [width, height] = self.last_layout_size.unwrap_or(self.reference_resolution);
+        [0.0, 0.0, width, height]
     }
 
     /// The box layout gave one popup's own node, which is what a placement is

@@ -18,8 +18,11 @@ public sealed partial class UICanvas
     /// host, clipped to that box, and takes the pointer, wheel, focus and
     /// keys the host routes to it there. Whatever the host draws over the
     /// element, its popups and menus included, stays over the mounted canvas
-    /// and takes input first. While mounted, the canvas is drawn on its
-    /// host's window rather than <see cref="TargetWindow"/>.
+    /// and takes input first. The mounted canvas's own popups, menus and
+    /// tooltips are the window's: they are placed against the window, drawn
+    /// over everything the host draws and take input wherever they are.
+    /// While mounted, the canvas is drawn on its host's window rather than
+    /// <see cref="TargetWindow"/>.
     /// </remarks>
     public UICanvasMount? Mount
     {

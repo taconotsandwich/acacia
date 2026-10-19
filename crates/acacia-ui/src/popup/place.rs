@@ -111,31 +111,34 @@ fn cross_position(
 
 /// Whether the popup opened on `side` lies inside the viewport along the axis
 /// that side opens on.
-fn fits(side: UiPopupSide, anchor: [f32; 4], size: [f32; 2], viewport: [f32; 2], gap: f32) -> bool {
+fn fits(side: UiPopupSide, anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], gap: f32) -> bool {
     let axis = main_axis(side);
     let start = main_position(side, anchor, size, gap);
-    start >= 0.0 && start + size[axis] <= viewport[axis]
+    start >= viewport[axis] && start + size[axis] <= viewport[axis] + viewport[axis + 2]
 }
 
 /// `value` moved the shortest distance that puts a run of `extent` inside
-/// `0..=limit`.
+/// `low..=high`.
 ///
 /// A box longer than the space it is being fitted into cannot be inside it, so
 /// it is pinned to the low edge and overruns the far one: showing its start is
 /// what a reader can use, and showing its end is not.
-fn shift(value: f32, extent: f32, limit: f32) -> f32 {
-    value.min(limit - extent).max(0.0)
+fn shift(value: f32, extent: f32, low: f32, high: f32) -> f32 {
+    value.min(high - extent).max(low)
 }
 
-/// Where `size` lands against `anchor` inside a `viewport`-sized canvas.
+/// Where `size` lands against `anchor` inside `viewport`.
 ///
 /// `anchor` is `[x, y, width, height]` in canvas coordinates; a popup anchored
 /// to a point rather than a box passes a zero-sized one, which every rule below
-/// reads without a case of its own.
+/// reads without a case of its own. `viewport` is the box the popup is kept
+/// inside, in the same coordinates: the canvas itself, or for a canvas
+/// mounted in another, the canvas the window draws them in, so a popup is the
+/// window's rather than its element's.
 pub fn place_popup(
     anchor: [f32; 4],
     size: [f32; 2],
-    viewport: [f32; 2],
+    viewport: [f32; 4],
     placement: UiPopupPlacement,
 ) -> PlacedPopup {
     place(anchor, size, viewport, placement, true)
@@ -147,7 +150,7 @@ pub fn place_popup(
 pub fn place_popup_on_side(
     anchor: [f32; 4],
     size: [f32; 2],
-    viewport: [f32; 2],
+    viewport: [f32; 4],
     placement: UiPopupPlacement,
 ) -> PlacedPopup {
     place(anchor, size, viewport, placement, false)
@@ -156,7 +159,7 @@ pub fn place_popup_on_side(
 fn place(
     anchor: [f32; 4],
     size: [f32; 2],
-    viewport: [f32; 2],
+    viewport: [f32; 4],
     placement: UiPopupPlacement,
     flip: bool,
 ) -> PlacedPopup {
@@ -181,8 +184,8 @@ fn place(
     wanted[axis] = main_position(side, anchor, size, gap);
     wanted[1 - axis] = cross_position(side, placement.alignment, anchor, size);
     let shifted = [
-        shift(wanted[0], size[0], viewport[0]),
-        shift(wanted[1], size[1], viewport[1]),
+        shift(wanted[0], size[0], viewport[0], viewport[0] + viewport[2]),
+        shift(wanted[1], size[1], viewport[1], viewport[1] + viewport[3]),
     ];
     let origin = shifted.map(f32::round);
     PlacedPopup {

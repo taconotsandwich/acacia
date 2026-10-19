@@ -3,8 +3,15 @@
 //! A mounted canvas is drawn as part of its host: where the host's walk
 //! reaches the element, after what the element holds and before its `::after`
 //! box, the mounted document is walked into the host's own batches. So it is
-//! inside every clip the host has open there, under everything the host draws
-//! after the element, and under the host's popups, which are drawn last.
+//! inside every clip the host has open there and under everything the host
+//! draws after the element.
+//!
+//! Its popups are the window's, the way a popup a component opens is in Slint
+//! wherever the component is embedded: they are drawn over everything the
+//! canvas the window holds draws, its own popups included, from a clean clip
+//! and through the map the mounted document was drawn through. The canvases
+//! mounted in one window canvas give theirs in the order their documents were
+//! drawn, so one drawn over another has its popups over the other's too.
 
 use acacia_core::Entity;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
@@ -25,6 +32,10 @@ pub(super) struct Mounts {
     /// The canvas being walked, whose elements the canvases mounted in it
     /// are looked up under.
     canvas: Option<Entity>,
+    /// The mounted canvases the window canvas being walked has drawn, in the
+    /// order it drew them, each with what maps it into that canvas. Their
+    /// popups are drawn once the window canvas has drawn its own.
+    drawn: Vec<(usize, Transform)>,
 }
 
 struct Pending {
@@ -60,6 +71,7 @@ impl Mounts {
         Self {
             pending,
             canvas: None,
+            drawn: Vec::new(),
         }
     }
 
@@ -73,10 +85,54 @@ impl Mounts {
     }
 }
 
-/// Draw `state`'s document, then its open popups over it, into `builder`.
-pub(super) fn paint_document(
+/// Which part of a canvas one walk draws.
+#[derive(Clone, Copy, PartialEq)]
+enum Part {
+    /// The document, with every canvas mounted in it.
+    Document,
+    /// The open popups, over each other in the order they opened.
+    Popups,
+}
+
+/// Draw a canvas a window holds into `builder`: its document, then its open
+/// popups over it, then the open popups of the canvases mounted in it.
+pub(super) fn paint_canvas(
     entity: Entity,
     state: &mut MountedUiInstance,
+    mounts: &mut Mounts,
+    builder: &mut DrawListBuilder,
+) {
+    paint_part(entity, state, Part::Document, mounts, builder);
+    paint_part(entity, state, Part::Popups, mounts, builder);
+    // A popup of a mounted canvas can hold an element another canvas is
+    // mounted at, whose popups then join the end of the list.
+    let mut next = 0;
+    while let Some(&(index, base)) = mounts.drawn.get(next) {
+        next += 1;
+        let Some(mut mounted) = mounts.pending[index].state.take() else {
+            continue;
+        };
+        let scope = builder.enter_mount(base);
+        let entity = mounts.pending[index].entity;
+        paint_part(entity, &mut mounted, Part::Popups, mounts, builder);
+        builder.leave_mount(scope);
+        for node in &mut mounted.nodes {
+            node.dirty.remove(DirtyFlags::PAINT_DIRTY);
+        }
+        mounts.pending[index].state = Some(mounted);
+    }
+    mounts.drawn.clear();
+}
+
+/// Draw one part of `state` into `builder`.
+///
+/// Each popup is drawn from a clean clip and a canvas-space origin: the layer
+/// decided where the box is, and a popup is not confined by the boxes it was
+/// written among.
+fn paint_part(
+    entity: Entity,
+    state: &mut MountedUiInstance,
+    part: Part,
     mounts: &mut Mounts,
     builder: &mut DrawListBuilder,
 ) {
@@ -93,17 +149,17 @@ pub(super) fn paint_document(
         popups: &state.popups,
         text_fields: &state.text_fields,
     };
-    // The document, and then the open popups over it and over each other in
-    // the order they opened. Each popup is drawn from a clean clip and a
-    // canvas-space origin: the layer decided where the box is, and a popup is
-    // not confined by the boxes it was written among.
-    let popups = state
-        .popups
-        .iter()
-        .map(|popup| popup.node)
-        .filter(|&node| view.is_displayed(node));
-    for (index, node) in std::iter::once(state.root()).chain(popups).enumerate() {
-        if index > 0 {
+    let roots: Vec<u32> = match part {
+        Part::Document => vec![state.root()],
+        Part::Popups => state
+            .popups
+            .iter()
+            .map(|popup| popup.node)
+            .filter(|&node| view.is_displayed(node))
+            .collect(),
+    };
+    for node in roots {
+        if part == Part::Popups {
             builder.clip_to_root();
         }
         paint_node_cached(
@@ -127,8 +183,8 @@ pub(super) fn paint_document(
     mounts.canvas = outer;
 }
 
-/// Draw every canvas mounted at `node` of the canvas being walked, in the
-/// content box of the element laid out at `coordinates`.
+/// Draw the document of every canvas mounted at `node` of the canvas being
+/// walked, in the content box of the element laid out at `coordinates`.
 pub(super) fn paint_at(
     mounts: &mut Mounts,
     node: u32,
@@ -160,12 +216,12 @@ pub(super) fn paint_at(
         ]));
         let scope = builder
             .enter_mount(Transform::translation(content.x, content.y).then(coordinates.transform));
-        paint_document(entity, &mut state, mounts, builder);
+        if let Some(base) = builder.base() {
+            mounts.drawn.push((index, base));
+        }
+        paint_part(entity, &mut state, Part::Document, mounts, builder);
         builder.leave_mount(scope);
         builder.pop_clip();
-        for node in &mut state.nodes {
-            node.dirty.remove(DirtyFlags::PAINT_DIRTY);
-        }
         mounts.pending[index].state = Some(state);
     }
 }
