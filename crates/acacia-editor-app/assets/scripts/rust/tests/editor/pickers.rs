@@ -334,6 +334,48 @@ fn combo_picker_fits_its_choices_without_a_search_field() {
     thread.stop().unwrap();
 }
 
+/// A field popup stays as wide as its field while the inspector resizes
+/// under it. The frames that measure the field again and refit the popup
+/// come on their own, with no input after the resize to bring them.
+#[test]
+fn inspector_field_width_settles_without_further_input() {
+    let (mut app, thread, entity) = fixture();
+    attach(&thread, "UICanvas");
+    run_until_idle(&mut app);
+    let field = open_field(&mut app, &thread, entity, "enum");
+    let (_, before) = popup_and_field(&app, entity, &field);
+    {
+        // Drag the splitter on the inspector's left 80px to the left.
+        let dock = app
+            .world
+            .resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let leaf = dock
+            .frames
+            .get_mut(&0)
+            .unwrap()
+            .leaves
+            .iter_mut()
+            .find(|leaf| leaf.selected_panel == "inspector")
+            .unwrap();
+        leaf.x -= 80.0;
+        leaf.w += 80.0;
+    }
+    run_until_idle(&mut app);
+    assert!(is_open(&app, entity));
+    let (popup, anchor) = popup_and_field(&app, entity, &field);
+    assert!(
+        anchor[2] > before[2],
+        "the field widens with the inspector: {before:?} then {anchor:?}"
+    );
+    assert_eq!(
+        popup[2],
+        anchor[2].max(120.0),
+        "the popup follows its field's width"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// Slint's asset field shows its asset in the Assets panel from the open
 /// button, without opening the picker.
 #[test]

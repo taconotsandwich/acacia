@@ -53,9 +53,14 @@ pub fn run_until_idle(app: &mut App) {
             .world
             .get_resource::<acacia_ui::script::UiPresentationSnapshot>()
             .is_some_and(|snapshot| !snapshot.command_results().is_empty());
+    let follow_ups = app
+        .world
+        .get_resource::<acacia_editor_ui::platform::EditorPlatform>()
+        .map(|platform| platform.follow_ups.clone())
+        .unwrap_or_default();
     panic!(
-        "the editor still asks for a frame after {FRAME_CAP} frames; the last one {}, {} and \
-         queued the window commands {commands:?}",
+        "the editor still asks for a frame after {FRAME_CAP} frames; the last one {}, {}, asked \
+         for the next frame for {follow_ups:?} and queued the window commands {commands:?}",
         if news {
             "published snapshot news"
         } else {

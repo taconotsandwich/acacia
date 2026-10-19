@@ -147,6 +147,7 @@ impl Inspector {
         snapshot: &EditorPanelSnapshot,
         collections: &mut UiCollectionRows,
         elements: &crate::elements::Elements,
+        follow_up: &mut crate::follow_up::FollowUp,
     ) {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
         let panel = InspectorPanel::from_snapshot(snapshot, &structure);
@@ -169,8 +170,10 @@ impl Inspector {
             }
             if let Some(anchor) = anchor {
                 commands.declare_access(anchor);
-                // The field's width is read on the next frame.
-                commands.request_frame_after(std::time::Duration::ZERO);
+                follow_up.request(
+                    commands,
+                    "a field popup's field is measured on the next frame",
+                );
             }
             self.picker_anchor = anchor;
         }
@@ -308,7 +311,7 @@ impl Inspector {
             snapshot,
             collections,
         );
-        if let Some(picker) = &self.picker {
+        if let Some(picker) = &mut self.picker {
             let (popup, view, filter) = if picker.components_open() {
                 (
                     "component-picker-popup",
@@ -347,6 +350,8 @@ impl Inspector {
                     }
                     self.picker_popup = Some(popup);
                     self.reset_picker = false;
+                } else {
+                    picker.refit(commands, popup);
                 }
             }
         } else if let Some(popup) = self.picker_popup.take() {

@@ -36,8 +36,10 @@ pub(super) struct Picker {
     view: TreeView,
     pub anchor: Option<UiElementId>,
     /// The width of the field that opened the picker, measured the frame after
-    /// the click; the popup opens once it is known.
+    /// the click; the popup opens once it is known and follows it after.
     pub width: Option<f32>,
+    /// The popup size last applied.
+    fitted: Option<[f32; 2]>,
 }
 
 struct OptionRow {
@@ -63,6 +65,7 @@ impl Picker {
             view: TreeView::default(),
             anchor,
             width: None,
+            fitted: None,
         }
     }
 
@@ -73,6 +76,7 @@ impl Picker {
             view: TreeView::default(),
             anchor: Some(anchor),
             width: None,
+            fitted: None,
         }
     }
 
@@ -107,18 +111,23 @@ impl Picker {
         }
     }
 
-    /// Reads the width of the field that opened the picker once the snapshot
-    /// carries it. Returns whether it was newly measured.
+    /// Reads the width of the field that opened the picker as the snapshot
+    /// carries it, the frame after the field is laid out. Returns whether it
+    /// changed.
     pub fn measure(&mut self, snapshot: &UiPresentationSnapshot) -> bool {
-        if self.width.is_some() || self.components_open() {
+        if self.components_open() {
             return false;
         }
-        self.width = self
+        let width = self
             .anchor
             .and_then(|anchor| snapshot.element(anchor))
             .and_then(|record| record.rect.get())
             .map(|rect| rect.width.get());
-        self.width.is_some()
+        let changed = width.is_some() && width != self.width;
+        if changed {
+            self.width = width;
+        }
+        changed
     }
 
     /// The field popup's size, as Slint sizes each popup against its field:
@@ -139,10 +148,11 @@ impl Picker {
 
     /// Sizes a field popup to the field it opens from and marks that field
     /// open, as Slint's field popups clear the field's hover border.
-    pub fn fit(&self, commands: &mut UiPresentationCommands, popup: UiElementId) {
+    pub fn fit(&mut self, commands: &mut UiPresentationCommands, popup: UiElementId) {
         let (Some(size), Some(anchor)) = (self.popup_size(), self.anchor) else {
             return;
         };
+        self.fitted = Some(size);
         for (name, value) in [("width", size[0]), ("height", size[1])] {
             commands.set_style(
                 popup,
@@ -153,6 +163,13 @@ impl Picker {
             );
         }
         commands.set_class(anchor, "picker-open", true);
+    }
+
+    /// Fits an open field popup again once its field changed width.
+    pub fn refit(&mut self, commands: &mut UiPresentationCommands, popup: UiElementId) {
+        if self.popup_size() != self.fitted {
+            self.fit(commands, popup);
+        }
     }
 
     pub fn searchable(&self) -> bool {
