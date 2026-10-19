@@ -1,4 +1,4 @@
-use super::tool::EditorTool;
+use super::tool::{ToolEntry, ToolIcon};
 use super::{AssetEntry, ConsoleEntry, EditorCommand, EditorState, Node, SelectionState};
 
 impl EditorState {
@@ -355,24 +355,73 @@ impl EditorState {
         });
     }
 
-    pub fn activate_tool(&mut self, id: &str) {
-        let Some(tool) = EditorTool::from_id(id) else {
+    /// Activate the tool `id` names. An id the tool set does not have is a
+    /// console warning and changes nothing.
+    pub fn activate_tool(&mut self, id: &str) -> bool {
+        let Some(tool) = self.tools.get(id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Unknown editor tool {id}"),
                 "toolbar",
             ));
-            return;
+            return false;
         };
 
-        if self.active_tool == tool {
-            return;
+        if self.active_tool == tool.id {
+            return true;
         }
 
+        let label = format!("Set tool {}", tool.display_name);
+        let after = tool.id.clone();
         self.execute_command(EditorCommand::Tool {
             transaction_id: crate::EditorTransactionId::new(),
             before: self.active_tool.clone(),
-            after: tool.clone(),
-            label: format!("Set tool {}", tool.label()),
+            after,
+            label,
         });
+        true
+    }
+
+    /// Replace the tools plugins declare. Each refusal is a console warning:
+    /// a tool reusing a built-in or an earlier id is left out, an icon the
+    /// project does not have shows the default icon, and an active tool the
+    /// set loses gives way to Select.
+    pub fn replace_declared_tools(&mut self, declared: Vec<ToolEntry>) {
+        let root = std::path::Path::new(&self.project_path);
+        let mut warnings = Vec::new();
+        let mut checked = Vec::with_capacity(declared.len());
+        for mut entry in declared {
+            if let ToolIcon::Asset(icon) = &entry.icon {
+                if self.project_path.is_empty() || !root.join(icon).is_file() {
+                    warnings.push(format!(
+                        "Editor tool '{}': icon '{icon}' is not in the project, so the default icon is shown",
+                        entry.id.as_str()
+                    ));
+                    entry.icon = ToolIcon::Default;
+                }
+            }
+            checked.push(entry);
+        }
+        for entry in self.tools.replace_declared(checked) {
+            warnings.push(format!(
+                "Editor tool '{}' is left out: a built-in tool or an earlier declared tool has that id",
+                entry.id.as_str()
+            ));
+        }
+        self.console_entries.extend(
+            warnings
+                .into_iter()
+                .map(|message| ConsoleEntry::warn(message, "editor extensions")),
+        );
+        let active = self.tools.known(&self.active_tool);
+        if active != self.active_tool {
+            self.console_entries.push(ConsoleEntry::info(
+                format!(
+                    "Editor tool '{}' is no longer declared, so Select is active",
+                    self.active_tool.as_str()
+                ),
+                "editor extensions",
+            ));
+            self.active_tool = active;
+        }
     }
 }

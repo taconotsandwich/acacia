@@ -10,13 +10,7 @@ use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::ConsoleEntry;
 
 impl EditorServices {
-    pub fn activate_transform_tool(&self, requested: i32) -> EditorCommandResult {
-        let id = match requested {
-            0 => "select",
-            2 => "rotate",
-            3 => "scale",
-            _ => "move",
-        };
+    pub fn activate_tool(&self, id: &str) -> EditorCommandResult {
         self.session().borrow_mut().activate_tool(id)
     }
 

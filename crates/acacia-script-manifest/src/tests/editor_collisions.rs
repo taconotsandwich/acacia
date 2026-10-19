@@ -98,7 +98,7 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
         (
             "tools",
             "tool",
-            json!({"id":"same","displayName":"Tool","tool":"Move","iconId":"","order":0}),
+            json!({"id":"same","displayName":"Tool","icon":"assets/tool.png","order":0}),
         ),
         (
             "assetActions",
@@ -236,4 +236,32 @@ fn invalid_incoming_declaration_leaves_original_unchanged() {
 
     assert!(left.append(right, "managed plugin", "Rust plugin").is_err());
     assert_eq!(left, before);
+}
+
+#[test]
+fn tool_icon_must_be_a_project_asset_path() {
+    let tool = |icon: &str| {
+        json!({"tools":[{"id":"game.paint","displayName":"Paint","icon":icon,"order":0}]})
+            .to_string()
+    };
+    let declarations = parse_declarations(&tool("assets/icons/paint.png")).unwrap();
+    assert_eq!(declarations.tools[0].icon, "assets/icons/paint.png");
+
+    for icon in [
+        "",
+        "move",
+        "Assets/Icons/Paint.png",
+        "assets\\icons\\paint.png",
+        "assets/../paint.png",
+        " assets/paint.png",
+    ] {
+        let error = parse_declarations(&tool(icon)).unwrap_err();
+
+        let message = error.to_string();
+        assert!(message.contains("game.paint"), "{icon:?}: {message}");
+        assert!(
+            message.contains("not a project asset path"),
+            "{icon:?}: {message}"
+        );
+    }
 }

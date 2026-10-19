@@ -148,10 +148,11 @@ pub struct ComponentTypeDeclaration {
 pub struct EditorToolDeclaration {
     pub id: String,
     pub display_name: String,
-    pub tool: String,
     #[serde(default)]
     pub dimensions: Vec<String>,
-    pub icon_id: String,
+    /// The tool button's image: a project asset path, as a script icon is
+    /// given.
+    pub icon: String,
     pub order: i32,
 }
 
@@ -270,7 +271,43 @@ fn validate_declaration_values(
             }
         }
     }
+    for declaration in &declarations.tools {
+        if let Some(reason) = project_asset_path_error(&declaration.icon) {
+            return Err(DeclarationError::UnsupportedToolIcon {
+                id: declaration.id.clone(),
+                icon: declaration.icon.clone(),
+                reason,
+            });
+        }
+    }
     Ok(())
+}
+
+/// Why `path` is not a project asset path (`assets/` then one or more
+/// segments, forward slashes, no `.` or `..`), or `None` when it is one. A
+/// script icon follows the same rule; whether the asset exists is checked
+/// when the editor loads the declarations.
+fn project_asset_path_error(path: &str) -> Option<&'static str> {
+    if path
+        .chars()
+        .any(|c| (c.is_whitespace() && c != ' ') || c.is_control())
+        || path.trim() != path
+    {
+        return Some("it has padding or control characters");
+    }
+    if path.contains('\\') {
+        return Some("it must use forward slashes");
+    }
+    let Some(rest) = path.strip_prefix("assets/") else {
+        return Some("it must start with assets/");
+    };
+    if rest
+        .split('/')
+        .any(|segment| segment.is_empty() || segment == "." || segment == "..")
+    {
+        return Some("it must name a file without empty, . or .. segments");
+    }
+    None
 }
 
 fn validate_declaration_identities<'a>(
@@ -375,6 +412,12 @@ pub enum DeclarationError {
     UnsupportedDimension { id: String, dimension: String },
     #[error("editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
+    #[error("editor tool '{id}' has icon '{icon}', which is not a project asset path: {reason}")]
+    UnsupportedToolIcon {
+        id: String,
+        icon: String,
+        reason: &'static str,
+    },
     #[error("editor hook '{type_name}.{method}' has unsupported kind '{kind}'")]
     UnsupportedHookKind {
         type_name: String,

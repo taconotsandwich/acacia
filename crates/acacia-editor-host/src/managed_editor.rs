@@ -31,7 +31,7 @@ pub use declarations::{
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
 pub use project::{
-    apply_startup_inspector_editors, load_builtin_editor_declarations,
+    apply_declared_tools, apply_startup_inspector_editors, load_builtin_editor_declarations,
     load_project_editor_declarations, load_project_startup_declarations,
 };
 pub use rust_producer::RustDeclarationProducer;

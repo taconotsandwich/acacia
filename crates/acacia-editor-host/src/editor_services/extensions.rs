@@ -1,6 +1,6 @@
 use super::*;
 use crate::managed_editor::{
-    apply_startup_inspector_editors, load_builtin_editor_declarations,
+    apply_declared_tools, apply_startup_inspector_editors, load_builtin_editor_declarations,
     load_project_editor_declarations, ExtensionProvider, LoadedEditorDeclarations,
     ManagedEditorLoadError,
 };
@@ -85,6 +85,7 @@ impl EditorServices {
         if !result.is_success() {
             return Err(result.message);
         }
+        apply_declared_tools(&mut self.session.borrow_mut(), &declarations);
         {
             let mut dock = self.dock.borrow_mut();
             for id in dock.mounted_extension_panels() {

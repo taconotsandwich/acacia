@@ -406,12 +406,23 @@ impl EditorSession {
     }
 
     pub fn activate_tool(&mut self, id: &str) -> EditorCommandResult {
-        self.workspace.state.activate_tool(id);
-        EditorCommandResult::succeeded(
-            format!("Activated tool {id}."),
-            "toolbar",
-            vec![EditorRefreshHint::Console, EditorRefreshHint::History],
-        )
+        let hints = vec![EditorRefreshHint::Console, EditorRefreshHint::History];
+        if self.workspace.state.activate_tool(id) {
+            EditorCommandResult::succeeded(format!("Activated tool {id}."), "toolbar", hints)
+        } else {
+            EditorCommandResult::failed(
+                format!("Unknown editor tool {id}."),
+                "toolbar",
+                EditorCommandErrorKind::Validation,
+                hints,
+            )
+        }
+    }
+
+    /// Replace the tools editor plugins declare; see
+    /// [`EditorState::replace_declared_tools`].
+    pub fn replace_declared_tools(&mut self, declared: Vec<crate::state::ToolEntry>) {
+        self.workspace.state.replace_declared_tools(declared);
     }
 
     pub fn log_view(&self) -> &crate::presentation::activity::LogView {

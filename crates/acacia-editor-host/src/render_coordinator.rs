@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use acacia_console::CommandResult;
 use acacia_core::AssetId;
 use acacia_editor::session::PlayFrame;
-use acacia_editor::state::EditorTool;
+use acacia_editor::state::ToolId;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
@@ -342,7 +342,7 @@ impl RenderCoordinator {
         self.state().viewport.export_trace()
     }
 
-    pub fn set_viewport_tool(&self, tool: &EditorTool) -> i32 {
+    pub fn set_viewport_tool(&self, tool: &ToolId) {
         crate::viewport_input::apply_active_tool(&mut self.state_mut().viewport, tool)
     }
 

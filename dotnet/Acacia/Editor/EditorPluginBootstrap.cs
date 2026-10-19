@@ -278,9 +278,8 @@ public static partial class EditorPluginBootstrap
         new(
             descriptor.Id,
             descriptor.DisplayName,
-            descriptor.Tool.ToString(),
             TargetDimensionsKey(descriptor.Dimensions),
-            descriptor.IconId,
+            descriptor.Icon,
             descriptor.Order);
 
     private static AssetActionDeclaration ToDto(AssetActionDescriptor descriptor) =>
@@ -421,9 +420,8 @@ internal sealed record NodeCreationDeclaration(
 internal sealed record EditorToolDeclaration(
     string Id,
     string DisplayName,
-    string Tool,
     IReadOnlyList<string> Dimensions,
-    string IconId,
+    string Icon,
     int Order);
 
 internal sealed record AssetActionDeclaration(

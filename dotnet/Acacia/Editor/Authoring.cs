@@ -1,5 +1,4 @@
 using Acacia.Editor.Assets;
-using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 
@@ -32,12 +31,17 @@ public sealed record NodeCreationDescriptor(
     int Order,
     NodeCreationPlacement Placement = NodeCreationPlacement.None);
 
+/// <summary>
+/// A viewport tool a plugin adds to the toolbar. <paramref name="Icon"/> is a
+/// project asset path such as <c>assets/icons/paint.png</c>, as a script icon
+/// is given. The built-in tools (<c>select</c>, <c>move</c>, <c>rotate</c>,
+/// <c>scale</c>) belong to the editor and are not declared.
+/// </summary>
 public sealed record EditorToolDescriptor(
     string Id,
     string DisplayName,
-    ViewportTool Tool,
     EditorTargetDimensions Dimensions,
-    string IconId,
+    string Icon,
     int Order);
 
 public static class EditorCreateMenu
@@ -139,42 +143,6 @@ public static class BuiltinEditorDeclarations
             "photo",
             130,
             new ComponentTypeRef("UICanvas", "UICanvas"));
-
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.select",
-            "Select",
-            ViewportTool.View,
-            EditorTargetDimensions.All,
-            "select",
-            0));
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.move",
-            "Move",
-            ViewportTool.Move,
-            EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-            "move",
-            10));
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.rotate",
-            "Rotate",
-            ViewportTool.Rotate,
-            EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-            "rotate",
-            20));
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.scale",
-            "Scale",
-            ViewportTool.Scale,
-            EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-            "scale",
-            30));
-        EditorTools.Register(new EditorToolDescriptor(
-            "acacia.tool.rect",
-            "Rect",
-            ViewportTool.Rect,
-            EditorTargetDimensions.General,
-            "move",
-            40));
 
         EditorCommands.Register(
             new CommandDescriptor(

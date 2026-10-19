@@ -2,20 +2,16 @@ use acacia_editor::{
     project_capabilities::{
         navigation_overlay_capability_for_project, render_authoring_capabilities_for_project,
     },
-    state::EditorPanelSnapshot,
+    state::{BuiltinTool, EditorPanelSnapshot},
 };
-use acacia_editor_host::{
-    editor_services::EditorServices, session_thread::SessionHandle,
-    viewport_input::active_tool_index,
-};
+use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionHandle};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
 
-const TOOLS: [&str; 4] = ["select", "move", "rotate", "scale"];
 const VIEWS: [&str; 2] = ["3d", "2d"];
 
-pub(super) fn tool(services: &EditorServices, index: i32) -> Result<(), String> {
-    let result = services.activate_transform_tool(index);
+pub(super) fn tool(services: &EditorServices, id: &str) -> Result<(), String> {
+    let result = services.activate_tool(id);
     services
         .render()
         .refresh_editor(&mut services.session().borrow_mut(), &result.refresh_hints);
@@ -39,17 +35,19 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
             .position(|name| action == UiActionId::from_name(&format!("{prefix}{name}")))
             .map(|index| index as i32)
     };
-    let tool_index = named("viewport-tool-", &TOOLS);
+    let picked = BuiltinTool::ALL
+        .into_iter()
+        .find(|tool| action == UiActionId::from_name(&format!("viewport-tool-{}", tool.id())));
     let view_index = named("viewport-view-", &VIEWS);
     let navigation = action == UiActionId::from_name("viewport-navigation");
-    if tool_index.is_none() && view_index.is_none() && !navigation {
+    if picked.is_none() && view_index.is_none() && !navigation {
         return None;
     }
     Some(
         session
             .with_services(move |services| {
-                if let Some(index) = tool_index {
-                    tool(services, index)
+                if let Some(picked) = picked {
+                    tool(services, picked.id())
                 } else if let Some(index) = view_index {
                     services.set_viewport_view_mode(index).map(|_| ())
                 } else {
@@ -72,10 +70,10 @@ pub fn publish(
 ) {
     use crate::presentation::{flag, text};
     let active = |on: bool| if on { "active" } else { "" };
-    let tool = active_tool_index(&snapshot.active_tool);
-    for (index, name) in TOOLS.into_iter().enumerate() {
-        let id = format!("viewport-tool-{name}");
-        text(commands, document, &id, active(index as i32 == tool));
+    for tool in BuiltinTool::ALL {
+        let id = format!("viewport-tool-{}", tool.id());
+        let on = snapshot.active_tool.builtin() == Some(tool);
+        text(commands, document, &id, active(on));
     }
     for (index, name) in VIEWS.into_iter().enumerate() {
         let id = format!("viewport-view-{name}");

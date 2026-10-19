@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor_host::viewport_input::{active_tool_index, frame_selection, ViewportKeyAction};
+use acacia_editor_host::viewport_input::{frame_selection, ViewportKeyAction};
 use acacia_window::{WindowId, WindowInputFrames, Windows};
 
 impl Viewport {
@@ -124,7 +124,7 @@ impl Viewport {
                             frame_selection(&mut services.session().borrow_mut(), services.render())
                         }
                         ViewportKeyAction::Tool(tool) => {
-                            if let Err(error) = toolbar::tool(services, active_tool_index(&tool)) {
+                            if let Err(error) = toolbar::tool(services, tool.id()) {
                                 services.session().borrow_mut().push_console_entry(
                                     acacia_editor::state::ConsoleEntry::error(error, "viewport"),
                                 );

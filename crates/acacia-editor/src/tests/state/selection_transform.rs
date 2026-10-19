@@ -431,7 +431,7 @@ fn tool_activation_changes_tool_and_can_clear_console() {
     state.activate_tool("move");
     let snapshot = state.snapshot();
 
-    assert_eq!(snapshot.active_tool, EditorTool::Move);
+    assert_eq!(snapshot.active_tool, ToolId::from(BuiltinTool::Move));
     assert_eq!(snapshot.console_entries.len(), 1);
 
     state.clear_console();
@@ -473,11 +473,17 @@ fn tool_commands_support_undo_and_redo() {
     state.activate_tool("move");
     state.undo();
 
-    assert_eq!(state.snapshot().active_tool, EditorTool::Select);
+    assert_eq!(
+        state.snapshot().active_tool,
+        ToolId::from(BuiltinTool::Select)
+    );
 
     state.redo();
 
-    assert_eq!(state.snapshot().active_tool, EditorTool::Move);
+    assert_eq!(
+        state.snapshot().active_tool,
+        ToolId::from(BuiltinTool::Move)
+    );
 }
 
 #[test]

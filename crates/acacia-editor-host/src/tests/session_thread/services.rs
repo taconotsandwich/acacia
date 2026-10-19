@@ -42,7 +42,7 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
             std::thread::current().id()
         })
         .unwrap();
-    assert_eq!(handle.read().snapshot.active_tool.id(), "move");
+    assert_eq!(handle.read().snapshot.active_tool.as_str(), "move");
     assert_ne!(owner, std::thread::current().id());
     assert_eq!(
         handle.with_session(|_| std::thread::current().id()),
@@ -50,7 +50,7 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
     );
     let undo = handle.dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO));
     assert!(undo.is_success(), "{undo:?}");
-    assert_eq!(handle.read().snapshot.active_tool.id(), "select");
+    assert_eq!(handle.read().snapshot.active_tool.as_str(), "select");
     assert!(handle
         .command(|session| session.new_world(None))
         .unwrap()

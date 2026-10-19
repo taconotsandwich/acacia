@@ -134,6 +134,7 @@ impl EditorState {
             inspector_debug: self.inspector_debug,
             asset_browser_folder: self.asset_browser_folder.clone(),
             active_tool: self.active_tool.clone(),
+            tools: self.tools.clone(),
             viewport_status: self.viewport_status.clone(),
             is_world_dirty: dirty_state.world,
             is_asset_registry_dirty: dirty_state.asset_registry,
@@ -274,8 +275,7 @@ impl EditorState {
                         section.icon.clone_from(&descriptor.icon);
                         section.help_url.clone_from(&descriptor.help_url);
                     }
-                    section.enableable =
-                        descriptor.is_some_and(|descriptor| descriptor.enableable);
+                    section.enableable = descriptor.is_some_and(|descriptor| descriptor.enableable);
                     section.enabled = node
                         .components
                         .get(&section.component)

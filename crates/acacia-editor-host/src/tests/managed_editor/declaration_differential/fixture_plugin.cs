@@ -49,9 +49,8 @@ public static class FixtureHooks
         EditorTools.Register(new EditorToolDescriptor(
             "fixture.tool.move",
             "Fixture Move",
-            ViewportTool.Move,
             EditorTargetDimensions.D2,
-            "move",
+            "assets/icons/fixture-move.png",
             30));
         AssetActionRegistry.Register(
             new AssetActionDescriptor(

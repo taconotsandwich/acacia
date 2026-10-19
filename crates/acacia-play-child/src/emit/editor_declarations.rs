@@ -152,9 +152,8 @@ fn tool_of(tool: &EditorTool) -> EditorToolDeclaration {
     EditorToolDeclaration {
         id: tool.id.to_string(),
         display_name: tool.display_name.to_string(),
-        tool: tool.tool.to_string(),
         dimensions: strings_of(tool.dimensions),
-        icon_id: tool.icon_id.to_string(),
+        icon: tool.icon.to_string(),
         order: tool.order,
     }
 }

@@ -20,13 +20,21 @@ public enum ViewportMode
     Play,
 }
 
-public enum ViewportTool
+/// <summary>
+/// A viewport tool, by id: one of the built-in tools below or the id a plugin
+/// declares for its tool.
+/// </summary>
+public readonly record struct ViewportTool(string Id)
 {
-    View,
-    Move,
-    Rotate,
-    Scale,
-    Rect,
+    public static ViewportTool Select => new("select");
+
+    public static ViewportTool Move => new("move");
+
+    public static ViewportTool Rotate => new("rotate");
+
+    public static ViewportTool Scale => new("scale");
+
+    public override string ToString() => Id ?? string.Empty;
 }
 
 public enum TransformSpace

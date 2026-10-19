@@ -178,12 +178,11 @@ pub struct EditorTool {
     pub id: &'static str,
     /// Name shown in the toolbar.
     pub display_name: &'static str,
-    /// The tool behaviour this entry selects.
-    pub tool: &'static str,
     /// The world dimensions the tool applies to.
     pub dimensions: &'static [&'static str],
-    /// Icon shown in the toolbar.
-    pub icon_id: &'static str,
+    /// The toolbar image: a project asset path such as
+    /// `"assets/icons/paint.png"`, as a script icon is given.
+    pub icon: &'static str,
     /// Sort order within the toolbar.
     pub order: i32,
 }
