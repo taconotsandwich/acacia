@@ -9,8 +9,8 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHost
 #[path = "schema/value.rs"]
 mod value;
 pub(super) use value::{
-    property_reference_value, property_value_for_field, property_value_to_edit_string,
-    property_value_to_reference_type,
+    is_structured_property_value, property_reference_value, property_value_for_field,
+    property_value_to_edit_string, property_value_to_field_value, property_value_to_reference_type,
 };
 
 /// Resolve a component by any of the names the wire accepts, against the

@@ -1,7 +1,8 @@
 use super::{
     args::{component_type_arg, property_path_arg},
     schema::{
-        component_descriptor, missing_component_manifest_response, property_value_to_edit_string,
+        component_descriptor, is_structured_property_value, missing_component_manifest_response,
+        property_value_to_edit_string, property_value_to_field_value,
         property_value_to_reference_type,
     },
 };
@@ -139,6 +140,16 @@ impl EditorSession {
                     &path,
                     selected_type,
                 ),
+                None,
+            );
+        }
+        // Arrays and tables are written as values. Like ArrayEdit, the edit
+        // targets the request's `node` and leaves the selection alone.
+        if is_structured_property_value(requested_value) {
+            return command_response(
+                self.set_node_component_field_with(&entity, &descriptor_name, &path, |leaf_ty| {
+                    property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, &path)
+                }),
                 None,
             );
         }
