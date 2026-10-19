@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::play::frame_ring::{ring_directory, FrameRing, FrameRingError};
+use crate::play::frame_ring::{ring_directory, FrameRing, FrameRingError, FrameStorage};
 use crate::play::{PlayViewport, PresentTarget};
 
 /// Every ring this editor makes has a generation of its own, so a target the
@@ -37,7 +37,13 @@ impl PlayFrames {
             std::process::id(),
             uuid::Uuid::new_v4().simple()
         ));
-        let ring = FrameRing::create(&ring_path, generation, viewport.width, viewport.height)?;
+        let ring = FrameRing::create(
+            &ring_path,
+            generation,
+            viewport.width,
+            viewport.height,
+            FrameStorage::Memory,
+        )?;
         let target = PresentTarget {
             ring_path,
             generation,

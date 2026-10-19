@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_core::{Asset, AssetId};
-use acacia_editor_play::frame_ring::FrameRing;
+use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::{PlayModeBackend, PresentTarget};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
@@ -423,7 +423,8 @@ fn pack(data: &Path, assets: &[ImportedAsset]) {
 /// and tick until the frame the session writes settles.
 fn present_in_play_child(world: &NodeFile, project: &Path, temp: &Path) -> Vec<u8> {
     let ring_path = temp.join("game.ring");
-    let ring = FrameRing::create(&ring_path, GENERATION, WIDTH, HEIGHT).expect("create ring");
+    let ring = FrameRing::create(&ring_path, GENERATION, WIDTH, HEIGHT, FrameStorage::Memory)
+        .expect("create ring");
     let mut backend =
         RuntimePlayBackend::new().with_user_paths(AcaciaPaths::from_root(temp.join("user")));
     backend
