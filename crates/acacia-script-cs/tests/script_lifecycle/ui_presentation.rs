@@ -43,6 +43,16 @@ pub(super) fn retain_exports() {
     std::hint::black_box(
         ui::acacia_ui_presentation_result_release as unsafe extern "C" fn(*mut u8, i32),
     );
+    std::hint::black_box(
+        ui::acacia_ui_presentation_actions_read
+            as unsafe extern "C" fn(acacia_script_cs::types::FfiEntity, u64, *mut u8, i32) -> i32,
+    );
+    std::hint::black_box(
+        ui::acacia_ui_presentation_canvas_alive
+            as extern "C" fn(
+                acacia_script_cs::types::FfiEntity,
+            ) -> acacia_script_cs::types::FfiBool,
+    );
 }
 
 fn mount(app: &mut App, document: Handle<CompiledUiDocument>, window: WindowId) -> Entity {
@@ -216,4 +226,107 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
         .resource::<acacia_ui::script::UiPresentationSnapshot>()
         .documents()
         .is_empty());
+}
+
+/// One click on `element` of `canvas`, reported the way the input pass reports
+/// one.
+fn click(app: &mut App, canvas: Entity, element: acacia_ui::UiElementId) {
+    let facts = acacia_ui::UiPointerFacts {
+        pointer: acacia_ui::UiPointerId::new(1),
+        pointer_type: acacia_ui::UiPointerType::Mouse,
+        button: acacia_ui::UiPointerButton::Primary,
+        buttons: acacia_ui::UiPointerButtons::EMPTY,
+        window_x: 1.0,
+        window_y: 2.0,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: acacia_ui::UiUnitScalar::ZERO,
+    };
+    assert!(app.world.resource_mut::<acacia_ui::UiActionStream>().push(
+        canvas,
+        acacia_ui::UiActionSource {
+            node: 0,
+            element,
+            ..Default::default()
+        },
+        SECONDARY.0,
+        acacia_ui::UiActionKind::Click,
+        acacia_ui::UiActionModifiers::EMPTY,
+        acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Pointer(facts)),
+    ));
+}
+
+#[test]
+fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
+    use acacia_ui::script::{
+        apply_presentation_messages, UiPresentationForward, UiPresentationForwarder,
+        UiPresentationProxy,
+    };
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let pointer = shared_host()
+        .runtime()
+        .get_function_pointer(
+            &assembly_dll,
+            "ScriptTestAssembly.UiPresentationProxyProbe, ScriptTestAssembly",
+            "Step",
+        )
+        .expect("managed proxy callback resolves in the existing host");
+    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe { std::mem::transmute(pointer) };
+    let (mut app, canvases) = app_with_two_mounts();
+    let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
+
+    // The presenting thread holds no world, only a proxy for the one canvas
+    // this thread presents to it.
+    let (deliver, deliveries) = std::sync::mpsc::channel::<(u32, UiPresentationForward)>();
+    let (answer, answers) = std::sync::mpsc::channel::<(i32, Vec<Vec<u8>>)>();
+    let presenter = std::thread::spawn(move || {
+        let proxy = UiPresentationProxy::default();
+        let _bound = proxy.bind();
+        for (stage, forward) in deliveries {
+            proxy.receive(forward);
+            let status = unsafe { step(stage, bits[0], bits[1]) };
+            answer.send((status, proxy.take_recorded())).unwrap();
+        }
+    });
+    let mut forwarder = UiPresentationForwarder::default();
+    forwarder.present(canvases[1]);
+    let mut run = |app: &mut App, stage: u32| {
+        let forward = forwarder.forward(&app.world).expect("something to deliver");
+        deliver.send((stage, forward)).unwrap();
+        let (status, recorded) = answers.recv().unwrap();
+        assert_eq!(status, 0, "managed proxy stage {stage}");
+        recorded
+    };
+
+    let recorded = run(&mut app, 0);
+    assert_eq!(recorded.len(), 2, "each write batch is recorded once");
+    apply_presentation_messages(&app.world, &recorded);
+    app.update();
+    let note = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let text = |canvas: Entity, id: &str| {
+            let state = store.get(canvas).unwrap();
+            presentation_text(state, state.element_handle(id).unwrap())
+                .unwrap()
+                .to_owned()
+        };
+        assert_eq!(text(canvases[1], "note"), "proxied note");
+        assert_eq!(text(canvases[1], "title"), "proxied title");
+        assert_eq!(text(canvases[0], "note"), "authored note");
+        assert_eq!(text(canvases[0], "title"), "authored title");
+        store
+            .get(canvases[1])
+            .unwrap()
+            .element_handle("note")
+            .unwrap()
+    };
+
+    click(&mut app, canvases[1], note);
+    assert!(
+        run(&mut app, 1).is_empty(),
+        "reading actions records nothing"
+    );
+    drop(deliver);
+    presenter.join().unwrap();
 }

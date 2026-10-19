@@ -237,6 +237,8 @@ acacia-animation3d = { path = "../acacia-animation3d", default-features = false,
 # bytes an import writes.
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+# Tests write presentation commands the way managed code writes them.
+acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-window = { path = "../acacia-window" }
 insta = { workspace = true }

@@ -34,6 +34,10 @@ pub struct SessionFrame {
     pub is_building: bool,
     /// Play is waiting on the user to decide whether to rebuild first.
     pub rebuild_prompt: Option<PlayBuildPrompt>,
+    /// The presentation command batches editor code on the session thread
+    /// wrote since the last frame, oldest first, for the frontend to apply
+    /// to its UI world before that lays out.
+    pub presentation: Vec<Vec<u8>>,
 }
 
 impl SessionFrame {
@@ -66,6 +70,11 @@ impl SessionFrame {
                 .or(older.game_view_camera_status),
             profiler: self.profiler.or(older.profiler),
             rebuild_prompt: self.rebuild_prompt.or(older.rebuild_prompt),
+            presentation: older
+                .presentation
+                .into_iter()
+                .chain(self.presentation)
+                .collect(),
             ..self
         }
     }
@@ -172,6 +181,7 @@ impl SessionState {
             services,
             metrics,
             thumbnails,
+            presentation,
         } = self
         else {
             return None;
@@ -294,6 +304,7 @@ impl SessionState {
                     Ok(PlayBuildProgress::Prompt(prompt)) => Some(prompt),
                     _ => None,
                 },
+                presentation: presentation.take(),
             },
         })
     }

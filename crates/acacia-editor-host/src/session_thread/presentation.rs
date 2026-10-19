@@ -1,0 +1,94 @@
+//! Editor code on the session thread presenting into the shell's UI world.
+//!
+//! An editor window presents with the same retained UI surface a game does,
+//! and a canvas lives in the world that lays it out: the shell's, on the main
+//! thread. The session thread runs no such world, so every job and tick that
+//! runs managed code there has a presentation proxy bound. What that code
+//! writes is recorded and rides the next [`SessionFrame`] to the shell, which
+//! applies it before its layout.
+//!
+//! The other way, the shell hands the session thread the documents of the
+//! canvases it presents to it and the actions they raised, once a frame
+//! during `Update`, and waits until the session thread took them in -- the
+//! route viewport pointer input takes. Code reading actions on the session
+//! thread in that frame reads them as the shell's world would answer.
+//!
+//! [`SessionFrame`]: super::SessionFrame
+
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_ui::script::{
+    UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, UiPresentationProxyBinding,
+};
+
+/// The session thread's side of presenting into the shell's world.
+#[derive(Default)]
+pub(super) struct SessionPresentation {
+    #[cfg(feature = "editor-package-acacia-ui")]
+    proxy: UiPresentationProxy,
+}
+
+/// Keeps the session's presentation reachable from managed code on this
+/// thread until it is dropped.
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(super) type PresentationBinding = UiPresentationProxyBinding;
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+pub(super) type PresentationBinding = ();
+
+#[cfg(feature = "editor-package-acacia-ui")]
+impl SessionPresentation {
+    /// Have managed code on this thread present through this session.
+    pub(super) fn bind(&self) -> PresentationBinding {
+        self.proxy.bind()
+    }
+
+    /// The command batches recorded since the last frame, oldest first.
+    pub(super) fn take(&self) -> Vec<Vec<u8>> {
+        self.proxy.take_recorded()
+    }
+
+    fn receive(&self, forward: UiPresentationForward) {
+        self.proxy.receive(forward);
+    }
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+impl SessionPresentation {
+    pub(super) fn bind(&self) -> PresentationBinding {}
+
+    pub(super) fn take(&self) -> Vec<Vec<u8>> {
+        Vec::new()
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+impl super::SessionHandle {
+    /// Hand the session thread what the shell's world presents to it, and
+    /// wait until it took it in. `false` means no live session took it.
+    pub fn present(&self, forward: UiPresentationForward) -> bool {
+        let (taken, took) = std::sync::mpsc::channel();
+        self.run_state(move |state| {
+            if let Some(presentation) = state.presentation() {
+                presentation.receive(forward);
+                let _ = taken.send(());
+            }
+            acacia_editor_protocol::EditorHostResponse::success(None)
+        });
+        took.try_recv().is_ok()
+    }
+}
+
+/// Bring the session thread up to date with the canvases the shell presents
+/// to it through its [`UiPresentationForwarder`]: an exclusive system for
+/// `Update`, after input published the frame's actions.
+#[cfg(feature = "editor-package-acacia-ui")]
+pub fn forward_presentation(world: &mut acacia_ecs::World) {
+    let world = &*world;
+    let forward = match world.resources().borrow_mut::<UiPresentationForwarder>() {
+        Some(mut forwarder) => forwarder.forward(world),
+        None => return,
+    };
+    if let (Some(forward), Some(session)) = (forward, world.get_resource::<super::SessionHandle>())
+    {
+        session.present(forward);
+    }
+}

@@ -41,6 +41,16 @@ pub fn install(app: &mut App) {
         .resource_mut::<UiDynamicFramePumps>()
         .register(pump);
     app.add_exclusive_system(Phase::EarlyUpdate, receive);
+    // Hand the session thread what the canvases presented to it raised this
+    // frame: after input published it, before editor code there reads it.
+    #[cfg(feature = "editor-package-acacia-ui")]
+    {
+        app.add_resource(acacia_ui::script::UiPresentationForwarder::default());
+        app.add_exclusive_system(
+            Phase::Update,
+            acacia_editor_host::session_thread::forward_presentation,
+        );
+    }
     app.add_exclusive_system(Phase::LateUpdate, tick);
 }
 
@@ -92,6 +102,9 @@ fn receive(world: &mut World) {
         None => {}
     }
     frames.receive(SurfaceKind::GameView, None, frame.game_view_frame);
+    // What editor code wrote on the session thread lands before this frame
+    // lays out.
+    acacia_ui::script::apply_presentation_messages(world, &frame.presentation);
 }
 
 /// Measure the surfaces the editor script laid out, tell the session thread

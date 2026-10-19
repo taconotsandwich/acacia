@@ -21145,6 +21145,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Whether presentation calls reach a UICanvas from this thread: it is alive in the world entered here, or the presentation proxy bound to a thread without a world presents it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_canvas_alive")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_ui_presentation_canvas_alive_native(Entity canvas_entity);
+
+    internal static byte acacia_ui_presentation_canvas_alive(Entity canvas_entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_presentation_canvas_alive_native(canvas_entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_presentation_canvas_alive_native(canvas_entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_canvas_alive", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Execute one canonical command message exactly once and return an owned DirectResult buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_execute")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -8,6 +8,7 @@
 //! rather than addressing whatever node now sits at that index. A handle from
 //! another canvas falls outside the range and is refused as foreign.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -232,6 +233,26 @@ impl MountedUiInstance {
                     || node.id.as_deref() == Some(authored_id)
             })
             .map(|index| index as u32)
+    }
+
+    /// Every authored id the document addresses, with the handle
+    /// [`Self::element_handle`] answers for it.
+    ///
+    /// The first node naming an id wins, by its `data-acacia-id` or its `id`,
+    /// exactly as a lookup finds it.
+    pub(crate) fn authored_handles(&self) -> HashMap<String, UiElementId> {
+        let mut handles = HashMap::new();
+        for (index, node) in self.dom.nodes[..self.authored_children.len()]
+            .iter()
+            .enumerate()
+        {
+            for name in [&node.local_id, &node.id].into_iter().flatten() {
+                if !handles.contains_key(name.as_str()) {
+                    handles.insert(name.clone(), self.identify(index as u32));
+                }
+            }
+        }
+        handles
     }
 
     pub(crate) fn find_local_node(&self, origin: u32, authored_id: &str) -> Option<u32> {

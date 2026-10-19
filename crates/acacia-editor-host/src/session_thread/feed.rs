@@ -183,8 +183,11 @@ impl Pump {
                 || !seen.is_some_and(|seen| seen.same_besides_profiler(&facts));
             // A new profiler update, like an image, only has to be drawn: it
             // streams in on every tick while the profiler records, and the
-            // panels around it show nothing new.
-            redraw = frame.carries_images() || frame.profiler.is_some();
+            // panels around it show nothing new. So do presentation writes,
+            // which the frontend's UI world lays out itself.
+            redraw = frame.carries_images()
+                || frame.profiler.is_some()
+                || !frame.presentation.is_empty();
             self.facts = Some(facts);
             if news || redraw {
                 self.feed.park(frame);

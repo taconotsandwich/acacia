@@ -41,6 +41,7 @@ include!("tree.rs");
 include!("parity.rs");
 include!("keyed.rs");
 include!("frame_demand.rs");
+include!("proxy.rs");
 
 /// The window every canvas here is placed on.
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
