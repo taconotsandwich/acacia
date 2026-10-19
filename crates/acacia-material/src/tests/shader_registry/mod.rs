@@ -159,3 +159,48 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         );
     }
 }
+
+/// The camera uniform block has one WGSL declaration, the public
+/// `@acacia/render/camera.wgsl` module. Every engine pass and the project
+/// surface ABI import it, so no pass can drift from the buffer layout
+/// `CameraUniforms` uploads.
+#[test]
+fn camera_uniform_block_is_declared_once() {
+    fn collect(dir: &std::path::Path, root: &std::path::Path, found: &mut Vec<String>) {
+        let mut entries: Vec<_> = std::fs::read_dir(dir)
+            .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+            .map(|entry| entry.expect("directory entry").path())
+            .collect();
+        entries.sort();
+        for path in entries {
+            if path.is_dir() {
+                collect(&path, root, found);
+            } else if path.extension().is_some_and(|ext| ext == "wgsl") {
+                let source = std::fs::read_to_string(&path).expect("shader source");
+                let declares = source.lines().any(|line| {
+                    line.trim_start()
+                        .strip_prefix("struct ")
+                        .is_some_and(|rest| {
+                            let name: String = rest
+                                .chars()
+                                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                                .collect();
+                            name.ends_with("CameraUniforms")
+                        })
+                });
+                if declares {
+                    let relative = path.strip_prefix(root).expect("path under the workspace");
+                    found.push(relative.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+    }
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = root.canonicalize().expect("workspace root");
+    let mut declarations = Vec::new();
+    for tree in ["shaders", "crates"] {
+        collect(&root.join(tree), &root, &mut declarations);
+    }
+    assert_eq!(declarations, ["shaders/public/render/camera.wgsl"]);
+}

@@ -168,6 +168,10 @@ fn common_provider() -> InMemorySourceProvider {
         include_str!("../../../../shaders/common/uniforms.wgsl"),
     );
     provider.insert(
+        "shaders/public/render/camera.wgsl",
+        include_str!("../../../../shaders/public/render/camera.wgsl"),
+    );
+    provider.insert(
         "shaders/common/vertex.wgsl",
         include_str!("../../../../shaders/common/vertex.wgsl"),
     );

@@ -49,6 +49,7 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/constants.wgsl"),
         include_pair!("shaders/common/math.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
         include_pair!("shaders/common/noise.wgsl"),
@@ -74,6 +75,7 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/unlit/unlit.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
     ],
@@ -94,6 +96,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/constants.wgsl"),
         include_pair!("shaders/common/math.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
         include_pair!("shaders/common/noise.wgsl"),
@@ -119,6 +122,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         include_pair!("shaders/common/constants.wgsl"),
         include_pair!("shaders/common/math.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
@@ -138,6 +142,7 @@ pub const STYLIZED_FORWARD: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/stylized/forward.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
         include_pair!("shaders/common/noise.wgsl"),
@@ -155,6 +160,7 @@ pub const FORWARD_PLUS_CLUSTER: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/light/forward_plus_cluster.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/light/data.wgsl"),
     ],
@@ -177,7 +183,7 @@ pub const SKYBOX: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/skybox/skybox.wgsl"),
     includes: &[
         include_pair!("shaders/common/uniforms.wgsl"),
-        include_pair!("shaders/sky/rotation.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
     ],
     define_sets: &[&[]],
 };
@@ -224,7 +230,10 @@ pub const DECAL: ShaderVariantSet = ShaderVariantSet {
     name: "decal",
     root_path: "shaders/decal/decal.wgsl",
     root_source: embedded!("shaders/decal/decal.wgsl"),
-    includes: &[include_pair!("shaders/common/uniforms.wgsl")],
+    includes: &[
+        include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/public/render/camera.wgsl"),
+    ],
     define_sets: &[&[]],
 };
 

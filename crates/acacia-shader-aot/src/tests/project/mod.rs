@@ -133,8 +133,12 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 
 #[test]
 fn public_shader_struct_layouts_match_runtime_buffers() {
-    let source =
-        format!("#import \"{SURFACE_SHADER_IMPORT}\"\n#import \"{LIGHTING_SHADER_IMPORT}\"\n");
+    // The camera module, imported on its own and again through the surface
+    // ABI, declares its block once, or the composed shader would not parse.
+    let source = format!(
+        "#import \"{CAMERA_SHADER_IMPORT}\"\n#import \"{SURFACE_SHADER_IMPORT}\"\n\
+         #import \"{LIGHTING_SHADER_IMPORT}\"\n"
+    );
     let composed = compose_project_shader(
         &ProjectShaderSource {
             library_key: "project://layout".to_string(),

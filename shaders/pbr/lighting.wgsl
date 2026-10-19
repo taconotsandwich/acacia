@@ -1,5 +1,6 @@
 // pbr/lighting.wgsl - Deferred lighting pass with Cook-Torrance BRDF
 #import "../common/math.wgsl"
+#import "../public/render/camera.wgsl"
 #import "brdf.wgsl"
 #import "../fullscreen.wgsl"
 
@@ -11,22 +12,11 @@
 @group(0) @binding(4) var gbuffer_sampler: sampler;
 @group(0) @binding(9) var scene_depth: texture_2d<f32>;
 
-// Camera uniforms - group 1 (re-declared here to use group 1 instead of
-// the shared uniforms.wgsl group 0, since gbuffer occupies group 0)
-struct CameraUniforms {
-    view:            mat4x4<f32>,
-    proj:            mat4x4<f32>,
-    view_proj:       mat4x4<f32>,
-    inv_view_proj:   mat4x4<f32>,
-    camera_position: vec3<f32>,
-    near:            f32,
-    far:             f32,
-    _padding:        vec3<f32>,
-    inv_exposure:    f32,
-};
-
+// Camera uniforms - group 1, because the G-buffer occupies group 0. The
+// block is the shared declaration; only the binding differs from
+// common/uniforms.wgsl.
 @group(1) @binding(0)
-var<uniform> camera: CameraUniforms;
+var<uniform> camera: AcaciaCameraUniforms;
 
 // Lights share group 1 with the camera, at binding 1.
 struct GpuLight3D {
