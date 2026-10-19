@@ -1,6 +1,6 @@
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
+use acacia_ecs::{LocalTransform2D, LocalTransform3D, Name, World};
 use acacia_editor_play::{LiveNodeEdit, PlayError};
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{
@@ -125,6 +125,10 @@ pub(in crate::full) fn apply_to_live_world(
             apply_component_enabled(world, entity, node, key)?;
         }
         LiveNodeEdit::Scripts => apply_scripts(world, entity, node)?,
+        LiveNodeEdit::ComponentRemoved(key) => remove_component(world, entity, key)?,
+        LiveNodeEdit::Name => {
+            world.add_component(entity, Name::new(node.name.as_ref()));
+        }
     }
 
     world.propagate_active_hierarchy();
@@ -200,6 +204,37 @@ fn apply_component_enabled(
     }
     world.set_instance_enabled_by_id(entity, update.type_id, 0, update.enabled);
     Ok(())
+}
+
+/// Take the component stored under `key` off the live node. The node no
+/// longer holds it, so the key alone names its type; a component play does
+/// not know is not on the live node.
+fn remove_component(world: &mut World, entity: Entity, key: &str) -> Result<(), PlayError> {
+    let type_id = {
+        let registry = world
+            .get_resource::<NodeComponentRegistry>()
+            .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
+        let descriptor = registry
+            .get_by_name(key)
+            .or_else(|| {
+                DescriptorKey::new(key.to_string())
+                    .ok()
+                    .and_then(|key| registry.get_by_descriptor_key(&key))
+            })
+            .or_else(|| {
+                key.parse::<DescriptorId>()
+                    .ok()
+                    .and_then(|id| registry.get_by_descriptor_id(id))
+            });
+        let Some(descriptor) = descriptor else {
+            return Ok(());
+        };
+        descriptor.type_id
+    };
+    world
+        .remove_component_by_id(entity, type_id)
+        .map(|_| ())
+        .map_err(|error| PlayError::backend(format!("failed to remove component '{key}': {error}")))
 }
 
 /// Scripts, their fields, enable bits and references are reconciled as one,

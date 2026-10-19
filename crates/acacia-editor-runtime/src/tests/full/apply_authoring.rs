@@ -118,6 +118,56 @@ fn apply_node_sets_only_the_enable_bit_of_the_named_component() {
     assert_eq!(body_y(&backend.snapshot().unwrap()), fallen);
 }
 
+/// A component the editor removes during play leaves the live node, named by
+/// the key the editor stores it under or the one the game does.
+#[test]
+fn apply_node_removes_the_named_component_from_the_live_node() {
+    let world = falling_body_world(4.0);
+    let node_id = world.nodes[0].id;
+    let entered = || {
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&world, Path::new(".")).unwrap();
+        backend
+    };
+    let stored = {
+        let backend = entered();
+        let world = &backend.session.as_ref().unwrap().app.world;
+        let registry = world.get_resource::<NodeComponentRegistry>().unwrap();
+        let collider = registry.get_by_name("Collider3D").unwrap();
+        acacia_node::file::component_storage_key(collider.component_descriptor.id)
+    };
+    for key in ["Collider3D".to_string(), stored] {
+        let mut backend = entered();
+        let mut edit = live_collider_edit(&backend, &world.nodes[0], |_| {});
+        edit.components.remove("Collider3D");
+
+        backend
+            .apply_node(&edit, &LiveNodeEdit::ComponentRemoved(key.clone()))
+            .unwrap();
+
+        let world = &backend.session.as_ref().unwrap().app.world;
+        let entity = world.lookup_by_id(node_id).unwrap();
+        assert!(
+            world.get_component::<Collider3D>(entity).is_none(),
+            "removed by {key}"
+        );
+    }
+}
+
+/// A node the editor renames during play takes the name in the game.
+#[test]
+fn apply_node_renames_the_live_node() {
+    let world = falling_body_world(4.0);
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&world, Path::new(".")).unwrap();
+    let mut edit = world.nodes[0].clone();
+    edit.name = "Renamed".into();
+
+    backend.apply_node(&edit, &LiveNodeEdit::Name).unwrap();
+
+    assert_eq!(&*backend.snapshot().unwrap().nodes[0].name, "Renamed");
+}
+
 /// `node` with its Collider3D replaced by the live collider after `change`,
 /// stored under the component name so a live edit can name it.
 fn live_collider_edit(
