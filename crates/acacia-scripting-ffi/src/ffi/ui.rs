@@ -8,17 +8,22 @@ use acacia_scripting_core::StatusCode;
 #[path = "ui/helpers.rs"]
 mod helpers;
 
-pub use helpers::FfiUiCanvas;
 use helpers::{
-    optional_entity_to_bits, render_mode_to_u8, scale_mode_to_u8, screen_match_mode_to_u8,
-    u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode, ui_document_handle,
-    validate_canvas_world_settings, validate_screen_space_camera_target, validate_target_camera,
-    validate_target_window, validate_world_placement, validate_world_space_placement,
+    bits_to_optional_entity, optional_entity_to_bits, render_mode_to_u8, scale_mode_to_u8,
+    screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode,
+    ui_document_handle, validate_canvas_world_settings, validate_screen_space_camera_target,
+    validate_target_camera, validate_target_window, validate_world_placement,
+    validate_world_space_placement,
 };
+pub use helpers::{FfiUiCanvas, FfiUiCanvasMount};
 
 #[path = "ui/canvas.rs"]
 mod canvas;
 pub use canvas::*;
+
+#[path = "ui/mount.rs"]
+mod mount;
+pub use mount::*;
 
 #[path = "ui/presentation.rs"]
 mod presentation;

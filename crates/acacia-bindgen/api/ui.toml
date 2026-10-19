@@ -46,6 +46,16 @@ fields = [
 ]
 
 [[types]]
+name = "FfiUiCanvasMount"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "host", type = "u64" },
+    { name = "element_slot", type = "u64" },
+    { name = "element_generation", type = "u32" },
+]
+
+[[types]]
 name = "UiActionKind"
 kind = "enum"
 repr = "u32"
@@ -92,6 +102,24 @@ params = [
     { name = "entity", type = "Entity" },
 ]
 doc = "Remove the UICanvas component from an entity."
+
+[[functions]]
+name = "acacia_ui_canvas_mount_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_data", type = "*mut FfiUiCanvasMount" },
+]
+doc = "Get the element of another canvas a UICanvas is mounted at; host is 0 when it is drawn on its own window."
+
+[[functions]]
+name = "acacia_ui_canvas_mount_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const FfiUiCanvasMount" },
+]
+doc = "Mount a UICanvas at an element of another canvas, or draw it on its own window again with host 0."
 
 [[functions]]
 name = "acacia_ui_presentation_actions_read"

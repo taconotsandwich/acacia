@@ -7,6 +7,7 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::sync::{Arc, Mutex};
 
 mod direct;
+mod mount;
 mod text_renderer;
 
 fn setup() -> World {
