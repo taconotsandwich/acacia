@@ -165,9 +165,10 @@ impl WorkspaceDomain {
 
     pub(super) fn replace_project(
         &mut self,
-        state: EditorState,
+        mut state: EditorState,
         import_service: ProjectImportService,
     ) {
+        state.adopt_operation_scopes(&self.state);
         self.state = state;
         self.history = OperationHistory::default();
         self.import_service = Some(import_service);
@@ -212,24 +213,34 @@ impl WorkspaceDomain {
         self.reread_player_settings();
     }
 
+    /// Undo the filesystem operations of `transaction_ids`, in that order.
     pub(super) fn undo_operation(
         &mut self,
-        transaction_id: Option<EditorTransactionId>,
+        transaction_ids: &[EditorTransactionId],
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        let replays = self
-            .history
-            .undo_if_matches(transaction_id, self.import_service.as_ref());
+        let import_service = self.import_service.as_ref();
+        let replays = transaction_ids
+            .iter()
+            .try_fold(Vec::new(), |mut replays, &id| {
+                replays.extend(self.history.undo_if_matches(Some(id), import_service)?);
+                Ok(replays)
+            });
         self.reread_player_settings();
         replays
     }
 
+    /// Redo the filesystem operations of `transaction_ids`, in that order.
     pub(super) fn redo_operation(
         &mut self,
-        transaction_id: Option<EditorTransactionId>,
+        transaction_ids: &[EditorTransactionId],
     ) -> Result<Vec<EditorHistoryReplay>, EditorProjectError> {
-        let replays = self
-            .history
-            .redo_if_matches(transaction_id, self.import_service.as_ref());
+        let import_service = self.import_service.as_ref();
+        let replays = transaction_ids
+            .iter()
+            .try_fold(Vec::new(), |mut replays, &id| {
+                replays.extend(self.history.redo_if_matches(Some(id), import_service)?);
+                Ok(replays)
+            });
         self.reread_player_settings();
         replays
     }

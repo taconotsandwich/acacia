@@ -49,8 +49,6 @@ managed_routes! {
     REFLECTION_EDITOR_REFLECTION_GET_COMPONENT_TYPE_REF => "Acacia.Editor.Reflection.EditorReflection.GetComponentTypeRef";
     REFLECTION_EDITOR_REFLECTION_REGISTER_SCHEMA_PROVIDER => "Acacia.Editor.Reflection.EditorReflection.RegisterSchemaProvider";
     REFLECTION_EDITOR_REFLECTION_UNREGISTER_SCHEMA_PROVIDER => "Acacia.Editor.Reflection.EditorReflection.UnregisterSchemaProvider";
-    UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE => "Acacia.Editor.Undo.EditorUndo.BeginOperationScope";
-    UNDO_EDITOR_UNDO_END_OPERATION_SCOPE => "Acacia.Editor.Undo.EditorUndo.EndOperationScope";
     UNDO_EDITOR_UNDO_EXECUTE => "Acacia.Editor.Undo.EditorUndo.Execute";
     UNDO_EDITOR_UNDO_RECORD => "Acacia.Editor.Undo.EditorUndo.Record";
     UNDO_EDITOR_UNDO_CLEAR => "Acacia.Editor.Undo.EditorUndo.Clear";

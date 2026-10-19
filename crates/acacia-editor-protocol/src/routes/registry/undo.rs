@@ -73,4 +73,30 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::World, crate::routes::RefreshTarget::Selection, crate::routes::RefreshTarget::Inspector],
         notes: [],
     }
+    UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE => UndoEditorUndoBeginOperationScope {
+        api: "Acacia.Editor.Undo.EditorUndo.BeginOperationScope",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoBeginOperationScope)),
+        description: "Open an undo operation scope: every journaled edit until its matching end lands in one undo step under the label. Returns the scope id.",
+        arguments: [
+            ("label", "string", true, "Label of the undo step."),
+        ],
+        result: "u64 scope id",
+        requirements: [],
+        refresh: [],
+        notes: ["Scopes nest: only the outermost one makes the step, and inner labels are ignored. A scope that records nothing makes no step. Undo and redo are refused while a scope is open. A scope still open when the editor extension code that began it returns, or when that code reloads, is closed by the session and reported in the Console."],
+    }
+    UNDO_EDITOR_UNDO_END_OPERATION_SCOPE => UndoEditorUndoEndOperationScope {
+        api: "Acacia.Editor.Undo.EditorUndo.EndOperationScope",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Undo(UndoRoute::UndoEditorUndoEndOperationScope)),
+        description: "End an undo operation scope. Ending the outermost scope records what it collected as one undo step.",
+        arguments: [
+            ("id", "u64", true, "Scope id the begin route returned."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::History],
+        notes: ["Errors when the scope is not the innermost open one, was never begun, or already ended."],
+    }
 }

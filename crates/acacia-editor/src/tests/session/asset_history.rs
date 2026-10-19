@@ -39,8 +39,8 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
     assert_eq!(first.label, second.label);
     assert_ne!(first.transaction_id, second.transaction_id);
     assert_eq!(
-        service.workspace.state.next_undo_transaction_id(),
-        Some(second.transaction_id)
+        service.workspace.state.next_undo_transaction_ids(),
+        vec![second.transaction_id]
     );
 
     // Simulate a missing latest filesystem entry. Label matching would replay

@@ -78,8 +78,10 @@ impl EditorHistoryReplay {
         }
     }
 
+    /// Take in what a filesystem journal replayed for this step: the step's
+    /// own transaction, or one of those an undo operation scope grouped into
+    /// it.
     pub(crate) fn absorb_filesystem(&mut self, filesystem: Self) {
-        debug_assert_eq!(self.transaction_id, filesystem.transaction_id);
         for asset_id in filesystem.affected_asset_ids {
             self.add_asset(asset_id);
         }

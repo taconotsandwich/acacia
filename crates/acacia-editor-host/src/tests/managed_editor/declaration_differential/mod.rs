@@ -15,6 +15,11 @@ mod overlays;
     feature = "editor-package-acacia-ui"
 ))]
 mod recovery;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+mod undo_scope;
 mod windows;
 
 pub(crate) static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

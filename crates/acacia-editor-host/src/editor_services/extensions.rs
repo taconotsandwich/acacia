@@ -5,18 +5,48 @@ use crate::managed_editor::{
     LoadedEditorDeclarations, ManagedEditorLoadError,
 };
 
+/// Editor extension code running: the live host it calls back through, and
+/// how many undo operation scopes were open when it began. Any scope the code
+/// begins and leaves open is closed, and reported, when it returns.
+pub(crate) struct ExtensionScope<'a> {
+    services: &'a EditorServices,
+    operation_scope_depth: Option<usize>,
+    _host: crate::managed_editor::live_host::HostScope,
+}
+
+impl Drop for ExtensionScope<'_> {
+    fn drop(&mut self) {
+        // Extension code reaches the session through this same cell, so it
+        // is free whenever the code could have begun a scope.
+        let Some(depth) = self.operation_scope_depth else {
+            return;
+        };
+        if let Ok(mut session) = self.services.session.try_borrow_mut() {
+            session.close_operation_scopes(depth, "the editor extension code returned");
+        }
+    }
+}
+
 impl EditorServices {
-    pub(crate) fn extension_scope(self: &Rc<Self>) -> crate::managed_editor::live_host::HostScope {
-        crate::managed_editor::live_host::HostScope::enter(
-            self,
-            Rc::new(Cell::new(
-                crate::render_coordinator::tick::EditorSurfaceMetrics {
-                    world: None,
-                    asset_preview: None,
-                    game_view: None,
-                },
-            )),
-        )
+    pub(crate) fn extension_scope(self: &Rc<Self>) -> ExtensionScope<'_> {
+        ExtensionScope {
+            services: self,
+            operation_scope_depth: self
+                .session
+                .try_borrow()
+                .ok()
+                .map(|session| session.operation_scope_depth()),
+            _host: crate::managed_editor::live_host::HostScope::enter(
+                self,
+                Rc::new(Cell::new(
+                    crate::render_coordinator::tick::EditorSurfaceMetrics {
+                        world: None,
+                        asset_preview: None,
+                        game_view: None,
+                    },
+                )),
+            ),
+        }
     }
 
     /// Activate plugins only after their live host exists, without holding a
@@ -80,6 +110,9 @@ impl EditorServices {
     }
 
     pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), String> {
+        self.session
+            .borrow_mut()
+            .close_operation_scopes(0, "the editor extension code reloaded");
         let declarations = loaded.document;
         let result = apply_startup_inspector_editors(&mut self.session.borrow_mut(), &declarations);
         if !result.is_success() {
@@ -140,8 +173,10 @@ impl EditorServices {
         if self.session.borrow().play_session_state().is_active() {
             return Err("Stop Play before running editor extension commands.".into());
         }
-        let _host = self.extension_scope();
-        let result = crate::managed_editor::execute_command(id).map_err(|error| error.to_string());
+        let result = {
+            let _host = self.extension_scope();
+            crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
+        };
         let windows = self.refresh_managed_windows();
         result.and(windows)
     }
