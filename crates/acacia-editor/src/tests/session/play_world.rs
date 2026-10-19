@@ -419,3 +419,24 @@ fn a_node_the_game_created_takes_scripts_attached_and_detached() {
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
+
+/// A node the game created is renamed from the Inspector in the running game
+/// alone, and the Hierarchy shows the name the game took.
+#[test]
+fn a_node_the_game_created_is_renamed_in_the_running_game() {
+    let (mut session, game) = playing();
+    let bullet = inspect_spawned(&mut session, &game, "Bullet");
+    let undo = session.snapshot().undo_label;
+
+    let target = inspector(&session).target;
+    assert!(target.can_rename, "the Inspector offers the running node's name");
+    let renamed = session.rename_inspector_target(&target.stamp, "Shell");
+    assert!(renamed.is_success(), "{renamed:?}");
+    session.step_play_mode(1).unwrap();
+
+    assert_eq!(sent(&game), [(bullet, LiveNodeEdit::Name)]);
+    assert_eq!(hierarchy(&session), ["Lamp", "Shell"]);
+    assert_eq!(authored(&session), ["Lamp"], "the authored world is unchanged");
+    assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
+    session.exit_play_mode().unwrap();
+}
