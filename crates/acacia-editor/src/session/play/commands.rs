@@ -285,6 +285,13 @@ impl EditorSession {
         })
     }
 
+    /// Free the game's cursor, as Shift+Escape in the Game View does. The
+    /// game reads its cursor as free until it asks for another, so a game
+    /// that locks it again on a click works as it does in a build.
+    pub fn free_play_cursor(&mut self) -> Result<(), String> {
+        self.play.free_cursor()
+    }
+
     /// Tell the game one gamepad control changed. Pads change many times a
     /// second, so this reports nothing back to show.
     pub fn send_play_gamepad(

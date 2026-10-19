@@ -128,6 +128,7 @@ impl PlayModeBackend for RecordingBackend {
                 control,
                 value,
             } => format!("send_gamepad({pad}, {control}, {value:?})"),
+            PlayInput::FreeCursor => "free_cursor()".to_owned(),
         });
         if self.refuse_input {
             return Err(PlayError::backend("this session takes no input"));

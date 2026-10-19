@@ -68,6 +68,11 @@ impl Play {
         run_until_idle(&mut self.app);
     }
 
+    /// Press and release keys in the editor's window, in order.
+    fn keys(&mut self, edges: &[(&str, bool)]) {
+        viewport::keys_in(&mut self.app, PRIMARY_WINDOW_ID, edges);
+    }
+
     /// Run `change` on the session, then let the shell catch up.
     fn session<F>(&mut self, change: F)
     where
@@ -184,6 +189,76 @@ fn pausing_play_releases_and_resuming_restores_the_cursor() {
         held_cursor(&mut play.app),
         locked,
         "resuming gives the game its cursor back"
+    );
+    play.finish();
+}
+
+/// Plain Escape reaches the game, as a built game reads it. Shift+Escape
+/// stays with the editor: it frees the cursor the game holds and tells the
+/// game, which reads its cursor as free, so a game that locks it again on a
+/// click works as in a build.
+#[test]
+fn plain_escape_reaches_the_game_and_shift_escape_frees_the_cursor() {
+    let locked_cursor = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Locked,
+    };
+    let backend = Backend::default();
+    let cursor = Arc::clone(&backend.cursor);
+    *cursor.lock().unwrap() = locked_cursor;
+    let mut play = Play::with(backend);
+    let free = (acacia_app::CursorLockMode::None, true);
+    let locked = (acacia_app::CursorLockMode::Locked, false);
+    let step =
+        |session: &mut acacia_editor::session::EditorSession| session.step_play_mode(1).map(|_| ());
+    play.session(step);
+    assert_eq!(held_cursor(&mut play.app), locked);
+    play.sent();
+
+    play.keys(&[("Escape", true)]);
+    play.keys(&[("Escape", false)]);
+    let sent = play.sent();
+    assert!(
+        sent.contains(&PlayInput::Keys(vec!["Escape".to_owned()])),
+        "plain Escape reaches the game: {sent:?}"
+    );
+    assert!(!sent.contains(&PlayInput::FreeCursor), "{sent:?}");
+    assert_eq!(
+        held_cursor(&mut play.app),
+        locked,
+        "and leaves the game its cursor"
+    );
+
+    play.keys(&[("LeftShift", true)]);
+    play.sent();
+    play.keys(&[("Escape", true)]);
+    let sent = play.sent();
+    assert!(
+        !sent.iter().any(|input| matches!(
+            input,
+            PlayInput::Keys(keys) if keys.iter().any(|key| key == "Escape")
+        )),
+        "Shift+Escape stays with the editor: {sent:?}"
+    );
+    assert!(
+        sent.contains(&PlayInput::FreeCursor),
+        "and tells the game its cursor is free: {sent:?}"
+    );
+    assert_eq!(held_cursor(&mut play.app), free, "Shift+Escape frees it");
+    play.keys(&[("Escape", false), ("LeftShift", false)]);
+    play.session(step);
+    assert_eq!(
+        held_cursor(&mut play.app),
+        free,
+        "the game reads its cursor as free and does not take it back"
+    );
+
+    *cursor.lock().unwrap() = locked_cursor;
+    play.session(step);
+    assert_eq!(
+        held_cursor(&mut play.app),
+        locked,
+        "a game that locks it again has it"
     );
     play.finish();
 }

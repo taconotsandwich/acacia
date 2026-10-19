@@ -68,15 +68,6 @@ impl Viewport {
             }
             _ => [0.0, 0.0],
         };
-        // Escape frees the cursor the Game View holds for the game, and it
-        // still reaches the game, as in Unity.
-        if focus.view == View::Game
-            && keys
-                .iter()
-                .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
-        {
-            self.cursor.escape();
-        }
         if keys.is_empty() && text.is_empty() && wheel == [0.0, 0.0] {
             return;
         }
@@ -95,6 +86,12 @@ impl Viewport {
                 }
                 let mut input = services.viewport_input().borrow_mut();
                 for key in keys {
+                    // Shift+Escape frees the game's cursor and stays with the
+                    // editor; plain Escape reaches the game, as in a build.
+                    if key.pressed && key.modifiers.shift && key.control_path == "Keyboard/Escape" {
+                        let _ = session.free_play_cursor();
+                        continue;
+                    }
                     let Some(control) = key.control_path.strip_prefix("Keyboard/") else {
                         continue;
                     };

@@ -295,6 +295,7 @@ fn injection_requests_round_trip() {
             value: PlayGamepadValue::Axis(-0.75),
         },
         PlayInput::Scroll { x: 0.0, y: -1.5 },
+        PlayInput::FreeCursor,
     ] {
         match round_trip_request(Request::Input(input.clone())) {
             Request::Input(decoded) => assert_eq!(decoded, input),

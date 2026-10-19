@@ -33,6 +33,11 @@ pub enum PlayInput {
         control: String,
         value: PlayGamepadValue,
     },
+    /// The editor freed the game's cursor, as Shift+Escape in the Game View
+    /// does. The game's window holds a free cursor that shows from then on,
+    /// and the game reads it so until it asks for another, as a built game
+    /// reads a cursor the platform freed.
+    FreeCursor,
 }
 
 /// What a gamepad control did.

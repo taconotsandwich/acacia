@@ -137,6 +137,7 @@ fn label(request: &Request) -> String {
             control,
             value,
         }) => format!("Input gamepad {pad} {control} {value:?}"),
+        Request::Input(PlayInput::FreeCursor) => "Input free cursor".to_owned(),
         Request::RenderFrame {
             world,
             project_root,

@@ -424,6 +424,14 @@ impl PlayDomain {
             .map_err(|error| format!("Send input failed: {error}"))
     }
 
+    /// Free the game's cursor. The game's window holds the free one from
+    /// now on, so the editor knows it without waiting for the game to say.
+    pub(super) fn free_cursor(&mut self) -> Result<(), String> {
+        self.send_input(PlayInput::FreeCursor)?;
+        self.cursor = PlayCursor::default();
+        Ok(())
+    }
+
     pub(super) fn require_backend(&self) -> Result<(), String> {
         self.backend().map(|_| ())
     }

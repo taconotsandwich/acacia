@@ -70,6 +70,10 @@ impl PlayModeBackend for Backend {
     }
 
     fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
+        // A freed cursor reads free to the game, as it does in the play child.
+        if input == PlayInput::FreeCursor {
+            *self.cursor.lock().unwrap() = PlayCursor::default();
+        }
         self.inputs.lock().unwrap().push(input);
         Ok(())
     }
@@ -351,9 +355,8 @@ pub(super) fn held_cursor(app: &mut App) -> (acacia_app::CursorLockMode, bool) {
 }
 
 /// While the Game View has the keyboard in Play, its window holds the cursor
-/// the game asks for, as Unity's Game View does: Escape frees it, a click
-/// into the Game View gives it back, and a window that loses focus or a Play
-/// that ends frees it.
+/// the game asks for, as Unity's Game View does, and a window that loses
+/// focus or a Play that ends frees it.
 #[test]
 fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     let backend = Backend::default();
@@ -383,25 +386,7 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
         "the Game View holds the cursor the game asks for"
     );
 
-    viewport::keys_in(&mut app, PRIMARY_WINDOW_ID, &[("Escape", true)]);
-    viewport::keys_in(&mut app, PRIMARY_WINDOW_ID, &[("Escape", false)]);
-    assert_eq!(held_cursor(&mut app), free, "Escape frees the cursor");
-    step(&thread);
-    run_until_idle(&mut app);
-    assert_eq!(
-        held_cursor(&mut app),
-        free,
-        "and the game does not take it back"
-    );
-
     let game = menus::point(&app, entity, "game-input", None);
-    click_at(&mut app, game);
-    assert_eq!(
-        held_cursor(&mut app),
-        locked,
-        "a click into the Game View gives the game its cursor back"
-    );
-
     window_focus(&mut app, false);
     run_until_idle(&mut app);
     assert_eq!(
@@ -411,7 +396,11 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     );
     window_focus(&mut app, true);
     click_at(&mut app, game);
-    assert_eq!(held_cursor(&mut app), locked);
+    assert_eq!(
+        held_cursor(&mut app),
+        locked,
+        "a click into the Game View gives it the keyboard and the game its cursor"
+    );
 
     thread
         .handle()

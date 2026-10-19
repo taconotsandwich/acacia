@@ -1,7 +1,7 @@
 //! The game's cursor in the Game View. While the Game View has the keyboard
 //! in Play, its window holds the cursor the game asks for, as Unity's Game
-//! View does: Escape frees it until a click into the Game View gives it back,
-//! and a Game View that loses the keyboard, or a Play that ends, frees it.
+//! View does. Shift+Escape frees it and tells the game so, and a Game View
+//! that loses the keyboard, a paused game, or a Play that ends frees it.
 
 use acacia_app::CursorLockMode;
 use acacia_editor::play::{PlayCursor, PlayCursorLock};
@@ -12,24 +12,11 @@ use super::{View, Viewport};
 
 #[derive(Clone, Default)]
 pub(super) struct GameCursor {
-    /// The cursor the game asked for when Escape freed it, which stays free
-    /// until a click or until the game asks for another.
-    escaped: Option<PlayCursor>,
     /// The window holding the game's cursor, and the cursor it holds.
     held: Option<(WindowId, PlayCursor)>,
 }
 
 impl GameCursor {
-    pub(super) fn escape(&mut self) {
-        if let Some((_, cursor)) = self.held {
-            self.escaped = Some(cursor);
-        }
-    }
-
-    pub(super) fn click(&mut self) {
-        self.escaped = None;
-    }
-
     /// Hold `request` on `window`, the window of the Game View that has the
     /// keyboard, or free the cursor where it is held when there is none.
     fn hold(
@@ -38,12 +25,9 @@ impl GameCursor {
         request: Option<PlayCursor>,
         commands: &mut WindowCommands,
     ) {
-        if window.is_none() || self.escaped != request {
-            self.escaped = None;
-        }
         let wanted = window
             .zip(request)
-            .filter(|(_, cursor)| *cursor != PlayCursor::default() && self.escaped.is_none());
+            .filter(|(_, cursor)| *cursor != PlayCursor::default());
         if wanted == self.held {
             return;
         }

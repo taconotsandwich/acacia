@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_play::backend_contract::{minimal_world, ROOT_NODE_NAME};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    PlayCursor, PlayCursorLock, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
-    PlayStepResult, PlayViewport, PlayWorldQuery,
+    PlayCursor, PlayCursorLock, PlayError, PlayInput, PlayLog, PlayModeBackend, PlayProgress,
+    PlayRunMode, PlayStepResult, PlayViewport, PlayWorldQuery,
 };
 use acacia_node::NodeFile;
 
@@ -105,6 +105,12 @@ impl PlayModeBackend for TickingBackend {
     fn scripts_loaded(&self) -> bool {
         false
     }
+
+    /// The game takes any input and keeps the cursor it asks for, as a game
+    /// that locks its cursor again at once does.
+    fn send_input(&mut self, _input: PlayInput) -> Result<(), PlayError> {
+        Ok(())
+    }
 }
 
 /// The service loop on its own thread, with the case holding the host's ends
@@ -174,6 +180,11 @@ impl Served {
     fn enter_again(&mut self) {
         assert!(matches!(self.call(Request::Exit), Response::Ack(Ok(()))));
         self.enter();
+    }
+
+    /// Send `request` one way, as the editor sends input.
+    fn send(&mut self, request: Request) {
+        self.write(&RequestEnvelope::oneway(request));
     }
 
     fn set_run_mode(&mut self, mode: PlayRunMode) {
@@ -389,6 +400,28 @@ fn a_poll_reports_the_cursor_the_game_asks_for_once_it_changes() {
         Some(locked),
         "a new session reports its cursor"
     );
+    served.finish();
+}
+
+/// The editor frees the game's cursor itself, so the loop reports the cursor
+/// the game asks for after that even when it is the one it held before.
+#[test]
+fn a_poll_after_the_editor_frees_the_cursor_reports_the_game_holding_it_again() {
+    let locked = PlayCursor {
+        visible: false,
+        lock: PlayCursorLock::Locked,
+    };
+    let mut served = Served::start(TickingBackend {
+        cursor: locked,
+        ..TickingBackend::default()
+    });
+    served.enter();
+    assert_eq!(served.poll().cursor, Some(locked));
+
+    served.send(Request::Input(PlayInput::FreeCursor));
+    let progress = served.poll();
+    assert_eq!(progress.cursor, Some(locked));
+    assert!(progress.logs.is_empty(), "{:?}", progress.logs);
     served.finish();
 }
 

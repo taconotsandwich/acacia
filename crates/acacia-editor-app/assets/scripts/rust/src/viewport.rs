@@ -141,11 +141,6 @@ impl Viewport {
             }
             UiActionKind::PointerExit => self.hovered = None,
             UiActionKind::Focus | UiActionKind::PointerDown => {
-                // A click into the Game View gives the game back the cursor
-                // Escape freed.
-                if view == View::Game && matches!(event.kind(), UiActionKind::PointerDown) {
-                    self.cursor.click();
-                }
                 self.focus(view, event, owner?.clone(), session);
                 self.hovered = Some((view, event.window(), event.source()));
             }
