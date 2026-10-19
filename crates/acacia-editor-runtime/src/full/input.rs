@@ -166,20 +166,32 @@ pub(super) fn debug_state(_session: &PlaySession) -> Result<PlayInputState, Play
     ))
 }
 
+/// Hold exactly the known keys of `keys`. A name the game has no key for
+/// keeps none of the others from it, as a built game reads the keys it knows
+/// whatever else the keyboard holds; the error names the unknown ones.
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_keyboard_held(
     session: &mut PlaySession,
     keys: &[String],
 ) -> Result<(), PlayError> {
-    for key in keys {
-        controls::validate_key(key).map_err(PlayError::backend)?;
-    }
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
     )?;
-    session.pending_input.queue_keyboard_held(keys);
-    Ok(())
+    let mut known = Vec::with_capacity(keys.len());
+    let mut unknown = Vec::new();
+    for key in keys {
+        match controls::validate_key(key) {
+            Ok(()) => known.push(key.clone()),
+            Err(error) => unknown.push(error),
+        }
+    }
+    session.pending_input.queue_keyboard_held(&known);
+    if unknown.is_empty() {
+        Ok(())
+    } else {
+        Err(PlayError::backend(unknown.join("; ")))
+    }
 }
 
 #[cfg(not(feature = "editor-package-acacia-input"))]

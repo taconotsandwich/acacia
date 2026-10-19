@@ -117,3 +117,33 @@ fn a_forwarded_scroll_reaches_the_game_as_mouse_scroll_delta() {
         .is_err());
     backend.exit().unwrap();
 }
+
+#[test]
+fn one_unknown_key_name_does_not_block_the_others() {
+    let mut backend = input_backend();
+    let held = |backend: &RuntimePlayBackend| {
+        debug_state(backend.session.as_ref().unwrap())
+            .unwrap()
+            .keyboard_held
+    };
+    let keys = |names: &[&str]| PlayInput::Keys(names.iter().map(|&name| name.into()).collect());
+    let error = backend
+        .send_input(keys(&["A", "NoSuchKey", "Space"]))
+        .expect_err("the unknown key is reported");
+    assert!(error.to_string().contains("NoSuchKey"), "{error}");
+    backend.step(1).unwrap();
+    assert_eq!(
+        held(&backend),
+        ["Keyboard/A", "Keyboard/Space"],
+        "the game holds the keys it knows"
+    );
+
+    backend.send_input(keys(&["Space"])).unwrap();
+    backend.step(1).unwrap();
+    assert_eq!(
+        held(&backend),
+        ["Keyboard/Space"],
+        "and lets go of them as a known set would"
+    );
+    backend.exit().unwrap();
+}
