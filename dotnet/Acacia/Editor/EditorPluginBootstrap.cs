@@ -168,7 +168,9 @@ public static partial class EditorPluginBootstrap
         }
     }
 
-    private static EditorStartupDeclarations CreateDeclarations(IReadOnlyList<Assembly> pluginAssemblies) =>
+    private static EditorStartupDeclarations CreateDeclarations(
+        IReadOnlyList<Assembly> pluginAssemblies,
+        IReadOnlyList<EditorHookEntry> hooks) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -181,6 +183,7 @@ public static partial class EditorPluginBootstrap
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
             InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
             BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
+            hooks.OrderBy(hook => hook.Hook).ThenBy(hook => hook.Order).Select(ToDto).ToArray(),
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
@@ -205,52 +208,6 @@ public static partial class EditorPluginBootstrap
         }
 
         return Encoding.UTF8.GetString(valuePtr, valueLen);
-    }
-
-    private static IEnumerable<Type> DiscoverPluginTypes(IReadOnlyList<Assembly> assemblies)
-    {
-        foreach (var assembly in assemblies)
-        {
-            foreach (var type in LoadTypes(assembly))
-            {
-                if (type is { IsAbstract: false }
-                    && typeof(EditorPlugin).IsAssignableFrom(type)
-                    && type != typeof(EditorPlugin))
-                {
-                    yield return type;
-                }
-            }
-        }
-    }
-
-    private static IEnumerable<Type> LoadTypes(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch (ReflectionTypeLoadException ex)
-        {
-            var loaderErrors = ex.LoaderExceptions
-                .Where(error => error is not null)
-                .Select(error => error!.Message)
-                .ToArray();
-            throw new InvalidOperationException(
-                $"Editor plugin assembly '{assembly.FullName}' could not be inspected: {string.Join("; ", loaderErrors)}",
-                ex);
-        }
-    }
-
-    private static EditorPlugin CreatePlugin(Type pluginType)
-    {
-        var plugin = Activator.CreateInstance(pluginType) as EditorPlugin;
-        if (plugin is null)
-        {
-            throw new InvalidOperationException(
-                $"Editor plugin '{pluginType.FullName}' must have a public parameterless constructor.");
-        }
-
-        return plugin;
     }
 
     private static EditorWindowDeclaration ToDto(EditorWindowDescriptor descriptor) =>
@@ -313,6 +270,9 @@ public static partial class EditorPluginBootstrap
     private static ManagedTypeDeclaration ToTypeDto(Type type) =>
         new(type.FullName ?? type.Name);
 
+    private static EditorHookDeclaration ToDto(EditorHookEntry hook) =>
+        new(JsonNamingPolicy.CamelCase.ConvertName(hook.Hook.ToString()), hook.TypeName, hook.MethodName, hook.Order);
+
     private static string DimensionKey(NodeDimension dimension) => dimension switch
     {
         NodeDimension.General => "general",
@@ -373,6 +333,7 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<EditorOverlayDeclaration> Overlays,
     IReadOnlyList<InspectorEditorDeclaration> InspectorEditors,
     IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
+    IReadOnlyList<EditorHookDeclaration> Hooks,
     IReadOnlyList<string> LoadedPluginAssemblies);
 
 internal sealed record EditorWindowDeclaration(
@@ -445,3 +406,9 @@ internal sealed record ComponentTypeDeclaration(
     string DisplayName);
 
 internal sealed record ManagedTypeDeclaration(string TypeName);
+
+internal sealed record EditorHookDeclaration(
+    string Kind,
+    string TypeName,
+    string Method,
+    int Order);

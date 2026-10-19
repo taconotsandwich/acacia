@@ -31,14 +31,26 @@ public static partial class EditorPluginBootstrap
                     BuiltinEditorDeclarations.RegisterDefaults();
                     var assemblies = new List<Assembly> { typeof(EditorPlugin).Assembly };
                     assemblies.AddRange(pluginPaths.Select(session.loadContext!.LoadPlugin));
-                    foreach (var pluginType in DiscoverPluginTypes(assemblies.Distinct().ToArray()))
+                    var tables = assemblies
+                        .Distinct()
+                        .Select(EditorDeclarationTable.Read)
+                        .OfType<EditorDeclarationTable>()
+                        .ToArray();
+                    foreach (var table in tables)
                     {
-                        var plugin = CreatePlugin(pluginType);
+                        table.Register();
+                    }
+
+                    foreach (var create in tables.SelectMany(table => table.Plugins))
+                    {
+                        var plugin = create();
                         session.plugins.Add(plugin);
                         plugin.OnEnable(session.context);
                     }
 
-                    session.Declarations = CreateDeclarations(assemblies);
+                    session.Declarations = CreateDeclarations(
+                        assemblies,
+                        tables.SelectMany(table => table.Hooks).ToArray());
                 });
                 return session;
             }

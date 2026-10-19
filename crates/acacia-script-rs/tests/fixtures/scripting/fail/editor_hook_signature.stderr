@@ -1,0 +1,17 @@
+error: #[on_code_loaded] function `loaded` must take no parameters and return nothing
+ --> tests/fixtures/scripting/fail/editor_hook_signature.rs:4:1
+  |
+4 | fn loaded(value: u32) -> u32 {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: #[on_exiting_play_mode] function `generic` must not be generic
+ --> tests/fixtures/scripting/fail/editor_hook_signature.rs:9:11
+  |
+9 | fn generic<T>() {}
+  |           ^^^
+
+error: #[menu_item] on `no_root`: menu path 'Tools' must name a menu and an item, as in 'Tools/Bake'
+  --> tests/fixtures/scripting/fail/editor_hook_signature.rs:11:13
+   |
+11 | #[menu_item("Tools")]
+   |             ^^^^^^^

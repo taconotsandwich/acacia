@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::hash::Hash;
 use std::sync::OnceLock;
 
+mod declared_menu_items;
 #[cfg(all(
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-ui"
@@ -29,7 +30,7 @@ use super::*;
 const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
 
 /// The C# fixture plugin, kept beside this module as real C# so it reads and
-/// diffs as C#. It declares the same eleven declarations as the Rust fixture in
+/// diffs as C#. It declares the same twelve declarations as the Rust fixture in
 /// [`super::rust_producer`].
 const FIXTURE_PLUGIN_SOURCE: &str = include_str!("fixture_plugin.cs");
 
@@ -75,7 +76,7 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     );
 }
 
-/// The eleven kinds, each with exactly one entry, so an empty or partial
+/// The twelve kinds, each with exactly one entry, so an empty or partial
 /// difference can never pass the byte comparison by being empty on both sides.
 fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
     for (kind, count) in [
@@ -90,6 +91,7 @@ fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
         ("overlays", added.overlays.len()),
         ("inspectorEditors", added.inspector_editors.len()),
         ("buildProcessors", added.build_processors.len()),
+        ("hooks", added.hooks.len()),
     ] {
         assert_eq!(
             count, 1,
@@ -154,6 +156,13 @@ fn added_declarations(
             &builtin.build_processors,
             |entry| entry.type_name.clone(),
         ),
+        hooks: added(&with_fixture.hooks, &builtin.hooks, |entry| {
+            (
+                entry.kind.clone(),
+                entry.type_name.clone(),
+                entry.method.clone(),
+            )
+        }),
         loaded_plugin_assemblies: added(
             &with_fixture.loaded_plugin_assemblies,
             &builtin.loaded_plugin_assemblies,
@@ -305,9 +314,34 @@ fn fixture_project(dotnet_dir: &Path) -> String {
          <Nullable>enable</Nullable>\n    \
          <ImplicitUsings>enable</ImplicitUsings>\n    \
          <GenerateDocumentationFile>false</GenerateDocumentationFile>\n  \
-         </PropertyGroup>\n  <ItemGroup>\n{}\n  </ItemGroup>\n</Project>\n",
-        references.join("\n")
+         </PropertyGroup>\n  <ItemGroup>\n{}\n    <Analyzer Include=\"{}\" />\n  </ItemGroup>\n</Project>\n",
+        references.join("\n"),
+        source_generator_dll().display()
     )
+}
+
+/// The source generator, built once per test run so the fixture lists its
+/// editor declarations through the generator this tree has, as a project
+/// build does.
+fn source_generator_dll() -> PathBuf {
+    static DLL: OnceLock<PathBuf> = OnceLock::new();
+    DLL.get_or_init(|| {
+        let workspace = workspace_root();
+        dotnet_build(
+            &workspace.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj"),
+            &workspace,
+            &[],
+        );
+        let dll = workspace
+            .join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll");
+        assert!(
+            dll.is_file(),
+            "the source generator build must produce {}",
+            dll.display()
+        );
+        dll
+    })
+    .clone()
 }
 
 fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {

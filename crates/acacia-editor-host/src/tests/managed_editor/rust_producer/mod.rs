@@ -15,6 +15,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(document.overlays.len(), 1);
     assert_eq!(document.inspector_editors.len(), 1);
     assert_eq!(document.build_processors.len(), 1);
+    assert_eq!(document.hooks.len(), 1);
     assert_eq!(
         document.loaded_plugin_assemblies,
         vec!["acacia_editor_host_fixture".to_string()]
@@ -63,6 +64,10 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
 
     let processor = document.build_processors.first().unwrap();
     assert_eq!(processor.type_name, "Fixture.Build.StripDebugSymbols");
+
+    let hook = document.hooks.first().unwrap();
+    assert_eq!(hook.kind, "codeInitializing");
+    assert_eq!(hook.method, "Initialize");
 }
 
 #[test]
@@ -89,6 +94,7 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "overlays",
         "inspectorEditors",
         "buildProcessors",
+        "hooks",
         "loadedPluginAssemblies",
     ] {
         let field = format!("\"{key}\":");

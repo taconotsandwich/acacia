@@ -47,6 +47,13 @@ use ::linkme::distributed_slice;
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;
 
+/// The declaration attributes: the code and play-mode hooks and menu items.
+/// Each appends to [`EDITOR_DECLARATIONS`] like a hand-written declaration.
+pub use acacia_script_rs_derive::{
+    menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
+    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode,
+};
+
 /// One editor extension, declared by one plugin.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorDeclaration {
@@ -58,7 +65,7 @@ pub struct EditorDeclaration {
     pub kind: EditorDeclarationKind,
 }
 
-/// The eleven kinds of editor extension, one variant per list in the host's
+/// The twelve kinds of editor extension, one variant per list in the host's
 /// startup declaration document.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorDeclarationKind {
@@ -84,6 +91,8 @@ pub enum EditorDeclarationKind {
     InspectorEditor(EditorInspectorEditor),
     /// A build-pipeline processor.
     BuildProcessor(EditorBuildProcessor),
+    /// A function the editor runs at one code or play-mode lifecycle point.
+    Hook(EditorHook),
 }
 
 /// A dockable editor window.
@@ -240,6 +249,21 @@ pub struct EditorInspectorEditor {
 pub struct EditorBuildProcessor {
     /// The processor's type name, as the build pipeline reports it.
     pub type_name: &'static str,
+}
+
+/// A function the editor runs at one code or play-mode lifecycle point.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorHook {
+    /// One of `codeDeinitializing`, `codeUnloading`, `codeLoaded`,
+    /// `codeInitializing`, `exitingEditMode`, `exitingPlayMode`,
+    /// `enteringEditMode`.
+    pub kind: &'static str,
+    /// The declaring module path.
+    pub type_name: &'static str,
+    /// The function name.
+    pub method: &'static str,
+    /// Order among hooks of the same kind; lower runs first.
+    pub order: i32,
 }
 
 /// The distributed slice of editor declarations this binary's Rust plugins

@@ -10,7 +10,7 @@ namespace AcaciaEditorHostFixture;
 
 /// <summary>
 /// The C# half of the declaration differential: one declaration of each of the
-/// eleven kinds, carrying the same ids, titles, categories, paths, orders and
+/// twelve kinds, carrying the same ids, titles, categories, paths, orders and
 /// shortcut strings as the Rust fixture plugin in
 /// <c>src/tests/managed_editor/rust_producer</c>.
 /// </summary>
@@ -74,6 +74,14 @@ public sealed class FixturePlugin : EditorPlugin
     }
 
     public override void OnDisable(EditorPluginContext editor)
+    {
+    }
+}
+
+public static class FixtureHooks
+{
+    [OnCodeInitializing]
+    public static void Initialize()
     {
     }
 }

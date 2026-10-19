@@ -40,3 +40,60 @@ fn link_order_cannot_change_the_emitted_document() {
         vec!["alpha_plugin".to_string(), "beta_plugin".to_string()]
     );
 }
+
+fn hook_entry(
+    kind: &'static str,
+    type_name: &'static str,
+    method: &'static str,
+    order: i32,
+) -> EditorDeclaration {
+    EditorDeclaration {
+        plugin: "hooks_plugin",
+        kind: EditorDeclarationKind::Hook(EditorHook {
+            kind,
+            type_name,
+            method,
+            order,
+        }),
+    }
+}
+
+#[test]
+fn hooks_are_emitted_in_run_order() {
+    let entries = [
+        hook_entry("enteringEditMode", "hooks::a", "back", 0),
+        hook_entry("codeInitializing", "hooks::z", "late", 5),
+        hook_entry("codeInitializing", "hooks::z", "first", 0),
+        hook_entry("codeInitializing", "hooks::a", "first", 0),
+        hook_entry("codeLoaded", "hooks::z", "loaded", 0),
+    ];
+
+    let document = declarations_from(&entries);
+    let hooks: Vec<String> = document
+        .hooks
+        .iter()
+        .map(|hook| {
+            format!(
+                "{} {}::{} {}",
+                hook.kind, hook.type_name, hook.method, hook.order
+            )
+        })
+        .collect();
+    assert_eq!(
+        hooks,
+        [
+            "codeLoaded hooks::z::loaded 0",
+            "codeInitializing hooks::a::first 0",
+            "codeInitializing hooks::z::first 0",
+            "codeInitializing hooks::z::late 5",
+            "enteringEditMode hooks::a::back 0",
+        ]
+    );
+
+    let mut reversed = entries;
+    reversed.reverse();
+    assert_eq!(
+        declarations_json(&entries).unwrap(),
+        declarations_json(&reversed).unwrap()
+    );
+}
