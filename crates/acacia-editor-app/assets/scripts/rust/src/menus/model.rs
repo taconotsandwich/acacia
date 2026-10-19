@@ -1,4 +1,5 @@
 use acacia_editor::{presentation::play::play_chrome_state, state::EditorPanelSnapshot};
+use acacia_editor_host::managed_editor::{presentation::ManagedMenuEntry, ShortcutChord};
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, WindowShortcut};
 
 use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};
@@ -181,28 +182,33 @@ pub fn build(
         .collect();
     panels.push(Entry::Separator);
     panels.push(item("reset-layout", "Reset Layout", true, None, true));
-    // Slint always declares Managed, with each command's title and no enable
-    // rule (`main.slint` 514).
+    // Slint always declares Managed, with each command's title; a validator
+    // disables an item, and a declared chord is its shortcut.
     let managed = authoring
         .declarations
         .menus
         .iter()
-        .map(|entry| {
-            item(
-                &format!("managed:{}", entry.command_id),
-                &entry.title,
-                true,
-                None,
-                true,
-            )
-        })
+        .map(managed_item)
         .collect();
+    // A declared `Assets/...` item ends the Assets menu, titled with the
+    // rest of its path.
+    let mut assets = super::assets::menu(snapshot, capabilities);
+    if !authoring.declarations.asset_menus.is_empty() {
+        assets.entries.push(Entry::Separator);
+    }
+    for entry in &authoring.declarations.asset_menus {
+        let mut entry = entry.clone();
+        if let Some(title) = entry.title.strip_prefix("Assets/") {
+            entry.title = title.to_owned();
+        }
+        assets.entries.push(managed_item(&entry));
+    }
     vec![
         file,
         edit,
         play,
         super::nodes::menu(snapshot, capabilities, authoring),
-        super::assets::menu(snapshot, capabilities),
+        assets,
         WindowMenu::new("menu-window", "Window", panels),
         WindowMenu::new("menu-managed", "Managed", managed),
     ]
@@ -235,6 +241,28 @@ fn prune_entries(entries: &mut Vec<Entry>) {
         kept.pop();
     }
     *entries = kept;
+}
+
+/// A declared item: it runs `managed:<command>`, and its chord is its
+/// shortcut.
+pub(crate) fn managed_item(entry: &ManagedMenuEntry) -> Entry {
+    let mut item = WindowMenuItem::new(
+        format!("managed:{}", entry.command_id),
+        &entry.title,
+        entry.enabled,
+    );
+    item.shortcut = entry.shortcut.as_ref().map(shortcut);
+    Entry::Item(item)
+}
+
+/// The window shortcut of a declared chord.
+pub(crate) fn shortcut(chord: &ShortcutChord) -> WindowShortcut {
+    WindowShortcut {
+        key: chord.control_path(),
+        primary: chord.primary,
+        shift: chord.shift,
+        alt: chord.alt,
+    }
 }
 
 pub(crate) fn item(

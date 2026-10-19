@@ -855,6 +855,7 @@ files = [
   "EditorAssets.cs",
   "EditorCodeUnloadWatch.cs",
   "EditorDeclarations.cs",
+  "EditorPluginBootstrap.Menus.cs",
   "EditorPluginBootstrap.cs",
   "EditorPluginLoadContext.cs",
   "EditorPluginLiveHost.cs",

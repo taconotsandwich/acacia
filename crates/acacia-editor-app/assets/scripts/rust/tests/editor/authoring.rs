@@ -20,6 +20,7 @@ pub(super) fn install_node(app: &mut App, thread: &SessionThread) {
                         icon_id: String::new(),
                         order: 0,
                         placement: String::new(),
+                        command_id: None,
                     },
                 );
                 EditorDeclarationSnapshot::from_services(services)

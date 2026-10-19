@@ -18,6 +18,11 @@ mod managed_reload;
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-ui"
 ))]
+mod menu_state;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
 mod recovery;
 mod windows;
 

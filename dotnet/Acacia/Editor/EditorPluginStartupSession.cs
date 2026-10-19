@@ -23,6 +23,8 @@ public static partial class EditorPluginBootstrap
         private EditorPluginLoadContext? loadContext;
         private EditorHookEntry[] hooks = Array.Empty<EditorHookEntry>();
         private EditorWindowEntry[] windowTypes = Array.Empty<EditorWindowEntry>();
+        private EditorMenuValidatorEntry[] validators = Array.Empty<EditorMenuValidatorEntry>();
+        private EditorShortcutEntry[] windowShortcuts = Array.Empty<EditorShortcutEntry>();
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
@@ -71,6 +73,8 @@ public static partial class EditorPluginBootstrap
                         .ThenBy(hook => hook.Order)
                         .ToArray();
                     session.windowTypes = tables.SelectMany(table => table.Windows).ToArray();
+                    session.validators = tables.SelectMany(table => table.Validators).ToArray();
+                    session.windowShortcuts = tables.SelectMany(table => table.WindowShortcuts).ToArray();
                     session.Declarations = CreateDeclarations(session.assemblies, session.hooks);
                 });
                 return session;
@@ -85,7 +89,8 @@ public static partial class EditorPluginBootstrap
         /// <summary>
         /// Run the load side of a reload: <c>[OnCodeLoaded]</c>, restore the
         /// captured window fields, <c>[OnCodeInitializing]</c>, then reopen the
-        /// windows, which runs their OnEnable and CreateGUI.
+        /// windows, which runs their OnEnable and CreateGUI. The shortcuts
+        /// limited to a window are bound once the hooks registered the windows.
         /// </summary>
         public void Start(IReadOnlyList<EditorWindowState> previous)
         {
@@ -95,6 +100,7 @@ public static partial class EditorPluginBootstrap
                 RunHooks(EditorHook.CodeLoaded);
                 var restored = previous.Select(state => (state.Id, Window: Restore(state))).ToArray();
                 RunHooks(EditorHook.CodeInitializing);
+                RegisterWindowShortcuts();
                 foreach (var (id, window) in restored)
                 {
                     try
@@ -155,6 +161,8 @@ public static partial class EditorPluginBootstrap
                 bridge = null;
                 hooks = Array.Empty<EditorHookEntry>();
                 windowTypes = Array.Empty<EditorWindowEntry>();
+                validators = Array.Empty<EditorMenuValidatorEntry>();
+                windowShortcuts = Array.Empty<EditorShortcutEntry>();
                 assemblies = Array.Empty<Assembly>();
                 if (loadContext is not null)
                 {
@@ -176,6 +184,43 @@ public static partial class EditorPluginBootstrap
             }
 
             Invoke(() => RunHooks(hook));
+        }
+
+        /// <summary>
+        /// The commands a <c>[MenuItem(Validate = true)]</c> validator disables
+        /// now. A validator that throws is reported, and its command disabled.
+        /// </summary>
+        public IReadOnlyList<string> DisabledCommands()
+        {
+            var disabled = new List<string>();
+            Invoke(() =>
+            {
+                foreach (var validator in validators)
+                {
+                    if (disabled.Contains(validator.CommandId))
+                    {
+                        continue;
+                    }
+
+                    bool enabled;
+                    try
+                    {
+                        enabled = validator.Validate();
+                    }
+                    catch (Exception error)
+                    {
+                        EditorReports.Error(
+                            $"Acacia editor menu validator for '{validator.CommandId}' failed: {error}");
+                        enabled = false;
+                    }
+
+                    if (!enabled)
+                    {
+                        disabled.Add(validator.CommandId);
+                    }
+                }
+            });
+            return disabled;
         }
 
         /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>
@@ -208,6 +253,36 @@ public static partial class EditorPluginBootstrap
                 {
                     EditorReports.Error(
                         $"Acacia editor hook [On{hook}] {entry.TypeName}.{entry.MethodName} failed: {error}");
+                }
+            }
+        }
+
+        // A [Shortcut(Context = typeof(W))] names a window type; the chord is
+        // bound to each window id registered with that type.
+        private void RegisterWindowShortcuts()
+        {
+            foreach (var shortcut in windowShortcuts)
+            {
+                var ids = host.Windows.WindowIds(shortcut.Context!).ToArray();
+                if (ids.Length == 0)
+                {
+                    EditorReports.Error(
+                        $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' names window " +
+                        $"{shortcut.Context!.FullName}, which no editor code registered; the shortcut is left out.");
+                    continue;
+                }
+
+                foreach (var id in ids)
+                {
+                    try
+                    {
+                        EditorCommands.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut, id));
+                    }
+                    catch (Exception error)
+                    {
+                        EditorReports.Error(
+                            $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' was not bound: {error.Message}");
+                    }
                 }
             }
         }

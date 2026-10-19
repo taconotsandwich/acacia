@@ -35,6 +35,17 @@ public partial class SourceGeneratorTests
                 public MenuItemAttribute(string path) { Path = path; }
                 public string Path { get; }
                 public int Order { get; set; }
+                public bool Validate { get; set; }
+                public string? Shortcut { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class ShortcutAttribute : Attribute
+            {
+                public ShortcutAttribute(string id, string shortcut) { Id = id; Shortcut = shortcut; }
+                public string Id { get; }
+                public string Shortcut { get; }
+                public Type? Context { get; set; }
             }
 
             public enum EditorHook
@@ -71,6 +82,7 @@ public partial class SourceGeneratorTests
             {
                 public readonly List<string> Entries = new List<string>();
                 public readonly List<Action> Runs = new List<Action>();
+                public readonly List<Func<bool>> Validators = new List<Func<bool>>();
 
                 public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run)
                 {
@@ -87,12 +99,32 @@ public partial class SourceGeneratorTests
                 public void MenuItem(string path, string commandId, int order) =>
                     Entries.Add($"menu {path}|{commandId}|{order}");
 
+                public void MenuValidator(string commandId, Func<bool> validate)
+                {
+                    Entries.Add($"validator {commandId}");
+                    Validators.Add(validate);
+                }
+
+                public void Shortcut(string commandId, string shortcut, Type? context) =>
+                    Entries.Add($"shortcut {commandId}|{shortcut}|{context?.FullName}");
+
+                public void AssetAction(string commandId, string menuPath, string displayName, int order) =>
+                    Entries.Add($"asset {commandId}|{menuPath}|{displayName}|{order}");
+
+                public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
+                    Entries.Add($"create {commandId}|{menuPath}|{displayName}|{order}");
+
                 public void Window(Type windowType, Func<Acacia.Editor.Windows.EditorWindow>? create, EditorWindowField[] fields) =>
                     Entries.Add($"window {windowType.FullName} {(create is null ? "fixed" : "creatable")} [{string.Join(",", Array.ConvertAll(fields, field => field.DeclaringType.Name + "." + field.Name))}]");
 
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
+                        type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+
+                public static Func<bool> StaticPredicate(Type type, string methodName) =>
+                    (Func<bool>)Delegate.CreateDelegate(
+                        typeof(Func<bool>),
                         type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
             }
         }
@@ -138,6 +170,121 @@ public partial class SourceGeneratorTests
             declared.Runs.Single()();
             Assert.Equal(1, declared.StaticField("Studio.Tools.Baking", "Runs"));
         });
+    }
+
+    [Fact]
+    public void MenuRoots_LowerToAssetActionAndNodeCreation()
+    {
+        // Assets/ and Create/ items become an asset action and a create-menu
+        // entry that run their command; a validator and the shortcuts are
+        // listed beside the commands they belong to.
+        const string source = """
+            using Acacia.Editor;
+            using Acacia.Editor.Windows;
+
+            namespace Studio
+            {
+                public static class Tools
+                {
+                    public static bool Ready;
+                    public static int Reimports;
+
+                    [MenuItem("Tools/Bake Lights", Shortcut = "Ctrl+Shift+B")]
+                    public static void Bake() { }
+
+                    [MenuItem("Tools/Bake Lights", Validate = true)]
+                    private static bool CanBake() => Ready;
+
+                    [MenuItem("Assets/Reimport Textures")]
+                    public static void Reimport() => Reimports++;
+
+                    [MenuItem("Create/Acme/Spawner", Order = 3)]
+                    public static void CreateSpawner() { }
+
+                    [Shortcut("acme.palette.next", "Tab", Context = typeof(PaletteWindow))]
+                    internal static void Next() { }
+                }
+
+                public sealed class PaletteWindow : EditorWindow { }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared =>
+        {
+            Assert.Equal(
+                new[]
+                {
+                    "command menu:Assets/Reimport Textures|Reimport Textures|Assets|",
+                    "asset menu:Assets/Reimport Textures|Assets/Reimport Textures|Reimport Textures|0",
+                    "command menu:Create/Acme/Spawner|Spawner|Create|",
+                    "create menu:Create/Acme/Spawner|Create/Acme/Spawner|Spawner|3",
+                    "command menu:Tools/Bake Lights|Bake Lights|Tools|",
+                    "menu Tools/Bake Lights|menu:Tools/Bake Lights|0",
+                    "shortcut menu:Tools/Bake Lights|Ctrl+Shift+B|",
+                    "validator menu:Tools/Bake Lights",
+                    "command acme.palette.next|Next|Shortcuts|",
+                    "shortcut acme.palette.next|Tab|Studio.PaletteWindow",
+                    "window Studio.PaletteWindow creatable []",
+                },
+                declared.Entries);
+
+            declared.Runs[0]();
+            Assert.Equal(1, declared.StaticField("Studio.Tools", "Reimports"));
+            Func<bool> canBake = Assert.Single(declared.Validators);
+            Assert.False(canBake());
+            declared.Fixture.GetType("Studio.Tools", throwOnError: true)!.GetField("Ready")!.SetValue(null, true);
+            Assert.True(canBake());
+        });
+    }
+
+    [Fact]
+    public void BadValidatorsAndShortcuts_AreCompileErrors()
+    {
+        const string source = """
+            using Acacia.Editor;
+
+            public static class Menus
+            {
+                [MenuItem("Tools/Bake")] public static void Bake() { }
+                [MenuItem("Tools/Bake", Validate = true)] public static void NotBool() { }
+                [MenuItem("Tools/Bake", Validate = true)] public static bool First() => true;
+                [MenuItem("Tools/Bake", Validate = true)] public static bool Second() => true;
+                [MenuItem("Tools/Missing", Validate = true)] public static bool Orphan() => true;
+                [MenuItem("Tools/Other", Validate = true, Shortcut = "F5")] public static bool Chorded() => true;
+                [MenuItem("Tools/Blank", Shortcut = " ")] public static void Blank() { }
+
+                [Shortcut("acme.next", "Tab", Context = typeof(string))] public static void NotWindow() { }
+                [Shortcut("acme.twice", "F6")] public static void Once() { }
+                [Shortcut("acme.twice", "F7")] public static void Twice() { }
+                [Shortcut("acme.none", "")] public static void NoChord() { }
+                [Shortcut("acme.value", "F8")] public static int Value() => 0;
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        string[] messages = fixture.Errors
+            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .ToArray();
+        string[] expected =
+        {
+            "[MenuItem(Validate = true)] method 'Menus.NotBool()' must be static, return bool and take no parameters.",
+            "[MenuItem(Validate = true)] on 'Menus.Second()': menu path 'Tools/Bake' already has a validator.",
+            "[MenuItem(Validate = true)] on 'Menus.Orphan()': no [MenuItem(\"Tools/Missing\")] in this assembly to validate.",
+            "[MenuItem] validator 'Menus.Chorded()' must not name a Shortcut; give it to the item it validates.",
+            "[MenuItem] on 'Menus.Blank()': the shortcut must not be empty.",
+            "[Shortcut] on 'Menus.NotWindow()': Context 'string' must be a non-generic, non-abstract EditorWindow subclass visible to this assembly.",
+            "[Shortcut] on 'Menus.Twice()': command 'acme.twice' is already declared in this assembly.",
+            "[Shortcut] on 'Menus.NoChord()': the command id and the shortcut must not be empty.",
+            "[Shortcut] method 'Menus.Value()' must be static, return void and take no parameters.",
+        };
+        Assert.Equal(
+            expected.OrderBy(message => message, StringComparer.Ordinal),
+            messages.OrderBy(message => message, StringComparer.Ordinal));
     }
 
     [Fact]
@@ -392,7 +539,8 @@ public partial class SourceGeneratorTests
                 check(new DeclaredTable(
                     fixture,
                     (List<string>)tableType.GetField("Entries")!.GetValue(table)!,
-                    (List<Action>)tableType.GetField("Runs")!.GetValue(table)!));
+                    (List<Action>)tableType.GetField("Runs")!.GetValue(table)!,
+                    (List<Func<bool>>)tableType.GetField("Validators")!.GetValue(table)!));
             }
             finally
             {
@@ -401,7 +549,11 @@ public partial class SourceGeneratorTests
         }
     }
 
-    private sealed record DeclaredTable(Assembly Fixture, List<string> Entries, List<Action> Runs)
+    private sealed record DeclaredTable(
+        Assembly Fixture,
+        List<string> Entries,
+        List<Action> Runs,
+        List<Func<bool>> Validators)
     {
         public object? StaticField(string typeName, string fieldName) =>
             Fixture.GetType(typeName, throwOnError: true)!.GetField(fieldName)!.GetValue(null);

@@ -126,10 +126,22 @@ impl EditorServices {
         }
     }
 
+    /// Whether no `[MenuItem(Validate = true)]` validator disables the
+    /// command, as of the last delivery of editor events.
+    pub fn extension_command_enabled(&self, id: &str) -> bool {
+        self.editor_events.command_enabled(id)
+    }
+
     pub fn execute_extension_command(self: &Rc<Self>, id: &str) -> Result<(), String> {
         self.extension_command_availability(id)?;
+        if !self.extension_command_enabled(id) {
+            return Err(format!(
+                "Editor command '{id}' is disabled: its validator says it cannot run now."
+            ));
+        }
         let _host = self.extension_scope();
         let result = crate::managed_editor::execute_command(id).map_err(|error| error.to_string());
+        self.editor_events.invalidate_menu_state();
         let windows = self.refresh_managed_windows();
         result.and(windows)
     }

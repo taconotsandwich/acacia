@@ -66,6 +66,7 @@ static FIXTURE_SHORTCUT: EditorDeclaration = EditorDeclaration {
     kind: EditorDeclarationKind::Shortcut(EditorShortcut {
         command_id: "fixture.command.clear",
         shortcut: "Ctrl+Shift+K",
+        context: None,
     }),
 };
 
@@ -87,6 +88,7 @@ static FIXTURE_NODE_CREATION: EditorDeclaration = EditorDeclaration {
         icon_id: "photo",
         order: 20,
         placement: "none",
+        command_id: None,
     }),
 };
 
@@ -119,6 +121,7 @@ static FIXTURE_ASSET_ACTION: EditorDeclaration = EditorDeclaration {
         extensions: &[".png"],
         icon_id: "reimport",
         order: 40,
+        command_id: None,
     }),
 };
 

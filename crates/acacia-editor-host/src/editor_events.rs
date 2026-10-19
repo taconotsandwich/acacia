@@ -7,8 +7,15 @@
 //! about the commands that made them, so every way of changing the
 //! selection, the open world, the undo history or the play state is covered
 //! and each change is told once.
+//!
+//! The same deliveries keep the menu state: which commands the code's
+//! `[MenuItem(Validate = true)]` validators disable. It is read again when
+//! the code connects, after any change the code is told about, and after one
+//! of its commands ran. Every menu command that changes the editor makes such
+//! a change, so the state is read again after any of them.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use acacia_editor::session::EditorSession;
@@ -74,6 +81,8 @@ impl EditorEvent {
 pub trait EditorCode {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String>;
     fn raise(&self, event: &EditorEvent) -> Result<(), String>;
+    /// The commands whose validators say they cannot run now.
+    fn disabled_commands(&self) -> Result<Vec<String>, String>;
 }
 
 /// The CoreCLR editor session.
@@ -95,6 +104,10 @@ impl EditorCode for ManagedEditorCode {
     fn raise(&self, event: &EditorEvent) -> Result<(), String> {
         crate::managed_editor::raise_editor_event(&event.to_json())
             .map_err(|error| error.to_string())
+    }
+
+    fn disabled_commands(&self) -> Result<Vec<String>, String> {
+        crate::managed_editor::disabled_commands().map_err(|error| error.to_string())
     }
 }
 
@@ -143,17 +156,34 @@ impl Observed {
 #[derive(Default)]
 pub struct EditorEvents {
     connected: RefCell<Option<(Rc<dyn EditorCode>, Observed)>>,
+    disabled: RefCell<BTreeSet<String>>,
+    menu_stale: Cell<bool>,
 }
 
 impl EditorEvents {
     /// Hooks and events go to `code` from now on; it hears about changes
-    /// made after this point.
+    /// made after this point. Its menu state is read on the next delivery.
     pub fn connect(&self, code: Rc<dyn EditorCode>, session: &EditorSession) {
         *self.connected.borrow_mut() = Some((code, Observed::of(session)));
+        self.disabled.borrow_mut().clear();
+        self.menu_stale.set(true);
     }
 
     pub fn disconnect(&self) {
         self.connected.borrow_mut().take();
+        self.disabled.borrow_mut().clear();
+        self.menu_stale.set(false);
+    }
+
+    /// Read the menu state again on the next delivery, as after a command
+    /// ran: the command may have changed what its validator reads.
+    pub fn invalidate_menu_state(&self) {
+        self.menu_stale.set(self.connected.borrow().is_some());
+    }
+
+    /// Whether no validator disables `command_id`, as of the last delivery.
+    pub fn command_enabled(&self, command_id: &str) -> bool {
+        !self.disabled.borrow().contains(command_id)
     }
 
     /// Run one kind of play-mode hook. Hooks call back into the editor, so
@@ -185,6 +215,7 @@ impl EditorEvents {
             *observed = next;
             (Rc::clone(code), events)
         };
+        let menu_stale = self.menu_stale.replace(false) || !events.is_empty();
         for event in events {
             if let Err(error) = code.raise(&event) {
                 session.borrow_mut().push_console_entry(ConsoleEntry::error(
@@ -192,6 +223,21 @@ impl EditorEvents {
                     "editor extensions",
                 ));
             }
+        }
+        if menu_stale {
+            self.read_menu_state(code.as_ref(), session);
+        }
+    }
+
+    // After the handlers ran, so a validator sees what they changed. A
+    // failed read keeps the last state; the next change reads it again.
+    fn read_menu_state(&self, code: &dyn EditorCode, session: &RefCell<EditorSession>) {
+        match code.disabled_commands() {
+            Ok(disabled) => *self.disabled.borrow_mut() = disabled.into_iter().collect(),
+            Err(error) => session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                format!("Editor menu validators could not be read: {error}"),
+                "editor extensions",
+            )),
         }
     }
 

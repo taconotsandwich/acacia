@@ -47,11 +47,12 @@ use ::linkme::distributed_slice;
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;
 
-/// The declaration attributes: the code and play-mode hooks and menu items.
-/// Each appends to [`EDITOR_DECLARATIONS`] like a hand-written declaration.
+/// The declaration attributes: the code and play-mode hooks, menu items and
+/// shortcuts. Each appends to [`EDITOR_DECLARATIONS`] like a hand-written
+/// declaration.
 pub use acacia_script_rs_derive::{
     menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
-    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode,
+    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, shortcut,
 };
 
 /// One editor extension, declared by one plugin.
@@ -137,8 +138,11 @@ pub struct EditorMenuItem {
 pub struct EditorShortcut {
     /// The command this shortcut invokes.
     pub command_id: &'static str,
-    /// The chord, as the editor spells it.
+    /// The chord, as in `Ctrl+Shift+B`.
     pub shortcut: &'static str,
+    /// The window id the shortcut is limited to, or `None` for one that works
+    /// anywhere in the editor.
+    pub context: Option<&'static str>,
 }
 
 /// A component type named by a node creation or an inspector editor.
@@ -169,6 +173,9 @@ pub struct EditorNodeCreation {
     pub order: i32,
     /// How the created node is placed in the scene.
     pub placement: &'static str,
+    /// The command the entry runs in place of creating the node itself, as a
+    /// `Create/...` menu item lowers.
+    pub command_id: Option<&'static str>,
 }
 
 /// A viewport tool.
@@ -203,6 +210,8 @@ pub struct EditorAssetAction {
     pub icon_id: &'static str,
     /// Sort order within the context menu.
     pub order: i32,
+    /// The command the action runs, as an `Assets/...` menu item lowers.
+    pub command_id: Option<&'static str>,
 }
 
 /// A thumbnail provider for an asset kind.

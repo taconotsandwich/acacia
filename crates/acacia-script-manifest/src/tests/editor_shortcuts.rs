@@ -1,0 +1,88 @@
+use super::*;
+use crate::editor::parse_declarations;
+use serde_json::json;
+
+#[test]
+fn chords_parse_to_a_control_and_print_in_one_spelling() {
+    for (text, control, shown) in [
+        ("Ctrl+Shift+B", "Keyboard/B", "Ctrl+Shift+B"),
+        ("shift+cmd+b", "Keyboard/B", "Ctrl+Shift+B"),
+        ("Option+Left", "Keyboard/ArrowLeft", "Alt+Left"),
+        ("F6", "Keyboard/F6", "F6"),
+        ("Ctrl+1", "Keyboard/Alpha1", "Ctrl+1"),
+        ("Tab", "Keyboard/Tab", "Tab"),
+        ("Ctrl+ /", "Keyboard/Slash", "Ctrl+Slash"),
+    ] {
+        let chord = ShortcutChord::parse(text).unwrap();
+        assert_eq!(chord.control_path(), control, "{text}");
+        assert_eq!(chord.to_string(), shown, "{text}");
+    }
+    let chord = ShortcutChord::parse("Alt+Shift+Ctrl+Escape").unwrap();
+    assert!(chord.primary && chord.shift && chord.alt);
+}
+
+#[test]
+fn chords_without_one_known_key_are_refused() {
+    for (text, reason) in [
+        ("", "no key"),
+        ("Ctrl+", "no key"),
+        ("Ctrl++B", "empty part"),
+        ("Hyper+B", "'Hyper' is not Ctrl, Shift or Alt"),
+        ("Ctrl+Cmd+B", "twice"),
+        ("Ctrl+F13", "'F13' is not a key"),
+        ("Ctrl+BB", "'BB' is not a key"),
+    ] {
+        let error = ShortcutChord::parse(text).unwrap_err();
+        assert!(error.contains(reason), "{text}: {error}");
+    }
+}
+
+#[test]
+fn a_declared_shortcut_must_name_a_chord() {
+    let document = json!({"shortcuts": [{"commandId": "acme.bake", "shortcut": "Ctrl+Hyper"}]});
+
+    let error = parse_declarations(&document.to_string()).unwrap_err();
+
+    let message = error.to_string();
+    for expected in ["acme.bake", "Ctrl+Hyper", "is not a key"] {
+        assert!(message.contains(expected), "{message}");
+    }
+}
+
+#[test]
+fn one_chord_spelled_two_ways_conflicts_but_not_across_windows() {
+    let document = |shortcuts: serde_json::Value| json!({ "shortcuts": shortcuts }).to_string();
+
+    let error = parse_declarations(&document(json!([
+        {"commandId": "left", "shortcut": "Ctrl+Shift+B"},
+        {"commandId": "right", "shortcut": "shift+cmd+b"},
+    ])))
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("shortcut chord identity 'Ctrl+Shift+B'"),
+        "{error}"
+    );
+
+    let error = parse_declarations(&document(json!([
+        {"commandId": "left", "shortcut": "Tab", "context": "acme.palette"},
+        {"commandId": "right", "shortcut": "tab", "context": "acme.palette"},
+    ])))
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("'Tab in acme.palette'"),
+        "{error}"
+    );
+
+    let declarations = parse_declarations(&document(json!([
+        {"commandId": "everywhere", "shortcut": "Tab"},
+        {"commandId": "palette", "shortcut": "Tab", "context": "acme.palette"},
+        {"commandId": "outliner", "shortcut": "Tab", "context": "acme.outliner"},
+    ])))
+    .unwrap();
+    assert_eq!(
+        declarations.shortcuts[1].context.as_deref(),
+        Some("acme.palette")
+    );
+}

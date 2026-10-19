@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
@@ -295,7 +296,7 @@ public static partial class EditorPluginBootstrap
         new(descriptor.Path, descriptor.CommandId, descriptor.Order);
 
     private static ShortcutDeclaration ToDto(ShortcutBinding shortcut) =>
-        new(shortcut.CommandId, shortcut.Shortcut);
+        new(shortcut.CommandId, shortcut.Shortcut, shortcut.Context);
 
     private static NodeCreationDeclaration ToDto(NodeCreationDescriptor descriptor) =>
         new(
@@ -306,7 +307,8 @@ public static partial class EditorPluginBootstrap
             descriptor.Components.Select(ToDto).ToArray(),
             descriptor.IconId,
             descriptor.Order,
-            PlacementKey(descriptor.Placement));
+            PlacementKey(descriptor.Placement),
+            descriptor.CommandId);
 
     private static EditorToolDeclaration ToDto(EditorToolDescriptor descriptor) =>
         new(
@@ -324,7 +326,8 @@ public static partial class EditorPluginBootstrap
             descriptor.DisplayName,
             descriptor.Extensions,
             descriptor.IconId,
-            descriptor.Order);
+            descriptor.Order,
+            descriptor.CommandId);
 
     private static AssetPreviewProviderDeclaration ToDto(AssetPreviewProviderDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Order);
@@ -440,7 +443,8 @@ internal sealed record MenuItemDeclaration(
 
 internal sealed record ShortcutDeclaration(
     string CommandId,
-    string Shortcut);
+    string Shortcut,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Context);
 
 internal sealed record NodeCreationDeclaration(
     string Id,
@@ -450,7 +454,8 @@ internal sealed record NodeCreationDeclaration(
     IReadOnlyList<ComponentTypeDeclaration> Components,
     string IconId,
     int Order,
-    string Placement);
+    string Placement,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CommandId);
 
 internal sealed record EditorToolDeclaration(
     string Id,
@@ -466,7 +471,8 @@ internal sealed record AssetActionDeclaration(
     string DisplayName,
     IReadOnlyList<string> Extensions,
     string IconId,
-    int Order);
+    int Order,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CommandId);
 
 internal sealed record AssetPreviewProviderDeclaration(
     string Id,

@@ -26,7 +26,8 @@ pub use declarations::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
     ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
     EditorWindowDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
-    ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
+    ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutChord,
+    ShortcutDeclaration,
 };
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
@@ -36,7 +37,7 @@ pub use project::{
 };
 pub use rust_producer::RustDeclarationProducer;
 
-use bootstrap::{resolve_callback, StartupShutdownFn, StartupStringFn};
+use bootstrap::{resolve_callback, StartupResultFn, StartupShutdownFn, StartupStringFn};
 use paths::resolve_dotnet_dir;
 
 static MANAGED_EDITOR_DOTNET: std::sync::OnceLock<acacia_scripting_build::DotnetSdk> =
@@ -112,6 +113,8 @@ pub enum ManagedEditorInvokeError {
     InvalidInput,
     #[error("managed editor bootstrap returned code {code}: {detail}")]
     BootstrapFailed { code: i32, detail: String },
+    #[error("managed editor returned an invalid result: {0}")]
+    InvalidResult(String),
     #[error(transparent)]
     Scripting(#[from] acacia_script_cs::hosting::runtime::ScriptingError),
 }
@@ -139,6 +142,34 @@ pub fn raise_editor_event(event_json: &str) -> Result<(), ManagedEditorInvokeErr
     invoke_startup_string("RaiseStartupEvent", event_json)
 }
 
+/// Run the loaded editor code's menu validators and return the commands they
+/// disable.
+pub fn disabled_commands() -> Result<Vec<String>, ManagedEditorInvokeError> {
+    let (host, editor_dll) = bound_editor_host()?;
+    let read = resolve_callback::<StartupResultFn>(
+        host.runtime(),
+        &editor_dll,
+        "ReadStartupDisabledCommands",
+    )?;
+    let mut ptr: *mut u8 = std::ptr::null_mut();
+    let mut len: i32 = 0;
+    let rc = unsafe { read(&mut ptr, &mut len) };
+    if rc != 0 {
+        return Err(ManagedEditorInvokeError::BootstrapFailed {
+            code: rc,
+            detail: bootstrap::read_error(host.runtime(), &editor_dll),
+        });
+    }
+    let len = usize::try_from(len)
+        .ok()
+        .filter(|_| !ptr.is_null())
+        .ok_or_else(|| ManagedEditorInvokeError::InvalidResult("no buffer".into()))?;
+    // The managed side keeps the buffer pinned until its next call.
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+    serde_json::from_slice(bytes)
+        .map_err(|error| ManagedEditorInvokeError::InvalidResult(error.to_string()))
+}
+
 pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     let _load = bootstrap::STARTUP_LOAD_GATE
         .lock()
@@ -159,15 +190,10 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
 }
 
 fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorInvokeError> {
-    let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
-    let runtime_config =
-        required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
-    let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
     let bytes = value.as_bytes();
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
-    let host = shared_managed_editor_host(&runtime_config)?;
-    live_host::bind(host.runtime(), &editor_dll)?;
+    let (host, editor_dll) = bound_editor_host()?;
     let invoke = resolve_callback::<StartupStringFn>(host.runtime(), &editor_dll, method)?;
     let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
     if rc != 0 {
@@ -178,6 +204,24 @@ fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorI
     }
 
     Ok(())
+}
+
+/// The shared editor runtime, with the live host bound, and the editor
+/// assembly its entry points are resolved from.
+fn bound_editor_host() -> Result<
+    (
+        &'static acacia_script_cs::hosting::bridge::CoreClrHost,
+        PathBuf,
+    ),
+    ManagedEditorInvokeError,
+> {
+    let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
+    let runtime_config =
+        required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
+    let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
+    let host = shared_managed_editor_host(&runtime_config)?;
+    live_host::bind(host.runtime(), &editor_dll)?;
+    Ok((host, editor_dll))
 }
 
 fn required_file(path: PathBuf) -> Result<PathBuf, ManagedEditorLoadError> {

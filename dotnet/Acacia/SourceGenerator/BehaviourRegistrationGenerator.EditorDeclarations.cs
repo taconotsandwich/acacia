@@ -46,9 +46,13 @@ namespace Acacia.SourceGenerator
             public readonly List<Diagnostic> Diagnostics = new List<Diagnostic>();
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
+            public readonly List<EditorMenuValidatorModel> MenuValidators = new List<EditorMenuValidatorModel>();
+            public readonly List<EditorShortcutModel> Shortcuts = new List<EditorShortcutModel>();
             public readonly List<EditorWindowModel> Windows = new List<EditorWindowModel>();
 
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Windows.Count == 0;
+            // A validator is listed only beside its item, so it never makes a
+            // table on its own.
+            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Shortcuts.Count == 0 && Windows.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -66,20 +70,6 @@ namespace Acacia.SourceGenerator
             public int Order { get; }
             public string TypeName { get; }
             public string MethodName { get; }
-            public string Run { get; }
-        }
-
-        private sealed class EditorMenuItemModel
-        {
-            public EditorMenuItemModel(string path, int order, string run)
-            {
-                Path = path;
-                Order = order;
-                Run = run;
-            }
-
-            public string Path { get; }
-            public int Order { get; }
             public string Run { get; }
         }
 
@@ -130,7 +120,7 @@ namespace Acacia.SourceGenerator
 
             INamedTypeSymbol? windowBase = compilation.GetTypeByMetadataName(EditorNamespace + ".Windows.EditorWindow");
             var scan = new EditorDeclarationScan();
-            var menuPaths = new HashSet<string>(StringComparer.Ordinal);
+            var menus = new EditorMenuScan();
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
                 if (windowBase is not null && InheritsFrom(type, windowBase))
@@ -142,7 +132,7 @@ namespace Acacia.SourceGenerator
                 {
                     if (member is IMethodSymbol { MethodKind: MethodKind.Ordinary } method)
                     {
-                        AddEditorMethod(compilation, scan, menuPaths, method);
+                        AddEditorMethod(compilation, scan, menus, method, windowBase);
                     }
                 }
             }
@@ -160,7 +150,7 @@ namespace Acacia.SourceGenerator
                 int byType = string.CompareOrdinal(left.TypeName, right.TypeName);
                 return byType != 0 ? byType : string.CompareOrdinal(left.MethodName, right.MethodName);
             });
-            scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
+            ResolveEditorMenuValidators(scan, menus);
             scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
             return scan;
         }
@@ -254,8 +244,9 @@ namespace Acacia.SourceGenerator
         private static void AddEditorMethod(
             Compilation compilation,
             EditorDeclarationScan scan,
-            HashSet<string> menuPaths,
-            IMethodSymbol method)
+            EditorMenuScan menus,
+            IMethodSymbol method,
+            INamedTypeSymbol? windowBase)
         {
             foreach (AttributeData attribute in method.GetAttributes())
             {
@@ -263,17 +254,25 @@ namespace Acacia.SourceGenerator
                 if (attributeClass is null || attributeClass.ContainingNamespace?.ToDisplayString() != EditorNamespace)
                     continue;
 
+                if (attributeClass.Name == "MenuItemAttribute")
+                {
+                    AddEditorMenuItem(compilation, scan, menus, method, attribute);
+                    continue;
+                }
+
+                if (attributeClass.Name == "ShortcutAttribute")
+                {
+                    AddEditorShortcut(compilation, scan, menus, method, attribute, windowBase);
+                    continue;
+                }
+
                 int hookIndex = Array.FindIndex(EditorHookAttributes, entry => entry.Key == attributeClass.Name);
-                bool isMenuItem = attributeClass.Name == "MenuItemAttribute";
-                if (hookIndex < 0 && !isMenuItem)
+                if (hookIndex < 0)
                     continue;
 
                 string label = "[" + attributeClass.Name.Substring(0, attributeClass.Name.Length - "Attribute".Length) + "]";
-                string? run = StaticActionExpression(compilation, scan, method, label);
-                if (run is null)
-                    continue;
-
-                if (hookIndex >= 0)
+                string? run = StaticDelegateExpression(compilation, scan, method, label, predicate: false);
+                if (run is not null)
                 {
                     scan.Hooks.Add(new EditorHookModel(
                         hookIndex,
@@ -281,84 +280,8 @@ namespace Acacia.SourceGenerator
                         MetadataFullName(method.ContainingType),
                         method.Name,
                         run));
-                    continue;
                 }
-
-                string? path = attribute.ConstructorArguments.Length == 1
-                    ? attribute.ConstructorArguments[0].Value as string
-                    : null;
-                string? pathError = EditorMenuPathError(path);
-                if (pathError is not null)
-                {
-                    ReportEditorDeclaration(scan, method, $"{label} on '{method.ToDisplayString()}': {pathError}");
-                    continue;
-                }
-
-                if (!menuPaths.Add(path!))
-                {
-                    ReportEditorDeclaration(
-                        scan,
-                        method,
-                        $"{label} on '{method.ToDisplayString()}': menu path '{path}' is already declared in this assembly.");
-                    continue;
-                }
-
-                int order = 0;
-                foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
-                {
-                    if (argument.Key == "Order" && argument.Value.Value is int value)
-                        order = value;
-                }
-
-                scan.MenuItems.Add(new EditorMenuItemModel(path!, order, run));
             }
-        }
-
-        // The delegate expression that runs `method`, or null after reporting
-        // why the method cannot be declared. A method the generated class can
-        // name is called directly; a private one is bound by name, which looks
-        // up one method and runs nothing.
-        private static string? StaticActionExpression(
-            Compilation compilation,
-            EditorDeclarationScan scan,
-            IMethodSymbol method,
-            string label)
-        {
-            string name = method.ToDisplayString();
-            string? error = null;
-            if (!method.IsStatic || !method.ReturnsVoid || method.Parameters.Length != 0)
-                error = $"{label} method '{name}' must be static, return void and take no parameters.";
-            else if (method.IsGenericMethod || IsInGenericType(method.ContainingType))
-                error = $"{label} method '{name}' must not be generic or declared in a generic type.";
-            else if (!compilation.IsSymbolAccessibleWithin(method.ContainingType, compilation.Assembly))
-                error = $"{label} method '{name}' must be declared in a type visible to its assembly; it cannot be in a private or protected nested type.";
-
-            if (error is not null)
-            {
-                ReportEditorDeclaration(scan, method, error);
-                return null;
-            }
-
-            string type = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            if (compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
-                return "static () => " + type + "." + method.Name + "()";
-
-            return "global::Acacia.Editor.EditorDeclarationTable.StaticAction(typeof(" + type + "), " +
-                SymbolDisplay.FormatLiteral(method.Name, true) + ")";
-        }
-
-        private static string? EditorMenuPathError(string? path)
-        {
-            if (path is null || string.IsNullOrWhiteSpace(path))
-                return "the menu path must not be empty.";
-            if (path.Trim() != path)
-                return $"menu path '{path}' must not have leading or trailing whitespace.";
-            string[] segments = path.Split('/');
-            if (segments.Any(segment => string.IsNullOrWhiteSpace(segment)))
-                return $"menu path '{path}' must not contain empty segments.";
-            if (segments.Length < 2)
-                return $"menu path '{path}' must name a menu and an item, as in 'Tools/Bake'.";
-            return null;
         }
 
         private static bool IsInGenericType(INamedTypeSymbol? type)
@@ -417,22 +340,7 @@ namespace Acacia.SourceGenerator
                     .Append(hook.Run).AppendLine(");");
             }
 
-            foreach (EditorMenuItemModel item in scan.MenuItems)
-            {
-                string[] segments = item.Path.Split('/');
-                string commandId = SymbolDisplay.FormatLiteral("menu:" + item.Path, true);
-                sb.Append("            table.Command(")
-                    .Append(commandId).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(segments[segments.Length - 1], true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(segments[0], true)).Append(", \"\", ")
-                    .Append(item.Run).AppendLine(");");
-                sb.Append("            table.MenuItem(")
-                    .Append(SymbolDisplay.FormatLiteral(item.Path, true)).Append(", ")
-                    .Append(commandId).Append(", ")
-                    .Append(item.Order.ToString(System.Globalization.CultureInfo.InvariantCulture))
-                    .AppendLine(");");
-            }
-
+            AppendEditorMenus(sb, scan);
             foreach (EditorWindowModel window in scan.Windows)
             {
                 sb.Append("            table.Window(typeof(").Append(window.CodeName).Append("), ")

@@ -1,6 +1,10 @@
-use std::collections::BTreeMap;
+use std::{borrow::Cow, collections::BTreeMap};
 
 use serde::{Deserialize, Serialize};
+
+mod shortcut;
+
+pub use shortcut::ShortcutChord;
 
 /// One editor startup declaration document.
 ///
@@ -102,7 +106,11 @@ pub struct MenuItemDeclaration {
 #[serde(rename_all = "camelCase")]
 pub struct ShortcutDeclaration {
     pub command_id: String,
+    /// The chord, as in `Ctrl+Shift+B`; see [`ShortcutChord`].
     pub shortcut: String,
+    /// The editor window the shortcut works in, by id; none for everywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -117,6 +125,9 @@ pub struct NodeCreationDeclaration {
     pub icon_id: String,
     pub order: i32,
     pub placement: String,
+    /// The command the entry runs instead of creating the node itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_id: Option<String>,
 }
 
 impl NodeCreationDeclaration {
@@ -165,6 +176,9 @@ pub struct AssetActionDeclaration {
     pub extensions: Vec<String>,
     pub icon_id: String,
     pub order: i32,
+    /// The command the action runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -259,6 +273,15 @@ fn validate_declaration_values(
             });
         }
     }
+    for declaration in &declarations.shortcuts {
+        if let Err(reason) = ShortcutChord::parse(&declaration.shortcut) {
+            return Err(DeclarationError::InvalidShortcut {
+                command_id: declaration.command_id.clone(),
+                shortcut: declaration.shortcut.clone(),
+                reason,
+            });
+        }
+    }
     for declaration in &declarations.windows {
         match declaration.default_dock_area.as_str() {
             "Left" | "Right" | "Top" | "Bottom" | "Center" | "Floating" => {}
@@ -279,7 +302,7 @@ fn validate_declaration_identities<'a>(
     let mut owners = BTreeMap::new();
     for (declarations, producer) in documents {
         for (kind, id) in declaration_identities(declarations) {
-            if let Some(first_producer) = owners.insert((kind, id), producer) {
+            if let Some(first_producer) = owners.insert((kind, id.clone()), producer) {
                 return Err(DeclarationError::DuplicateIdentity {
                     kind,
                     id: id.to_string(),
@@ -294,7 +317,7 @@ fn validate_declaration_identities<'a>(
 
 fn declaration_identities(
     declarations: &ManagedEditorDeclarations,
-) -> impl Iterator<Item = (&'static str, &str)> {
+) -> impl Iterator<Item = (&'static str, Cow<'_, str>)> {
     declarations
         .windows
         .iter()
@@ -317,54 +340,66 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("shortcut command", entry.command_id.as_str())),
         )
+        .map(|(kind, id)| (kind, Cow::Borrowed(id)))
         .chain(
             declarations
                 .shortcuts
                 .iter()
-                .map(|entry| ("shortcut chord", entry.shortcut.as_str())),
+                .map(|entry| ("shortcut chord", chord_identity(entry))),
         )
         .chain(
             declarations
                 .node_creations
                 .iter()
-                .map(|entry| ("node creation", entry.id.as_str())),
+                .map(|entry| ("node creation", Cow::Borrowed(entry.id.as_str()))),
         )
         .chain(
             declarations
                 .tools
                 .iter()
-                .map(|entry| ("tool", entry.id.as_str())),
+                .map(|entry| ("tool", Cow::Borrowed(entry.id.as_str()))),
         )
         .chain(
             declarations
                 .asset_actions
                 .iter()
-                .map(|entry| ("asset action", entry.id.as_str())),
+                .map(|entry| ("asset action", Cow::Borrowed(entry.id.as_str()))),
         )
         .chain(
             declarations
                 .asset_preview_providers
                 .iter()
-                .map(|entry| ("asset preview provider", entry.id.as_str())),
+                .map(|entry| ("asset preview provider", Cow::Borrowed(entry.id.as_str()))),
         )
         .chain(
             declarations
                 .overlays
                 .iter()
-                .map(|entry| ("overlay", entry.id.as_str())),
+                .map(|entry| ("overlay", Cow::Borrowed(entry.id.as_str()))),
         )
         .chain(
             declarations
                 .inspector_editors
                 .iter()
-                .map(|entry| ("inspector editor", entry.id.as_str())),
+                .map(|entry| ("inspector editor", Cow::Borrowed(entry.id.as_str()))),
         )
         .chain(
             declarations
                 .build_processors
                 .iter()
-                .map(|entry| ("build processor", entry.type_name.as_str())),
+                .map(|entry| ("build processor", Cow::Borrowed(entry.type_name.as_str()))),
         )
+}
+
+/// Two spellings of one chord are one chord, and the same chord in two
+/// windows is two shortcuts.
+fn chord_identity(declaration: &ShortcutDeclaration) -> Cow<'_, str> {
+    let chord = ShortcutChord::parse(&declaration.shortcut)
+        .map_or_else(|_| declaration.shortcut.clone(), |chord| chord.to_string());
+    match &declaration.context {
+        Some(window) => Cow::Owned(format!("{chord} in {window}")),
+        None => Cow::Owned(chord),
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -375,6 +410,12 @@ pub enum DeclarationError {
     UnsupportedDimension { id: String, dimension: String },
     #[error("editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
+    #[error("editor shortcut '{shortcut}' for command '{command_id}' is not a chord: {reason}")]
+    InvalidShortcut {
+        command_id: String,
+        shortcut: String,
+        reason: String,
+    },
     #[error("editor hook '{type_name}.{method}' has unsupported kind '{kind}'")]
     UnsupportedHookKind {
         type_name: String,
