@@ -25,17 +25,39 @@ pub(super) fn requested(world: &World) -> PlayCursor {
 /// reads a free cursor that shows, through its window and through the input
 /// API, until it asks for another.
 pub(super) fn free(world: &mut World) {
-    let commands = [
-        WindowCommand::SetCursorGrab {
+    record(
+        world,
+        &[
+            WindowCommand::SetCursorGrab {
+                id: PRIMARY_WINDOW_ID,
+                mode: acacia_app::CursorLockMode::None,
+            },
+            WindowCommand::SetCursorVisible {
+                id: PRIMARY_WINDOW_ID,
+                visible: true,
+            },
+        ],
+    );
+}
+
+/// Give the game's window the cursor a new window has: free, showing, and
+/// in the arrow's shape. The game reads it so through its window and
+/// through the input API, as a game that starts over does.
+pub(super) fn reset(world: &mut World) {
+    record(
+        world,
+        &[WindowCommand::SetCursorIcon {
             id: PRIMARY_WINDOW_ID,
-            mode: acacia_app::CursorLockMode::None,
-        },
-        WindowCommand::SetCursorVisible {
-            id: PRIMARY_WINDOW_ID,
-            visible: true,
-        },
-    ];
-    for command in &commands {
+            icon: WindowCursorIcon::Default,
+        }],
+    );
+    free(world);
+}
+
+/// Record `commands` as the game's window applying them, and tell the input
+/// API the cursor it then holds.
+fn record(world: &mut World, commands: &[WindowCommand]) {
+    for command in commands {
         if let Some(state) = world
             .get_resource_mut::<Windows>()
             .and_then(|windows| windows.get_mut(PRIMARY_WINDOW_ID))

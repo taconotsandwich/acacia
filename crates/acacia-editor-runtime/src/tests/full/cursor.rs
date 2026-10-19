@@ -1,6 +1,7 @@
 //! The cursor the game asks its window for, as Play reports it to the editor.
 
 use acacia_editor_play::{PlayCursor, PlayCursorIcon, PlayCursorLock, PlayInput};
+use acacia_runtime::{ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport};
 use acacia_window::{WindowCommands, WindowCursorIcon, WindowState};
 
 use super::*;
@@ -122,6 +123,97 @@ fn the_cursor_icon_the_game_asks_for_reaches_the_editor() {
         ask(&mut backend, WindowCursorIcon::Default),
         PlayCursor::FREE,
         "and shows again as the arrow"
+    );
+    backend.exit().unwrap();
+}
+
+/// A managed reload that reattaches no script, as one whose scripts ask
+/// the game's window for nothing as they start.
+fn reload_quietly(_: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
+    Ok(ManagedPlayScriptReloadReport {
+        mode: ManagedPlayScriptReloadMode::Full,
+        patch_requested_without_deltas: false,
+        detached_scripts: 0,
+        reattached_scripts: 0,
+    })
+}
+
+/// A managed reload whose scripts lock the cursor as they start.
+fn reload_locking(app: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
+    app.world
+        .resource_mut::<WindowCommands>()
+        .set_cursor_grab(acacia_app::CursorLockMode::Locked);
+    reload_quietly(app)
+}
+
+type ManagedReload = fn(&mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String>;
+
+/// Reload the session's scripts through `managed_reload`, and the cursor
+/// the game then asks for.
+fn reload(backend: &mut RuntimePlayBackend, managed_reload: ManagedReload) -> PlayCursor {
+    backend
+        .session
+        .as_mut()
+        .unwrap()
+        .app
+        .set_managed_reload_for_tests(managed_reload);
+    backend.reload_scripts(Path::new(".")).unwrap();
+    backend.step(1).unwrap();
+    backend.cursor()
+}
+
+/// A reload starts the game's scripts over: the lock and the shape the old
+/// scripts asked for do not outlive them, and the reloaded scripts have
+/// what they ask for as they start.
+#[test]
+fn a_script_reload_starts_the_game_cursor_over() {
+    let mut backend = RuntimePlayBackend::new();
+    backend.enter(&two_root_world(), Path::new(".")).unwrap();
+    backend.session.as_mut().unwrap().scripting =
+        Some(crate::full::session::ScriptingState::default());
+    lock(&mut backend);
+    {
+        let world = &mut backend.session.as_mut().unwrap().app.world;
+        world
+            .resource_mut::<WindowCommands>()
+            .set_cursor_icon(WindowCursorIcon::Crosshair);
+    }
+    backend.step(1).unwrap();
+    assert_eq!(
+        backend.cursor(),
+        PlayCursor {
+            visible: false,
+            lock: PlayCursorLock::Locked,
+            icon: PlayCursorIcon::Crosshair,
+        }
+    );
+
+    assert_eq!(
+        reload(&mut backend, reload_quietly),
+        PlayCursor::FREE,
+        "the old scripts' lock and shape do not outlive them"
+    );
+    {
+        let world = &backend.session.as_ref().unwrap().app.world;
+        let state = world.resource::<WindowState>();
+        assert_eq!(
+            (state.cursor_grab, state.cursor_visible, state.cursor_icon),
+            (
+                acacia_app::CursorLockMode::None,
+                true,
+                WindowCursorIcon::Default
+            ),
+            "the game reads its window's cursor as a new window's"
+        );
+    }
+
+    assert_eq!(
+        reload(&mut backend, reload_locking),
+        PlayCursor {
+            lock: PlayCursorLock::Locked,
+            ..PlayCursor::FREE
+        },
+        "scripts that lock the cursor as they start have it"
     );
     backend.exit().unwrap();
 }
