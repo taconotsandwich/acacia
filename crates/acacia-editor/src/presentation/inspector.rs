@@ -27,7 +27,7 @@ impl FieldFeedback {
 use super::assets::{asset_kind_icon, asset_object_label};
 use super::options::entity_label;
 use crate::state::{
-    is_transform_group, AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField,
+    foldout_key, is_transform_group, AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField,
     InspectorSection, Node, SectionKind,
 };
 use crate::theme::Rgba8;
@@ -113,7 +113,22 @@ pub fn inspector_section_rows_for_mode(
             .filter(|field| include_internal || !is_internal_node_field(field))
             .collect::<Vec<_>>();
         let mut emitted_color_prefixes = HashSet::new();
+        let mut foldout = "";
         for field in fields.iter().copied() {
+            let label = field.hints.foldout.as_str();
+            if label != foldout {
+                foldout = label;
+                if !label.is_empty() {
+                    rows.push(foldout_header_row(section, label));
+                }
+            }
+            if section
+                .collapsed_foldouts
+                .iter()
+                .any(|folded| folded == label)
+            {
+                continue;
+            }
             if let Some((prefix, _)) = color_channel_parts(&field.name) {
                 if emitted_color_prefixes.insert(prefix.to_string()) {
                     if let Some(row) = rgba_row(prefix, &fields) {
@@ -369,6 +384,21 @@ pub fn section_header_row(section: &InspectorSection) -> InspectorRow {
         help_url: String::from(section.help_url.as_deref().unwrap_or("")),
         hints: FieldHints::default(),
     }
+}
+
+/// Build the pseudo-row that heads `section`'s `Group` foldout `label`.
+/// `field_key` carries the foldout's fold key the toggle callback reports.
+fn foldout_header_row(section: &InspectorSection, label: &str) -> InspectorRow {
+    let mut row = blank_inspector_row("group-header");
+    row.group = label.to_owned();
+    row.field_key = foldout_key(&section.fold_key, label);
+    row.component.clone_from(&section.component);
+    row.script = matches!(section.kind, SectionKind::Script);
+    row.collapsed = section
+        .collapsed_foldouts
+        .iter()
+        .any(|folded| folded == label);
+    row
 }
 
 pub fn blank_inspector_row(editor_kind: &str) -> InspectorRow {

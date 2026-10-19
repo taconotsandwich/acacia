@@ -100,6 +100,12 @@
         <label class="ui-section-title" data-bind-text="$item.section-title"></label>
         <ui-use component="bound-tooltip" text="$item.fold-tooltip" align="start" offset="3" variant="section-tip"></ui-use>
       </button>
+      <button id="field-foldout" class="field-foldout" data-action="inspector-section" data-bind-visible="$item.foldout" focusable="false" context-menu="none">
+        <img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
+        <img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded">
+        <label class="field-foldout-title" data-bind-text="$item.section-title"></label>
+        <ui-use component="bound-tooltip" text="$item.fold-tooltip" align="start" offset="3"></ui-use>
+      </button>
       <div class="ui-style-section" data-bind-visible="$item.style-section">
         <label class="ui-style-name" data-bind-text="$item.name"></label>
         <label class="ui-style-value" data-bind-text="$item.value"></label>

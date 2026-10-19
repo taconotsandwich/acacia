@@ -13,8 +13,8 @@ use super::reference_field_commands::{
 use super::FieldHints;
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
-    ordered, reference_picker_display, reference_type_option_values, resolve_layer_names,
-    EditorState, Node, DISABLED_COMPONENT_KEY,
+    ordered, place_in_foldouts, reference_picker_display, reference_type_option_values,
+    resolve_layer_names, EditorState, Node, DISABLED_COMPONENT_KEY,
 };
 
 impl EditorState {
@@ -61,10 +61,13 @@ impl EditorState {
                         .unwrap_or_default()
                 })
                 .unwrap_or_default();
-            for field in ordered(&descriptor.fields) {
-                if !field.visibility.editor_visible {
-                    continue;
-                }
+            let shown = ordered(
+                descriptor
+                    .fields
+                    .iter()
+                    .filter(|field| field.visibility.editor_visible),
+            );
+            for field in shown.iter().copied() {
                 let stored = stored_table.and_then(|table| table.get(&field.name));
                 let value = reference_picker_display(
                     &field.ty,
@@ -343,6 +346,7 @@ impl EditorState {
                     hints: FieldHints::of(field),
                 });
             }
+            place_in_foldouts(&mut fields, &shown);
             if let Some(meta) = self.expansion.get(&node.id) {
                 for row in &mut fields {
                     let root = if matches!(component_name.as_str(), "Tags" | "acacia.core.Tags") {

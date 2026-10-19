@@ -2,10 +2,13 @@
 //! attribute and the matching Rust `#[field(..)]` argument lower to the same
 //! attribute name and arguments, so component and script fields read alike.
 
+use std::collections::HashMap;
+
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_binary::Value;
 
 use super::field_path::FieldPathSeg;
+use super::InspectorField;
 
 /// What a field's descriptor attributes ask of its Inspector rows beyond
 /// their label and place.
@@ -16,6 +19,8 @@ pub struct FieldHints {
     pub tooltip: String,
     /// The field's `Range`, which its row slides between.
     pub range: Option<FieldRange>,
+    /// The label of the `Group` foldout the row sits in; empty outside one.
+    pub foldout: String,
 }
 
 impl FieldHints {
@@ -27,6 +32,7 @@ impl FieldHints {
                 .unwrap_or_default()
                 .to_owned(),
             range: FieldRange::of(field),
+            foldout: String::new(),
         }
     }
 }
@@ -142,6 +148,40 @@ pub(crate) fn ordered<'a>(
             .unwrap_or(0)
     });
     fields
+}
+
+/// Places each of `rows` in the `Group` foldout its field sits in among
+/// `fields`, the fields in the order their rows show. A `Group` opens a
+/// foldout that holds the fields after it until one marked `EndGroup`, which
+/// it still holds, or the next `Group`. A row of a nested table sits where
+/// its outer field does.
+pub(crate) fn place_in_foldouts(rows: &mut [InspectorField], fields: &[&FieldDescriptor]) {
+    let mut open = "";
+    let mut foldouts = HashMap::new();
+    for field in fields {
+        if let Some(label) = argument(field, "Group", "label").and_then(serde_json::Value::as_str) {
+            open = label;
+        }
+        foldouts.insert(field.name.as_str(), open);
+        if field
+            .attributes
+            .iter()
+            .any(|attribute| attribute.name == "EndGroup")
+        {
+            open = "";
+        }
+    }
+    for row in rows {
+        let root = row.field_key.split(['.', '[']).next().unwrap_or_default();
+        if let Some(foldout) = foldouts.get(root) {
+            (*foldout).clone_into(&mut row.hints.foldout);
+        }
+    }
+}
+
+/// The fold key of the foldout `label` in the section `section` folds by.
+pub(crate) fn foldout_key(section: &str, label: &str) -> String {
+    format!("{section}/{label}")
 }
 
 fn argument<'a>(

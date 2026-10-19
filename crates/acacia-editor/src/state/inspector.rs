@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::FieldHints;
+use super::{foldout_key, FieldHints};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InspectorField {
@@ -159,6 +159,8 @@ pub struct InspectorSection {
     pub enableable: bool,
     /// Whether the section is currently collapsed in the UI.
     pub collapsed: bool,
+    /// The labels of the section's `Group` foldouts that are collapsed.
+    pub collapsed_foldouts: Vec<String>,
     /// The component's icon, a project asset path the editor found on disk;
     /// `None` shows the default icon.
     pub icon: Option<String>,
@@ -181,6 +183,7 @@ impl InspectorSection {
             fold_key: component.to_string(),
             kind: SectionKind::Component,
             is_modified: fields.iter().any(|field| field.is_overridden),
+            collapsed_foldouts: collapsed_foldouts(component, &fields, collapsed),
             fields,
             is_removable: true,
             enabled: true,
@@ -268,10 +271,34 @@ pub(super) fn group_fields_into_sections(
                 is_removable,
                 enabled: true,
                 enableable: false,
+                collapsed_foldouts: Vec::new(),
                 icon: None,
                 help_url: None,
             }),
         }
     }
+    for section in &mut sections {
+        section.collapsed_foldouts =
+            collapsed_foldouts(&section.fold_key, &section.fields, collapsed);
+    }
     sections
+}
+
+/// The labels of the foldouts among `fields` that `collapsed` holds the fold
+/// keys of, in the section `section` folds by.
+fn collapsed_foldouts(
+    section: &str,
+    fields: &[InspectorField],
+    collapsed: &HashSet<String>,
+) -> Vec<String> {
+    let mut labels = Vec::<String>::new();
+    for label in fields.iter().map(|field| &field.hints.foldout) {
+        if !label.is_empty()
+            && !labels.contains(label)
+            && collapsed.contains(&foldout_key(section, label))
+        {
+            labels.push(label.clone());
+        }
+    }
+    labels
 }

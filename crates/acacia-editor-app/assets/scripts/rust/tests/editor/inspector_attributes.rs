@@ -148,3 +148,78 @@ fn a_ranged_fields_slider_sets_its_value() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// The Health rows below the section header, a foldout header named in
+/// brackets.
+fn shown(thread: &SessionThread) -> Vec<String> {
+    fields::panel(thread)
+        .rows
+        .into_iter()
+        .filter(|row| row.component == "Health" && row.editor_kind != "section-header")
+        .map(|row| match row.editor_kind.as_str() {
+            "group-header" => format!("[{}]", row.group),
+            _ => row.name,
+        })
+        .collect()
+}
+
+/// A `Group` heads its fields with a foldout, whose rows sit indented under
+/// it and which a click on it collapses and expands again.
+#[test]
+fn a_group_folds_its_fields_under_a_foldout() {
+    let (mut app, thread, entity) = attributes_fixture(vec![
+        field("hp", FieldType::I64, &[]),
+        field(
+            "speed",
+            FieldType::F32,
+            &[("Group", serde_json::json!({ "label": "Motion" }))],
+        ),
+        field(
+            "drag",
+            FieldType::F32,
+            &[("EndGroup", serde_json::Value::Null)],
+        ),
+        field("armor", FieldType::F32, &[]),
+    ]);
+    run_until_idle(&mut app);
+    assert_eq!(shown(&thread), ["hp", "[Motion]", "speed", "drag", "armor"]);
+    let name = |app: &mut App, name| {
+        let found = row(app, &thread, entity, name);
+        rect(
+            app,
+            entity,
+            fields::element(app, entity, &found, "field-name"),
+        )[0]
+    };
+    let (hp, speed, armor) = (
+        name(&mut app, "hp"),
+        name(&mut app, "speed"),
+        name(&mut app, "armor"),
+    );
+    assert!(speed > hp + 8.0, "{hp} {speed}");
+    assert_eq!(armor, hp);
+    let foldout = || {
+        fields::panel(&thread)
+            .rows
+            .into_iter()
+            .find(|row| row.editor_kind == "group-header")
+            .unwrap()
+    };
+    for expected in [
+        vec!["hp", "[Motion]", "armor"],
+        vec!["hp", "[Motion]", "speed", "drag", "armor"],
+    ] {
+        let header = rect(
+            &app,
+            entity,
+            fields::element(&app, entity, &foldout(), "field-foldout"),
+        );
+        click_at(
+            &mut app,
+            [header[0] + header[2] / 2.0, header[1] + header[3] / 2.0],
+        );
+        assert_eq!(shown(&thread), expected);
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

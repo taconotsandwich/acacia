@@ -338,6 +338,7 @@ fn read_only_section_rows(
         enabled: true,
         enableable: false,
         collapsed: false,
+        collapsed_foldouts: Vec::new(),
         icon: None,
         help_url: None,
     };

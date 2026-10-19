@@ -13,8 +13,8 @@ use super::reference_field_commands::{
 use super::FieldHints;
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
-    ordered, reference_picker_display, reference_type_option_values, resolve_layer_names,
-    EditorState, Node, ScriptBehaviorEntry,
+    ordered, place_in_foldouts, reference_picker_display, reference_type_option_values,
+    resolve_layer_names, EditorState, Node, ScriptBehaviorEntry,
 };
 
 impl EditorState {
@@ -109,7 +109,8 @@ impl EditorState {
                     .unwrap_or_default()
             })
             .unwrap_or_default();
-        for field in ordered(behavior.editor_visible_fields()) {
+        let shown = ordered(behavior.editor_visible_fields());
+        for field in shown.iter().copied() {
             let stored = table.get(&field.name);
             let value = reference_picker_display(
                 &field.ty,
@@ -312,6 +313,7 @@ impl EditorState {
                 hints: FieldHints::of(field),
             });
         }
+        place_in_foldouts(&mut rows, &shown);
         rows
     }
 }

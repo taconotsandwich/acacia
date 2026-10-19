@@ -273,6 +273,11 @@ input::selection { background-color: #0078d4; }
 .ui-section-icon { left: 32px; }
 .ui-section-title { position: absolute; left: 56px; right: 8px; top: 0; height: 100%; align-content: center; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; pointer-events: none; }
 .tooltip.section-tip { padding-left: 6px; }
+.field-foldout { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: transparent; pointer-events: box-only; }
+.field-foldout:hover { background-color: #ffffff0a; }
+.field-foldout img { position: absolute; left: 6px; top: 7px; width: 12px; height: 12px; pointer-events: none; }
+.field-foldout-title { position: absolute; left: 22px; right: 8px; top: 0; height: 100%; align-content: center; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; pointer-events: none; }
+.inspector-row.in-foldout .field-name { margin-left: 22px; }
 .ui-style-section { position: relative; width: 100%; height: 100%; background-color: #0a0a0a; }
 .ui-style-section::after { content: ""; position: absolute; left: 14px; right: 10px; bottom: 0; height: 1px; background-color: #202020; }
 .ui-style-section > label { position: absolute; top: 0; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

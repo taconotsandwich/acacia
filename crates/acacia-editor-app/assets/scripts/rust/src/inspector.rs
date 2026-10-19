@@ -540,7 +540,7 @@ impl Inspector {
                 self.reset_picker = true;
                 Some(Ok(()))
             }
-            "field-section" | "field-fold" | "field-ui-section" => {
+            "field-section" | "field-fold" | "field-ui-section" | "field-foldout" => {
                 if row.editor_kind == "ui-section-header" {
                     session.with_session(|session| {
                         let view = &mut session.presentation_mut().inspector.ui_document;

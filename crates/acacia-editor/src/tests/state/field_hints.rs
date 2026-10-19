@@ -187,3 +187,84 @@ fn range_bounds_the_row_and_clamps_its_values() {
         assert_eq!(node.scripts["Game.Mover"][field], clamped, "Mover {value}");
     }
 }
+
+/// The rows of `owner`'s fields and foldouts its section shows, a foldout
+/// header named in brackets.
+fn shown(state: &EditorState, owner: &str) -> Vec<String> {
+    section_rows(state, owner)
+        .into_iter()
+        .skip(1)
+        .filter(|row| row.editor_kind == "group-header" || !row.field_key.is_empty())
+        .map(|row| match row.editor_kind.as_str() {
+            "group-header" => format!("[{}]", row.group),
+            _ => row.name,
+        })
+        .collect()
+}
+
+fn section_rows(
+    state: &EditorState,
+    owner: &str,
+) -> Vec<crate::presentation::inspector::InspectorRow> {
+    let snapshot = state.snapshot();
+    let options = crate::presentation::inspector::InspectorOptions::from_snapshot(&snapshot);
+    snapshot
+        .inspector_sections
+        .iter()
+        .filter(|section| section.component == owner)
+        .flat_map(|section| {
+            crate::presentation::inspector::inspector_section_rows(section, &options)
+        })
+        .collect()
+}
+
+/// `Group` opens a foldout over its field's row and those after it, which
+/// `EndGroup` closes after its own row and the next `Group` closes before
+/// its own; collapsing the foldout leaves its header alone.
+#[test]
+fn group_folds_its_rows_under_a_header() {
+    let group = |label: &str| [("Group", serde_json::json!({ "label": label }))];
+    let mut state = hinted_state(vec![
+        field("hp", FieldType::I64, &[]),
+        field("speed", FieldType::F32, &group("Motion")),
+        field(
+            "drag",
+            FieldType::F32,
+            &[("EndGroup", serde_json::Value::Null)],
+        ),
+        field("armor", FieldType::F32, &[]),
+        field("tint", FieldType::F32, &group("Look")),
+        field("glow", FieldType::F32, &group("Glow")),
+    ]);
+    let open = [
+        "HP", "[Motion]", "SPEED", "DRAG", "ARMOR", "[Look]", "TINT", "[Glow]", "GLOW",
+    ];
+    for owner in OWNERS {
+        let foldouts = rows(&state, owner)
+            .into_iter()
+            .map(|row| row.hints.foldout)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            foldouts,
+            ["", "Motion", "Motion", "", "Look", "Glow"],
+            "{owner}"
+        );
+        assert_eq!(shown(&state, owner), open, "{owner}");
+    }
+    let motion = section_rows(&state, "Health")
+        .into_iter()
+        .find(|row| row.editor_kind == "group-header" && row.group == "Motion")
+        .unwrap();
+    assert!(!motion.collapsed);
+    state.toggle_section_fold(&motion.field_key);
+    assert_eq!(
+        shown(&state, "Health"),
+        ["HP", "[Motion]", "ARMOR", "[Look]", "TINT", "[Glow]", "GLOW"]
+    );
+    assert!(section_rows(&state, "Health")
+        .iter()
+        .any(|row| row.editor_kind == "group-header" && row.collapsed));
+    assert_eq!(shown(&state, "Game.Mover"), open);
+    state.toggle_section_fold(&motion.field_key);
+    assert_eq!(shown(&state, "Health"), open);
+}

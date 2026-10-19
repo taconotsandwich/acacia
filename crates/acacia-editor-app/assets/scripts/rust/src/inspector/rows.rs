@@ -1,7 +1,7 @@
 //! What each inspector row shows, as Slint's `InspectorDataRow` picks its
-//! delegate: a component section header, a UI document header, a style or
-//! authoring section, the authoring-ids action, the trailing action band, or
-//! a field editor.
+//! delegate: a component section header, a UI document header, a field
+//! group's foldout, a style or authoring section, the authoring-ids action,
+//! the trailing action band, or a field editor.
 
 use acacia_editor::presentation::inspector::{ArrayActions, FieldFeedback, InspectorRow};
 use acacia_ui::script::UiCollectionRow;
@@ -39,11 +39,13 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     };
     let section = kind == "section-header";
     let ui_section = kind == "ui-section-header";
+    let foldout = kind == "group-header";
     let style_section = matches!(kind, "ui-style-section" | "ui-authoring-section");
     let prepare = kind == "ui-authoring-action-row";
     let actions = kind == "inspector-actions";
     let ui_element = kind == "ui-element";
-    let field = !(section || ui_section || style_section || prepare || actions || ui_element);
+    let field =
+        !(section || ui_section || foldout || style_section || prepare || actions || ui_element);
     let array = kind == "array-header";
     let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
     let reference = matches!(kind, "asset" | "node");
@@ -64,6 +66,8 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 "section"
             } else if ui_section {
                 "ui-section"
+            } else if foldout {
+                "foldout"
             } else if style_section {
                 "ui-style"
             } else if prepare {
@@ -72,6 +76,8 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 "actions"
             } else if ui_element {
                 "ui-element"
+            } else if !row.hints.foldout.is_empty() {
+                "in-foldout"
             } else {
                 ""
             },
@@ -122,10 +128,11 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         )
         .text(
             "fold-tooltip",
-            if row.collapsed {
-                "Expand section"
-            } else {
-                "Collapse section"
+            match (foldout, row.collapsed) {
+                (false, true) => "Expand section",
+                (false, false) => "Collapse section",
+                (true, true) => "Expand group",
+                (true, false) => "Collapse group",
             },
         )
         .text("tooltip", field_tooltip(kind, row))
@@ -193,6 +200,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .flag("removable", removable)
         .flag("has-help", help)
         .flag("ui-section", ui_section)
+        .flag("foldout", foldout)
         .flag("style-section", style_section)
         .flag("ui-prepare", prepare)
         .flag("actions", actions)
