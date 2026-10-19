@@ -246,9 +246,10 @@ input::selection { background-color: #0078d4; }
 .inspector-section.has-menu .field-modified { right: 46px; }
 .inspector-section.has-check .field-fold { right: 24px; }
 .inspector-section.has-check .field-badge { right: 36px; }
+.inspector-section.has-check .field-modified { right: 38px; }
 .inspector-section.has-menu-check .field-fold { right: 56px; }
 .inspector-section.has-menu-check .field-badge { right: 68px; }
-.inspector-section.has-menu-check .field-modified { right: 46px; }
+.inspector-section.has-menu-check .field-modified { right: 70px; }
 .inspector-section.has-menu-check #field-section-enabled { right: 38px; }
 #field-help { position: absolute; right: 6px; top: 4px; }
 .inspector-section.has-help .field-fold { right: 32px; }

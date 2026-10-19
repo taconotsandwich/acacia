@@ -424,3 +424,67 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// An overridden instance's section header shows its modified mark clear of
+/// the enable toggle and the component menu beside it, for one selected node
+/// and for several, whose header shows the toggle alone.
+#[test]
+fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let ids = thread
+        .handle()
+        .with_session(|session| {
+            session.set_component_manifest(counter_manifest());
+            assert!(session.create_node().is_success());
+            let node = session.snapshot().selected_node_id;
+            assert!(session
+                .attach_component_to_node(&node, "Counter")
+                .is_success());
+            let (result, path) = session.create_node_asset(&node, "Instance");
+            assert!(result.is_success(), "{result:?}");
+            let result = session.instantiate_node_asset(&path.unwrap(), None);
+            assert!(result.is_ok(), "{result:?}");
+            let instance = session.snapshot().selected_node_id;
+            assert!(session
+                .set_node_component_field(&instance, "Counter", "value", "9")
+                .is_success());
+            [instance, node]
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    let clear = |app: &App, controls: &[&str]| {
+        let header = fields::panel(&thread)
+            .rows
+            .into_iter()
+            .find(|row| row.editor_kind == "section-header" && row.component == "Counter")
+            .unwrap();
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let shown = |id: &str| {
+            let element = fields::element(app, entity, &header, id);
+            assert!(
+                acacia_ui::presentation_visible(document, element).unwrap(),
+                "{id}"
+            );
+            let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+            (rect.x, rect.x + rect.width.get())
+        };
+        let mark = shown("field-modified");
+        for id in controls {
+            let control = shown(id);
+            assert!(
+                mark.1 <= control.0 || control.1 <= mark.0,
+                "{id}: {mark:?} {control:?}"
+            );
+        }
+    };
+    clear(&app, &["field-section-enabled", "field-menu"]);
+    thread
+        .handle()
+        .command(move |session| session.select_nodes(&ids))
+        .unwrap();
+    run_until_idle(&mut app);
+    clear(&app, &["field-section-enabled"]);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
