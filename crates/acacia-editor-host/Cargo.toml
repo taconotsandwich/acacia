@@ -70,6 +70,7 @@ editor-package-acacia-editor = [
     "dep:acacia-editor-manifest",
     "acacia-editor-manifest?/editor-package-acacia-editor",
     "dep:acacia-import",
+    "dep:acacia-ui-core",
 ]
 editor-package-acacia-graph = [
     "acacia-editor?/editor-package-acacia-graph",
@@ -212,6 +213,7 @@ acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
