@@ -149,16 +149,11 @@ public sealed class AcaciaTonemapFeature : AcaciaRendererFeatureAsset
 {
     [SerializeField]
     [Group("Tonemap")]
-    [InspectorName("Exposure")]
-    [InspectorOrder(10)]
-    internal float exposure = 1.0f;
-    [SerializeField]
     [InspectorName("Contrast")]
-    [InspectorOrder(11)]
+    [InspectorOrder(10)]
     [EndGroup]
     internal float contrast = 1.0f;
 
-    public float Exposure { get => exposure; set => exposure = value; }
     public float Contrast { get => contrast; set => contrast = value; }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Tonemap;
@@ -167,7 +162,6 @@ public sealed class AcaciaTonemapFeature : AcaciaRendererFeatureAsset
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]
         {
-            Setting(nameof(exposure), Exposure),
             Setting(nameof(contrast), Contrast),
         };
 
@@ -175,8 +169,6 @@ public sealed class AcaciaTonemapFeature : AcaciaRendererFeatureAsset
         string assetId,
         IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        if (!IsFinite(Exposure) || Exposure < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(exposure), "must be finite and non-negative.");
         if (!IsFinite(Contrast) || Contrast < 0.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(contrast), "must be finite and non-negative.");
     }

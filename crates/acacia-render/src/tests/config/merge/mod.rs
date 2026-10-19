@@ -95,7 +95,7 @@ fn non_empty_settings_reconstruct_present_feature() {
     }));
 
     let mut settings = Table::new();
-    settings.insert("exposure".to_string(), Value::Integer(1));
+    settings.insert("contrast".to_string(), Value::Integer(1));
     let config = config(
         "AcaciaRendererAsset3D",
         vec![("acacia::tonemap", true, settings)],

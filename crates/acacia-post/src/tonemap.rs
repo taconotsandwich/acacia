@@ -9,19 +9,16 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 use crate::fullscreen::FullscreenPipelineRes;
 use crate::uniforms::TonemapParamsGpu;
 
-/// Settings for fullscreen tone mapping.
+/// Settings for fullscreen tone mapping. Exposure is not one of them: the
+/// camera that renders the image owns it.
 #[derive(Debug, Clone)]
 pub struct TonemapConfig {
-    pub exposure: f32,
     pub contrast: f32,
 }
 
 impl Default for TonemapConfig {
     fn default() -> Self {
-        Self {
-            exposure: 1.0,
-            contrast: 1.0,
-        }
+        Self { contrast: 1.0 }
     }
 }
 
@@ -32,9 +29,9 @@ fn camera_exposure_multiplier(world: &World) -> f32 {
         .unwrap_or(1.0)
 }
 
-fn tonemap_params(world: &World, exposure: f32, contrast: f32) -> TonemapParamsGpu {
+fn tonemap_params(world: &World, contrast: f32) -> TonemapParamsGpu {
     TonemapParamsGpu {
-        exposure: exposure * camera_exposure_multiplier(world),
+        exposure: camera_exposure_multiplier(world),
         contrast,
         _padding: glam::Vec2::ZERO,
     }
@@ -91,7 +88,6 @@ impl RenderFeature for TonemapFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let exposure = self.config.exposure;
         let contrast = self.config.contrast;
         let ldr_format = world
             .get_resource::<RenderTargetSettings>()
@@ -129,10 +125,15 @@ impl RenderFeature for TonemapFeature {
                     return;
                 };
 
-                let params = tonemap_params(world, exposure, contrast).encode();
-                let Ok(params_buffer) = params_stream.write(res.gpu, &params, |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes);
-                }) else {
+                let params = tonemap_params(world, contrast);
+                let Ok(params_buffer) =
+                    res.gpu
+                        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                            label: Some("tonemap_params"),
+                            contents: &params.encode(),
+                            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+                        })
+                else {
                     tracing::warn!("tonemap: parameter buffer creation failed");
                     return;
                 };

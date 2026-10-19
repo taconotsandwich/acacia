@@ -30,8 +30,8 @@ fn tonemap_params_use_current_camera_output_exposure() {
         capture: false,
     });
 
-    let params = tonemap_params(&world, 2.0, 0.75);
+    let params = tonemap_params(&world, 0.75);
 
-    assert_eq!(params.exposure, 0.5);
+    assert_eq!(params.exposure, 0.25);
     assert_eq!(params.contrast, 0.75);
 }

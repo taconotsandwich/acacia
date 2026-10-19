@@ -308,7 +308,6 @@ pub(crate) fn normalize_feature_settings(
             insert_enum(&mut settings, source, "clouds_quality", 0, &[0, 1, 2, 3])?;
         }
         "AcaciaTonemapFeature" => {
-            insert_non_negative_f32(&mut settings, source, "exposure", 1.0)?;
             insert_non_negative_f32(&mut settings, source, "contrast", 1.0)?;
         }
         "AcaciaIndirectDrawFeature" => {
@@ -348,8 +347,16 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
             "lut",
         ],
         "AcaciaAntiAliasingFeature" => &["mode", "quality", "sharpness"],
-        "AcaciaSkyFeature" => &["aerial_slices", "environment_update", "clouds_quality"],
-        "AcaciaTonemapFeature" => &["exposure", "contrast"],
+        "AcaciaSkyboxFeature" => &[
+            "face_px",
+            "face_nx",
+            "face_py",
+            "face_ny",
+            "face_pz",
+            "face_nz",
+            "intensity",
+        ],
+        "AcaciaTonemapFeature" => &["contrast"],
         "AcaciaIndirectDrawFeature" => &["max_draws", "compact_draws"],
         _ => &[],
     }

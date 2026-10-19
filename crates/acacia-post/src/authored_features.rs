@@ -64,11 +64,6 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     });
     registry.register("acacia::tonemap", |settings, _context| {
         Ok(Box::new(TonemapFeature::with_config(TonemapConfig {
-            exposure: setting_non_negative_f32(
-                settings,
-                "exposure",
-                TonemapConfig::default().exposure,
-            )?,
             contrast: setting_non_negative_f32(
                 settings,
                 "contrast",
