@@ -2165,6 +2165,7 @@ acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
 acacia_status_code acacia_ui_canvas_mount_get(acacia_entity entity, acacia_ffi_ui_canvas_mount* out_data);
 acacia_status_code acacia_ui_canvas_mount_set(acacia_entity entity, const acacia_ffi_ui_canvas_mount* data);
 int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t* out_message, int32_t out_capacity);
+uint8_t acacia_ui_presentation_canvas_alive(acacia_entity canvas_entity);
 acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t** out_message, int32_t* out_len);
 void acacia_ui_presentation_result_release(uint8_t* message, int32_t len);
 acacia_status_code acacia_ui_text_renderer_get(acacia_entity entity, acacia_ffi_text_renderer* out_data);

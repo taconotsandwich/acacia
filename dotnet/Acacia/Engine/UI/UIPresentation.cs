@@ -27,9 +27,18 @@ public sealed partial class UiPresentation
 
     public UiCommandError? LastCommandError { get; private set; }
 
+    // A canvas is reachable where its world runs, and also from a thread that
+    // runs none but presents into it through a proxy the owning thread feeds,
+    // such as an editor window's code on the editor session thread.
+    private void EnsurePresented()
+    {
+        if (_canvas.Inner.Bits == 0 || NativeMethods.acacia_ui_presentation_canvas_alive(_canvas.Inner) == 0)
+            throw new InvalidEntityException((uint)(_canvas.Inner.Bits & 0xFFFFFFFF));
+    }
+
     private unsafe UiWire.Result Call(uint kind, int argumentBytes, Action<UiMessageBuilder, Span<byte>> write)
     {
-        EntityGuards.EnsureAlive(_canvas.Inner);
+        EnsurePresented();
         using var builder = new UiMessageBuilder();
         Span<byte> arguments = stackalloc byte[argumentBytes];
         arguments.Clear();
@@ -129,7 +138,7 @@ public sealed partial class UiPresentation
 
     public unsafe UiActionBatch ReadActions(UiActionCursor cursor)
     {
-        EntityGuards.EnsureAlive(_canvas.Inner);
+        EnsurePresented();
         int probe = NativeMethods.acacia_ui_presentation_actions_read(_canvas.Inner, cursor.Value, 0, 0);
         if (probe >= -1) throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI actions"));
         byte[] buffer = ArrayPool<byte>.Shared.Rent(-probe);

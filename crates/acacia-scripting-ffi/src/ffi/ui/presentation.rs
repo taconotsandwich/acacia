@@ -28,36 +28,62 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
         set_last_error("invalid UI action message output buffer");
         return -1;
     }
-    with_world(|world| {
-        let canvas = acacia_core::Entity::from(canvas_entity);
-        // Deliberately not gated on the canvas still being mounted: the last
-        // action a canvas publishes is its own `Unmounted`, and a consumer has
-        // to be able to read it.
-        let Some(stream) = world.get_resource::<acacia_ui::UiActionStream>() else {
-            set_last_error("UI action stream is unavailable");
+    let canvas = acacia_core::Entity::from(canvas_entity);
+    let cursor = acacia_ui::UiActionCursor::new(cursor);
+    // Deliberately not gated on the canvas still being mounted: the last
+    // action a canvas publishes is its own `Unmounted`, and a consumer has to
+    // be able to read it.
+    let read = with_world(
+        |world| match world.get_resource::<acacia_ui::UiActionStream>() {
+            Some(stream) => stream
+                .read(cursor, Some(canvas))
+                .map_err(|error| error.to_string()),
+            None => Err("UI action stream is unavailable".to_owned()),
+        },
+    )
+    .or_else(|| {
+        acacia_ui::script::UiPresentationProxy::bound().map(|proxy| {
+            proxy
+                .read_actions(cursor, Some(canvas))
+                .map_err(|error| error.to_string())
+        })
+    });
+    let message = match read {
+        Some(Ok(message)) => message,
+        Some(Err(error)) => {
+            set_last_error(&format!("UI action read failed: {error}"));
             return -1;
-        };
-        let message = match stream.read(acacia_ui::UiActionCursor::new(cursor), Some(canvas)) {
-            Ok(message) => message,
-            Err(error) => {
-                set_last_error(&format!("UI action read failed: {error}"));
-                return -1;
-            }
-        };
-        let Ok(len) = i32::try_from(message.len()) else {
-            set_last_error("UI action batch is larger than the FFI can report");
+        }
+        None => {
+            set_last_error("no world pointer set");
             return -1;
-        };
-        if len > out_capacity {
-            return -len;
         }
-        unsafe {
-            core::ptr::copy_nonoverlapping(message.as_ptr(), out_message, message.len());
-        }
-        len
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        -1
-    })
+    };
+    let Ok(len) = i32::try_from(message.len()) else {
+        set_last_error("UI action batch is larger than the FFI can report");
+        return -1;
+    };
+    if len > out_capacity {
+        return -len;
+    }
+    unsafe {
+        core::ptr::copy_nonoverlapping(message.as_ptr(), out_message, message.len());
+    }
+    len
+}
+
+/// Whether presentation calls can reach `canvas_entity` from this thread: it
+/// is alive in the world entered here, or, on a thread that enters none, the
+/// bound presentation proxy presents it.
+#[no_mangle]
+pub extern "C" fn acacia_ui_presentation_canvas_alive(
+    canvas_entity: FfiEntity,
+) -> acacia_scripting_core::FfiBool {
+    let canvas = acacia_core::Entity::from(canvas_entity);
+    with_world(|world| world.is_alive(canvas))
+        .or_else(|| {
+            acacia_ui::script::UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas))
+        })
+        .map(acacia_scripting_core::FfiBool::from)
+        .unwrap_or(acacia_scripting_core::FfiBool::FALSE)
 }

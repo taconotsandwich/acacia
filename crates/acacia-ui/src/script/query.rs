@@ -52,14 +52,23 @@ pub(super) fn apply(
             let records = crate::presentation_collection(state, args.collection)?;
             ResultValue::Value(UiValue::integer(records.len() as i64))
         }
-        Command::ResolveState(args) => {
-            let name = arena_text(arena, args.name)?;
-            if name.trim().is_empty() {
-                return Err(UiCommandError::WrongValueKind);
-            }
-            ResultValue::State(acacia_ui_style::custom_state::intern_custom_state(name))
-        }
+        Command::ResolveState(args) => return resolve_state(arena, args),
         _ => return Err(UiCommandError::WrongValueKind),
     };
     Ok(UiCommandResultValue::new(value))
+}
+
+/// The custom state `args` names, interned. A state is a name, so resolving
+/// one reads no mount and any thread can answer it.
+pub(super) fn resolve_state(
+    arena: &[u8],
+    args: UiCommandStateName,
+) -> Result<UiCommandResultValue, UiCommandError> {
+    let name = arena_text(arena, args.name)?;
+    if name.trim().is_empty() {
+        return Err(UiCommandError::WrongValueKind);
+    }
+    Ok(UiCommandResultValue::new(UiCommandResultValueData::State(
+        acacia_ui_style::custom_state::intern_custom_state(name),
+    )))
 }

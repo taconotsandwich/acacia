@@ -1,0 +1,191 @@
+//! Editor code on the session thread presents into the shell's UI world: what
+//! it writes reaches that world with the next frame, and what the world's
+//! canvases raise reaches it in the frame they raised it.
+
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_ui::script::{apply_presentation_messages, UiPresentationProxy};
+use acacia_ui::{UiActionKind, UiActionStream, UiDocumentStore, UiElementId};
+use acacia_ui_api as api;
+
+use super::*;
+use crate::session_thread::forward_presentation;
+
+/// An editor window's document: one writable text run and one button.
+const PANEL: &str = concat!(
+    r#"<html><body>"#,
+    r#"<label id="note">authored</label>"#,
+    r#"<button id="go">Go</button>"#,
+    r#"</body></html>"#,
+);
+
+/// The shell's UI world, with one canvas mounting [`PANEL`] that it presents
+/// to the session `handle` reaches.
+fn shell(handle: &SessionHandle) -> (World, Entity) {
+    let mut world = World::new();
+    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UiActionStream::new());
+    let canvas = world.spawn();
+    world.resource_mut::<UiDocumentStore>().insert(
+        canvas,
+        acacia_ui::MountedUiInstance::new(
+            Arc::new(crate::test_ui_documents::document(PANEL)),
+            None,
+        ),
+    );
+    let mut forwarder = acacia_ui::script::UiPresentationForwarder::default();
+    forwarder.present(canvas);
+    world.insert_resource(forwarder);
+    world.insert_resource(handle.clone());
+    (world, canvas)
+}
+
+fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
+    world
+        .resource::<UiDocumentStore>()
+        .get(canvas)
+        .and_then(|mounted| mounted.element_handle(authored_id))
+        .expect("the panel authors the id")
+}
+
+fn text(world: &World, canvas: Entity, element: UiElementId) -> String {
+    let store = world.resource::<UiDocumentStore>();
+    acacia_ui::presentation_text(store.get(canvas).expect("the canvas mounts"), element)
+        .expect("the element has a text run")
+}
+
+/// One command batch setting `element`'s text, as managed code writes one.
+fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
+    let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
+    let text = writer.push_str(text).unwrap();
+    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::TrySetText(
+        api::UiCommandTargetText {
+            command: api::UiCommandId::new(1),
+            element,
+            text,
+        },
+    ));
+    let commands = writer.push_list(&[command]).unwrap();
+    writer
+        .finish(&api::UiPresentationCommands {
+            producing_frame: 0,
+            commands,
+        })
+        .unwrap()
+}
+
+/// Report a click on `element`, as the shell's input does.
+fn click(world: &mut World, canvas: Entity, element: UiElementId) {
+    let pointer = acacia_ui::UiPointerFacts {
+        pointer: acacia_ui::UiPointerId::new(1),
+        pointer_type: acacia_ui::UiPointerType::Mouse,
+        button: acacia_ui::UiPointerButton::Primary,
+        buttons: acacia_ui::UiPointerButtons::EMPTY,
+        window_x: 1.0,
+        window_y: 2.0,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: acacia_ui::UiUnitScalar::ZERO,
+    };
+    assert!(world.resource_mut::<UiActionStream>().push(
+        canvas,
+        acacia_ui::UiActionSource {
+            node: 0,
+            element,
+            ..Default::default()
+        },
+        1,
+        UiActionKind::Click,
+        acacia_ui::UiActionModifiers::EMPTY,
+        acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Pointer(pointer)),
+    ));
+}
+
+/// The presentation batches of the frames the session hands over, from the
+/// first frame that carries any.
+fn next_presentation(handle: &SessionHandle) -> Option<Vec<Vec<u8>>> {
+    let started = Instant::now();
+    while started.elapsed() < HANDOFF_TIMEOUT {
+        match handle.take_frame() {
+            Some(frame) if !frame.presentation.is_empty() => return Some(frame.presentation),
+            _ => std::thread::sleep(TICK),
+        }
+    }
+    None
+}
+
+#[test]
+fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_the_next_frame() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    let (mut shell, canvas) = shell(&handle);
+    forward_presentation(&mut shell);
+    let note = element(&shell, canvas, "note");
+    let wakes = watched(&handle);
+    assert!(settles(&handle), "an idle session keeps finding news");
+    handle.take_frame();
+    let woken = wakes.count();
+
+    let written = handle.with_services(move |_| {
+        let proxy = UiPresentationProxy::bound()?;
+        let written = proxy.execute(&set_text(note, "written by the session"));
+        Some((proxy.presents(canvas), written.is_ok()))
+    });
+    assert_eq!(
+        written,
+        Some(Some((true, true))),
+        "editor code on the session thread presents into the canvas the shell presents to it"
+    );
+    assert_eq!(
+        text(&shell, canvas, note),
+        "authored",
+        "a write waits for the frame that carries it"
+    );
+
+    let batches = next_presentation(&handle).expect("the next frame carries the write");
+    assert!(wakes.count() > woken, "a write wakes an idle frontend");
+    assert_eq!(batches.len(), 1);
+    apply_presentation_messages(&shell, &batches);
+    assert_eq!(text(&shell, canvas, note), "written by the session");
+    thread.stop().unwrap();
+}
+
+#[test]
+fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_same_frame() {
+    let temp = tempfile::tempdir().unwrap();
+    let (thread, _logs) = live_session(&temp);
+    let handle = thread.handle();
+    let (mut shell, canvas) = shell(&handle);
+    let go = element(&shell, canvas, "go");
+
+    // One shell frame, with no session tick in it: input reports the click,
+    // then `Update` forwards it before editor code reads.
+    click(&mut shell, canvas, go);
+    forward_presentation(&mut shell);
+    let start = acacia_ui::UiActionCursor::new(0);
+    let read = handle
+        .with_services(move |_| {
+            UiPresentationProxy::bound()?
+                .read_actions(start, Some(canvas))
+                .ok()
+        })
+        .flatten()
+        .expect("the session thread reads the canvas's actions");
+
+    let owner = shell
+        .resource::<UiActionStream>()
+        .read(start, Some(canvas))
+        .unwrap();
+    assert_eq!(read, owner, "it reads what the shell's world answers");
+    let message = acacia_ui::UiMessage::parse(&read).unwrap();
+    let batch = message.root::<acacia_ui::UiActionBatch>().unwrap();
+    let clicks = message
+        .list(batch.events)
+        .unwrap()
+        .into_iter()
+        .filter(|event| event.kind == UiActionKind::Click && event.source == go)
+        .count();
+    assert_eq!(clicks, 1);
+    thread.stop().unwrap();
+}

@@ -133,6 +133,13 @@ params = [
 doc = """Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. \
 Returns the bytes written, -(required length) when the buffer is too small, or -1 on failure."""
 
+[[functions]]
+name = "acacia_ui_presentation_canvas_alive"
+returns = "bool"
+params = [{ name = "canvas_entity", type = "Entity" }]
+doc = """Whether presentation calls reach a UICanvas from this thread: it is alive in the world entered \
+here, or the presentation proxy bound to a thread without a world presents it."""
+
 
 [[functions]]
 name = "acacia_ui_presentation_execute"

@@ -4,6 +4,8 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use crate::editor_services::EditorServices;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
 
+use super::presentation::{PresentationBinding, SessionPresentation};
+
 #[allow(clippy::large_enum_variant)]
 pub(super) enum SessionState {
     Session(EditorSession),
@@ -11,7 +13,15 @@ pub(super) enum SessionState {
         services: std::rc::Rc<EditorServices>,
         metrics: std::rc::Rc<std::cell::Cell<EditorSurfaceMetrics>>,
         thumbnails: crate::thumbnails::ThumbnailCache<std::sync::Arc<image::RgbaImage>>,
+        presentation: SessionPresentation,
     },
+}
+
+/// While it lives, managed code on the session thread reaches the live
+/// session and presents through it.
+pub(super) struct ManagedScope {
+    _host: crate::managed_editor::live_host::HostScope,
+    _presentation: PresentationBinding,
 }
 
 impl SessionState {
@@ -24,6 +34,7 @@ impl SessionState {
                 game_view: None,
             })),
             thumbnails: crate::thumbnails::ThumbnailCache::new(std::sync::Arc::new),
+            presentation: SessionPresentation::default(),
         }
     }
 
@@ -34,15 +45,29 @@ impl SessionState {
         }
     }
 
-    pub fn managed_scope(&self) -> Option<crate::managed_editor::live_host::HostScope> {
+    pub fn managed_scope(&self) -> Option<ManagedScope> {
         match self {
             Self::Live {
-                services, metrics, ..
-            } => Some(crate::managed_editor::live_host::HostScope::enter(
                 services,
-                metrics.clone(),
-            )),
+                metrics,
+                presentation,
+                ..
+            } => Some(ManagedScope {
+                _host: crate::managed_editor::live_host::HostScope::enter(
+                    services,
+                    metrics.clone(),
+                ),
+                _presentation: presentation.bind(),
+            }),
             Self::Session(_) => None,
+        }
+    }
+
+    #[cfg(feature = "editor-package-acacia-ui")]
+    pub(super) fn presentation(&self) -> Option<&SessionPresentation> {
+        match self {
+            Self::Session(_) => None,
+            Self::Live { presentation, .. } => Some(presentation),
         }
     }
 

@@ -19,6 +19,8 @@ use crate::{
 };
 
 mod files;
+#[cfg(feature = "editor-package-acacia-ui")]
+mod presentation;
 
 /// How often the session ticks in these tests: fast, so waiting out a few
 /// dozen ticks stays short.
@@ -129,6 +131,7 @@ fn frame() -> SessionFrame {
         profiler: None,
         is_building: false,
         rebuild_prompt: None,
+        presentation: Vec::new(),
     }
 }
 

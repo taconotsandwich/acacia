@@ -29,6 +29,15 @@ impl UiActionStream {
         self.frames.front().map(|frame| frame.frame).unwrap_or(0)
     }
 
+    /// The window of sequences the stream can serve right now.
+    pub(crate) fn window(&self) -> UiActionWindow {
+        UiActionWindow {
+            oldest: self.oldest_cursor(),
+            oldest_frame: self.oldest_frame(),
+            next: self.next_sequence,
+        }
+    }
+
     /// Read every retained action from `cursor` onwards, optionally narrowed
     /// to one canvas, as an `ActionBatch` wire message.
     ///
@@ -41,69 +50,95 @@ impl UiActionStream {
         cursor: UiActionCursor,
         canvas: Option<Entity>,
     ) -> Result<Vec<u8>, AbiError> {
-        let next = UiActionCursor::new(self.next_sequence);
-        if cursor.get() > self.next_sequence {
-            return self.error_batch(cursor, next, UiActionReadErrorData::InvalidCursor);
-        }
-        let oldest = self.oldest_cursor();
-        if cursor.get() < oldest {
-            return self.error_batch(
-                cursor,
-                next,
-                UiActionReadErrorData::CursorOverrun(UiActionCursorOverrun {
-                    oldest_available: UiActionCursor::new(oldest),
-                    oldest_frame: self.oldest_frame(),
-                }),
-            );
-        }
+        let records = self.frames.iter().flat_map(|frame| {
+            frame
+                .records
+                .iter()
+                .map(|record| (record.canvas, &record.event, frame.arena.as_slice()))
+        });
+        action_batch(self.window(), cursor, canvas, records)
+    }
+}
 
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
-        let mut events = Vec::new();
-        for frame in &self.frames {
-            for record in &frame.records {
-                if record.event.sequence < cursor.get() {
-                    continue;
-                }
-                if canvas.is_some_and(|wanted| wanted != record.canvas) {
-                    continue;
-                }
-                events.push(UiActionEvent {
-                    payload: rewrite_payload(record.event.payload, &frame.arena, &mut writer)?,
-                    authored_id: rewrite_str(record.event.authored_id, &frame.arena, &mut writer)?,
-                    collection_key: match record.event.collection_key.get() {
-                        Some(key) => acacia_ui_api::UiOptionCollectionKey::some(rewrite_key(
-                            key,
-                            &frame.arena,
-                            &mut writer,
-                        )?),
-                        None => acacia_ui_api::UiOptionCollectionKey::none(),
-                    },
-                    ..record.event
-                });
-            }
-        }
-        let events = writer.push_list(&events)?;
-        writer.finish(&UiActionBatch {
-            first_cursor: cursor,
-            next_cursor: next,
-            error: UiOptionActionReadError::none(),
-            events,
-        })
+/// The sequences a reader can be served: from `oldest`, produced in
+/// `oldest_frame`, up to but not including `next`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct UiActionWindow {
+    pub(crate) oldest: u64,
+    pub(crate) oldest_frame: u64,
+    pub(crate) next: u64,
+}
+
+/// Answer a read of `records` from `cursor` as one `ActionBatch` message.
+///
+/// `records` are the actions `window` holds, oldest first, each with the
+/// canvas that produced it and the arena its payload names. Whoever retains
+/// them -- the stream itself, or a mirror of it on another thread -- answers
+/// the same cursor with the same bytes.
+pub(crate) fn action_batch<'a>(
+    window: UiActionWindow,
+    cursor: UiActionCursor,
+    canvas: Option<Entity>,
+    records: impl Iterator<Item = (Entity, &'a UiActionEvent, &'a [u8])>,
+) -> Result<Vec<u8>, AbiError> {
+    let next = UiActionCursor::new(window.next);
+    if cursor.get() > window.next {
+        return error_batch(cursor, next, UiActionReadErrorData::InvalidCursor);
+    }
+    if cursor.get() < window.oldest {
+        return error_batch(
+            cursor,
+            next,
+            UiActionReadErrorData::CursorOverrun(UiActionCursorOverrun {
+                oldest_available: UiActionCursor::new(window.oldest),
+                oldest_frame: window.oldest_frame,
+            }),
+        );
     }
 
-    fn error_batch(
-        &self,
-        first: UiActionCursor,
-        next: UiActionCursor,
-        error: UiActionReadErrorData,
-    ) -> Result<Vec<u8>, AbiError> {
-        UiMessageWriter::new(UiMessageRootKind::ActionBatch).finish(&UiActionBatch {
-            first_cursor: first,
-            next_cursor: next,
-            error: UiOptionActionReadError::some(UiActionReadError::new(error)),
-            events: UiSliceRef::EMPTY,
-        })
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+    let mut events = Vec::new();
+    for (producer, event, arena) in records {
+        if event.sequence < cursor.get() {
+            continue;
+        }
+        if canvas.is_some_and(|wanted| wanted != producer) {
+            continue;
+        }
+        events.push(UiActionEvent {
+            payload: rewrite_payload(event.payload, arena, &mut writer)?,
+            authored_id: rewrite_str(event.authored_id, arena, &mut writer)?,
+            collection_key: match event.collection_key.get() {
+                Some(key) => acacia_ui_api::UiOptionCollectionKey::some(rewrite_key(
+                    key,
+                    arena,
+                    &mut writer,
+                )?),
+                None => acacia_ui_api::UiOptionCollectionKey::none(),
+            },
+            ..*event
+        });
     }
+    let events = writer.push_list(&events)?;
+    writer.finish(&UiActionBatch {
+        first_cursor: cursor,
+        next_cursor: next,
+        error: UiOptionActionReadError::none(),
+        events,
+    })
+}
+
+fn error_batch(
+    first: UiActionCursor,
+    next: UiActionCursor,
+    error: UiActionReadErrorData,
+) -> Result<Vec<u8>, AbiError> {
+    UiMessageWriter::new(UiMessageRootKind::ActionBatch).finish(&UiActionBatch {
+        first_cursor: first,
+        next_cursor: next,
+        error: UiOptionActionReadError::some(UiActionReadError::new(error)),
+        events: UiSliceRef::EMPTY,
+    })
 }
 
 /// Copy everything a payload names out of `arena` and into the message being
