@@ -340,9 +340,11 @@ impl<I: Send + Sync + 'static> Resource for ServerInputHandler<I> {}
 ///
 /// When the server connection drops we (a) drop any unacked inputs from the
 /// local `InputBuffer` so reconciliation does not re-send stale predictions
-/// after reconnect, and (b) clear `PredictionConfig.server_conn` so
-/// subsequent `net_predict_system` calls become local-only until a fresh
-/// connection installs a new server id.
+/// after reconnect, (b) forget the server's input ack, which numbers the
+/// lost session's inputs while the new session numbers its own from the
+/// start, and (c) clear `PredictionConfig.server_conn` so subsequent
+/// `net_predict_system` calls become local-only until a fresh connection
+/// installs a new server id.
 ///
 /// Generic over `I: NetMessage + Clone` so it matches the buffer type the
 /// `PredictionPlugin<S>` installs.
@@ -372,6 +374,10 @@ where
         // No public `clear`, so reconstruct in place.
         let cap = buf.capacity();
         *buf = InputBuffer::<I>::with_capacity(cap);
+    }
+    #[cfg(feature = "replication")]
+    if let Some(ack) = world.get_resource_mut::<super::bridge::LatestProcessedInput>() {
+        ack.seq = None;
     }
     if let Some(cfg) = world.get_resource_mut::<PredictionConfig>() {
         cfg.server_conn = None;
