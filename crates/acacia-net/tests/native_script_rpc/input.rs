@@ -33,6 +33,24 @@ fn unchanged_state_still_confirms_inputs_and_sequence_wrap() {
 }
 
 #[test]
+fn acknowledge_with_a_stale_tick_returns_conflict() {
+    use acacia_net::rpc::ScriptRpcError;
+    let (mut server, mut client, entity, replica) = ready_pair();
+    client.send(replica, true, |ctx| Player::send_input(ctx, 15, 9).unwrap());
+    pump(&mut server, &mut client);
+    assert_eq!(server.read(entity).acknowledgment, Some(Ok(())));
+    client.send(replica, true, |ctx| Player::send_input(ctx, 16, 9).unwrap());
+    pump(&mut server, &mut client);
+    let received = server.read(entity);
+    assert_eq!(received.number, 16);
+    assert_eq!(received.acknowledgment, Some(Err(ScriptRpcError::Replay)));
+    assert_eq!(
+        acknowledgment(&client, replica).unwrap().sequence,
+        InputSeq(9)
+    );
+}
+
+#[test]
 fn input_receipt_waits_for_state_when_the_bridge_is_full() {
     let (mut server, mut client, entity, replica) = ready_pair();
     client.send(replica, true, |ctx| Player::send_input(ctx, 27, 9).unwrap());

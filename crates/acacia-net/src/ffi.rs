@@ -51,9 +51,9 @@ use crate::QuicLocalDevelopmentIdentity;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod authority;
 mod input;
-#[cfg(test)]
-pub(crate) use input::acknowledge_and_capture;
 pub use input::{acacia_net_acknowledge_input, acacia_net_input_ack, FfiNetworkInputAck};
+#[cfg(test)]
+pub(crate) use input::{acknowledge_and_capture, take_acknowledgments};
 mod clock;
 pub use clock::{acacia_net_time, FfiNetworkTime};
 mod retain;

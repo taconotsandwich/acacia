@@ -45,6 +45,7 @@ struct Player {
     values: Vec<u8>,
     deltas: Vec<i32>,
     notice: u32,
+    acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
 }
 
 #[network_methods]
@@ -77,7 +78,7 @@ impl Player {
     fn input(&mut self, ctx: &mut ScriptCtx<'_>, number: u64) {
         use acacia_net::replication::NetworkScriptExt;
         self.number = number;
-        ctx.acknowledge_network_input().unwrap();
+        self.acknowledgment = Some(ctx.acknowledge_network_input());
     }
 
     #[server_rpc(name = "PredictedInput", predict)]

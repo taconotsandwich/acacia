@@ -138,7 +138,7 @@ pub(crate) fn dispatch_script_rpcs(world: &mut World) {
             continue;
         }
         let execution = super::ScriptRpcExecution::new(world, &invocation);
-        if invocation.method.predict && execution.validate(world).is_err() {
+        if invocation.method.predict && execution.input.is_err() {
             continue;
         }
         let completed = invoke(world, &invocation, target);

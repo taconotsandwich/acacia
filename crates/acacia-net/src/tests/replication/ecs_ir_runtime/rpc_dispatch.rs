@@ -134,6 +134,12 @@ fn managed_rpc_input_commands_wait_for_the_host_callback_scope() {
         .insert_resource(ScriptDispatchScope::new(callback_scope));
     crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
     assert_eq!(take_calls().len(), 2);
+    // Both calls carry the same tick, so the second acknowledgment is a
+    // replay and its caller is told so.
+    assert_eq!(
+        crate::ffi::take_acknowledgments(),
+        [0, crate::ffi::net_status::Conflict]
+    );
     let progress = server
         .world
         .resource::<crate::replication::ScriptInputProgress>();

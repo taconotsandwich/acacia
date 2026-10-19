@@ -15,13 +15,17 @@ pub struct ScriptRpcExecution {
     method: ScriptRpcMethod,
     attachment: Option<u64>,
     generation: u64,
+    /// Whether the server takes this call's input, checked when the call
+    /// starts. The callback sees that world until it commits, because its
+    /// own writes wait in the command queue until then.
+    pub(super) input: Result<(), ScriptRpcError>,
 }
 
 impl Resource for ScriptRpcExecution {}
 
 impl ScriptRpcExecution {
     pub(crate) fn new(world: &World, invocation: &ScriptRpcInvocation) -> Self {
-        Self {
+        let execution = Self {
             context: invocation.context,
             method: invocation.method,
             attachment: super::dispatch::attachment_identity(
@@ -32,22 +36,20 @@ impl ScriptRpcExecution {
             generation: world
                 .get_resource::<ReplicationBridgeSession>()
                 .map_or(0, |bridge| bridge.status().generation),
+            input: Ok(()),
+        };
+        Self {
+            input: execution.validate(world),
+            ..execution
         }
     }
 
     /// Acknowledge the caller's InputTick after this callback commits successfully.
-    /// InputTick must advance once per simulated input for this script attachment.
+    /// InputTick must advance once per simulated input for this script attachment;
+    /// an acknowledgment the server would discard returns its reason here.
     #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
     pub(crate) fn acknowledge(self) -> Result<(), ScriptRpcError> {
-        if self.context.phase != super::ScriptRpcPhase::Authority
-            || self.method.direction != ScriptRpcDirection::Server
-            || !self.method.require_owner
-        {
-            return Err(ScriptRpcError::NotOwner);
-        }
-        if self.attachment.is_none() {
-            return Err(ScriptRpcError::UnknownEntity);
-        }
+        self.input?;
         if !acacia_scripting_core::script_commands::is_deferred() {
             return Err(ScriptRpcError::CommandsUnavailable);
         }
