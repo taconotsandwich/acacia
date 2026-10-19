@@ -408,12 +408,12 @@ fn camera_uniforms_computation() {
         scale: Vec3::ONE,
     };
 
-    let uniforms = camera_uniforms(&camera, &transform);
+    let uniforms = camera_uniforms(&camera, &transform, camera.exposure_multiplier(None));
 
     assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
     assert_eq!(uniforms.near, 0.1);
     assert_eq!(uniforms.far, 100.0);
-    assert!((uniforms.inv_exposure * camera.exposure.exposure_multiplier() - 1.0).abs() < 1e-6);
+    assert!((uniforms.inv_exposure * camera.exposure_multiplier(None) - 1.0).abs() < 1e-6);
 
     let roundtrip = glam::Mat4::from_cols_array_2d(&uniforms.view_proj)
         * glam::Mat4::from_cols_array_2d(&uniforms.inv_view_proj);
@@ -433,9 +433,10 @@ fn camera_uniforms_computation() {
 fn camera_uniforms_use_neutral_inverse_for_non_invertible_exposure() {
     let mut camera = make_camera();
     camera.exposure.ev100 = f32::INFINITY;
-    assert_eq!(camera.exposure.exposure_multiplier(), 0.0);
+    let exposure_multiplier = camera.exposure_multiplier(None);
+    assert_eq!(exposure_multiplier, 0.0);
 
-    let uniforms = camera_uniforms(&camera, &GlobalTransform3D::identity());
+    let uniforms = camera_uniforms(&camera, &GlobalTransform3D::identity(), exposure_multiplier);
 
     assert_eq!(uniforms.inv_exposure, 1.0);
 }

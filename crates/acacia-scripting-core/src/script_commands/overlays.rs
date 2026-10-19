@@ -57,7 +57,7 @@ pub struct PendingTransform2D {
 /// overlay mirrors that granularity: presence of an entry means this script
 /// replaced the entire camera component. `acacia_render3d::Camera3D`/`FfiCamera3D`
 /// live in the `-ffi`/render crates, so the fields are stored here as primitives
-/// (the three projection/clear/render enums as their raw `u8`) to keep this
+/// (the projection, clear, render and exposure-mode enums as their raw `u8`) to keep this
 /// module free of those types; the FFI boundary converts to/from `FfiCamera3D`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-3d")]
@@ -77,12 +77,20 @@ pub struct PendingCamera3D {
     pub viewport_height: f32,
     pub exposure_ev100: f32,
     pub exposure_compensation: f32,
+    pub lens_sensor_height: f32,
+    pub lens_aperture: f32,
+    pub lens_focus_distance: f32,
+    pub lens_blade_rotation: f32,
+    pub shutter_time: f32,
+    pub iso: f32,
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
+    pub lens_blade_count: u32,
     pub projection_type: u8,
     pub clear_mode: u8,
     pub render_type: u8,
+    pub exposure_mode: u8,
     pub renderer_id: [u8; 16],
 }
 

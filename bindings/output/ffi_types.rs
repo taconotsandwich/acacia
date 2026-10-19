@@ -185,6 +185,15 @@ impl FfiCameraRenderType {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiExposureMode(pub u8);
+
+impl FfiExposureMode {
+    pub const FIXED: Self = Self(0);
+    pub const PHYSICAL: Self = Self(1);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiCamera3D {
     pub fov: f32,
@@ -202,12 +211,20 @@ pub struct FfiCamera3D {
     pub viewport_height: f32,
     pub exposure_ev100: f32,
     pub exposure_compensation: f32,
+    pub lens_sensor_height: f32,
+    pub lens_aperture: f32,
+    pub lens_focus_distance: f32,
+    pub lens_blade_rotation: f32,
+    pub shutter_time: f32,
+    pub iso: f32,
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
+    pub lens_blade_count: u32,
     pub projection_type: FfiProjectionType,
     pub clear_mode: FfiCameraClearMode,
     pub render_type: FfiCameraRenderType,
+    pub exposure_mode: FfiExposureMode,
     pub renderer_id: [u8; 16],
 }
 

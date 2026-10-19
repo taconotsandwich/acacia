@@ -209,6 +209,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         "CameraClearMode" => Some("acacia-rendering"),
         "ProjectionType"
         | "CameraRenderType"
+        | "ExposureMode"
         | "FfiCamera3D"
         | "LightType"
         | "FfiLight"

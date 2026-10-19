@@ -175,6 +175,14 @@ public enum CameraRenderType : byte
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+public enum ExposureMode : byte
+{
+    Fixed = 0,
+    Physical = 1,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct FfiCamera3D
 {
@@ -193,12 +201,20 @@ internal unsafe struct FfiCamera3D
     public float ViewportHeight;
     public float ExposureEv100;
     public float ExposureCompensation;
+    public float LensSensorHeight;
+    public float LensAperture;
+    public float LensFocusDistance;
+    public float LensBladeRotation;
+    public float ShutterTime;
+    public float Iso;
     public int Priority;
     public ulong TargetTexture;
     public uint CullingMask;
+    public uint LensBladeCount;
     public ProjectionType ProjectionType;
     public CameraClearMode ClearMode;
     public CameraRenderType RenderType;
+    public ExposureMode ExposureMode;
     public fixed byte RendererId[16];
 }
 

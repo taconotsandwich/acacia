@@ -8,7 +8,7 @@ use super::FfiCamera3D;
 
 /// Lower an `FfiCamera3D` into the core read-through overlay representation.
 ///
-/// The three enum fields are carried as their raw `u8` so the overlay can live
+/// The enum fields are carried as their raw `u8` so the overlay can live
 /// in `acacia-scripting-core` without depending on the `-ffi`/render camera types.
 fn pending_camera_from_ffi(
     ffi: FfiCamera3D,
@@ -29,12 +29,20 @@ fn pending_camera_from_ffi(
         viewport_height: ffi.viewport_height,
         exposure_ev100: ffi.exposure_ev100,
         exposure_compensation: ffi.exposure_compensation,
+        lens_sensor_height: ffi.lens_sensor_height,
+        lens_aperture: ffi.lens_aperture,
+        lens_focus_distance: ffi.lens_focus_distance,
+        lens_blade_rotation: ffi.lens_blade_rotation,
+        shutter_time: ffi.shutter_time,
+        iso: ffi.iso,
         priority: ffi.priority,
         target_texture: ffi.target_texture,
         culling_mask: ffi.culling_mask,
+        lens_blade_count: ffi.lens_blade_count,
         projection_type: ffi.projection_type.0,
         clear_mode: ffi.clear_mode.0,
         render_type: ffi.render_type.0,
+        exposure_mode: ffi.exposure_mode.0,
         renderer_id: ffi.renderer_id,
     }
 }
@@ -59,12 +67,20 @@ fn ffi_from_pending_camera(
         viewport_height: pending.viewport_height,
         exposure_ev100: pending.exposure_ev100,
         exposure_compensation: pending.exposure_compensation,
+        lens_sensor_height: pending.lens_sensor_height,
+        lens_aperture: pending.lens_aperture,
+        lens_focus_distance: pending.lens_focus_distance,
+        lens_blade_rotation: pending.lens_blade_rotation,
+        shutter_time: pending.shutter_time,
+        iso: pending.iso,
         priority: pending.priority,
         target_texture: pending.target_texture,
         culling_mask: pending.culling_mask,
+        lens_blade_count: pending.lens_blade_count,
         projection_type: super::FfiProjectionType(pending.projection_type),
         clear_mode: super::FfiCameraClearMode(pending.clear_mode),
         render_type: super::FfiCameraRenderType(pending.render_type),
+        exposure_mode: super::FfiExposureMode(pending.exposure_mode),
         renderer_id: pending.renderer_id,
     }
 }

@@ -23,6 +23,14 @@ public = true
 variants = ["Base", "Overlay"]
 
 [[types]]
+name = "ExposureMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Fixed", "Physical"]
+
+[[types]]
 name = "Camera3D"
 kind = "struct"
 generate_ffi = true
@@ -43,12 +51,20 @@ fields = [
     { name = "viewport_height", type = "f32" },
     { name = "exposure_ev100", type = "f32" },
     { name = "exposure_compensation", type = "f32" },
+    { name = "lens_sensor_height", type = "f32" },
+    { name = "lens_aperture", type = "f32" },
+    { name = "lens_focus_distance", type = "f32" },
+    { name = "lens_blade_rotation", type = "f32" },
+    { name = "shutter_time", type = "f32" },
+    { name = "iso", type = "f32" },
     { name = "priority", type = "i32" },
     { name = "target_texture", type = "u64" },
     { name = "culling_mask", type = "u32" },
+    { name = "lens_blade_count", type = "u32" },
     { name = "projection_type", type = "ProjectionType" },
     { name = "clear_mode", type = "CameraClearMode" },
     { name = "render_type", type = "CameraRenderType" },
+    { name = "exposure_mode", type = "ExposureMode" },
     { name = "renderer_id", type = "[u8; 16]" },
 ]
 

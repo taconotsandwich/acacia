@@ -1,6 +1,7 @@
 //! Coverage for `camera_render_jobs` guard branches not hit by the tests in
 //! the module above: disabled cameras, an empty camera set, and overlay
-//! cameras when no `CameraOverlayStack` resource exists.
+//! cameras when no `CameraOverlayStack` resource exists. It also covers the
+//! exposure each job resolves for the frame.
 
 use super::*;
 use acacia_ecs::World;
@@ -235,4 +236,28 @@ fn other_kind_jobs_render_without_camera3d_jobs() {
         .collect();
     assert_eq!(jobs.len(), 2);
     assert_eq!(order, vec![first, second]);
+}
+
+/// A Physical camera's job exposes for its shutter as cut to the frame the
+/// world measured, not for the shutter as authored.
+#[test]
+fn physical_camera_job_exposes_for_the_measured_frame() {
+    let mut world = setup();
+    let mut time = acacia_app::Time::new();
+    time.advance_seconds_before_schedule(1.0 / 60.0);
+    world.insert_resource(time);
+
+    let mut camera = make_camera();
+    camera.exposure.mode = acacia_render3d::ExposureMode::Physical;
+    camera.shutter_time = 1.0 / 50.0;
+    let entity = world.spawn();
+    world.add_component(entity, camera.clone());
+    world.add_component(entity, GlobalTransform3D::identity());
+
+    let jobs = camera_render_jobs(&world);
+    assert_eq!(jobs.len(), 1);
+    let exposure = jobs[0].settings.exposure_multiplier;
+    assert_eq!(exposure, camera.exposure_multiplier(Some(1.0 / 60.0)));
+    assert_ne!(exposure, camera.exposure_multiplier(None));
+    assert_eq!(active_camera_settings(&world).exposure_multiplier, exposure);
 }

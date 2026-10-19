@@ -134,6 +134,10 @@ typedef uint8_t acacia_camera_render_type;
 #define ACACIA_CAMERA_RENDER_TYPE_BASE 0
 #define ACACIA_CAMERA_RENDER_TYPE_OVERLAY 1
 
+typedef uint8_t acacia_exposure_mode;
+#define ACACIA_EXPOSURE_MODE_FIXED 0
+#define ACACIA_EXPOSURE_MODE_PHYSICAL 1
+
 typedef uint8_t acacia_action_phase;
 #define ACACIA_ACTION_PHASE_WAITING 0
 #define ACACIA_ACTION_PHASE_STARTED 1
@@ -685,12 +689,20 @@ struct acacia_camera3_d {
     float viewport_height;
     float exposure_ev100;
     float exposure_compensation;
+    float lens_sensor_height;
+    float lens_aperture;
+    float lens_focus_distance;
+    float lens_blade_rotation;
+    float shutter_time;
+    float iso;
     int32_t priority;
     uint64_t target_texture;
     uint32_t culling_mask;
+    uint32_t lens_blade_count;
     acacia_projection_type projection_type;
     acacia_camera_clear_mode clear_mode;
     acacia_camera_render_type render_type;
+    acacia_exposure_mode exposure_mode;
     uint8_t renderer_id[16];
 };
 

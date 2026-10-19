@@ -83,5 +83,30 @@ public class CameraOutputApiTests
             () => camera.ScreenPointToRay(new Vector2(float.NaN, 0f), 100f, 100f));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.ScreenPointToRay(new Vector2(50f, 50f), 100f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ShutterTime = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Iso = -100f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.FocalLength = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.Lens = CameraLens.Default with { SensorHeight = float.NaN });
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.Lens = CameraLens.Default with { Aperture = 0f });
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.Lens = CameraLens.Default with { FocusDistance = -1f });
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.Lens = CameraLens.Default with { BladeCount = 2 });
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.Lens = CameraLens.Default with { BladeRotation = float.PositiveInfinity });
+    }
+
+    [Fact]
+    public void CameraLens_RoundTripsThroughNativeCameraData()
+    {
+        var lens = new CameraLens(18.66f, 1.4f, 3.5f, 9, 15.0f);
+        var data = default(FfiCamera3D);
+
+        lens.WriteTo(ref data);
+
+        Assert.Equal(lens, CameraLens.FromNative(data));
+        Assert.Equal(9u, data.LensBladeCount);
     }
 }
