@@ -2,8 +2,8 @@ use std::path::Path;
 
 use crate::state::{
     asset_type_for_field, editor_kind_for_descriptor_field, field_label, format_component_field,
-    format_component_value, resolve_layer_names, AssetEntry, EditorPanelSnapshot, InspectorField,
-    InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
+    format_component_value, ordered, resolve_layer_names, AssetEntry, EditorPanelSnapshot,
+    InspectorField, InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
 use acacia_api_desc::ComponentDescriptor;
 
@@ -195,22 +195,25 @@ fn descriptor_component_fields(
 ) -> Vec<InspectorField> {
     let group = component_display_name(descriptor).to_string();
     let stored_table = component_value.as_table();
-    descriptor
-        .fields
-        .iter()
-        .filter(|field| field.visibility.editor_visible)
-        .map(|field| {
-            let stored = stored_table.and_then(|table| table.get(&field.name));
-            descriptor_field_row(
-                snapshot,
-                group.as_str(),
-                component_name,
-                field,
-                stored,
-                false,
-            )
-        })
-        .collect()
+    ordered(
+        descriptor
+            .fields
+            .iter()
+            .filter(|field| field.visibility.editor_visible),
+    )
+    .into_iter()
+    .map(|field| {
+        let stored = stored_table.and_then(|table| table.get(&field.name));
+        descriptor_field_row(
+            snapshot,
+            group.as_str(),
+            component_name,
+            field,
+            stored,
+            false,
+        )
+    })
+    .collect()
 }
 
 fn descriptor_script_fields(
@@ -219,8 +222,8 @@ fn descriptor_script_fields(
     behavior: &ScriptBehaviorEntry,
     table: &acacia_binary::Table,
 ) -> Vec<InspectorField> {
-    behavior
-        .editor_visible_fields()
+    ordered(behavior.editor_visible_fields())
+        .into_iter()
         .map(|field| {
             descriptor_field_row(
                 snapshot,

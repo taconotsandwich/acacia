@@ -105,3 +105,23 @@ fn inspector_name_labels_the_row() {
         );
     }
 }
+
+/// `InspectorOrder` sorts a field's row among its owner's rows, lowest first;
+/// a field without one sits at 0 and ties keep declaration order.
+#[test]
+fn inspector_order_sorts_the_rows() {
+    let order = |order: i64| [("InspectorOrder", serde_json::json!({ "order": order }))];
+    let state = hinted_state(vec![
+        field("late", FieldType::F32, &order(5)),
+        field("plain", FieldType::F32, &[]),
+        field("early", FieldType::F32, &order(-1)),
+        field("tied", FieldType::F32, &order(0)),
+    ]);
+    for owner in OWNERS {
+        assert_eq!(
+            labels(&state, owner),
+            ["EARLY", "PLAIN", "TIED", "LATE"],
+            "{owner}"
+        );
+    }
+}

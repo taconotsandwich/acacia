@@ -12,8 +12,8 @@ use super::reference_field_commands::{
 };
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
-    reference_picker_display, reference_type_option_values, resolve_layer_names, EditorState, Node,
-    ScriptBehaviorEntry,
+    ordered, reference_picker_display, reference_type_option_values, resolve_layer_names,
+    EditorState, Node, ScriptBehaviorEntry,
 };
 
 impl EditorState {
@@ -108,7 +108,7 @@ impl EditorState {
                     .unwrap_or_default()
             })
             .unwrap_or_default();
-        for field in behavior.editor_visible_fields() {
+        for field in ordered(behavior.editor_visible_fields()) {
             let stored = table.get(&field.name);
             let value = reference_picker_display(
                 &field.ty,

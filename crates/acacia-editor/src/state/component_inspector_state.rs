@@ -12,8 +12,8 @@ use super::reference_field_commands::{
 };
 use super::{
     asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
-    reference_picker_display, reference_type_option_values, resolve_layer_names, EditorState, Node,
-    DISABLED_COMPONENT_KEY,
+    ordered, reference_picker_display, reference_type_option_values, resolve_layer_names,
+    EditorState, Node, DISABLED_COMPONENT_KEY,
 };
 
 impl EditorState {
@@ -60,7 +60,7 @@ impl EditorState {
                         .unwrap_or_default()
                 })
                 .unwrap_or_default();
-            for field in &descriptor.fields {
+            for field in ordered(&descriptor.fields) {
                 if !field.visibility.editor_visible {
                     continue;
                 }
@@ -454,10 +454,11 @@ fn append_table_fields(
     stored: Option<&acacia_binary::Value>,
     project: &Path,
 ) {
-    for field in fields
-        .iter()
-        .filter(|field| field.visibility.editor_visible)
-    {
+    for field in ordered(
+        fields
+            .iter()
+            .filter(|field| field.visibility.editor_visible),
+    ) {
         let key = format!("{path}.{}", field.name);
         let value = stored.and_then(|value| value.get(&field.name));
         if let FieldType::Table { fields } = &field.ty {

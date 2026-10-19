@@ -17,6 +17,20 @@ pub(crate) fn field_label(field: &FieldDescriptor) -> &str {
         })
 }
 
+/// `fields` in the order their rows show: by `InspectorOrder`, lowest first,
+/// a field without one at 0, and fields that tie in declaration order.
+pub(crate) fn ordered<'a>(
+    fields: impl IntoIterator<Item = &'a FieldDescriptor>,
+) -> Vec<&'a FieldDescriptor> {
+    let mut fields = fields.into_iter().collect::<Vec<_>>();
+    fields.sort_by_key(|field| {
+        argument(field, "InspectorOrder", "order")
+            .and_then(serde_json::Value::as_i64)
+            .unwrap_or(0)
+    });
+    fields
+}
+
 fn argument<'a>(
     field: &'a FieldDescriptor,
     attribute: &str,
