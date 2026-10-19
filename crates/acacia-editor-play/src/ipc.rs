@@ -138,6 +138,11 @@ pub enum Request {
     SetPresent {
         present: PresentTarget,
     },
+    /// The slot memories of ring `generation`, which travel ahead of this
+    /// request on the frame handle channel, never on this wire.
+    ShareFrameSlots {
+        generation: u64,
+    },
     SetRunMode {
         mode: PlayRunMode,
     },
@@ -163,7 +168,7 @@ pub enum Request {
 pub enum Response {
     /// Answer to the methods that return no value on success:
     /// `set_viewport`, `exit`, `send_command`, `send_input`, `apply_node`,
-    /// `set_present` and `set_run_mode`.
+    /// `set_present`, `share_frame_slots` and `set_run_mode`.
     Ack(Result<(), PlayError>),
     /// Answer to `enter` and `step`.
     Step(Result<PlayStepResult, PlayError>),

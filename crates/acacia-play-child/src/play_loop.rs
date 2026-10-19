@@ -11,6 +11,7 @@
 
 use std::time::{Duration, Instant};
 
+use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
     PlayCursor, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode,
@@ -36,9 +37,18 @@ pub(crate) struct PlayLoop {
     cursor: PlayCursor,
     /// When the next tick is due, while the game runs.
     next_tick: Option<Instant>,
+    /// The channel the editor hands slot memories over, when it gave one.
+    frames: Option<FrameHandleReceiver>,
 }
 
 impl PlayLoop {
+    pub(crate) fn new(frames: Option<FrameHandleReceiver>) -> Self {
+        Self {
+            frames,
+            ..Self::default()
+        }
+    }
+
     /// Answer one request, against the loop or against `backend`.
     pub(crate) fn handle(
         &mut self,
@@ -68,7 +78,7 @@ impl PlayLoop {
                 if matches!(request, Request::ReloadScripts { .. }) {
                     self.cursor = PlayCursor::default();
                 }
-                let mut response = protocol::handle(request, backend);
+                let mut response = protocol::handle(request, backend, self.frames.as_mut());
                 if let Response::Step(Ok(result)) = &mut response {
                     self.frame = result.frame;
                     result.logs.splice(0..0, self.logs.drain(..));

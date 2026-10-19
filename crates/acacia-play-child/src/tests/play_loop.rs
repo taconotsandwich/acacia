@@ -122,7 +122,12 @@ impl Served {
         let (output, output_writer) = io::pipe().expect("an output pipe");
         let (done, finished) = mpsc::channel();
         thread::spawn(move || {
-            let outcome = serve::run(BufReader::new(input_reader), output_writer, &mut backend);
+            let outcome = serve::run(
+                BufReader::new(input_reader),
+                output_writer,
+                &mut backend,
+                None,
+            );
             let _ = done.send((outcome, backend));
         });
         let (answered, answers) = mpsc::channel();

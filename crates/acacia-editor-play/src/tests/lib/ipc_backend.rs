@@ -21,9 +21,10 @@ use crate::backend_contract::{minimal_node, minimal_world, WORLD_NAME};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayInput, PlayInputState, PlayLog,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, PlayWorldDiff,
     PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    SharedFrameSlots,
 };
 
 /// A play viewport of the given size, otherwise as a fresh window opens.
@@ -165,6 +166,7 @@ fn label(request: &Request) -> String {
             present.generation,
             present.ring_path.display()
         ),
+        Request::ShareFrameSlots { generation } => format!("ShareFrameSlots {generation}"),
         Request::SetRunMode { mode } => format!("SetRunMode {mode:?}"),
         Request::SnapshotSince { query } => format!("SnapshotSince {}", query.since),
         Request::CameraStatus => "CameraStatus".to_owned(),
@@ -184,6 +186,7 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
         Request::SetViewport { .. }
         | Request::Exit
         | Request::SetPresent { .. }
+        | Request::ShareFrameSlots { .. }
         | Request::SetRunMode { .. }
         | Request::SendCommand { .. }
         | Request::Input(_)
@@ -453,6 +456,25 @@ fn one_way_input_is_never_answered_and_leaves_the_ids_in_step() {
         ],
         "inputs must travel in order, without ids, between the calls"
     );
+}
+
+#[test]
+fn frame_slots_are_refused_without_a_request_when_there_is_no_frame_channel() {
+    let (mut backend, peer) = connect(answer_well);
+
+    let refused = backend
+        .share_frame_slots(SharedFrameSlots {
+            generation: 4,
+            memories: Vec::new(),
+        })
+        .expect_err("a proxy over a bare transport has no frame handle channel");
+
+    assert!(
+        matches!(refused, PlayError::FramesNotShared(_)),
+        "the refusal must say the frames are not shared: {refused:?}"
+    );
+    drop(backend);
+    assert_eq!(peer.conversation(), vec!["1 Shutdown"]);
 }
 
 #[test]
