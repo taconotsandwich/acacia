@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Reflection;
+using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 
 namespace Acacia.Editor;
 
@@ -100,6 +102,7 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorCommandEntry> commands = new();
     private readonly List<MenuItemDescriptor> menuItems = new();
     private readonly List<EditorWindowEntry> windows = new();
+    private readonly List<GizmoDrawerEntry> gizmos = new();
 
     private EditorDeclarationTable()
     {
@@ -108,6 +111,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
     internal IReadOnlyList<EditorWindowEntry> Windows => windows;
+
+    internal IReadOnlyList<GizmoDrawerEntry> Gizmos => gizmos;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -126,6 +131,31 @@ public sealed class EditorDeclarationTable
     /// </summary>
     public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields) =>
         windows.Add(new EditorWindowEntry(windowType, create, fields));
+
+    /// <summary>
+    /// A <c>[DrawGizmo]</c> method: it draws for the nodes carrying the script
+    /// <paramref name="component"/> names, in the states <paramref name="type"/> names.
+    /// </summary>
+    public void Gizmo<T>(
+        string component,
+        string typeName,
+        string methodName,
+        GizmoType type,
+        Action<GizmoTarget<T>, GizmoType> draw)
+        where T : AcaciaScript =>
+        gizmos.Add(new GizmoDrawerEntry(component, typeName, methodName, type, GizmoDrawers.Bind(draw)));
+
+    /// <summary>A <c>[DrawGizmo]</c> method the generated code cannot name directly, bound by name.</summary>
+    public static Action<GizmoTarget<T>, GizmoType> StaticGizmo<T>(Type type, string methodName)
+        where T : AcaciaScript
+    {
+        var method = type.GetMethod(
+            methodName,
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
+            new[] { typeof(GizmoTarget<T>), typeof(GizmoType) })
+            ?? throw new MissingMethodException(type.FullName, methodName);
+        return method.CreateDelegate<Action<GizmoTarget<T>, GizmoType>>();
+    }
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)

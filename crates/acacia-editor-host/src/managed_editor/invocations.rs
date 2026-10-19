@@ -15,6 +15,8 @@ pub struct ExtensionInvocations {
     coreclr: bool,
     commands: BTreeMap<String, Result<ExtensionProvider, String>>,
     windows: BTreeMap<String, Result<ExtensionProvider, String>>,
+    /// The provider of each gizmo drawer, in the document's drawer order.
+    gizmos: Vec<ExtensionProvider>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -36,6 +38,7 @@ impl LoadedEditorDeclarations {
         for window in &document.windows {
             insert(&mut invocations.windows, &window.id, Ok(provider));
         }
+        invocations.gizmos = vec![provider; document.gizmos.len()];
         Self {
             document,
             invocations,
@@ -59,6 +62,7 @@ impl LoadedEditorDeclarations {
         for (id, provider) in other.invocations.windows {
             insert(&mut self.invocations.windows, &id, provider);
         }
+        self.invocations.gizmos.extend(other.invocations.gizmos);
         Ok(())
     }
 }
@@ -73,6 +77,11 @@ impl ExtensionInvocations {
 
     pub fn window(&self, id: &str) -> Result<ExtensionProvider, String> {
         resolve(&self.windows, id, "window")
+    }
+
+    /// The provider of each of the document's gizmo drawers, in its order.
+    pub fn gizmos(&self) -> &[ExtensionProvider] {
+        &self.gizmos
     }
 }
 

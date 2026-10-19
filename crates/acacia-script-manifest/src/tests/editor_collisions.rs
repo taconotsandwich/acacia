@@ -237,3 +237,41 @@ fn invalid_incoming_declaration_leaves_original_unchanged() {
     assert!(left.append(right, "managed plugin", "Rust plugin").is_err());
     assert_eq!(left, before);
 }
+
+#[test]
+fn gizmo_drawers_parse_append_in_order_and_need_a_component_and_a_state() {
+    let document = parse_declarations(
+        &json!({
+            "gizmos": [
+                {"component": "Game.Turret", "typeName": "Game.TurretGizmos", "method": "DrawRange", "selected": true, "notSelected": true},
+                {"component": "Game.Turret", "typeName": "Game.TurretGizmos", "method": "DrawAim", "selected": true, "notSelected": false}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut left = document.clone();
+    left.append(document, "managed plugin", "Rust plugin")
+        .unwrap();
+    let methods: Vec<&str> = left
+        .gizmos
+        .iter()
+        .map(|gizmo| gizmo.method.as_str())
+        .collect();
+    assert_eq!(methods, ["DrawRange", "DrawAim", "DrawRange", "DrawAim"]);
+
+    for (component, selected, not_selected) in [("", true, false), ("Game.Turret", false, false)] {
+        let invalid = ManagedEditorDeclarations {
+            gizmos: vec![GizmoDrawerDeclaration {
+                component: component.to_string(),
+                type_name: "Game.TurretGizmos".to_string(),
+                method: "Draw".to_string(),
+                selected,
+                not_selected,
+            }],
+            ..ManagedEditorDeclarations::default()
+        };
+        let error = validate_declarations(&invalid).unwrap_err().to_string();
+        assert!(error.contains("Game.TurretGizmos.Draw"), "{error}");
+    }
+}

@@ -13,7 +13,8 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    ImportedAssetRefresh, Presentation, TransformValues, ViewportDebugStats, ViewportViewMode,
+    GizmoLine, ImportedAssetRefresh, Presentation, TransformValues, ViewportDebugStats,
+    ViewportViewMode,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +31,7 @@ pub struct ViewportRenderer {
     frame: Vec<u8>,
     view_mode: ViewportViewMode,
     selected_node: Option<String>,
+    extension_gizmos: Vec<GizmoLine>,
 }
 
 impl ViewportRenderer {
@@ -43,7 +45,19 @@ impl ViewportRenderer {
             frame: opaque_black(width, height),
             view_mode: ViewportViewMode::D3,
             selected_node: None,
+            extension_gizmos: Vec::new(),
         }
+    }
+
+    /// Kept for the frame a rendering build would draw them over; this build
+    /// draws none.
+    pub fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>) {
+        self.extension_gizmos = lines;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn extension_gizmos(&self) -> &[GizmoLine] {
+        &self.extension_gizmos
     }
 
     pub fn set_project_import_store(

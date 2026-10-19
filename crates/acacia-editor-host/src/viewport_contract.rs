@@ -77,6 +77,15 @@ pub struct AuthoringOverlay {
     pub pixels: std::sync::Arc<Vec<u8>>,
 }
 
+/// One segment of an edit-mode gizmo drawer's shapes, in world space, drawn
+/// over the scene view's frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GizmoLine {
+    pub from: [f32; 3],
+    pub to: [f32; 3],
+    pub rgba: [u8; 4],
+}
+
 /// The frames a surface publishes for the UI to sample. A build without
 /// rendering publishes none.
 #[cfg(feature = "editor-package-acacia-rendering")]

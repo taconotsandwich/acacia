@@ -97,3 +97,49 @@ fn hooks_are_emitted_in_run_order() {
         declarations_json(&reversed).unwrap()
     );
 }
+
+fn gizmo_entry(type_name: &'static str, method: &'static str) -> EditorDeclaration {
+    EditorDeclaration {
+        plugin: "gizmos_plugin",
+        kind: EditorDeclarationKind::GizmoDrawer(EditorGizmoDrawer {
+            component: "gizmos_plugin::Turret",
+            type_name,
+            method,
+            selected: true,
+            not_selected: false,
+        }),
+    }
+}
+
+#[test]
+fn gizmo_drawers_are_emitted_by_type_then_method() {
+    let entries = [
+        gizmo_entry("gizmos::z", "range"),
+        gizmo_entry("gizmos::a", "range"),
+        gizmo_entry("gizmos::a", "aim"),
+    ];
+
+    let document = declarations_from(&entries);
+    let drawers: Vec<String> = document
+        .gizmos
+        .iter()
+        .map(|drawer| {
+            format!(
+                "{} {}::{}",
+                drawer.component, drawer.type_name, drawer.method
+            )
+        })
+        .collect();
+    assert_eq!(
+        drawers,
+        [
+            "gizmos_plugin::Turret gizmos::a::aim",
+            "gizmos_plugin::Turret gizmos::a::range",
+            "gizmos_plugin::Turret gizmos::z::range",
+        ]
+    );
+    assert!(document
+        .gizmos
+        .iter()
+        .all(|drawer| drawer.selected && !drawer.not_selected));
+}

@@ -67,58 +67,6 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ThenBy(overlay => overlay.Id, StringComparer.Ordinal)
             .ToArray();
 
-    private EditorHostResponse RegisterGizmo(EditorHostRequest request)
-    {
-        var gizmoType = RequiredArgument<Type>(request, "gizmoType");
-        var componentType = RequiredArgument<ComponentTypeRef>(request, "componentType");
-        var factory = RequiredArgument<Delegate>(request, "factory");
-        if (!typeof(EditorGizmo).IsAssignableFrom(gizmoType))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"Gizmo type '{gizmoType.FullName}' does not inherit EditorGizmo.");
-        }
-
-        ValidateComponent(componentType, "gizmo component type");
-        if (gizmosByComponent.ContainsKey(componentType.StableId))
-        {
-            return Duplicate("editor gizmo component", componentType.StableId);
-        }
-
-        gizmosByComponent[componentType.StableId] = new GizmoRegistration(gizmoType, componentType, factory);
-        return EditorHostResponse.Success();
-    }
-
-    private EditorHostResponse InvokeGizmoWorldGui(EditorHostRequest request)
-    {
-        var componentType = RequiredArgument<ComponentTypeRef>(request, "componentType");
-        var context = RequiredArgument<WorldGuiContext>(request, "context");
-        if (!gizmosByComponent.TryGetValue(componentType.StableId, out var registration))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.MissingRoute,
-                $"No editor gizmo is registered for component '{componentType.StableId}'.");
-        }
-
-        CreateGizmo(registration.Factory, componentType.StableId).OnWorldGUI(context);
-        return EditorHostResponse.Success();
-    }
-
-    private EditorHostResponse InvokeGizmoDraw(EditorHostRequest request)
-    {
-        var componentType = RequiredArgument<ComponentTypeRef>(request, "componentType");
-        var viewport = RequiredArgument<Viewport>(request, "viewport");
-        if (!gizmosByComponent.TryGetValue(componentType.StableId, out var registration))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.MissingRoute,
-                $"No editor gizmo is registered for component '{componentType.StableId}'.");
-        }
-
-        CreateGizmo(registration.Factory, componentType.StableId).OnDrawGizmos(viewport);
-        return EditorHostResponse.Success();
-    }
-
     private static void ValidateCommand(CommandDescriptor descriptor)
     {
         RequireId(descriptor.Id, "command id");
@@ -311,14 +259,6 @@ internal sealed partial class ManagedEditorDeclarationHost
                 $"Asset preview provider factory returned {value?.GetType().FullName ?? "null"}.");
     }
 
-    private static EditorGizmo CreateGizmo(Delegate factory, string id)
-    {
-        var value = factory.Method.Invoke(factory.Target, Array.Empty<object>());
-        return value as EditorGizmo
-            ?? throw new InvalidOperationException(
-                $"Editor gizmo factory for '{id}' returned {value?.GetType().FullName ?? "null"}.");
-    }
-
     private static void InvokeAction<T>(Delegate action, T value, string label)
     {
         try
@@ -367,11 +307,6 @@ internal sealed partial class ManagedEditorDeclarationHost
     private sealed record OverlayRegistration(
         Type OverlayType,
         EditorOverlayDescriptor Descriptor,
-        Delegate Factory);
-
-    private sealed record GizmoRegistration(
-        Type GizmoType,
-        ComponentTypeRef ComponentType,
         Delegate Factory);
 
     private static class EmptyArguments

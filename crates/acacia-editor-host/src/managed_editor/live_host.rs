@@ -35,6 +35,15 @@ impl HostScope {
     }
 }
 
+impl HostScope {
+    /// Run without the editor host until the scope drops, for code called
+    /// while the session is borrowed: a host call then fails instead of
+    /// borrowing the session again.
+    pub(crate) fn detach() -> Self {
+        Self(HOST.with(|host| host.replace(None)))
+    }
+}
+
 impl Drop for HostScope {
     fn drop(&mut self) {
         HOST.with(|host| *host.borrow_mut() = self.0.take());

@@ -94,7 +94,34 @@ public partial class SourceGeneratorTests
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
                         type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+
+                public void Gizmo<T>(string component, string typeName, string methodName, Acacia.Editor.Viewports.GizmoType type, Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType> draw)
+                    where T : class
+                {
+                    Entries.Add($"gizmo {component} {typeName} {methodName} {(int)type}");
+                    Runs.Add(() => draw(new Acacia.Editor.Viewports.GizmoTarget<T>(), type));
+                }
+
+                public static Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType> StaticGizmo<T>(Type type, string methodName)
+                    where T : class =>
+                    (Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>)Delegate.CreateDelegate(
+                        typeof(Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>),
+                        type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
             }
+        }
+
+        namespace Acacia.Editor.Viewports
+        {
+            [Flags] public enum GizmoType { Selected = 1, NotSelected = 2 }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class DrawGizmoAttribute : Attribute
+            {
+                public DrawGizmoAttribute(GizmoType type) { Type = type; }
+                public GizmoType Type { get; }
+            }
+
+            public sealed class GizmoTarget<T> where T : class { }
         }
 
         namespace Acacia.Editor.Windows

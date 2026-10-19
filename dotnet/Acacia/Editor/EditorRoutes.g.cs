@@ -232,12 +232,6 @@ internal static class EditorRoutes
     internal const string WINDOWS_DOCKING_MOVE_WINDOW = "Acacia.Editor.Windows.Docking.MoveWindow";
     internal const string VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER = "Acacia.Editor.Viewports.EditorOverlayRegistry.Register";
     internal const string VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS = "Acacia.Editor.Viewports.EditorOverlayRegistry.GetRegisteredOverlays";
-    internal const string VIEWPORTS_EDITOR_GIZMOS_REGISTER = "Acacia.Editor.Viewports.EditorGizmos.Register";
-    internal const string VIEWPORTS_EDITOR_GIZMOS_INVOKE_WORLD_GUI = "Acacia.Editor.Viewports.EditorGizmos.InvokeWorldGUI";
-    internal const string VIEWPORTS_EDITOR_GIZMOS_INVOKE_DRAW_GIZMOS = "Acacia.Editor.Viewports.EditorGizmos.InvokeDrawGizmos";
-    internal const string VIEWPORTS_EDITOR_GIZMOS_DRAW_LINE = "Acacia.Editor.Viewports.EditorGizmos.DrawLine";
-    internal const string VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_CUBE = "Acacia.Editor.Viewports.EditorGizmos.DrawWireCube";
-    internal const string VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_SPHERE = "Acacia.Editor.Viewports.EditorGizmos.DrawWireSphere";
     internal const string VIEWPORTS_VIEWPORT_MODE = "Acacia.Editor.Viewports.Viewport.Mode";
     internal const string VIEWPORTS_VIEWPORT_CAMERA = "Acacia.Editor.Viewports.Viewport.Camera";
     internal const string VIEWPORTS_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Viewports.Viewport.ActiveTool";

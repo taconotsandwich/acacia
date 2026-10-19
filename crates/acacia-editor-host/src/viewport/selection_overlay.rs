@@ -90,7 +90,7 @@ impl ViewportRenderer {
         let _ = (marks, entity, view_proj);
     }
 
-    fn project_to_screen(&self, world: Vec3, view_proj: Mat4) -> Option<(i32, i32)> {
+    pub(super) fn project_to_screen(&self, world: Vec3, view_proj: Mat4) -> Option<(i32, i32)> {
         project_world_point(
             world,
             view_proj,

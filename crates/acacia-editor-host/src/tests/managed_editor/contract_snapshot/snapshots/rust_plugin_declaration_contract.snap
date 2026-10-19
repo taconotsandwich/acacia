@@ -115,6 +115,15 @@ expression: document
       "order": 0
     }
   ],
+  "gizmos": [
+    {
+      "component": "AcaciaEditorHostFixture.FixtureTurret",
+      "typeName": "AcaciaEditorHostFixture.FixtureHooks",
+      "method": "DrawRange",
+      "selected": true,
+      "notSelected": true
+    }
+  ],
   "loadedPluginAssemblies": [
     "acacia_editor_host_fixture"
   ]

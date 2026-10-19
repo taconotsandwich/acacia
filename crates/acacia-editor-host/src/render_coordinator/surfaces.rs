@@ -4,6 +4,7 @@ use glam::Vec3;
 
 use crate::viewport_contract::{Presentation, PublishedSurface, ViewportRenderer};
 
+use super::gizmos::ExtensionGizmos;
 use super::{
     consume_frame_request, editor_surface_should_render, request_frames,
     viewport_needs_startup_render, RenderCoordinator, RenderState,
@@ -32,6 +33,7 @@ struct WorldViewportSurfaceTick {
     view_mode: Option<crate::viewport_contract::ViewportViewMode>,
     play_error: Option<String>,
     preview_error: Option<String>,
+    gizmo_errors: Vec<String>,
     advanced: bool,
 }
 
@@ -50,6 +52,8 @@ pub struct VisibleSurfaceDrive<'a> {
 
 pub struct WorldViewportSurfaceDrive<'a> {
     pub session: &'a EditorSession,
+    /// The snapshot the gizmo drawers read the authored world from.
+    pub published: &'a acacia_editor::state::EditorPanelSnapshot,
     pub visible: bool,
     pub surface: Option<ViewportSurfaceMetrics>,
     pub scale: f32,
@@ -93,6 +97,8 @@ pub struct VisibleSurfaceTick {
     pub viewport_error: Option<String>,
     pub asset_preview_error: Option<String>,
     pub game_view_camera_status: Option<String>,
+    /// Gizmo drawers that failed this frame for the first time.
+    pub gizmo_errors: Vec<String>,
     pub renderer_advanced: bool,
 }
 
@@ -119,15 +125,19 @@ impl RenderCoordinator {
             timeline_scrub,
             viewport_play_generation,
             game_view_play_generation,
+            extension_gizmos,
             ..
         } = &mut *state;
         let world = drive_world_viewport_surface(
             world_input,
-            viewport,
-            viewport_requests,
-            viewport_measured,
-            active_viewport_preview,
-            viewport_play_generation,
+            WorldViewportState {
+                renderer: viewport,
+                frame_requests: viewport_requests,
+                measured: viewport_measured,
+                active_key: active_viewport_preview,
+                drawn_generation: viewport_play_generation,
+                gizmos: extension_gizmos,
+            },
         );
         let asset = drive_asset_preview_surface(
             asset_input,
@@ -154,6 +164,7 @@ impl RenderCoordinator {
             viewport_error: world.preview_error,
             asset_preview_error: asset.error,
             game_view_camera_status: game.camera_status,
+            gizmo_errors: world.gizmo_errors,
             renderer_advanced: world.advanced || asset.advanced || game.advanced,
         }
     }
@@ -202,16 +213,31 @@ fn measured_render_metrics(
     metrics
 }
 
+/// The render state the Viewport's drive reads and updates.
+struct WorldViewportState<'a> {
+    renderer: &'a mut ViewportRenderer,
+    frame_requests: &'a mut u8,
+    measured: &'a mut bool,
+    active_key: &'a mut Option<ViewportPreviewKey>,
+    drawn_generation: &'a mut Option<u64>,
+    gizmos: &'a mut Option<ExtensionGizmos>,
+}
+
 fn drive_world_viewport_surface(
     input: WorldViewportSurfaceDrive<'_>,
-    renderer: &mut ViewportRenderer,
-    frame_requests: &mut u8,
-    measured: &mut bool,
-    active_key: &mut Option<ViewportPreviewKey>,
-    drawn_generation: &mut Option<u64>,
+    state: WorldViewportState<'_>,
 ) -> WorldViewportSurfaceTick {
+    let WorldViewportState {
+        renderer,
+        frame_requests,
+        measured,
+        active_key,
+        drawn_generation,
+        gizmos,
+    } = state;
     let WorldViewportSurfaceDrive {
         session,
+        published,
         visible,
         surface,
         scale,
@@ -268,6 +294,7 @@ fn drive_world_viewport_surface(
             view_mode: None,
             play_error: None,
             preview_error: None,
+            gizmo_errors: Vec::new(),
             advanced: false,
         };
     }
@@ -292,6 +319,18 @@ fn drive_world_viewport_surface(
         }
     }
 
+    // Gizmo drawers draw the authored world, so Play draws none.
+    let mut gizmo_errors = Vec::new();
+    if let Some(gizmos) = gizmos.as_mut() {
+        if playing {
+            renderer.set_extension_gizmos(Vec::new());
+        } else {
+            let drawn = gizmos.draw(published);
+            renderer.set_extension_gizmos(drawn.lines);
+            gizmo_errors = drawn.errors;
+        }
+    }
+
     if camera_flying {
         renderer.fly_view(fly_dir, dt);
     }
@@ -304,6 +343,7 @@ fn drive_world_viewport_surface(
         view_mode: Some(renderer.view_mode()),
         play_error,
         preview_error,
+        gizmo_errors,
         advanced: true,
     }
 }

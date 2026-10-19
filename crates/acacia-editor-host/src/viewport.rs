@@ -25,6 +25,8 @@ mod camera;
 mod display;
 #[path = "viewport/drawing.rs"]
 mod drawing;
+#[path = "viewport/extension_gizmos.rs"]
+mod extension_gizmos;
 #[path = "viewport/gizmo.rs"]
 mod gizmo;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -232,6 +234,8 @@ pub struct ViewportRenderer {
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
     painted_overlay: presentation::PaintedOverlay,
+    /// The segments edit-mode gizmo drawers drew for the current world.
+    extension_gizmos: Vec<crate::viewport_contract::GizmoLine>,
     /// Made on the first frame presented as a texture.
     presentation: Option<texture_presentation::TexturePresentation>,
     scale_factor: f64,

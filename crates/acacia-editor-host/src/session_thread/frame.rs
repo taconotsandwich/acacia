@@ -273,6 +273,13 @@ impl SessionState {
                     .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, source));
             }
         }
+        for error in &render.surfaces.gizmo_errors {
+            changed = true;
+            services
+                .session()
+                .borrow_mut()
+                .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "gizmos"));
+        }
         if changed {
             services.session().borrow_mut().publish_snapshot();
         } else {

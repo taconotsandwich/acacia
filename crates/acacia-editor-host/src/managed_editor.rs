@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 mod bootstrap;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
+mod gizmos;
 mod invocations;
 mod windows;
+pub use gizmos::ManagedGizmoDrawing;
 pub use windows::open_windows;
 pub(crate) mod live_host;
 mod node_creation;

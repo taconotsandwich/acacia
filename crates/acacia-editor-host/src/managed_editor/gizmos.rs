@@ -1,0 +1,77 @@
+use std::path::PathBuf;
+
+use acacia_script_cs::hosting::bridge::CoreClrHost;
+
+use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
+use crate::render_coordinator::gizmos::{GizmoBatch, GizmoBatchResult, GizmoDrawing};
+
+/// Called with a batch and no output to run it and return the result's size,
+/// then with no batch and a buffer to copy the result.
+type DrawStartupGizmosFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
+
+const MAX_RESULT_BYTES: i32 = 16 * 1024 * 1024;
+
+/// Runs gizmo batches in the loaded managed editor session. The entry point
+/// is resolved on the first batch and kept, since a batch runs every frame.
+#[derive(Default)]
+pub struct ManagedGizmoDrawing {
+    entry: Option<(&'static CoreClrHost, PathBuf, DrawStartupGizmosFn)>,
+}
+
+impl ManagedGizmoDrawing {
+    fn entry(
+        &mut self,
+    ) -> Result<(&'static CoreClrHost, PathBuf, DrawStartupGizmosFn), ManagedEditorInvokeError>
+    {
+        if let Some((host, assembly, draw)) = &self.entry {
+            return Ok((host, assembly.clone(), *draw));
+        }
+        let directory = super::paths::resolve_dotnet_dir()
+            .ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
+        let config = required_file_for_invoke(directory.join("Acacia.Editor.runtimeconfig.json"))?;
+        let assembly = required_file_for_invoke(directory.join("Acacia.Editor.dll"))?;
+        let host = shared_managed_editor_host(&config)?;
+        super::live_host::bind(host.runtime(), &assembly)?;
+        let draw = super::bootstrap::resolve_callback::<DrawStartupGizmosFn>(
+            host.runtime(),
+            &assembly,
+            "DrawStartupGizmos",
+        )?;
+        self.entry = Some((host, assembly.clone(), draw));
+        Ok((host, assembly, draw))
+    }
+
+    fn run(&mut self, batch: &GizmoBatch) -> Result<GizmoBatchResult, ManagedEditorInvokeError> {
+        let request =
+            serde_json::to_vec(batch).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+        let length =
+            i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+        let (host, assembly, draw) = self.entry()?;
+        // The frame holds the session, so the drawers run without the host.
+        let _detached = super::live_host::HostScope::detach();
+        let size = unsafe { draw(request.as_ptr(), length, std::ptr::null_mut(), 0) };
+        if !(1..=MAX_RESULT_BYTES).contains(&size) {
+            return Err(ManagedEditorInvokeError::BootstrapFailed {
+                code: size,
+                detail: super::bootstrap::read_error(host.runtime(), &assembly),
+            });
+        }
+        let mut bytes = vec![0; size as usize];
+        if unsafe { draw(std::ptr::null(), 0, bytes.as_mut_ptr(), size) } != size {
+            return Err(ManagedEditorInvokeError::BootstrapFailed {
+                code: -1,
+                detail: "Managed gizmo result changed during transfer".into(),
+            });
+        }
+        serde_json::from_slice(&bytes).map_err(|error| ManagedEditorInvokeError::BootstrapFailed {
+            code: -1,
+            detail: format!("Invalid managed gizmo result: {error}"),
+        })
+    }
+}
+
+impl GizmoDrawing for ManagedGizmoDrawing {
+    fn draw(&mut self, batch: &GizmoBatch) -> Result<GizmoBatchResult, String> {
+        self.run(batch).map_err(|error| error.to_string())
+    }
+}

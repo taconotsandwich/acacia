@@ -109,20 +109,6 @@ public abstract class EditorOverlay
     }
 }
 
-/// <summary>Base class for editor gizmo and world-handle tools.</summary>
-public abstract class EditorGizmo
-{
-    public virtual bool CanEdit(NodeRef node) => true;
-
-    public virtual void OnWorldGUI(WorldGuiContext context)
-    {
-    }
-
-    public virtual void OnDrawGizmos(Viewport viewport)
-    {
-    }
-}
-
 public static class EditorOverlayRegistry
 {
     public static void Register<TOverlay>(EditorOverlayDescriptor descriptor, Func<TOverlay> factory)
@@ -137,48 +123,20 @@ public static class EditorOverlayRegistry
         EditorApi.Invoke<IReadOnlyList<EditorOverlayDescriptor>>(EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS);
 }
 
+/// <summary>
+/// Shapes a <see cref="DrawGizmoAttribute"/> method draws in the Viewport, in
+/// world space. White unless a color is given.
+/// </summary>
 public static class EditorGizmos
 {
-    public static void Register<TGizmo>(ComponentTypeRef componentType, Func<TGizmo> factory)
-        where TGizmo : EditorGizmo =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_REGISTER,
-            EditorApi.Arg("gizmoType", typeof(TGizmo)),
-            EditorApi.Arg("componentType", componentType),
-            EditorApi.Arg("factory", factory));
+    public static void DrawLine(Vector3 from, Vector3 to, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape("line", GizmoShape.Of(color ?? Color.White), From: GizmoShape.Of(from), To: GizmoShape.Of(to)));
 
-    public static void InvokeWorldGUI(ComponentTypeRef componentType, WorldGuiContext context) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_WORLD_GUI,
-            EditorApi.Arg("componentType", componentType),
-            EditorApi.Arg("context", context));
+    public static void DrawWireCube(Vector3 center, Vector3 size, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape("wireCube", GizmoShape.Of(color ?? Color.White), Center: GizmoShape.Of(center), Size: GizmoShape.Of(size)));
 
-    public static void InvokeDrawGizmos(ComponentTypeRef componentType, Viewport viewport) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_DRAW_GIZMOS,
-            EditorApi.Arg("componentType", componentType),
-            EditorApi.Arg("viewport", viewport));
-
-    public static void DrawLine(Vector3 from, Vector3 to, Color color) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_LINE,
-            EditorApi.Arg("from", from),
-            EditorApi.Arg("to", to),
-            EditorApi.Arg("color", color));
-
-    public static void DrawWireCube(Vector3 center, Vector3 size, Color color) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_CUBE,
-            EditorApi.Arg("center", center),
-            EditorApi.Arg("size", size),
-            EditorApi.Arg("color", color));
-
-    public static void DrawWireSphere(Vector3 center, float radius, Color color) =>
-        EditorApi.Invoke(
-            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_SPHERE,
-            EditorApi.Arg("center", center),
-            EditorApi.Arg("radius", radius),
-            EditorApi.Arg("color", color));
+    public static void DrawWireSphere(Vector3 center, float radius, Color? color = null) =>
+        GizmoDrawers.Add(new GizmoShape("wireSphere", GizmoShape.Of(color ?? Color.White), Center: GizmoShape.Of(center), Radius: radius));
 }
 
 /// <summary>World or play viewport facade.</summary>

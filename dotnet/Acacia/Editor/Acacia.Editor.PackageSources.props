@@ -30,6 +30,7 @@
     <Compile Include="EditorPluginLoadContext.cs" />
     <Compile Include="EditorPluginLiveHost.cs" />
     <Compile Include="EditorPluginStartupSession.cs" />
+    <Compile Include="Gizmos.cs" />
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />
     <Compile Include="ManagedEditorWindowHost.cs" />

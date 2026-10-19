@@ -1,0 +1,17 @@
+error: #[draw_gizmo] takes a script type, then `selected`, `not_selected` or both, as in #[draw_gizmo(Turret, selected)]
+ --> tests/fixtures/scripting/fail/editor_draw_gizmo_arguments.rs:5:14
+  |
+5 | #[draw_gizmo(Turret)]
+  |              ^^^^^^
+
+error: #[draw_gizmo] takes a script type, then `selected`, `not_selected` or both, as in #[draw_gizmo(Turret, selected)]
+ --> tests/fixtures/scripting/fail/editor_draw_gizmo_arguments.rs:8:22
+  |
+8 | #[draw_gizmo(Turret, hovered)]
+  |                      ^^^^^^^
+
+error: #[draw_gizmo] function `returns_a_value` must not be async and must return nothing
+  --> tests/fixtures/scripting/fail/editor_draw_gizmo_arguments.rs:12:1
+   |
+12 | fn returns_a_value(_target: GizmoTarget<Turret>, _state: GizmoType) -> u32 {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

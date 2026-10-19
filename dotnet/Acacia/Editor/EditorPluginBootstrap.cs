@@ -207,7 +207,8 @@ public static partial class EditorPluginBootstrap
 
     private static EditorStartupDeclarations CreateDeclarations(
         IReadOnlyList<Assembly> pluginAssemblies,
-        IReadOnlyList<EditorHookEntry> hooks) =>
+        IReadOnlyList<EditorHookEntry> hooks,
+        IReadOnlyList<GizmoDrawerEntry> gizmos) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -221,6 +222,7 @@ public static partial class EditorPluginBootstrap
             InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
             BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
             hooks.Select(ToDto).ToArray(),
+            gizmos.Select(ToDto).ToArray(),
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
@@ -310,6 +312,14 @@ public static partial class EditorPluginBootstrap
     private static EditorHookDeclaration ToDto(EditorHookEntry hook) =>
         new(JsonNamingPolicy.CamelCase.ConvertName(hook.Hook.ToString()), hook.TypeName, hook.MethodName, hook.Order);
 
+    private static GizmoDrawerDeclaration ToDto(GizmoDrawerEntry drawer) =>
+        new(
+            drawer.Component,
+            drawer.TypeName,
+            drawer.MethodName,
+            drawer.Type.HasFlag(GizmoType.Selected),
+            drawer.Type.HasFlag(GizmoType.NotSelected));
+
     private static string DimensionKey(NodeDimension dimension) => dimension switch
     {
         NodeDimension.General => "general",
@@ -385,6 +395,7 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<InspectorEditorDeclaration> InspectorEditors,
     IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
     IReadOnlyList<EditorHookDeclaration> Hooks,
+    IReadOnlyList<GizmoDrawerDeclaration> Gizmos,
     IReadOnlyList<string> LoadedPluginAssemblies);
 
 internal sealed record EditorWindowDeclaration(
@@ -463,3 +474,10 @@ internal sealed record EditorHookDeclaration(
     string TypeName,
     string Method,
     int Order);
+
+internal sealed record GizmoDrawerDeclaration(
+    string Component,
+    string TypeName,
+    string Method,
+    bool Selected,
+    bool NotSelected);

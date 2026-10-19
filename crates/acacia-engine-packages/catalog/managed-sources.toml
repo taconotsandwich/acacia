@@ -856,6 +856,7 @@ files = [
   "EditorPluginLoadContext.cs",
   "EditorPluginLiveHost.cs",
   "EditorPluginStartupSession.cs",
+  "Gizmos.cs",
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",
   "ManagedEditorWindowHost.cs",

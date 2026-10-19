@@ -23,6 +23,7 @@ pub struct VisibleRenderers {
     pub game_view: ViewportRenderer,
 }
 
+pub mod gizmos;
 pub mod readback;
 pub mod refresh;
 pub mod surfaces;
@@ -90,6 +91,9 @@ struct RenderState {
     /// shown again draws what changed while it was hidden.
     viewport_play_generation: Option<u64>,
     game_view_play_generation: Option<u64>,
+    /// The loaded editor code's gizmo drawers, run for each edit-mode frame
+    /// the Viewport renders.
+    extension_gizmos: Option<gizmos::ExtensionGizmos>,
 }
 
 impl RenderCoordinator {
@@ -116,6 +120,7 @@ impl RenderCoordinator {
                 timeline_scrub: TimelineScrubState::default(),
                 viewport_play_generation: None,
                 game_view_play_generation: None,
+                extension_gizmos: None,
             }))),
         }
     }
@@ -240,6 +245,18 @@ impl RenderCoordinator {
 
     pub fn request_viewport(&self, frames: u8) {
         request_frames(&mut self.state_mut().viewport_requests, frames);
+    }
+
+    /// Replace the gizmo drawers the Viewport runs; the next frame draws
+    /// with them. A coordinator already shut down keeps none.
+    pub fn set_extension_gizmos(&self, gizmos: Option<gizmos::ExtensionGizmos>) {
+        let mut state = self.state.borrow_mut();
+        let Some(state) = state.as_mut() else {
+            return;
+        };
+        state.extension_gizmos = gizmos;
+        state.viewport.set_extension_gizmos(Vec::new());
+        request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
     }
 
     pub fn request_asset_preview(&self, frames: u8) {

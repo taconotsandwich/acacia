@@ -47,8 +47,9 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
             public readonly List<EditorWindowModel> Windows = new List<EditorWindowModel>();
+            public readonly List<EditorGizmoModel> Gizmos = new List<EditorGizmoModel>();
 
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Windows.Count == 0;
+            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Windows.Count == 0 && Gizmos.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -162,6 +163,7 @@ namespace Acacia.SourceGenerator
             });
             scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
+            SortEditorGizmos(scan.Gizmos);
             return scan;
         }
 
@@ -260,6 +262,12 @@ namespace Acacia.SourceGenerator
             foreach (AttributeData attribute in method.GetAttributes())
             {
                 INamedTypeSymbol? attributeClass = attribute.AttributeClass;
+                if (attributeClass is not null && IsDrawGizmoAttribute(attributeClass))
+                {
+                    AddEditorGizmo(compilation, scan, method, attribute);
+                    continue;
+                }
+
                 if (attributeClass is null || attributeClass.ContainingNamespace?.ToDisplayString() != EditorNamespace)
                     continue;
 
@@ -449,6 +457,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("            });");
             }
 
+            AppendEditorGizmos(sb, scan);
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

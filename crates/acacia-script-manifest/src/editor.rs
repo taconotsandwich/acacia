@@ -38,6 +38,8 @@ pub struct ManagedEditorDeclarations {
     #[serde(default)]
     pub hooks: Vec<EditorHookDeclaration>,
     #[serde(default)]
+    pub gizmos: Vec<GizmoDrawerDeclaration>,
+    #[serde(default)]
     pub loaded_plugin_assemblies: Vec<String>,
 }
 
@@ -64,6 +66,7 @@ impl ManagedEditorDeclarations {
         self.inspector_editors.extend(other.inspector_editors);
         self.build_processors.extend(other.build_processors);
         self.hooks.extend(other.hooks);
+        self.gizmos.extend(other.gizmos);
         self.loaded_plugin_assemblies
             .extend(other.loaded_plugin_assemblies);
         self.loaded_plugin_assemblies.sort();
@@ -205,6 +208,19 @@ pub struct EditorHookDeclaration {
     pub order: i32,
 }
 
+/// A static method that draws gizmos for the nodes carrying one component, in
+/// the selection states it names.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GizmoDrawerDeclaration {
+    /// The component's stable name, as the nodes' script tables key it.
+    pub component: String,
+    pub type_name: String,
+    pub method: String,
+    pub selected: bool,
+    pub not_selected: bool,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorOverlayDeclaration {
@@ -256,6 +272,14 @@ fn validate_declaration_values(
                 type_name: declaration.type_name.clone(),
                 method: declaration.method.clone(),
                 kind: declaration.kind.clone(),
+            });
+        }
+    }
+    for declaration in &declarations.gizmos {
+        if declaration.component.is_empty() || !(declaration.selected || declaration.not_selected) {
+            return Err(DeclarationError::UnsupportedGizmoDrawer {
+                type_name: declaration.type_name.clone(),
+                method: declaration.method.clone(),
             });
         }
     }
@@ -381,6 +405,10 @@ pub enum DeclarationError {
         method: String,
         kind: String,
     },
+    #[error(
+        "gizmo drawer '{type_name}.{method}' must name a component and draw when selected, not selected or both"
+    )]
+    UnsupportedGizmoDrawer { type_name: String, method: String },
     #[error("duplicate editor {kind} identity '{id}' declared by '{first_producer}' and '{second_producer}'")]
     DuplicateIdentity {
         kind: &'static str,

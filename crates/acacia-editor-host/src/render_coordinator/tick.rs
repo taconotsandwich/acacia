@@ -103,6 +103,7 @@ impl RenderCoordinator {
         let mut surfaces = self.drive_visible_surfaces(VisibleSurfaceDrive {
             world: WorldViewportSurfaceDrive {
                 session,
+                published,
                 visible: viewport_visible,
                 surface: metrics.world.map(|m| m.surface),
                 scale: metrics.world.map_or(1.0, |m| m.scale_factor as f32),
@@ -189,3 +190,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/render_tick_play_world.rs"]
 mod play_world_tests;
+
+#[cfg(test)]
+#[path = "../tests/render_tick_gizmos.rs"]
+mod gizmo_tests;

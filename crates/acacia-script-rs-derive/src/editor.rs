@@ -1,5 +1,5 @@
-//! The editor declaration attributes: the code and play-mode hooks and
-//! `#[menu_item]`.
+//! The editor declaration attributes: the code and play-mode hooks,
+//! `#[menu_item]` and `#[draw_gizmo]`.
 //!
 //! Each attribute leaves its function untouched and appends `'static`
 //! declarations to `::acacia_script_rs::editor::EDITOR_DECLARATIONS`, the same
@@ -18,7 +18,7 @@ type Args = Punctuated<Expr, Token![,]>;
 /// Expand a hook attribute: `label` is how errors spell it, `kind` the
 /// document's camelCase hook kind.
 pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
-    expand(label, attr, item, |args, function| {
+    expand(label, attr, item, true, |args, function| {
         let mut order = None;
         for arg in args {
             match order_argument(&arg) {
@@ -33,14 +33,17 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
         }
         let order = order.unwrap_or(0);
         let method = function.sig.ident.to_string();
-        Ok(declaration(quote! {
-            Hook(::acacia_script_rs::editor::EditorHook {
-                kind: #kind,
-                type_name: ::core::module_path!(),
-                method: #method,
-                order: #order,
-            })
-        }))
+        Ok((
+            quote!(fn()),
+            declaration(quote! {
+                Hook(::acacia_script_rs::editor::EditorHook {
+                    kind: #kind,
+                    type_name: ::core::module_path!(),
+                    method: #method,
+                    order: #order,
+                })
+            }),
+        ))
     })
 }
 
@@ -51,7 +54,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
     const USAGE: &str = "#[menu_item] takes a menu path, then an optional `order = <integer>`, \
                          as in #[menu_item(\"Tools/Bake\", order = 10)]";
     let call_site = attr.clone();
-    expand(LABEL, attr, item, |args, function| {
+    expand(LABEL, attr, item, true, |args, function| {
         let mut args = args.into_iter();
         let path = match args.next() {
             Some(Expr::Lit(ExprLit {
@@ -96,28 +99,84 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                 order: #order,
             })
         });
-        Ok(quote! { #command #menu })
+        Ok((quote!(fn()), quote! { #command #menu }))
+    })
+}
+
+/// Expand `#[draw_gizmo(Type, selected, not_selected)]`: a drawer for the
+/// nodes carrying the script `Type`, in one or both selection states.
+pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
+    const LABEL: &str = "#[draw_gizmo]";
+    const USAGE: &str = "#[draw_gizmo] takes a script type, then `selected`, `not_selected` or \
+                         both, as in #[draw_gizmo(Turret, selected)]";
+    let call_site = attr.clone();
+    expand(LABEL, attr, item, false, |args, function| {
+        let mut args = args.into_iter();
+        let component = match args.next() {
+            Some(Expr::Path(path)) if path.qself.is_none() => path.path,
+            Some(other) => return Err(syn::Error::new_spanned(other, USAGE)),
+            None => return Err(syn::Error::new_spanned(call_site, USAGE)),
+        };
+        let (mut selected, mut not_selected) = (false, false);
+        for arg in args {
+            let state = match &arg {
+                Expr::Path(path) if path.path.is_ident("selected") => &mut selected,
+                Expr::Path(path) if path.path.is_ident("not_selected") => &mut not_selected,
+                _ => return Err(syn::Error::new_spanned(arg, USAGE)),
+            };
+            if std::mem::replace(state, true) {
+                return Err(syn::Error::new_spanned(arg, USAGE));
+            }
+        }
+        if !(selected || not_selected) {
+            return Err(syn::Error::new_spanned(call_site, USAGE));
+        }
+        let script = component
+            .segments
+            .last()
+            .map(|segment| segment.ident.to_string())
+            .unwrap_or_default();
+        let method = function.sig.ident.to_string();
+        let declarations = declaration(quote! {
+            GizmoDrawer(::acacia_script_rs::editor::EditorGizmoDrawer {
+                component: ::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #script),
+                type_name: ::core::module_path!(),
+                method: #method,
+                selected: #selected,
+                not_selected: #not_selected,
+            })
+        });
+        let signature = quote! {
+            fn(
+                ::acacia_script_rs::editor::GizmoTarget<'_, #component>,
+                ::acacia_script_rs::editor::GizmoType,
+            )
+        };
+        Ok((signature, declarations))
     })
 }
 
 /// Parse the arguments and the function, check its shape, and emit it beside
-/// `declarations` in an anonymous const.
+/// `declarations` in an anonymous const. A `plain` function takes nothing and
+/// returns nothing. `declarations` also returns the function pointer type the
+/// function must coerce to, which checks its parameters.
 fn expand(
     label: &str,
     attr: TokenStream,
     item: TokenStream,
-    declarations: impl FnOnce(Args, &syn::ItemFn) -> syn::Result<TokenStream>,
+    plain: bool,
+    declarations: impl FnOnce(Args, &syn::ItemFn) -> syn::Result<(TokenStream, TokenStream)>,
 ) -> TokenStream {
     let expanded = syn::parse2::<syn::ItemFn>(item.clone()).and_then(|function| {
-        check_signature(label, &function.sig)?;
+        check_signature(label, &function.sig, plain)?;
         let args = Args::parse_terminated.parse2(attr)?;
-        let declarations = declarations(args, &function)?;
+        let (signature, declarations) = declarations(args, &function)?;
         let ident = &function.sig.ident;
         Ok(quote! {
             #function
 
             const _: () = {
-                const _: fn() = #ident;
+                const _: #signature = #ident;
                 #declarations
             };
         })
@@ -145,7 +204,7 @@ fn declaration(kind: TokenStream) -> TokenStream {
     }
 }
 
-fn check_signature(label: &str, sig: &syn::Signature) -> syn::Result<()> {
+fn check_signature(label: &str, sig: &syn::Signature, plain: bool) -> syn::Result<()> {
     let name = &sig.ident;
     if !sig.generics.params.is_empty() || sig.generics.where_clause.is_some() {
         return Err(syn::Error::new_spanned(
@@ -159,10 +218,16 @@ fn check_signature(label: &str, sig: &syn::Signature) -> syn::Result<()> {
             matches!(ty.as_ref(), syn::Type::Tuple(tuple) if tuple.elems.is_empty())
         }
     };
-    if !sig.inputs.is_empty() || !unit_return || sig.asyncness.is_some() {
+    if plain && (!sig.inputs.is_empty() || !unit_return || sig.asyncness.is_some()) {
         return Err(syn::Error::new_spanned(
             sig,
             format!("{label} function `{name}` must take no parameters and return nothing"),
+        ));
+    }
+    if !plain && (!unit_return || sig.asyncness.is_some()) {
+        return Err(syn::Error::new_spanned(
+            sig,
+            format!("{label} function `{name}` must not be async and must return nothing"),
         ));
     }
     Ok(())

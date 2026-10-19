@@ -8,6 +8,7 @@ using Acacia.Editor.Persistence;
 using Acacia.Editor.Reflection;
 using Acacia.Editor.World;
 using Acacia.Editor.Undo;
+using Acacia.Editor.Viewports;
 using Acacia.Engine;
 using Acacia.Engine.Persistence;
 using Xunit;
@@ -495,6 +496,9 @@ public sealed partial class EditorApiSurfaceTests
             // This bootstrap factory installs a bridge. Its callback and scope
             // contract is exercised by TestEditorTransportTests.
             || method.DeclaringType == typeof(ProjectTestEditorHost)
+            // These draw only inside a [DrawGizmo] method, without the bridge;
+            // EditorGizmos_DrawOnlyInsideADrawer covers the call outside one.
+            || method.DeclaringType == typeof(EditorGizmos)
             || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
             || method.Name == nameof(EditorReflection.IsInspectableComponent);
     }

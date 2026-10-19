@@ -11,10 +11,11 @@ namespace AcaciaEditorHostFixture;
 
 /// <summary>
 /// The C# half of the declaration differential: one declaration of each of the
-/// twelve kinds, carrying the same ids, titles, categories, paths, orders and
+/// thirteen kinds, carrying the same ids, titles, categories, paths, orders and
 /// shortcut strings as the Rust fixture plugin in
 /// <c>src/tests/managed_editor/rust_producer</c>. The hook is the hooks kind's
-/// declaration and registers the other eleven.
+/// declaration and registers eleven of the others; the gizmo drawer is
+/// declared by its attribute.
 /// </summary>
 public static class FixtureHooks
 {
@@ -75,6 +76,16 @@ public static class FixtureHooks
             () => new FixtureInspectorEditor());
         BuildPipeline.RegisterProcessor(() => new global::Fixture.Build.StripDebugSymbols());
     }
+
+    [DrawGizmo(GizmoType.Selected | GizmoType.NotSelected)]
+    public static void DrawRange(GizmoTarget<FixtureTurret> target, GizmoType type)
+    {
+    }
+}
+
+/// <summary>The script the fixture's gizmo drawer draws for; abstract, so nothing registers it.</summary>
+public abstract class FixtureTurret : AcaciaScript
+{
 }
 
 public sealed class FixtureWindow : EditorWindow

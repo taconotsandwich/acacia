@@ -43,8 +43,10 @@
 //! # Editor declarations
 //!
 //! `#[on_code_loaded]` and the other hook attributes, and `#[menu_item(..)]`,
-//! go on a function that takes nothing and returns nothing. They append
-//! `'static` entries to `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
+//! go on a function that takes nothing and returns nothing.
+//! `#[draw_gizmo(T, selected)]` goes on a function that takes a
+//! `GizmoTarget<T>` and a `GizmoType`. They append `'static` entries to
+//! `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
 
 extern crate proc_macro;
 
@@ -148,4 +150,13 @@ editor_hook!(
 #[proc_macro_attribute]
 pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor::menu_item(attr.into(), item.into()).into()
+}
+
+/// Declare a gizmo drawer: `#[draw_gizmo(Turret, selected, not_selected)]` on
+/// a function that takes a `GizmoTarget<Turret>` and a `GizmoType` and returns
+/// nothing. Name `selected`, `not_selected` or both. Several drawers may name
+/// one script type.
+#[proc_macro_attribute]
+pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor::draw_gizmo(attr.into(), item.into()).into()
 }

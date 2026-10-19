@@ -102,6 +102,7 @@ impl ViewportRenderer {
             self.draw_2d_gizmo(&mut marks, rect);
         }
         self.draw_authoring_guides(&mut marks);
+        self.draw_extension_gizmos(&mut marks);
         self.draw_selection_overlay(&mut marks);
         marks
     }

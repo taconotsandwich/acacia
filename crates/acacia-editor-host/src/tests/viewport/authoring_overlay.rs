@@ -103,3 +103,30 @@ fn an_overlay_drawn_again_after_drawing_nothing_has_a_new_revision() {
         "a frontend still showing the first overlay must not take the new one for it"
     );
 }
+
+#[test]
+fn gizmo_drawer_lines_paint_the_overlay() {
+    let mut r = ViewportRenderer::new(64, 64);
+    let green = [0, 255, 0, 255];
+    r.set_extension_gizmos(vec![crate::viewport_contract::GizmoLine {
+        from: [-1.0, 0.0, 0.0],
+        to: [1.0, 0.0, 0.0],
+        rgba: green,
+    }]);
+
+    let overlay = r
+        .authoring_overlay()
+        .expect("a gizmo drawer's line should paint an authoring overlay");
+    let drawn = overlay
+        .pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| **pixel == green)
+        .count();
+
+    assert!(
+        drawn >= 16,
+        "the line should cross the view, painted {drawn} pixels"
+    );
+}

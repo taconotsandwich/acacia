@@ -80,12 +80,6 @@ managed_routes! {
     WINDOWS_DOCKING_MOVE_WINDOW => "Acacia.Editor.Windows.Docking.MoveWindow";
     VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER => "Acacia.Editor.Viewports.EditorOverlayRegistry.Register";
     VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS => "Acacia.Editor.Viewports.EditorOverlayRegistry.GetRegisteredOverlays";
-    VIEWPORTS_EDITOR_GIZMOS_REGISTER => "Acacia.Editor.Viewports.EditorGizmos.Register";
-    VIEWPORTS_EDITOR_GIZMOS_INVOKE_WORLD_GUI => "Acacia.Editor.Viewports.EditorGizmos.InvokeWorldGUI";
-    VIEWPORTS_EDITOR_GIZMOS_INVOKE_DRAW_GIZMOS => "Acacia.Editor.Viewports.EditorGizmos.InvokeDrawGizmos";
-    VIEWPORTS_EDITOR_GIZMOS_DRAW_LINE => "Acacia.Editor.Viewports.EditorGizmos.DrawLine";
-    VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_CUBE => "Acacia.Editor.Viewports.EditorGizmos.DrawWireCube";
-    VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_SPHERE => "Acacia.Editor.Viewports.EditorGizmos.DrawWireSphere";
     VIEWPORTS_VIEWPORT_MODE => "Acacia.Editor.Viewports.Viewport.Mode";
     VIEWPORTS_VIEWPORT_CAMERA => "Acacia.Editor.Viewports.Viewport.Camera";
     VIEWPORTS_VIEWPORT_ACTIVE_TOOL => "Acacia.Editor.Viewports.Viewport.ActiveTool";

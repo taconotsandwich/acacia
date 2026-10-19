@@ -97,6 +97,12 @@ impl EditorServices {
             ));
             dock.resolve();
         }
+        self.render
+            .set_extension_gizmos(crate::render_coordinator::gizmos::ExtensionGizmos::new(
+                &declarations.gizmos,
+                loaded.invocations.gizmos(),
+                Box::new(crate::managed_editor::ManagedGizmoDrawing::default()),
+            ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
         *self.extension_windows.borrow_mut() = Default::default();
@@ -142,6 +148,7 @@ impl EditorServices {
     }
 
     pub(super) fn shutdown_extensions(&self) {
+        self.render.set_extension_gizmos(None);
         if self.extensions_active.replace(false)
             && self.extension_invocations.borrow().uses_coreclr()
         {

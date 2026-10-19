@@ -1,10 +1,12 @@
-//! The editor declaration attributes: each hook and `#[menu_item]` lands in the
-//! editor declaration slice as the data a hand-written declaration would be.
+//! The editor declaration attributes: each hook, `#[menu_item]` and
+//! `#[draw_gizmo]` lands in the editor declaration slice as the data a
+//! hand-written declaration would be.
 
 use acacia_script_rs::editor::{
-    menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
-    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, EditorCommand,
-    EditorDeclaration, EditorDeclarationKind, EditorHook, EditorMenuItem, EDITOR_DECLARATIONS,
+    draw_gizmo, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
+    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode,
+    EditorCommand, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook,
+    EditorMenuItem, GizmoTarget, GizmoType, EDITOR_DECLARATIONS,
 };
 
 use super::crate_name;
@@ -32,6 +34,14 @@ fn entering_edit_mode() {}
 
 #[menu_item("Tools/Bake Lights", order = 20)]
 fn bake_lights() {}
+
+#[draw_gizmo(super::Full, selected, not_selected)]
+fn draw_reach(target: GizmoTarget<super::Full>, state: GizmoType) {
+    let _ = (target.position(), state.contains(GizmoType::SELECTED));
+}
+
+#[draw_gizmo(super::Full, selected)]
+fn draw_aim(_target: GizmoTarget<super::Full>, _state: GizmoType) {}
 
 fn declared(kind: EditorDeclarationKind) -> EditorDeclaration {
     EditorDeclaration {
@@ -84,5 +94,25 @@ fn menu_item_declares_a_command_and_the_entry_that_invokes_it() {
             order: 20,
         })))
     );
-    assert_eq!(EDITOR_DECLARATIONS.len(), 9);
+    assert_eq!(EDITOR_DECLARATIONS.len(), 11);
+}
+
+#[test]
+fn draw_gizmo_declares_a_drawer_for_the_script_in_the_states_it_names() {
+    let component = concat!(env!("CARGO_CRATE_NAME"), "::Full");
+    for (method, not_selected) in [("draw_reach", true), ("draw_aim", false)] {
+        let expected = declared(EditorDeclarationKind::GizmoDrawer(EditorGizmoDrawer {
+            component,
+            type_name: module_path!(),
+            method,
+            selected: true,
+            not_selected,
+        }));
+        assert!(
+            EDITOR_DECLARATIONS.contains(&expected),
+            "missing {expected:?}"
+        );
+    }
+    assert!((GizmoType::SELECTED | GizmoType::NOT_SELECTED).contains(GizmoType::NOT_SELECTED));
+    assert!(!GizmoType::SELECTED.contains(GizmoType::NOT_SELECTED));
 }

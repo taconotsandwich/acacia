@@ -1,6 +1,6 @@
 use acacia_script_rs::editor::*;
 
-/// The fixture Rust plugin: one declaration of each of the twelve kinds,
+/// The fixture Rust plugin: one declaration of each of the thirteen kinds,
 /// contributed the way a project's plugin crate contributes them - `'static`
 /// data appended to the distributed slice, compiled into this binary. The two
 /// linkme attributes are the pair the `#[script]` expansion emits: the second
@@ -189,5 +189,20 @@ static FIXTURE_HOOK: EditorDeclaration = EditorDeclaration {
         type_name: "AcaciaEditorHostFixture.FixtureHooks",
         method: "Initialize",
         order: 0,
+    }),
+};
+
+#[::acacia_script_rs::editor::linkme::distributed_slice(
+    ::acacia_script_rs::editor::EDITOR_DECLARATIONS
+)]
+#[linkme(crate = ::acacia_script_rs::editor::linkme)]
+static FIXTURE_GIZMO: EditorDeclaration = EditorDeclaration {
+    plugin: FIXTURE_PLUGIN,
+    kind: EditorDeclarationKind::GizmoDrawer(EditorGizmoDrawer {
+        component: "AcaciaEditorHostFixture.FixtureTurret",
+        type_name: "AcaciaEditorHostFixture.FixtureHooks",
+        method: "DrawRange",
+        selected: true,
+        not_selected: true,
     }),
 };

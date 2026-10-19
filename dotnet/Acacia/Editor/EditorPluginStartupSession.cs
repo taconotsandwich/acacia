@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 
@@ -23,6 +24,7 @@ public static partial class EditorPluginBootstrap
         private EditorPluginLoadContext? loadContext;
         private EditorHookEntry[] hooks = Array.Empty<EditorHookEntry>();
         private EditorWindowEntry[] windowTypes = Array.Empty<EditorWindowEntry>();
+        private GizmoDrawerEntry[] gizmos = Array.Empty<GizmoDrawerEntry>();
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
@@ -66,7 +68,8 @@ public static partial class EditorPluginBootstrap
                         .ThenBy(hook => hook.Order)
                         .ToArray();
                     session.windowTypes = tables.SelectMany(table => table.Windows).ToArray();
-                    session.Declarations = CreateDeclarations(session.assemblies, session.hooks);
+                    session.gizmos = tables.SelectMany(table => table.Gizmos).ToArray();
+                    session.Declarations = CreateDeclarations(session.assemblies, session.hooks, session.gizmos);
                 });
                 return session;
             }
@@ -102,8 +105,16 @@ public static partial class EditorPluginBootstrap
                     }
                 }
 
-                Declarations = CreateDeclarations(assemblies, hooks);
+                Declarations = CreateDeclarations(assemblies, hooks, gizmos);
             });
+        }
+
+        /// <summary>Run one gizmo batch with this session's drawers; the result is camelCase JSON.</summary>
+        public byte[] DrawGizmos(byte[] request)
+        {
+            byte[] result = Array.Empty<byte>();
+            Invoke(() => result = GizmoDrawers.Draw(gizmos, request));
+            return result;
         }
 
         /// <summary>
@@ -147,6 +158,7 @@ public static partial class EditorPluginBootstrap
                 bridge = null;
                 hooks = Array.Empty<EditorHookEntry>();
                 windowTypes = Array.Empty<EditorWindowEntry>();
+                gizmos = Array.Empty<GizmoDrawerEntry>();
                 assemblies = Array.Empty<Assembly>();
                 loadContext?.Unload();
                 loadContext = null;

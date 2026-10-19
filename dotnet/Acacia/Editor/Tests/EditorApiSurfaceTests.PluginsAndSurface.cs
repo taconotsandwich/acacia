@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Numerics;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Assets;
@@ -191,17 +190,6 @@ public sealed partial class EditorApiSurfaceTests
 
                 InspectorEditorRegistry.Invoke(StartupPlugin.InspectorId, EmptyInspectorContext());
                 Assert.Equal(1, Counter(typeof(SampleInspectorEditor), nameof(SampleInspectorEditor.Invocations)));
-
-                var gui = new WorldGuiContext(
-                    new Viewport(new ViewportId("test-viewport")),
-                    null,
-                    Vector2.Zero,
-                    IsHotControl: false);
-
-                EditorGizmos.InvokeWorldGUI(StartupPlugin.ComponentType, gui);
-                EditorGizmos.InvokeDrawGizmos(StartupPlugin.ComponentType, new Viewport(new ViewportId("test-viewport")));
-                Assert.Equal(1, Counter(typeof(TestGizmo), nameof(TestGizmo.WorldGuiCalls)));
-                Assert.Equal(1, Counter(typeof(TestGizmo), nameof(TestGizmo.DrawCalls)));
 
                 var profile = TestBuildProfile();
                 var report = TestBuildReport(profile.Id);
@@ -412,7 +400,7 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorSurface_IncludesGizmoExtensionPoints()
     {
-        Assert.True(typeof(EditorGizmo).IsAbstract);
+        Assert.True(typeof(DrawGizmoAttribute).IsSealed);
         Assert.True(typeof(EditorOverlay).IsAbstract);
     }
 
@@ -488,29 +476,6 @@ public sealed partial class EditorApiSurfaceTests
     {
     }
 
-    private sealed class TestGizmo : EditorGizmo
-    {
-        public static int WorldGuiCalls { get; private set; }
-
-        public static int DrawCalls { get; private set; }
-
-        public static void Reset()
-        {
-            WorldGuiCalls = 0;
-            DrawCalls = 0;
-        }
-
-        public override void OnWorldGUI(WorldGuiContext context)
-        {
-            WorldGuiCalls++;
-        }
-
-        public override void OnDrawGizmos(Viewport viewport)
-        {
-            DrawCalls++;
-        }
-    }
-
     // Registers one of every runtime extension from [OnCodeInitializing], the
     // way an editor assembly adds what its attributes cannot declare.
     public static class StartupPlugin
@@ -577,7 +542,6 @@ public sealed partial class EditorApiSurfaceTests
             EditorOverlayRegistry.Register(
                 new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", ViewportMode.World, 10),
                 () => new TestOverlay());
-            EditorGizmos.Register(ComponentType, () => new TestGizmo());
             BuildPipeline.RegisterProcessor(() => new SampleBuildProcessor());
         }
 

@@ -47,11 +47,12 @@ use ::linkme::distributed_slice;
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;
 
-/// The declaration attributes: the code and play-mode hooks and menu items.
-/// Each appends to [`EDITOR_DECLARATIONS`] like a hand-written declaration.
+/// The declaration attributes: the code and play-mode hooks, menu items and
+/// gizmo drawers. Each appends to [`EDITOR_DECLARATIONS`] like a hand-written
+/// declaration.
 pub use acacia_script_rs_derive::{
-    menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
-    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode,
+    draw_gizmo, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
+    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode,
 };
 
 /// One editor extension, declared by one plugin.
@@ -65,7 +66,7 @@ pub struct EditorDeclaration {
     pub kind: EditorDeclarationKind,
 }
 
-/// The twelve kinds of editor extension, one variant per list in the host's
+/// The thirteen kinds of editor extension, one variant per list in the host's
 /// startup declaration document.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorDeclarationKind {
@@ -93,6 +94,8 @@ pub enum EditorDeclarationKind {
     BuildProcessor(EditorBuildProcessor),
     /// A function the editor runs at one code or play-mode lifecycle point.
     Hook(EditorHook),
+    /// A function that draws gizmos for the nodes carrying one component.
+    GizmoDrawer(EditorGizmoDrawer),
 }
 
 /// A dockable editor window.
@@ -264,6 +267,79 @@ pub struct EditorHook {
     pub method: &'static str,
     /// Order among hooks of the same kind; lower runs first.
     pub order: i32,
+}
+
+/// A function that draws gizmos for the nodes carrying one component, in the
+/// selection states it names. Several may name one component.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorGizmoDrawer {
+    /// The component's stable name, as the nodes' script tables key it.
+    pub component: &'static str,
+    /// The declaring module path.
+    pub type_name: &'static str,
+    /// The function name.
+    pub method: &'static str,
+    /// Whether it draws for a selected node.
+    pub selected: bool,
+    /// Whether it draws for a node that is not selected.
+    pub not_selected: bool,
+}
+
+/// The selection states a gizmo drawer runs in, and the one it is called for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct GizmoType(u8);
+
+impl GizmoType {
+    /// The node is selected.
+    pub const SELECTED: Self = Self(1);
+    /// The node is not selected.
+    pub const NOT_SELECTED: Self = Self(2);
+
+    /// Whether every state in `other` is in `self`.
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+
+impl core::ops::BitOr for GizmoType {
+    type Output = Self;
+
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+
+/// A read-only view of one node's authored values, the target a gizmo drawer
+/// draws for. In edit mode there is no live instance of `T`.
+#[derive(Clone, Copy, Debug)]
+pub struct GizmoTarget<'a, T> {
+    node: &'a str,
+    position: [f32; 3],
+    rotation: [f32; 4],
+    scale: [f32; 3],
+    component: core::marker::PhantomData<fn() -> T>,
+}
+
+impl<T> GizmoTarget<'_, T> {
+    /// The node's id.
+    pub fn node(&self) -> &str {
+        self.node
+    }
+
+    /// The node's world position.
+    pub fn position(&self) -> [f32; 3] {
+        self.position
+    }
+
+    /// The node's world rotation, as a quaternion `[x, y, z, w]`.
+    pub fn rotation(&self) -> [f32; 4] {
+        self.rotation
+    }
+
+    /// The node's world scale.
+    pub fn scale(&self) -> [f32; 3] {
+        self.scale
+    }
 }
 
 /// The distributed slice of editor declarations this binary's Rust plugins
