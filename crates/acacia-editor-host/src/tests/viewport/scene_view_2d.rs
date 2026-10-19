@@ -346,7 +346,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
         rendering_path: None,
         isometric_angle: Some(30.0),
         features: vec![FeatureConfig {
-            id: "acacia::render2d".into(),
+            id: "acacia::sprites".into(),
             enabled: false,
             settings: acacia_binary::Table::new(),
         }],
@@ -370,7 +370,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
         let sprites = pipeline
             .feature_info()
             .into_iter()
-            .find(|entry| entry.id == "acacia::render2d")
+            .find(|entry| entry.id == "acacia::sprites")
             .unwrap();
         assert!(
             !sprites.enabled,

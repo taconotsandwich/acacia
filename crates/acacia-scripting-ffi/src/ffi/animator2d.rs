@@ -5,7 +5,7 @@
 //! `acacia_animator2d_play`, then `pause`/`resume`/`set_speed`
 //! and poll `just_finished` / `current_frame`. The tick system
 //! (`animator2d_tick_system`, `Phase::Update`) advances playback and the
-//! 2D render feature reads the resolved sprite at instance-emit time, so no
+//! sprites feature reads the resolved sprite at instance-emit time, so no
 //! per-frame `SpriteRenderer.sprite` writes are needed from script.
 //!
 //! `play` routes the clip handle through the world's [`AssetServer`] so the

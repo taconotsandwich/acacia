@@ -111,7 +111,7 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
     // config would not merge onto a pipeline with no 2D pass.
     let default = baked_renderer("default-3d", "AcaciaRendererAsset3D", "acacia::bloom");
     let tonemapped = baked_renderer("tonemapped-3d", "AcaciaRendererAsset3D", "acacia::tonemap");
-    let sprites = baked_renderer("sprites-2d", "AcaciaRendererAsset2D", "acacia::render2d");
+    let sprites = baked_renderer("sprites-2d", "AcaciaRendererAsset2D", "acacia::sprites");
     let config = RuntimeConfig {
         renderers: acacia_loader::RendererManifest {
             renderers: vec![default.clone(), tonemapped.clone(), sprites.clone()],
@@ -123,7 +123,7 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_render::RenderPipeline::new());
     let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
-    for id in ["acacia::bloom", "acacia::tonemap", "acacia::render2d"] {
+    for id in ["acacia::bloom", "acacia::tonemap", "acacia::sprites"] {
         registry.register(id, move |_settings, _context| {
             Ok(Box::new(PresenceFeature(id)) as Box<dyn acacia_render::RenderFeature>)
         });
@@ -163,7 +163,7 @@ fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
     use acacia_render::{CameraRenderers, CameraSourceKind, RenderPipeline};
 
     let main = baked_renderer("main-3d", "AcaciaRendererAsset3D", "acacia::bloom");
-    let sprites = baked_renderer("default-2d", "AcaciaRendererAsset2D", "acacia::render2d");
+    let sprites = baked_renderer("default-2d", "AcaciaRendererAsset2D", "acacia::sprites");
     let config = RuntimeConfig {
         renderers: acacia_loader::RendererManifest {
             renderers: vec![main.clone(), sprites.clone()],
@@ -177,11 +177,11 @@ fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
     let mut renderers = CameraRenderers::default();
     let mut builtin_2d = RenderPipeline::new();
     builtin_2d.add_feature(Box::new(PresenceFeature("builtin-2d")));
-    builtin_2d.add_feature(Box::new(PresenceFeature("acacia::render2d")));
+    builtin_2d.add_feature(Box::new(PresenceFeature("acacia::sprites")));
     renderers.insert_kind(CameraSourceKind::Camera2D, builtin_2d);
     world.insert_resource(renderers);
     let mut registry = acacia_render::config::RenderFeatureConstructorRegistry::new();
-    for id in ["acacia::bloom", "acacia::render2d"] {
+    for id in ["acacia::bloom", "acacia::sprites"] {
         registry.register(id, move |_, _| Ok(Box::new(PresenceFeature(id))));
     }
     world.insert_resource(registry);
@@ -197,7 +197,7 @@ fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
     );
     let pipeline = renderers.pipeline(sprites.id).unwrap();
     assert!(pipeline.has_feature("builtin-2d"));
-    assert!(pipeline.has_feature("acacia::render2d"));
+    assert!(pipeline.has_feature("acacia::sprites"));
     assert!(!pipeline.has_feature("acacia::bloom"));
 }
 

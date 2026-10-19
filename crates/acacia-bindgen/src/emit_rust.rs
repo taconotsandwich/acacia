@@ -234,7 +234,7 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
         ]);
     }
     // The render-pipeline feature builder is compiled in any build with a
-    // renderer package -- a 2D-only player constructs its authored render2d/ui
+    // renderer package -- a 2D-only player constructs its authored sprites/ui
     // features through the same entry points -- so these natives must be
     // retained under either renderer feature, not the 3D one alone.
     if function.name.starts_with("acacia_render_pipeline") {

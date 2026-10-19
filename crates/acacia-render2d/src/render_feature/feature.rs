@@ -1,11 +1,11 @@
-/// Stable id for Acacia's single painter-ordered 2D world pass.
-pub const RENDER2D_FEATURE_ID: &str = "acacia::render2d";
+/// Stable id for the pass that draws the 2D scene in sort order.
+pub const SPRITES_FEATURE_ID: &str = "acacia::sprites";
 
 /// Stable id for the pass that draws the sprites a 3D camera sees among its
 /// meshes.
 pub const WORLD_SPRITES_FEATURE_ID: &str = "acacia::world_sprites";
 
-/// The views a [`RenderFeature2D`] draws.
+/// The views a [`SpritesFeature`] draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Render2DLayer {
     /// Every view, in a chain only 2D cameras render through.
@@ -26,22 +26,23 @@ impl Render2DLayer {
     }
 }
 
-/// The shared 2D render feature. Sprites are native to this crate; optional
-/// packages contribute additional draws through [`RenderDrawRegistry2D`].
-pub struct RenderFeature2D {
+/// The sprites pass: draws the 2D scene in sort order. Sprites are native to
+/// this crate; optional packages, such as tilemaps, contribute their draws
+/// through [`RenderDrawRegistry2D`], and all of them paint in one pass.
+pub struct SpritesFeature {
     /// Graph resource the pass writes its color attachment into. Defaults to
     /// the swapchain. Use [`Self::with_target`] for an HDR/LDR intermediate.
     pub target: std::borrow::Cow<'static, str>,
     layer: Render2DLayer,
 }
 
-impl Default for RenderFeature2D {
+impl Default for SpritesFeature {
     fn default() -> Self {
         Self::with_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
     }
 }
 
-impl RenderFeature2D {
+impl SpritesFeature {
     pub fn new() -> Self {
         Self::default()
     }
@@ -177,18 +178,18 @@ fn render2d_target_space(target: &str) -> SpriteTargetSpace {
     }
 }
 
-impl RenderFeature for RenderFeature2D {
+impl RenderFeature for SpritesFeature {
     fn id(&self) -> &'static str {
         match self.layer {
             Render2DLayer::World3D => WORLD_SPRITES_FEATURE_ID,
-            Render2DLayer::All | Render2DLayer::Camera2D => RENDER2D_FEATURE_ID,
+            Render2DLayer::All | Render2DLayer::Camera2D => SPRITES_FEATURE_ID,
         }
     }
 
     fn name(&self) -> &str {
         match self.layer {
             Render2DLayer::World3D => "World Sprites",
-            Render2DLayer::All | Render2DLayer::Camera2D => "2D Renderer",
+            Render2DLayer::All | Render2DLayer::Camera2D => "Sprites",
         }
     }
 
@@ -196,7 +197,7 @@ impl RenderFeature for RenderFeature2D {
         match self.layer {
             Render2DLayer::World3D => "Draws the sprites a 3D camera sees among its meshes",
             Render2DLayer::All | Render2DLayer::Camera2D => {
-                "Draws sprites and optional package contributions in one painter-ordered pass"
+                "Draws the 2D scene in sort order: sprites and package draws such as tilemaps"
             }
         }
     }
@@ -206,9 +207,17 @@ impl RenderFeature for RenderFeature2D {
         match self.layer {
             Render2DLayer::World3D => vec![target],
             Render2DLayer::All | Render2DLayer::Camera2D => {
-                let outputs = vec![target, PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string())];
+                let outputs = vec![
+                    target,
+                    PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
+                ];
                 #[cfg(feature = "lighting-2d")]
-                let outputs = outputs.into_iter().chain([PipelineSlot::Color(acacia_light2d::SHADOW_MAP_2D_NAME.into())]).collect();
+                let outputs = outputs
+                    .into_iter()
+                    .chain([PipelineSlot::Color(
+                        acacia_light2d::SHADOW_MAP_2D_NAME.into(),
+                    )])
+                    .collect();
                 outputs
             }
         }
@@ -257,16 +266,14 @@ impl RenderFeature for RenderFeature2D {
                     // The lighting pass clears its actual output and keeps
                     // the background separate from the lit sprite buffers.
                     graph.set_clear_color(camera2d_clear_color(
-                        background, format, SpriteTargetSpace::Linear,
+                        background,
+                        format,
+                        SpriteTargetSpace::Linear,
                     ));
                 } else if graph.clears_color(&self.target) {
-                    graph.set_clear_color(camera2d_clear_color(
-                        background, format, space,
-                    ));
+                    graph.set_clear_color(camera2d_clear_color(background, format, space));
                 } else {
-                    fill = Some(camera2d_clear_color(
-                        background, format, space,
-                    ));
+                    fill = Some(camera2d_clear_color(background, format, space));
                 }
             }
             Some(_) => {}
@@ -276,11 +283,7 @@ impl RenderFeature for RenderFeature2D {
                 if let Some(Render2DView::Camera2D(camera)) = view {
                     if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
                         let background = camera.camera.background_color;
-                        graph.set_clear_color(camera2d_clear_color(
-                            background,
-                            format,
-                            space,
-                        ));
+                        graph.set_clear_color(camera2d_clear_color(background, format, space));
                     }
                 }
             }
@@ -298,7 +301,7 @@ impl RenderFeature for RenderFeature2D {
         let target: &str = &self.target;
         let pass_name = match self.layer {
             Render2DLayer::World3D => "world_sprites",
-            Render2DLayer::All | Render2DLayer::Camera2D => "render2d_forward",
+            Render2DLayer::All | Render2DLayer::Camera2D => "sprites",
         };
 
         graph.add_pass(pass_name, move |builder| {
@@ -443,10 +446,17 @@ impl RenderFeature for RenderFeature2D {
 
                 #[cfg(feature = "lighting-2d")]
                 let lighting = if forward_lit {
-                    let Some(sprites) = sprites else { return; };
-                    let Some(group) = world_lighting::bind(world, resources, &sprites.lighting_bgl) else { return; };
+                    let Some(sprites) = sprites else {
+                        return;
+                    };
+                    let Some(group) = world_lighting::bind(world, resources, &sprites.lighting_bgl)
+                    else {
+                        return;
+                    };
                     Some(group)
-                } else { None };
+                } else {
+                    None
+                };
                 let pass = context.pass();
                 #[cfg(feature = "lighting-2d")]
                 if let Some(group) = &lighting {
@@ -495,7 +505,10 @@ impl RenderFeature for RenderFeature2D {
                                     resources.gpu,
                                     resources.textures,
                                     start..end,
-                                    SpriteBatchPipeline::Color { pipelines, lit: lit || forward_lit },
+                                    SpriteBatchPipeline::Color {
+                                        pipelines,
+                                        lit: lit || forward_lit,
+                                    },
                                 );
                             }
                         }

@@ -141,7 +141,7 @@ fn editor_viewport_renders_ui_after_2d_world_before_composite() {
 
     let world_sprites = pos("acacia::world_sprites");
     let tonemap = pos("acacia::tonemap");
-    let render2d = pos("acacia::render2d");
+    let sprites = pos("acacia::sprites");
     let world_ui = pos("acacia::ui_world_space");
     let camera_ui = pos("acacia::ui_screen_camera");
     let ui = pos("acacia::ui_overlay");
@@ -154,11 +154,11 @@ fn editor_viewport_renders_ui_after_2d_world_before_composite() {
         "the sprites a 3D view sees must draw among its meshes before tonemap, got {ids:?}"
     );
     assert!(
-        tonemap < render2d,
+        tonemap < sprites,
         "a Camera2D's layer must draw into LDR after tonemap, got {ids:?}"
     );
     assert!(
-        render2d < world_ui,
+        sprites < world_ui,
         "world-space UI must draw after 2D world content, got {ids:?}"
     );
     assert!(
@@ -166,7 +166,7 @@ fn editor_viewport_renders_ui_after_2d_world_before_composite() {
         "camera-space UI must draw after world-space UI, got {ids:?}"
     );
     assert!(
-        render2d < camera_ui,
+        sprites < camera_ui,
         "camera-space UI must draw after 2D world content, got {ids:?}"
     );
     assert!(
@@ -210,12 +210,12 @@ fn editor_viewport_installs_video_ui_and_orders_overlays() {
             .unwrap_or_else(|| panic!("missing render feature {id} in {ids:?}"))
     };
 
-    let render2d = pos("acacia::render2d");
+    let sprites = pos("acacia::sprites");
     let ui = pos("acacia::ui_overlay");
     let composite = pos("acacia::composite");
 
     assert!(
-        render2d < ui,
+        sprites < ui,
         "the UI overlay must draw over the 2D world content, got {ids:?}"
     );
     assert!(
@@ -392,7 +392,7 @@ fn editor_viewport_registers_render2d_authored_constructor() {
         .get_resource::<RenderFeatureConstructorRegistry>()
         .expect("viewport must install the render-feature constructor registry");
     assert!(
-        registry.contains("acacia::render2d"),
+        registry.contains("acacia::sprites"),
         "the editor composes SpriteRenderPrepPlugin, so the 2D authored constructor must be \
          registered explicitly for the Game View to apply an authored 2D renderer"
     );

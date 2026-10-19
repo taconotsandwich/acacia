@@ -73,7 +73,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
             AcaciaRenderFeatureIdValues.Tonemap => true,
-            AcaciaRenderFeatureIdValues.Render2D => true,
+            AcaciaRenderFeatureIdValues.Sprites => true,
             AcaciaRenderFeatureIdValues.UiOverlay => true,
             AcaciaRenderFeatureIdValues.UiScreenCamera => true,
             AcaciaRenderFeatureIdValues.UiWorldSpace => true,
@@ -107,7 +107,7 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
             AcaciaRenderFeatureIdValues.Tonemap => true,
-            AcaciaRenderFeatureIdValues.Render2D => true,
+            AcaciaRenderFeatureIdValues.Sprites => true,
             AcaciaRenderFeatureIdValues.UiOverlay => true,
             AcaciaRenderFeatureIdValues.UiScreenCamera => true,
             AcaciaRenderFeatureIdValues.UiWorldSpace => true,
@@ -327,7 +327,7 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },
-            AcaciaRenderFeatureIdValues.Render2D => new[]
+            AcaciaRenderFeatureIdValues.Sprites => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
                 new PipelineSlot(PipelineSlotKind.Color, "sprite_normal"),

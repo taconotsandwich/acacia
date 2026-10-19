@@ -350,11 +350,11 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Sky, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         if (!IsRenderer2D)
-            RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.Render2D, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.Composite, diagnostics);
+            RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.Sprites, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Sprites, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Sprites, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Sprites, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Sprites, AcaciaRenderFeatureIds.Composite, diagnostics);
         if (!IsRenderer2D)
         {
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);

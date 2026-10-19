@@ -11,7 +11,7 @@
 //! - Resources: [`SortLayers`], [`IsometricProjection`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
-//! - [`RenderPlugin2D`] — owns the single painter-ordered 2D render feature
+//! - [`RenderPlugin2D`] — owns [`SpritesFeature`], the single painter-ordered 2D pass
 
 pub mod atlas_loader;
 #[cfg(feature = "render")]
@@ -122,8 +122,8 @@ pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
     collect_sprites, CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D,
-    RenderDrawContributor2D, RenderDrawRegistry2D, RenderFeature2D, RenderPassTarget2D,
-    RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET, WORLD_SPRITES_FEATURE_ID,
+    RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D, SpritesFeature,
+    SPRITES_FEATURE_ID, SPRITE_NORMAL_TARGET, WORLD_SPRITES_FEATURE_ID,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{

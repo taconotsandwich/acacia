@@ -559,12 +559,12 @@ public partial class ProjectSettingsTests
     public void AcaciaRendererAsset2D_ValidateAccepts2DFeatureSet()
     {
         DataBridge.ClearCache();
-        var render2dId = AssetId.New();
+        var spritesId = AssetId.New();
         var overlayId = AssetId.New();
         var compositeId = AssetId.New();
         LoadDataAsset(
-            render2dId.ToString(),
-            "type = \"AcaciaRenderFeature2D\"");
+            spritesId.ToString(),
+            "type = \"AcaciaSpritesFeature\"");
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 1");
@@ -573,7 +573,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaUiOverlayFeature\"\norder = 2");
         var s = new AcaciaRendererAsset2D
         {
-            feature_assets = new[] { render2dId.ToString(), compositeId.ToString(), overlayId.ToString() },
+            feature_assets = new[] { spritesId.ToString(), compositeId.ToString(), overlayId.ToString() },
         };
 
         Assert.Empty(s.Validate());

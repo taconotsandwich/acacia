@@ -60,7 +60,7 @@ fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
 
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 #[test]
-fn runtime_2d_group_registers_unified_render2d_feature() {
+fn runtime_2d_group_registers_unified_sprites_feature() {
     let config = runtime_2d_config();
 
     let mut app = App::new();
@@ -70,13 +70,13 @@ fn runtime_2d_group_registers_unified_render2d_feature() {
 
     let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
-    let render2d_count = features
+    let sprites_count = features
         .iter()
-        .filter(|id| **id == "acacia::render2d")
+        .filter(|id| **id == "acacia::sprites")
         .count();
 
     assert_eq!(
-        render2d_count, 1,
+        sprites_count, 1,
         "runtime 2D group must register one unified 2D feature; features: {features:?}"
     );
     assert!(
@@ -111,7 +111,7 @@ fn tilemap_package_installs_the_integrated_2d_feature() {
     assert_eq!(
         features
             .iter()
-            .filter(|id| **id == "acacia::render2d")
+            .filter(|id| **id == "acacia::sprites")
             .count(),
         1
     );

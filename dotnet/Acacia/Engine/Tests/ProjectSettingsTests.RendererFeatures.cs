@@ -12,12 +12,12 @@ public partial class ProjectSettingsTests
     public void AcaciaRendererAsset2D_ValidateUiDepthRequirements(string featureType, bool requiresDepth)
     {
         DataBridge.ClearCache();
-        var render2dId = AssetId.New();
+        var spritesId = AssetId.New();
         var worldUiId = AssetId.New();
         var compositeId = AssetId.New();
         LoadDataAsset(
-            render2dId.ToString(),
-            "type = \"AcaciaRenderFeature2D\"");
+            spritesId.ToString(),
+            "type = \"AcaciaSpritesFeature\"");
         LoadDataAsset(
             worldUiId.ToString(),
             $"type = \"{featureType}\"\norder = 1");
@@ -26,7 +26,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 2");
         var s = new AcaciaRendererAsset2D
         {
-            feature_assets = new[] { render2dId.ToString(), worldUiId.ToString(), compositeId.ToString() },
+            feature_assets = new[] { spritesId.ToString(), worldUiId.ToString(), compositeId.ToString() },
         };
 
         var diagnostics = s.Validate();
@@ -39,13 +39,13 @@ public partial class ProjectSettingsTests
     public void AcaciaRendererAsset3D_ValidateRejects2DOnlyFeature()
     {
         DataBridge.ClearCache();
-        var render2dId = AssetId.New();
+        var spritesId = AssetId.New();
         LoadDataAsset(
-            render2dId.ToString(),
-            "type = \"AcaciaRenderFeature2D\"");
+            spritesId.ToString(),
+            "type = \"AcaciaSpritesFeature\"");
         var s = new AcaciaRendererAsset3D
         {
-            feature_assets = new[] { render2dId.ToString() },
+            feature_assets = new[] { spritesId.ToString() },
         };
 
         Assert.Contains(s.Validate(), d => d.Code == "ACRP113" && d.Message.Contains("2D-only", StringComparison.Ordinal));

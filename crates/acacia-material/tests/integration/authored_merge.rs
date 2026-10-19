@@ -247,7 +247,7 @@ rendering_path = 2
 fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
@@ -260,7 +260,7 @@ fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
         r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
-id = "acacia::render2d"
+id = "acacia::sprites"
 enabled = true
 
 [[features]]
@@ -281,11 +281,7 @@ enabled = true
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
     assert_eq!(
         ids,
-        vec![
-            "acacia::render2d",
-            "acacia::composite",
-            "acacia::ui_overlay"
-        ]
+        vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]
     );
     let overlay = info
         .iter()
@@ -300,7 +296,7 @@ enabled = true
 fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
@@ -314,7 +310,7 @@ fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
         r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
-id = "acacia::render2d"
+id = "acacia::sprites"
 enabled = true
 
 [[features]]
@@ -331,28 +327,24 @@ enabled = true
     let ids = pipeline_ids(&world);
     assert_eq!(
         ids,
-        vec![
-            "acacia::render2d",
-            "acacia::composite",
-            "acacia::ui_overlay"
-        ]
+        vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]
     );
 }
 
 #[test]
-fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries() {
+fn additive_2d_only_keeps_swapchain_sprites_for_settingsless_authored_entries() {
     // BrowserQuest shape: a 2D-only composition (render2d + ui, no render3d, no
-    // light2d) whose authored 2D renderer lists render2d and ui_overlay with
+    // light2d) whose authored 2D renderer lists sprites and ui_overlay with
     // empty settings tables. The plugin-built baseline targets the swapchain
-    // (RenderFeature2D::default), matching the real 2D runtime's overlay flavor
+    // (SpritesFeature::default), matching the real 2D runtime's overlay flavor
     // (UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
-    // exists in a 2D-only player, so a render2d reconstructed to the ldr
+    // exists in a 2D-only player, so a sprites pass reconstructed to the ldr
     // intermediate would leave the swapchain-targeted overlay unsatisfiable.
-    // The settings-less entries must keep the plugin-built instances, so render2d
+    // The settings-less entries must keep the plugin-built instances, so sprites
     // stays on the swapchain and the merged pipeline validates.
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::default()));
+    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::default()));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
@@ -363,7 +355,7 @@ fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries()
         r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
-id = "acacia::render2d"
+id = "acacia::sprites"
 enabled = true
 
 [[features]]
@@ -378,28 +370,28 @@ enabled = true
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
-    assert_eq!(ids, vec!["acacia::render2d", "acacia::ui_overlay"]);
-    // render2d kept its plugin-built swapchain target; nothing flipped it to ldr.
-    let render2d = info
+    assert_eq!(ids, vec!["acacia::sprites", "acacia::ui_overlay"]);
+    // The sprites pass kept its plugin-built swapchain target; nothing flipped it to ldr.
+    let sprites = info
         .iter()
-        .find(|feature| feature.id == "acacia::render2d")
-        .expect("render2d present");
+        .find(|feature| feature.id == "acacia::sprites")
+        .expect("sprites present");
     assert!(
-        render2d
+        sprites
             .produces
             .contains(&PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())),
-        "render2d must still produce the swapchain target, got {:?}",
-        render2d.produces
+        "sprites must still produce the swapchain target, got {:?}",
+        sprites.produces
     );
 }
 
 #[test]
 fn additive_2d_config_merges_onto_combined_viewport_pipeline() {
     // Regression for the live editor Game View catch: a combined 2D+3D viewport
-    // pipeline (3D chain + a real ldr-targeting render2d + composite last) hosts
-    // an authored 2D-only renderer shaped like the real project (render2d and
+    // pipeline (3D chain + a real ldr-targeting sprites pass + composite last) hosts
+    // an authored 2D-only renderer shaped like the real project (sprites and
     // ui_overlay, both with empty settings). The merge must accept the combined
-    // host, keep render2d on the ldr intermediate, construct ui_overlay as the
+    // host, keep sprites on the ldr intermediate, construct ui_overlay as the
     // mid-chain (ldr) variant rather than the swapchain variant, preserve the 3D
     // features, and leave the pipeline valid.
     let mut world = World::new();
@@ -410,7 +402,7 @@ fn additive_2d_config_merges_onto_combined_viewport_pipeline() {
         r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
-id = "acacia::render2d"
+id = "acacia::sprites"
 enabled = true
 
 [[features]]
@@ -439,18 +431,18 @@ enabled = true
         "ui_overlay not merged: {ids:?}"
     );
 
-    // render2d kept its plugin-built ldr target -- nothing flipped it to the
+    // The sprites pass kept its plugin-built ldr target -- nothing flipped it to the
     // swapchain-targeting variant a config-derived 2D context would have built.
-    let render2d = info
+    let sprites = info
         .iter()
-        .find(|feature| feature.id == "acacia::render2d")
-        .expect("render2d present");
+        .find(|feature| feature.id == "acacia::sprites")
+        .expect("sprites present");
     assert!(
-        render2d
+        sprites
             .produces
             .contains(&PipelineSlot::Color("ldr".into())),
-        "render2d must still target the ldr intermediate, got {:?}",
-        render2d.produces
+        "sprites must still target the ldr intermediate, got {:?}",
+        sprites.produces
     );
 
     // ui_overlay is the mid-chain (ldr) variant, not the swapchain variant, so it
@@ -483,9 +475,9 @@ enabled = true
 }
 
 #[test]
-fn additive_2d_config_without_render2d_baseline_is_loud_error() {
+fn additive_2d_config_without_sprites_baseline_is_loud_error() {
     // Boundary: the same authored 2D config against a baseline that does NOT host
-    // acacia::render2d is still a loud mismatch. Planning fails before any
+    // acacia::sprites is still a loud mismatch. Planning fails before any
     // mutation, and the error names the missing host feature.
     let registry = full_registry();
     let mut world = World::new();
@@ -502,7 +494,7 @@ fn additive_2d_config_without_render2d_baseline_is_loud_error() {
         r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
-id = "acacia::render2d"
+id = "acacia::sprites"
 enabled = true
 
 [[features]]
@@ -511,10 +503,10 @@ enabled = true
 "#,
     );
     let err = apply_authored_pipeline(&mut world, &config)
-        .expect_err("2D config against a render2d-less baseline must be a loud error");
+        .expect_err("2D config against a baseline without sprites must be a loud error");
     assert!(
         err.contains("does not host"),
-        "error must name the missing render2d host, got: {err}"
+        "error must name the missing sprites host, got: {err}"
     );
     // Baseline untouched (planning failed before mutation).
     assert_eq!(pipeline_ids(&world), before);

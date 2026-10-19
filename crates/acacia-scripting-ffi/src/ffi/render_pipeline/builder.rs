@@ -41,7 +41,7 @@ fn is_native_feature(id: &str) -> bool {
             | "acacia::color_grading"
             | "acacia::anti_aliasing"
             | "acacia::tonemap"
-            | "acacia::render2d"
+            | "acacia::sprites"
             | "acacia::ui_overlay"
             | "acacia::ui_screen_camera"
             | "acacia::ui_world_space"

@@ -202,8 +202,8 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         true,
     ),
     descriptor(
-        "AcaciaRenderFeature2D",
-        "acacia::render2d",
+        "AcaciaSpritesFeature",
+        "acacia::sprites",
         RENDERER_2D,
         PKG_RENDER2D,
         true,

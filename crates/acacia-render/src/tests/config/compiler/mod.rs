@@ -13,7 +13,7 @@ feature_assets = ["render", "overlay"]
 "#,
     );
     let config = compile_authored_renderer(&renderer, |reference| match reference {
-        "render" => Ok(table("type = \"AcaciaRenderFeature2D\"\norder = 10")),
+        "render" => Ok(table("type = \"AcaciaSpritesFeature\"\norder = 10")),
         "overlay" => Ok(table("type = \"AcaciaUiOverlayFeature\"\norder = 20")),
         _ => unreachable!(),
     })
@@ -21,7 +21,7 @@ feature_assets = ["render", "overlay"]
 
     assert_eq!(config.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
     assert_eq!(config.isometric_angle, Some(45.0));
-    assert_eq!(config.features[0].id, "acacia::render2d");
+    assert_eq!(config.features[0].id, "acacia::sprites");
     assert_eq!(config.features[1].id, "acacia::ui_overlay");
 }
 
@@ -194,4 +194,65 @@ feature_assets = ["bloom"]
     })
     .unwrap_err();
     assert!(error.contains("scatter"));
+}
+
+fn compile_naming_each(asset_type: &str, feature_types: &[&str]) -> PipelineConfig {
+    let references = (0..feature_types.len())
+        .map(|index| format!("\"feature{index}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let renderer = table(&format!(
+        "type = \"{asset_type}\"\nfeature_assets = [{references}]"
+    ));
+    compile_authored_renderer(&renderer, |reference| {
+        let index: usize = reference.trim_start_matches("feature").parse().unwrap();
+        Ok(table(&format!(
+            "type = \"{}\"\norder = {index}",
+            feature_types[index]
+        )))
+    })
+    .unwrap()
+}
+
+fn enabled_ids(config: &PipelineConfig) -> Vec<&str> {
+    config
+        .features
+        .iter()
+        .filter(|feature| feature.enabled)
+        .map(|feature| feature.id.as_str())
+        .collect()
+}
+
+#[test]
+fn renderer_naming_each_2d_feature_compiles_to_the_pinned_pipeline() {
+    let config = compile_naming_each(
+        "AcaciaRendererAsset2D",
+        &[
+            "AcaciaSpritesFeature",
+            "AcaciaBloomFeature",
+            "AcaciaColorGradingFeature",
+            "AcaciaTonemapFeature",
+            "AcaciaUiWorldSpaceFeature",
+            "AcaciaUiScreenCameraFeature",
+            "AcaciaAntiAliasingFeature",
+            "AcaciaCompositeFeature",
+            "AcaciaUiOverlayFeature",
+        ],
+    );
+
+    assert_eq!(
+        enabled_ids(&config),
+        [
+            "acacia::sprites",
+            "acacia::bloom",
+            "acacia::color_grading",
+            "acacia::tonemap",
+            "acacia::ui_world_space",
+            "acacia::ui_screen_camera",
+            "acacia::anti_aliasing",
+            "acacia::composite",
+            "acacia::ui_overlay",
+        ]
+    );
+    assert!(config.features[0].settings.is_empty());
 }

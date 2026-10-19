@@ -4,7 +4,7 @@
 // that fragment's `write_settings_file` / `decode_runtime_manifest` helpers.
 
 const RENDERER_ASSET_ID: &str = "1b90585d-16a8-4d97-b2a2-816aa7b422bc";
-const RENDER2D_FEATURE_ID: &str = "a0a4fa2d-fd81-4db4-9feb-d4f8c8fce7c6";
+const SPRITES_FEATURE_ID: &str = "a0a4fa2d-fd81-4db4-9feb-d4f8c8fce7c6";
 const UI_OVERLAY_FEATURE_ID: &str = "d78501c8-6036-4ff5-9aba-40461c15663b";
 const COMPOSITE_FEATURE_ID: &str = "83e9e13d-6e88-48ab-b164-c6d928ff0dc9";
 const TONEMAP_FEATURE_ID: &str = "5c0a4a58-1f0e-4f6c-9d3a-2b7c1e4f8a91";
@@ -23,9 +23,9 @@ fn renderer_project_assets() -> Vec<(&'static str, &'static str, &'static str)> 
             "AcaciaRendererAsset2D",
         ),
         (
-            RENDER2D_FEATURE_ID,
-            "rendering/feature_render2d.acaciadata",
-            "AcaciaRenderFeature2D",
+            SPRITES_FEATURE_ID,
+            "rendering/feature_sprites.acaciadata",
+            "AcaciaSpritesFeature",
         ),
         (
             UI_OVERLAY_FEATURE_ID,
@@ -79,7 +79,7 @@ fn write_renderer_registry(
 
 /// Author a Camera2D renderer project: an `acacia.toml` enabling `packages`, an
 /// asset registry mapping every feature id, the feature `.acaciadata` files
-/// (render2d, ui_overlay, composite, tonemap, bloom, anti_aliasing), and a
+/// (sprites, ui_overlay, composite, tonemap, bloom, anti_aliasing), and a
 /// renderer that references the given `feature_ids`, selected as the project's
 /// default 2D renderer.
 fn write_2d_renderer_project(
@@ -108,8 +108,8 @@ enabled = [{packages}]
 
     write_settings_file(
         project_dir,
-        "assets/rendering/feature_render2d.acaciadata",
-        "type = \"AcaciaRenderFeature2D\"\norder = 10\n",
+        "assets/rendering/feature_sprites.acaciadata",
+        "type = \"AcaciaSpritesFeature\"\norder = 10\n",
     );
     write_settings_file(
         project_dir,
@@ -164,7 +164,7 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
     write_2d_renderer_project(
         project_dir,
         "\"acacia-rendering2d\", \"acacia-ui\", \"acacia-script-cs\"",
-        &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
+        &[SPRITES_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
         &test_target(),
     );
 
@@ -174,7 +174,7 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
     let manifest = decode_runtime_manifest(&ctx);
     assert!(
         manifest.renderers.default_camera2d.is_some(),
-        "a 2D build authoring only render2d + ui_overlay should bake a renderer payload"
+        "a 2D build authoring only sprites + ui_overlay should bake a renderer payload"
     );
 }
 
@@ -186,7 +186,7 @@ fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
         project_dir,
         "\"acacia-rendering2d\", \"acacia-ui\", \"acacia-script-cs\"",
         &[
-            RENDER2D_FEATURE_ID,
+            SPRITES_FEATURE_ID,
             UI_OVERLAY_FEATURE_ID,
             COMPOSITE_FEATURE_ID,
         ],
@@ -220,7 +220,7 @@ fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
             TONEMAP_FEATURE_ID,
             BLOOM_FEATURE_ID,
             ANTI_ALIASING_FEATURE_ID,
-            RENDER2D_FEATURE_ID,
+            SPRITES_FEATURE_ID,
             COMPOSITE_FEATURE_ID,
         ],
         &test_target(),
@@ -248,7 +248,7 @@ fn renderer_pipeline_bakes_without_scripting_package() {
     write_2d_renderer_project(
         project_dir,
         "\"acacia-rendering2d\", \"acacia-ui\"",
-        &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
+        &[SPRITES_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
         &test_target(),
     );
 
@@ -270,7 +270,7 @@ fn renderer_pipeline_requires_the_exact_import_target() {
     write_2d_renderer_project(
         project_dir,
         "\"acacia-rendering2d\", \"acacia-ui\"",
-        &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
+        &[SPRITES_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
         &web_target,
     );
 
@@ -313,7 +313,7 @@ enabled = ["acacia-rendering2d", "acacia-script-cs"]
 /// renderer beside it, with the 3D one as the Camera3D default.
 fn write_two_family_renderer_project(project_dir: &std::path::Path, packages: &str) {
     let target = test_target();
-    write_2d_renderer_project(project_dir, packages, &[RENDER2D_FEATURE_ID], &target);
+    write_2d_renderer_project(project_dir, packages, &[SPRITES_FEATURE_ID], &target);
     let mut assets = renderer_project_assets();
     assets.push((
         SECOND_RENDERER_2D_ID,

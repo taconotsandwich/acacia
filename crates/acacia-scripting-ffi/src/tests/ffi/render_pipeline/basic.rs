@@ -203,7 +203,7 @@ fn apply_config_accepts_2d_render_pipeline() {
     let config = br#"type = "AcaciaRendererAsset2D"
 
 [[features]]
-id = "acacia::render2d"
+id = "acacia::sprites"
 enabled = true
 
 [[features]]
@@ -216,7 +216,7 @@ enabled = true
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
-    assert_eq!(feature_id(0), "acacia::render2d");
+    assert_eq!(feature_id(0), "acacia::sprites");
     assert_eq!(feature_id(1), "acacia::composite");
 
     clear_world_ptr();

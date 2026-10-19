@@ -12,7 +12,7 @@ use acacia_render::{
     RenderTargetSettings, ScreenSize, FRAME_TARGET_GRAPH_OUTPUT,
 };
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, Rect2, RenderFeature2D, RenderPlugin2D, Sprite, SpritePlugin,
+    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, Sprite, SpritePlugin, SpritesFeature,
     TextureAtlas, SPRITE_NORMAL_TARGET,
 };
 use acacia_shader::ShaderVariantCache;
@@ -181,10 +181,10 @@ fn draw(
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
     graph.import_texture(SPRITE_NORMAL_TARGET, normal);
     if app.world.get_resource::<LightActive2D>().is_some() {
-        RenderFeature2D::with_target("sprite_color").build(&mut graph, &app.world);
+        SpritesFeature::with_target("sprite_color").build(&mut graph, &app.world);
         LightRenderFeature2D::default().build(&mut graph, &app.world);
     } else {
-        RenderFeature2D::default().build(&mut graph, &app.world);
+        SpritesFeature::default().build(&mut graph, &app.world);
     }
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();

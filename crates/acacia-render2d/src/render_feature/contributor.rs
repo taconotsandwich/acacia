@@ -49,7 +49,7 @@ pub type SubmitRenderDraw2D = for<'pass> fn(
 pub type PrepareRenderDraws2D = fn(&mut World, &RenderCamera2D);
 
 /// Static callbacks through which an optional engine package contributes
-/// painter-ordered draws to the single `acacia::render2d` pass.
+/// painter-ordered draws to the single `acacia::sprites` pass.
 #[derive(Clone, Copy)]
 pub struct RenderDrawContributor2D {
     id: &'static str,

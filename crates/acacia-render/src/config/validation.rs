@@ -92,10 +92,10 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), S
         ("acacia::opaque_unlit", "acacia::transparent"),
         ("acacia::sky", "acacia::transparent"),
         ("acacia::transparent", "acacia::tonemap"),
-        ("acacia::render2d", "acacia::ui_world_space"),
-        ("acacia::render2d", "acacia::ui_screen_camera"),
-        ("acacia::render2d", "acacia::ui_overlay"),
-        ("acacia::render2d", "acacia::composite"),
+        ("acacia::sprites", "acacia::ui_world_space"),
+        ("acacia::sprites", "acacia::ui_screen_camera"),
+        ("acacia::sprites", "acacia::ui_overlay"),
+        ("acacia::sprites", "acacia::composite"),
         ("acacia::tonemap", "acacia::ui_screen_camera"),
         ("acacia::ui_screen_camera", "acacia::composite"),
         ("acacia::tonemap", "acacia::composite"),
@@ -115,7 +115,7 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), S
     if is_2d_renderer {
         require_feature_before(config, "acacia::composite", "acacia::ui_overlay")?;
     } else {
-        require_feature_before(config, "acacia::tonemap", "acacia::render2d")?;
+        require_feature_before(config, "acacia::tonemap", "acacia::sprites")?;
         require_feature_before(config, "acacia::tonemap", "acacia::ui_overlay")?;
         require_feature_before(config, "acacia::ui_overlay", "acacia::composite")?;
     }

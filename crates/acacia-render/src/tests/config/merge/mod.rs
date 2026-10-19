@@ -42,11 +42,7 @@ fn keep_repositions_present_feature_after_composite_without_constructing() {
     // rebuilt, and repositioned to its canonical home after composite --
     // exactly where a Replace would land it. build_feature must never run.
     let mut pipeline = RenderPipeline::new();
-    for id in [
-        "acacia::render2d",
-        "acacia::ui_overlay",
-        "acacia::composite",
-    ] {
+    for id in ["acacia::sprites", "acacia::ui_overlay", "acacia::composite"] {
         pipeline.add_feature(Box::new(TaggedFeature {
             id,
             tag: "baseline",
@@ -67,11 +63,7 @@ fn keep_repositions_present_feature_after_composite_without_constructing() {
     let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
     assert_eq!(
         ids,
-        vec![
-            "acacia::render2d",
-            "acacia::composite",
-            "acacia::ui_overlay"
-        ]
+        vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]
     );
     let overlay = info
         .iter()
@@ -126,7 +118,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     // even when build_feature would reject it: the Keep path never
     // constructs, which is intentionally more permissive than reconstruct.
     let mut pipeline = RenderPipeline::new();
-    for id in ["acacia::render2d", "acacia::ui_overlay"] {
+    for id in ["acacia::sprites", "acacia::ui_overlay"] {
         pipeline.add_feature(Box::new(TaggedFeature {
             id,
             tag: "baseline",
@@ -136,7 +128,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     let config = config(
         "AcaciaRendererAsset2D",
         vec![
-            ("acacia::render2d", true, Table::new()),
+            ("acacia::sprites", true, Table::new()),
             ("acacia::ui_overlay", true, Table::new()),
         ],
     );
@@ -147,7 +139,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     .expect("empty-settings keep merges without a constructor");
 
     let ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
-    assert_eq!(ids, vec!["acacia::render2d", "acacia::ui_overlay"]);
+    assert_eq!(ids, vec!["acacia::sprites", "acacia::ui_overlay"]);
 }
 
 #[test]
@@ -167,7 +159,7 @@ fn canonical_insert_index_skips_unknown_anchors() {
 fn canonical_2d_context_prefers_2d_ranks() {
     // In the 2D context composite (150) sorts before ui_overlay (160),
     // the inverse of the 3D ordering.
-    let existing = ["acacia::render2d", "acacia::ui_overlay"];
+    let existing = ["acacia::sprites", "acacia::ui_overlay"];
     let composite_rank =
         canonical_feature_rank_in_context("acacia::composite", RendererContext::Renderer2D)
             .unwrap();
@@ -200,7 +192,7 @@ const CANONICAL_3D_IDS: [&str; 27] = [
     "acacia::bloom",
     "acacia::color_grading",
     "acacia::tonemap",
-    "acacia::render2d",
+    "acacia::sprites",
     "acacia::ui_world_space",
     "acacia::ui_screen_camera",
     "acacia::ui_overlay",
@@ -299,7 +291,7 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
 
 /// Every id a 2D chain can host, in the order the 2D table ranks them.
 const CANONICAL_2D_IDS: [&str; 9] = [
-    "acacia::render2d",
+    "acacia::sprites",
     "acacia::bloom",
     "acacia::color_grading",
     "acacia::tonemap",
@@ -346,7 +338,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     // read, so an insert after composite orphans that write and the frame graph
     // refuses to execute.
     let mut pipeline = RenderPipeline::new();
-    for id in ["acacia::render2d", "acacia::tonemap", "acacia::composite"] {
+    for id in ["acacia::sprites", "acacia::tonemap", "acacia::composite"] {
         pipeline.add_feature(Box::new(TaggedFeature {
             id,
             tag: "baseline",
@@ -370,7 +362,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     assert_eq!(
         ids,
         vec![
-            "acacia::render2d",
+            "acacia::sprites",
             "acacia::tonemap",
             "acacia::anti_aliasing",
             "acacia::composite"
@@ -384,7 +376,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
     // before the 2D package plugins, then the swapchain overlay after composite.
     let mut pipeline = RenderPipeline::new();
     for id in [
-        "acacia::render2d",
+        "acacia::sprites",
         "acacia::tonemap",
         "acacia::composite",
         "acacia::ui_overlay",
@@ -398,7 +390,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
     let config = config(
         "AcaciaRendererAsset2D",
         vec![
-            ("acacia::render2d", true, Table::new()),
+            ("acacia::sprites", true, Table::new()),
             ("acacia::bloom", true, Table::new()),
             ("acacia::tonemap", true, Table::new()),
             ("acacia::anti_aliasing", true, Table::new()),
@@ -420,7 +412,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
     assert_eq!(
         ids,
         vec![
-            "acacia::render2d",
+            "acacia::sprites",
             "acacia::bloom",
             "acacia::tonemap",
             "acacia::anti_aliasing",

@@ -271,7 +271,7 @@ public class RenderingApiValidationTests
             (typeof(StylizedMaterial), "Acacia.Engine.Rendering"),
             (typeof(UnlitMaterial), "Acacia.Engine.Rendering"),
             (typeof(AcaciaRendererAsset2D), "Acacia.Engine.Rendering2D"),
-            (typeof(AcaciaRenderFeature2D), "Acacia.Engine.Rendering2D"),
+            (typeof(AcaciaSpritesFeature), "Acacia.Engine.Rendering2D"),
             (typeof(SpriteRenderer), "Acacia.Engine.Rendering2D"),
             (typeof(AcaciaShadowFeature), "Acacia.Engine.Rendering3D"),
             (typeof(AcaciaTemporalAntiAliasingFeature), "Acacia.Engine.Rendering3D"),
