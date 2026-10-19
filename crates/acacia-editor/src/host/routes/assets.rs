@@ -1,4 +1,5 @@
 use crate::session::EditorSession;
+mod bytes;
 mod create;
 mod mutations;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -95,6 +96,10 @@ pub(in crate::host) fn dispatch(
         }
         AssetsRoute::AssetsEditorAssetsSetLabels => host.set_asset_labels_route(request),
         AssetsRoute::AssetsEditorAssetsSetField => host.set_asset_field_route(request),
+        AssetsRoute::AssetsEditorAssetsReadBytes => {
+            snapshot_queries::asset_bytes(&host.snapshot(), request)
+        }
+        AssetsRoute::AssetsEditorAssetsWriteBytes => host.write_asset_bytes_route(request),
         AssetsRoute::AssetsNodeAssetsSetNodeField => host.set_node_asset_node_field_route(request),
         #[cfg(feature = "editor-package-acacia-ui")]
         AssetsRoute::AssetsCssAssetsSetStylesheetField => {

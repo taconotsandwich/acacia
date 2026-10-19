@@ -192,6 +192,7 @@ acacia-video = { path = "../acacia-video", default-features = false, optional = 
 # backend plays. Editor-only, and no game reaches it.
 acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 quick-xml = "=0.41.0"
+base64.workspace = true
 dirs.workspace = true
 glam.workspace = true
 image.workspace = true
