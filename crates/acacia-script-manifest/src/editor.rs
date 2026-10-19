@@ -36,6 +36,8 @@ pub struct ManagedEditorDeclarations {
     #[serde(default)]
     pub build_processors: Vec<ManagedTypeDeclaration>,
     #[serde(default)]
+    pub hooks: Vec<EditorHookDeclaration>,
+    #[serde(default)]
     pub loaded_plugin_assemblies: Vec<String>,
 }
 
@@ -61,6 +63,7 @@ impl ManagedEditorDeclarations {
         self.overlays.extend(other.overlays);
         self.inspector_editors.extend(other.inspector_editors);
         self.build_processors.extend(other.build_processors);
+        self.hooks.extend(other.hooks);
         self.loaded_plugin_assemblies
             .extend(other.loaded_plugin_assemblies);
         self.loaded_plugin_assemblies.sort();
@@ -180,6 +183,28 @@ pub struct ManagedTypeDeclaration {
     pub type_name: String,
 }
 
+/// The editor hook kinds, in the order the editor runs them.
+pub const EDITOR_HOOK_KINDS: [&str; 7] = [
+    "codeDeinitializing",
+    "codeUnloading",
+    "codeLoaded",
+    "codeInitializing",
+    "exitingEditMode",
+    "exitingPlayMode",
+    "enteringEditMode",
+];
+
+/// A static method the editor runs at one lifecycle point.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorHookDeclaration {
+    /// One of [`EDITOR_HOOK_KINDS`].
+    pub kind: String,
+    pub type_name: String,
+    pub method: String,
+    pub order: i32,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorOverlayDeclaration {
@@ -222,6 +247,15 @@ fn validate_declaration_values(
             return Err(DeclarationError::UnsupportedDimension {
                 id: declaration.id.clone(),
                 dimension: declaration.dimension.clone(),
+            });
+        }
+    }
+    for declaration in &declarations.hooks {
+        if !EDITOR_HOOK_KINDS.contains(&declaration.kind.as_str()) {
+            return Err(DeclarationError::UnsupportedHookKind {
+                type_name: declaration.type_name.clone(),
+                method: declaration.method.clone(),
+                kind: declaration.kind.clone(),
             });
         }
     }
@@ -341,6 +375,12 @@ pub enum DeclarationError {
     UnsupportedDimension { id: String, dimension: String },
     #[error("editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
+    #[error("editor hook '{type_name}.{method}' has unsupported kind '{kind}'")]
+    UnsupportedHookKind {
+        type_name: String,
+        method: String,
+        kind: String,
+    },
     #[error("duplicate editor {kind} identity '{id}' declared by '{first_producer}' and '{second_producer}'")]
     DuplicateIdentity {
         kind: &'static str,

@@ -72,6 +72,27 @@ internal sealed class ManagedEditorWindowHost
                 "Editor window descriptor id must not be empty.");
         }
 
+        if (string.IsNullOrWhiteSpace(descriptor.Title))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.InvalidArguments,
+                $"Editor window '{descriptor.Id}' must have a title.");
+        }
+
+        if (descriptor.Category is null)
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.InvalidArguments,
+                $"Editor window '{descriptor.Id}' must have a category.");
+        }
+
+        if (!Enum.IsDefined(descriptor.DefaultDockArea))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.InvalidArguments,
+                $"Editor window '{descriptor.Id}' has an unknown dock area {(int)descriptor.DefaultDockArea}.");
+        }
+
         if (registrations.ContainsKey(descriptor.Id))
         {
             return EditorHostResponse.Failure(
@@ -81,6 +102,47 @@ internal sealed class ManagedEditorWindowHost
 
         registrations[descriptor.Id] = new ManagedWindowRegistration(windowType, descriptor, factory);
         return EditorHostResponse.Success();
+    }
+
+    /// <summary>The open window with <paramref name="id"/>, or null.</summary>
+    internal EditorWindow? OpenWindow(string id) => openWindows.GetValueOrDefault(id);
+
+    /// <summary>
+    /// Close every open window for a reload or shutdown, in id order, and hand
+    /// back the closed instances so their fields can be captured.
+    /// </summary>
+    internal IReadOnlyList<KeyValuePair<string, EditorWindow>> CloseAll()
+    {
+        var closed = openWindows.OrderBy(entry => entry.Key, StringComparer.Ordinal).ToArray();
+        openWindows.Clear();
+        foreach (var (id, window) in closed)
+        {
+            try
+            {
+                window.OnDisable();
+            }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine($"Acacia editor window '{id}' failed to disable: {error}");
+            }
+        }
+
+        return closed;
+    }
+
+    /// <summary>
+    /// Reopen a window that was open before a reload. A restored instance of
+    /// the registered type is shown as is; otherwise the factory makes a new
+    /// one. A window no longer registered stays closed.
+    /// </summary>
+    internal void Reopen(string id, EditorWindow? restored)
+    {
+        if (openWindows.ContainsKey(id) || !registrations.TryGetValue(id, out var registration))
+        {
+            return;
+        }
+
+        Show(id, registration.WindowType.IsInstanceOfType(restored) ? restored! : CreateWindow(registration));
     }
 
     private EditorHostResponse Open(EditorHostRequest request)
@@ -98,7 +160,14 @@ internal sealed class ManagedEditorWindowHost
                 $"No editor window is registered with id '{id}'.");
         }
 
-        var window = CreateWindow(registration);
+        Show(id, CreateWindow(registration));
+        return EditorHostResponse.Success();
+    }
+
+    // Enable the window, then build its UI unless OnEnable closed it. A
+    // failure closes it again and is reported to the caller.
+    private void Show(string id, EditorWindow window)
+    {
         openWindows[id] = window;
         try
         {
@@ -116,7 +185,6 @@ internal sealed class ManagedEditorWindowHost
             }
             throw new InvalidOperationException($"Editor window '{id}' failed to open: {error.Message}", error);
         }
-        return EditorHostResponse.Success();
     }
 
     private EditorHostResponse CloseInstance(EditorHostRequest request)

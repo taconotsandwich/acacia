@@ -1,3 +1,7 @@
+use super::declaration_differential::{
+    build_fixture_assembly, dotnet_build, fixture_project, managed_editor_dir, write,
+    FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK,
+};
 use super::*;
 use acacia_project::native_plugins::play_image::{
     image_root, ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode,
@@ -199,4 +203,245 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
     assert!(services.reload_extensions(None).is_err());
     assert_eq!(*services.managed_editor().borrow(), before);
     assert_eq!(services.session().borrow().inspector_editors(), inspectors);
+}
+
+/// A window and one hook of each code lifecycle kind, all logging to `marker`
+/// as `generation:event`, so one file records the order a reload runs them in.
+/// The load context's `Unloading` event marks the unload itself.
+fn reload_order_source(marker: &Path, generation: &str) -> String {
+    let marker = serde_json::to_string(marker.to_str().unwrap()).unwrap();
+    format!(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+
+public static class ReloadOrder
+{{
+    internal static void Log(string message) =>
+        System.IO.File.AppendAllText({marker}, "{generation}:" + message + "\n");
+
+    [OnCodeDeinitializing]
+    private static void Deinitializing() => Log("deinitializing");
+
+    [OnCodeUnloading]
+    private static void Unloading() => Log("unloading");
+
+    [OnCodeLoaded]
+    private static void Loaded()
+    {{
+        Log("loaded");
+        System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(ReloadOrder).Assembly)!.Unloading +=
+            _ => Log("unload");
+    }}
+
+    [OnCodeInitializing]
+    private static void Initializing()
+    {{
+        Log("initializing");
+        EditorWindowRegistry.Register(
+            new EditorWindowDescriptor("fixture.reload.order", "Order", "Fixture", DockArea.Right),
+            () => new OrderWindow());
+    }}
+}}
+
+public sealed class OrderWindow : EditorWindow
+{{
+    public string Kept = "fresh";
+
+    public OrderWindow() => ReloadOrder.Log("construct");
+
+    public override void OnEnable() => ReloadOrder.Log("enable " + Kept);
+
+    public override void CreateGUI()
+    {{
+        ReloadOrder.Log("gui");
+        Kept = "{generation}";
+    }}
+
+    public override void OnDisable() => ReloadOrder.Log("disable " + Kept);
+}}
+"#
+    )
+}
+
+fn drain(marker: &Path) -> String {
+    let value = std::fs::read_to_string(marker).unwrap_or_default();
+    write(marker, "");
+    value
+}
+
+#[test]
+fn reload_runs_disable_unload_load_restore_enable_in_order() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("order.txt");
+    let assembly = build_fixture_assembly(
+        &dotnet,
+        fixture.path(),
+        &reload_order_source(&marker, "first"),
+    );
+    let producer = CoreClrDeclarationProducer;
+    producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .unwrap();
+    open_window("fixture.reload.order").unwrap();
+    assert_eq!(
+        drain(&marker),
+        "first:loaded\nfirst:initializing\nfirst:construct\nfirst:enable fresh\nfirst:gui\n"
+    );
+
+    write(
+        &fixture.path().join("FixturePlugin.cs"),
+        &reload_order_source(&marker, "next"),
+    );
+    dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
+    producer
+        .startup_declarations(Some(&assembly), &|_| Ok(()))
+        .unwrap();
+    // The old code finishes and unloads before any new code runs, and the
+    // window comes back holding the old instance's field before its OnEnable.
+    assert_eq!(
+        drain(&marker),
+        concat!(
+            "first:deinitializing\n",
+            "first:disable first\n",
+            "first:unloading\n",
+            "first:unload\n",
+            "next:loaded\n",
+            "next:construct\n",
+            "next:initializing\n",
+            "next:enable first\n",
+            "next:gui\n",
+        )
+    );
+
+    shutdown_startup_session().unwrap();
+    assert_eq!(
+        drain(&marker),
+        "next:deinitializing\nnext:disable next\nnext:unloading\nnext:unload\n"
+    );
+}
+
+/// The library the hook-order fixture references, loaded as an editor
+/// assembly of its own.
+const ORDER_LIBRARY: &str = "acacia_editor_host_order_library";
+
+#[test]
+fn hooks_run_in_table_order() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("hooks.txt");
+    let library = fixture.path().join("library");
+    let plugin = fixture.path().join("plugin");
+    std::fs::create_dir_all(&library).unwrap();
+    std::fs::create_dir_all(&plugin).unwrap();
+    let library_project = library.join("library.csproj");
+    write(
+        &library_project,
+        &fixture_project(&dotnet).replace(FIXTURE_ASSEMBLY, ORDER_LIBRARY),
+    );
+    write(
+        &library.join("Library.cs"),
+        &format!(
+            r#"
+using Acacia.Editor;
+
+public static class OrderLog
+{{
+    public static void Write(string message) => System.IO.File.AppendAllText({}, message + "\n");
+}}
+
+public static class LibraryHooks
+{{
+    [OnCodeInitializing]
+    private static void Run() => OrderLog.Write("LibraryHooks.Run");
+}}
+"#,
+            serde_json::to_string(marker.to_str().unwrap()).unwrap()
+        ),
+    );
+    let plugin_project = plugin.join("fixture.csproj");
+    write(
+        &plugin_project,
+        &fixture_project(&dotnet).replace(
+            "</Project>",
+            &format!(
+                "<ItemGroup><ProjectReference Include=\"{}\" /></ItemGroup></Project>",
+                library_project.display()
+            ),
+        ),
+    );
+    write(
+        &plugin.join("FixturePlugin.cs"),
+        r#"
+using Acacia.Editor;
+using Acacia.Engine;
+
+public static class Beta
+{
+    [OnCodeInitializing]
+    private static void B() => OrderLog.Write("Beta.B");
+
+    [OnCodeInitializing]
+    private static void A() => OrderLog.Write("Beta.A");
+}
+
+public static class Alpha
+{
+    [OnCodeInitializing, ExecutionOrder(5)]
+    private static void Last() => OrderLog.Write("Alpha.Last");
+
+    [OnCodeInitializing]
+    private static void Run() => OrderLog.Write("Alpha.Run");
+}
+
+[ExecutionOrder(-5)]
+public static class Zeta
+{
+    [OnCodeInitializing]
+    private static void Run() => OrderLog.Write("Zeta.Run");
+}
+"#,
+    );
+    dotnet_build(&plugin_project, &plugin, &[]);
+    let output = plugin.join("bin/Debug/net10.0");
+    // The referencing assembly first, so only reference order puts the
+    // library's hook ahead of the plugin's.
+    let paths = [FIXTURE_ASSEMBLY, ORDER_LIBRARY]
+        .map(|name| output.join(format!("{name}.dll")).display().to_string());
+    let document = super::super::bootstrap::coreclr_declarations(&paths, &|_| Ok(())).unwrap();
+
+    let ran: Vec<String> = std::fs::read_to_string(&marker)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        ran,
+        [
+            "Zeta.Run",
+            "LibraryHooks.Run",
+            "Alpha.Run",
+            "Beta.A",
+            "Beta.B",
+            "Alpha.Last"
+        ]
+    );
+    let listed: Vec<String> = document
+        .hooks
+        .iter()
+        .filter(|hook| hook.kind == "codeInitializing")
+        .map(|hook| format!("{}.{}", hook.type_name, hook.method))
+        .collect();
+    assert_eq!(
+        listed, ran,
+        "the document lists hooks in the order they run"
+    );
+    shutdown_startup_session().unwrap();
 }

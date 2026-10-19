@@ -1,4 +1,5 @@
-//! Author-facing macros for Rust plugins: `#[script]` and `#[data]`.
+//! Author-facing macros for Rust plugins: `#[script]`, `#[data]`, and the
+//! editor declaration attributes.
 //!
 //! This is the surface game code actually touches. It emits *no* runtime types
 //! of its own - every path it generates funnels through
@@ -38,11 +39,18 @@
 //! `Resource` and `Asset`; `Asset::TYPE_NAME` is the catalog id
 //! `<crate>.<ascii-lowercased TypeIdent>`. It does not implement `Component` or
 //! emit script access, scheduling, callback, or dispatch machinery.
+//!
+//! # Editor declarations
+//!
+//! `#[on_code_loaded]` and the other hook attributes, and `#[menu_item(..)]`,
+//! go on a function that takes nothing and returns nothing. They append
+//! `'static` entries to `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
 
 extern crate proc_macro;
 
 use proc_macro::TokenStream;
 
+mod editor;
 mod emit;
 mod parse;
 
@@ -71,4 +79,73 @@ pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => emit::data(&input).into(),
         Err(err) => err.to_compile_error().into(),
     }
+}
+
+/// Declare an editor hook macro: the attribute name, the document kind, and
+/// the label its errors use.
+macro_rules! editor_hook {
+    ($(#[$doc:meta])* $name:ident, $kind:literal) => {
+        $(#[$doc])*
+        #[proc_macro_attribute]
+        pub fn $name(attr: TokenStream, item: TokenStream) -> TokenStream {
+            editor::hook(
+                concat!("#[", stringify!($name), "]"),
+                $kind,
+                attr.into(),
+                item.into(),
+            )
+            .into()
+        }
+    };
+}
+
+editor_hook!(
+    /// Declare a function the editor runs before the old editor code is
+    /// disabled for a reload or shutdown. Takes an optional `order = <int>`.
+    on_code_deinitializing,
+    "codeDeinitializing"
+);
+editor_hook!(
+    /// Declare a function the editor runs after editor objects are disabled,
+    /// before the code unloads. Takes an optional `order = <int>`.
+    on_code_unloading,
+    "codeUnloading"
+);
+editor_hook!(
+    /// Declare a function the editor runs once new editor code is loaded.
+    /// Takes an optional `order = <int>`.
+    on_code_loaded,
+    "codeLoaded"
+);
+editor_hook!(
+    /// Declare a function the editor runs after window fields are restored,
+    /// before editor objects are enabled. Takes an optional `order = <int>`.
+    on_code_initializing,
+    "codeInitializing"
+);
+editor_hook!(
+    /// Declare a function the editor runs when it is about to enter Play.
+    /// Takes an optional `order = <int>`.
+    on_exiting_edit_mode,
+    "exitingEditMode"
+);
+editor_hook!(
+    /// Declare a function the editor runs when it is about to leave Play.
+    /// Takes an optional `order = <int>`.
+    on_exiting_play_mode,
+    "exitingPlayMode"
+);
+editor_hook!(
+    /// Declare a function the editor runs once it is back in edit mode after
+    /// Play. Takes an optional `order = <int>`.
+    on_entering_edit_mode,
+    "enteringEditMode"
+);
+
+/// Declare a menu item: `#[menu_item("Tools/Bake", order = 10)]` on a
+/// function that takes nothing and returns nothing. It declares the command
+/// `menu:<path>` and the menu entry that invokes it.
+#[proc_macro_attribute]
+pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor::menu_item(attr.into(), item.into()).into()
 }

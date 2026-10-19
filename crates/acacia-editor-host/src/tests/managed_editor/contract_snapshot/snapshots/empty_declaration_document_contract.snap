@@ -14,5 +14,6 @@ expression: document
   "overlays": [],
   "inspectorEditors": [],
   "buildProcessors": [],
+  "hooks": [],
   "loadedPluginAssemblies": []
 }

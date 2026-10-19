@@ -8,6 +8,7 @@ fn scripting_diagnostics() {
     cases.compile_fail("tests/fixtures/scripting/fail/data_nested_vec.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/data_unsupported_element.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/data_unsupported_field.rs");
+    cases.compile_fail("tests/fixtures/scripting/fail/editor_hook_signature.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/events_trait_bound.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/field_arguments.rs");
     cases.compile_fail("tests/fixtures/scripting/fail/field_on_struct.rs");

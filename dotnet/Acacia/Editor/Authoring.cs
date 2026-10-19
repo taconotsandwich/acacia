@@ -190,7 +190,7 @@ public static class BuiltinEditorDeclarations
     }
 
     // Default Managed-menu content (dogfood finding E23): the extensibility
-    // mechanism (EditorCommands/EditorMenuRegistry) was fully wired but had
+    // mechanism (EditorCommands menu items) was fully wired but had
     // nothing registered, leaving the Managed menu permanently empty. This
     // command is fully self-contained (queries the same in-process
     // registries RegisterDefaults populates) so it always succeeds, including

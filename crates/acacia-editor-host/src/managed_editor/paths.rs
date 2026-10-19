@@ -22,8 +22,8 @@ pub(super) fn resolve_dotnet_dir() -> Option<PathBuf> {
 /// `extra_assembly` is appended after the env-configured list so a caller can
 /// add the open project's own freshly-built script assembly (once it exists)
 /// without disturbing `ACACIA_EDITOR_PLUGIN_ASSEMBLIES`-configured plugins --
-/// this is what lets an `EditorPlugin` subclass authored in project scripts
-/// register Managed-menu items once Build Scripts has run (see
+/// this is what lets editor extensions authored in project scripts register
+/// Managed-menu items once Build Scripts has run (see
 /// `reload_managed_editor_declarations_after_build`).
 pub(super) fn editor_plugin_paths(extra_assembly: Option<&Path>) -> Vec<String> {
     let mut paths: Vec<String> = std::env::var_os("ACACIA_EDITOR_PLUGIN_ASSEMBLIES")

@@ -10,7 +10,7 @@ use super::{required_file, shared_managed_editor_host, ManagedEditorLoadError};
 pub(super) type LoadStartupDeclarationsFn =
     unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
 pub(super) type FreeStartupDeclarationsFn = unsafe extern "C" fn();
-type CommitStartupDeclarationsFn = unsafe extern "C" fn() -> i32;
+type CommitStartupDeclarationsFn = unsafe extern "C" fn(*mut *mut u8, *mut i32) -> i32;
 pub(super) type StartupStringFn = unsafe extern "C" fn(*const u8, i32) -> i32;
 pub(super) type StartupShutdownFn = unsafe extern "C" fn();
 
@@ -27,13 +27,19 @@ pub fn load_startup_declarations(
 
 /// The CoreCLR producer's body. `extra_plugin_assembly` is appended to the
 /// discovered plugin assembly list (see [`editor_plugin_paths`]); pass the open
-/// project's compiled script assembly to pick up any `EditorPlugin` subclass it
-/// defines. Calling this again after the initial startup load is a supported
+/// project's compiled script assembly to pick up the editor extensions it
+/// declares. Calling this again after the initial startup load is a supported
 /// reload: the CoreCLR host is a process-wide singleton (see
 /// `acacia_runtime::shared_coreclr_host_with_hostfxr`), and the managed
 /// `EditorPluginBootstrap.LoadStartupDeclarations` entry point prepares a fresh
-/// session. The shared decoder validates it before commit retires the previous
+/// session from the new assemblies' declaration tables without running their
+/// code. The shared decoder validates those before commit retires the previous
 /// session, so a failed candidate leaves its declarations and callbacks intact.
+/// Commit then runs the reload in its fixed order (the old code's
+/// `[OnCodeDeinitializing]`, window OnDisable and field capture,
+/// `[OnCodeUnloading]` and unload; the new code's `[OnCodeLoaded]`, field
+/// restore, `[OnCodeInitializing]` and window OnEnable) and returns the full
+/// document, which is decoded and validated again.
 pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
@@ -46,7 +52,7 @@ pub(super) fn coreclr_builtin_declarations(
     coreclr_declarations(&[], &|_| Ok(()))
 }
 
-fn coreclr_declarations(
+pub(super) fn coreclr_declarations(
     plugin_paths: &[String],
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
@@ -90,28 +96,45 @@ fn coreclr_declarations(
     }
 
     let declarations = (|| {
-        if result_ptr.is_null() || result_len < 0 {
-            return Err(ManagedEditorLoadError::InvalidBuffer);
-        }
-        let result_len =
-            usize::try_from(result_len).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
-        let json = unsafe {
-            let slice = std::slice::from_raw_parts(result_ptr, result_len);
-            std::str::from_utf8(slice)?
-        };
-        let declarations = parse_declarations(json)?;
-        validate(&declarations)?;
-        let code = unsafe { commit() };
+        // The candidate holds only what the new assemblies' tables declare:
+        // none of their code has run, and the running session is untouched.
+        let candidate = parse_declarations(unsafe { result_json(result_ptr, result_len) }?)?;
+        validate(&candidate)?;
+        let mut committed_ptr: *mut u8 = std::ptr::null_mut();
+        let mut committed_len: i32 = 0;
+        let code = unsafe { commit(&mut committed_ptr, &mut committed_len) };
         if code != 0 {
             return Err(ManagedEditorLoadError::BootstrapFailed {
                 code,
-                detail: "managed editor declaration commit failed".to_owned(),
+                detail: read_error(host.runtime(), &editor_dll),
             });
         }
+        // The committed document adds what the new session's hooks
+        // registered. The new session is already running, so a conflict here
+        // is reported but cannot bring the old one back.
+        let declarations =
+            parse_declarations(unsafe { result_json(committed_ptr, committed_len) }?)?;
+        validate(&declarations)?;
         Ok(declarations)
     })();
     unsafe { free() };
     declarations
+}
+
+/// The UTF-8 document a bootstrap call returned.
+///
+/// # Safety
+///
+/// `ptr` and `len` must come from a successful bootstrap call whose buffer the
+/// managed side keeps pinned until the next load, commit or free.
+unsafe fn result_json<'a>(ptr: *const u8, len: i32) -> Result<&'a str, ManagedEditorLoadError> {
+    if ptr.is_null() || len < 0 {
+        return Err(ManagedEditorLoadError::InvalidBuffer);
+    }
+    let len = usize::try_from(len).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
+    Ok(std::str::from_utf8(unsafe {
+        std::slice::from_raw_parts(ptr, len)
+    })?)
 }
 
 pub(super) fn resolve_callback<T>(

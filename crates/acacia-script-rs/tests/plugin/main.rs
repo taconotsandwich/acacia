@@ -22,7 +22,9 @@ use acacia_scripting_core::glam::Vec3;
 // The `#[field]` contract - metadata, list stamping, the deserialize thunk, and
 // baked defaults - is asserted in [`fields`]; that the expansion resolves its
 // own support names rather than the author's is asserted in [`shadowing`].
+// The editor declaration attributes are asserted in [`editor`].
 mod data;
+mod editor;
 mod field_access;
 mod fields;
 mod shadowing;

@@ -254,6 +254,42 @@ public sealed partial class EditorApiSurfaceTests
                     Array.Empty<ComponentTypeRef>(),
                     "not-a-heroicon",
                     0)));
+
+            // Hooks register after the old code stopped, so whatever the
+            // declaration document could not carry is refused at the call.
+            Assert.Throws<ArgumentException>(
+                () => EditorCommands.Register(
+                    new CommandDescriptor("acacia.tests.no-description", "No Description", "Tests", null!),
+                    _ => { }));
+            Assert.Throws<ArgumentException>(
+                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
+                    "acacia.tests.unnamed-component",
+                    "Create/Unnamed Component",
+                    "Unnamed Component",
+                    NodeDimension.D2,
+                    new[] { new ComponentTypeRef("Sprite", null!) },
+                    "photo",
+                    0)));
+            Assert.Throws<ArgumentException>(
+                () => EditorWindowRegistry.Register(
+                    new EditorWindowDescriptor("acacia.tests.untitled", " ", "Tests", DockArea.Right),
+                    () => new MountedWindow()));
+            Assert.Throws<ArgumentException>(
+                () => EditorWindowRegistry.Register(
+                    new EditorWindowDescriptor("acacia.tests.uncategorized", "Untitled", null!, DockArea.Right),
+                    () => new MountedWindow()));
+            Assert.Throws<ArgumentException>(
+                () => EditorWindowRegistry.Register(
+                    new EditorWindowDescriptor("acacia.tests.nowhere", "Nowhere", "Tests", (DockArea)999),
+                    () => new MountedWindow()));
+            Assert.Throws<ArgumentException>(
+                () => InspectorEditorRegistry.Register(
+                    new InspectorEditorDescriptor("acacia.tests.unnamed-inspector", new ComponentTypeRef("Sprite", "Sprite"), "", 0),
+                    () => new SampleInspectorEditor()));
+            Assert.Throws<ArgumentException>(
+                () => InspectorEditorRegistry.Register(
+                    new InspectorEditorDescriptor("acacia.tests.no-component", default, "No Component", 0),
+                    () => new SampleInspectorEditor()));
         }
 
         Assert.Empty(transport.RequestJsons);
@@ -475,7 +511,9 @@ public sealed partial class EditorApiSurfaceTests
         }
     }
 
-    public sealed class StartupPlugin : EditorPlugin
+    // Registers one of every runtime extension from [OnCodeInitializing], the
+    // way an editor assembly adds what its attributes cannot declare.
+    public static class StartupPlugin
     {
         public const string CommandId = "acacia.tests.plugin.command";
         public const string WindowId = "acacia.tests.plugin.window";
@@ -492,26 +530,19 @@ public sealed partial class EditorApiSurfaceTests
         public static int DisableCommandCount { get; private set; }
         public static ComponentTypeRef ComponentType => new(ComponentStableId, "Startup Plugin Component");
 
-        public static void Reset()
-        {
-            EnableCount = 0;
-            DisableCount = 0;
-            CommandCount = 0;
-            DisableCommandCount = 0;
-        }
-
-        public override void OnEnable(EditorPluginContext editor)
+        [OnCodeInitializing]
+        private static void Initialize()
         {
             EnableCount++;
-            editor.Commands.Register(
+            EditorCommands.Register(
                 new CommandDescriptor(CommandId, "Plugin Command", "Tests", "Runs a plugin command."),
                 _ => CommandCount++);
-            editor.Menus.Add(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
-            editor.Shortcuts.Bind(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
-            editor.Windows.Register(
+            EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
+            EditorCommands.RegisterShortcut(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
+            EditorWindowRegistry.Register(
                 new EditorWindowDescriptor(WindowId, "Plugin Window", "Tests", DockArea.Right),
                 () => new MountedWindow());
-            editor.Creation.RegisterNode(new NodeCreationDescriptor(
+            EditorCreateMenu.Register(new NodeCreationDescriptor(
                 CreateNodeId,
                 "Create/Test Plugin Node2D",
                 "Test Plugin Node2D",
@@ -520,14 +551,14 @@ public sealed partial class EditorApiSurfaceTests
                 "rectangle-group",
                 10,
                 NodeCreationPlacement.Transform2D));
-            editor.Viewports.RegisterTool(new EditorToolDescriptor(
+            EditorTools.Register(new EditorToolDescriptor(
                 ToolId,
                 "Plugin Move",
                 ViewportTool.Move,
                 EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
                 "move",
                 10));
-            editor.Assets.RegisterAction(
+            AssetActionRegistry.Register(
                 new AssetActionDescriptor(
                     AssetActionId,
                     "Assets/Test Plugin Action",
@@ -536,21 +567,22 @@ public sealed partial class EditorApiSurfaceTests
                     "document-text",
                     10),
                 _ => { });
-            editor.Assets.RegisterPreviewProvider(() => new TestPreviewProvider());
-            editor.Inspectors.Register(
+            AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
+            InspectorEditorRegistry.Register(
                 new InspectorEditorDescriptor(
                     InspectorId,
                     ComponentType,
                     "Startup Plugin Inspector"),
                 () => new SampleInspectorEditor());
-            editor.Viewports.RegisterOverlay(
+            EditorOverlayRegistry.Register(
                 new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", ViewportMode.World, 10),
                 () => new TestOverlay());
-            editor.Viewports.RegisterGizmo(ComponentType, () => new TestGizmo());
-            editor.Build.RegisterProcessor(() => new SampleBuildProcessor());
+            EditorGizmos.Register(ComponentType, () => new TestGizmo());
+            BuildPipeline.RegisterProcessor(() => new SampleBuildProcessor());
         }
 
-        public override void OnDisable(EditorPluginContext editor)
+        [OnCodeDeinitializing]
+        private static void Deinitialize()
         {
             DisableCommandCount = EditorCommands.GetRegisteredCommands().Count;
             DisableCount++;

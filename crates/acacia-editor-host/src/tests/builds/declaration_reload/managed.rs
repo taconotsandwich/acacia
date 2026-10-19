@@ -93,6 +93,9 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     shell.assert_generation(Some(("second", "Second")));
     assert_command(&marker, "second", "Second");
 
+    // A static declaration the editor cannot take rejects the whole candidate
+    // before any of its code runs, so the running session keeps its hooks'
+    // registrations and callbacks.
     let rejected_warning_count = |shell: &BuildFixtureHost| {
         shell
             .session
@@ -105,13 +108,16 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
                     && entry
                         .message
                         .contains("Reloading editor plugins after script rebuild failed:")
-                    && entry.message.contains("invalid type: null")
+                    && entry.message.contains("Managed/Show Managed Editor Info")
             })
             .count()
     };
     let before_rejection = rejected_warning_count(&shell);
-    let invalid = source(&marker, "invalid", "Invalid").replace("\"Invalid inspector\"", "null!");
-    std::fs::write(&source_path, invalid).unwrap();
+    let rejected = source(&marker, "rejected", "Rejected").replace(
+        "// STATIC_MENU_ITEM",
+        "[MenuItem(\"Managed/Show Managed Editor Info\")] private static void Duplicate() { }",
+    );
+    std::fs::write(&source_path, rejected).unwrap();
     assert_eq!(
         shell.rebuild(BuildFixture::Scripts),
         EditorJobStatus::Succeeded
@@ -119,7 +125,7 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     assert_eq!(*shell.declarations.borrow(), active);
     shell.assert_generation(Some(("second", "Second")));
     assert_command(&marker, "second", "Second");
-    assert!(crate::managed_editor::execute_command("shell.reload.invalid").is_err());
+    assert!(crate::managed_editor::execute_command("shell.reload.rejected").is_err());
     assert_eq!(rejected_warning_count(&shell), before_rejection + 1);
 
     std::fs::write(&source_path, "").unwrap();

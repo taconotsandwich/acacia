@@ -331,6 +331,8 @@ namespace Acacia.SourceGenerator
                 }
             });
 
+            RegisterEditorDeclarations(context);
+
             IncrementalValuesProvider<InterfaceViolation?> violationProvider =
                 context.SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,

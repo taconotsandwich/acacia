@@ -850,7 +850,7 @@ files = [
   "Authoring.cs",
   "CallbackEditorHostTransport.cs",
   "EditorAssets.cs",
-  "EditorPlugin.cs",
+  "EditorDeclarations.cs",
   "EditorPluginBootstrap.cs",
   "EditorPluginLoadContext.cs",
   "EditorPluginLiveHost.cs",

@@ -107,6 +107,14 @@ expression: document
       "typeName": "Fixture.Build.StripDebugSymbols"
     }
   ],
+  "hooks": [
+    {
+      "kind": "codeInitializing",
+      "typeName": "AcaciaEditorHostFixture.FixtureHooks",
+      "method": "Initialize",
+      "order": 0
+    }
+  ],
   "loadedPluginAssemblies": [
     "acacia_editor_host_fixture"
   ]

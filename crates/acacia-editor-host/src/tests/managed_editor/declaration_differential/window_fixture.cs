@@ -1,19 +1,22 @@
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 
-public sealed class WindowFixture : EditorPlugin
+public static class WindowFixture
 {
     internal static void Log(string message) => System.IO.File.AppendAllText(MARKER, "GENERATION:" + message + "\n");
-    public override void OnEnable(EditorPluginContext editor)
+
+    [OnCodeInitializing]
+    private static void Initialize()
     {
         foreach (var id in new[] { "main", "failure", "self-close", "startup" })
-            editor.Windows.Register(new EditorWindowDescriptor(id, "GENERATION " + id, "Fixture", DockArea.Right), () => new FixtureWindow(id));
-        editor.Commands.Register(new CommandDescriptor("open", "Open", "Fixture", ""), _ => EditorWindowRegistry.Open("main"));
-        editor.Commands.Register(new CommandDescriptor("close", "Close", "Fixture", ""), _ => FixtureWindow.Main!.Close());
+            EditorWindowRegistry.Register(new EditorWindowDescriptor(id, "GENERATION " + id, "Fixture", DockArea.Right), () => new FixtureWindow(id));
+        EditorCommands.Register(new CommandDescriptor("open", "Open", "Fixture", ""), _ => EditorWindowRegistry.Open("main"));
+        EditorCommands.Register(new CommandDescriptor("close", "Close", "Fixture", ""), _ => FixtureWindow.Main!.Close());
         EditorWindowRegistry.Open("startup");
-        FAILURE
     }
-    public override void OnDisable(EditorPluginContext editor) => Log("plugin-disable");
+
+    [OnCodeDeinitializing]
+    private static void Deinitialize() => Log("deinitialize");
 }
 
 public sealed class FixtureWindow(string id) : EditorWindow

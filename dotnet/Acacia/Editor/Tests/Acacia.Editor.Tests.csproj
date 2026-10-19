@@ -15,6 +15,11 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Acacia.Editor.csproj" />
+    <!-- The generator lists this assembly's editor declarations, the table the
+         plugin tests load it through. -->
+    <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
   <PropertyGroup>
     <AcaciaWorkspaceRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../..'))</AcaciaWorkspaceRoot>

@@ -1,15 +1,16 @@
 use acacia_script_rs::editor::{
     EditorAssetAction, EditorAssetPreviewProvider, EditorBuildProcessor, EditorCommand,
-    EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorInspectorEditor,
-    EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorShortcut, EditorTool, EditorWindow,
-    EDITOR_DECLARATIONS,
+    EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorHook,
+    EditorInspectorEditor, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorShortcut,
+    EditorTool, EditorWindow, EDITOR_DECLARATIONS,
 };
 
 use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
-    EditorWindowDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
-    ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
+    ComponentTypeDeclaration, EditorHookDeclaration, EditorOverlayDeclaration,
+    EditorToolDeclaration, EditorWindowDeclaration, InspectorEditorDeclaration,
+    ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
+    NodeCreationDeclaration, ShortcutDeclaration, EDITOR_HOOK_KINDS,
 };
 
 /// Render the editor extensions linked into this project image.
@@ -24,11 +25,12 @@ pub(crate) fn declarations_json(
     serde_json::to_string(&declarations_from(entries))
 }
 
-/// Group `entries` into the eleven declaration lists, in a stable order.
+/// Group `entries` into the twelve declaration lists, in a stable order.
 ///
 /// The entries are sorted once, by [`ordering_key`], and then appended in that
 /// order; because the key leads with the kind, each list comes out sorted by
-/// the rest of the key without a second pass.
+/// the rest of the key without a second pass. Hooks then take the run order:
+/// by hook kind and `order`, ties kept in that name order.
 pub(crate) fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorDeclarations {
     let mut sorted: Vec<EditorDeclaration> = entries.to_vec();
     sorted.sort_by_key(ordering_key);
@@ -65,8 +67,13 @@ pub(crate) fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorD
                     .build_processors
                     .push(build_processor_of(processor));
             }
+            EditorDeclarationKind::Hook(hook) => document.hooks.push(hook_of(hook)),
         }
     }
+
+    document
+        .hooks
+        .sort_by_key(|hook| (hook_kind_index(&hook.kind), hook.order));
 
     plugins.sort_unstable();
     plugins.dedup();
@@ -90,6 +97,7 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, &'static str, &'static str, &
         EditorDeclarationKind::Overlay(overlay) => (8, overlay.id, ""),
         EditorDeclarationKind::InspectorEditor(editor) => (9, editor.id, ""),
         EditorDeclarationKind::BuildProcessor(processor) => (10, processor.type_name, ""),
+        EditorDeclarationKind::Hook(hook) => (11, hook.type_name, hook.method),
     };
     (kind, primary, secondary, entry.plugin)
 }
@@ -195,6 +203,24 @@ fn build_processor_of(processor: &EditorBuildProcessor) -> ManagedTypeDeclaratio
     ManagedTypeDeclaration {
         type_name: processor.type_name.to_string(),
     }
+}
+
+fn hook_of(hook: &EditorHook) -> EditorHookDeclaration {
+    EditorHookDeclaration {
+        kind: hook.kind.to_string(),
+        type_name: hook.type_name.to_string(),
+        method: hook.method.to_string(),
+        order: hook.order,
+    }
+}
+
+/// Where `kind` runs among the hook kinds; an unknown kind sorts last and is
+/// refused when the document is validated.
+fn hook_kind_index(kind: &str) -> usize {
+    EDITOR_HOOK_KINDS
+        .iter()
+        .position(|known| *known == kind)
+        .unwrap_or(EDITOR_HOOK_KINDS.len())
 }
 
 fn component_of(component: &EditorComponentType) -> ComponentTypeDeclaration {

@@ -153,9 +153,9 @@ pub struct BuildOutcome {
     pub descriptor_level: Option<ConsoleLevel>,
     /// Path to the freshly built game script assembly (`<output_dir>/<AssemblyName>.dll`),
     /// resolved from the same csproj the build just compiled. Lets a caller treat the
-    /// project's own compiled scripts as a Managed-editor plugin assembly (an
-    /// `EditorPlugin` subclass authored in the project can only be discovered once its
-    /// assembly is on disk) without re-deriving the assembly name convention.
+    /// project's own compiled scripts as a Managed-editor plugin assembly (editor
+    /// extensions authored in the project can only be loaded once their assembly
+    /// is on disk) without re-deriving the assembly name convention.
     pub script_assembly_path: PathBuf,
 }
 

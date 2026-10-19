@@ -28,6 +28,8 @@ internal sealed class NativeEditorHost : IEditorHost
         this.presentWindows = presentWindows;
     }
 
+    internal ManagedEditorWindowHost Windows => editorWindows;
+
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
         if (!presentWindows && request.Api is
@@ -175,6 +177,22 @@ internal sealed class ManagedInspectorEditorRegistry
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
                 "Inspector editor descriptor id cannot be empty.");
+        }
+
+        // Hooks register after the old code has stopped, so a value the
+        // declaration document cannot carry fails only this registration.
+        if (string.IsNullOrWhiteSpace(descriptor.DisplayName))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.InvalidArguments,
+                $"Inspector editor '{descriptor.Id}' must have a display name.");
+        }
+
+        if (descriptor.ComponentType.IsEmpty || descriptor.ComponentType.DisplayName is null)
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.InvalidArguments,
+                $"Inspector editor '{descriptor.Id}' must name its component type.");
         }
 
         editors[descriptor.Id] = new RegisteredInspectorEditor(descriptor, factory);

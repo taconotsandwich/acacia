@@ -1,8 +1,10 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -57,5 +59,59 @@ public sealed class EditorPluginLiveHostTests
         if (response is null) return -1;
         if (capacity >= response.Length) Marshal.Copy(response, 0, output, response.Length);
         return response.Length;
+    }
+
+    [Fact]
+    public void Reload_RestoresSerializedWindowFieldsBeforeOnEnable()
+    {
+        var paths = new[] { typeof(RestoredWindow).Assembly.Location };
+        var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths);
+        EditorPluginBootstrap.EditorPluginStartupSession? next = null;
+        try
+        {
+            first.Invoke(() => EditorWindowRegistry.Open(RestoredWindow.Id));
+            var before = first.Windows.OpenWindow(RestoredWindow.Id)!;
+            SetField(before, nameof(RestoredWindow.Count), 7);
+            SetField(before, "label", "kept");
+            SetField(before, nameof(RestoredWindow.Transient), 3);
+
+            next = EditorPluginBootstrap.ReloadForTesting(first, paths);
+
+            var after = next.Windows.OpenWindow(RestoredWindow.Id)!;
+            Assert.NotSame(before.GetType(), after.GetType());
+            Assert.Equal(
+                "7|kept|0",
+                after.GetType().GetField(nameof(RestoredWindow.SeenOnEnable))!.GetValue(after));
+        }
+        finally
+        {
+            next?.Dispose();
+            first.Dispose();
+        }
+    }
+
+    private static void SetField(object target, string name, object value) =>
+        target.GetType()
+            .GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .SetValue(target, value);
+
+    // Kept across a reload: the public and [SerializeField] fields. Not kept:
+    // the [NonSerialized] ones, which start fresh in the new instance.
+    public sealed class RestoredWindow : EditorWindow
+    {
+        public const string Id = "acacia.tests.reload.window";
+
+        public int Count;
+        [SerializeField] private string label = "default";
+        [NonSerialized] public int Transient;
+        [NonSerialized] public string SeenOnEnable = "";
+
+        public override void OnEnable() => SeenOnEnable = $"{Count}|{label}|{Transient}";
+
+        [OnCodeInitializing]
+        private static void Register() =>
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor(Id, "Restored", "Tests", DockArea.Right),
+                () => new RestoredWindow());
     }
 }

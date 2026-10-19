@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::hash::Hash;
 use std::sync::OnceLock;
 
+mod declared_menu_items;
 #[cfg(all(
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-ui"
@@ -15,7 +16,7 @@ mod managed_reload;
 mod recovery;
 mod windows;
 
-static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 use super::*;
 
@@ -26,10 +27,10 @@ use super::*;
 /// declaration. Naming the fixture assembly after the Rust fixture's plugin is
 /// what lets that field take part in the comparison like every other: the
 /// difference against the pluginless document is this one name on both sides.
-const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
+pub(super) const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
 
 /// The C# fixture plugin, kept beside this module as real C# so it reads and
-/// diffs as C#. It declares the same eleven declarations as the Rust fixture in
+/// diffs as C#. It declares the same twelve declarations as the Rust fixture in
 /// [`super::rust_producer`].
 const FIXTURE_PLUGIN_SOURCE: &str = include_str!("fixture_plugin.cs");
 
@@ -75,7 +76,7 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     );
 }
 
-/// The eleven kinds, each with exactly one entry, so an empty or partial
+/// The twelve kinds, each with exactly one entry, so an empty or partial
 /// difference can never pass the byte comparison by being empty on both sides.
 fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
     for (kind, count) in [
@@ -90,6 +91,7 @@ fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
         ("overlays", added.overlays.len()),
         ("inspectorEditors", added.inspector_editors.len()),
         ("buildProcessors", added.build_processors.len()),
+        ("hooks", added.hooks.len()),
     ] {
         assert_eq!(
             count, 1,
@@ -154,6 +156,13 @@ fn added_declarations(
             &builtin.build_processors,
             |entry| entry.type_name.clone(),
         ),
+        hooks: added(&with_fixture.hooks, &builtin.hooks, |entry| {
+            (
+                entry.kind.clone(),
+                entry.type_name.clone(),
+                entry.method.clone(),
+            )
+        }),
         loaded_plugin_assemblies: added(
             &with_fixture.loaded_plugin_assemblies,
             &builtin.loaded_plugin_assemblies,
@@ -210,7 +219,7 @@ fn pretty(json: &str) -> String {
 /// looks under the current directory, which for a cargo test is the crate
 /// directory and never the workspace root, so the workspace's build is handed to
 /// the host through the environment variable that same function reads.
-fn managed_editor_dir() -> PathBuf {
+pub(super) fn managed_editor_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         if let Some(dir) = resolve_dotnet_dir() {
@@ -249,7 +258,11 @@ fn managed_editor_dir() -> PathBuf {
 /// editor's csproj: the differential compares against the editor the host loads,
 /// and referencing what is already built keeps the fixture build to one small
 /// assembly with nothing to restore.
-fn build_fixture_assembly(dotnet_dir: &Path, directory: &Path, plugin_source: &str) -> PathBuf {
+pub(super) fn build_fixture_assembly(
+    dotnet_dir: &Path,
+    directory: &Path,
+    plugin_source: &str,
+) -> PathBuf {
     let project = directory.join("fixture.csproj");
     write(&project, &fixture_project(dotnet_dir));
     write(&directory.join("FixturePlugin.cs"), plugin_source);
@@ -269,7 +282,7 @@ fn build_fixture_assembly(dotnet_dir: &Path, directory: &Path, plugin_source: &s
     assembly
 }
 
-fn fixture_project(dotnet_dir: &Path) -> String {
+pub(super) fn fixture_project(dotnet_dir: &Path) -> String {
     let mut references: Vec<String> = std::fs::read_dir(dotnet_dir)
         .expect("read the managed editor directory")
         .filter_map(|entry| entry.ok())
@@ -305,12 +318,37 @@ fn fixture_project(dotnet_dir: &Path) -> String {
          <Nullable>enable</Nullable>\n    \
          <ImplicitUsings>enable</ImplicitUsings>\n    \
          <GenerateDocumentationFile>false</GenerateDocumentationFile>\n  \
-         </PropertyGroup>\n  <ItemGroup>\n{}\n  </ItemGroup>\n</Project>\n",
-        references.join("\n")
+         </PropertyGroup>\n  <ItemGroup>\n{}\n    <Analyzer Include=\"{}\" />\n  </ItemGroup>\n</Project>\n",
+        references.join("\n"),
+        source_generator_dll().display()
     )
 }
 
-fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
+/// The source generator, built once per test run so the fixture lists its
+/// editor declarations through the generator this tree has, as a project
+/// build does.
+fn source_generator_dll() -> PathBuf {
+    static DLL: OnceLock<PathBuf> = OnceLock::new();
+    DLL.get_or_init(|| {
+        let workspace = workspace_root();
+        dotnet_build(
+            &workspace.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj"),
+            &workspace,
+            &[],
+        );
+        let dll = workspace
+            .join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll");
+        assert!(
+            dll.is_file(),
+            "the source generator build must produce {}",
+            dll.display()
+        );
+        dll
+    })
+    .clone()
+}
+
+pub(super) fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
     let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("the pinned .NET SDK must be available to build the C# fixture");
     let output = sdk
@@ -341,7 +379,7 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn write(path: &Path, contents: &str) {
+pub(super) fn write(path: &Path, contents: &str) {
     std::fs::write(path, contents)
         .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }
