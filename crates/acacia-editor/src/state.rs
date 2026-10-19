@@ -146,7 +146,7 @@ pub(crate) use field_kinds::editor_kind_for_field;
 pub(crate) use field_kinds::LAYER_COUNT;
 pub use field_kinds::{
     asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names,
-    format_layer_mask_summary, resolve_layer_names,
+    format_layer_mask_summary, inspector_attribute_keys, resolve_layer_names,
 };
 pub(crate) use field_kinds::{reference_picker_display, reference_type_option_values};
 pub use field_path::ComponentArrayOp;

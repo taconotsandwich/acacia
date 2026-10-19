@@ -89,6 +89,7 @@
     <Compile Include="IGeneratedScriptMethods.cs" />
     <Compile Include="ILifecycle.cs" />
     <Compile Include="IconAttribute.cs" />
+    <Compile Include="InspectorAttribute.cs" />
     <Compile Include="InspectorNameAttribute.cs" />
     <Compile Include="InspectorOrderAttribute.cs" />
     <Compile Include="InvalidEntityException.cs" />

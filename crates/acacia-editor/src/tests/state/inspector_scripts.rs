@@ -196,6 +196,34 @@ fn flags_attribute_names_reads_marker_and_explicit_names() {
 }
 
 #[test]
+fn custom_inspector_attribute_keeps_the_default_row() {
+    // A project's own InspectorAttribute subclass reaches the descriptor by
+    // its key. The field reports it and keeps the row its type and engine
+    // attributes give it.
+    let slider = "script://GameAssembly/MyGame.RangeSliderAttribute";
+    let secret = "script://GameAssembly/MyGame.SecretAttribute";
+    let mut field = acacia_api_desc::field_descriptor!("layers", "Layers", FieldType::U32);
+    field.attributes.push(acacia_api_desc::FieldAttribute {
+        name: slider.to_string(),
+        arguments: serde_json::json!({ "min": 0.0, "max": 90.0 }),
+    });
+    field
+        .attributes
+        .push(acacia_api_desc::FieldAttribute::marker("Flags"));
+    field
+        .attributes
+        .push(acacia_api_desc::FieldAttribute::marker(secret));
+    assert_eq!(
+        inspector_attribute_keys(&field).collect::<Vec<_>>(),
+        [slider, secret]
+    );
+    assert_eq!(editor_kind_for_descriptor_field(&field).0, "flags");
+
+    let plain = acacia_api_desc::field_descriptor!("speed", "Speed", FieldType::F32);
+    assert_eq!(inspector_attribute_keys(&plain).count(), 0);
+}
+
+#[test]
 fn layer_mask_summary_formats_none_all_single_and_overflow() {
     let names = vec![
         "Default".to_string(),

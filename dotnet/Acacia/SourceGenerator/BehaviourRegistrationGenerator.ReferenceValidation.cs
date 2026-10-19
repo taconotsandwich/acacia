@@ -329,44 +329,73 @@ namespace Acacia.SourceGenerator
             };
 
         /// <summary>
-        /// Collects property attribute metadata from a field symbol by matching against known
-        /// inspector attribute names and extracting constructor argument values.
+        /// Collects property attribute metadata from a field symbol: the known engine inspector
+        /// attributes by their kind, and every <c>InspectorAttribute</c> subclass by its
+        /// descriptor key, each with its argument values.
         /// </summary>
         private static List<FieldAttributeData> CollectFieldAttributes(IFieldSymbol field)
         {
             var result = new List<FieldAttributeData>();
             foreach (var attr in field.GetAttributes())
             {
-                string? attrName = attr.AttributeClass?.Name;
-                if (attrName == null)
+                INamedTypeSymbol? attrClass = attr.AttributeClass;
+                if (attrClass == null)
                     continue;
 
-                if (!KnownPropertyAttributes.TryGetValue(attrName, out var info))
-                    continue;
-                if (!IsExactEngineType(attr.AttributeClass, attrName))
-                    continue;
-
-                var parameters = new Dictionary<string, string>();
-                var jsonParameters = new Dictionary<string, string>();
-                for (int i = 0; i < attr.ConstructorArguments.Length && i < info.ParamNames.Length; i++)
+                if (KnownPropertyAttributes.TryGetValue(attrClass.Name, out var info) &&
+                    IsExactEngineType(attrClass, attrClass.Name))
                 {
-                    string paramName = info.ParamNames[i];
-                    TypedConstant arg = attr.ConstructorArguments[i];
-                    string? literal = TypedConstantToLiteral(arg);
-                    if (literal != null)
-                    {
-                        parameters[paramName] = literal;
-                    }
-                    string? json = TypedConstantToJson(arg);
-                    if (json != null)
-                    {
-                        jsonParameters[paramName] = json;
-                    }
+                    result.Add(FieldAttributeFrom(info.Kind, attr, info.ParamNames, includeNamed: false));
                 }
-
-                result.Add(new FieldAttributeData(info.Kind, parameters, jsonParameters));
+                else if (InheritsFrom(attrClass, "InspectorAttribute"))
+                {
+                    string[] paramNames = attr.AttributeConstructor?.Parameters
+                        .Select(parameter => parameter.Name)
+                        .ToArray() ?? Array.Empty<string>();
+                    string fullName = attrClass.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
+                    result.Add(FieldAttributeFrom(ScriptDescriptorKey(fullName), attr, paramNames, includeNamed: true));
+                }
             }
             return result;
+        }
+
+        // The constructor arguments by `paramNames`, then (for a project's own
+        // attribute) the named arguments by their member names.
+        private static FieldAttributeData FieldAttributeFrom(
+            string kind,
+            AttributeData attr,
+            string[] paramNames,
+            bool includeNamed)
+        {
+            var parameters = new Dictionary<string, string>();
+            var jsonParameters = new Dictionary<string, string>();
+            void Add(string name, TypedConstant arg)
+            {
+                string? literal = TypedConstantToLiteral(arg);
+                if (literal != null)
+                {
+                    parameters[name] = literal;
+                }
+                string? json = TypedConstantToJson(arg);
+                if (json != null)
+                {
+                    jsonParameters[name] = json;
+                }
+            }
+
+            for (int i = 0; i < attr.ConstructorArguments.Length && i < paramNames.Length; i++)
+            {
+                Add(paramNames[i], attr.ConstructorArguments[i]);
+            }
+            if (includeNamed)
+            {
+                foreach (KeyValuePair<string, TypedConstant> named in attr.NamedArguments)
+                {
+                    Add(named.Key, named.Value);
+                }
+            }
+
+            return new FieldAttributeData(kind, parameters, jsonParameters);
         }
 
         /// <summary>

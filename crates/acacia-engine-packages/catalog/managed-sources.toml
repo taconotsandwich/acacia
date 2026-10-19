@@ -106,6 +106,7 @@ files = [
   "IGeneratedScriptMethods.cs",
   "ILifecycle.cs",
   "IconAttribute.cs",
+  "InspectorAttribute.cs",
   "InspectorNameAttribute.cs",
   "InspectorOrderAttribute.cs",
   "InvalidEntityException.cs",
