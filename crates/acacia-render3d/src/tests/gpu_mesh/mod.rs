@@ -11,6 +11,7 @@ fn cached_mesh() -> GpuMesh {
         vertex_count: 3,
         index_count: 3,
         vertex_format: VertexFormat::Position,
+        lightmap_uv_buffer: None,
     }
 }
 
@@ -148,3 +149,5 @@ fn invalidate_mesh_gpu_cache_system_reads_asset_events() {
 
     assert!(app.world.resource::<MeshGpuStore>().is_empty());
 }
+
+mod lightmap_uv;

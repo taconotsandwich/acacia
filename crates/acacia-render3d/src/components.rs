@@ -207,6 +207,7 @@ fn upload_billboard_mesh(
         vertex_count: vertices.len() as u32,
         index_count: indices.len() as u32,
         vertex_format: VertexFormat::PositionNormalUv,
+        lightmap_uv_buffer: None,
     }
 }
 

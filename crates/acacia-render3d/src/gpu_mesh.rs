@@ -17,6 +17,10 @@ pub struct GpuMesh {
     pub vertex_count: u32,
     pub index_count: u32,
     pub vertex_format: VertexFormat,
+    /// The mesh's lightmap UVs as a vertex stream of their own, one
+    /// `[f32; 2]` per vertex, when it has them. Kept out of `vertex_buffer`
+    /// so a mesh without a lightmap pays nothing for one.
+    pub lightmap_uv_buffer: Option<BufferHandle>,
 }
 
 /// ECS resource that caches GPU-uploaded meshes. Lazily uploads on first use.
@@ -76,12 +80,22 @@ impl MeshGpuStore {
             acacia_gpu::BufferUsages::INDEX | acacia_gpu::BufferUsages::COPY_SRC,
         );
 
+        let lightmap_uv_buffer = mesh.lightmap_uvs().map(|uvs| {
+            buffers.create_init(
+                gpu,
+                "mesh_lightmap_uv",
+                bytemuck::cast_slice(uvs),
+                acacia_gpu::BufferUsages::VERTEX | acacia_gpu::BufferUsages::COPY_SRC,
+            )
+        });
+
         let gpu_mesh = GpuMesh {
             vertex_buffer,
             index_buffer,
             vertex_count: mesh.vertex_count() as u32,
             index_count: mesh.index_count() as u32,
             vertex_format: mesh.vertex_format,
+            lightmap_uv_buffer,
         };
 
         self.meshes.insert(id, gpu_mesh);
@@ -93,6 +107,9 @@ impl MeshGpuStore {
         if let Some(gpu_mesh) = self.meshes.remove(&id) {
             let _ = buffers.destroy(gpu_mesh.vertex_buffer);
             let _ = buffers.destroy(gpu_mesh.index_buffer);
+            if let Some(buffer) = gpu_mesh.lightmap_uv_buffer {
+                let _ = buffers.destroy(buffer);
+            }
             true
         } else {
             false
