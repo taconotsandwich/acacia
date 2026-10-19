@@ -80,3 +80,49 @@ fn loading_names_an_id_that_is_no_imported_ui_document() {
     let error = load_editor_ui_document(project.path(), unknown).unwrap_err();
     assert!(error.contains(&unknown.to_string()), "{error}");
 }
+
+#[test]
+fn a_changed_document_moves_on_and_loads_its_new_content() {
+    let project = imported_project(&[
+        (
+            "assets/editor/palette.html",
+            "<html><body><button>Paint</button></body></html>",
+        ),
+        (
+            "assets/ui/hud.html",
+            "<html><body><p>Score</p></body></html>",
+        ),
+    ]);
+    let palette = asset_id(project.path(), "assets/editor/palette.html");
+    let hud = asset_id(project.path(), "assets/ui/hud.html");
+    let mut documents = EditorUiDocuments::default();
+    let loaded = documents.load(project.path(), palette).unwrap();
+    assert_eq!(text_of(&loaded.document), "Paint");
+
+    let source = project.path().join("assets/editor/palette.html");
+    std::fs::write(&source, "<html><body><button>Erase</button></body></html>").unwrap();
+    let service = import_service(project.path());
+    service.import_file(&source).unwrap();
+    service.shutdown().unwrap();
+
+    documents.refresh_imported_assets(&[hud], &[]);
+    assert_eq!(
+        documents.revision(palette),
+        Some(loaded.revision),
+        "only another document changed"
+    );
+    assert_eq!(
+        documents.revision(hud),
+        None,
+        "the editor never loaded the HUD"
+    );
+    documents.refresh_imported_assets(&[hud, palette], &[]);
+    assert_eq!(documents.revision(palette), Some(loaded.revision + 1));
+
+    let reloaded = documents.load(project.path(), palette).unwrap();
+    assert_eq!(reloaded.revision, loaded.revision + 1);
+    assert_eq!(text_of(&reloaded.document), "Erase");
+
+    documents.refresh_imported_assets(&[], &[palette]);
+    assert_eq!(documents.revision(palette), Some(loaded.revision + 2));
+}

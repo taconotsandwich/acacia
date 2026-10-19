@@ -215,6 +215,15 @@ impl SessionState {
             now,
         );
         background.builds.complete_extensions(services);
+        // An editor UI document the import changed moves on, so the window
+        // showing it loads it again.
+        services
+            .editor_ui_documents()
+            .borrow_mut()
+            .refresh_imported_assets(
+                &background.imported_assets.changed,
+                &background.imported_assets.removed,
+            );
         let surface = crate::game_view_metrics::game_view_surface_metrics(
             metrics.game_view,
             metrics.world,
