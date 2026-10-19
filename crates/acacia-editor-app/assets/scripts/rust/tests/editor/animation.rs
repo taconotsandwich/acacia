@@ -60,7 +60,7 @@ duration = 0.125
     .unwrap();
     let (mut app, thread, entity) = fixture_from(thread);
     asset_preview::show(&mut app, "assets", "animation");
-    settle(&mut app);
+    run_until_idle(&mut app);
     (temp, app, thread, entity, source)
 }
 
@@ -95,7 +95,7 @@ fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, text: &str) 
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(app);
+    run_until_idle(app);
     assert_eq!(text_value(app, entity, id), text);
 }
 
@@ -141,10 +141,10 @@ fn animation_timing_fields_commit_on_enter_or_blur_and_preserve_history() {
     );
     let after_duration = std::fs::read(&source).unwrap();
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), after_rate);
     thread.handle().command(|session| session.redo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), after_duration);
     type_value(&mut app, entity, "animation-key-duration", "invalid");
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
@@ -204,12 +204,12 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
     };
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!((thread.handle().read().snapshot.animation_selection.playhead - 0.1875).abs() < 0.001);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, start, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!((thread.handle().read().snapshot.animation_selection.playhead - 0.1875).abs() < 0.001);
     // A scrub outlives its window's focus, as Slint's press does: one that
     // starts without focus, or loses it, still follows the pointer.
@@ -223,16 +223,16 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
         pointer_frame(&mut app, start, true);
         if focus_lost_mid_drag {
             window_focus(&mut app, false);
-            settle(&mut app);
+            run_until_idle(&mut app);
         }
         pointer_frame(&mut app, end, true);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert!(
             (thread.handle().read().snapshot.animation_selection.playhead - 0.1875).abs() < 0.001,
             "{focus_lost_mid_drag}"
         );
         pointer_frame(&mut app, end, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
     }
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
@@ -253,7 +253,7 @@ fn animation_drafts_cancel_on_escape_hide_and_selection_change() {
                     .handle()
                     .with_session(|session| session.select_animation_key(1))
                     .unwrap();
-                settle(&mut app);
+                run_until_idle(&mut app);
                 viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
             }
             _ => unreachable!(),
@@ -262,7 +262,7 @@ fn animation_drafts_cancel_on_escape_hide_and_selection_change() {
         if reason == "hide" {
             asset_preview::show(&mut app, "assets", "animation");
         }
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(text_value(&app, entity, "animation-key-duration"), "0.125");
     }
     app.shutdown().unwrap();
@@ -291,7 +291,7 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
         })
         .unwrap();
     let authored = std::fs::read(&clip).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
     assert_eq!(text_value(&app, entity, "animation-sample-rate"), "30");
     assert_eq!(std::fs::read(&source).unwrap(), before);
@@ -318,7 +318,7 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
         60.0
     );
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read(&clip).unwrap(), authored);
     type_value(&mut app, entity, "animation-sample-rate", "48");
     let handle = app
@@ -330,7 +330,7 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
-    settle(&mut app);
+    run_until_idle(&mut app);
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
     assert_eq!(std::fs::read(&clip).unwrap(), authored);
     assert_eq!(text_value(&app, entity, "animation-sample-rate"), "30");

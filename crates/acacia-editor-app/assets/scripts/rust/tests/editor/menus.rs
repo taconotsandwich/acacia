@@ -86,7 +86,7 @@ fn quick_click(leave: bool) {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let popup = document
@@ -113,7 +113,7 @@ fn leaving_the_window_keeps_the_menu_open() {
         },
     });
     app.update();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let popup = document
@@ -169,7 +169,7 @@ fn native_and_authored_menu_actions_share_undo_history() {
         .handle()
         .command(|session| session.create_node())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let count = thread.handle().read().snapshot.nodes.len();
     open(&mut app, entity, "menu-edit");
     let duplicate = point(&app, entity, "menu-edit", Some("duplicate"));
@@ -179,7 +179,7 @@ fn native_and_authored_menu_actions_share_undo_history() {
         .world
         .resource_mut::<WindowMenus>()
         .activate(PRIMARY_WINDOW_ID, "undo", false));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), count);
     assert!(app
         .world
@@ -201,26 +201,22 @@ fn opening_a_menu_keeps_text_commands_out_of_document_history() {
         .handle()
         .command(|session| session.create_node())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let count = thread.handle().read().snapshot.nodes.len();
-    app.world
-        .resource_mut::<Windows>()
-        .get_mut(PRIMARY_WINDOW_ID)
-        .unwrap()
-        .text_input_enabled = true;
+    let filter = point(&app, entity, "hierarchy-filter", None);
+    click_at(&mut app, filter);
+    // The menu's commands belong to the text context that opened it until the
+    // popup is dismissed, even once the popup takes native focus.
     open(&mut app, entity, "menu-edit");
-    // A popup takes native focus after opening. Its commands still belong to
-    // the context that opened it until the popup is dismissed.
-    app.world
-        .resource_mut::<Windows>()
-        .get_mut(PRIMARY_WINDOW_ID)
-        .unwrap()
-        .text_input_enabled = false;
-    settle(&mut app);
     let undo = point(&app, entity, "menu-edit", Some("undo"));
     click_at(&mut app, undo);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), count);
-    click_at(&mut app, [700.0, 400.0]);
+    // The menu offers no Undo to the filter, so the press left it open.
+    assert!(menu_keys::is_open(&app, entity, "menu-edit"));
+    // Escape closes it and gives the filter its focus back, and Tab moves that
+    // on to the World View, which takes no text.
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    viewport::keys(&mut app, &[("Tab", true), ("Tab", false)]);
     open(&mut app, entity, "menu-edit");
     let undo = point(&app, entity, "menu-edit", Some("undo"));
     click_at(&mut app, undo);
@@ -279,8 +275,8 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
         .resource_mut::<EditorDock>()
         .frames
         .insert(window.0, frame);
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
 
     assert!(
         !menu_bar_shown(&app),

@@ -77,7 +77,7 @@ fn hierarchy_disclosure_folds_without_changing_the_selection() {
             (parent, session.snapshot().selected_node_id)
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let collapsed = |thread: &SessionThread| {
         thread
             .handle()
@@ -118,7 +118,7 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
             session.snapshot().selected_node_id
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = point(&app, entity, "hierarchy", &selected, false);
     click_at(&mut app, row);
     key(&mut app, "F2");
@@ -134,7 +134,6 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
             .target,
         selected
     );
-    text_input(&mut app, true);
     let before = thread.handle().read().snapshot.nodes.len();
     key(&mut app, "Delete");
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
@@ -147,7 +146,6 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
         .rename
         .is_none());
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);
-    text_input(&mut app, false);
     click_at(&mut app, row);
     app.world
         .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
@@ -160,7 +158,7 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
     key(&mut app, "Delete");
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before - 1);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = point(&app, entity, "hierarchy", &selected, false);
     click_at(&mut app, row);
     key(&mut app, "Escape");

@@ -55,7 +55,7 @@ fn tap(key: &str) -> Vec<Report> {
 /// One platform frame carrying every report in `groups`, in order, routed as
 /// the host routes it: menu shortcuts first, then one update.
 fn frame(app: &mut App, groups: &[Vec<Report>]) {
-    let input = {
+    {
         let frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
         for report in groups.iter().flatten() {
@@ -73,19 +73,8 @@ fn frame(app: &mut App, groups: &[Vec<Report>]) {
                 kind,
             });
         }
-        frames.get(PRIMARY_WINDOW_ID).cloned()
-    };
-    if let Some(input) = input {
-        let text_focused = app
-            .world
-            .resource::<Windows>()
-            .get(PRIMARY_WINDOW_ID)
-            .is_some_and(|state| state.text_input_enabled);
-        app.world
-            .resource_mut::<acacia_window::WindowMenus>()
-            .route_shortcut(&input, text_focused, false);
     }
-    app.update();
+    host_frame(app);
 }
 
 /// Click the field `id`, type `first` in the frame the first key wakes the
@@ -119,13 +108,9 @@ fn typed(
     }
     let point = menus::point(&app, entity, id, None);
     click_at(&mut app, point);
-    // The platform turns text input on at the start of the frame after the
-    // click, which a window still drawing the click has the first key for.
-    text_input(&mut app, true);
     frame(&mut app, first);
     frame(&mut app, rest);
-    app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     (app, thread, entity)
 }
 
@@ -170,7 +155,7 @@ fn escape_in_a_new_project_field_keeps_its_text_and_the_dialog_and_drops_focus()
         assert_eq!(menu_keys::focused(&app, entity), field, "{id}");
         frame(&mut app, &[tap("Escape")]);
         app.world.resource_mut::<WindowInputFrames>().begin_frame();
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(text(&app, entity, id), before, "{id}");
         assert!(
             app.world

@@ -246,3 +246,94 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
             )));
     }
 }
+
+/// A button 100px wide with a label inside it, and a badge drawn over the
+/// button's right end that is no part of it.
+const PRESSED_BUTTON_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#target { position: absolute; left: 0; top: 0; width: 100px; height: 40px; padding: 0; border-width: 0; }
+#label { position: absolute; left: 40px; top: 10px; width: 20px; height: 20px; }
+#badge { position: absolute; left: 80px; top: 0; width: 20px; height: 40px; }
+</style></head><body><button id="target" data-action="activate"><span id="label"></span></button><div id="badge"></div></body></html>"#;
+
+/// Press the primary button at `press`, drift to `release` holding it, and let
+/// go there in an action frame of its own. Answers what the pointer was over
+/// as it let go.
+fn press_drift_release(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    press: [f32; 2],
+    release: [f32; 2],
+) -> Option<u32> {
+    pointer_frame(world, press, &["LeftButton"]);
+    pointer_frame(world, release, &["LeftButton"]);
+    let over = canvas(world, entity).hovered_node;
+    world.resource_mut::<UiActionStream>().begin_frame();
+    pointer_frame(world, release, &[]);
+    over
+}
+
+/// A mouse let go of over a descendant of the element it pressed clicks that
+/// element: the release is still inside it.
+#[test]
+fn click_lands_when_release_hits_a_descendant_of_the_pressed_element() {
+    let (mut world, entity) = input_canvas(PRESSED_BUTTON_DOC, 200, 100);
+    let target = node_index(&world, entity, "#target");
+    let label = node_index(&world, entity, "#label");
+    assert_eq!(
+        press_drift_release(&mut world, entity, [10.0, 20.0], [50.0, 20.0]),
+        Some(label),
+        "the pointer let go over the label"
+    );
+    assert_eq!(
+        addressed(&world, UiActionKind::Click),
+        vec![(entity, target)],
+        "the release inside the button clicks it"
+    );
+    assert_eq!(addressed(&world, UiActionKind::Command).len(), 1);
+}
+
+/// A mouse let go of over something drawn above the element it pressed still
+/// clicks that element, as long as it lets go inside it.
+#[test]
+fn click_lands_through_an_overlay_above_the_pressed_element() {
+    let (mut world, entity) = input_canvas(PRESSED_BUTTON_DOC, 200, 100);
+    let target = node_index(&world, entity, "#target");
+    let badge = node_index(&world, entity, "#badge");
+    assert_eq!(
+        press_drift_release(&mut world, entity, [10.0, 20.0], [90.0, 20.0]),
+        Some(badge),
+        "the pointer let go over the badge"
+    );
+    assert_eq!(
+        addressed(&world, UiActionKind::Click),
+        vec![(entity, target)],
+        "the release inside the button clicks it"
+    );
+    assert_eq!(addressed(&world, UiActionKind::Command).len(), 1);
+
+    // Let go of past the button's end, the press clicks nothing.
+    press_drift_release(&mut world, entity, [10.0, 20.0], [150.0, 20.0]);
+    assert_eq!(addressed(&world, UiActionKind::Click), Vec::new());
+}
+
+/// A mouse that pressed a part of a control and lets go elsewhere on it clicks
+/// the part it pressed, which the control's action answers: the press and the
+/// release are both the control's.
+#[test]
+fn click_lands_when_release_leaves_the_pressed_part_for_its_control() {
+    let (mut world, entity) = input_canvas(PRESSED_BUTTON_DOC, 200, 100);
+    let target = node_index(&world, entity, "#target");
+    let label = node_index(&world, entity, "#label");
+    assert_eq!(
+        press_drift_release(&mut world, entity, [50.0, 20.0], [20.0, 20.0]),
+        Some(target),
+        "the pointer let go over the button beside its label"
+    );
+    assert_eq!(
+        addressed(&world, UiActionKind::Click),
+        vec![(entity, label)],
+        "the release inside the button clicks the label it pressed"
+    );
+    assert_eq!(addressed(&world, UiActionKind::Command).len(), 1);
+}

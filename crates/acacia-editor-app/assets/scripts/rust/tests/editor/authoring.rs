@@ -26,7 +26,7 @@ pub(super) fn install_node(app: &mut App, thread: &SessionThread) {
             })
             .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
-    settle(app);
+    run_until_idle(app);
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
         .world
         .resource_mut::<WindowMenus>()
         .activate(PRIMARY_WINDOW_ID, "undo", false));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     menus::open(&mut app, entity, "menu-assets");
     let create = menus::point(
@@ -94,7 +94,7 @@ fn an_open_native_dialog_blocks_an_already_queued_creation() {
     app.world
         .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
         .dialog_open = true;
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     assert!(!app.world.resource_mut::<WindowMenus>().activate(
         PRIMARY_WINDOW_ID,
@@ -138,7 +138,7 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
         })
         .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
-    settle(&mut app);
+    run_until_idle(&mut app);
     // Slint's Managed items have no enabled binding: a command without a
     // handler stays enabled and reports why it cannot run.
     assert!(app.world.resource_mut::<WindowMenus>().activate(
@@ -146,7 +146,7 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
         "managed:fixture.command",
         false
     ));
-    settle(&mut app);
+    run_until_idle(&mut app);
     menus::open(&mut app, entity, "menu-managed");
     // Slint titles the item with its declared path, with no reason appended.
     assert_eq!(

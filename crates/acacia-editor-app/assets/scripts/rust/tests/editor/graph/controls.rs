@@ -68,19 +68,19 @@ fn graph_slider_previews_then_commits_one_undo_and_accepts_keyboard_steps() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
     assert!(point(&app, entity, &key, "graph-property-slider-knob")[0] > start[0] + 20.0);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(factor(&thread), 1.0);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
     viewport::keys(&mut app, &[("ArrowRight", true), ("ArrowRight", false)]);
     assert!((factor(&thread) - 0.51).abs() < 0.00001);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -109,13 +109,13 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
-                settle(&mut app);
+                run_until_idle(&mut app);
             }
             _ => unreachable!(),
         }
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, start, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(
             std::fs::read_to_string(&source).unwrap(),
             before,
@@ -124,7 +124,7 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
         if reason == "hide" {
             asset_preview::show(&mut app, "viewport", "graph");
         }
-        settle(&mut app);
+        run_until_idle(&mut app);
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -139,7 +139,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let frame = thread
         .handle()
         .graph_frame(None, None, Some(OUTPUT.into()))
@@ -160,7 +160,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
         }
     }
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let dot = item(
         &app,
         entity,
@@ -178,11 +178,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     };
     let rejected = border(&app);
     assert!(rejected.r > 0.9 && rejected.g < 0.5, "{rejected:?}");
-    app.world
-        .resource_mut::<acacia_scripting_core::time::TimeResource>()
-        .elapsed += 1.0;
-    app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(&mut app);
+    wait(&mut app, 1.0);
     assert_ne!(border(&app), rejected);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
     app.shutdown().unwrap();
@@ -200,7 +196,7 @@ fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
         .handle()
         .command(|session| session.set_graph_viewport([-50.0, -50.0], 0.5))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let start = point(&app, entity, &format!("port:{OUTPUT}"), "graph-port-dot");
     let mut end = point(&app, entity, &format!("port:{INPUT}"), "graph-port-dot");
     let dot = item(
@@ -222,7 +218,7 @@ fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         thread
             .handle()

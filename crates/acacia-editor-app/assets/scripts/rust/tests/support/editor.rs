@@ -1,4 +1,4 @@
-use acacia_app::App;
+use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, Time};
 use acacia_editor_host::{
     project_init::empty_editor,
     session_thread::{SessionHandle, SessionThread},
@@ -13,7 +13,200 @@ use acacia_ui::{
     CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocumentLoader, RenderMode, UICanvas,
     UiDocumentStore, UiPlugin,
 };
-use acacia_window::{WindowCommands, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{
+    WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon,
+    WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMenus, WindowState, Windows,
+    PRIMARY_WINDOW_ID,
+};
+
+/// The most frames one wake of the editor may run. An editor that draws on
+/// demand settles in a few; one that asks for a frame on every frame never
+/// would, and that is a bug to report rather than a settle to wait out.
+pub const FRAME_CAP: usize = 16;
+
+/// How far the app's clock moves from one frame to the next. Something moving
+/// on that clock asks for every frame until it is done, and a host paces those
+/// frames by the display, so each frame here runs one refresh after the last.
+pub const FRAME_SECS: f32 = 1.0 / 60.0;
+
+/// Run the editor's frames after a wake the way a host that draws on demand
+/// runs them: until nothing asks for another. The caller woke the editor, with
+/// input or a change on the session thread, so one frame always runs.
+///
+/// Fails once [`FRAME_CAP`] frames still leave a frame asked for, naming what
+/// the last of them left behind that asks for the next.
+pub fn run_until_idle(app: &mut App) {
+    let demand = app.world.resource::<FrameDemand>().clone();
+    for _ in 1..FRAME_CAP {
+        host_frame(app);
+        if !demand.has_update_work() {
+            return;
+        }
+    }
+    let published = published_documents(app);
+    let commands = host_frame(app);
+    if !demand.has_update_work() {
+        return;
+    }
+    let news = published != published_documents(app)
+        || app
+            .world
+            .get_resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .is_some_and(|snapshot| !snapshot.command_results().is_empty());
+    let follow_ups = app
+        .world
+        .get_resource::<acacia_editor_ui::platform::EditorPlatform>()
+        .map(|platform| platform.follow_ups.clone())
+        .unwrap_or_default();
+    panic!(
+        "the editor still asks for a frame after {FRAME_CAP} frames; the last one {}, {}, asked \
+         for the next frame for {follow_ups:?} and queued the window commands {commands:?}",
+        if news {
+            "published snapshot news"
+        } else {
+            "published no snapshot news"
+        },
+        if unread_actions(app) {
+            "left actions unread"
+        } else {
+            "left no action unread"
+        },
+    );
+}
+
+/// Run one frame as the window backend runs it: take the demand it answers,
+/// [`FRAME_SECS`] after the last frame, route the menu shortcuts of the keys it
+/// holds, update, and carry out the window commands the update queued, which
+/// the frame answers with.
+///
+/// The next input frame starts at once, so input a test adds afterwards lands
+/// in the next frame, as input arriving between two frames does.
+pub fn host_frame(app: &mut App) -> Vec<WindowCommand> {
+    host_frame_after(app, FRAME_SECS)
+}
+
+/// [`host_frame`] for a frame `seconds` after the last, as a host runs the one
+/// it woke for once nothing had asked for a frame meanwhile.
+fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
+    app.world.resource::<FrameDemand>().take_work();
+    app.world
+        .resource_mut::<Time>()
+        .advance_seconds_before_schedule(seconds);
+    route_menu_shortcuts(app);
+    app.update();
+    let commands = std::mem::take(&mut app.world.resource_mut::<WindowCommands>().queue);
+    app.world.resource_mut::<WindowInputFrames>().begin_frame();
+    for command in &commands {
+        apply_window_command(app, command);
+    }
+    commands
+}
+
+/// Let `seconds` pass with nothing happening, then run the frame a host wakes
+/// for after them, a timer's or the next input's, and the frames it asks for.
+pub fn wait(app: &mut App, seconds: f32) {
+    app.world.resource_mut::<WindowInputFrames>().begin_frame();
+    host_frame_after(app, seconds);
+    if app.world.resource::<FrameDemand>().has_update_work() {
+        run_until_idle(app);
+    }
+}
+
+/// Activate the menu commands the frame's key presses are shortcuts of, before
+/// the update that reads them, as a host without a native menu bar does.
+fn route_menu_shortcuts(app: &mut App) {
+    let inputs: Vec<_> = app
+        .world
+        .resource::<WindowInputFrames>()
+        .iter()
+        .filter(|(_, input)| input.focused() && !input.key_presses().is_empty())
+        .map(|(id, input)| {
+            let text_focused = app
+                .world
+                .resource::<Windows>()
+                .get(id)
+                .is_some_and(|state| state.text_input_enabled);
+            (input.clone(), text_focused)
+        })
+        .collect();
+    let menus = app.world.resource_mut::<WindowMenus>();
+    for (input, text_focused) in inputs {
+        menus.route_shortcut(&input, text_focused, false);
+    }
+}
+
+/// Carry out one window command as the window backend does after the frame
+/// that queued it, recording what it changes in the window's state. A headless
+/// window has no clipboard, so a clipboard exchange is answered unavailable,
+/// in the next frame, which the answer asks for.
+fn apply_window_command(app: &mut App, command: &WindowCommand) {
+    match command {
+        WindowCommand::SetCursorVisible { id, visible } => {
+            update_window(app, *id, |state| state.cursor_visible = *visible)
+        }
+        WindowCommand::SetCursorGrab { id, mode } => {
+            update_window(app, *id, |state| state.cursor_grab = *mode)
+        }
+        WindowCommand::SetCursorIcon { id, icon } => update_window(app, *id, |state| {
+            if *icon == WindowCursorIcon::Hidden {
+                state.cursor_visible = false;
+            } else if state.cursor_icon == WindowCursorIcon::Hidden {
+                state.cursor_visible = true;
+            }
+            state.cursor_icon = *icon;
+        }),
+        WindowCommand::SetTextInputEnabled { id, enabled } => {
+            update_window(app, *id, |state| state.text_input_enabled = *enabled)
+        }
+        WindowCommand::SetImeCandidateArea { id, area } => {
+            update_window(app, *id, |state| state.ime_candidate_area = *area)
+        }
+        WindowCommand::ReadClipboardText { id, request }
+        | WindowCommand::WriteClipboardText { id, request, .. } => {
+            app.world
+                .resource_mut::<WindowInputFrames>()
+                .ingest(&WindowEvent {
+                    id: *id,
+                    kind: WindowEventKind::Clipboard(WindowClipboardResult {
+                        request: *request,
+                        outcome: WindowClipboardOutcome::Unavailable,
+                    }),
+                });
+            app.world.resource::<FrameDemand>().request_frame();
+        }
+        other => panic!("the editor queued {other:?}, which a headless window cannot carry out"),
+    }
+}
+
+fn update_window(app: &mut App, id: WindowId, change: impl Fn(&mut WindowState)) {
+    let windows = app.world.resource_mut::<Windows>();
+    let primary = windows.primary;
+    if let Some(state) = windows.get_mut(id) {
+        change(state);
+    }
+    if id == primary {
+        change(app.world.resource_mut::<WindowState>());
+    }
+}
+
+/// What the presentation snapshot holds for scripts to read.
+fn published_documents(app: &App) -> Option<(Vec<acacia_ui::script::UiDocumentSnapshot>, Vec<u8>)> {
+    app.world
+        .get_resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .map(|snapshot| (snapshot.documents().to_vec(), snapshot.arena().to_vec()))
+}
+
+/// Whether actions were raised that the editor's script has not read yet.
+fn unread_actions(app: &App) -> bool {
+    let (Some(stream), Some(cursor)) = (
+        app.world.get_resource::<acacia_ui::UiActionStream>(),
+        app.world
+            .get_resource::<acacia_ui::script::UiScriptActionCursor>(),
+    ) else {
+        return false;
+    };
+    stream.next_cursor() > cursor.cursor().get()
+}
 
 pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
     let markup = markup.replace(
@@ -94,6 +287,15 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
     assert!(document.set_loading());
     assert!(document.set_loaded(loaded));
     let mut app = App::new();
+    // The editor draws only when something changed
+    // (`settings/player/player.acaciadata`), and so do its tests.
+    {
+        let demand = app.world.resource::<FrameDemand>();
+        demand.set_update_mode(FrameUpdateMode::OnDemand);
+        demand.set_render_mode(FrameRenderMode::OnDemand);
+    }
+    // The app's clock, which only the frames move: one refresh each.
+    app.add_resource(Time::new());
     app.world.register_event::<acacia_loader::AssetEvent>();
     app.add_plugin(UiPlugin);
     let primary = WindowState {
@@ -184,9 +386,7 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
     app.world.add_component(entity, scripts);
     NativeScriptHost::attach_authored(&mut app).unwrap();
     app.run_once();
-    for _ in 0..3 {
-        app.update();
-    }
+    run_until_idle(&mut app);
     let area = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -212,8 +412,6 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
         .map(|leaf| dock.leaf(leaf))
         .collect();
     frame.splitters = dock.layout().splitters.clone();
-    for _ in 0..4 {
-        app.update();
-    }
+    run_until_idle(&mut app);
     (app, thread, entity)
 }

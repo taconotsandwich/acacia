@@ -29,7 +29,7 @@ pub(super) fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();
     pointer_frame(app, point, false);
-    settle(app);
+    run_until_idle(app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
@@ -52,7 +52,7 @@ fn native_asset_menu_forwards_file_requests_and_respects_modal_ownership() {
     use acacia_window::WindowMenus;
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     app.world.resource_mut::<WindowMenus>().set_native(true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let snapshot = thread.handle().read().snapshot;
     let asset = snapshot
         .assets
@@ -75,7 +75,7 @@ fn native_asset_menu_forwards_file_requests_and_respects_modal_ownership() {
             request.id,
             Ok(Some("asset-reveal".into()))
         ));
-        settle(&mut app);
+        run_until_idle(&mut app);
         let result = app.world.resource_mut::<EditorPlatform>().requests.pop();
         if blocked {
             assert!(result.is_none());
@@ -98,7 +98,7 @@ fn native_asset_menu_forwards_file_requests_and_respects_modal_ownership() {
         request.id,
         Ok(None)
     ));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(source.exists());
     assert!(app.world.resource::<EditorPlatform>().requests.is_empty());
     app.shutdown().unwrap();
@@ -214,7 +214,7 @@ fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
         })
     };
     command(&mut app, entity, "asset-context-create", "asset:material");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let waited = released.load(Ordering::SeqCst);
     let _ = stop.send(());
     watchdog.join().unwrap();
@@ -223,7 +223,7 @@ fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
         "the window drew its frames while the session was busy"
     );
     handle.with_session(|_| ()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let snapshot = handle.read().snapshot;
     let selected = snapshot
         .assets
@@ -258,7 +258,7 @@ fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
     );
     command(&mut app, entity, "asset-context-create", "asset:material");
     handle.with_session(|_| ()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let snapshot = handle.read().snapshot;
     let created = snapshot
         .assets
@@ -276,7 +276,7 @@ fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
         "selected"
     );
     handle.command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let snapshot = handle.read().snapshot;
     assert_eq!(snapshot.selected_asset_id, before);
     assert_eq!(
@@ -285,7 +285,7 @@ fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
     );
     assert!(snapshot.can_redo, "the undone selection is there to redo");
     handle.command(|session| session.redo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(handle.read().snapshot.selected_asset_id, created.id);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -351,7 +351,7 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
     assert!(result.is_success(), "{result:?}");
     assert!(destination.exists());
     assert!(!source.exists());
-    settle(&mut app);
+    run_until_idle(&mut app);
     context(&mut app, entity, Some(&asset.id));
     thread
         .handle()
@@ -401,7 +401,7 @@ fn an_item_clicked_while_a_sibling_submenu_is_open_runs() {
     }
     command(&mut app, entity, "asset-context-create", "asset:material");
     handle.with_session(|_| ()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let snapshot = handle.read().snapshot;
     assert_eq!(snapshot.assets.len(), count + 1);
     assert_eq!(snapshot.asset_browser_folder, "materials");

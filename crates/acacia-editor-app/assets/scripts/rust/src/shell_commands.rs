@@ -51,7 +51,10 @@ impl EditorShell {
                 platform.notifications.push(notification);
             }
             if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
-                commands.request_frame_after(std::time::Duration::ZERO);
+                self.follow_up.request(
+                    &mut commands,
+                    "the save notification shows on the next frame",
+                );
             }
             return Some(Ok(()));
         }

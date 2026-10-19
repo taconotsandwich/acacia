@@ -15,7 +15,7 @@ fn world_with_node(app: &mut App, thread: &SessionThread) -> String {
             session.snapshot().selected_node_id
         })
         .unwrap();
-    settle(app);
+    run_until_idle(app);
     node
 }
 
@@ -49,7 +49,7 @@ fn delete_and_backspace_delete_the_world_selection_anywhere_in_the_window() {
         .with_session(move |session| session.select_node(&node))
         .unwrap()
         .is_success());
-    settle(&mut app);
+    run_until_idle(&mut app);
     viewport::keys(
         &mut app,
         &[
@@ -83,14 +83,17 @@ fn text_fields_and_open_menus_keep_the_scope_keys() {
     let (mut app, thread, entity) = fixture();
     let node = world_with_node(&mut app, &thread);
     let before = node_count(&thread);
-    text_input(&mut app, true);
+    let filter = menus::point(&app, entity, "hierarchy-filter", None);
+    click_at(&mut app, filter);
     key(&mut app, "Delete");
     key(&mut app, "F2");
     key(&mut app, "Escape");
     assert_eq!(node_count(&thread), before);
     assert_eq!(renaming(&thread), None);
     assert_eq!(thread.handle().read().snapshot.selected_node_id, node);
-    text_input(&mut app, false);
+    // Tab moves focus from the filter on to the World View, which takes no
+    // text.
+    key(&mut app, "Tab");
     menus::open(&mut app, entity, "menu-edit");
     key(&mut app, "Delete");
     assert_eq!(node_count(&thread), before);
@@ -145,8 +148,8 @@ fn escape_clears_the_selection_in_a_floating_hierarchy_window() {
         .resource_mut::<EditorDock>()
         .frames
         .insert(window.0, frame);
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     viewport::keys_in(&mut app, window, &[("Escape", true), ("Escape", false)]);
     assert!(thread.handle().read().snapshot.selected_node_ids.is_empty());
     app.shutdown().unwrap();

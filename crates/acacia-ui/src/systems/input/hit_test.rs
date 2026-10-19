@@ -52,12 +52,15 @@ struct HitTestWalkState {
     reachable: bool,
 }
 
+/// Walk `idx`'s subtree in paint order, handing `hit` every element whose box
+/// holds the context's point where it is drawn and inside every clip above it,
+/// and whether a pointer there may hit that box.
 fn hit_test_node(
     context: &HitTestContext<'_>,
     idx: u32,
     walk_state: HitTestWalkState,
     clips: &mut ClipTree,
-    hovered_node: &mut Option<u32>,
+    hit: &mut impl FnMut(u32, bool),
 ) {
     let node = context.tree.node(idx);
     let style = context.tree.style(idx);
@@ -111,14 +114,13 @@ fn hit_test_node(
         // default, yet a `visibility: visible` descendant (its own computed
         // value) still tests as a hit -- so this gates the node itself while
         // recursion below keeps evaluating children.
-        if node.is_element()
-            && walk_state.reachable
-            && style.pointer_events.hits_box()
-            && style.visibility != Visibility::Hidden
-            && contains_point
-            && clips.contains(node_clip, context.point)
-        {
-            *hovered_node = Some(idx);
+        if node.is_element() && contains_point && clips.contains(node_clip, context.point) {
+            hit(
+                idx,
+                walk_state.reachable
+                    && style.pointer_events.hits_box()
+                    && style.visibility != Visibility::Hidden,
+            );
         }
         (
             crate::systems::coordinates::ChildSpace::from(coordinates),
@@ -166,54 +168,66 @@ fn hit_test_node(
                 reachable,
             },
             clips,
-            hovered_node,
+            hit,
         );
     });
 }
 
 pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) -> Option<u32> {
     let mut hovered_node = None;
+    walk_boxes_at(state, canvas_position, |idx, hittable| {
+        if hittable {
+            hovered_node = Some(idx);
+        }
+    });
+    hovered_node
+}
+
+/// Whether a release at `canvas_position` lets go inside what `pressed` is
+/// part of, [`super::reduce::click_owner`], on the layout pointers are hit
+/// tested against: its box where it is drawn, cut by every clip above it,
+/// whatever is drawn over it there.
+pub(super) fn release_lands(
+    state: &MountedUiInstance,
+    pressed: u32,
+    canvas_position: [f32; 2],
+) -> bool {
+    let owner = super::reduce::click_owner(state.view(), pressed);
+    let mut holds = false;
+    walk_boxes_at(state, canvas_position, |idx, _| holds |= idx == owner);
+    holds
+}
+
+/// Hand `hit` every box that holds `canvas_position`, bottom first.
+fn walk_boxes_at(
+    state: &MountedUiInstance,
+    canvas_position: [f32; 2],
+    mut hit: impl FnMut(u32, bool),
+) {
     let context = HitTestContext {
         tree: state.view(),
         layout_tree: &state.layout_tree,
         inline_layout: &state.inline_layout,
         point: canvas_position,
     };
+    let root = HitTestWalkState {
+        space: crate::systems::coordinates::ChildSpace::root(),
+        clip: ClipId::ROOT,
+        reachable: true,
+    };
     let mut clips = ClipTree::new();
-    hit_test_node(
-        &context,
-        state.root(),
-        HitTestWalkState {
-            space: crate::systems::coordinates::ChildSpace::root(),
-            clip: ClipId::ROOT,
-            reachable: true,
-        },
-        &mut clips,
-        &mut hovered_node,
-    );
+    hit_test_node(&context, state.root(), root, &mut clips, &mut hit);
     // The open popups, over the document and over each other in the order they
     // opened. Each starts a walk of its own: a popup is placed in canvas
     // coordinates rather than in its parent's, and it is outside every clip its
     // ancestors impose, so neither an origin nor a clip carries into it. The
-    // walk overwrites what it hits, so the last popup to be reached wins, which
-    // is the topmost one.
+    // walk reaches the last popup last, so the topmost one is the last answer.
     for popup in state.popups.iter() {
         if !context.tree.is_displayed(popup.node) {
             continue;
         }
-        hit_test_node(
-            &context,
-            popup.node,
-            HitTestWalkState {
-                space: crate::systems::coordinates::ChildSpace::root(),
-                clip: ClipId::ROOT,
-                reachable: true,
-            },
-            &mut clips,
-            &mut hovered_node,
-        );
+        hit_test_node(&context, popup.node, root, &mut clips, &mut hit);
     }
-    hovered_node
 }
 
 pub fn canvas_position_from_window(

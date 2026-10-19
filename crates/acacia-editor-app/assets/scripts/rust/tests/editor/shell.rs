@@ -13,7 +13,7 @@ fn status_context(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> Strin
 #[test]
 fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -169,7 +169,7 @@ fn authored_editor_mounts_and_tracks_the_session() {
 #[test]
 fn panel_text_follows_the_editor_type_scale() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();

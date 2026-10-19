@@ -20,26 +20,13 @@ pub(super) fn keys_in(app: &mut App, window: acacia_window::WindowId, edges: &[(
             },
         });
     }
-    let input = frames.get(window).cloned();
-    if let Some(input) = input {
-        let text_focused = app
-            .world
-            .resource::<Windows>()
-            .get(window)
-            .is_some_and(|state| state.text_input_enabled);
-        app.world
-            .resource_mut::<acacia_window::WindowMenus>()
-            .route_shortcut(&input, text_focused, false);
-    }
-    app.update();
-    app.world.resource_mut::<WindowInputFrames>().begin_frame();
-    settle(app);
+    run_until_idle(app);
 }
 
 #[test]
 fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
     let (mut app, thread, entity) = service_fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let world = menus::point(&app, entity, "world-input", None);
     click_at(&mut app, world);
     keys(&mut app, &[("E", true), ("E", false)]);
@@ -90,7 +77,7 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
             session.snapshot().selected_node_id
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     click_at(&mut app, world);
     let row = {
         let store = app.world.resource::<UiDocumentStore>();
@@ -123,7 +110,7 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
 fn a_camera_drag_releases_held_keys_when_a_modal_opens_or_focus_leaves() {
     for modal in [false, true] {
         let (mut app, thread, entity) = service_fixture();
-        settle(&mut app);
+        run_until_idle(&mut app);
         let world = menus::point(&app, entity, "world-input", None);
         let frames = app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
@@ -168,7 +155,7 @@ fn a_camera_drag_releases_held_keys_when_a_modal_opens_or_focus_leaves() {
 #[test]
 fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
     let (mut app, thread, entity) = service_fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let world = menus::point(&app, entity, "world-input", None);
     click_at(&mut app, world);
     {
@@ -184,7 +171,7 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
             }
         }
     }
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(thread
         .handle()
         .with_services(|services| services.input_focus().borrow().unclaimed())
@@ -226,7 +213,7 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
 #[test]
 fn destroying_the_authored_shell_releases_camera_input() {
     let (mut app, thread, entity) = service_fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let world = menus::point(&app, entity, "world-input", None);
     click_at(&mut app, world);
     assert!(!thread

@@ -15,7 +15,7 @@ fn graph_port_labels_keep_their_screen_size_at_any_zoom() {
         .handle()
         .with_session(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     for (id, left) in [(INPUT, 14.0), (OUTPUT, -102.0)] {
         let key = format!("port:{id}");
         let cell = rect(
@@ -51,7 +51,7 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
         .handle()
         .with_session(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let key = format!("property:{SOURCE}:factor");
     let part = |local: &str| rect(&app, entity, item(&app, entity, "graph-items", &key, local));
     let host = part("graph-property-slider-host");
@@ -91,7 +91,7 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
         .handle()
         .command(|session| session.set_graph_viewport([0.0, 0.0], 2.0))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let node = format!("node:{SOURCE}");
     let body = item(&app, entity, "graph-items", &node, "graph-node");
     let header = item(&app, entity, "graph-items", &node, "graph-node-header");
@@ -126,7 +126,7 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
         .handle()
         .command(|session| session.select_graph_element_by_id("node", SOURCE, false))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(rules(&app).starts_with("Px(1.0) "), "{}", rules(&app));
     covers(&app);
     app.shutdown().unwrap();

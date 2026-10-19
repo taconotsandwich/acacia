@@ -26,6 +26,9 @@ pub struct EditorPlatform {
     pub project_window: Option<u64>,
     pub templates: Vec<(String, String)>,
     pub notifications: Vec<acacia_editor_host::notifications::EditorNotification>,
+    /// Why the shell's last update asked for the frame after it at once, for
+    /// a host to name when the editor never goes idle.
+    pub follow_ups: Vec<&'static str>,
 }
 
 impl Resource for EditorPlatform {}

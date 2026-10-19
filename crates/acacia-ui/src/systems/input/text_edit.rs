@@ -118,11 +118,13 @@ pub(super) fn blur_field(state: &mut MountedUiInstance, control: u32) {
 /// be capturing keys at all, and where it composes when it is.
 ///
 /// Every window composes for itself, so the answer is asked of the state that
-/// window holds and the commands name it. This is what makes committed
-/// characters flow to a focused input in a shipped build; it is a no-op in
-/// headless tests that inject text directly. Only a command that changes
-/// something is queued, so a window that is already in the state asked for is
-/// not told again every frame.
+/// window holds and the commands name it. The window's state takes the answer
+/// at once, in the frame focus moved in, so whatever runs after input in that
+/// frame -- a script deciding whether a key belongs to a field -- reads the
+/// focus the press just gave. The platform carries the commands out only once
+/// the frame is done, which is when its input method starts or stops
+/// capturing. Only a command that changes something is queued, so a window
+/// that is already in the state asked for is not told again every frame.
 pub(super) fn sync_window_text_input(
     world: &mut acacia_ecs::World,
     window: acacia_window::WindowId,
@@ -151,16 +153,31 @@ pub(super) fn sync_window_text_input(
     let (current_text_input, current_candidate_area) = current_text_state
         .or(fallback_text_state)
         .unwrap_or((false, None));
-    if current_text_input != any_focused_input || current_candidate_area != candidate_area {
-        if let Some(commands) = world.get_resource_mut::<acacia_window::WindowCommands>() {
-            if current_text_input != any_focused_input {
-                commands.set_text_input_enabled_for(window, any_focused_input);
-            }
-            // A field that is gone hands back no area: the platform forgets
-            // where it was composing rather than keeping a stale caret.
-            if current_candidate_area != candidate_area {
-                commands.set_ime_candidate_area_for(window, candidate_area);
-            }
+    if current_text_input == any_focused_input && current_candidate_area == candidate_area {
+        return;
+    }
+    let record = |state: &mut acacia_window::WindowState| {
+        state.text_input_enabled = any_focused_input;
+        state.ime_candidate_area = candidate_area;
+    };
+    if let Some(windows) = world.get_resource_mut::<acacia_window::Windows>() {
+        if let Some(state) = windows.get_mut(window) {
+            record(state);
+        }
+    }
+    if let Some(state) = world.get_resource_mut::<acacia_window::WindowState>() {
+        if state.id == window {
+            record(state);
+        }
+    }
+    if let Some(commands) = world.get_resource_mut::<acacia_window::WindowCommands>() {
+        if current_text_input != any_focused_input {
+            commands.set_text_input_enabled_for(window, any_focused_input);
+        }
+        // A field that is gone hands back no area: the platform forgets
+        // where it was composing rather than keeping a stale caret.
+        if current_candidate_area != candidate_area {
+            commands.set_ime_candidate_area_for(window, candidate_area);
         }
     }
 }

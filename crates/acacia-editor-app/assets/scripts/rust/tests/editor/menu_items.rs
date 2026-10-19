@@ -66,7 +66,7 @@ pub(super) fn row_text(
 #[test]
 fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let open_project = item(&app, "open-project").unwrap();
     assert_eq!(
         open_project.shortcut,
@@ -128,7 +128,7 @@ fn rename_follows_the_inspector_target_and_its_selection_count() {
             (first, session.snapshot().selected_node_id)
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(item(&app, "rename").unwrap().enabled);
     thread
         .handle()
@@ -138,7 +138,7 @@ fn rename_follows_the_inspector_target_and_its_selection_count() {
             assert!(session.select_nodes(&[first, second]).is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(
         item(&app, "rename").unwrap().enabled,
         "a locked inspector shows one node"
@@ -149,7 +149,7 @@ fn rename_follows_the_inspector_target_and_its_selection_count() {
             assert!(session.set_inspector_locked(false).is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!item(&app, "rename").unwrap().enabled, "two nodes shown");
     thread
         .handle()
@@ -157,7 +157,7 @@ fn rename_follows_the_inspector_target_and_its_selection_count() {
             assert!(session.select_project_settings().is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!item(&app, "rename").unwrap().enabled, "no node shown");
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -175,7 +175,7 @@ fn copy_and_paste_are_absent_outside_the_graph_edit_context() {
             assert!(session.create_node().is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(item(&app, "copy").is_none());
     assert!(item(&app, "paste").is_none());
     assert_eq!(
@@ -198,7 +198,7 @@ fn copy_and_paste_are_absent_outside_the_graph_edit_context() {
 #[test]
 fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let managed = menu(&app, "menu-managed").expect("Managed is always declared");
     assert!(managed.entries.is_empty());
     {

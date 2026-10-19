@@ -76,7 +76,7 @@ fn open_field(
     app.world
         .resource_mut::<acacia_ui::script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
-    settle(app);
+    run_until_idle(app);
     let source = item(app, entity, "inspector-fields", &field.key, "field-picker");
     click_element(app, entity, source);
     assert!(is_open(app, entity));
@@ -149,7 +149,7 @@ fn popup_and_field(
 fn flags_picker_keeps_open_for_multiple_edits_and_escape_preserves_undo() {
     let (mut app, thread, entity) = fixture();
     attach(&thread, "RenderLayers");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     let row = open_field(&mut app, &thread, entity, "flags");
     let mask = row.raw_value.parse::<u32>().unwrap();
@@ -164,7 +164,7 @@ fn flags_picker_keeps_open_for_multiple_edits_and_escape_preserves_undo() {
         .unwrap();
     assert_eq!(current.raw_value.parse::<u32>().unwrap(), mask ^ 2);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!is_open(&app, entity));
     for _ in 0..3 {
         thread.handle().command(|session| session.undo()).unwrap();
@@ -179,7 +179,7 @@ fn asset_picker_folders_and_filter_assign_a_reference_without_selecting_the_asse
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let asset = thread.handle().read().snapshot.selected_asset_id.clone();
     attach(&thread, "UICanvas");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot;
     let field = open_field(&mut app, &thread, entity, "asset");
     let snapshot = thread.handle().read().snapshot;
@@ -215,7 +215,7 @@ fn asset_picker_folders_and_filter_assign_a_reference_without_selecting_the_asse
 fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels() {
     let (mut app, thread, entity) = fixture();
     attach(&thread, "UICanvas");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     let field = open_field(&mut app, &thread, entity, "enum");
     let values = if field.option_values.is_empty() {
@@ -234,13 +234,13 @@ fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels()
     app.world
         .resource_mut::<acacia_ui::script::UiPresentationCommands>()
         .focus(first);
-    settle(&mut app);
+    run_until_idle(&mut app);
     viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(is_open(&app, entity));
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!is_open(&app, entity));
     let current = panel(&thread)
         .rows
@@ -249,7 +249,7 @@ fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels()
         .unwrap();
     assert_eq!(current.selected_index, 1);
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     open_field(&mut app, &thread, entity, "enum");
     click_at(&mut app, [10.0, 90.0]);
@@ -263,7 +263,7 @@ fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels()
 fn document_reload_discards_the_picker_and_restores_inspector_controls() {
     let (mut app, thread, entity) = fixture();
     attach(&thread, "RenderLayers");
-    settle(&mut app);
+    run_until_idle(&mut app);
     open_field(&mut app, &thread, entity, "flags");
     let before = thread.handle().read().snapshot.nodes.clone();
     let handle = app
@@ -292,7 +292,7 @@ fn document_reload_discards_the_picker_and_restores_inspector_controls() {
 fn reference_picker_opens_under_its_field_with_its_search_focused() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     attach(&thread, "UICanvas");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let field = open_field(&mut app, &thread, entity, "asset");
     let (popup, anchor) = popup_and_field(&app, entity, &field);
     assert_eq!(popup[2], anchor[2].max(320.0));
@@ -316,7 +316,7 @@ fn reference_picker_opens_under_its_field_with_its_search_focused() {
 fn combo_picker_fits_its_choices_without_a_search_field() {
     let (mut app, thread, entity) = fixture();
     attach(&thread, "UICanvas");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let field = open_field(&mut app, &thread, entity, "enum");
     let (popup, anchor) = popup_and_field(&app, entity, &field);
     assert_eq!(popup[2], anchor[2].max(120.0));
@@ -334,6 +334,48 @@ fn combo_picker_fits_its_choices_without_a_search_field() {
     thread.stop().unwrap();
 }
 
+/// A field popup stays as wide as its field while the inspector resizes
+/// under it. The frames that measure the field again and refit the popup
+/// come on their own, with no input after the resize to bring them.
+#[test]
+fn inspector_field_width_settles_without_further_input() {
+    let (mut app, thread, entity) = fixture();
+    attach(&thread, "UICanvas");
+    run_until_idle(&mut app);
+    let field = open_field(&mut app, &thread, entity, "enum");
+    let (_, before) = popup_and_field(&app, entity, &field);
+    {
+        // Drag the splitter on the inspector's left 80px to the left.
+        let dock = app
+            .world
+            .resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        let leaf = dock
+            .frames
+            .get_mut(&0)
+            .unwrap()
+            .leaves
+            .iter_mut()
+            .find(|leaf| leaf.selected_panel == "inspector")
+            .unwrap();
+        leaf.x -= 80.0;
+        leaf.w += 80.0;
+    }
+    run_until_idle(&mut app);
+    assert!(is_open(&app, entity));
+    let (popup, anchor) = popup_and_field(&app, entity, &field);
+    assert!(
+        anchor[2] > before[2],
+        "the field widens with the inspector: {before:?} then {anchor:?}"
+    );
+    assert_eq!(
+        popup[2],
+        anchor[2].max(120.0),
+        "the popup follows its field's width"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// Slint's asset field shows its asset in the Assets panel from the open
 /// button, without opening the picker.
 #[test]
@@ -341,7 +383,7 @@ fn asset_field_open_button_shows_its_asset_without_opening_the_picker() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let asset = thread.handle().read().snapshot.selected_asset_id.clone();
     attach(&thread, "UICanvas");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let field = open_field(&mut app, &thread, entity, "asset");
     filter(&mut app, entity, "Panel");
     choose(&mut app, entity, &format!("value\n{asset}"));
@@ -360,7 +402,7 @@ fn asset_field_open_button_shows_its_asset_without_opening_the_picker() {
         "field-open-asset",
     );
     click_element(&mut app, entity, open);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!is_open(&app, entity));
     let snapshot = thread.handle().read().snapshot;
     assert_eq!(snapshot.selected_asset_id, asset);

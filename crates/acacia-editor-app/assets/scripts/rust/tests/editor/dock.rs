@@ -4,7 +4,7 @@ use acacia_editor_ui::dock::{DockAction, EditorDock};
 #[test]
 fn pointer_click_reaches_tabs_through_the_dock_layers() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -33,7 +33,7 @@ fn pointer_click_reaches_tabs_through_the_dock_layers() {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
     assert!(
         matches!(requests.first().map(|request| &request.action), Some(DockAction::BeginPanelDrag { panel, .. }) if panel == "log")
@@ -49,7 +49,7 @@ fn pointer_click_reaches_tabs_through_the_dock_layers() {
 #[test]
 fn authored_tabs_address_their_panel_and_native_window() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let source = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -80,7 +80,7 @@ fn authored_tabs_address_their_panel_and_native_window() {
 #[test]
 fn dock_projection_hides_unselected_panels_without_destroying_documents() {
     let (mut app, thread, entity) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     {
         let frames = &mut app.world.resource_mut::<EditorDock>().frames;
         let frame = frames.get_mut(&0).unwrap();
@@ -90,7 +90,7 @@ fn dock_projection_hides_unselected_panels_without_destroying_documents() {
             }
         }
     }
-    settle(&mut app);
+    run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let panel = document.element_handle("world-panel").unwrap();
@@ -143,7 +143,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
             leaf.h - acacia_editor_theme::TAB_HEIGHT,
         ]
     };
-    settle(&mut app);
+    run_until_idle(&mut app);
     let (panel, message) = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -178,7 +178,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
         .declarations
         .windows[0]
         .error = None;
-    settle(&mut app);
+    run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(document.resolve(panel).is_ok());
@@ -284,8 +284,8 @@ fn a_new_panel_window_shows_nothing_until_it_is_laid_out() {
         Some(false),
         "the window shows none of the document before the shell lays it out"
     );
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         redock_shown(&app),
         Some(true),
@@ -298,10 +298,10 @@ fn a_new_panel_window_shows_nothing_until_it_is_laid_out() {
 #[test]
 fn each_window_keeps_its_own_hover() {
     let (mut app, thread, main) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let (window, canvas) = open_panel_window(&mut app, main, "inspector");
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let hovered = |app: &App, entity: acacia_core::Entity| {
         let store = app.world.resource::<UiDocumentStore>();
         store.get(entity).unwrap().hovered_node
@@ -317,7 +317,7 @@ fn each_window_keeps_its_own_hover() {
             },
         });
         app.update();
-        settle(app);
+        run_until_idle(app);
     };
     let tab_center = |app: &App, panel: &str| {
         let store = app.world.resource::<UiDocumentStore>();
@@ -349,7 +349,7 @@ fn each_window_keeps_its_own_hover() {
 
     let log = tab_center(&app, "log");
     pointer_frame(&mut app, log, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let main_hover = hovered(&app, main);
     assert!(main_hover.is_some(), "the pointer rests on the Log tab");
 
@@ -358,7 +358,7 @@ fn each_window_keeps_its_own_hover() {
     frames.begin_frame();
     frames.drive_pointer(window, redock, &[]);
     app.update();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(hovered(&app, canvas), Some(button));
     assert_eq!(
         hovered(&app, main),
@@ -374,7 +374,7 @@ fn each_window_keeps_its_own_hover() {
     // And back in the main window, onto the Viewport tab.
     let viewport = tab_center(&app, "viewport");
     pointer_frame(&mut app, viewport, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(hovered(&app, main).is_some() && hovered(&app, main) != main_hover);
     assert_eq!(
         hovered(&app, canvas),
@@ -393,17 +393,17 @@ fn each_window_keeps_its_own_hover() {
 #[test]
 fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
     let (mut app, thread, main) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let (window, canvas) = open_panel_window(&mut app, main, "inspector");
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let rest = |app: &mut App, element: acacia_ui_api::UiElementId| {
         let point = hierarchy::center(app, canvas, element);
         let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.drive_pointer(window, point, &[]);
         app.update();
-        settle(app);
+        run_until_idle(app);
         tooltips::shown(app, canvas).map(|(words, _)| words)
     };
     let (redock, tab) = {
@@ -432,10 +432,10 @@ fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
 #[test]
 fn a_panel_window_heads_its_panel_with_one_wide_tab_and_the_dock_back_button() {
     let (mut app, thread, main) = fixture();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let (_, canvas) = open_panel_window(&mut app, main, "inspector");
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     let rect = |element| {

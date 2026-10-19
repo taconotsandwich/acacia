@@ -337,6 +337,11 @@ fn each_window_is_told_its_own_pointer_shape_and_its_own_text_input() {
     let second = node_index(&world, on_second, "#f");
     click_on(&mut world, SECOND_WINDOW, ON_FIELD);
     assert_eq!(canvas(&world, on_second).focused_node, Some(second));
+    assert_eq!(
+        text_input_asks(&world),
+        vec![(SECOND_WINDOW, true)],
+        "only the window holding the focused field is asked to capture keys for it"
+    );
 
     forget_window_asks(&mut world);
     pointer_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &[]);
@@ -351,8 +356,8 @@ fn each_window_is_told_its_own_pointer_shape_and_its_own_text_input() {
     );
     assert_eq!(
         text_input_asks(&world),
-        vec![(SECOND_WINDOW, true)],
-        "and only the window holding the focused field is asked to capture keys for it"
+        vec![],
+        "and a window already capturing keys is not asked again"
     );
 }
 

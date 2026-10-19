@@ -257,6 +257,7 @@ impl EditorShell {
             &snapshot.snapshot,
             &mut self.collections,
             &self.elements,
+            &mut self.follow_up,
         );
         presentation::publish_transport(&mut commands, document, &snapshot.snapshot, &workflow);
         self.build.publish(

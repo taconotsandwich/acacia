@@ -71,7 +71,7 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
         .handle()
         .command(|session| session.set_asset_browser_folder(""))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let folder = acacia_editor::asset_tree::asset_parent_folder(&asset.path);
     let first = folder.split('/').next().unwrap();
     assert_eq!(
@@ -111,7 +111,7 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.selected_asset_id, asset.id);
     {
         let store = app.world.resource::<UiDocumentStore>();
@@ -129,7 +129,7 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
         |row| matches!(&row.key, acacia_ui::UiSelectionKey::Text(key) if key.starts_with("folder:"))
     ));
     type_field(&mut app, entity, &input, "");
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(
         rect(
             &app,
@@ -162,7 +162,7 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     pointer_frame(&mut app, [slider.x + 10.0, y], true);
     pointer_frame(&mut app, [slider.x - 10.0, y], true);
     pointer_frame(&mut app, [slider.x - 10.0, y], false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(thread
         .handle()
         .read()
@@ -177,7 +177,7 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     pointer_frame(&mut app, [slider.x + 10.0, y], true);
     pointer_frame(&mut app, [slider.x + slider.width.get() + 10.0, y], true);
     pointer_frame(&mut app, [slider.x + slider.width.get() + 10.0, y], false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         thread.handle().read().snapshot.presentation.assets.zoom(),
         2.0
@@ -186,14 +186,14 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     assert_eq!([knob.width.get(), knob.height.get()], [12.0, 12.0]);
     assert!((knob.x + knob.width.get() - slider.x - slider.width.get()).abs() < 0.1);
     viewport::keys(&mut app, &[("Home", true), ("Home", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         thread.handle().read().snapshot.presentation.assets.zoom(),
         0.7
     );
     assert!((rect(&app, entity, "asset-zoom-knob", None).x - slider.x).abs() < 0.1);
     viewport::keys(&mut app, &[("End", true), ("End", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         rect(&app, entity, "asset-entry", Some(&key)).width.get(),
         acacia_editor_theme::ASSET_TILE_W * 2.0
@@ -203,13 +203,13 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     pointer_frame(&mut app, point, true);
     pointer_frame(&mut app, [folders.x + 10.0, point[1]], true);
     pointer_frame(&mut app, [folders.x + 10.0, point[1]], false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(rect(&app, entity, "folders", None).width.get(), 120.0);
     let point = [folders.x + 120.0, folders.y + 30.0];
     pointer_frame(&mut app, point, true);
     pointer_frame(&mut app, [folders.x + 500.0, point[1]], true);
     pointer_frame(&mut app, [folders.x + 500.0, point[1]], false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(rect(&app, entity, "folders", None).width.get(), 400.0);
     let splitter = rect(&app, entity, "asset-splitter", None);
     assert_eq!(
@@ -240,14 +240,14 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
             session.presentation_mut().assets.filter = "no-matching-asset".into();
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(app.world.resource::<EditorThumbnails>().targets.is_empty());
     thread
         .handle()
         .with_session(|session| session.presentation_mut().assets.filter.clear())
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert!(!app.world.resource::<EditorThumbnails>().targets.is_empty());
     asset_preview::show(&mut app, "assets", "log");
     assert!(app.world.resource::<EditorThumbnails>().targets.is_empty());
@@ -261,8 +261,8 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     {
         let targets = &app.world.resource::<EditorThumbnails>().targets;
         assert!(targets.iter().any(|target| target.asset == selected));
@@ -353,7 +353,7 @@ fn density_inline_edit_clamps_on_submit_and_blur_and_escape_discards_the_draft()
         "typing must not reflow the asset tiles"
     );
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), 2.0);
     {
         let store = app.world.resource::<UiDocumentStore>();
@@ -371,7 +371,7 @@ fn density_inline_edit_clamps_on_submit_and_blur_and_escape_discards_the_draft()
     let before = zoom(&thread);
     type_field(&mut app, entity, &input, "1.9");
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), before);
     let input = open_zoom_input(&mut app, entity);
     type_field(&mut app, entity, &input, "0.1");
@@ -386,7 +386,7 @@ fn density_inline_edit_clamps_on_submit_and_blur_and_escape_discards_the_draft()
     let before = zoom(&thread);
     type_field(&mut app, entity, &input, "NaN");
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -401,36 +401,36 @@ fn density_drag_cancellation_restores_live_preview_and_ignores_the_remaining_dra
     let end = [slider.x + slider.width.get() + 20.0, start[1]];
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), 2.0);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), before);
     pointer_frame(&mut app, start, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         zoom(&thread),
         before,
         "a cancelled pointer cannot start a second edit while held"
     );
     pointer_frame(&mut app, start, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), before);
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), 2.0);
     // Slint keeps the press when its window loses focus, and the platform
     // still reports the release to this window.
     window_focus(&mut app, false);
     app.update();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), 2.0, "the drag outlives its window's focus");
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     window_focus(&mut app, true);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), 2.0, "the release committed the drag");
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -458,8 +458,8 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(zoom(&thread), before);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
@@ -516,7 +516,7 @@ fn asset_tiles_and_rows_say_what_they_hold() {
         .handle()
         .with_session(|session| session.presentation_mut().assets.set_list(true))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let row = entry(&app, entity, &key);
     assert_eq!(tooltips::hint(&mut app, entity, row), Some(asset.name));
     thread
@@ -526,7 +526,7 @@ fn asset_tiles_and_rows_say_what_they_hold() {
             session.set_asset_browser_folder("")
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let folder = acacia_editor::asset_tree::asset_parent_folder(&asset.path);
     let first = folder.split('/').next().unwrap();
     let tile = entry(&app, entity, &format!("folder:{first}"));

@@ -100,7 +100,7 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     let end = point(&app, entity, "asset-structure", &target, "structure-row");
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     // Slint fills the row a drag drops into with the accent.
     assert!(lit_in(
         &app,
@@ -111,7 +111,7 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     ));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!lit_in(
         &app,
         entity,
@@ -136,14 +136,14 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     assert_ne!(std::fs::read_to_string(&file).unwrap(), before);
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let start = point(&app, entity, "asset-structure", &source, "structure-row");
     let end = point(&app, entity, "asset-structure", &target, "structure-row");
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!lit_in(
         &app,
         entity,
@@ -155,10 +155,10 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     // A press in a window without focus still drags the structure, as it
     // does the world hierarchy.
     window_focus(&mut app, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(lit_in(
         &app,
         entity,
@@ -167,7 +167,7 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
         &target
     ));
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_ne!(std::fs::read_to_string(&file).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -177,7 +177,7 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
 fn world_hierarchy_drag_uses_the_same_gesture_and_undoable_move() {
     let (mut app, thread, entity) = fixture();
     let (first, second) = two_roots(&thread);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread
         .handle()
         .read()
@@ -193,7 +193,7 @@ fn world_hierarchy_drag_uses_the_same_gesture_and_undoable_move() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         thread
             .handle()
@@ -220,20 +220,20 @@ fn world_hierarchy_drag_uses_the_same_gesture_and_undoable_move() {
             .parent_id,
         before
     );
-    settle(&mut app);
+    run_until_idle(&mut app);
     let start = point(&app, entity, "hierarchy", &first, "hierarchy-row");
     let end = point(&app, entity, "hierarchy", &second, "hierarchy-row");
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(lit(&app, entity, &second));
     // Slint keeps the press when its window loses focus, and the platform
     // still reports the release to this window.
     window_focus(&mut app, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(lit(&app, entity, &second));
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(parent_of(&thread, &first).as_deref(), Some(second.as_str()));
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -245,15 +245,15 @@ fn a_hierarchy_drag_starts_in_a_window_without_focus() {
     let (first, second) = two_roots(&thread);
     // Another window holds focus, and Slint still takes this press as a drag.
     window_focus(&mut app, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let start = point(&app, entity, "hierarchy", &first, "hierarchy-row");
     let end = point(&app, entity, "hierarchy", &second, "hierarchy-row");
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(lit(&app, entity, &second));
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(parent_of(&thread, &first).as_deref(), Some(second.as_str()));
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -272,7 +272,7 @@ fn a_hierarchy_drag_reparents_while_play_runs() {
             assert!(session.enter_play_mode().unwrap().is_success());
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(thread
         .handle()
         .read()
@@ -285,7 +285,7 @@ fn a_hierarchy_drag_reparents_while_play_runs() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     pointer_frame(&mut app, end, false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(parent_of(&thread, &first).as_deref(), Some(second.as_str()));
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -314,11 +314,11 @@ fn rows_without_ids_neither_drag_nor_take_a_drop() {
         let end = point(&app, entity, "asset-structure", onto, "structure-row");
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
-        settle(&mut app);
+        run_until_idle(&mut app);
         let lit = lit_in(&app, entity, "asset-structure", "structure-row", onto);
         assert!(!lit, "{from} lights {onto}");
         pointer_frame(&mut app, end, false);
-        settle(&mut app);
+        run_until_idle(&mut app);
         assert_eq!(std::fs::read_to_string(&source).unwrap(), markup);
     }
     app.shutdown().unwrap();

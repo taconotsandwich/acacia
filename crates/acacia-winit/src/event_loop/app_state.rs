@@ -238,12 +238,14 @@ impl AcaciaApp {
 
     /// Report text the platform committed to `id` as that window's own text
     /// fact, in the order it arrived; control characters are key edges rather
-    /// than text. It is kept whatever the window's text-input request says:
-    /// a press that focuses a field turns that request on only from the next
-    /// frame, and the keys typed after the press, while the frame that
-    /// focuses the field runs or before it starts, arrive first. The UI reads
-    /// the text after the press that came before it; gameplay hears it only
-    /// while the window asks for text (see `advance_window_input_frames`).
+    /// than text. It is kept whatever the window's text-input request says.
+    /// A press that focuses a field turns the request on in the frame that
+    /// handles the press, and the platform starts capturing only once that
+    /// frame's window commands are carried out; keys typed after the press,
+    /// before that frame starts or while it runs, come in before the request
+    /// is on. The UI reads the text after the press that came before it;
+    /// gameplay hears it only while the window asks for text (see
+    /// `advance_window_input_frames`).
     fn push_committed_text(&mut self, id: AcaciaWindowId, text: &str) {
         if !is_text_input(text) {
             return;

@@ -8,7 +8,7 @@ mod follow;
 
 pub(super) fn show(app: &mut App, panel: &str) {
     select(app, panel);
-    settle(app);
+    run_until_idle(app);
 }
 
 /// Selects the tab `panel` for the next frame to lay out.
@@ -72,8 +72,8 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
             }
         })
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(rows(&app, canvas, "logs").len(), 80);
     let (position, extent) = scroll(&app, canvas);
     assert!(extent > 0.0);
@@ -82,19 +82,19 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     app.world
         .resource_mut::<UiPresentationCommands>()
         .focus(input.element);
-    settle(&mut app);
+    run_until_idle(&mut app);
     type_field(&mut app, canvas, &input, "help");
     let logs = source(&app, canvas, "logs");
     app.world
         .resource_mut::<UiPresentationCommands>()
         .set_scroll_offset(logs.element, [0.0, 100.0]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     thread
         .handle()
         .with_session(|session| session.push_console_entry(ConsoleEntry::info("New entry", "test")))
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(scroll(&app, canvas).0, 100.0);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
@@ -144,7 +144,7 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
             running
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(rows(&app, canvas, "tasks").len(), 2);
     assert_eq!(rows(&app, canvas, "debugger").len(), 3);
     show(&mut app, "log");
@@ -159,7 +159,7 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
         acacia_ui_api::UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(false)))
     ));
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(rows(&app, canvas, "logs").len(), 1);
     assert!(!thread.handle().read().snapshot.log_panel.options.show_info);
     show(&mut app, "tasks");
@@ -187,8 +187,8 @@ fn a_log_row_takes_no_fill_under_the_pointer() {
             session.push_console_entry(ConsoleEntry::info("Newest", "test"));
         })
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let logs = source(&app, canvas, "logs").element;
     let rect = {
         let store = app.world.resource::<UiDocumentStore>();
@@ -196,7 +196,7 @@ fn a_log_row_takes_no_fill_under_the_pointer() {
         acacia_ui::presentation_element_rect(&app.world, document, logs).unwrap()
     };
     pointer_frame(&mut app, [rect.x + 20.0, rect.y + 12.0], false);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     let on = document.hovered_node.expect("the pointer rests on the log");
@@ -234,7 +234,7 @@ fn showing_the_log_focuses_its_command_field() {
     app.world
         .resource_mut::<UiPresentationCommands>()
         .focus(editor);
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(!focused(&app));
     show(&mut app, "log");
     assert!(focused(&app));
@@ -260,7 +260,7 @@ fn a_running_task_fills_its_share_of_the_track() {
         })
         .unwrap();
     show(&mut app, "tasks");
-    settle(&mut app);
+    run_until_idle(&mut app);
     let key = running.as_u64().to_string();
     let rect = |local: &str| {
         let store = app.world.resource::<UiDocumentStore>();
@@ -317,8 +317,8 @@ fn the_entry_the_log_selects_on_its_own_is_lit() {
             session.push_console_entry(ConsoleEntry::warn("Second", "test"));
         })
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     assert!(!lit(&app, canvas, "0"));
     assert!(
         lit(&app, canvas, "1"),
@@ -332,8 +332,8 @@ fn the_entry_the_log_selects_on_its_own_is_lit() {
             session.push_console_entry(ConsoleEntry::warn("After", "test"));
         })
         .unwrap();
-    settle(&mut app);
-    settle(&mut app);
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
     let selected = thread.handle().read().snapshot.log_panel.selected.clone();
     assert_eq!(selected.map(|row| row.summary).as_deref(), Some("After"));
     assert!(

@@ -33,7 +33,7 @@ fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
     app.update();
     pointer_frame(app, point, false);
-    settle(app);
+    run_until_idle(app);
 }
 
 fn command(app: &mut App, entity: acacia_core::Entity, id: &str) {
@@ -76,7 +76,7 @@ fn native_structure_menu_inserts_through_document_history() {
     app.world
         .resource_mut::<acacia_window::WindowMenus>()
         .set_native(true);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
     let before = panel.rows.len();
     context(&mut app, entity, &panel.rows[0].id);
@@ -94,7 +94,7 @@ fn native_structure_menu_inserts_through_document_history() {
             request.id,
             Ok(Some("structure-insert-label".into())),
         );
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
             .rows
@@ -102,7 +102,7 @@ fn native_structure_menu_inserts_through_document_history() {
         before + 1
     );
     thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert_eq!(
         AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
             .rows
@@ -280,14 +280,11 @@ fn escape_in_the_structure_filter_keeps_the_filter_and_drops_focus() {
     let at = menus::point(&app, entity, "structure-filter", None);
     click_at(&mut app, at);
     assert_eq!(focused(&app), Some(filter), "a click focuses the filter");
-    text_input(&mut app, true);
     hierarchy_rows::type_text(&mut app, "zz");
     let filtered = shown(&app);
     assert_eq!(filtered.0, "zz");
     assert!(filtered.1 < all, "the filter hides rows");
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    let field = focused(&app).is_some();
-    text_input(&mut app, field);
     assert_eq!(shown(&app), filtered);
     let snapshot = thread.handle().read().snapshot;
     assert_eq!(snapshot.presentation.asset_structure.filter, "zz");

@@ -151,7 +151,8 @@ impl EditorShell {
             menus.activate(window, &action, text_focused);
         }
         if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
-            commands.request_frame_after(std::time::Duration::ZERO);
+            self.follow_up
+                .request(&mut commands, "a chosen menu action runs on the next frame");
         }
     }
 }

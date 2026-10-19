@@ -13,7 +13,7 @@ fn an_open_modal_rejects_a_queued_inspector_commit() {
             .handle()
             .command(|session| session.create_node())
             .unwrap();
-        settle(&mut app);
+        run_until_idle(&mut app);
         let source = position_source(&app, &thread, entity);
         type_field(&mut app, entity, &source, "91");
         let before = thread.handle().read().snapshot.nodes.clone();

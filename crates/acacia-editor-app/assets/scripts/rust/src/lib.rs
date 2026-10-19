@@ -26,6 +26,7 @@ mod collection_elements;
 mod combo;
 pub mod dock;
 mod elements;
+mod follow_up;
 mod graph;
 mod hierarchy;
 mod inspector;
@@ -112,6 +113,7 @@ pub struct EditorShell {
     timeline: timeline::Timeline,
     animation: animation::Animation,
     graph: graph::Graph,
+    follow_up: follow_up::FollowUp,
 }
 
 impl Update for EditorShell {
@@ -158,11 +160,10 @@ impl Update for EditorShell {
             settled = frame.is_none() || previous == Some(bounds);
             frame
         });
-        // A host that draws on demand would wait for input before the frame
-        // that shows the document, so that frame is asked for here.
         if dock_bounds.is_some() && !settled && !self.presented {
             if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
-                commands.request_frame_after(std::time::Duration::ZERO);
+                self.follow_up
+                    .request(&mut commands, "the document shows once its dock fits");
             }
         }
         self.update_surfaces(cx, &session, dock_frame.as_ref());
@@ -598,6 +599,10 @@ impl Update for EditorShell {
             (expiry, cx.resource_mut::<UiPresentationCommands>())
         {
             commands.request_frame_after(std::time::Duration::from_secs_f64(left));
+        }
+        let follow_ups = self.follow_up.take();
+        if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
+            platform.follow_ups = follow_ups;
         }
     }
 }

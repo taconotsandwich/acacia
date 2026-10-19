@@ -291,6 +291,39 @@ fn a_window_is_told_where_to_compose_only_when_that_changes() {
     );
 }
 
+/// The press that focuses a field turns its window's text input on in that
+/// same frame, so whatever runs after input reads a window taking text; the
+/// press that takes focus away turns it off as soon. The platform is told
+/// once, by the command the frame queued.
+#[test]
+fn press_on_field_enables_text_input_before_update() {
+    let (mut world, _entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
+    drive_window_pointer(&mut world, IN_FIELD, &["LeftButton"]);
+    ui_input_system(&mut world);
+    assert!(
+        world.resource::<WindowState>().text_input_enabled,
+        "the frame the field takes focus in reads the window taking text"
+    );
+    let told: Vec<bool> = world
+        .resource::<WindowCommands>()
+        .queue
+        .iter()
+        .filter_map(|command| match command {
+            WindowCommand::SetTextInputEnabled { enabled, .. } => Some(*enabled),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(told, [true], "the platform is told once");
+
+    pointer_frame(&mut world, IN_FIELD, &[]);
+    drive_window_pointer(&mut world, [20.0, 60.0], &["LeftButton"]);
+    ui_input_system(&mut world);
+    assert!(
+        !world.resource::<WindowState>().text_input_enabled,
+        "the frame focus leaves the field in reads the window taking no text"
+    );
+}
+
 #[test]
 fn the_candidate_area_is_measured_in_the_windows_own_pixels() {
     let (mut world, entity) = input_canvas_scaled(SELECTION_DOC, 600, 200, 2.0);

@@ -61,13 +61,13 @@ fn every_save_posts_a_world_saved_toast() {
         .handle()
         .command(|session| session.new_world(None))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     for _ in 0..2 {
         assert!(app
             .world
             .resource_mut::<acacia_window::WindowMenus>()
             .activate(PRIMARY_WINDOW_ID, "save", false));
-        settle(&mut app);
+        run_until_idle(&mut app);
     }
     let toasts = toasts(&app, entity);
     assert_eq!(toasts.len(), 2, "{toasts:?}");
@@ -89,12 +89,12 @@ fn a_failed_save_posts_its_error_once() {
         .handle()
         .command(|session| session.new_world(None))
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(app
         .world
         .resource_mut::<acacia_window::WindowMenus>()
         .activate(PRIMARY_WINDOW_ID, "save", false));
-    settle(&mut app);
+    run_until_idle(&mut app);
     let toasts = toasts(&app, entity);
     assert_eq!(toasts.len(), 1, "{toasts:?}");
     let (message, error, _) = &toasts[0];
@@ -121,7 +121,7 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
                 message: "Export failed".into(),
             },
         ]);
-    settle(&mut app);
+    run_until_idle(&mut app);
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -154,10 +154,7 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
             .is_none());
         assert_eq!(message(document, "1"), "Export failed");
     }
-    app.world
-        .resource_mut::<acacia_scripting_core::time::TimeResource>()
-        .elapsed = 5.0;
-    settle(&mut app);
+    wait(&mut app, AUTO_DISMISS.as_secs_f32());
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -185,7 +182,7 @@ fn a_toast_asks_for_the_frame_it_dismisses_itself_on() {
             kind: NotificationKind::Info,
             message: "World saved".into(),
         });
-    settle(&mut app);
+    run_until_idle(&mut app);
     let remaining = demand
         .time_until_timed_frame()
         .expect("the frame the toast is dismissed on is asked for");
@@ -207,7 +204,7 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
             session.create_node();
         })
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = asset_browser::rect(&app, entity, "dock-area", None);
     let field = position_source(&app, &thread, entity);
     type_field(&mut app, entity, &field, "invalid");
@@ -250,7 +247,7 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
         .handle()
         .command(|session| session.clear_selection())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -288,7 +285,7 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
                 kind: NotificationKind::Info,
                 message: "World saved".into(),
             });
-        settle(app);
+        run_until_idle(app);
     };
     let chip = |app: &App, key: &str| {
         let store = app.world.resource::<UiDocumentStore>();

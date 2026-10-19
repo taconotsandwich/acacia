@@ -1018,6 +1018,7 @@ dependencies = [
  "acacia-app",
  "acacia-console",
  "acacia-core",
+ "acacia-ecs",
  "acacia-editor",
  "acacia-editor-host",
  "acacia-editor-protocol",

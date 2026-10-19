@@ -78,7 +78,7 @@ fn the_error_row_shows_only_with_an_error() {
     assert!(!error(&app));
     let fresh = height(&app);
     app.world.resource_mut::<EditorPlatform>().new_project.error = "Enter a project name.".into();
-    settle(&mut app);
+    run_until_idle(&mut app);
     assert!(error(&app));
     assert!(
         (height(&app) - fresh - 26.52).abs() <= 1.0,
@@ -109,7 +109,7 @@ fn new_project_cancel_discards_the_form_without_changing_the_document() {
         .handle()
         .command(|session| session.create_node())
         .unwrap();
-    settle(&mut app);
+    run_until_idle(&mut app);
     let before = thread.handle().read().snapshot;
     begin(&mut app, entity);
     assert!(app.world.resource::<EditorPlatform>().new_project.open);
