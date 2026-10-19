@@ -51,7 +51,10 @@ pub unsafe extern "C" fn acacia_ui_canvas_mount_get(
 }
 
 /// Mount the canvas on `entity` at an element of the canvas `host`, or with a
-/// `host` of 0 draw it on its own window again.
+/// `host` of 0 draw it on its own window again. A host that is not a live
+/// canvas, a mount that names no element, and a host that is the canvas or is
+/// drawn inside it are refused with `InvalidArgument`, leaving the canvas as it
+/// was.
 ///
 /// # Safety
 ///
@@ -73,25 +76,17 @@ pub unsafe extern "C" fn acacia_ui_canvas_mount_set(
             return status;
         }
         let ffi = unsafe { *data };
-        let Some(host) = bits_to_optional_entity(ffi.host) else {
-            world.remove_component::<acacia_ui::UICanvasMount>(e);
-            return StatusCode::Ok;
-        };
-        if !world.is_alive(host) {
-            set_last_error("mount host entity is not alive");
-            return StatusCode::InvalidArgument;
+        let mount = bits_to_optional_entity(ffi.host).map(|host| acacia_ui::UICanvasMount {
+            host,
+            element: acacia_ui::UiElementId::new(ffi.element_slot, ffi.element_generation),
+        });
+        match acacia_ui::set_canvas_mount(world, e, mount) {
+            Ok(()) => StatusCode::Ok,
+            Err(refusal) => {
+                set_last_error(&refusal.to_string());
+                StatusCode::InvalidArgument
+            }
         }
-        if world.get_component::<acacia_ui::UICanvas>(host).is_none() {
-            set_last_error("mount host entity has no UICanvas");
-            return StatusCode::InvalidArgument;
-        }
-        let element = acacia_ui::UiElementId::new(ffi.element_slot, ffi.element_generation);
-        if element.is_none() {
-            set_last_error("mount element must name an element");
-            return StatusCode::InvalidArgument;
-        }
-        world.insert(e, acacia_ui::UICanvasMount { host, element });
-        StatusCode::Ok
     }) {
         Some(status) => status,
         None => {

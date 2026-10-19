@@ -43,7 +43,10 @@ pub use action_stream::{
     UiActionRecord, UiActionSource, UiActionStream, UI_ACTION_FRAME_ARENA_BYTES,
     UI_RETAINED_ACTION_FRAMES,
 };
-pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
+pub use canvas::{
+    set_canvas_mount, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount,
+    UiCanvasMountRefusal,
+};
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};
 pub use extension::{

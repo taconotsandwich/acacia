@@ -144,3 +144,53 @@ fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
 
     clear_world_ptr();
 }
+
+#[test]
+fn canvas_mount_set_refuses_to_draw_a_canvas_inside_itself() {
+    let mut world = mount_world();
+    set_world_ptr(&mut world as *mut World);
+    let (host, child) = canvases(&mut world);
+    let inner = world.spawn();
+    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(inner), &default_ffi_canvas()) };
+    assert_eq!(status, StatusCode::Ok);
+    let host_bits = FfiEntity::from(host).0;
+    let child_bits = FfiEntity::from(child).0;
+    let inner_bits = FfiEntity::from(inner).0;
+
+    assert_eq!(
+        mount_at(child, child_bits, 3, 2),
+        StatusCode::InvalidArgument,
+        "a canvas mounted in itself"
+    );
+    assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0, 0)));
+
+    // The host holds the child, which holds the inner canvas.
+    assert_eq!(mount_at(child, host_bits, 3, 2), StatusCode::Ok);
+    assert_eq!(mount_at(inner, child_bits, 5, 1), StatusCode::Ok);
+    for (bits, why) in [
+        (child_bits, "a host mounted in the canvas it holds"),
+        (
+            inner_bits,
+            "a host mounted in a canvas the one it holds holds",
+        ),
+    ] {
+        assert_eq!(
+            mount_at(host, bits, 1, 1),
+            StatusCode::InvalidArgument,
+            "{why}"
+        );
+    }
+    assert_eq!(mount_of(host), (StatusCode::Ok, (0, 0, 0)));
+    assert_eq!(
+        mount_at(child, child_bits, 3, 2),
+        StatusCode::InvalidArgument,
+        "a mounted canvas moved into itself"
+    );
+    assert_eq!(
+        mount_of(child),
+        (StatusCode::Ok, (host_bits, 3, 2)),
+        "a refused mount leaves the one the canvas had"
+    );
+
+    clear_world_ptr();
+}

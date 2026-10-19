@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::Component;
+use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
 use acacia_window::WindowId;
 
@@ -70,8 +70,89 @@ pub struct UICanvas {
 /// the host, or a host that is not placed itself leaves the canvas laid out in
 /// nothing, drawing nothing. Element handles are runtime identities, so a
 /// mount is not saved with a scene.
+///
+/// [`set_canvas_mount`] sets one, and refuses a mount that would draw a canvas
+/// inside itself.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct UICanvasMount {
     pub host: Entity,
     pub element: UiElementId,
+}
+
+/// Why [`set_canvas_mount`] refused a mount. The canvas keeps the mount it
+/// had.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiCanvasMountRefusal {
+    /// The entity to mount is not a live canvas.
+    NotACanvas,
+    /// The host is not a live canvas.
+    HostNotACanvas,
+    /// The mount names no element of the host.
+    NoElement,
+    /// The host is the canvas itself, or is drawn inside it through a chain
+    /// of mounts, so the canvas would be drawn inside itself.
+    Cycle,
+}
+
+impl std::fmt::Display for UiCanvasMountRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NotACanvas => "the entity is not a live canvas",
+            Self::HostNotACanvas => "the mount host is not a live canvas",
+            Self::NoElement => "the mount must name an element",
+            Self::Cycle => "the mount would draw the canvas inside itself",
+        })
+    }
+}
+
+impl std::error::Error for UiCanvasMountRefusal {}
+
+/// Mount `canvas` at an element of another canvas, or with `None` draw it on
+/// its own window again.
+///
+/// A canvas is never drawn inside itself: a host that is the canvas, or that
+/// is mounted in it through any chain of mounts, is refused, and so is a host
+/// that is not a live canvas and a mount that names no element. A refused
+/// mount leaves the canvas as it was.
+pub fn set_canvas_mount(
+    world: &mut World,
+    canvas: Entity,
+    mount: Option<UICanvasMount>,
+) -> Result<(), UiCanvasMountRefusal> {
+    if !is_canvas(world, canvas) {
+        return Err(UiCanvasMountRefusal::NotACanvas);
+    }
+    let Some(mount) = mount else {
+        world.remove_component::<UICanvasMount>(canvas);
+        return Ok(());
+    };
+    if !is_canvas(world, mount.host) {
+        return Err(UiCanvasMountRefusal::HostNotACanvas);
+    }
+    if mount.element.is_none() {
+        return Err(UiCanvasMountRefusal::NoElement);
+    }
+    // Out from the host through the canvases it is drawn in. A loop set some
+    // other way, which `canvas` is not on, is walked round once.
+    let mut walked = Vec::new();
+    let mut current = Some(mount.host);
+    while let Some(outer) = current {
+        if outer == canvas {
+            return Err(UiCanvasMountRefusal::Cycle);
+        }
+        if walked.contains(&outer) {
+            break;
+        }
+        walked.push(outer);
+        current = world
+            .get_component::<UICanvasMount>(outer)
+            .map(|outer| outer.host);
+    }
+    world.insert(canvas, mount);
+    Ok(())
+}
+
+/// Whether `entity` is alive and carries a canvas.
+fn is_canvas(world: &World, entity: Entity) -> bool {
+    world.is_alive(entity) && world.get_component::<UICanvas>(entity).is_some()
 }

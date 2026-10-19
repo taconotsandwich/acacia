@@ -29,6 +29,11 @@ public sealed partial class UICanvas
     /// While mounted, the canvas is drawn on its host's window rather than
     /// <see cref="TargetWindow"/>.
     /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The mount names no element, its host is not a live canvas, or its host
+    /// is this canvas or is drawn inside it, which would draw the canvas inside
+    /// itself. The canvas keeps the mount it had.
+    /// </exception>
     public UICanvasMount? Mount
     {
         get
@@ -62,12 +67,15 @@ public sealed partial class UICanvas
                 data.ElementGeneration = mount.Element.Generation;
             }
             EntityGuards.EnsureAlive(Entity.Inner);
+            StatusCode status;
             unsafe
             {
-                ThrowIfFailed(
-                    NativeMethods.acacia_ui_canvas_mount_set(Entity.Inner, (nint)(&data)),
-                    "Failed to write UICanvas mount");
+                status = NativeMethods.acacia_ui_canvas_mount_set(Entity.Inner, (nint)(&data));
             }
+            if (status == StatusCode.InvalidArgument)
+                throw new ArgumentException(
+                    NativeErrors.Describe("A UICanvas cannot be mounted there", status), nameof(value));
+            ThrowIfFailed(status, "Failed to write UICanvas mount");
         }
     }
 }
