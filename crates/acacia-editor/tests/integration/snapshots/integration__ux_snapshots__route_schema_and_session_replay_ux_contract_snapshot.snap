@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 162,
-  "registeredRouteCount": 162,
+  "describedRouteCount": 164,
+  "registeredRouteCount": 164,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -1624,6 +1624,56 @@ expression: value
         "open-project"
       ],
       "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Assets.EditorAssets.ReadBytes",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string AssetId"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string base64 bytes",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Assets.EditorAssets.WriteBytes",
+      "arguments": [
+        {
+          "name": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "bytes",
+          "required": true,
+          "type": "string base64 bytes"
+        },
+        {
+          "name": "undoLabel",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "string AssetId",
       "surfaces": [
         "host"
       ]

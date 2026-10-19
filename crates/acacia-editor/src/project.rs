@@ -50,6 +50,8 @@ use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, Ti
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "project/animation.rs"]
 mod animation;
+#[path = "project/asset_bytes.rs"]
+mod asset_bytes;
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_field_dispatch.rs"]
@@ -121,6 +123,7 @@ pub(crate) use animation::{
     animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
     animation_clip3d_set_sample_rate, selected_animation_view,
 };
+pub use asset_bytes::{read_project_asset_bytes, write_project_asset_bytes_journaled};
 pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 use asset_import::import_project_asset_sources;

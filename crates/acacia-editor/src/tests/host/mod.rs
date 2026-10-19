@@ -65,6 +65,8 @@ impl EditorFixture {
     }
 }
 
+#[path = "asset_bytes.rs"]
+mod asset_bytes;
 #[path = "descriptors.rs"]
 mod descriptors;
 #[path = "import_diagnostics.rs"]

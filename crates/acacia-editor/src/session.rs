@@ -19,6 +19,8 @@ use crate::state::{EditorState, NodeDimension};
 #[path = "session/animation.rs"]
 mod animation;
 mod asset_browser;
+#[path = "session/asset_bytes.rs"]
+mod asset_bytes;
 #[path = "session/assets.rs"]
 mod assets;
 pub use asset_browser::AssetCreation;
