@@ -30,6 +30,8 @@ mod image_importer;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/integration_tests/mod.rs"]
 mod integration_tests;
+#[cfg(any(test, feature = "import-worker"))]
+mod managed_importer;
 #[cfg(all(feature = "acacia-rendering3d", any(test, feature = "import-worker")))]
 mod mesh_importer;
 mod morph_bindings;

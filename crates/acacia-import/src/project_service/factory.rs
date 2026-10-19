@@ -25,7 +25,7 @@ pub(super) enum ImporterRegistryFactory {
     #[cfg(feature = "import-worker-fixtures")]
     Fixture {
         executable: PathBuf,
-        initialization: WorkerInitialization,
+        initialization: Box<WorkerInitialization>,
         config: WorkerPoolConfig,
     },
 }

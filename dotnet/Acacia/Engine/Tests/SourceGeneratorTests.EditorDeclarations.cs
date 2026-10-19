@@ -101,6 +101,9 @@ public partial class SourceGeneratorTests
                 public void Tool(Acacia.Editor.Authoring.EditorToolDescriptor tool, Func<Acacia.Editor.Authoring.EditorTool> create) =>
                     Entries.Add($"tool {tool.Id}|{tool.DisplayName}|{tool.Dimensions}|{tool.Icon}|{tool.Order}|{tool.ComponentTarget ?? "none"} {create().GetType().FullName}");
 
+                public void Importer(Acacia.Editor.Assets.AssetImporterDescriptor descriptor, Func<Acacia.Editor.Assets.AssetImporter> create) =>
+                    Entries.Add($"importer {descriptor.Id} {descriptor.AlgorithmVersion} {descriptor.Package} {string.Join(",", descriptor.Extensions)} {descriptor.Stage} {create().GetType().FullName}");
+
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
@@ -208,6 +211,34 @@ public partial class SourceGeneratorTests
                 public int Order { get; }
                 public string? ComponentTarget { get; }
             }
+        }
+
+        namespace Acacia.Editor.Assets
+        {
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class AssetImporterAttribute : Attribute
+            {
+                public AssetImporterAttribute(string id) { Id = id; }
+                public string Id { get; }
+                public int Version { get; set; } = 1;
+                public string[] Extensions { get; set; } = Array.Empty<string>();
+            }
+
+            public sealed class AssetImportContext { }
+
+            public abstract class AssetImporter
+            {
+                public abstract void Import(AssetImportContext context);
+            }
+
+            public enum AssetImportStage { Source, Aggregate }
+
+            public sealed record AssetImporterDescriptor(
+                string Id,
+                string AlgorithmVersion,
+                string Package,
+                IReadOnlyList<string> Extensions,
+                AssetImportStage Stage);
         }
         """;
 

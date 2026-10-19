@@ -225,6 +225,7 @@ impl From<ImportAssetDependency> for ImportAssetDependencyFields {
 pub enum ImporterImplementation {
     BuiltIn,
     Native { library_sha256: Sha256Digest },
+    Managed { assembly_sha256: Sha256Digest },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

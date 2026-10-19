@@ -43,6 +43,20 @@ impl WorkerReady {
                         });
                     }
                 }
+                ImporterImplementation::Managed { assembly_sha256 } => {
+                    let declared = initialization.managed_importers().is_some_and(|runtime| {
+                        runtime
+                            .assemblies()
+                            .iter()
+                            .any(|assembly| assembly.sha256() == assembly_sha256)
+                    });
+                    if !declared {
+                        return Err(WorkerCatalogProvenanceError::UndeclaredManagedAssembly {
+                            importer_id: importer_id.clone(),
+                            assembly_sha256: assembly_sha256.clone(),
+                        });
+                    }
+                }
             }
         }
 
@@ -91,6 +105,13 @@ pub enum WorkerCatalogProvenanceError {
         importer_id: String,
         package: String,
         library_sha256: Sha256Digest,
+    },
+    #[error(
+        "worker managed importer `{importer_id}` comes from undeclared assembly {assembly_sha256}"
+    )]
+    UndeclaredManagedAssembly {
+        importer_id: String,
+        assembly_sha256: Sha256Digest,
     },
     #[error(
         "worker ready catalog does not represent native artifact `{artifact_key}` from `{package}` at {library_sha256}"

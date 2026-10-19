@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
@@ -108,6 +109,7 @@ public sealed class EditorDeclarationTable
     private readonly List<Action> overlays = new();
     private readonly List<SettingsPageEntry> settingsPages = new();
     private readonly List<EditorToolEntry> tools = new();
+    private readonly List<AssetImporterEntry> importers = new();
 
     private EditorDeclarationTable()
     {
@@ -122,6 +124,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<SettingsPageEntry> SettingsPages => settingsPages;
 
     internal IReadOnlyList<EditorToolEntry> Tools => tools;
+
+    internal IReadOnlyList<AssetImporterEntry> Importers => importers;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -177,6 +181,9 @@ public sealed class EditorDeclarationTable
     /// <summary>An <see cref="EditorTool"/> subclass declared with <see cref="EditorToolAttribute"/>.</summary>
     public void Tool(EditorToolDescriptor descriptor, Func<EditorTool> create) =>
         tools.Add(new EditorToolEntry(descriptor, create));
+
+    public void Importer(AssetImporterDescriptor descriptor, Func<AssetImporter> create) =>
+        importers.Add(new AssetImporterEntry(descriptor, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)
