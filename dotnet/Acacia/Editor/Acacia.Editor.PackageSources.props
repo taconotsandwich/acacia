@@ -9,6 +9,7 @@
     <Compile Include="EditorApi.cs" />
     <Compile Include="EditorEvents.cs" />
     <Compile Include="EditorHostBridge.cs" />
+    <Compile Include="EditorReports.cs" />
     <Compile Include="EditorRoutes.g.cs" />
     <Compile Include="Inspection.cs" />
     <Compile Include="Launcher.cs" />
@@ -27,6 +28,7 @@
     <Compile Include="Authoring.cs" />
     <Compile Include="CallbackEditorHostTransport.cs" />
     <Compile Include="EditorAssets.cs" />
+    <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="EditorDeclarations.cs" />
     <Compile Include="EditorPluginBootstrap.cs" />
     <Compile Include="EditorPluginLoadContext.cs" />

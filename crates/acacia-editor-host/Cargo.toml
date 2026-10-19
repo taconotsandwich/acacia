@@ -241,6 +241,7 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-window = { path = "../acacia-window" }
 insta = { workspace = true }
 tempfile = { workspace = true }
+tracing-subscriber = { workspace = true }
 
 [build-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }

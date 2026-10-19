@@ -123,7 +123,7 @@ internal sealed class ManagedEditorWindowHost
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine($"Acacia editor window '{id}' failed to disable: {error}");
+                EditorReports.Error($"Acacia editor window '{id}' failed to disable: {error}");
             }
         }
 
@@ -181,7 +181,7 @@ internal sealed class ManagedEditorWindowHost
             {
                 openWindows.Remove(id);
                 try { window.OnDisable(); }
-                catch (Exception cleanup) { Console.Error.WriteLine("Acacia editor window cleanup failed: " + cleanup); }
+                catch (Exception cleanup) { EditorReports.Error("Acacia editor window cleanup failed: " + cleanup); }
             }
             throw new InvalidOperationException($"Editor window '{id}' failed to open: {error.Message}", error);
         }

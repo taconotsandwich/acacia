@@ -80,7 +80,7 @@ internal sealed class ManagedEditorEventHost
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine(
+                EditorReports.Error(
                     $"Acacia editor event handler {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} for {kind} failed: {error}");
             }
         }

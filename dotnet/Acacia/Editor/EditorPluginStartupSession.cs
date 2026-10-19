@@ -39,6 +39,9 @@ public static partial class EditorPluginBootstrap
 
         internal ManagedEditorEventHost Events => host.Events;
 
+        /// <summary>The load context this session unloaded, held weakly, once it has stopped.</summary>
+        internal WeakReference? UnloadedContext { get; private set; }
+
         public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
         {
             var session = new EditorPluginStartupSession(pluginPaths);
@@ -100,7 +103,7 @@ public static partial class EditorPluginBootstrap
                     }
                     catch (Exception error)
                     {
-                        Console.Error.WriteLine($"Acacia editor window '{id}' failed to reopen: {error}");
+                        EditorReports.Error($"Acacia editor window '{id}' failed to reopen: {error}");
                     }
                 }
 
@@ -153,8 +156,12 @@ public static partial class EditorPluginBootstrap
                 hooks = Array.Empty<EditorHookEntry>();
                 windowTypes = Array.Empty<EditorWindowEntry>();
                 assemblies = Array.Empty<Assembly>();
-                loadContext?.Unload();
-                loadContext = null;
+                if (loadContext is not null)
+                {
+                    loadContext.Unload();
+                    UnloadedContext = new WeakReference(loadContext);
+                    loadContext = null;
+                }
             }
 
             return captured;
@@ -199,7 +206,7 @@ public static partial class EditorPluginBootstrap
                 }
                 catch (Exception error)
                 {
-                    Console.Error.WriteLine(
+                    EditorReports.Error(
                         $"Acacia editor hook [On{hook}] {entry.TypeName}.{entry.MethodName} failed: {error}");
                 }
             }
@@ -226,7 +233,7 @@ public static partial class EditorPluginBootstrap
                     }
                     catch (Exception error)
                     {
-                        Console.Error.WriteLine(
+                        EditorReports.Warn(
                             $"Acacia editor window '{id}' field {field.Key} was not kept across the reload: {error.Message}");
                     }
                 }
@@ -254,7 +261,7 @@ public static partial class EditorPluginBootstrap
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine($"Acacia editor window '{state.Id}' could not be recreated: {error}");
+                EditorReports.Error($"Acacia editor window '{state.Id}' could not be recreated: {error}");
                 return null;
             }
 
@@ -272,7 +279,7 @@ public static partial class EditorPluginBootstrap
                 }
                 catch (Exception error)
                 {
-                    Console.Error.WriteLine(
+                    EditorReports.Warn(
                         $"Acacia editor window '{state.Id}' field {field.Key} was not restored: {error.Message}");
                 }
             }

@@ -27,6 +27,9 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupHost))]
     public static void BindStartupHost(nint callback) => startupHostCallback = callback;
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupReports))]
+    public static void BindStartupReports(nint callback) => EditorReports.Bind(callback);
+
     [ThreadStatic]
     private static byte[]? windowSnapshot;
 

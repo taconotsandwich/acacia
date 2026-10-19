@@ -101,6 +101,7 @@ public static partial class EditorPluginBootstrap
                 var windows = previous?.Stop() ?? Array.Empty<EditorWindowState>();
                 startupSession = next;
                 next.Start(windows);
+                WatchUnload(previous, EditorReports.Warn);
                 WriteResult(next.Declarations, resultJsonPtr, resultJsonLen);
             }
 
@@ -172,6 +173,24 @@ public static partial class EditorPluginBootstrap
         next.Start(current.Stop());
         return next;
     }
+
+    /// <summary>Reload as a commit does, and watch the old code unload as a commit does.</summary>
+    internal static EditorPluginStartupSession ReloadForTesting(
+        EditorPluginStartupSession current,
+        IReadOnlyList<string> pluginPaths,
+        Action<string> warn,
+        out Task unloadWatch)
+    {
+        var next = ReloadForTesting(current, pluginPaths);
+        unloadWatch = WatchUnload(current, warn);
+        return next;
+    }
+
+    // The reload replaced `previous`; warn if its code stays loaded.
+    private static Task WatchUnload(EditorPluginStartupSession? previous, Action<string> warn) =>
+        previous?.UnloadedContext is { } unloaded
+            ? EditorCodeUnloadWatch.Watch(unloaded, warn)
+            : Task.CompletedTask;
 
     private static EditorStartupDeclarations PrepareStartupSession(IReadOnlyList<string> pluginPaths)
     {
