@@ -53,6 +53,8 @@ mod hierarchy;
 mod inspector_gestures;
 #[path = "inspector_scripts.rs"]
 mod inspector_scripts;
+#[path = "instance_components.rs"]
+mod instance_components;
 #[path = "instances.rs"]
 mod instances;
 #[path = "presets.rs"]
