@@ -1,6 +1,8 @@
 use super::*;
 use acacia_editor_host::{
-    game_view_metrics::panel_point_to_buffer_px, viewport_input::ViewportPointer,
+    game_view_metrics::panel_point_to_buffer_px,
+    managed_editor::ToolModifiers,
+    viewport_input::{WorldPointer, WorldPointerPhase},
 };
 use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiPointerButton};
 
@@ -46,37 +48,42 @@ pub(super) fn handle(
                     position[0],
                     position[1],
                 );
-                let mut session = services.session().borrow_mut();
-                let mut input = services.viewport_input().borrow_mut();
                 if view == View::Game {
                     let edge = match kind {
                         UiActionKind::PointerDown => Some((button, "down")),
                         UiActionKind::PointerUp => Some((button, "up")),
                         _ => None,
                     };
-                    input.forward_game_pointer(&mut session, [x, y], edge);
+                    services.viewport_input().borrow_mut().forward_game_pointer(
+                        &mut services.session().borrow_mut(),
+                        [x, y],
+                        edge,
+                    );
                     return Ok(());
                 }
-                let result = if kind == UiActionKind::PointerMove {
-                    input.move_pointer(&mut session, render, position, [x, y])
-                } else {
-                    input.pointer_event(
-                        &mut session,
-                        render,
-                        ViewportPointer {
-                            button,
-                            pressed: kind == UiActionKind::PointerDown,
-                            cancelled: false,
-                            alt: modifiers.contains(UiActionModifiers::ALT),
-                            additive: modifiers.contains(UiActionModifiers::SHIFT)
-                                || modifiers.contains(UiActionModifiers::CONTROL),
-                            position,
-                            buffer_position: [x, y],
-                        },
-                    )
-                };
+                // An active declared tool sees the event first and may call
+                // back into the session, so nothing here holds it borrowed.
+                let result = services.world_pointer(WorldPointer {
+                    phase: match kind {
+                        UiActionKind::PointerDown => WorldPointerPhase::Down,
+                        UiActionKind::PointerUp => WorldPointerPhase::Up,
+                        _ => WorldPointerPhase::Move,
+                    },
+                    button,
+                    modifiers: ToolModifiers {
+                        shift: modifiers.contains(UiActionModifiers::SHIFT),
+                        control: modifiers.contains(UiActionModifiers::CONTROL),
+                        alt: modifiers.contains(UiActionModifiers::ALT),
+                        meta: modifiers.contains(UiActionModifiers::META),
+                    },
+                    position,
+                    buffer_position: [x, y],
+                });
                 if let Some(result) = result {
-                    render.refresh_editor(&mut session, &result.refresh_hints);
+                    render.refresh_editor(
+                        &mut services.session().borrow_mut(),
+                        &result.refresh_hints,
+                    );
                     crate::actions::result(result)
                 } else {
                     Ok(())

@@ -7,7 +7,7 @@ mod interaction;
 pub use interaction::{frame_selection, ViewportPointer};
 mod play;
 mod tool;
-pub use tool::apply_active_tool;
+pub use tool::{apply_active_tool, WorldPointer, WorldPointerPhase};
 
 /// Drag interaction the viewport mouse is currently driving.
 #[derive(Clone, Copy, Debug, PartialEq)]

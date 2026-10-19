@@ -103,3 +103,28 @@ fn an_overlay_drawn_again_after_drawing_nothing_has_a_new_revision() {
         "a frontend still showing the first overlay must not take the new one for it"
     );
 }
+
+#[test]
+fn the_active_tools_lines_paint_the_overlay() {
+    let mut r = ViewportRenderer::new(64, 64);
+    let red = [255, 0, 0, 255];
+
+    r.set_tool_lines(vec![crate::viewport_contract::ToolLine {
+        from: [-1.0, 0.0, 0.0],
+        to: [1.0, 0.0, 0.0],
+        rgba: red,
+    }]);
+    let drawn = r
+        .authoring_overlay()
+        .expect("a tool line should draw an authoring overlay");
+    assert!(
+        drawn.pixels.as_chunks::<4>().0.contains(&red),
+        "the tool's line should be painted in its colour"
+    );
+
+    r.set_tool_lines(Vec::new());
+    assert!(
+        r.authoring_overlay().is_none(),
+        "a tool that draws nothing should leave no overlay"
+    );
+}

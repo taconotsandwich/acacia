@@ -162,6 +162,10 @@ internal sealed partial class ManagedEditorDeclarationHost
 
         ValidateDimensions(descriptor.Dimensions);
         ValidateProjectAssetPath(descriptor.Icon, "editor tool icon");
+        if (descriptor.ComponentTarget is not null)
+        {
+            RequireText(descriptor.ComponentTarget, "editor tool component target");
+        }
     }
 
     private static readonly string[] BuiltinToolIds =

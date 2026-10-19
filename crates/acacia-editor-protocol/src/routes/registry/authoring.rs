@@ -52,4 +52,17 @@ route_group! {
         refresh: [],
         notes: ["Errors on an unknown node kind, a missing referenced node, a cycle, or no output node."],
     }
+    AUTHORING_EDITOR_TOOLS_SET_ACTIVE => AuthoringEditorToolsSetActive {
+        api: "Acacia.Editor.Authoring.EditorTools.SetActive",
+        kind: Command,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive)),
+        description: "Make a viewport tool active: a built-in tool (select, move, rotate, scale) or a tool an editor plugin declares. Undo returns to the previous tool.",
+        arguments: [
+            ("tool", "string", true, "Tool id."),
+        ],
+        result: "command result",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::Viewport, crate::routes::RefreshTarget::History],
+        notes: ["Fails without changing the active tool when the id is unknown, or when the tool targets a component no selected node holds. A declared tool's OnActivated runs on the next editor frame."],
+    }
 }

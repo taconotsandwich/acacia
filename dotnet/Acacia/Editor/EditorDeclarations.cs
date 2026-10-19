@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Acacia.Editor.Authoring;
 using Acacia.Editor.Windows;
 
 namespace Acacia.Editor;
@@ -100,6 +101,7 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorCommandEntry> commands = new();
     private readonly List<MenuItemDescriptor> menuItems = new();
     private readonly List<EditorWindowEntry> windows = new();
+    private readonly List<EditorToolEntry> tools = new();
 
     private EditorDeclarationTable()
     {
@@ -108,6 +110,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
     internal IReadOnlyList<EditorWindowEntry> Windows => windows;
+
+    internal IReadOnlyList<EditorToolEntry> Tools => tools;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -126,6 +130,10 @@ public sealed class EditorDeclarationTable
     /// </summary>
     public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields) =>
         windows.Add(new EditorWindowEntry(windowType, create, fields));
+
+    /// <summary>An <see cref="EditorTool"/> subclass declared with <see cref="EditorToolAttribute"/>.</summary>
+    public void Tool(EditorToolDescriptor descriptor, Func<EditorTool> create) =>
+        tools.Add(new EditorToolEntry(descriptor, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)
@@ -158,7 +166,7 @@ public sealed class EditorDeclarationTable
         return table;
     }
 
-    /// <summary>Register the table's commands and menu items with the session's registries.</summary>
+    /// <summary>Register the table's commands, menu items and tools with the session's registries.</summary>
     internal void Register()
     {
         foreach (var command in commands)
@@ -170,6 +178,11 @@ public sealed class EditorDeclarationTable
         foreach (var item in menuItems)
         {
             EditorCommands.RegisterMenuItem(item);
+        }
+
+        foreach (var tool in tools)
+        {
+            EditorTools.Register(tool.Descriptor);
         }
     }
 }

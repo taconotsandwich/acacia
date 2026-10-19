@@ -1,4 +1,5 @@
 use super::*;
+use acacia_editor_host::managed_editor::ToolModifiers;
 use acacia_editor_host::viewport_input::{frame_selection, ViewportKeyAction};
 use acacia_window::{WindowId, WindowInputFrames, Windows};
 
@@ -103,16 +104,21 @@ impl Viewport {
                         if escape_used {
                             continue;
                         }
-                        let result = services.viewport_input().borrow_mut().cancel_interaction(
-                            &mut services.session().borrow_mut(),
-                            services.render(),
-                        );
-                        if let Some(result) = result {
+                        if let Some(result) = services.escape_world_view() {
                             services.render().refresh_editor(
                                 &mut services.session().borrow_mut(),
                                 &result.refresh_hints,
                             );
                         }
+                        continue;
+                    }
+                    let modifiers = ToolModifiers {
+                        shift: key.modifiers.shift,
+                        control: key.modifiers.control,
+                        alt: key.modifiers.alt,
+                        meta: key.modifiers.meta,
+                    };
+                    if services.extension_tool_key(name, key.pressed, modifiers) {
                         continue;
                     }
                     let action = services

@@ -155,6 +155,7 @@ fn tool_of(tool: &EditorTool) -> EditorToolDeclaration {
         dimensions: strings_of(tool.dimensions),
         icon: tool.icon.to_string(),
         order: tool.order,
+        component_target: tool.component_target.map(str::to_string),
     }
 }
 

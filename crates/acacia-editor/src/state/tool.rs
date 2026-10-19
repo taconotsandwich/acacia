@@ -88,6 +88,9 @@ pub struct ToolEntry {
     pub display_name: String,
     pub icon: ToolIcon,
     pub order: i32,
+    /// The descriptor key of the component or script a selected node must
+    /// hold while the tool is active, such as `acacia.render3d.Camera3D`.
+    pub component_target: Option<String>,
 }
 
 impl ToolEntry {
@@ -103,7 +106,14 @@ impl ToolEntry {
             display_name: display_name.into(),
             icon: ToolIcon::Asset(icon.into()),
             order,
+            component_target: None,
         }
+    }
+
+    /// The tool, active only while a selected node holds `target`.
+    pub fn with_component_target(mut self, target: Option<String>) -> Self {
+        self.component_target = target;
+        self
     }
 
     fn builtin(tool: BuiltinTool) -> Self {
@@ -112,6 +122,7 @@ impl ToolEntry {
             display_name: tool.display_name().to_string(),
             icon: ToolIcon::Builtin(tool.id()),
             order: tool.order(),
+            component_target: None,
         }
     }
 }

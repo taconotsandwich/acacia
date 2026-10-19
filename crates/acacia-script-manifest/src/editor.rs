@@ -154,6 +154,10 @@ pub struct EditorToolDeclaration {
     /// given.
     pub icon: String,
     pub order: i32,
+    /// The descriptor key of the component a selected node must hold for
+    /// the tool to be active, when the tool targets one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component_target: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -277,6 +281,15 @@ fn validate_declaration_values(
                 id: declaration.id.clone(),
                 icon: declaration.icon.clone(),
                 reason,
+            });
+        }
+        if declaration
+            .component_target
+            .as_deref()
+            .is_some_and(|target| target.trim().is_empty())
+        {
+            return Err(DeclarationError::EmptyToolTarget {
+                id: declaration.id.clone(),
             });
         }
     }
@@ -418,6 +431,8 @@ pub enum DeclarationError {
         icon: String,
         reason: &'static str,
     },
+    #[error("editor tool '{id}' has an empty component target")]
+    EmptyToolTarget { id: String },
     #[error("editor hook '{type_name}.{method}' has unsupported kind '{kind}'")]
     UnsupportedHookKind {
         type_name: String,

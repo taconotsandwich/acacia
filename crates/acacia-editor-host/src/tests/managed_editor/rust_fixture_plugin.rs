@@ -102,6 +102,7 @@ static FIXTURE_TOOL: EditorDeclaration = EditorDeclaration {
         dimensions: &["2d"],
         icon: "assets/icons/fixture-move.png",
         order: 30,
+        component_target: None,
     }),
 };
 

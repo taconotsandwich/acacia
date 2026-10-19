@@ -185,10 +185,10 @@ fn builtin_tool_ids_round_trip_and_declared_tools_are_listed() {
         "{warnings:?}"
     );
 
-    assert!(state.activate_tool("acme.paint"));
+    state.activate_tool("acme.paint").unwrap();
     assert_eq!(state.snapshot().active_tool.as_str(), "acme.paint");
     assert_eq!(state.snapshot().active_tool.builtin(), None);
-    assert!(!state.activate_tool("acme.unknown"));
+    assert!(state.activate_tool("acme.unknown").is_err());
     assert_eq!(state.snapshot().active_tool.as_str(), "acme.paint");
 
     state.replace_declared_tools(Vec::new());

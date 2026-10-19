@@ -90,6 +90,9 @@ public partial class SourceGeneratorTests
                 public void Window(Type windowType, Func<Acacia.Editor.Windows.EditorWindow>? create, EditorWindowField[] fields) =>
                     Entries.Add($"window {windowType.FullName} {(create is null ? "fixed" : "creatable")} [{string.Join(",", Array.ConvertAll(fields, field => field.DeclaringType.Name + "." + field.Name))}]");
 
+                public void Tool(Acacia.Editor.Authoring.EditorToolDescriptor tool, Func<Acacia.Editor.Authoring.EditorTool> create) =>
+                    Entries.Add($"tool {tool.Id}|{tool.DisplayName}|{tool.Dimensions}|{tool.Icon}|{tool.Order}|{tool.ComponentTarget ?? "none"} {create().GetType().FullName}");
+
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
@@ -100,6 +103,46 @@ public partial class SourceGeneratorTests
         namespace Acacia.Editor.Windows
         {
             public abstract class EditorWindow { }
+        }
+
+        namespace Acacia.Editor.Authoring
+        {
+            [Flags]
+            public enum EditorTargetDimensions { None = 0, General = 1, D2 = 2, D3 = 4, All = 7 }
+
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class EditorToolAttribute : Attribute
+            {
+                public EditorToolAttribute(string id) { Id = id; }
+                public string Id { get; }
+                public string? Name { get; set; }
+                public string Icon { get; set; } = "";
+                public Type? ComponentTarget { get; set; }
+                public int Order { get; set; }
+                public EditorTargetDimensions Dimensions { get; set; } = EditorTargetDimensions.All;
+            }
+
+            public abstract class EditorTool { }
+
+            public sealed class EditorToolDescriptor
+            {
+                public EditorToolDescriptor(string id, string displayName, EditorTargetDimensions dimensions, string icon, int order, string? componentTarget = null)
+                {
+                    Id = id;
+                    DisplayName = displayName;
+                    Dimensions = dimensions;
+                    Icon = icon;
+                    Order = order;
+                    ComponentTarget = componentTarget;
+                }
+
+                public string Id { get; }
+                public string DisplayName { get; }
+                public EditorTargetDimensions Dimensions { get; }
+                public string Icon { get; }
+                public int Order { get; }
+                public string? ComponentTarget { get; }
+            }
         }
         """;
 

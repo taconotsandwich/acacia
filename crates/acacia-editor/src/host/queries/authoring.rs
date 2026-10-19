@@ -14,8 +14,11 @@ pub(in crate::host) fn answer(
 ) -> Option<EditorHostResponse> {
     match route {
         // Navmesh baking needs the live play backend, so it is a
-        // `RouteKind::CommandValue` route and never arrives here.
-        AuthoringRoute::AuthoringNavigationBake => None,
+        // `RouteKind::CommandValue` route, and activating a tool is a command:
+        // neither arrives here.
+        AuthoringRoute::AuthoringNavigationBake | AuthoringRoute::AuthoringEditorToolsSetActive => {
+            None
+        }
         AuthoringRoute::AuthoringLightingBakeProbes => Some(lighting_bake(request)),
         AuthoringRoute::AuthoringShaderGraphCompile => Some(shader_graph_compile(request)),
     }

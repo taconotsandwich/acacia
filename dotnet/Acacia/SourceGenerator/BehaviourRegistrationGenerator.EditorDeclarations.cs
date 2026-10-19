@@ -47,8 +47,9 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
             public readonly List<EditorWindowModel> Windows = new List<EditorWindowModel>();
+            public readonly List<EditorToolModel> Tools = new List<EditorToolModel>();
 
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Windows.Count == 0;
+            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Windows.Count == 0 && Tools.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -129,13 +130,20 @@ namespace Acacia.SourceGenerator
             }
 
             INamedTypeSymbol? windowBase = compilation.GetTypeByMetadataName(EditorNamespace + ".Windows.EditorWindow");
+            INamedTypeSymbol? toolBase = compilation.GetTypeByMetadataName(EditorAuthoringNamespace + ".EditorTool");
             var scan = new EditorDeclarationScan();
             var menuPaths = new HashSet<string>(StringComparer.Ordinal);
+            var toolIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
                 if (windowBase is not null && InheritsFrom(type, windowBase))
                 {
                     AddEditorWindow(compilation, scan, type, windowBase);
+                }
+
+                if (toolBase is not null)
+                {
+                    AddEditorTool(compilation, scan, toolIds, type, toolBase);
                 }
 
                 foreach (ISymbol member in type.GetMembers())
@@ -162,6 +170,7 @@ namespace Acacia.SourceGenerator
             });
             scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
+            scan.Tools.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
             return scan;
         }
 
@@ -449,6 +458,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("            });");
             }
 
+            AppendEditorTools(sb, scan);
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

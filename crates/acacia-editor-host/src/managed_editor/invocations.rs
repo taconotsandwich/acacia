@@ -15,6 +15,7 @@ pub struct ExtensionInvocations {
     coreclr: bool,
     commands: BTreeMap<String, Result<ExtensionProvider, String>>,
     windows: BTreeMap<String, Result<ExtensionProvider, String>>,
+    tools: BTreeMap<String, Result<ExtensionProvider, String>>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -35,6 +36,9 @@ impl LoadedEditorDeclarations {
         }
         for window in &document.windows {
             insert(&mut invocations.windows, &window.id, Ok(provider));
+        }
+        for tool in &document.tools {
+            insert(&mut invocations.tools, &tool.id, Ok(provider));
         }
         Self {
             document,
@@ -59,6 +63,9 @@ impl LoadedEditorDeclarations {
         for (id, provider) in other.invocations.windows {
             insert(&mut self.invocations.windows, &id, provider);
         }
+        for (id, provider) in other.invocations.tools {
+            insert(&mut self.invocations.tools, &id, provider);
+        }
         Ok(())
     }
 }
@@ -73,6 +80,10 @@ impl ExtensionInvocations {
 
     pub fn window(&self, id: &str) -> Result<ExtensionProvider, String> {
         resolve(&self.windows, id, "window")
+    }
+
+    pub fn tool(&self, id: &str) -> Result<ExtensionProvider, String> {
+        resolve(&self.tools, id, "tool")
     }
 }
 

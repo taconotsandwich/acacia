@@ -1,4 +1,11 @@
+use std::rc::Rc;
+
+use super::ViewportPointer;
+use crate::editor_services::EditorServices;
+use crate::managed_editor::{self, ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse};
+use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
 use crate::viewport_contract::{GizmoTool, ViewportRenderer};
+use acacia_editor::session::EditorCommandResult;
 use acacia_editor::state::{BuiltinTool, ToolId};
 
 /// Show the transform gizmo the active tool drives. Select and declared
@@ -13,5 +20,153 @@ pub fn apply_active_tool(renderer: &mut ViewportRenderer, tool: &ToolId) {
     renderer.set_gizmo_visible(gizmo.is_some());
     if let Some(gizmo) = gizmo {
         renderer.set_gizmo_tool(gizmo);
+    }
+}
+
+/// Where a world-viewport pointer event is in its press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldPointerPhase {
+    Down,
+    Move,
+    Up,
+}
+
+/// A pointer event over the world viewport, at panel position `position`
+/// and render-buffer pixel `buffer_position`.
+pub struct WorldPointer<'a> {
+    pub phase: WorldPointerPhase,
+    pub button: &'a str,
+    pub modifiers: ToolModifiers,
+    pub position: [f32; 2],
+    pub buffer_position: [f32; 2],
+}
+
+impl EditorServices {
+    /// Route a world-viewport pointer event: to the active declared tool
+    /// first, then, when it ignores the event, to selection, the gizmo and
+    /// the camera. A tool that captured the pointer gets every event until
+    /// the primary button is released.
+    pub fn world_pointer(
+        self: &Rc<Self>,
+        pointer: WorldPointer<'_>,
+    ) -> Option<EditorCommandResult> {
+        if self.offer_tool_pointer(&pointer) {
+            return None;
+        }
+        let mut session = self.session().borrow_mut();
+        let mut input = self.viewport_input().borrow_mut();
+        match pointer.phase {
+            WorldPointerPhase::Move => input.move_pointer(
+                &mut session,
+                self.render(),
+                pointer.position,
+                pointer.buffer_position,
+            ),
+            phase => input.pointer_event(
+                &mut session,
+                self.render(),
+                ViewportPointer {
+                    button: pointer.button,
+                    pressed: phase == WorldPointerPhase::Down,
+                    cancelled: false,
+                    alt: pointer.modifiers.alt,
+                    additive: pointer.modifiers.shift || pointer.modifiers.control,
+                    position: pointer.position,
+                    buffer_position: pointer.buffer_position,
+                },
+            ),
+        }
+    }
+
+    /// Whether the active declared tool took `pointer`.
+    fn offer_tool_pointer(self: &Rc<Self>, pointer: &WorldPointer<'_>) -> bool {
+        self.sync_active_tool();
+        let (id, captured) = self.active_extension_tool();
+        let Some(id) = id else {
+            return false;
+        };
+        let primary = pointer.button == "left" && !pointer.modifiers.alt;
+        let phase = match pointer.phase {
+            WorldPointerPhase::Move if captured => ToolPointerPhase::Drag,
+            WorldPointerPhase::Up if captured && pointer.button == "left" => ToolPointerPhase::Up,
+            _ if captured => return true,
+            _ if self.viewport_input().borrow().drag_mode().is_some() => return false,
+            WorldPointerPhase::Down if primary => ToolPointerPhase::Down,
+            WorldPointerPhase::Move => ToolPointerPhase::Move,
+            WorldPointerPhase::Up if primary => ToolPointerPhase::Up,
+            _ => return false,
+        };
+        let [x, y] = pointer.buffer_position;
+        let (ray_origin, ray_direction) = self.render().viewport_ray(x, y);
+        let event = ToolPointer {
+            phase,
+            modifiers: pointer.modifiers,
+            position: pointer.position,
+            ray_origin,
+            ray_direction,
+        };
+        let response = {
+            let _scope = self.extension_scope();
+            managed_editor::tool_pointer(&event)
+        };
+        let response = match response {
+            Ok(response) => response,
+            Err(error) => {
+                self.tool_failed(&id, "OnPointer", &error.to_string());
+                return true;
+            }
+        };
+        self.set_tool_captured(match (phase, response) {
+            (ToolPointerPhase::Up, _) => false,
+            (_, ToolResponse::Captured) => true,
+            _ => captured,
+        });
+        if response == ToolResponse::Ignored {
+            return captured;
+        }
+        self.render()
+            .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        true
+    }
+
+    /// Offer a world-viewport key to the active declared tool, by its control
+    /// name (`"W"`, `"LeftShift"`). Returns whether the tool took it.
+    pub fn extension_tool_key(
+        self: &Rc<Self>,
+        key: &str,
+        pressed: bool,
+        modifiers: ToolModifiers,
+    ) -> bool {
+        self.sync_active_tool();
+        let Some(id) = self.active_extension_tool().0 else {
+            return false;
+        };
+        let response = {
+            let _scope = self.extension_scope();
+            managed_editor::tool_key(key, pressed, modifiers)
+        };
+        match response {
+            Ok(ToolResponse::Ignored) => false,
+            Ok(_) => {
+                self.render()
+                    .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                true
+            }
+            Err(error) => {
+                self.tool_failed(&id, "OnKey", &error.to_string());
+                true
+            }
+        }
+    }
+
+    /// Escape in the world viewport: cancel the drag in progress and leave a
+    /// declared tool for Select.
+    pub fn escape_world_view(&self) -> Option<EditorCommandResult> {
+        let result = self
+            .viewport_input()
+            .borrow_mut()
+            .cancel_interaction(&mut self.session().borrow_mut(), self.render());
+        self.give_up_tool();
+        result
     }
 }

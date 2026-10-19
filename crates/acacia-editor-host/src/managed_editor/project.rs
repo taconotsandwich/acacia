@@ -87,6 +87,7 @@ pub fn apply_declared_tools(
                     tool.icon.clone(),
                     tool.order,
                 )
+                .with_component_target(tool.component_target.clone())
             })
             .collect(),
     );

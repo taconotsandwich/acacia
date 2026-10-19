@@ -14,7 +14,8 @@ namespace AcaciaEditorHostFixture;
 /// twelve kinds, carrying the same ids, titles, categories, paths, orders and
 /// shortcut strings as the Rust fixture plugin in
 /// <c>src/tests/managed_editor/rust_producer</c>. The hook is the hooks kind's
-/// declaration and registers the other eleven.
+/// declaration and registers the other ten; the tool is declared by its
+/// attribute.
 /// </summary>
 public static class FixtureHooks
 {
@@ -46,12 +47,6 @@ public static class FixtureHooks
             "photo",
             20,
             NodeCreationPlacement.None));
-        EditorTools.Register(new EditorToolDescriptor(
-            "fixture.tool.move",
-            "Fixture Move",
-            EditorTargetDimensions.D2,
-            "assets/icons/fixture-move.png",
-            30));
         AssetActionRegistry.Register(
             new AssetActionDescriptor(
                 "fixture.asset.reimport",
@@ -74,6 +69,16 @@ public static class FixtureHooks
             () => new FixtureInspectorEditor());
         BuildPipeline.RegisterProcessor(() => new global::Fixture.Build.StripDebugSymbols());
     }
+}
+
+[EditorTool(
+    "fixture.tool.move",
+    Name = "Fixture Move",
+    Dimensions = EditorTargetDimensions.D2,
+    Icon = "assets/icons/fixture-move.png",
+    Order = 30)]
+public sealed class FixtureMoveTool : EditorTool
+{
 }
 
 public sealed class FixtureWindow : EditorWindow

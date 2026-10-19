@@ -11,7 +11,8 @@ use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 
 use crate::viewport_contract::{
-    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportRenderer, ViewportViewMode,
+    ImportedAssetRefresh, ToolLine, TransformValues, ViewportDebugStats, ViewportRenderer,
+    ViewportViewMode,
 };
 
 use crate::game_view_metrics::RenderBufferMetrics;
@@ -208,6 +209,21 @@ impl RenderCoordinator {
 
     pub fn viewport_drop_position(&self, x: f32, y: f32) -> [f32; 3] {
         self.state().viewport.drop_position_at(x, y)
+    }
+
+    /// The world ray (origin, direction) under render-buffer pixel `(x, y)`
+    /// of the world viewport.
+    pub fn viewport_ray(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {
+        self.state().viewport.ray_at(x, y)
+    }
+
+    /// Whether the world viewport has a frame to draw.
+    pub fn viewport_frame_requested(&self) -> bool {
+        self.state().viewport_requests > 0
+    }
+
+    pub fn set_viewport_tool_lines(&self, lines: Vec<ToolLine>) {
+        self.state_mut().viewport.set_tool_lines(lines);
     }
 
     pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {

@@ -428,7 +428,7 @@ fn asset_selection_clears_node_selection() {
 fn tool_activation_changes_tool_and_can_clear_console() {
     let mut state = EditorState::default();
 
-    state.activate_tool("move");
+    state.activate_tool("move").unwrap();
     let snapshot = state.snapshot();
 
     assert_eq!(snapshot.active_tool, ToolId::from(BuiltinTool::Move));
@@ -470,7 +470,7 @@ fn selection_commands_support_undo_and_redo() {
 fn tool_commands_support_undo_and_redo() {
     let mut state = EditorState::default();
 
-    state.activate_tool("move");
+    state.activate_tool("move").unwrap();
     state.undo();
 
     assert_eq!(

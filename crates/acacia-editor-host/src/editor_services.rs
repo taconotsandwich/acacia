@@ -20,6 +20,7 @@ use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
 mod extensions;
+mod tools;
 mod windows;
 
 /// The frontend supplies its renderer contexts and panel composition. Services
@@ -50,6 +51,10 @@ pub struct EditorServices {
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     extension_windows: RefCell<windows::ExtensionWindows>,
+    extension_tool: RefCell<tools::ExtensionTool>,
+    /// Routes dispatched so far, to tell whether a managed callback changed
+    /// the session.
+    route_dispatches: Cell<u64>,
     shut_down: Cell<bool>,
 }
 
@@ -88,6 +93,8 @@ impl EditorServices {
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
             extension_windows: RefCell::default(),
+            extension_tool: RefCell::default(),
+            route_dispatches: Cell::new(0),
             shut_down: Cell::new(false),
         };
         // Nothing holds input yet, so Play starts in an unfocused window.
@@ -111,6 +118,7 @@ impl EditorServices {
                 "editor route dispatch cannot be reentered",
             );
         }
+        self.route_dispatches.set(self.route_dispatches.get() + 1);
         let mut response =
             crate::live_routes::dispatch_request(host, self, metrics, request).response;
         let hints = acacia_editor::protocol::refresh_hints(&response);
@@ -194,6 +202,8 @@ impl EditorServices {
             {
                 self.input_refresh.borrow_mut().extend(result.refresh_hints);
             }
+            // Losing the viewport ends a declared tool, as Escape does.
+            self.give_up_tool();
         }
         if context != Some(crate::input_focus::InputContext::Game) {
             return;

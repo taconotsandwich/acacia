@@ -1,5 +1,6 @@
 use super::*;
 mod play;
+mod tools;
 
 #[test]
 fn physical_controls_track_chords_and_release_without_generating_text() {

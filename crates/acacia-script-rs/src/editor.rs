@@ -185,6 +185,10 @@ pub struct EditorTool {
     pub icon: &'static str,
     /// Sort order within the toolbar.
     pub order: i32,
+    /// The descriptor key of the component a selected node must hold for
+    /// the tool to be active, such as `"acacia.render3d.Camera3D"`, or `None`
+    /// for a tool that needs no selection.
+    pub component_target: Option<&'static str>,
 }
 
 /// An action offered on an asset.

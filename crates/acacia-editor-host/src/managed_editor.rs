@@ -7,7 +7,12 @@ mod bootstrap;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
 mod invocations;
+mod tools;
 mod windows;
+pub use tools::{
+    activate_tool, draw_tool, tool_key, tool_pointer, ToolModifiers, ToolPointer, ToolPointerPhase,
+    ToolResponse,
+};
 pub use windows::open_windows;
 pub(crate) mod live_host;
 mod node_creation;
@@ -191,6 +196,6 @@ fn required_file_for_invoke(path: PathBuf) -> Result<PathBuf, ManagedEditorInvok
 
 #[cfg(test)]
 #[path = "tests/managed_editor/mod.rs"]
-mod tests;
+pub(crate) mod tests;
 
 pub mod presentation;

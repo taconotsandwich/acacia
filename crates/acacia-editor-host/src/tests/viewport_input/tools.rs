@@ -1,0 +1,271 @@
+//! Declared C# tools in the world viewport: the pointer and keys reach the
+//! active tool first, and Escape, focus loss and the selection end it.
+
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use acacia_editor::dock::controller::DockWindow;
+use acacia_editor::session::{EditorCommandResult, EditorSession};
+use acacia_editor::state::{BuiltinTool, NodeDimension, ToolId};
+
+use crate::editor_services::EditorServices;
+use crate::input_focus::InputContext;
+use crate::managed_editor::tests::declaration_differential::{
+    build_fixture_assembly, managed_editor_dir, write, MANAGED_TEST_LOCK,
+};
+use crate::managed_editor::{
+    shutdown_startup_session, CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider,
+    LoadedEditorDeclarations, ToolModifiers,
+};
+use crate::viewport_contract::ToolLine;
+use crate::viewport_input::{WorldPointer, WorldPointerPhase};
+
+/// The editor services with the tools of `tool_fixture.cs` installed, and
+/// the log the tools write their callbacks to.
+struct Tools {
+    services: Rc<EditorServices>,
+    marker: PathBuf,
+    _directory: tempfile::TempDir,
+}
+
+impl Tools {
+    fn install() -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let marker = directory.path().join("tools.txt");
+        let source = include_str!("tool_fixture.cs").replace(
+            "MARKER",
+            &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
+        );
+        let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), &source);
+        let mut session = EditorSession::new();
+        assert!(session.new_world(None).is_success());
+        session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
+        let services = crate::startup::tests::services_for_session(session);
+        let document = CoreClrDeclarationProducer
+            .startup_declarations(Some(&assembly), &|_| Ok(()))
+            .unwrap();
+        services
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                document,
+                ExtensionProvider::CoreClr,
+            ))
+            .unwrap();
+        Self {
+            services,
+            marker,
+            _directory: directory,
+        }
+    }
+
+    /// The callbacks the tools ran since the last drain.
+    fn drain(&self) -> String {
+        let value = std::fs::read_to_string(&self.marker).unwrap_or_default();
+        write(&self.marker, "");
+        value
+    }
+
+    fn node(&self, name: &str, components: &[&str]) -> String {
+        let (result, id) = self
+            .services
+            .session()
+            .borrow_mut()
+            .create_node_with_preset(name, components, NodeDimension::D3);
+        assert!(result.is_success(), "{}", result.message);
+        id.unwrap()
+    }
+
+    fn select(&self, id: &str) {
+        let result = self.services.session().borrow_mut().select_node(id);
+        assert!(result.is_success(), "{}", result.message);
+    }
+
+    fn activate(&self, id: &str) -> EditorCommandResult {
+        self.services.session().borrow_mut().activate_tool(id)
+    }
+
+    fn active_tool(&self) -> ToolId {
+        self.services.session().borrow().active_tool().clone()
+    }
+
+    fn pointer(&self, phase: WorldPointerPhase) -> Option<EditorCommandResult> {
+        self.services.world_pointer(WorldPointer {
+            phase,
+            button: "left",
+            modifiers: ToolModifiers::default(),
+            position: [0.0, 0.0],
+            buffer_position: [0.0, 0.0],
+        })
+    }
+}
+
+impl Drop for Tools {
+    fn drop(&mut self) {
+        let shutdown = shutdown_startup_session();
+        if !std::thread::panicking() {
+            shutdown.unwrap();
+        }
+    }
+}
+
+fn select_tool() -> ToolId {
+    BuiltinTool::Select.into()
+}
+
+#[test]
+fn extension_tool_drag_changes_world_in_the_routed_frame() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    let target = tools.node("Target", &[]);
+    tools.select(&target);
+    assert!(tools.activate("fixture.tool.drag").is_success());
+
+    // The pointer syncs the managed tool first, so OnActivated runs before
+    // the press reaches it.
+    assert!(tools.pointer(WorldPointerPhase::Down).is_none());
+    assert_eq!(tools.drain(), "drag:activated\ndrag:Down\n");
+    assert!(tools.pointer(WorldPointerPhase::Move).is_none());
+    assert_eq!(tools.drain(), "drag:Drag\n");
+    // The rename the tool routed is in the session before the frame the
+    // move requested draws.
+    assert_eq!(
+        tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .selected_node_name,
+        "dragged 1"
+    );
+    assert!(tools.services.render().viewport_frame_requested());
+    assert!(tools.pointer(WorldPointerPhase::Up).is_none());
+    assert_eq!(tools.drain(), "drag:Up\n");
+    assert_eq!(
+        tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .selected_node_ids,
+        vec![target],
+        "a captured press must not reach selection"
+    );
+
+    // Keys reach the tool before the viewport's own shortcuts.
+    assert!(tools
+        .services
+        .extension_tool_key("Space", true, ToolModifiers::default()));
+    assert!(!tools
+        .services
+        .extension_tool_key("W", true, ToolModifiers::default()));
+    assert_eq!(tools.drain(), "drag:key:Space:True\ndrag:key:W:True\n");
+
+    assert!(!tools.services.draw_extension_tool());
+    assert_eq!(
+        tools.services.extension_tool_lines(),
+        vec![ToolLine {
+            from: [0.0, 0.0, 0.0],
+            to: [1.0, 0.0, 0.0],
+            rgba: [255, 0, 0, 255],
+        }]
+    );
+}
+
+#[test]
+fn escape_and_focus_loss_deactivate_the_extension_tool() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    assert!(tools.activate("fixture.tool.drag").is_success());
+    assert!(tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "drag:activated\n");
+
+    tools.services.escape_world_view();
+    assert_eq!(tools.active_tool(), select_tool());
+    assert!(tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "drag:deactivated\n");
+
+    let claim = tools
+        .services
+        .claim_input(DockWindow::Main, InputContext::Viewport);
+    assert!(tools.activate("fixture.tool.drag").is_success());
+    assert!(tools.services.sync_active_tool());
+    assert!(tools.pointer(WorldPointerPhase::Down).is_none());
+    assert_eq!(tools.drain(), "drag:activated\ndrag:Down\n");
+    tools.services.release_input(&DockWindow::Main, &claim);
+    assert_eq!(tools.active_tool(), select_tool());
+    assert!(tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "drag:deactivated\n");
+    // The press the tool captured ended with it.
+    tools.pointer(WorldPointerPhase::Move);
+    assert!(tools.drain().is_empty());
+    assert!(!tools.services.sync_active_tool());
+}
+
+#[test]
+fn ignored_pointer_falls_through_to_selection() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    let target = tools.node("Target", &[]);
+    tools.select(&target);
+    assert!(tools.activate("fixture.tool.ignore").is_success());
+
+    // Nothing is under the pointer, so the press the tool ignores clears
+    // the selection, as it does with Select.
+    let result = tools.pointer(WorldPointerPhase::Down);
+    assert!(result.is_some_and(|result| result.is_success()));
+    assert!(tools
+        .services
+        .session()
+        .borrow()
+        .snapshot()
+        .selected_node_ids
+        .is_empty());
+    tools.pointer(WorldPointerPhase::Up);
+    assert_eq!(tools.drain(), "ignore:Down\nignore:Up\n");
+    assert_eq!(tools.active_tool(), ToolId::new("fixture.tool.ignore"));
+}
+
+#[test]
+fn component_tool_follows_selection() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    let plain = tools.node("Plain", &[]);
+    let camera = tools.node("Camera", &["Camera3D"]);
+
+    tools.select(&plain);
+    let refused = tools.activate("fixture.tool.camera");
+    assert!(!refused.is_success());
+    assert!(
+        refused
+            .message
+            .contains("needs a selected node with acacia.render3d.Camera3D"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(tools.active_tool(), select_tool());
+
+    tools.select(&camera);
+    assert!(tools.activate("fixture.tool.camera").is_success());
+    assert!(tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "camera:activated\n");
+
+    tools.select(&plain);
+    assert!(tools.services.sync_active_tool());
+    assert_eq!(tools.active_tool(), select_tool());
+    assert_eq!(tools.drain(), "camera:deactivated\n");
+    assert!(tools
+        .services
+        .session()
+        .borrow()
+        .snapshot()
+        .console_entries
+        .iter()
+        .any(|entry| entry.message.contains("so Select is active")));
+}

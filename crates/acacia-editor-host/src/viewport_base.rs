@@ -106,6 +106,12 @@ impl ViewportRenderer {
         [0.0, 0.0, 0.0]
     }
 
+    pub fn ray_at(&self, _x: f32, _y: f32) -> ([f32; 3], [f32; 3]) {
+        ([0.0; 3], [0.0; 3])
+    }
+
+    pub fn set_tool_lines(&mut self, _lines: Vec<crate::viewport_contract::ToolLine>) {}
+
     pub fn set_gizmo_tool(&mut self, _tool: GizmoTool) {}
 
     pub fn set_gizmo_visible(&mut self, _visible: bool) {}

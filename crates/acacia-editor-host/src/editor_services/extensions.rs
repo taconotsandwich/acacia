@@ -6,7 +6,7 @@ use crate::managed_editor::{
 };
 
 impl EditorServices {
-    pub(super) fn extension_scope(self: &Rc<Self>) -> crate::managed_editor::live_host::HostScope {
+    pub(crate) fn extension_scope(self: &Rc<Self>) -> crate::managed_editor::live_host::HostScope {
         crate::managed_editor::live_host::HostScope::enter(
             self,
             Rc::new(Cell::new(
@@ -101,6 +101,7 @@ impl EditorServices {
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
         *self.extension_windows.borrow_mut() = Default::default();
+        self.reset_extension_tool();
         self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
         Ok(())

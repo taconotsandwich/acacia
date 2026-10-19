@@ -97,7 +97,7 @@ impl EditorState {
 
     /// Whether `node` holds what `key` names: that script or component, or a
     /// member of that group.
-    fn node_holds(&self, node: &Node, key: &DescriptorKey) -> bool {
+    pub(super) fn node_holds(&self, node: &Node, key: &DescriptorKey) -> bool {
         self.held_descriptors(node)
             .into_iter()
             .any(|(_, descriptor)| {
