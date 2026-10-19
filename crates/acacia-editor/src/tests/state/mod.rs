@@ -41,6 +41,8 @@ mod direct_reference;
 mod document_state;
 #[path = "duplication.rs"]
 mod duplication;
+#[path = "field_hints.rs"]
+mod field_hints;
 #[path = "field_paths.rs"]
 mod field_paths;
 #[path = "general_nodes.rs"]

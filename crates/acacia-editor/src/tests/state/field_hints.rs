@@ -1,0 +1,107 @@
+//! The Inspector rows of fields whose descriptors carry inspector
+//! attributes, for a component and a script alike.
+
+use super::*;
+use acacia_api_desc::FieldAttribute;
+
+/// A field named `name` carrying `attributes` as a C# field attribute or a
+/// Rust `#[field(..)]` argument lowers them.
+fn field(name: &str, ty: FieldType, attributes: &[(&str, serde_json::Value)]) -> FieldDescriptor {
+    let mut field = acacia_api_desc::field_descriptor!(name, name.to_uppercase(), ty);
+    field.attributes = attributes
+        .iter()
+        .map(|(name, arguments)| FieldAttribute {
+            name: (*name).to_string(),
+            arguments: arguments.clone(),
+        })
+        .collect();
+    field
+}
+
+/// The owners `hinted_state` attaches, each with the same fields.
+const OWNERS: [&str; 2] = ["Health", "Game.Mover"];
+
+/// A state whose selected node carries the `Health` component and the
+/// `Game.Mover` script, each declaring `fields`.
+fn hinted_state(fields: Vec<FieldDescriptor>) -> EditorState {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Health").unwrap(),
+        "Health",
+        "Health",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    descriptor.fields.clone_from(&fields);
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+    let mut mover = ScriptBehaviorEntry::managed(
+        "Game.Mover",
+        "Mover",
+        1,
+        0,
+        crate::state::ScriptDimension::General,
+    )
+    .unwrap();
+    mover.descriptor.fields = fields;
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(manifest);
+    state.set_script_behavior_manifest(vec![mover], None);
+    let id = Uuid::from_u128(0x7).to_string();
+    let mut node = Node::new(&id, "Hinted");
+    for (owner, tables) in [
+        ("Health", &mut node.components),
+        ("Game.Mover", &mut node.scripts),
+    ] {
+        tables.insert(
+            owner.to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::new()),
+        );
+    }
+    state.set_nodes(vec![node]);
+    state.select_node(&id);
+    state
+}
+
+/// The rows `owner`'s fields show, in order.
+fn rows(state: &EditorState, owner: &str) -> Vec<InspectorField> {
+    state
+        .snapshot()
+        .inspector_fields
+        .into_iter()
+        .filter(|row| row.component == owner && !row.field_key.is_empty())
+        .collect()
+}
+
+fn labels(state: &EditorState, owner: &str) -> Vec<String> {
+    rows(state, owner).into_iter().map(|row| row.name).collect()
+}
+
+/// `InspectorName` replaces a field's label; an empty one keeps it.
+#[test]
+fn inspector_name_labels_the_row() {
+    let state = hinted_state(vec![
+        field(
+            "hp",
+            FieldType::I64,
+            &[(
+                "InspectorName",
+                serde_json::json!({ "displayName": "Hit Points" }),
+            )],
+        ),
+        field(
+            "speed",
+            FieldType::F32,
+            &[("InspectorName", serde_json::json!({ "displayName": "" }))],
+        ),
+        field("armor", FieldType::F32, &[]),
+    ]);
+    for owner in OWNERS {
+        assert_eq!(
+            labels(&state, owner),
+            ["Hit Points", "SPEED", "ARMOR"],
+            "{owner}"
+        );
+    }
+}

@@ -46,6 +46,8 @@ mod document_state;
 mod error;
 #[path = "state/field_display.rs"]
 mod field_display;
+#[path = "state/field_hints.rs"]
+mod field_hints;
 #[path = "state/field_kinds.rs"]
 mod field_kinds;
 #[path = "state/field_path.rs"]
@@ -139,6 +141,7 @@ pub use dimensions::{
 };
 pub use error::EditorStateError;
 pub use field_display::{format_component_field, format_component_value};
+pub(crate) use field_hints::field_label;
 pub(crate) use field_kinds::editor_kind_for_field;
 #[cfg(test)]
 pub(crate) use field_kinds::LAYER_COUNT;

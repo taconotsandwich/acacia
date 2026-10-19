@@ -11,7 +11,7 @@ use super::reference_field_commands::{
     EditorReferenceRole,
 };
 use super::{
-    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field,
+    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
     reference_picker_display, reference_type_option_values, resolve_layer_names, EditorState, Node,
     DISABLED_COMPONENT_KEY,
 };
@@ -74,11 +74,7 @@ impl EditorState {
                 .unwrap_or_else(|| {
                     format_component_field(&field.ty, stored, field.default_value.as_ref())
                 });
-                let name = if field.display_name.is_empty() {
-                    field.name.as_str()
-                } else {
-                    field.display_name.as_str()
-                };
+                let name = field_label(field);
                 let (editor_kind, mut enum_variants, editable) =
                     editor_kind_for_descriptor_field(field);
                 // A layer-mask row carries its 32 resolved layer names in
@@ -474,11 +470,7 @@ fn append_table_fields(
         }
         let mut row = InspectorField::new(
             group,
-            if field.display_name.is_empty() {
-                &field.name
-            } else {
-                &field.display_name
-            },
+            field_label(field),
             format_component_field(&field.ty, value, field.default_value.as_ref()),
         );
         row.component = component.to_string();

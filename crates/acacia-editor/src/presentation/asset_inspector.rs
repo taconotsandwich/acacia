@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::state::{
-    asset_type_for_field, editor_kind_for_descriptor_field, format_component_field,
+    asset_type_for_field, editor_kind_for_descriptor_field, field_label, format_component_field,
     format_component_value, resolve_layer_names, AssetEntry, EditorPanelSnapshot, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
 };
@@ -243,11 +243,7 @@ fn descriptor_field_row(
     script: bool,
 ) -> InspectorField {
     let value = format_component_field(&field.ty, stored, field.default_value.as_ref());
-    let name = if field.display_name.is_empty() {
-        field.name.as_str()
-    } else {
-        field.display_name.as_str()
-    };
+    let name = field_label(field);
     let (editor_kind, mut enum_variants, _editable) = editor_kind_for_descriptor_field(field);
     if editor_kind == "flags" {
         enum_variants = resolve_layer_names(Path::new(&snapshot.project_path), field);
