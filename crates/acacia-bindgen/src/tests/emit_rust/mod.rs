@@ -549,20 +549,17 @@ fn managed_component_enablement_lists_the_enableable_kinds() {
             name = "Light"
             enableable = true
             csharp_type = "Light"
-            rust_probe = "true"
 
             [[managed_components]]
             id = 1
             name = "Filter"
             csharp_type = "Filter"
-            rust_probe = "true"
 
             [[managed_components]]
             id = 2
             name = "Camera"
             enableable = true
             csharp_type = "Camera"
-            rust_probe = "true"
         "#,
     )
     .unwrap();

@@ -108,7 +108,7 @@ fn impl_methods_use_the_containing_type_name() {
 #[test]
 fn generated_bindgen_trees_are_exempt_but_authored_neighbours_are_not() {
     assert!(is_exempt(Path::new(
-        "bindings/output/managed_component_kinds.rs"
+        "bindings/output/managed_component_enablement.rs"
     )));
     assert!(is_exempt(Path::new(
         "crates/acacia-scripting-core/src/generated/layout_assertions.rs"

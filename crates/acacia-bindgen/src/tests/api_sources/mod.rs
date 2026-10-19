@@ -45,7 +45,6 @@ fn emitted(model: &ApiModel) -> String {
         crate::emit_rust::emit_rust_assertions(model),
         crate::emit_rust::emit_rust_ffi_types(model),
         crate::emit_rust::emit_rust_ffi_retain(model),
-        crate::emit_rust::emit_rust_managed_component_kinds(model),
         crate::emit_rust::emit_rust_managed_component_enablement(model),
         crate::emit_layout_hashes::emit_layout_hashes(model),
         crate::emit_c_header::emit_c_header(model),

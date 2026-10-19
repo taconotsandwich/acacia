@@ -27,84 +27,72 @@ fn managed_component_kinds_are_package_guarded() {
             id = 11
             name = "Cloth"
             csharp_type = "Cloth"
-            rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 20
             name = "UICanvas"
             csharp_type = "UICanvas"
-            rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 33
             name = "Transform3D"
             csharp_type = "Transform3D"
-            rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 44
             name = "BoxCollider3D"
             csharp_type = "BoxCollider3D"
-            rust_probe = "false"
             csharp_bases = ["Component", "Collider3D"]
 
             [[managed_components]]
             id = 55
             name = "SpriteRenderer"
             csharp_type = "SpriteRenderer"
-            rust_probe = "false"
             csharp_bases = ["Component", "Renderer", "Renderer2D"]
 
             [[managed_components]]
             id = 66
             name = "CharacterController2D"
             csharp_type = "CharacterController2D"
-            rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 77
             name = "CpuParticleSystem3D"
             csharp_type = "global::Acacia.Engine.Particles3D.CpuParticleSystem3D"
-            rust_probe = "false"
             csharp_bases = ["global::Acacia.Engine.Particles3D.ParticleSystem3D"]
 
             [[managed_components]]
             id = 78
             name = "GpuParticleSystem2D"
             csharp_type = "global::Acacia.Engine.Particles2D.GpuParticleSystem2D"
-            rust_probe = "false"
             csharp_bases = ["global::Acacia.Engine.Particles2D.ParticleSystem2D"]
 
             [[managed_components]]
             id = 80
             name = "Tilemap2D"
             csharp_type = "global::Acacia.Engine.Tilemap2D.Tilemap2D"
-            rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 81
             name = "NavMeshAgent3D"
             csharp_type = "NavMeshAgent3D"
-            rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 82
             name = "Terrain3D"
             csharp_type = "global::Acacia.Engine.Terrain3D.Terrain3D"
-            rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 83
             name = "TerrainStreamingSource"
             csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
-            rust_probe = "false"
             csharp_bases = ["Component"]
         "#,
     )
