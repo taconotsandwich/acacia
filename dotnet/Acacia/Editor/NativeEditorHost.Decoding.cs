@@ -182,6 +182,13 @@ internal static partial class NativeEditorHostWire
             PropertyValueKind.Enum => PropertyValue.Enum(
                 OptionalString(fields, "textValue") ?? string.Empty,
                 OptionalString(fields, "typeName") ?? string.Empty),
+            PropertyValueKind.Array => PropertyValue.Array(
+                RequiredList(fields, "items").Select(item => PropertyValueValue(item, entities)).ToArray()),
+            PropertyValueKind.Table => PropertyValue.Table(
+                RequiredValue(fields, "fields").AsObject().ToDictionary(
+                    member => member.Key,
+                    member => PropertyValueValue(member.Value, entities),
+                    StringComparer.Ordinal)),
             _ => throw new InvalidOperationException($"unsupported property value kind '{kind}'"),
         };
     }

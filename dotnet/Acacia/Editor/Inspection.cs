@@ -45,6 +45,8 @@ public enum PropertyValueKind
     Node,
     Asset,
     Enum,
+    Array,
+    Table,
 }
 
 /// <summary>Typed editor property value. This intentionally avoids raw object payloads.</summary>
@@ -63,6 +65,8 @@ public readonly record struct PropertyValue
     public NodeRef NodeValue { get; init; }
     public AssetId AssetValue { get; init; }
     public string? TypeName { get; init; }
+    public IReadOnlyList<PropertyValue>? Items { get; init; }
+    public IReadOnlyDictionary<string, PropertyValue>? Fields { get; init; }
 
     public static PropertyValue Null => new() { Kind = PropertyValueKind.Null };
     public static PropertyValue Bool(bool value) => new() { Kind = PropertyValueKind.Bool, BoolValue = value };
@@ -77,6 +81,14 @@ public readonly record struct PropertyValue
     public static PropertyValue Node(NodeRef value) => new() { Kind = PropertyValueKind.Node, NodeValue = value };
     public static PropertyValue Asset(AssetId value, string? assetType = null) => new() { Kind = PropertyValueKind.Asset, AssetValue = value, TypeName = assetType };
     public static PropertyValue Enum(string value, string enumType) => new() { Kind = PropertyValueKind.Enum, TextValue = value, TypeName = enumType };
+
+    /// <summary>An array value: one element per item, in order. The items are copied.</summary>
+    public static PropertyValue Array(IReadOnlyList<PropertyValue> items) =>
+        new() { Kind = PropertyValueKind.Array, Items = items.ToArray() };
+
+    /// <summary>A table value: one member per field name. The fields are copied.</summary>
+    public static PropertyValue Table(IReadOnlyDictionary<string, PropertyValue> fields) =>
+        new() { Kind = PropertyValueKind.Table, Fields = fields.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) };
 }
 
 public sealed record PropertyOption(string Value, string DisplayName);

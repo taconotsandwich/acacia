@@ -1,0 +1,220 @@
+use super::*;
+
+/// A test component shaped like a 2D shape's control points: an array of
+/// tables with numbers, an enum and a flag per element.
+fn shape_host() -> (EditorFixture, String, EditorHostValue) {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Shape").unwrap(),
+        "Shape",
+        "Shape",
+        ComponentCategory::Rendering,
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+        "Points",
+        "Points",
+        FieldType::Array {
+            element: Box::new(FieldType::Table {
+                fields: vec![
+                    acacia_api_desc::field_descriptor!("PositionX", "Position X", FieldType::F32),
+                    acacia_api_desc::field_descriptor!("PositionY", "Position Y", FieldType::F32),
+                    acacia_api_desc::field_descriptor!(
+                        "Mode",
+                        "Mode",
+                        FieldType::Enum {
+                            variants: vec![
+                                "Linear".to_string(),
+                                "Continuous".to_string(),
+                                "Broken".to_string(),
+                            ],
+                        },
+                    ),
+                    acacia_api_desc::field_descriptor!("Corner", "Corner", FieldType::Bool),
+                ],
+            }),
+        },
+    ));
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+
+    let node_id = uuid::Uuid::new_v4().to_string();
+    let mut node = Node::new(node_id.clone(), "Shape");
+    node.components.insert(
+        "Shape".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+            "Points".to_string(),
+            acacia_binary::Value::Array(vec![stored_point(0.0, 0.0, "Linear", true)]),
+        )])),
+    );
+    let mut state = EditorState::default();
+    state.set_component_manifest(manifest);
+    state.set_nodes(vec![node]);
+    let component = object([
+        ("stableId", "acacia.test.Shape".to_string().into()),
+        ("displayName", "Shape".into()),
+    ]);
+    (
+        EditorFixture::with_session(EditorSession::from_state(state)),
+        node_id,
+        component,
+    )
+}
+
+fn stored_point(x: f64, y: f64, mode: &str, corner: bool) -> acacia_binary::Value {
+    acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+        ("PositionX".to_string(), acacia_binary::Value::Float(x)),
+        ("PositionY".to_string(), acacia_binary::Value::Float(y)),
+        (
+            "Mode".to_string(),
+            acacia_binary::Value::String(mode.to_string()),
+        ),
+        ("Corner".to_string(), acacia_binary::Value::Boolean(corner)),
+    ]))
+}
+
+fn property_point(x: f64, y: f64, mode: &str, corner: bool) -> EditorHostValue {
+    object([
+        ("kind", "Table".into()),
+        (
+            "fields",
+            object([
+                (
+                    "PositionX",
+                    object([
+                        ("kind", "Double".into()),
+                        ("doubleValue", EditorHostValue::F64(x)),
+                    ]),
+                ),
+                (
+                    "PositionY",
+                    object([
+                        ("kind", "Double".into()),
+                        ("doubleValue", EditorHostValue::F64(y)),
+                    ]),
+                ),
+                (
+                    "Mode",
+                    object([
+                        ("kind", "Enum".into()),
+                        ("textValue", mode.to_string().into()),
+                    ]),
+                ),
+                (
+                    "Corner",
+                    object([("kind", "Bool".into()), ("boolValue", corner.into())]),
+                ),
+            ]),
+        ),
+    ])
+}
+
+fn get_points(
+    host: &mut EditorFixture,
+    node_id: &str,
+    component: &EditorHostValue,
+) -> EditorHostValue {
+    let response = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
+            .with_argument("node", node_id.to_string().into())
+            .with_argument("componentType", component.clone())
+            .with_argument("path", "Points".into()),
+    );
+    assert!(response.is_success(), "GetValue Points: {response:?}");
+    response.value.expect("GetValue returns a value")
+}
+
+fn set_points(
+    host: &mut EditorFixture,
+    node_id: &str,
+    component: &EditorHostValue,
+    points: Vec<EditorHostValue>,
+) -> EditorHostResponse {
+    host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+            .with_argument("node", node_id.to_string().into())
+            .with_argument("componentType", component.clone())
+            .with_argument("path", "Points".into())
+            .with_argument(
+                "value",
+                object([
+                    ("kind", "Array".into()),
+                    ("items", EditorHostValue::List(points)),
+                ]),
+            ),
+    )
+}
+
+fn stored_points(host: &EditorFixture) -> acacia_binary::Value {
+    host.session.snapshot().nodes[0].components["Shape"]
+        .as_table()
+        .and_then(|table| table.get("Points"))
+        .cloned()
+        .expect("Shape.Points is stored")
+}
+
+#[test]
+fn set_value_writes_an_array_of_tables_and_undo_restores_it() {
+    let (mut host, node_id, component) = shape_host();
+
+    let before = get_points(&mut host, &node_id, &component);
+    assert_eq!(string_field(&before, "kind"), "Array");
+    let items = list_field(&before, "items");
+    assert_eq!(items.len(), 1);
+    assert_eq!(string_field(&items[0], "kind"), "Table");
+    let mode = object_field_value(object_field_value(&items[0], "fields"), "Mode");
+    assert_eq!(string_field(mode, "textValue"), "Linear");
+    assert!(!host.session.snapshot().can_undo);
+
+    let set = set_points(
+        &mut host,
+        &node_id,
+        &component,
+        vec![
+            property_point(1.0, 2.0, "Continuous", false),
+            property_point(3.0, 4.0, "Broken", true),
+        ],
+    );
+    assert!(set.is_success(), "SetValue Points: {set:?}");
+    assert_eq!(
+        stored_points(&host),
+        acacia_binary::Value::Array(vec![
+            stored_point(1.0, 2.0, "Continuous", false),
+            stored_point(3.0, 4.0, "Broken", true),
+        ])
+    );
+    let after = get_points(&mut host, &node_id, &component);
+    let items = list_field(&after, "items");
+    assert_eq!(items.len(), 2);
+    let second = object_field_value(&items[1], "fields");
+    assert_eq!(
+        f64_field(object_field_value(second, "PositionY"), "doubleValue"),
+        4.0
+    );
+    assert!(host.session.snapshot().can_undo);
+
+    // A leaf that fails the scalar parse refuses the whole write.
+    let invalid = set_points(
+        &mut host,
+        &node_id,
+        &component,
+        vec![property_point(5.0, 6.0, "Sideways", true)],
+    );
+    let error = invalid.error.expect("an unknown enum variant must fail");
+    assert!(error.message.contains("Points[0].Mode"), "{error:?}");
+    assert_eq!(
+        list_field(&get_points(&mut host, &node_id, &component), "items").len(),
+        2
+    );
+
+    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    assert!(undo.is_success(), "undo Points: {undo:?}");
+    assert_eq!(
+        stored_points(&host),
+        acacia_binary::Value::Array(vec![stored_point(0.0, 0.0, "Linear", true)])
+    );
+    assert!(
+        !host.session.snapshot().can_undo,
+        "one SetValue is one undo step"
+    );
+}

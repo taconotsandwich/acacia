@@ -45,6 +45,15 @@ internal static partial class NativeEditorHostWire
             ["typeName"] = value.TypeName is { } typeName
                 ? EditorHostWireValue.String(typeName)
                 : EditorHostWireValue.Null(),
+            ["items"] = value.Items is { } items
+                ? EditorHostWireValue.List(items.Select(item => PropertyValueWireValue(item, entities)).ToArray())
+                : EditorHostWireValue.Null(),
+            ["fields"] = value.Fields is { } members
+                ? EditorHostWireValue.Object(members.ToDictionary(
+                    member => member.Key,
+                    member => PropertyValueWireValue(member.Value, entities),
+                    StringComparer.Ordinal))
+                : EditorHostWireValue.Null(),
         };
         return EditorHostWireValue.Object(fields);
     }

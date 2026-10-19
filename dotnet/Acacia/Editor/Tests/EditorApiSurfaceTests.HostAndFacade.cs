@@ -81,6 +81,69 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void PropertyValueCarriesArraysAndTables()
+    {
+        var transport = new RecordingTransport();
+        var component = new ComponentTypeRef("acacia.terrain2d.Terrain2D", "Terrain 2D");
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] =
+            """
+            {
+              "value": {
+                "kind": "Array",
+                "items": [
+                  {
+                    "kind": "Table",
+                    "fields": {
+                      "PositionX": { "kind": "Double", "doubleValue": 1.5 },
+                      "Mode": { "kind": "Enum", "textValue": "Broken" }
+                    }
+                  }
+                ]
+              },
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
+        var items = new List<PropertyValue>
+        {
+            PropertyValue.Table(new Dictionary<string, PropertyValue>
+            {
+                ["PositionX"] = PropertyValue.Float(2.0),
+                ["Corner"] = PropertyValue.Bool(false),
+            }),
+        };
+        var points = PropertyValue.Array(items);
+        items.Clear();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var value = Inspector.GetValue(default, component, new PropertyPath("Points"));
+            Assert.Equal(PropertyValueKind.Array, value.Kind);
+            var point = Assert.Single(value.Items!);
+            Assert.Equal(PropertyValueKind.Table, point.Kind);
+            Assert.Equal(1.5, point.Fields!["PositionX"].DoubleValue);
+            Assert.Equal("Broken", point.Fields["Mode"].TextValue);
+
+            Inspector.SetValue(default, component, new PropertyPath("Points"), points);
+        }
+
+        Assert.Single(points.Items!);
+        var setRequest = Assert.Single(
+            transport.RequestJsons,
+            requestJson => RequestApi(requestJson) == "Acacia.Editor.Inspection.Inspector.SetValue");
+        using var document = JsonDocument.Parse(setRequest);
+        var sent = document.RootElement.GetProperty("arguments").GetProperty("value");
+        Assert.Equal("Array", sent.GetProperty("kind").GetString());
+        var sentPoint = Assert.Single(sent.GetProperty("items").EnumerateArray());
+        Assert.Equal("Table", sentPoint.GetProperty("kind").GetString());
+        var sentFields = sentPoint.GetProperty("fields");
+        Assert.Equal(2.0, sentFields.GetProperty("PositionX").GetProperty("doubleValue").GetDouble());
+        Assert.False(sentFields.GetProperty("Corner").GetProperty("boolValue").GetBoolean());
+    }
+
+    [Fact]
     public void NativeEditorHost_MapsValidationErrors()
     {
         var transport = new RecordingTransport
