@@ -100,6 +100,7 @@ impl EditorServices {
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
         *self.extension_windows.borrow_mut() = Default::default();
+        self.viewport_overlays.borrow_mut().reset_session();
         self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
         Ok(())

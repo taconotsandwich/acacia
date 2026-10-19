@@ -9,6 +9,7 @@ mod declared_menu_items;
 ))]
 mod live_lifecycle;
 mod managed_reload;
+mod overlays;
 #[cfg(all(
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-ui"

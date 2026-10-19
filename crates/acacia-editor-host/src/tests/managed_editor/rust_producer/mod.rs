@@ -56,7 +56,8 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(provider.id, "fixture.preview.png");
 
     let overlay = document.overlays.first().unwrap();
-    assert_eq!(overlay.mode, "World");
+    assert_eq!(overlay.title, "Fixture Stats");
+    assert!(overlay.default_display);
 
     let inspector = document.inspector_editors.first().unwrap();
     assert_eq!(inspector.component_type.stable_id, "FixtureSprite");

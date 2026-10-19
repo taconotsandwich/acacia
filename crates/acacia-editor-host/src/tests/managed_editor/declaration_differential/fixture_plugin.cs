@@ -60,9 +60,6 @@ public sealed class FixturePlugin : EditorPlugin
                 40),
             _ => { });
         editor.Assets.RegisterPreviewProvider(() => new FixturePreviewProvider());
-        editor.Viewports.RegisterOverlay(
-            new EditorOverlayDescriptor("fixture.overlay.stats", "Fixture Stats", ViewportMode.World, 60),
-            () => new FixtureOverlay());
         editor.Inspectors.Register(
             new InspectorEditorDescriptor(
                 "fixture.inspector.sprite",
@@ -90,6 +87,7 @@ public sealed class FixtureWindow : EditorWindow
 {
 }
 
+[Overlay("fixture.overlay.stats", Title = "Fixture Stats", DefaultDisplay = true)]
 public sealed class FixtureOverlay : EditorOverlay
 {
 }

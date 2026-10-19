@@ -33,6 +33,7 @@
     <Compile Include="EditorPluginStartupSession.cs" />
     <Compile Include="ManagedEditorDeclarations.Validation.cs" />
     <Compile Include="ManagedEditorDeclarations.cs" />
+    <Compile Include="ManagedEditorOverlayHost.cs" />
     <Compile Include="ManagedEditorWindowHost.cs" />
     <Compile Include="NativeEditorHost.Conversion.cs" />
     <Compile Include="NativeEditorHost.Decoding.cs" />

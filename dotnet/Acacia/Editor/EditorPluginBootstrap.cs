@@ -104,6 +104,14 @@ public static partial class EditorPluginBootstrap
     public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
         InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupViewport))]
+    public static unsafe int OpenStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
+        InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId => startupSession!.Overlays.OpenViewport(viewportId));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupViewport))]
+    public static unsafe int CloseStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
+        InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId => startupSession!.Overlays.CloseViewport(viewportId));
+
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static void ShutdownStartupSession()
     {
@@ -259,7 +267,7 @@ public static partial class EditorPluginBootstrap
         new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Order);
 
     private static EditorOverlayDeclaration ToDto(EditorOverlayDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.Title, descriptor.Mode.ToString(), descriptor.Order);
+        new(descriptor.Id, descriptor.Title, descriptor.DefaultDisplay);
 
     private static InspectorEditorDeclaration ToDto(InspectorEditorDescriptor descriptor) =>
         new(descriptor.Id, ToDto(descriptor.ComponentType), descriptor.DisplayName, descriptor.Priority);
@@ -392,8 +400,7 @@ internal sealed record AssetPreviewProviderDeclaration(
 internal sealed record EditorOverlayDeclaration(
     string Id,
     string Title,
-    string Mode,
-    int Order);
+    bool DefaultDisplay);
 
 internal sealed record InspectorEditorDeclaration(
     string Id,

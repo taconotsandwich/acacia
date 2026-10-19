@@ -91,22 +91,63 @@ public sealed record WorldGuiContext(
     Vector2 MousePosition,
     bool IsHotControl);
 
+/// <summary>
+/// Declares an <see cref="EditorOverlay"/> subclass as a viewport overlay. The
+/// generated declaration table lists it, so the editor knows the overlay
+/// without running the assembly's code.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+public sealed class OverlayAttribute : Attribute
+{
+    public OverlayAttribute(string id) => Id = id;
+
+    /// <summary>The overlay's stable id.</summary>
+    public string Id { get; }
+
+    /// <summary>The title the viewport shows for the overlay; the class name when empty.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Whether the overlay is displayed until the user hides it.</summary>
+    public bool DefaultDisplay { get; set; }
+}
+
 public sealed record EditorOverlayDescriptor(
     string Id,
     string Title,
-    ViewportMode Mode,
-    int Order);
+    bool DefaultDisplay);
 
-/// <summary>Base class for editor viewport overlays.</summary>
+/// <summary>
+/// Base class for editor viewport overlays. Each open viewport creates one
+/// instance of every declared overlay and destroys it when the viewport closes
+/// or the editor code unloads.
+/// </summary>
 public abstract class EditorOverlay
 {
-    public virtual void OnEnable(Viewport viewport)
+    /// <summary>The viewport this instance belongs to.</summary>
+    public Viewport Viewport { get; private set; } = null!;
+
+    /// <summary>Whether the overlay shows now. The viewport reads it each time it presents its overlays.</summary>
+    protected virtual bool Visible => true;
+
+    /// <summary>Runs once, when <paramref name="viewport"/> creates this instance.</summary>
+    protected virtual void OnCreated(Viewport viewport)
     {
     }
 
-    public virtual void OnDisable(Viewport viewport)
+    /// <summary>Runs once, before the viewport drops this instance.</summary>
+    protected virtual void OnWillBeDestroyed()
     {
     }
+
+    internal bool IsVisible => Visible;
+
+    internal void Create(Viewport viewport)
+    {
+        Viewport = viewport;
+        OnCreated(viewport);
+    }
+
+    internal void Destroy() => OnWillBeDestroyed();
 }
 
 /// <summary>Base class for editor gizmo and world-handle tools.</summary>

@@ -45,12 +45,15 @@
 //! `#[on_code_loaded]` and the other hook attributes, and `#[menu_item(..)]`,
 //! go on a function that takes nothing and returns nothing. They append
 //! `'static` entries to `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
+//! `#[overlay(..)]` goes on a non-generic type and appends its viewport
+//! overlay the same way.
 
 extern crate proc_macro;
 
 use proc_macro::TokenStream;
 
 mod editor;
+mod editor_types;
 mod emit;
 mod parse;
 
@@ -148,4 +151,12 @@ editor_hook!(
 #[proc_macro_attribute]
 pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor::menu_item(attr.into(), item.into()).into()
+}
+
+/// Declare a viewport overlay: `#[overlay(id = "studio.stats", title = "Stats",
+/// default_display = true)]` on a non-generic type. The title defaults to the
+/// type's name and `default_display` to `false`.
+#[proc_macro_attribute]
+pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_types::overlay(attr.into(), item.into()).into()
 }

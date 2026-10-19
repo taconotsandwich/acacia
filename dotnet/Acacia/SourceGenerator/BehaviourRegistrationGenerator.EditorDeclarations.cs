@@ -47,8 +47,10 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
             public readonly List<EditorPluginModel> Plugins = new List<EditorPluginModel>();
+            public readonly List<EditorOverlayModel> Overlays = new List<EditorOverlayModel>();
 
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Plugins.Count == 0;
+            public bool IsEmpty =>
+                Hooks.Count == 0 && MenuItems.Count == 0 && Plugins.Count == 0 && Overlays.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -121,14 +123,18 @@ namespace Acacia.SourceGenerator
             }
 
             INamedTypeSymbol? pluginBase = compilation.GetTypeByMetadataName(EditorNamespace + ".EditorPlugin");
+            INamedTypeSymbol? overlayBase = compilation.GetTypeByMetadataName(EditorViewportsNamespace + ".EditorOverlay");
             var scan = new EditorDeclarationScan();
             var menuPaths = new HashSet<string>(StringComparer.Ordinal);
+            var overlayIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
                 if (pluginBase is not null && InheritsFrom(type, pluginBase))
                 {
                     AddEditorPlugin(compilation, scan, type);
                 }
+
+                AddEditorOverlay(compilation, scan, overlayIds, overlayBase, type);
 
                 foreach (ISymbol member in type.GetMembers())
                 {
@@ -149,6 +155,7 @@ namespace Acacia.SourceGenerator
             });
             scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             scan.Plugins.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
+            scan.Overlays.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
             return scan;
         }
 
@@ -190,16 +197,7 @@ namespace Acacia.SourceGenerator
             if (type.IsAbstract)
                 return;
 
-            string name = type.ToDisplayString();
-            string? error = null;
-            if (IsInGenericType(type))
-                error = $"Editor plugin '{name}' must not be generic.";
-            else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
-                error = $"Editor plugin '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
-            else if (!type.InstanceConstructors.Any(ctor =>
-                         ctor.Parameters.Length == 0 && compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly)))
-                error = $"Editor plugin '{name}' must have a public or internal parameterless constructor.";
-
+            string? error = EditorClassError(compilation, type, "Editor plugin");
             if (error is not null)
             {
                 ReportEditorDeclaration(scan, type, error);
@@ -395,6 +393,8 @@ namespace Acacia.SourceGenerator
             {
                 sb.Append("            table.Plugin(static () => new ").Append(plugin.CodeName).AppendLine("());");
             }
+
+            AppendEditorOverlays(sb, scan);
 
             sb.AppendLine("        }");
             sb.AppendLine("    }");

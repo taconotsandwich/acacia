@@ -79,11 +79,29 @@ public partial class SourceGeneratorTests
                 public void Plugin(Func<EditorPlugin> create) =>
                     Entries.Add("plugin " + create().GetType().FullName);
 
+                public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
+                    where TOverlay : Acacia.Editor.Viewports.EditorOverlay =>
+                    Entries.Add($"overlay {id}|{title}|{defaultDisplay}|{create().GetType().FullName}");
+
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
                         type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
             }
+        }
+
+        namespace Acacia.Editor.Viewports
+        {
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class OverlayAttribute : Attribute
+            {
+                public OverlayAttribute(string id) { Id = id; }
+                public string Id { get; }
+                public string Title { get; set; } = "";
+                public bool DefaultDisplay { get; set; }
+            }
+
+            public abstract class EditorOverlay { }
         }
         """;
 
@@ -204,6 +222,83 @@ public partial class SourceGeneratorTests
                 "plugin Studio.LaterPlugin",
             },
             declared.Entries));
+    }
+
+    [Fact]
+    public void OverlayClasses_AreDeclaredThroughTheTableById()
+    {
+        const string source = """
+            using Acacia.Editor.Viewports;
+
+            namespace Studio
+            {
+                [Overlay("studio.stats", Title = "Stats", DefaultDisplay = true)]
+                public sealed class StatsOverlay : EditorOverlay { }
+
+                public static class Panels
+                {
+                    [Overlay("studio.grid")]
+                    internal sealed class GridOverlay : EditorOverlay
+                    {
+                        internal GridOverlay() { }
+                    }
+                }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        Assert.Contains("EditorDeclarations.g.cs", fixture.GeneratedFiles);
+        fixture.Run(declared => Assert.Equal(
+            new[]
+            {
+                "overlay studio.grid|GridOverlay|False|Studio.Panels+GridOverlay",
+                "overlay studio.stats|Stats|True|Studio.StatsOverlay",
+            },
+            declared.Entries));
+    }
+
+    [Fact]
+    public void InvalidOverlayClass_IsCompileError()
+    {
+        const string source = """
+            using Acacia.Editor.Viewports;
+
+            [Overlay("plain")]
+            public sealed class NotAnOverlay { }
+
+            [Overlay("abstract")]
+            public abstract class AbstractOverlay : EditorOverlay { }
+
+            [Overlay("needs.argument")]
+            public sealed class NeedsArgument : EditorOverlay
+            {
+                public NeedsArgument(int value) { }
+            }
+
+            [Overlay(" ")]
+            public sealed class BlankId : EditorOverlay { }
+
+            [Overlay("twice")]
+            public sealed class First : EditorOverlay { }
+
+            [Overlay("twice")]
+            public sealed class Second : EditorOverlay { }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        string[] messages = fixture.Errors
+            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .ToArray();
+        Assert.Equal(5, messages.Length);
+        Assert.Contains(messages, message => message.Contains("[Overlay] class 'NotAnOverlay' must inherit Acacia.Editor.Viewports.EditorOverlay"));
+        Assert.Contains(messages, message => message.Contains("[Overlay] class 'AbstractOverlay' must not be abstract"));
+        Assert.Contains(messages, message => message.Contains("[Overlay] class 'NeedsArgument' must have a public or internal parameterless constructor"));
+        Assert.Contains(messages, message => message.Contains("the overlay id must not be empty"));
+        Assert.Contains(messages, message => message.Contains("overlay id 'twice' is already declared in this assembly"));
     }
 
     [Fact]

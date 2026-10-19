@@ -8,7 +8,7 @@
 //! walks the slice once at startup.
 //!
 //! Nothing here knows about the editor, serde, or JSON. A declaration is
-//! `&'static str`, `i32` and `&'static [_]` fields only, so this module stays
+//! `&'static str`, `i32`, `bool` and `&'static [_]` fields only, so this module stays
 //! `no_std`, allocates nothing, and keeps a plugin free of any dependency on an
 //! editor crate. The editor host owns the translation: it turns the slice into
 //! the same declaration document the C# editor emits, so a Rust plugin and a
@@ -47,11 +47,12 @@ use ::linkme::distributed_slice;
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;
 
-/// The declaration attributes: the code and play-mode hooks and menu items.
-/// Each appends to [`EDITOR_DECLARATIONS`] like a hand-written declaration.
+/// The declaration attributes: the code and play-mode hooks, menu items and
+/// overlays. Each appends to [`EDITOR_DECLARATIONS`] like a hand-written
+/// declaration.
 pub use acacia_script_rs_derive::{
     menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
-    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode,
+    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
 };
 
 /// One editor extension, declared by one plugin.
@@ -223,12 +224,10 @@ pub struct EditorAssetPreviewProvider {
 pub struct EditorOverlay {
     /// Stable overlay id.
     pub id: &'static str,
-    /// Overlay title.
+    /// The title the viewport shows for the overlay.
     pub title: &'static str,
-    /// The overlay's presentation mode.
-    pub mode: &'static str,
-    /// Sort order among overlays.
-    pub order: i32,
+    /// Whether the viewport displays the overlay until the user hides it.
+    pub default_display: bool,
 }
 
 /// A custom inspector for a component type.

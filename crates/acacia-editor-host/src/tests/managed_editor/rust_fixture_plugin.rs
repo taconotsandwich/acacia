@@ -9,8 +9,8 @@ use acacia_script_rs::editor::*;
 ///
 /// Every literal here is one the managed producer can declare too: icon ids come
 /// from the editor's Heroicons set, asset extensions carry the leading dot the
-/// managed registries require, and the tool and overlay mode are the names of
-/// the C# enum members those fields are rendered from. That is what lets
+/// managed registries require, and the tool is the name of the C# enum member
+/// that field is rendered from. That is what lets
 /// `super::declaration_differential` declare the same plugin in C# and compare
 /// the two documents byte for byte; a value only one producer can express would
 /// make that comparison impossible rather than merely different.
@@ -145,8 +145,7 @@ static FIXTURE_OVERLAY: EditorDeclaration = EditorDeclaration {
     kind: EditorDeclarationKind::Overlay(EditorOverlay {
         id: "fixture.overlay.stats",
         title: "Fixture Stats",
-        mode: "World",
-        order: 60,
+        default_display: true,
     }),
 };
 

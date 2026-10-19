@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 
 namespace Acacia.Editor;
@@ -100,6 +101,7 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorCommandEntry> commands = new();
     private readonly List<MenuItemDescriptor> menuItems = new();
     private readonly List<Func<EditorPlugin>> plugins = new();
+    private readonly List<Action> overlays = new();
 
     private EditorDeclarationTable()
     {
@@ -119,6 +121,10 @@ public sealed class EditorDeclarationTable
         menuItems.Add(new MenuItemDescriptor(path, commandId, order));
 
     public void Plugin(Func<EditorPlugin> create) => plugins.Add(create);
+
+    public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
+        where TOverlay : EditorOverlay =>
+        overlays.Add(() => EditorOverlayRegistry.Register(new EditorOverlayDescriptor(id, title, defaultDisplay), create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)
@@ -151,7 +157,7 @@ public sealed class EditorDeclarationTable
         return table;
     }
 
-    /// <summary>Register the table's commands and menu items with the session's registries.</summary>
+    /// <summary>Register the table's commands, menu items and overlays with the session's registries.</summary>
     internal void Register()
     {
         foreach (var command in commands)
@@ -163,6 +169,11 @@ public sealed class EditorDeclarationTable
         foreach (var item in menuItems)
         {
             EditorCommands.RegisterMenuItem(item);
+        }
+
+        foreach (var register in overlays)
+        {
+            register();
         }
     }
 }

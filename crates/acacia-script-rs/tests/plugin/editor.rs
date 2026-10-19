@@ -1,10 +1,12 @@
-//! The editor declaration attributes: each hook and `#[menu_item]` lands in the
-//! editor declaration slice as the data a hand-written declaration would be.
+//! The editor declaration attributes: each hook, `#[menu_item]` and
+//! `#[overlay]` lands in the editor declaration slice as the data a
+//! hand-written declaration would be.
 
 use acacia_script_rs::editor::{
     menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
-    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, EditorCommand,
-    EditorDeclaration, EditorDeclarationKind, EditorHook, EditorMenuItem, EDITOR_DECLARATIONS,
+    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, EditorCommand,
+    EditorDeclaration, EditorDeclarationKind, EditorHook, EditorMenuItem, EditorOverlay,
+    EDITOR_DECLARATIONS,
 };
 
 use super::crate_name;
@@ -32,6 +34,16 @@ fn entering_edit_mode() {}
 
 #[menu_item("Tools/Bake Lights", order = 20)]
 fn bake_lights() {}
+
+#[overlay(id = "tests.overlay.stats", title = "Stats", default_display = true)]
+#[allow(dead_code)]
+struct StatsOverlay;
+
+#[overlay(id = "tests.overlay.grid")]
+#[allow(dead_code)]
+struct GridOverlay {
+    cells: u32,
+}
 
 fn declared(kind: EditorDeclarationKind) -> EditorDeclaration {
     EditorDeclaration {
@@ -84,5 +96,30 @@ fn menu_item_declares_a_command_and_the_entry_that_invokes_it() {
             order: 20,
         })))
     );
-    assert_eq!(EDITOR_DECLARATIONS.len(), 9);
+}
+
+#[test]
+fn overlay_declares_the_type_as_a_viewport_overlay() {
+    for expected in [
+        EditorOverlay {
+            id: "tests.overlay.stats",
+            title: "Stats",
+            default_display: true,
+        },
+        EditorOverlay {
+            id: "tests.overlay.grid",
+            title: "GridOverlay",
+            default_display: false,
+        },
+    ] {
+        assert!(
+            EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::Overlay(expected))),
+            "missing {expected:?}"
+        );
+    }
+}
+
+#[test]
+fn the_attributes_declare_nothing_else() {
+    assert_eq!(EDITOR_DECLARATIONS.len(), 11);
 }

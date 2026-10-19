@@ -113,7 +113,7 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
         (
             "overlays",
             "overlay",
-            json!({"id":"same","title":"Overlay","mode":"Scene","order":0}),
+            json!({"id":"same","title":"Overlay","defaultDisplay":false}),
         ),
         (
             "inspectorEditors",

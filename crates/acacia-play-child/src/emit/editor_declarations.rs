@@ -185,8 +185,7 @@ fn overlay_of(overlay: &EditorOverlay) -> EditorOverlayDeclaration {
     EditorOverlayDeclaration {
         id: overlay.id.to_string(),
         title: overlay.title.to_string(),
-        mode: overlay.mode.to_string(),
-        order: overlay.order,
+        default_display: overlay.default_display,
     }
 }
 

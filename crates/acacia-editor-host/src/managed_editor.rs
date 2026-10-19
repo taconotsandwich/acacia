@@ -7,8 +7,8 @@ mod bootstrap;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
 mod invocations;
-mod windows;
-pub use windows::open_windows;
+mod snapshots;
+pub use snapshots::{open_windows, viewport_overlays, ViewportOverlayState};
 pub(crate) mod live_host;
 mod node_creation;
 #[path = "managed_editor/paths.rs"]
@@ -126,6 +126,16 @@ pub fn open_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
 
 pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("CloseStartupWindow", window_id)
+}
+
+/// Create the declared overlays of viewport `viewport_id` in the managed session.
+pub fn open_viewport(viewport_id: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("OpenStartupViewport", viewport_id)
+}
+
+/// Destroy the overlays viewport `viewport_id` holds in the managed session.
+pub fn close_viewport(viewport_id: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("CloseStartupViewport", viewport_id)
 }
 
 pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {

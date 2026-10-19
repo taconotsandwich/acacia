@@ -858,6 +858,7 @@ files = [
   "EditorPluginStartupSession.cs",
   "ManagedEditorDeclarations.Validation.cs",
   "ManagedEditorDeclarations.cs",
+  "ManagedEditorOverlayHost.cs",
   "ManagedEditorWindowHost.cs",
   "NativeEditorHost.Conversion.cs",
   "NativeEditorHost.Decoding.cs",

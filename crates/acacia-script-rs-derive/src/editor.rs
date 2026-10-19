@@ -13,7 +13,7 @@ use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Expr, ExprLit, Lit, Token};
 
-type Args = Punctuated<Expr, Token![,]>;
+pub(crate) type Args = Punctuated<Expr, Token![,]>;
 
 /// Expand a hook attribute: `label` is how errors spell it, `kind` the
 /// document's camelCase hook kind.
@@ -129,7 +129,7 @@ fn expand(
 }
 
 /// One element of the editor declaration slice.
-fn declaration(kind: TokenStream) -> TokenStream {
+pub(crate) fn declaration(kind: TokenStream) -> TokenStream {
     quote! {
         const _: () = {
             #[::acacia_script_rs::editor::linkme::distributed_slice(

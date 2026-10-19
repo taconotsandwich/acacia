@@ -87,8 +87,7 @@ expression: document
     {
       "id": "fixture.overlay.stats",
       "title": "Fixture Stats",
-      "mode": "World",
-      "order": 60
+      "defaultDisplay": true
     }
   ],
   "inspectorEditors": [

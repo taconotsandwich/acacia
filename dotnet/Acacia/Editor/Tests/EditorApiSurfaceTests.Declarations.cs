@@ -1,5 +1,6 @@
 using System.Reflection;
 using Acacia.Editor.Build;
+using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Xunit;
 
@@ -36,6 +37,51 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(1, runs.GetValue(null));
         });
     }
+
+    [Fact]
+    public void StartupSession_CreatesDeclaredOverlaysPerViewportAndDestroysThemWhenTheViewportCloses()
+    {
+        Assembly? loaded = null;
+        string[] Events() =>
+            ((IEnumerable<string>)loaded!.GetType(typeof(DeclaredOverlay).FullName!)!
+                .GetProperty(nameof(DeclaredOverlay.Events))!.GetValue(null)!).ToArray();
+
+        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                   new[] { typeof(DeclaredOverlay).Assembly.Location }))
+        {
+            session.Invoke(() =>
+            {
+                loaded = BuildPipeline.GetRegisteredProcessors()
+                    .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
+                Assert.Contains(
+                    new EditorOverlayDeclaration(DeclaredOverlay.Id, "Declared Overlay", true),
+                    session.Declarations.Overlays);
+
+                session.Overlays.OpenViewport("left");
+                session.Overlays.OpenViewport("right");
+                Assert.Equal(new[] { "created left", "created right" }, Events());
+                Assert.Contains(new ViewportOverlayState("left", DeclaredOverlay.Id, true), session.Overlays.Snapshot());
+
+                session.Overlays.CloseViewport("left");
+                Assert.Equal(new[] { "created left", "created right", "destroyed left" }, Events());
+                Assert.DoesNotContain(session.Overlays.Snapshot(), state => state.Viewport == "left");
+            });
+        }
+
+        Assert.Equal(new[] { "created left", "created right", "destroyed left", "destroyed right" }, Events());
+    }
+}
+
+[Overlay(Id, Title = "Declared Overlay", DefaultDisplay = true)]
+public sealed class DeclaredOverlay : EditorOverlay
+{
+    public const string Id = "acacia.tests.declared-overlay";
+
+    public static List<string> Events { get; } = new();
+
+    protected override void OnCreated(Viewport viewport) => Events.Add("created " + viewport.Id.Value);
+
+    protected override void OnWillBeDestroyed() => Events.Add("destroyed " + Viewport.Id.Value);
 }
 
 public static class DeclaredMenuItems

@@ -85,7 +85,7 @@ public sealed partial class EditorApiSurfaceTests
                 context => assetAction = context);
             AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
             EditorOverlayRegistry.Register(
-                new EditorOverlayDescriptor("acacia.tests.overlay", "Overlay", ViewportMode.World, 0),
+                new EditorOverlayDescriptor("acacia.tests.overlay", "Overlay", DefaultDisplay: false),
                 () => new TestOverlay());
 
             var actionContext = new AssetActionContext(
@@ -544,7 +544,7 @@ public sealed partial class EditorApiSurfaceTests
                     "Startup Plugin Inspector"),
                 () => new SampleInspectorEditor());
             editor.Viewports.RegisterOverlay(
-                new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", ViewportMode.World, 10),
+                new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", DefaultDisplay: true),
                 () => new TestOverlay());
             editor.Viewports.RegisterGizmo(ComponentType, () => new TestGizmo());
             editor.Build.RegisterProcessor(() => new SampleBuildProcessor());

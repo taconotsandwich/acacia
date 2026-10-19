@@ -8,18 +8,22 @@ public static partial class EditorPluginBootstrap
 {
     internal sealed class EditorPluginStartupSession : IDisposable
     {
-        private IEditorBridge? bridge = new EditorHostBridge(
-            new NativeEditorHost(new CallbackEditorHostTransport(() => startupHostCallback)));
+        private readonly NativeEditorHost host = new(new CallbackEditorHostTransport(() => startupHostCallback));
+        private IEditorBridge? bridge;
         private readonly EditorPluginContext context = new();
         private readonly List<EditorPlugin> plugins = new();
         private EditorPluginLoadContext? loadContext;
 
         private EditorPluginStartupSession(IReadOnlyList<string> pluginPaths)
         {
+            bridge = new EditorHostBridge(host);
             loadContext = new EditorPluginLoadContext(pluginPaths);
         }
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
+
+        /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
+        internal ManagedEditorOverlayHost Overlays => host.Overlays;
 
         public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
         {
@@ -90,6 +94,17 @@ public static partial class EditorPluginBootstrap
                     catch (Exception error)
                     {
                         Console.Error.WriteLine("Acacia editor window shutdown failed: " + error);
+                    }
+                }
+                foreach (var viewport in host.Overlays.OpenViewports)
+                {
+                    try
+                    {
+                        host.Overlays.CloseViewport(viewport);
+                    }
+                    catch (Exception error)
+                    {
+                        Console.Error.WriteLine("Acacia editor overlay shutdown failed: " + error);
                     }
                 }
                 for (var i = plugins.Count - 1; i >= 0; i--)

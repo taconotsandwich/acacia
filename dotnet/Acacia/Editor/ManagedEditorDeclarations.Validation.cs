@@ -38,35 +38,6 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ThenBy(provider => provider.Id, StringComparer.Ordinal)
             .ToArray();
 
-    private EditorHostResponse RegisterOverlay(EditorHostRequest request)
-    {
-        var overlayType = RequiredArgument<Type>(request, "overlayType");
-        var descriptor = RequiredArgument<EditorOverlayDescriptor>(request, "descriptor");
-        var factory = RequiredArgument<Delegate>(request, "factory");
-        if (!typeof(EditorOverlay).IsAssignableFrom(overlayType))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                $"Overlay type '{overlayType.FullName}' does not inherit EditorOverlay.");
-        }
-
-        ValidateOverlayDescriptor(descriptor);
-        if (overlays.ContainsKey(descriptor.Id))
-        {
-            return Duplicate("editor overlay", descriptor.Id);
-        }
-
-        overlays[descriptor.Id] = new OverlayRegistration(overlayType, descriptor, factory);
-        return EditorHostResponse.Success();
-    }
-
-    private IReadOnlyList<EditorOverlayDescriptor> Overlays() =>
-        overlays.Values
-            .Select(registration => registration.Descriptor)
-            .OrderBy(overlay => overlay.Order)
-            .ThenBy(overlay => overlay.Id, StringComparer.Ordinal)
-            .ToArray();
-
     private EditorHostResponse RegisterGizmo(EditorHostRequest request)
     {
         var gizmoType = RequiredArgument<Type>(request, "gizmoType");
@@ -174,13 +145,6 @@ internal sealed partial class ManagedEditorDeclarationHost
         ValidateExtensions(descriptor.Extensions);
     }
 
-    private static void ValidateOverlayDescriptor(EditorOverlayDescriptor descriptor)
-    {
-        RequireId(descriptor.Id, "editor overlay id");
-        RequireText(descriptor.Title, "editor overlay title");
-        ValidateEnum(descriptor.Mode, "editor overlay mode");
-    }
-
     private static void ValidatePlacement(NodeCreationDescriptor descriptor)
     {
         switch (descriptor.Dimension)
@@ -257,7 +221,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
     }
 
-    private static void RequireId(string value, string label)
+    internal static void RequireId(string value, string label)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -270,7 +234,7 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
     }
 
-    private static void RequireText(string value, string label)
+    internal static void RequireText(string value, string label)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -349,11 +313,6 @@ internal sealed partial class ManagedEditorDeclarationHost
     private sealed record AssetPreviewProviderRegistration(
         Type ProviderType,
         AssetPreviewProviderDescriptor Descriptor,
-        Delegate Factory);
-
-    private sealed record OverlayRegistration(
-        Type OverlayType,
-        EditorOverlayDescriptor Descriptor,
         Delegate Factory);
 
     private sealed record GizmoRegistration(

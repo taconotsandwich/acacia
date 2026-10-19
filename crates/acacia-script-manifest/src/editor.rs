@@ -210,8 +210,8 @@ pub struct EditorHookDeclaration {
 pub struct EditorOverlayDeclaration {
     pub id: String,
     pub title: String,
-    pub mode: String,
-    pub order: i32,
+    /// Whether the viewport displays the overlay until the user hides it.
+    pub default_display: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
