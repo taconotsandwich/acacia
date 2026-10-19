@@ -243,3 +243,43 @@ fn editor_frame_renders_only_the_editor_camera() {
         "the world camera must not draw into the editor frame"
     );
 }
+
+/// The prepared sprite count is the frame's, as the profiler's timings are:
+/// each output the frame renders prepares the sprites its camera sees, and
+/// the count sums them rather than keeping the output prepared last.
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[test]
+fn prepared_sprites_sum_every_output_of_the_frame() {
+    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    let mut renderer = ViewportRenderer::new_with_gpu(32, 32, gpu);
+    let sprite =
+        || acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    let second_layer = acacia_ecs::RenderLayers(1 << 1);
+    spawn_sprite_node(&mut renderer, "near", Vec2::ZERO, sprite());
+    spawn_sprite_node(&mut renderer, "beside", Vec2::new(0.05, 0.0), sprite());
+    let apart = spawn_sprite_node(&mut renderer, "apart", Vec2::ZERO, sprite());
+    renderer.app.world.add_component(apart, second_layer);
+    // The first camera sees the two sprites on the default layer; the second,
+    // drawn last, sees the one on the second layer.
+    for (priority, layers) in [(0, acacia_ecs::RenderLayers::DEFAULT), (1, second_layer)] {
+        let camera = renderer.app.world.spawn();
+        renderer.app.world.add_component(
+            camera,
+            Camera3D {
+                priority,
+                culling_mask: layers.0,
+                ..Default::default()
+            },
+        );
+        renderer
+            .app
+            .world
+            .add_component(camera, GlobalTransform3D::default());
+    }
+
+    renderer.render_runtime();
+
+    assert_eq!(renderer.debug_stats().prepared_sprites, 3);
+}

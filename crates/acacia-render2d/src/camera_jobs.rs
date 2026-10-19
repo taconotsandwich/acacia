@@ -13,7 +13,7 @@ use crate::camera_selection::{
     camera2d_job, compare_camera2d_candidates, render2d_view, ExclusiveCamera2D, Render2DView,
     RenderCamera2D,
 };
-use crate::frame_prep::{prepare_sprite_frame, PreparedRender2DView};
+use crate::frame_prep::{prepare_sprite_frame, PreparedRender2DView, SpritePreparedFrame};
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
 use crate::view_uniform::{
     prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data,
@@ -153,8 +153,8 @@ pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
 }
 
 /// Prepare what the 2D layer draws in the output being rendered, unless it
-/// was last prepared for the same view. Registered as a
-/// [`acacia_render::PrepareRenderOutput`].
+/// was last prepared for the same view, and count its sprites among the
+/// frame's. Registered as a [`acacia_render::PrepareRenderOutput`].
 pub(crate) fn prepare_render2d_output(world: &mut World) {
     let Some(view) = render2d_view(world) else {
         return;
@@ -162,19 +162,21 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
     let prepared = world
         .get_resource::<PreparedRender2DView>()
         .is_some_and(|prepared| prepared.0 == Some(view));
-    if prepared {
-        return;
-    }
-    match view {
-        Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
-        Render2DView::World3D {
-            view_projection,
-            color_scale,
-            ..
-        } => {
-            prepare_world_sprite_view_uniform(world, view_projection, color_scale);
-            prepare_sprite_frame(world, Some(&view));
+    if !prepared {
+        match view {
+            Render2DView::Camera2D(camera) => prepare_camera2d_job(world, &camera),
+            Render2DView::World3D {
+                view_projection,
+                color_scale,
+                ..
+            } => {
+                prepare_world_sprite_view_uniform(world, view_projection, color_scale);
+                prepare_sprite_frame(world, Some(&view));
+            }
         }
+    }
+    if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
+        frame.frame_sprites += frame.sprites.len();
     }
 }
 
