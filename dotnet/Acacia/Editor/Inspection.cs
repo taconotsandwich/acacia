@@ -116,40 +116,6 @@ public sealed record InspectorContext(
     IReadOnlyList<NodeRef> Nodes,
     IReadOnlyList<InspectorComponentState> Components);
 
-public sealed record InspectorEditorDescriptor(
-    string Id,
-    ComponentTypeRef ComponentType,
-    string DisplayName,
-    int Priority = 0);
-
-/// <summary>Base class for custom C# component inspectors.</summary>
-public abstract class InspectorEditor
-{
-    public virtual bool CanEdit(InspectorContext context) => true;
-
-    public abstract void OnInspectorGUI(InspectorContext context);
-}
-
-public static class InspectorEditorRegistry
-{
-    public static void Register<TEditor>(InspectorEditorDescriptor descriptor, Func<TEditor> factory)
-        where TEditor : InspectorEditor =>
-        EditorApi.Invoke(
-            EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER,
-            EditorApi.Arg("editorType", typeof(TEditor)),
-            EditorApi.Arg("descriptor", descriptor),
-            EditorApi.Arg("factory", factory));
-
-    public static IReadOnlyList<InspectorEditorDescriptor> GetRegisteredEditors() =>
-        EditorApi.Invoke<IReadOnlyList<InspectorEditorDescriptor>>(EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS);
-
-    public static void Invoke(string id, InspectorContext context) =>
-        EditorApi.Invoke(
-            EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE,
-            EditorApi.Arg("id", id),
-            EditorApi.Arg("context", context));
-}
-
 /// <summary>Inspector schema and property-editing facade.</summary>
 public static class Inspector
 {
@@ -218,10 +184,4 @@ public static class Inspector
     /// <summary>Revert every override on the node-asset instance owning the node.</summary>
     public static void RevertAll(NodeRef node) =>
         EditorApi.Invoke(EditorRoutes.INSPECTION_INSPECTOR_REVERT_ALL, EditorApi.Arg("node", node));
-
-    public static void RegisterCustomEditor<TEditor>(
-        InspectorEditorDescriptor descriptor,
-        Func<TEditor> factory)
-        where TEditor : InspectorEditor =>
-        InspectorEditorRegistry.Register(descriptor, factory);
 }

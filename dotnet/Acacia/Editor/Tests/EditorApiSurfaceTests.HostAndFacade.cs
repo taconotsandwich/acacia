@@ -498,7 +498,6 @@ public sealed partial class EditorApiSurfaceTests
                 "Build",
                 "Commands",
                 "Creation",
-                "Inspectors",
                 "Menus",
                 "PlayMode",
                 "Shortcuts",
@@ -517,7 +516,6 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPreviewProvider");
         Assert.DoesNotContain(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterImporter");
         Assert.DoesNotContain(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPostprocessor");
-        Assert.Contains(typeof(EditorInspectorRegistry).GetMethods(), method => method.Name == "Register");
         Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterTool");
         Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterOverlay");
         Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterGizmo");

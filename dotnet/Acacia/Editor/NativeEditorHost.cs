@@ -17,7 +17,6 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly IEditorHostTransport transport;
     private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
-    private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
     private readonly ManagedBuildProcessorRegistry buildProcessors = new();
     private readonly NativeEditorHostEntityMap entities = new();
     private readonly bool presentWindows;
@@ -50,11 +49,6 @@ internal sealed class NativeEditorHost : IEditorHost
         if (editorWindows.TryDispatch(request, out var editorWindowResponse))
         {
             return editorWindowResponse;
-        }
-
-        if (inspectorEditors.TryDispatch(request, out var inspectorEditorResponse))
-        {
-            return inspectorEditorResponse;
         }
 
         if (buildProcessors.TryDispatch(request, out var buildProcessorResponse))
@@ -122,107 +116,6 @@ internal sealed class NativeEditorHost : IEditorHost
         return NativeEditorHostWire.DeserializeResponse(responseJson, request.ExpectedResultType, entities);
     }
 
-}
-
-internal sealed class ManagedInspectorEditorRegistry
-{
-    private readonly Dictionary<string, RegisteredInspectorEditor> editors = new(StringComparer.Ordinal);
-
-    public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
-    {
-        try
-        {
-            if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER)
-            {
-                response = Register(request);
-            }
-            else if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS)
-            {
-                response = EditorHostResponse.Success(
-                    editors
-                        .Values
-                        .Select(editor => editor.Descriptor)
-                        .OrderByDescending(descriptor => descriptor.Priority)
-                        .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
-                        .ToArray());
-            }
-            else if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE)
-            {
-                response = Invoke(request);
-            }
-            else
-            {
-                response = EditorHostResponse.Success();
-            }
-        }
-        catch (ArgumentException ex)
-        {
-            response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
-            return true;
-        }
-
-        return request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER
-            || request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS
-            || request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE;
-    }
-
-    private EditorHostResponse Register(EditorHostRequest request)
-    {
-        var descriptor = RequiredArgument<InspectorEditorDescriptor>(request, "descriptor");
-        var factory = RequiredArgument<Delegate>(request, "factory");
-        if (string.IsNullOrWhiteSpace(descriptor.Id))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidArguments,
-                "Inspector editor descriptor id cannot be empty.");
-        }
-
-        editors[descriptor.Id] = new RegisteredInspectorEditor(descriptor, factory);
-        return EditorHostResponse.Success();
-    }
-
-    private EditorHostResponse Invoke(EditorHostRequest request)
-    {
-        var id = RequiredArgument<string>(request, "id");
-        var context = RequiredArgument<InspectorContext>(request, "context");
-        if (!editors.TryGetValue(id, out var registration))
-        {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.MissingRoute,
-                $"No inspector editor is registered with id '{id}'.");
-        }
-
-        var editor = CreateEditor(registration);
-        if (editor.CanEdit(context))
-        {
-            editor.OnInspectorGUI(context);
-        }
-
-        return EditorHostResponse.Success();
-    }
-
-    private static InspectorEditor CreateEditor(RegisteredInspectorEditor registration)
-    {
-        var value = registration.Factory.Method.Invoke(
-            registration.Factory.Target,
-            Array.Empty<object>());
-        return value as InspectorEditor
-            ?? throw new InvalidOperationException(
-                $"Inspector editor factory for '{registration.Descriptor.Id}' returned {value?.GetType().FullName ?? "null"}.");
-    }
-
-    private static T RequiredArgument<T>(EditorHostRequest request, string name)
-    {
-        if (request.Arguments.TryGetValue(name, out var value) && value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{request.Api}' requires argument '{name}' of type {typeof(T).FullName}.");
-    }
-
-    private sealed record RegisteredInspectorEditor(InspectorEditorDescriptor Descriptor, Delegate Factory);
 }
 
 internal sealed class NativeEditorHostEntityMap

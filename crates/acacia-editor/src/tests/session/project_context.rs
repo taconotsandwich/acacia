@@ -133,12 +133,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
         temp.path().join("recents.toml"),
     ));
     session.register_existing_project(&first_root).unwrap();
-    session.register_inspector_editor(InspectorEditorDescriptor {
-        id: "marker-editor".to_string(),
-        component_type: "test.replacement.Marker".to_string(),
-        display_name: "Marker Editor".to_string(),
-        priority: 10,
-    });
+    session.replace_component_editors(["test.replacement.Marker".to_string()], None);
 
     session.set_settings_categories(player_settings_categories());
     session.set_component_manifest_resolver(replacement_manifest);
@@ -183,7 +178,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
         second_root.canonicalize().unwrap()
     );
     assert_eq!(session.recent_projects().len(), 1);
-    assert_eq!(session.inspector_editors()[0].id, "marker-editor");
+    assert_eq!(session.component_editors(), ["test.replacement.Marker"]);
 
     session.select_project_settings();
     let snapshot = session.snapshot();
@@ -255,13 +250,7 @@ fn replacement_failure_leaves_the_current_project_untouched() {
     session.activate_tool("rotate");
     session.enqueue_job(EditorJobKind::Custom("keep".to_string()), "keep job");
     session.set_component_manifest(replacement_manifest(&current_root).unwrap());
-    session.register_inspector_editor(InspectorEditorDescriptor {
-        id: "preserved-editor".to_string(),
-        component_type: "test.replacement.Marker".to_string(),
-        display_name: "Preserved Editor".to_string(),
-        priority: 1,
-    });
-    let editors_before = session.inspector_editors();
+    session.replace_component_editors(["test.replacement.Marker".to_string()], None);
     session.set_component_manifest_resolver(failing_manifest);
     let before = session.snapshot();
 
@@ -272,7 +261,7 @@ fn replacement_failure_leaves_the_current_project_untouched() {
         ProjectReplacementError::ComponentManifest(_)
     ));
     assert_eq!(session.snapshot(), before);
-    assert_eq!(session.inspector_editors(), editors_before);
+    assert_eq!(session.component_editors(), ["test.replacement.Marker"]);
 }
 
 #[test]

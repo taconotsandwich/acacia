@@ -4,6 +4,8 @@ using Acacia.Editor.Inspection;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 
+namespace Reload;
+
 public sealed class ReloadPlugin : EditorPlugin
 {
     public override void OnEnable(EditorPluginContext editor)
@@ -15,16 +17,16 @@ public sealed class ReloadPlugin : EditorPlugin
         editor.Creation.RegisterNode(new NodeCreationDescriptor(
             "shell.reload.first.node", "Create/First node", "First node", NodeDimension.General,
             System.Array.Empty<ComponentTypeRef>(), "plus", 0, NodeCreationPlacement.None));
-        editor.Inspectors.Register(
-            new InspectorEditorDescriptor("shell.reload.first.inspector",
-                new ComponentTypeRef("ReloadComponent", "Reload Component"), "First inspector", 10),
-            () => new ReloadInspector());
     }
 
     public override void OnDisable(EditorPluginContext editor) { }
 }
 
-public sealed class ReloadInspector : InspectorEditor
+public sealed partial class ReloadComponent : AcaciaScript
 {
-    public override void OnInspectorGUI(InspectorContext context) { }
+    public float Speed;
+}
+
+public sealed class FirstEditor : ComponentEditor<ReloadComponent>
+{
 }

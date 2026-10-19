@@ -6,7 +6,6 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
     let args_src = include_str!("../../host/routes/inspection/args.rs");
     let components_src = include_str!("../../host/routes/inspection/components.rs");
     let queries_src = include_str!("../../host/routes/inspection/queries.rs");
-    let registry_src = include_str!("../../host/routes/inspection/registry.rs");
     let schema_src = include_str!("../../host/routes/inspection/schema.rs");
     let schema_value_src = include_str!("../../host/routes/inspection/schema/value.rs");
     let scripts_src = include_str!("../../host/routes/inspection/scripts.rs");
@@ -19,10 +18,6 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
     assert!(
         route_src.contains("#[path = \"inspection/components.rs\"]\nmod components;"),
         "inspection routes must keep component lifecycle routes in a focused submodule"
-    );
-    assert!(
-        route_src.contains("#[path = \"inspection/registry.rs\"]\nmod registry;"),
-        "inspection routes must keep editor registry behavior in a focused submodule"
     );
     assert!(
         route_src.contains("#[path = \"inspection/schema.rs\"]\nmod schema;"),
@@ -137,7 +132,6 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         "node_targets_arg",
         "component_type_arg",
         "property_path_arg",
-        "inspector_editor_descriptor_arg",
     ] {
         assert!(
             args_src.contains(&format!("pub(super) fn {helper}(")),
@@ -146,19 +140,6 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         assert!(
             !route_src.contains(&format!("fn {helper}(")),
             "inspection route dispatch must not own argument helper `{helper}`"
-        );
-    }
-    for helper in [
-        "register_inspector_editor_route",
-        "registered_inspector_editors_route",
-    ] {
-        assert!(
-            registry_src.contains(&format!("pub(super) fn {helper}(")),
-            "inspection registry module must own `{helper}`"
-        );
-        assert!(
-            !route_src.contains(&format!("fn {helper}(")),
-            "inspection route dispatch must not own registry helper `{helper}`"
         );
     }
 }

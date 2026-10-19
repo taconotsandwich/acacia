@@ -32,7 +32,7 @@ pub struct ManagedEditorDeclarations {
     #[serde(default)]
     pub overlays: Vec<EditorOverlayDeclaration>,
     #[serde(default)]
-    pub inspector_editors: Vec<InspectorEditorDeclaration>,
+    pub component_editors: Vec<ComponentEditorDeclaration>,
     #[serde(default)]
     pub build_processors: Vec<ManagedTypeDeclaration>,
     #[serde(default)]
@@ -61,7 +61,7 @@ impl ManagedEditorDeclarations {
         self.asset_preview_providers
             .extend(other.asset_preview_providers);
         self.overlays.extend(other.overlays);
-        self.inspector_editors.extend(other.inspector_editors);
+        self.component_editors.extend(other.component_editors);
         self.build_processors.extend(other.build_processors);
         self.hooks.extend(other.hooks);
         self.loaded_plugin_assemblies
@@ -214,13 +214,15 @@ pub struct EditorOverlayDeclaration {
     pub order: i32,
 }
 
+/// The `ComponentEditor<T>` that edits one component type: the one a
+/// project declares, else a package's, else the engine's.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct InspectorEditorDeclaration {
-    pub id: String,
-    pub component_type: ComponentTypeDeclaration,
-    pub display_name: String,
-    pub priority: i32,
+pub struct ComponentEditorDeclaration {
+    /// The component's descriptor key.
+    pub component_type: String,
+    /// The editor's full type name.
+    pub editor_type: String,
 }
 
 /// Decode one startup declaration document. Every declaration producer -- the
@@ -355,9 +357,9 @@ fn declaration_identities(
         )
         .chain(
             declarations
-                .inspector_editors
+                .component_editors
                 .iter()
-                .map(|entry| ("inspector editor", entry.id.as_str())),
+                .map(|entry| ("component editor", entry.component_type.as_str())),
         )
         .chain(
             declarations

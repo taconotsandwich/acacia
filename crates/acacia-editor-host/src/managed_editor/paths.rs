@@ -18,15 +18,28 @@ pub(super) fn resolve_dotnet_dir() -> Option<PathBuf> {
         .find(|path| is_editor_dotnet_dir(path))
 }
 
-/// Plugin assembly paths to load into the managed editor session, in order.
-/// `extra_assembly` is appended after the env-configured list so a caller can
-/// add the open project's own freshly-built script assembly (once it exists)
-/// without disturbing `ACACIA_EDITOR_PLUGIN_ASSEMBLIES`-configured plugins --
-/// this is what lets an `EditorPlugin` subclass authored in project scripts
-/// register Managed-menu items once Build Scripts has run (see
-/// `reload_managed_editor_declarations_after_build`).
-pub(super) fn editor_plugin_paths(extra_assembly: Option<&Path>) -> Vec<String> {
-    let mut paths: Vec<String> = std::env::var_os("ACACIA_EDITOR_PLUGIN_ASSEMBLIES")
+/// The plugin assemblies the managed editor session loads, by level: the
+/// `ACACIA_EDITOR_PLUGIN_ASSEMBLIES` packages, in order, and the open
+/// project's script assembly, whose `ComponentEditor<T>`s win over theirs.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct EditorPluginPaths {
+    pub(super) packages: Vec<String>,
+    pub(super) project: Option<String>,
+}
+
+impl EditorPluginPaths {
+    /// The form the managed bootstrap reads.
+    pub(super) fn to_json(&self) -> String {
+        serde_json::json!({ "packages": self.packages, "project": self.project }).to_string()
+    }
+}
+
+/// `project_assembly` is the open project's freshly built script assembly,
+/// once it exists; loading it is what lets an `EditorPlugin` subclass
+/// authored in project scripts register Managed-menu items once Build Scripts
+/// has run (see `reload_managed_editor_declarations_after_build`).
+pub(super) fn editor_plugin_paths(project_assembly: Option<&Path>) -> EditorPluginPaths {
+    let packages = std::env::var_os("ACACIA_EDITOR_PLUGIN_ASSEMBLIES")
         .map(|value| {
             std::env::split_paths(&value)
                 .map(|path| path.to_string_lossy().to_string())
@@ -34,12 +47,10 @@ pub(super) fn editor_plugin_paths(extra_assembly: Option<&Path>) -> Vec<String> 
                 .collect()
         })
         .unwrap_or_default();
-    if let Some(path) = extra_assembly {
-        if path.is_file() {
-            paths.push(path.to_string_lossy().to_string());
-        }
-    }
-    paths
+    let project = project_assembly
+        .filter(|path| path.is_file())
+        .map(|path| path.to_string_lossy().to_string());
+    EditorPluginPaths { packages, project }
 }
 
 /// An install loads only the editor assemblies it ships; only an editor run

@@ -15,6 +15,7 @@ pub struct ExtensionInvocations {
     coreclr: bool,
     commands: BTreeMap<String, Result<ExtensionProvider, String>>,
     windows: BTreeMap<String, Result<ExtensionProvider, String>>,
+    component_editors: BTreeMap<String, Result<ExtensionProvider, String>>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -35,6 +36,13 @@ impl LoadedEditorDeclarations {
         }
         for window in &document.windows {
             insert(&mut invocations.windows, &window.id, Ok(provider));
+        }
+        for editor in &document.component_editors {
+            insert(
+                &mut invocations.component_editors,
+                &editor.component_type,
+                Ok(provider),
+            );
         }
         Self {
             document,
@@ -59,6 +67,9 @@ impl LoadedEditorDeclarations {
         for (id, provider) in other.invocations.windows {
             insert(&mut self.invocations.windows, &id, provider);
         }
+        for (id, provider) in other.invocations.component_editors {
+            insert(&mut self.invocations.component_editors, &id, provider);
+        }
         Ok(())
     }
 }
@@ -73,6 +84,16 @@ impl ExtensionInvocations {
 
     pub fn window(&self, id: &str) -> Result<ExtensionProvider, String> {
         resolve(&self.windows, id, "window")
+    }
+
+    /// The descriptor keys of the component types whose `ComponentEditor<T>`
+    /// runs in the managed session. A Rust plugin declares its component
+    /// editors as metadata only.
+    pub fn managed_component_editors(&self) -> impl Iterator<Item = &str> {
+        self.component_editors
+            .iter()
+            .filter(|(_, provider)| matches!(provider, Ok(ExtensionProvider::CoreClr)))
+            .map(|(component_type, _)| component_type.as_str())
     }
 }
 

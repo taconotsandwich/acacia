@@ -13,7 +13,6 @@ use acacia_editor_protocol::{
 };
 
 use super::args::{component_type_arg, node_targets_arg, property_path_arg};
-use super::registry::inspector_editor_descriptor_value;
 use super::schema::{
     attached_component_descriptors, component_descriptor, component_schema_value,
     inspector_context_value, missing_component_manifest_response, property_reference_value,
@@ -38,9 +37,6 @@ pub(in crate::host) fn answer(
         }
         InspectionRoute::InspectionInspectorGetAttachableScripts => {
             attachable_scripts(snapshot, request)
-        }
-        InspectionRoute::InspectionInspectorEditorRegistryGetRegisteredEditors => {
-            registered_editors(snapshot)
         }
         InspectionRoute::InspectionInspectorGetValue => inspector_get_value(snapshot, request),
         _ => return None,
@@ -83,22 +79,6 @@ pub(in crate::host) fn inspect(
         fields.insert(
             "scripts".to_string(),
             node_scripts_value(snapshot, &targets),
-        );
-        // Surface any registered custom inspector editors (OnInspectorGUI) so
-        // the UI can render one in place of the generated fields for a
-        // matching component. Each editor carries its target
-        // `componentType.stableId`; the per-component schema this route
-        // returns carries the same id, so the UI matches them up.
-        fields.insert(
-            "customEditors".to_string(),
-            EditorHostValue::List(
-                snapshot
-                    .inspector_editors
-                    .iter()
-                    .cloned()
-                    .map(inspector_editor_descriptor_value)
-                    .collect(),
-            ),
         );
     }
     EditorHostResponse::success(Some(context))
@@ -168,17 +148,6 @@ pub(in crate::host) fn attachable_scripts(
     names.dedup();
     EditorHostResponse::success(Some(EditorHostValue::List(
         names.into_iter().map(EditorHostValue::String).collect(),
-    )))
-}
-
-pub(in crate::host) fn registered_editors(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
-    EditorHostResponse::success(Some(EditorHostValue::List(
-        snapshot
-            .inspector_editors
-            .iter()
-            .cloned()
-            .map(inspector_editor_descriptor_value)
-            .collect(),
     )))
 }
 

@@ -47,8 +47,10 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorHookModel> Hooks = new List<EditorHookModel>();
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
             public readonly List<EditorPluginModel> Plugins = new List<EditorPluginModel>();
+            public readonly List<EditorComponentEditorModel> ComponentEditors = new List<EditorComponentEditorModel>();
 
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Plugins.Count == 0;
+            public bool IsEmpty =>
+                Hooks.Count == 0 && MenuItems.Count == 0 && Plugins.Count == 0 && ComponentEditors.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -121,6 +123,7 @@ namespace Acacia.SourceGenerator
             }
 
             INamedTypeSymbol? pluginBase = compilation.GetTypeByMetadataName(EditorNamespace + ".EditorPlugin");
+            INamedTypeSymbol? componentEditorBase = compilation.GetTypeByMetadataName(ComponentEditorBase);
             var scan = new EditorDeclarationScan();
             var menuPaths = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
@@ -128,6 +131,11 @@ namespace Acacia.SourceGenerator
                 if (pluginBase is not null && InheritsFrom(type, pluginBase))
                 {
                     AddEditorPlugin(compilation, scan, type);
+                }
+
+                if (componentEditorBase is not null)
+                {
+                    AddComponentEditor(compilation, scan, type, componentEditorBase);
                 }
 
                 foreach (ISymbol member in type.GetMembers())
@@ -149,6 +157,7 @@ namespace Acacia.SourceGenerator
             });
             scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             scan.Plugins.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
+            SortComponentEditors(scan);
             return scan;
         }
 
@@ -394,6 +403,14 @@ namespace Acacia.SourceGenerator
             foreach (EditorPluginModel plugin in scan.Plugins)
             {
                 sb.Append("            table.Plugin(static () => new ").Append(plugin.CodeName).AppendLine("());");
+            }
+
+            foreach (EditorComponentEditorModel editor in scan.ComponentEditors)
+            {
+                sb.Append("            table.ComponentEditor(")
+                    .Append(SymbolDisplay.FormatLiteral(editor.ComponentType, true)).Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(editor.TypeName, true)).Append(", static () => new ")
+                    .Append(editor.CodeName).AppendLine("());");
             }
 
             sb.AppendLine("        }");

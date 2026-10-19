@@ -79,11 +79,23 @@ public partial class SourceGeneratorTests
                 public void Plugin(Func<EditorPlugin> create) =>
                     Entries.Add("plugin " + create().GetType().FullName);
 
+                public void ComponentEditor(
+                    string componentType,
+                    string editorType,
+                    Func<Acacia.Editor.Inspection.ComponentEditor> create) =>
+                    Entries.Add($"componentEditor {componentType} {editorType} {create().GetType().FullName}");
+
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
                         type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
             }
+        }
+
+        namespace Acacia.Editor.Inspection
+        {
+            public abstract class ComponentEditor { }
+            public abstract class ComponentEditor<T> : ComponentEditor where T : class { }
         }
         """;
 
@@ -204,6 +216,53 @@ public partial class SourceGeneratorTests
                 "plugin Studio.LaterPlugin",
             },
             declared.Entries));
+    }
+
+    [Fact]
+    public void ComponentEditor_IsDeclaredByItsComponentDescriptorKey()
+    {
+        const string source = """
+            using Acacia.Editor.Inspection;
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public sealed partial class Turret : AcaciaScript { public int Count; }
+                public abstract class SharedEditor<T> : ComponentEditor<T> where T : AcaciaScript { }
+                public sealed class TurretEditor : SharedEditor<Turret> { }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared => Assert.Equal(
+            new[] { "componentEditor script://GameAssembly/Game.Turret Game.TurretEditor Game.TurretEditor" },
+            declared.Entries));
+    }
+
+    [Fact]
+    public void SecondComponentEditorForOneType_IsCompileError()
+    {
+        const string source = """
+            using Acacia.Editor.Inspection;
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public sealed partial class Turret : AcaciaScript { public int Count; }
+                public sealed class TurretEditor : ComponentEditor<Turret> { }
+                public sealed class OtherTurretEditor : ComponentEditor<Turret> { }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Diagnostic error = Assert.Single(fixture.Errors, diagnostic => diagnostic.Id == "ACACIA701");
+        Assert.Contains(
+            "'Game.OtherTurretEditor' and 'Game.TurretEditor' both edit 'Game.Turret'",
+            error.GetMessage());
+        Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
     }
 
     [Fact]

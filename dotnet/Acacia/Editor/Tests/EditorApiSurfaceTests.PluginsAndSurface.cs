@@ -176,7 +176,9 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
                 Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
                 Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
-                Assert.Contains(session.Declarations.InspectorEditors, inspector => inspector.Id == StartupPlugin.InspectorId);
+                Assert.Contains(
+                    session.Declarations.ComponentEditors,
+                    editor => editor.EditorType == typeof(CameraFollowTestEditor).FullName);
                 Assert.Contains(
                     session.Declarations.BuildProcessors,
                     processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
@@ -188,9 +190,6 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
                 EditorWindowRegistry.Close(StartupPlugin.WindowId);
                 Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
-
-                InspectorEditorRegistry.Invoke(StartupPlugin.InspectorId, EmptyInspectorContext());
-                Assert.Equal(1, Counter(typeof(SampleInspectorEditor), nameof(SampleInspectorEditor.Invocations)));
 
                 var gui = new WorldGuiContext(
                     new Viewport(new ViewportId("test-viewport")),
@@ -254,29 +253,6 @@ public sealed partial class EditorApiSurfaceTests
                     Array.Empty<ComponentTypeRef>(),
                     "not-a-heroicon",
                     0)));
-        }
-
-        Assert.Empty(transport.RequestJsons);
-    }
-
-    [Fact]
-    public void NativeEditorHost_BacksManagedInspectorEditorRegistry()
-    {
-        var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
-        var descriptor = new InspectorEditorDescriptor(
-            "audio-emitter",
-            new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter"),
-            "Audio Emitter Inspector",
-            Priority: 10);
-
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            InspectorEditorRegistry.Register(descriptor, () => new SampleInspectorEditor());
-
-            var registered = InspectorEditorRegistry.GetRegisteredEditors();
-
-            Assert.Equal(descriptor, Assert.Single(registered));
         }
 
         Assert.Empty(transport.RequestJsons);
@@ -427,18 +403,6 @@ public sealed partial class EditorApiSurfaceTests
         }
     }
 
-    private sealed class SampleInspectorEditor : InspectorEditor
-    {
-        public static int Invocations { get; private set; }
-
-        public static void Reset() => Invocations = 0;
-
-        public override void OnInspectorGUI(InspectorContext context)
-        {
-            Invocations++;
-        }
-    }
-
     private sealed class TestPreviewProvider : AssetPreviewProvider
     {
         public override AssetPreviewProviderDescriptor Descriptor =>
@@ -483,7 +447,6 @@ public sealed partial class EditorApiSurfaceTests
         public const string ToolId = "acacia.tests.plugin.tool";
         public const string AssetActionId = "acacia.tests.plugin.asset-action";
         public const string OverlayId = "acacia.tests.plugin.overlay";
-        public const string InspectorId = "acacia.tests.plugin.inspector";
         public const string ComponentStableId = "StartupPluginComponent";
 
         public static int EnableCount { get; private set; }
@@ -537,12 +500,6 @@ public sealed partial class EditorApiSurfaceTests
                     10),
                 _ => { });
             editor.Assets.RegisterPreviewProvider(() => new TestPreviewProvider());
-            editor.Inspectors.Register(
-                new InspectorEditorDescriptor(
-                    InspectorId,
-                    ComponentType,
-                    "Startup Plugin Inspector"),
-                () => new SampleInspectorEditor());
             editor.Viewports.RegisterOverlay(
                 new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", ViewportMode.World, 10),
                 () => new TestOverlay());

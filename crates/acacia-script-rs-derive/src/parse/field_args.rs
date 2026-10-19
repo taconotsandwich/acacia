@@ -67,12 +67,14 @@ pub(super) fn parse_field_args(
     let list = match &attr.meta {
         Meta::Path(_) => return Ok(()),
         Meta::List(list) => list,
-        Meta::NameValue(_) => return Err(syn::Error::new_spanned(
-            &attr.meta,
-            format!(
+        Meta::NameValue(_) => {
+            return Err(syn::Error::new_spanned(
+                &attr.meta,
+                format!(
                 "#[field] takes its arguments in a list, e.g. #[field(tooltip = \"..\")]: {USAGE}"
             ),
-        )),
+            ))
+        }
     };
     let entries = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     for entry in entries {

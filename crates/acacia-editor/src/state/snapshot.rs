@@ -14,7 +14,6 @@ use super::{
 use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption};
 use crate::play::{PlayCursor, PlaySessionState};
 use crate::recent::RecentProjectEntry;
-use crate::session::InspectorEditorDescriptor;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorPanelSnapshot {
@@ -115,9 +114,6 @@ pub struct EditorPanelSnapshot {
     pub script_reload_locked: bool,
     /// Whether the console collapses repeated entries. Session-owned.
     pub console_collapse_enabled: bool,
-    /// Custom inspector editors registered through the extension registry.
-    /// Session-owned.
-    pub inspector_editors: Vec<InspectorEditorDescriptor>,
     /// Whether an interrupted package refresh still needs recovery. While this
     /// is set, every route outside the recovery set is refused. Session-owned.
     pub package_refresh_recovery_pending: bool,

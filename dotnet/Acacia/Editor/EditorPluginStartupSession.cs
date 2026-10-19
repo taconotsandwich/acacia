@@ -1,5 +1,6 @@
 using System.Reflection;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Inspection;
 using Acacia.Engine;
 
 namespace Acacia.Editor;
@@ -14,43 +15,64 @@ public static partial class EditorPluginBootstrap
         private readonly List<EditorPlugin> plugins = new();
         private EditorPluginLoadContext? loadContext;
 
-        private EditorPluginStartupSession(IReadOnlyList<string> pluginPaths)
+        private EditorPluginStartupSession(EditorPluginPaths paths)
         {
-            loadContext = new EditorPluginLoadContext(pluginPaths);
+            loadContext = new EditorPluginLoadContext(paths.All);
         }
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
 
-        public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
+        internal ComponentEditorRegistry ComponentEditors { get; private set; } = null!;
+
+        public static EditorPluginStartupSession Create(EditorPluginPaths paths)
         {
-            var session = new EditorPluginStartupSession(pluginPaths);
+            var session = new EditorPluginStartupSession(paths);
             try
             {
                 session.Invoke(() =>
                 {
                     BuiltinEditorDeclarations.RegisterDefaults();
-                    var assemblies = new List<Assembly> { typeof(EditorPlugin).Assembly };
-                    assemblies.AddRange(pluginPaths.Select(session.loadContext!.LoadPlugin));
-                    var tables = assemblies
-                        .Distinct()
-                        .Select(EditorDeclarationTable.Read)
-                        .OfType<EditorDeclarationTable>()
+                    var load = session.loadContext!.LoadPlugin;
+                    var sources = new List<(ComponentEditorLevel Level, Assembly Assembly)>
+                    {
+                        (ComponentEditorLevel.Engine, typeof(EditorPlugin).Assembly),
+                    };
+                    sources.AddRange(paths.Packages.Select(path => (ComponentEditorLevel.Package, load(path))));
+                    if (paths.Project is not null)
+                    {
+                        sources.Add((ComponentEditorLevel.Project, load(paths.Project)));
+                    }
+
+                    // An assembly listed twice is read once, at its highest level.
+                    var assemblies = sources
+                        .GroupBy(source => source.Assembly)
+                        .Select(group => (Level: group.Max(source => source.Level), Assembly: group.Key))
                         .ToArray();
-                    foreach (var table in tables)
+                    var tables = assemblies
+                        .Select(source => (source.Level, source.Assembly, Table: EditorDeclarationTable.Read(source.Assembly)))
+                        .Where(source => source.Table is not null)
+                        .Select(source => (source.Level, source.Assembly, Table: source.Table!))
+                        .ToArray();
+                    foreach (var (_, _, table) in tables)
                     {
                         table.Register();
                     }
 
-                    foreach (var create in tables.SelectMany(table => table.Plugins))
+                    foreach (var create in tables.SelectMany(source => source.Table.Plugins))
                     {
                         var plugin = create();
                         session.plugins.Add(plugin);
                         plugin.OnEnable(session.context);
                     }
 
+                    session.ComponentEditors = ComponentEditorRegistry.Create(tables.Select(source => (
+                        source.Level,
+                        source.Assembly.GetName().Name ?? source.Assembly.FullName ?? string.Empty,
+                        source.Table.ComponentEditors)));
                     session.Declarations = CreateDeclarations(
-                        assemblies,
-                        tables.SelectMany(table => table.Hooks).ToArray());
+                        assemblies.Select(source => source.Assembly).ToArray(),
+                        tables.SelectMany(source => source.Table.Hooks).ToArray(),
+                        session.ComponentEditors.Declarations);
                 });
                 return session;
             }

@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 162,
-  "registeredRouteCount": 162,
+  "describedRouteCount": 160,
+  "registeredRouteCount": 160,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -2904,36 +2904,6 @@ expression: value
         "active-world"
       ],
       "result": "command result",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
-      "arguments": [
-        {
-          "name": "descriptor",
-          "required": true,
-          "type": "object { id: string, componentType: string|object, displayName?: string, priority?: i64 }"
-        }
-      ],
-      "kind": "command",
-      "refresh": [
-        "inspector"
-      ],
-      "requirements": [],
-      "result": "command result",
-      "surfaces": [
-        "host"
-      ]
-    },
-    {
-      "api": "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
-      "arguments": [],
-      "kind": "query",
-      "refresh": [],
-      "requirements": [],
-      "result": "list<InspectorEditorDescriptor>",
       "surfaces": [
         "host"
       ]

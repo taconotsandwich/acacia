@@ -114,22 +114,18 @@ fn project_artifact_rebuild_replaces_declarations_and_failed_rebuild_preserves_t
     rebuild(project.path()).unwrap();
     let first = load(project.path());
     assert_eq!(first, rust_fixture::declarations());
-    let mut session = acacia_editor::session::EditorSession::new();
-    apply_startup_inspector_editors(&mut session, &first);
     let source = project.path().join("plugin/src/lib.rs");
     let changed = std::fs::read_to_string(&source)
         .unwrap()
         .replace("Fixture Notes", "Rebuilt Notes")
-        .replace("fixture.inspector.sprite", "fixture.inspector.rebuilt")
-        .replace("Fixture Sprite Inspector", "Rebuilt Inspector");
+        .replace("FixtureCameraFollowEditor", "RebuiltCameraFollowEditor");
     std::fs::write(&source, changed).unwrap();
     rebuild(project.path()).unwrap();
     let second = load(project.path());
     assert_eq!(second.windows[0].title, "Rebuilt Notes");
-    apply_startup_inspector_editors(&mut session, &second);
     assert_eq!(
-        session.inspector_editors()[0].id,
-        "fixture.inspector.rebuilt"
+        second.component_editors[0].editor_type,
+        "AcaciaEditorHostFixture.RebuiltCameraFollowEditor"
     );
     assert_eq!(first.windows[0].title, "Fixture Notes");
 
@@ -141,8 +137,6 @@ fn project_artifact_rebuild_replaces_declarations_and_failed_rebuild_preserves_t
     rebuild(project.path()).unwrap();
     let empty = load(project.path());
     assert_eq!(empty, ManagedEditorDeclarations::default());
-    apply_startup_inspector_editors(&mut session, &empty);
-    assert!(session.inspector_editors().is_empty());
 }
 
 #[test]
@@ -162,18 +156,15 @@ fn removed_plugins_and_other_projects_do_not_reuse_a_previous_declaration_set() 
 }
 
 #[test]
-fn invalid_artifact_does_not_replace_loaded_inspector_declarations() {
+fn an_invalid_artifact_is_refused_after_a_valid_one() {
     let directory = tempfile::tempdir().unwrap();
     let artifact = directory.path().join("editor-declarations.json");
     acacia_play_child::emit_editor_declarations(&artifact).unwrap();
     let producer = RustDeclarationProducer::new(artifact.clone());
     let current = producer.startup_declarations(None, &|_| Ok(())).unwrap();
-    let mut session = acacia_editor::session::EditorSession::new();
-    apply_startup_inspector_editors(&mut session, &current);
-    let inspectors = session.inspector_editors();
+    assert_eq!(current, rust_fixture::declarations());
     std::fs::write(artifact, "invalid json").unwrap();
     assert!(producer.startup_declarations(None, &|_| Ok(())).is_err());
-    assert_eq!(session.inspector_editors(), inspectors);
 }
 
 #[test]
@@ -187,9 +178,18 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
     );
     let mut session = acacia_editor::session::EditorSession::from_state(state);
     let current = rust_fixture::declarations();
-    apply_startup_inspector_editors(&mut session, &current);
+    // Only managed component editors register with the session, so the
+    // fixture document stands in for a managed one here.
+    apply_startup_component_editors(
+        &mut session,
+        &LoadedEditorDeclarations::from_provider(current.clone(), ExtensionProvider::CoreClr),
+    );
     let before = current.clone();
-    let inspectors = session.inspector_editors();
+    let editors = session.component_editors();
+    assert_eq!(
+        editors,
+        ["script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D"]
+    );
     let root = image_root(project.path());
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("current.json"), "invalid publication").unwrap();
@@ -198,5 +198,5 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
     *services.managed_editor().borrow_mut() = current;
     assert!(services.reload_extensions(None).is_err());
     assert_eq!(*services.managed_editor().borrow(), before);
-    assert_eq!(services.session().borrow().inspector_editors(), inspectors);
+    assert_eq!(services.session().borrow().component_editors(), editors);
 }

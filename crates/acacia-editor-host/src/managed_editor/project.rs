@@ -53,22 +53,20 @@ pub fn load_project_startup_declarations(
 
 /// Install only the session-facing declaration registrations. The shell owns
 /// the full document and projects its menus and windows from that same value.
-pub fn apply_startup_inspector_editors(
+/// Only managed component editors get hooks; a Rust editor is metadata until
+/// Rust editor code runs in the editor.
+pub fn apply_startup_component_editors(
     session: &mut acacia_editor::session::EditorSession,
-    declarations: &ManagedEditorDeclarations,
+    loaded: &LoadedEditorDeclarations,
 ) -> acacia_editor::session::EditorCommandResult {
-    session.replace_startup_inspector_editors(
-        declarations
-            .inspector_editors
-            .iter()
-            .map(|editor| acacia_editor::session::InspectorEditorDescriptor {
-                id: editor.id.clone(),
-                component_type: editor.component_type.stable_id.clone(),
-                display_name: editor.display_name.clone(),
-                priority: i64::from(editor.priority),
-            })
-            .collect(),
-    )
+    let component_types: Vec<String> = loaded
+        .invocations
+        .managed_component_editors()
+        .map(str::to_owned)
+        .collect();
+    let hooks: Option<Box<dyn acacia_editor::session::ComponentEditorHooks + Send>> =
+        (!component_types.is_empty()).then(|| Box::new(super::ManagedComponentEditors) as _);
+    session.replace_component_editors(component_types, hooks)
 }
 
 pub fn load_project_editor_declarations(

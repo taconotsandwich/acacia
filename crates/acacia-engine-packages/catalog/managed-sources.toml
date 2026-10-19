@@ -824,11 +824,14 @@ excluded_directories = ["Tests", "bin", "obj"]
 requirements = []
 files = [
   "Build.cs",
+  "ComponentEditor.cs",
+  "ComponentEditorRegistry.cs",
   "Diagnostics.cs",
   "EditorApi.cs",
   "EditorHostBridge.cs",
   "EditorRoutes.g.cs",
   "Inspection.cs",
+  "InspectorTarget.cs",
   "Launcher.cs",
   "ManagedBuildProcessors.cs",
   "Packages.cs",
@@ -852,6 +855,7 @@ files = [
   "EditorAssets.cs",
   "EditorDeclarations.cs",
   "EditorPlugin.cs",
+  "EditorPluginBootstrap.ComponentEditors.cs",
   "EditorPluginBootstrap.cs",
   "EditorPluginLoadContext.cs",
   "EditorPluginLiveHost.cs",

@@ -117,17 +117,19 @@ public static partial class EditorPluginBootstrap
     }
 
     internal static EditorStartupDeclarations LoadStartupDeclarationsForTesting(
-        IReadOnlyList<string> pluginPaths)
+        IReadOnlyList<string> pluginPaths,
+        string? projectPath = null)
     {
-        using var session = CreateStartupSessionForTesting(pluginPaths);
+        using var session = CreateStartupSessionForTesting(pluginPaths, projectPath);
         return session.Declarations;
     }
 
     internal static EditorPluginStartupSession CreateStartupSessionForTesting(
-        IReadOnlyList<string> pluginPaths) =>
-        EditorPluginStartupSession.Create(pluginPaths);
+        IReadOnlyList<string> pluginPaths,
+        string? projectPath = null) =>
+        EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath));
 
-    private static EditorStartupDeclarations PrepareStartupSession(IReadOnlyList<string> pluginPaths)
+    private static EditorStartupDeclarations PrepareStartupSession(EditorPluginPaths pluginPaths)
     {
         lock (StartupGate)
         {
@@ -170,7 +172,8 @@ public static partial class EditorPluginBootstrap
 
     private static EditorStartupDeclarations CreateDeclarations(
         IReadOnlyList<Assembly> pluginAssemblies,
-        IReadOnlyList<EditorHookEntry> hooks) =>
+        IReadOnlyList<EditorHookEntry> hooks,
+        IReadOnlyList<ComponentEditorDeclaration> componentEditors) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -181,7 +184,7 @@ public static partial class EditorPluginBootstrap
             AssetActionRegistry.GetRegisteredActions().Select(ToDto).ToArray(),
             AssetPreviewProviderRegistry.GetRegisteredProviders().Select(ToDto).ToArray(),
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
-            InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
+            componentEditors,
             BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
             hooks.OrderBy(hook => hook.Hook).ThenBy(hook => hook.Order).Select(ToDto).ToArray(),
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
@@ -189,15 +192,15 @@ public static partial class EditorPluginBootstrap
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToArray());
 
-    private static unsafe IReadOnlyList<string> DecodePluginPaths(byte* pluginPathsJsonPtr, int pluginPathsJsonLen)
+    private static unsafe EditorPluginPaths DecodePluginPaths(byte* pluginPathsJsonPtr, int pluginPathsJsonLen)
     {
         if (pluginPathsJsonPtr is null || pluginPathsJsonLen <= 0)
         {
-            return Array.Empty<string>();
+            return EditorPluginPaths.None;
         }
 
         var json = DecodeString(pluginPathsJsonPtr, pluginPathsJsonLen);
-        return JsonSerializer.Deserialize<string[]>(json, JsonOptions) ?? Array.Empty<string>();
+        return JsonSerializer.Deserialize<EditorPluginPaths>(json, JsonOptions) ?? EditorPluginPaths.None;
     }
 
     private static unsafe string DecodeString(byte* valuePtr, int valueLen)
@@ -261,9 +264,6 @@ public static partial class EditorPluginBootstrap
     private static EditorOverlayDeclaration ToDto(EditorOverlayDescriptor descriptor) =>
         new(descriptor.Id, descriptor.Title, descriptor.Mode.ToString(), descriptor.Order);
 
-    private static InspectorEditorDeclaration ToDto(InspectorEditorDescriptor descriptor) =>
-        new(descriptor.Id, ToDto(descriptor.ComponentType), descriptor.DisplayName, descriptor.Priority);
-
     private static ComponentTypeDeclaration ToDto(ComponentTypeRef component) =>
         new(component.StableId, component.DisplayName);
 
@@ -321,6 +321,17 @@ public static partial class EditorPluginBootstrap
 
 }
 
+/// <summary>
+/// The editor assemblies a startup session loads after Acacia.Editor: the
+/// configured plugin packages, then the open project's script assembly.
+/// </summary>
+internal sealed record EditorPluginPaths(IReadOnlyList<string> Packages, string? Project)
+{
+    public static EditorPluginPaths None { get; } = new(Array.Empty<string>(), null);
+
+    public IReadOnlyList<string> All => Project is null ? Packages : [.. Packages, Project];
+}
+
 internal sealed record EditorStartupDeclarations(
     IReadOnlyList<EditorWindowDeclaration> Windows,
     IReadOnlyList<CommandDeclaration> Commands,
@@ -331,7 +342,7 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<AssetActionDeclaration> AssetActions,
     IReadOnlyList<AssetPreviewProviderDeclaration> AssetPreviewProviders,
     IReadOnlyList<EditorOverlayDeclaration> Overlays,
-    IReadOnlyList<InspectorEditorDeclaration> InspectorEditors,
+    IReadOnlyList<ComponentEditorDeclaration> ComponentEditors,
     IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
     IReadOnlyList<EditorHookDeclaration> Hooks,
     IReadOnlyList<string> LoadedPluginAssemblies);
@@ -395,11 +406,10 @@ internal sealed record EditorOverlayDeclaration(
     string Mode,
     int Order);
 
-internal sealed record InspectorEditorDeclaration(
-    string Id,
-    ComponentTypeDeclaration ComponentType,
-    string DisplayName,
-    int Priority);
+/// <summary>The <c>ComponentEditor&lt;T&gt;</c> a session uses for one component type, by descriptor key.</summary>
+internal sealed record ComponentEditorDeclaration(
+    string ComponentType,
+    string EditorType);
 
 internal sealed record ComponentTypeDeclaration(
     string StableId,

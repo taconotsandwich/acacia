@@ -87,8 +87,8 @@ pub enum EditorDeclarationKind {
     AssetPreviewProvider(EditorAssetPreviewProvider),
     /// A viewport overlay.
     Overlay(EditorOverlay),
-    /// A custom inspector for a component type.
-    InspectorEditor(EditorInspectorEditor),
+    /// The `ComponentEditor<T>` of a component type.
+    ComponentEditor(EditorComponentEditor),
     /// A build-pipeline processor.
     BuildProcessor(EditorBuildProcessor),
     /// A function the editor runs at one code or play-mode lifecycle point.
@@ -141,7 +141,7 @@ pub struct EditorShortcut {
     pub shortcut: &'static str,
 }
 
-/// A component type named by a node creation or an inspector editor.
+/// A component type named by a node creation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorComponentType {
     /// The component's stable id, as the registry knows it.
@@ -231,17 +231,13 @@ pub struct EditorOverlay {
     pub order: i32,
 }
 
-/// A custom inspector for a component type.
+/// The `ComponentEditor<T>` of a component type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EditorInspectorEditor {
-    /// Stable inspector id.
-    pub id: &'static str,
-    /// The component type this inspector draws.
-    pub component_type: EditorComponentType,
-    /// Name shown as the inspector's header.
-    pub display_name: &'static str,
-    /// Priority among inspectors claiming the same component type.
-    pub priority: i32,
+pub struct EditorComponentEditor {
+    /// The edited component's descriptor key.
+    pub component_type: &'static str,
+    /// The editor's full type name.
+    pub editor_type: &'static str,
 }
 
 /// A build-pipeline processor.

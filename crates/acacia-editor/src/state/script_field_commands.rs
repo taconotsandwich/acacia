@@ -11,6 +11,14 @@ use super::field_values::{
 };
 use super::{EditorState, EditorStateError};
 
+/// One parsed edit of a script field.
+pub(super) struct ScriptFieldEdit {
+    pub(super) segments: Vec<FieldPathSeg>,
+    pub(super) value: acacia_binary::Value,
+    /// The stored value a top-level edit replaces.
+    pub(super) existing: Option<acacia_binary::Value>,
+}
+
 impl EditorState {
     /// Commit an inline edit to a serialized C# script field. Mirrors
     /// [`Self::set_selected_node_component_field`]: it locates the script sub-table in
@@ -43,18 +51,6 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
-        let segments = parse_field_path(field)
-            .ok_or_else(|| invalid_script_field(script, field, value, "malformed field path"))?;
-        let nested = segments.len() > 1;
-        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
-            return Err(invalid_script_field(
-                script,
-                field,
-                value,
-                "field path must start with a field name",
-            ));
-        };
-
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
@@ -70,6 +66,58 @@ impl EditorState {
             .ok_or_else(|| EditorStateError::UnknownScript {
                 script: script.to_string(),
             })?;
+        let edit = self.parse_script_field_edit(table, script, field, value)?;
+        if edit.segments.len() == 1 && edit.existing.as_ref() == Some(&edit.value) {
+            return Ok(());
+        }
+
+        let mut next_node = self.nodes[index].clone();
+        {
+            let table = next_node
+                .scripts
+                .get_mut(script)
+                .and_then(acacia_binary::Value::as_table_mut)
+                .expect("script sub-table existed when the field was read above");
+            set_field_path_value(table, &edit.segments, edit.value)
+                .map_err(|message| invalid_script_field(script, field, value, message))?;
+        }
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.nodes[index].label_for_status();
+        let mut after = self.current_world_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} {script}.");
+
+        self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
+            label: format!("Edit {label_name} {script}.{field}"),
+            before: self.current_world_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// Parse one edit of `field` (a field path) in a script's stored `table`,
+    /// typed from the script's descriptor, or from the stored value when the
+    /// script is not in the manifest.
+    pub(super) fn parse_script_field_edit(
+        &self,
+        table: &acacia_binary::Table,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<ScriptFieldEdit, EditorStateError> {
+        let segments = parse_field_path(field)
+            .ok_or_else(|| invalid_script_field(script, field, value, "malformed field path"))?;
+        let nested = segments.len() > 1;
+        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+            return Err(invalid_script_field(
+                script,
+                field,
+                value,
+                "field path must start with a field name",
+            ));
+        };
         let existing = (!nested).then(|| table.get(field).cloned()).flatten();
 
         let descriptor_root_ty = self
@@ -113,34 +161,11 @@ impl EditorState {
                 parse_script_field_value(existing, value, script, field)?
             }
         };
-        if !nested && Some(&parsed) == existing.as_ref() {
-            return Ok(());
-        }
-
-        let mut next_node = self.nodes[index].clone();
-        {
-            let table = next_node
-                .scripts
-                .get_mut(script)
-                .and_then(acacia_binary::Value::as_table_mut)
-                .expect("script sub-table existed when the field was read above");
-            set_field_path_value(table, &segments, parsed)
-                .map_err(|message| invalid_script_field(script, field, value, message))?;
-        }
-        next_node.refresh_inspector_fields();
-
-        let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.viewport_status = format!("Edited {label_name} {script}.");
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} {script}.{field}"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        Ok(ScriptFieldEdit {
+            segments,
+            value: parsed,
+            existing,
+        })
     }
 
     /// Insert / remove / reorder an element of an array field inside the selected

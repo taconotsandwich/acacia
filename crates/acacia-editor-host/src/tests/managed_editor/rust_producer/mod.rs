@@ -13,7 +13,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(document.asset_actions.len(), 1);
     assert_eq!(document.asset_preview_providers.len(), 1);
     assert_eq!(document.overlays.len(), 1);
-    assert_eq!(document.inspector_editors.len(), 1);
+    assert_eq!(document.component_editors.len(), 1);
     assert_eq!(document.build_processors.len(), 1);
     assert_eq!(document.hooks.len(), 1);
     assert_eq!(
@@ -58,9 +58,15 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     let overlay = document.overlays.first().unwrap();
     assert_eq!(overlay.mode, "World");
 
-    let inspector = document.inspector_editors.first().unwrap();
-    assert_eq!(inspector.component_type.stable_id, "FixtureSprite");
-    assert_eq!(inspector.priority, 70);
+    let editor = document.component_editors.first().unwrap();
+    assert_eq!(
+        editor.component_type,
+        "script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D"
+    );
+    assert_eq!(
+        editor.editor_type,
+        "AcaciaEditorHostFixture.FixtureCameraFollowEditor"
+    );
 
     let processor = document.build_processors.first().unwrap();
     assert_eq!(processor.type_name, "Fixture.Build.StripDebugSymbols");
@@ -92,7 +98,7 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "assetActions",
         "assetPreviewProviders",
         "overlays",
-        "inspectorEditors",
+        "componentEditors",
         "buildProcessors",
         "hooks",
         "loadedPluginAssemblies",

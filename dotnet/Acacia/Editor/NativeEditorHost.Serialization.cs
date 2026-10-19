@@ -122,14 +122,6 @@ internal static partial class NativeEditorHostWire
                 }),
             PropertyPath typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
             PropertyValue typed => PropertyValueWireValue(typed, entities),
-            InspectorEditorDescriptor typed => EditorHostWireValue.Object(
-                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-                {
-                    ["id"] = EditorHostWireValue.String(typed.Id),
-                    ["componentType"] = FromClrValue(typed.ComponentType, entities),
-                    ["displayName"] = EditorHostWireValue.String(typed.DisplayName),
-                    ["priority"] = EditorHostWireValue.I64(typed.Priority),
-                }),
             EditorTransform3D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {

@@ -64,6 +64,10 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     );
     shell.assert_generation(Some(("first", "First")));
     assert_command(&marker, "first", "First");
+    assert_eq!(
+        shell.session.borrow().component_editors(),
+        ["script://GameAssembly/Reload.ReloadComponent"]
+    );
     let assembly = acacia_editor::project::built_script_assembly(project.path())
         .unwrap()
         .unwrap();
@@ -110,7 +114,10 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
             .count()
     };
     let before_rejection = rejected_warning_count(&shell);
-    let invalid = source(&marker, "invalid", "Invalid").replace("\"Invalid inspector\"", "null!");
+    // The managed registry does not check a command's description, so a null
+    // one reaches the Rust decoder, which must refuse the document.
+    let invalid =
+        source(&marker, "invalid", "Invalid").replace("\"Reload\", \"\")", "\"Reload\", null!)");
     std::fs::write(&source_path, invalid).unwrap();
     assert_eq!(
         shell.rebuild(BuildFixture::Scripts),
@@ -129,4 +136,5 @@ fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_resta
     );
     shell.assert_generation(None);
     assert!(crate::managed_editor::execute_command("shell.reload.second").is_err());
+    assert!(shell.session.borrow().component_editors().is_empty());
 }

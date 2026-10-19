@@ -52,6 +52,8 @@ mod field_kinds;
 mod field_path;
 #[path = "state/field_values.rs"]
 mod field_values;
+#[path = "state/held_world_command.rs"]
+mod held_world_command;
 #[path = "state/import_diagnostics.rs"]
 mod import_diagnostics;
 #[path = "state/inspector.rs"]
@@ -154,6 +156,7 @@ use field_path::{
     set_field_path_value, FieldPathSeg,
 };
 pub(crate) use field_values::parse_component_field_value;
+pub(crate) use held_world_command::{HeldScriptChange, HeldWorldCommand};
 pub use inspector::{
     is_transform_group, DropPosition, InspectorField, InspectorSection, SectionKind,
 };

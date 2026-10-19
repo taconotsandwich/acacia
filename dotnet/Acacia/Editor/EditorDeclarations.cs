@@ -100,6 +100,7 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorCommandEntry> commands = new();
     private readonly List<MenuItemDescriptor> menuItems = new();
     private readonly List<Func<EditorPlugin>> plugins = new();
+    private readonly List<ComponentEditorEntry> componentEditors = new();
 
     private EditorDeclarationTable()
     {
@@ -108,6 +109,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
     internal IReadOnlyList<Func<EditorPlugin>> Plugins => plugins;
+
+    internal IReadOnlyList<ComponentEditorEntry> ComponentEditors => componentEditors;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -119,6 +122,10 @@ public sealed class EditorDeclarationTable
         menuItems.Add(new MenuItemDescriptor(path, commandId, order));
 
     public void Plugin(Func<EditorPlugin> create) => plugins.Add(create);
+
+    /// <summary>The <c>ComponentEditor&lt;T&gt;</c> for the component with descriptor key <paramref name="componentType"/>.</summary>
+    public void ComponentEditor(string componentType, string editorType, Func<Inspection.ComponentEditor> create) =>
+        componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)
@@ -170,3 +177,8 @@ public sealed class EditorDeclarationTable
 internal sealed record EditorHookEntry(EditorHook Hook, string TypeName, string MethodName, int Order, Action Run);
 
 internal sealed record EditorCommandEntry(CommandDescriptor Descriptor, Action Run);
+
+internal sealed record ComponentEditorEntry(
+    string ComponentType,
+    string EditorType,
+    Func<Inspection.ComponentEditor> Create);

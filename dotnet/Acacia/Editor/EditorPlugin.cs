@@ -24,7 +24,6 @@ public sealed class EditorPluginContext
         Windows = new EditorWindowRegistrationRegistry();
         Creation = new EditorCreationRegistry();
         Assets = new EditorAssetRegistry();
-        Inspectors = new EditorInspectorRegistry();
         Viewports = new EditorViewportRegistry();
         Build = new EditorBuildRegistry();
         PlayMode = new EditorPlayModeRegistry();
@@ -41,8 +40,6 @@ public sealed class EditorPluginContext
     public EditorCreationRegistry Creation { get; }
 
     public EditorAssetRegistry Assets { get; }
-
-    public EditorInspectorRegistry Inspectors { get; }
 
     public EditorViewportRegistry Viewports { get; }
 
@@ -115,17 +112,6 @@ public sealed class EditorAssetRegistry
         where TProvider : AssetPreviewProvider =>
         AssetPreviewProviderRegistry.Register(factory);
 
-}
-
-public sealed class EditorInspectorRegistry
-{
-    internal EditorInspectorRegistry()
-    {
-    }
-
-    public void Register<TEditor>(InspectorEditorDescriptor descriptor, Func<TEditor> factory)
-        where TEditor : InspectorEditor =>
-        InspectorEditorRegistry.Register(descriptor, factory);
 }
 
 public sealed class EditorViewportRegistry

@@ -297,7 +297,6 @@ expression: value
           }
         }
       ],
-      "customEditors": [],
       "nodes": [
         "$UUID1"
       ],

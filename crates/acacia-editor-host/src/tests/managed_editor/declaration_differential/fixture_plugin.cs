@@ -1,3 +1,4 @@
+using System.Numerics;
 using Acacia.Editor;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
@@ -5,6 +6,7 @@ using Acacia.Editor.Inspection;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
+using Acacia.Engine.Cameras2D;
 
 namespace AcaciaEditorHostFixture;
 
@@ -63,13 +65,6 @@ public sealed class FixturePlugin : EditorPlugin
         editor.Viewports.RegisterOverlay(
             new EditorOverlayDescriptor("fixture.overlay.stats", "Fixture Stats", ViewportMode.World, 60),
             () => new FixtureOverlay());
-        editor.Inspectors.Register(
-            new InspectorEditorDescriptor(
-                "fixture.inspector.sprite",
-                new ComponentTypeRef("FixtureSprite", "Fixture Sprite"),
-                "Fixture Sprite Inspector",
-                70),
-            () => new FixtureInspectorEditor());
         editor.Build.RegisterProcessor(() => new global::Fixture.Build.StripDebugSymbols());
     }
 
@@ -94,10 +89,22 @@ public sealed class FixtureOverlay : EditorOverlay
 {
 }
 
-public sealed class FixtureInspectorEditor : InspectorEditor
+public sealed class FixtureCameraFollowEditor : ComponentEditor<CameraFollow2D>
 {
-    public override void OnInspectorGUI(InspectorContext context)
+    protected override void OnAdded(InspectorTarget<CameraFollow2D> target) =>
+        target.Set(s => s.Offset, new Vector2(0, 2));
+
+    protected override ValidationResult Validate(InspectorTarget<CameraFollow2D> target, PropertyPath changed) =>
+        target.Get(s => s.Damping) > 100
+            ? ValidationResult.Refuse("Damping is capped at 100.", () => target.Set(s => s.Damping, 100f))
+            : ValidationResult.Ok;
+
+    protected override void OnChanged(InspectorTarget<CameraFollow2D> target, PropertyPath changed)
     {
+        if (changed == target.Path(s => s.Damping))
+        {
+            target.Set(s => s.Offset, Vector2.Zero);
+        }
     }
 }
 

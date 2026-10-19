@@ -22,8 +22,14 @@ mod asset_browser;
 #[path = "session/assets.rs"]
 mod assets;
 pub use asset_browser::AssetCreation;
+pub use component_editors::{
+    ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal,
+    ComponentEditorTarget, ComponentFieldEdit,
+};
 #[path = "session/build.rs"]
 mod build;
+#[path = "session/component_editors.rs"]
+mod component_editors;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "session/css_assets.rs"]
 mod css_assets;
@@ -125,14 +131,6 @@ pub struct EditorCommandResult {
     pub error_kind: Option<EditorCommandErrorKind>,
     pub refresh_hints: Vec<EditorRefreshHint>,
     pub history_replay: Option<Box<crate::EditorHistoryReplay>>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct InspectorEditorDescriptor {
-    pub id: String,
-    pub component_type: String,
-    pub display_name: String,
-    pub priority: i64,
 }
 
 impl EditorCommandResult {
@@ -330,28 +328,6 @@ impl EditorSession {
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
         self.write_recents(|launcher| launcher.remove_recent_project(path))
-    }
-
-    pub fn register_inspector_editor(&mut self, descriptor: InspectorEditorDescriptor) {
-        self.extensions.register_inspector_editor(descriptor);
-    }
-
-    pub fn inspector_editors(&self) -> Vec<InspectorEditorDescriptor> {
-        self.extensions.inspector_editors()
-    }
-
-    /// Replace the startup plugin registrations while retaining explicit registrations.
-    pub fn replace_startup_inspector_editors(
-        &mut self,
-        descriptors: Vec<InspectorEditorDescriptor>,
-    ) -> EditorCommandResult {
-        self.extensions
-            .replace_startup_inspector_editors(descriptors);
-        EditorCommandResult::succeeded(
-            "Startup inspector editors refreshed.",
-            "extensions",
-            vec![EditorRefreshHint::Inspector],
-        )
     }
 
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {

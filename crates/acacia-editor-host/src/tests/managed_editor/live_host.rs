@@ -53,6 +53,17 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
         panic!("reload state must be an object")
     };
     assert_eq!(fields["locked"].as_bool(), Some(true));
+    let (detached, restored) = handle
+        .with_services(|_| {
+            let detached = {
+                let _detached = DetachedHostScope::enter();
+                invoke(api::SCRIPTING_SCRIPT_RELOAD_STATE)
+            };
+            (detached, invoke(api::SCRIPTING_SCRIPT_RELOAD_STATE))
+        })
+        .unwrap();
+    assert!(!detached.is_success(), "{detached:?}");
+    assert!(restored.is_success(), "{restored:?}");
     assert!(!invoke(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());
     thread.stop().unwrap();
     assert!(!invoke(api::SCRIPTING_UNLOCK_SCRIPT_RELOAD).is_success());

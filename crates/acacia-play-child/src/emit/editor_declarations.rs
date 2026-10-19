@@ -1,14 +1,14 @@
 use acacia_script_rs::editor::{
     EditorAssetAction, EditorAssetPreviewProvider, EditorBuildProcessor, EditorCommand,
-    EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorHook,
-    EditorInspectorEditor, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorShortcut,
-    EditorTool, EditorWindow, EDITOR_DECLARATIONS,
+    EditorComponentEditor, EditorComponentType, EditorDeclaration, EditorDeclarationKind,
+    EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorShortcut, EditorTool,
+    EditorWindow, EDITOR_DECLARATIONS,
 };
 
 use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentTypeDeclaration, EditorHookDeclaration, EditorOverlayDeclaration,
-    EditorToolDeclaration, EditorWindowDeclaration, InspectorEditorDeclaration,
+    ComponentEditorDeclaration, ComponentTypeDeclaration, EditorHookDeclaration,
+    EditorOverlayDeclaration, EditorToolDeclaration, EditorWindowDeclaration,
     ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
     NodeCreationDeclaration, ShortcutDeclaration, EDITOR_HOOK_KINDS,
 };
@@ -59,8 +59,8 @@ pub(crate) fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorD
                     .push(asset_preview_provider_of(provider));
             }
             EditorDeclarationKind::Overlay(overlay) => document.overlays.push(overlay_of(overlay)),
-            EditorDeclarationKind::InspectorEditor(editor) => {
-                document.inspector_editors.push(inspector_editor_of(editor));
+            EditorDeclarationKind::ComponentEditor(editor) => {
+                document.component_editors.push(component_editor_of(editor));
             }
             EditorDeclarationKind::BuildProcessor(processor) => {
                 document
@@ -95,7 +95,7 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, &'static str, &'static str, &
         EditorDeclarationKind::AssetAction(action) => (6, action.id, ""),
         EditorDeclarationKind::AssetPreviewProvider(provider) => (7, provider.id, ""),
         EditorDeclarationKind::Overlay(overlay) => (8, overlay.id, ""),
-        EditorDeclarationKind::InspectorEditor(editor) => (9, editor.id, ""),
+        EditorDeclarationKind::ComponentEditor(editor) => (9, editor.component_type, ""),
         EditorDeclarationKind::BuildProcessor(processor) => (10, processor.type_name, ""),
         EditorDeclarationKind::Hook(hook) => (11, hook.type_name, hook.method),
     };
@@ -190,12 +190,10 @@ fn overlay_of(overlay: &EditorOverlay) -> EditorOverlayDeclaration {
     }
 }
 
-fn inspector_editor_of(editor: &EditorInspectorEditor) -> InspectorEditorDeclaration {
-    InspectorEditorDeclaration {
-        id: editor.id.to_string(),
-        component_type: component_of(&editor.component_type),
-        display_name: editor.display_name.to_string(),
-        priority: editor.priority,
+fn component_editor_of(editor: &EditorComponentEditor) -> ComponentEditorDeclaration {
+    ComponentEditorDeclaration {
+        component_type: editor.component_type.to_string(),
+        editor_type: editor.editor_type.to_string(),
     }
 }
 

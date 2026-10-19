@@ -522,7 +522,6 @@ impl EditorSession {
         snapshot.play_cursor = self.play_cursor();
         snapshot.script_reload_locked = self.script_reload_locked();
         snapshot.console_collapse_enabled = self.console_collapse_enabled();
-        snapshot.inspector_editors = self.inspector_editors();
         snapshot.package_refresh_recovery_pending = self.package_refresh_recovery_pending();
         snapshot.package_refresh_recovery_message = if snapshot.package_refresh_recovery_pending {
             self.package_refresh_recovery_message()

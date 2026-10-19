@@ -42,6 +42,24 @@ impl Drop for HostScope {
     }
 }
 
+/// Cuts the live host off while a component editor hook runs inside a
+/// session command. The session is borrowed for the command, so the hook's
+/// calls back into the editor host are refused instead of re-entering it.
+/// An outer callback's response may still be in flight, so it is left alone.
+pub(super) struct DetachedHostScope(Option<HostContext>);
+
+impl DetachedHostScope {
+    pub(super) fn enter() -> Self {
+        Self(HOST.with(|host| host.borrow_mut().take()))
+    }
+}
+
+impl Drop for DetachedHostScope {
+    fn drop(&mut self) {
+        HOST.with(|host| *host.borrow_mut() = self.0.take());
+    }
+}
+
 pub(super) fn bind(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
     assembly: &Path,

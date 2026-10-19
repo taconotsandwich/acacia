@@ -55,6 +55,12 @@ impl EditorState {
     }
 
     pub(super) fn execute_command(&mut self, command: EditorCommand) {
+        if let Some(command) = self.hold_world_command(command) {
+            self.run_command(command);
+        }
+    }
+
+    pub(super) fn run_command(&mut self, command: EditorCommand) {
         let label = command.label().to_string();
         command.redo(self);
         self.history.push(command);
