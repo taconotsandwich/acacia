@@ -2,10 +2,10 @@ use std::collections::HashMap;
 
 use super::background::resolve_background_image_layout;
 use super::fit::{resolve_object_image_layout, resolve_sampled_picture, snap_to_pixels};
-use super::pixels::PixelGrid;
 use super::resolvers::ResolvedUiImage;
 use crate::batch::{BatchKind, NineSliceSource, UiDrawList};
 use crate::instance::{UiImageGpuInstance, UiImagePlacement, UiImageSource};
+use crate::UiPixelGrid;
 
 /// Turn the frame's painted image instances into the GPU instances the shader
 /// reads, with every source's UV rect and natural size folded in.
@@ -18,7 +18,7 @@ pub(super) fn resolved_ui_image_instances_into(
     draw_list: &UiDrawList,
     resolved_images: &HashMap<UiImageSource, ResolvedUiImage>,
     sample_transforms: &HashMap<UiImageSource, [f32; 6]>,
-    pixel_grids: &[PixelGrid],
+    pixel_grids: &[UiPixelGrid],
     output: &mut Vec<UiImageGpuInstance>,
 ) {
     output.clear();
@@ -41,7 +41,7 @@ fn resolve_ui_image_instances_in_place(
     draw_list: &UiDrawList,
     resolved_images: &HashMap<UiImageSource, ResolvedUiImage>,
     sample_transforms: &HashMap<UiImageSource, [f32; 6]>,
-    pixel_grids: &[PixelGrid],
+    pixel_grids: &[UiPixelGrid],
     instances: &mut [UiImageGpuInstance],
 ) {
     for (idx, batch) in draw_list.batches.iter().enumerate() {
@@ -60,7 +60,7 @@ fn resolve_ui_image_instances_in_place(
         let to_pixels = pixel_grids
             .get(idx)
             .copied()
-            .unwrap_or(PixelGrid::CANVAS)
+            .unwrap_or(UiPixelGrid::CANVAS)
             .through(batch.transform);
         let start = batch.instance_start as usize;
         let end = start

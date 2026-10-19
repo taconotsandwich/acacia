@@ -1,6 +1,8 @@
-use acacia_ui_paint::batch::{UiOverlayDrawList, UiScreenCameraDrawList};
+use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList};
 use acacia_ui_paint::clip::{ClipId, ClipShape};
-use acacia_ui_paint::{UiFilterOp, UiLayerEffect};
+use acacia_ui_paint::{UiDrawList, UiFilterOp, UiLayerEffect, UiLayerId, UiRectInstance};
+use acacia_window::WindowState;
 
 use super::{assert_pixel, render_configured, scene, CanvasMode, SIZE};
 
@@ -73,6 +75,110 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
                     2,
                 );
             }
+        }
+    }
+}
+
+/// A red square with its edges between two layout pixels, in as many
+/// layers as `effects` names, each one bounded a little wider than the
+/// square so the square's edges fall inside the surface rather than on it.
+fn half_pixel_square(effects: &[UiLayerEffect]) -> UiDrawList {
+    let mut list = UiDrawList::new();
+    list.rect_instances.push(UiRectInstance::solid(
+        [8.5, 8.5],
+        [11.0, 11.0],
+        [1.0, 0.0, 0.0, 1.0],
+    ));
+    list.batches.push(UiBatch {
+        kind: BatchKind::Rect,
+        instance_start: 0,
+        instance_count: 1,
+        clip: ClipId::ROOT,
+        image_source: None,
+        image_sampler: Default::default(),
+        transform: None,
+        view_slot: 0,
+    });
+    let mut parent = UiLayerId::ROOT;
+    let mut layers = Vec::new();
+    for effect in effects {
+        let layer = list.layers.open(parent, 0, 0.0);
+        list.layers.set_effect(layer, effect.clone());
+        layers.push(layer);
+        parent = layer;
+    }
+    if parent != UiLayerId::ROOT {
+        list.layers.grow(parent, [8.0, 8.0, 12.0, 12.0]);
+    }
+    for layer in layers.into_iter().rev() {
+        list.layers.close(layer, 1);
+    }
+    list
+}
+
+/// The square on a window at twice the scale: SIZE pixels across, laid out
+/// at half as many layout pixels.
+fn render_at_twice_the_scale(gpu: &GpuDevice, list: UiDrawList, mode: CanvasMode) -> Vec<u8> {
+    let layout_size = [SIZE as f32 / 2.0; 2];
+    render_configured(gpu, list, TextureFormat::Rgba8Unorm, mode, |world| {
+        world.insert_resource(WindowState {
+            width: SIZE,
+            height: SIZE,
+            scale_factor: 2.0,
+            ..Default::default()
+        });
+        if let Some(entries) = world.get_resource_mut::<UiOverlayDrawList>() {
+            entries.entries[0].layout_size = layout_size;
+        }
+        if let Some(entries) = world.get_resource_mut::<UiScreenCameraDrawList>() {
+            entries.entries[0].layout_size = layout_size;
+        }
+    })
+}
+
+/// An isolated layer is drawn at the window's pixels, so at twice the scale
+/// its surface holds every pixel the window shows of it: an edge between two
+/// layout pixels stays as sharp through the surface as it is drawn directly.
+#[test]
+fn production_isolated_layers_match_direct_drawing_at_twice_the_scale() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let direct = render_at_twice_the_scale(&gpu, half_pixel_square(&[]), CanvasMode::Overlay);
+    // Layout [8.5, 19.5] is window [17, 39].
+    assert_pixel(&direct, [28, 28], [255, 0, 0, 255], 1);
+    assert_pixel(&direct, [4, 4], [0, 0, 0, 255], 1);
+    for (mode, effects) in [
+        (CanvasMode::Overlay, vec![UiLayerEffect::None]),
+        (
+            CanvasMode::Overlay,
+            vec![UiLayerEffect::None, UiLayerEffect::None],
+        ),
+        // Camera canvases own a surface in the production paint path.
+        (
+            CanvasMode::Camera { screen_rect: None },
+            vec![UiLayerEffect::None],
+        ),
+    ] {
+        let isolated = render_at_twice_the_scale(&gpu, half_pixel_square(&effects), mode);
+        for (index, (expected, actual)) in direct
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(isolated.as_chunks::<4>().0)
+            .enumerate()
+        {
+            // An intermediate RGBA8 surface adds one quantization step at antialiased edges.
+            assert!(
+                expected
+                    .iter()
+                    .zip(actual)
+                    .all(|(left, right)| left.abs_diff(*right) <= 1),
+                "{mode:?} through {} layers: pixel [{}, {}] is {actual:?}, drawn directly {expected:?}",
+                effects.len(),
+                index % SIZE as usize,
+                index / SIZE as usize
+            );
         }
     }
 }
