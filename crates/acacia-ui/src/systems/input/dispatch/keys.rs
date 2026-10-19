@@ -3,7 +3,7 @@
 //! Only the window the keys are going to edits, steps or navigates: a field
 //! or a slider left focused on another window keeps what it holds.
 
-use acacia_ui_api::{UiActionModifiers, UiFocusDirection};
+use acacia_ui_api::UiActionModifiers;
 
 use super::super::frame::{KeyboardFrame, RoutedFrame};
 use super::super::publish::{invoke, keyboard_target, push_number_changed};
@@ -16,7 +16,7 @@ use super::*;
 pub(super) struct Keys<'k> {
     pub(super) keyboard: &'k KeyboardFrame,
     /// The focus step, and the one canvas that answers for it.
-    pub(super) navigating: Option<(UiFocusDirection, acacia_core::Entity)>,
+    pub(super) navigating: Option<navigate::Navigation>,
     /// The chord's command: the canvas that answers for it, the element it
     /// invokes and the modifiers the command carries.
     pub(super) commanding: Option<(acacia_core::Entity, u32, UiActionModifiers)>,
@@ -117,15 +117,9 @@ pub(super) fn route(
 
     // Keyboard focus navigation. A canvas that navigated has taken the
     // window's focus exactly as a press would.
-    if let Some((step, _)) = keys.navigating.filter(|&(_, canvas)| canvas == entity) {
-        typed.navigated = navigate::apply(
-            state,
-            stream.as_deref_mut(),
-            entity,
-            window,
-            modifiers,
-            step,
-        );
+    if let Some(navigation) = keys.navigating.filter(|moving| moving.canvas == entity) {
+        typed.navigated =
+            navigate::apply(state, stream.as_deref_mut(), window, modifiers, navigation);
     }
 
     // An authored chord stands for the same command a press on the

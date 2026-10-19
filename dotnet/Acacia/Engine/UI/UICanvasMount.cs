@@ -23,7 +23,9 @@ public sealed partial class UICanvas
     /// over everything the host draws and take input wherever they are.
     /// Where canvases mounted at one element, or at elements one inside
     /// another, overlap, the one drawn over the others takes the pointer; one
-    /// mounted at an element is drawn over those mounted inside it.
+    /// mounted at an element is drawn over those mounted inside it. Tab moves
+    /// focus into the canvas where its element is in the host's order, after
+    /// what the element holds, and on out to what the host wrote next.
     /// While mounted, the canvas is drawn on its host's window rather than
     /// <see cref="TargetWindow"/>.
     /// </remarks>

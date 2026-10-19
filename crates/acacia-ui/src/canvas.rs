@@ -61,9 +61,10 @@ pub struct UICanvas {
 /// the window, drawn over everything the host draws and pointed at wherever
 /// they are. Where canvases mounted at one element, or at elements one inside
 /// another, overlap, the one drawn over the others takes the pointer; one
-/// mounted at an element is drawn over those mounted inside it. While mounted,
-/// the canvas's own window, render mode, scale mode and sort order are not
-/// read.
+/// mounted at an element is drawn over those mounted inside it. Tab walks the
+/// canvas where the element is in the host's order, after what the element
+/// holds. While mounted, the canvas's own window, render mode, scale mode and
+/// sort order are not read.
 ///
 /// An element that is not shown, a handle that no longer names an element of
 /// the host, or a host that is not placed itself leaves the canvas laid out in

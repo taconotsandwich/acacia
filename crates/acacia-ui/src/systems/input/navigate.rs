@@ -17,7 +17,17 @@
 //! Both walks are bounded by whatever bounds focus. A modal scope that is up
 //! owns them, so tabbing off the end of a dialog comes back to its start rather
 //! than leaving it, and a direction never points out of it.
+//!
+//! Tab walks the window rather than one canvas. A canvas mounted at an element
+//! of another is walked where that element is, after what the element holds,
+//! which is where it is drawn: Tab goes from the host into the mounted canvas
+//! and on out to whatever the host wrote next. The walk is bounded by the
+//! nearest modal scope that is up from the canvas focus is on outward. The
+//! arrows walk the layout of the canvas focus is on.
 
+use std::collections::BTreeMap;
+
+use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiFocusDirection};
 use acacia_ui_layout::LayoutResult;
 
@@ -65,13 +75,49 @@ pub(super) fn answers_directions(view: MountedDom<'_>, focused: Option<u32>) -> 
     })
 }
 
+/// One move of a window's focus, decided before any of its canvases is routed.
+#[derive(Clone, Copy)]
+pub(super) struct Navigation {
+    /// The canvas whose focus moves.
+    pub(super) canvas: Entity,
+    pub(super) step: UiFocusDirection,
+    /// Where on `canvas` Tab lands, read from the window's whole order. An
+    /// arrow is answered from the canvas's own layout and names nothing here.
+    pub(super) to: Option<u32>,
+}
+
+/// The move `step` makes of the focus of the window holding `canvases`, if
+/// it makes one.
+///
+/// Tab walks the window's order, so it can leave the canvas focus is on for
+/// one mounted in it or the one it is mounted in. An arrow stays on the canvas
+/// focus is on.
+pub(super) fn plan(
+    store: &UiDocumentStore,
+    canvases: &[Entity],
+    step: Option<UiFocusDirection>,
+) -> Option<Navigation> {
+    let step = step?;
+    let canvas = answering_canvas(store, canvases)?;
+    if !is_sequential(step) {
+        return Some(Navigation {
+            canvas,
+            step,
+            to: None,
+        });
+    }
+    let (canvas, to) = window_step(store, canvas, step)?;
+    Some(Navigation {
+        canvas,
+        step,
+        to: Some(to),
+    })
+}
+
 /// The one canvas on a window that answers for its focus navigation: the one
 /// holding focus, and where none does, the one nearest the front -- which is
 /// what lets a first Tab reach a window nobody has touched yet.
-pub(super) fn answering_canvas(
-    store: &UiDocumentStore,
-    canvases: &[acacia_core::Entity],
-) -> Option<acacia_core::Entity> {
+fn answering_canvas(store: &UiDocumentStore, canvases: &[Entity]) -> Option<Entity> {
     canvases
         .iter()
         .copied()
@@ -92,11 +138,11 @@ pub(super) fn answering_canvas(
 pub(super) fn apply(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
-    canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: UiActionModifiers,
-    step: UiFocusDirection,
+    navigation: Navigation,
 ) -> bool {
+    let Navigation { canvas, step, to } = navigation;
     if matches!(step, UiFocusDirection::Left | UiFocusDirection::Right)
         && state.focused_node.is_some_and(|node| {
             control_kind(state.view(), node) == Some(ControlKind::FoldoutHeader)
@@ -118,7 +164,9 @@ pub(super) fn apply(
     let previous_source = state
         .focused_node
         .map(|node| UiActionSource::new(state, node));
-    let target = if let Some(target) = super::collection::direction(state, step) {
+    let target = if let Some(to) = to {
+        Some(to)
+    } else if let Some(target) = super::collection::direction(state, step) {
         target
     } else if let Some(target) = super::tree::navigate(state, step) {
         match target {
@@ -180,11 +228,14 @@ pub(super) fn apply(
 /// Where `step` moves focus from where it is now, or `None` where it moves
 /// nowhere.
 ///
-/// Both the keys and the presentation surface ask this, so a script that names
-/// a direction and a person who presses one are answered from the one order.
-/// What the two do not share is the key: an arrow belongs to a focused field
-/// before it belongs to focus navigation, and a command naming a direction is
-/// nobody else's. That is [`apply`]'s to refuse, not this.
+/// Both the arrow keys and the presentation surface ask this, so a script that
+/// names a direction and a person who presses one are answered from the one
+/// order. What the two do not share is the key: an arrow belongs to a focused
+/// field before it belongs to focus navigation, and a command naming a
+/// direction is nobody else's. That is [`apply`]'s to refuse, not this.
+///
+/// Tab from the keys walks the window's order instead, which is this canvas's
+/// own wherever no canvas is mounted in it or around it.
 pub(crate) fn focus_step(state: &MountedUiInstance, step: UiFocusDirection) -> Option<u32> {
     let view = state.view();
     let scope = focus::active_trap(view).unwrap_or(view.root());
@@ -226,8 +277,18 @@ fn sequential(
     from: Option<u32>,
     step: UiFocusDirection,
 ) -> Option<u32> {
-    let order = tab_order(view, scope);
-    let at = from.and_then(|node| order.iter().position(|&idx| idx == node));
+    step_through(&tab_order(view, scope), from, step)
+}
+
+/// The stop after or before `from` in `order`, wrapping at its ends. Where
+/// `from` is not in it, `Next` starts at its beginning and `Previous` at its
+/// end.
+fn step_through<T: Copy + PartialEq>(
+    order: &[T],
+    from: Option<T>,
+    step: UiFocusDirection,
+) -> Option<T> {
+    let at = from.and_then(|from| order.iter().position(|&stop| stop == from));
     let next = match (step, at) {
         (UiFocusDirection::Next, Some(at)) => (at + 1) % order.len(),
         (UiFocusDirection::Next, None) => 0,
@@ -238,15 +299,124 @@ fn sequential(
     order.get(next).copied()
 }
 
+/// The authored order within `scope`.
+fn tab_order(view: MountedDom<'_>, scope: u32) -> Vec<u32> {
+    authored_order(view, scope, |node| node, |_| Vec::new())
+}
+
+/// Where Tab moves the window's focus from `canvas`, the canvas answering for
+/// it: the canvas it lands on and the element there.
+fn window_step(
+    store: &UiDocumentStore,
+    canvas: Entity,
+    step: UiFocusDirection,
+) -> Option<(Entity, u32)> {
+    let mounted = mounted_at(store);
+    let order = canvas_order(store, &mounted, walk_root(store, canvas), &mut Vec::new());
+    let from = store.get(canvas)?.focused_node.map(|node| (canvas, node));
+    step_through(&order, from, step)
+}
+
+/// The placed canvases mounted in each canvas, each with the node of the
+/// element it is at, in the order they are drawn there.
+fn mounted_at(store: &UiDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
+    let mut mounted: BTreeMap<Entity, Vec<(u32, Entity)>> = BTreeMap::new();
+    for (&entity, state) in store.iter() {
+        let Some(mount) = state.mount else {
+            continue;
+        };
+        if let Some(placement) = mount.placement {
+            mounted
+                .entry(mount.target.host)
+                .or_default()
+                .push((placement.node, entity));
+        }
+    }
+    mounted
+}
+
+/// The canvas the window's order is walked in for focus on `canvas`: the
+/// nearest from it outward that has a modal scope up, since focus may not
+/// leave that, and failing that the one the window holds at the root of its
+/// chain of hosts.
+fn walk_root(store: &UiDocumentStore, canvas: Entity) -> Entity {
+    let mut current = canvas;
+    let mut seen = vec![canvas];
+    while let Some(state) = store.get(current) {
+        if focus::active_trap(state.view()).is_some() {
+            break;
+        }
+        match state.mount.filter(|mount| mount.placement.is_some()) {
+            Some(mount) if !seen.contains(&mount.target.host) => {
+                current = mount.target.host;
+                seen.push(current);
+            }
+            _ => break,
+        }
+    }
+    current
+}
+
+/// The authored order of `canvas` within whatever bounds its focus, with the
+/// order of every canvas mounted at an element of it coming where that element
+/// is, after what the element holds -- where the mounted canvas is drawn.
+fn canvas_order(
+    store: &UiDocumentStore,
+    mounted: &BTreeMap<Entity, Vec<(u32, Entity)>>,
+    canvas: Entity,
+    seen: &mut Vec<Entity>,
+) -> Vec<(Entity, u32)> {
+    let Some(state) = store.get(canvas).filter(|_| !seen.contains(&canvas)) else {
+        return Vec::new();
+    };
+    seen.push(canvas);
+    let view = state.view();
+    let scope = focus::active_trap(view).unwrap_or(view.root());
+    let inner = mounted.get(&canvas).map_or(&[][..], Vec::as_slice);
+    authored_order(
+        view,
+        scope,
+        |node| (canvas, node),
+        |node| {
+            let mut stops = Vec::new();
+            for &(_, entity) in inner.iter().filter(|&&(at, _)| at == node) {
+                stops.extend(canvas_order(store, mounted, entity, seen));
+            }
+            stops
+        },
+    )
+}
+
 /// The authored order within `scope`: everything that can hold focus and was
 /// not written out of the walk, with a place named by `tab-index` coming ahead
-/// of everything that named none.
-fn tab_order(view: MountedDom<'_>, scope: u32) -> Vec<u32> {
-    let mut order: Vec<((u8, i32, usize), u32)> = Vec::new();
+/// of everything that named none. The stops `after` gives for an element come
+/// where that element is, once what it holds is walked, as if written there
+/// naming no place.
+fn authored_order<T>(
+    view: MountedDom<'_>,
+    scope: u32,
+    stop: impl Fn(u32) -> T,
+    mut after: impl FnMut(u32) -> Vec<T>,
+) -> Vec<T> {
+    let mut order: Vec<((u8, i32, usize), T)> = Vec::new();
     let mut written = 0usize;
-    let mut stack = vec![scope];
-    while let Some(node) = stack.pop() {
-        stack.extend(view.children(node).iter().rev().copied());
+    // Each element is met as the walk enters it, and again as it leaves it.
+    let mut stack = vec![(scope, false)];
+    while let Some((node, leaving)) = stack.pop() {
+        if leaving {
+            for item in after(node) {
+                order.push(((1, 0, written), item));
+                written += 1;
+            }
+            continue;
+        }
+        stack.push((node, true));
+        stack.extend(
+            view.children(node)
+                .iter()
+                .rev()
+                .map(|&child| (child, false)),
+        );
         let index = focus::tab_index(view, node).unwrap_or(0);
         if index < 0
             || !focus::is_focusable(view, node)
@@ -255,11 +425,11 @@ fn tab_order(view: MountedDom<'_>, scope: u32) -> Vec<u32> {
             continue;
         }
         let ranked = if index > 0 { (0, index) } else { (1, 0) };
-        order.push(((ranked.0, ranked.1, written), node));
+        order.push(((ranked.0, ranked.1, written), stop(node)));
         written += 1;
     }
     order.sort_by_key(|&(ranked, _)| ranked);
-    order.into_iter().map(|(_, node)| node).collect()
+    order.into_iter().map(|(_, item)| item).collect()
 }
 
 fn eligible_radios(view: MountedDom<'_>, radio: u32) -> Vec<u32> {

@@ -66,10 +66,9 @@ pub(super) fn route_step(
         let mut captures = resources.borrow_mut::<UiPointerCapture>()?;
 
         // Focus navigation is the window's, not a canvas's, so exactly one
-        // canvas answers for it however many are mounted.
-        let navigating = keyboard
-            .navigation
-            .zip(navigate::answering_canvas(&store, canvases));
+        // canvas answers for it however many are mounted, and Tab walks them
+        // all to find which.
+        let navigating = navigate::plan(&store, canvases, keyboard.navigation);
         // A chord means one command however many canvases the window holds, so
         // exactly one of them answers for it, the same way.
         let commanding = shortcut::answering_canvas(&store, canvases, keyboard);

@@ -77,6 +77,12 @@ fn window(width: u32, height: u32) -> WindowState {
 /// A primary window of 800 by 600 holding one host canvas of [`HOST_DOC`],
 /// mounted and laid out.
 fn host_world() -> (World, acacia_core::Entity) {
+    host_world_of(HOST_DOC)
+}
+
+/// A primary window of 800 by 600 holding one host canvas of `markup`,
+/// mounted and laid out.
+fn host_world_of(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
     world.register_component::<UICanvas>("UICanvas");
     world.register_component::<UICanvasMount>("UICanvasMount");
@@ -89,7 +95,7 @@ fn host_world() -> (World, acacia_core::Entity) {
     world.insert_resource(UiScreenCameraDrawList::new());
     world.insert_resource(UiWorldSpaceDrawList::new());
     let host = world.spawn();
-    world.add_component(host, overlay(loaded(HOST_DOC), PRIMARY_WINDOW_ID));
+    world.add_component(host, overlay(loaded(markup), PRIMARY_WINDOW_ID));
     frame(&mut world);
     (world, host)
 }
@@ -267,6 +273,7 @@ fn a_mounted_canvas_draws_no_entry_of_its_own() {
     assert!(world.resource::<UiDocumentStore>().contains(child));
 }
 
+mod focus;
 mod input;
 mod paint;
 mod popup;

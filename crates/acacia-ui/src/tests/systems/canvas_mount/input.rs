@@ -24,7 +24,12 @@ const PAST_PANEL: [f32; 2] = [700.0, 500.0];
 
 /// [`host_world`] with everything routing reads.
 pub(super) fn input_world() -> (World, acacia_core::Entity) {
-    let (mut world, host) = host_world();
+    input_world_of(HOST_DOC)
+}
+
+/// [`host_world_of`] with everything routing reads.
+pub(super) fn input_world_of(markup: &str) -> (World, acacia_core::Entity) {
+    let (mut world, host) = host_world_of(markup);
     world.insert_resource(UiActionStream::new());
     world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(acacia_window::WindowCommands::default());
