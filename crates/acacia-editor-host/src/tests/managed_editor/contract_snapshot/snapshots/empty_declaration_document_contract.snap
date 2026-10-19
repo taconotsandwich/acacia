@@ -15,5 +15,6 @@ expression: document
   "inspectorEditors": [],
   "buildProcessors": [],
   "hooks": [],
+  "settingsPages": [],
   "loadedPluginAssemblies": []
 }

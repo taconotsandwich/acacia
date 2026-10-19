@@ -547,6 +547,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::Node(_)
         | EditorProjectError::PackageRefreshRecovery(_)
         | EditorProjectError::NoOpenProject
+        | EditorProjectError::UserSettingsUnavailable(_)
         | EditorProjectError::NoStartupWorld => EditorCommandErrorKind::Project,
     }
 }

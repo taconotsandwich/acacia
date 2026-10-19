@@ -541,6 +541,8 @@ mod pickers;
 mod field_focus;
 #[path = "editor/fields.rs"]
 mod fields;
+#[path = "editor/settings.rs"]
+mod settings;
 
 #[path = "editor/shell.rs"]
 mod shell;

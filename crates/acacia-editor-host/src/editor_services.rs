@@ -66,6 +66,12 @@ impl EditorServices {
             .session
             .borrow_mut()
             .install_play_backend(PlayChild::new())?;
+        // User-scope settings are stored under the same user directories as
+        // the dock layout.
+        inputs
+            .session
+            .borrow_mut()
+            .set_user_paths(inputs.dock.user_paths().cloned());
         let render = RenderCoordinator::new(inputs.renderers, VIEWPORT_SETTLE_FRAME_REQUESTS);
         let background = BackgroundWorkCoordinator::new(
             inputs.logs,

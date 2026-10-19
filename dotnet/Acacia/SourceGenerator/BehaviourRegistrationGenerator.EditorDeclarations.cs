@@ -48,9 +48,14 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
             public readonly List<EditorPluginModel> Plugins = new List<EditorPluginModel>();
             public readonly List<EditorOverlayModel> Overlays = new List<EditorOverlayModel>();
+            public readonly List<EditorSettingsPageModel> SettingsPages = new List<EditorSettingsPageModel>();
 
             public bool IsEmpty =>
-                Hooks.Count == 0 && MenuItems.Count == 0 && Plugins.Count == 0 && Overlays.Count == 0;
+                Hooks.Count == 0
+                && MenuItems.Count == 0
+                && Plugins.Count == 0
+                && Overlays.Count == 0
+                && SettingsPages.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -124,9 +129,11 @@ namespace Acacia.SourceGenerator
 
             INamedTypeSymbol? pluginBase = compilation.GetTypeByMetadataName(EditorNamespace + ".EditorPlugin");
             INamedTypeSymbol? overlayBase = compilation.GetTypeByMetadataName(EditorViewportsNamespace + ".EditorOverlay");
+            INamedTypeSymbol? settingsPageBase = compilation.GetTypeByMetadataName(EditorSettingsNamespace + ".SettingsPage");
             var scan = new EditorDeclarationScan();
             var menuPaths = new HashSet<string>(StringComparer.Ordinal);
             var overlayIds = new HashSet<string>(StringComparer.Ordinal);
+            var settingsPaths = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
                 if (pluginBase is not null && InheritsFrom(type, pluginBase))
@@ -135,6 +142,7 @@ namespace Acacia.SourceGenerator
                 }
 
                 AddEditorOverlay(compilation, scan, overlayIds, overlayBase, type);
+                AddEditorSettingsPage(compilation, scan, settingsPaths, settingsPageBase, type);
 
                 foreach (ISymbol member in type.GetMembers())
                 {
@@ -156,6 +164,7 @@ namespace Acacia.SourceGenerator
             scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             scan.Plugins.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
             scan.Overlays.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
+            scan.SettingsPages.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             return scan;
         }
 
@@ -395,6 +404,7 @@ namespace Acacia.SourceGenerator
             }
 
             AppendEditorOverlays(sb, scan);
+            AppendEditorSettingsPages(sb, scan);
 
             sb.AppendLine("        }");
             sb.AppendLine("    }");

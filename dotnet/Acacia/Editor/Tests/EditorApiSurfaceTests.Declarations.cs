@@ -1,5 +1,6 @@
 using System.Reflection;
 using Acacia.Editor.Build;
+using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Xunit;
@@ -70,6 +71,17 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(new[] { "created left", "created right", "destroyed left", "destroyed right" }, Events());
     }
+
+    [Fact]
+    public void StartupDeclarations_ListDeclaredSettingsPagesWithTheirScopeAndKeywords()
+    {
+        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
+            new[] { typeof(DeclaredSettingsPage).Assembly.Location });
+
+        var page = Assert.Single(declarations.SettingsPages, entry => entry.Path == DeclaredSettingsPage.Path);
+        Assert.Equal("user", page.Scope);
+        Assert.Equal(new[] { "acme", "grid" }, page.Keywords);
+    }
 }
 
 [Overlay(Id, Title = "Declared Overlay", DefaultDisplay = true)]
@@ -82,6 +94,12 @@ public sealed class DeclaredOverlay : EditorOverlay
     protected override void OnCreated(Viewport viewport) => Events.Add("created " + viewport.Id.Value);
 
     protected override void OnWillBeDestroyed() => Events.Add("destroyed " + Viewport.Id.Value);
+}
+
+[SettingsPage(Path, Scope = SettingsScope.User, Keywords = new[] { "acme", "grid" })]
+public sealed class DeclaredSettingsPage : SettingsPage
+{
+    public const string Path = "Preferences/Acacia Tests";
 }
 
 public static class DeclaredMenuItems

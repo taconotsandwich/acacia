@@ -54,7 +54,8 @@ public static partial class EditorPluginBootstrap
 
                     session.Declarations = CreateDeclarations(
                         assemblies,
-                        tables.SelectMany(table => table.Hooks).ToArray());
+                        tables.SelectMany(table => table.Hooks).ToArray(),
+                        tables.SelectMany(table => table.SettingsPages).ToArray());
                 });
                 return session;
             }

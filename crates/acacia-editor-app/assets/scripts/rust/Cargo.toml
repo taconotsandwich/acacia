@@ -35,6 +35,7 @@ pollster.workspace = true
 acacia-editor = { path = "../../../../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
 acacia-api-manifest = { path = "../../../../acacia-api-manifest" }
 acacia-api-desc = { path = "../../../../acacia-api-desc" }
+acacia-paths = { path = "../../../../acacia-paths" }
 tempfile.workspace = true
 toml_edit.workspace = true
 acacia-console = { path = "../../../../acacia-console" }

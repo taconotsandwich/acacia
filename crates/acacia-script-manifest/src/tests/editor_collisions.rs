@@ -125,6 +125,11 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
             "build processor",
             json!({"typeName":"same"}),
         ),
+        (
+            "settingsPages",
+            "settings page",
+            json!({"path":"same","scope":"project","keywords":[]}),
+        ),
     ];
     for (field, kind, declaration) in cases {
         let document = json!({field: [declaration.clone(), declaration]}).to_string();
@@ -236,4 +241,22 @@ fn invalid_incoming_declaration_leaves_original_unchanged() {
 
     assert!(left.append(right, "managed plugin", "Rust plugin").is_err());
     assert_eq!(left, before);
+}
+
+#[test]
+fn settings_page_scope_must_be_project_or_user() {
+    for (scope, accepted) in [("project", true), ("user", true), ("player", false)] {
+        let document =
+            json!({"settingsPages": [{"path":"Project/Acme","scope":scope,"keywords":["acme"]}]})
+                .to_string();
+
+        let result = parse_declarations(&document);
+
+        assert_eq!(result.is_ok(), accepted, "{scope}: {result:?}");
+        if let Err(error) = result {
+            let message = error.to_string();
+            assert!(message.contains("Project/Acme"), "{message}");
+            assert!(message.contains("player"), "{message}");
+        }
+    }
 }

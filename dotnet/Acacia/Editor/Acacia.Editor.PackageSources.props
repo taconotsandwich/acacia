@@ -39,6 +39,7 @@
     <Compile Include="NativeEditorHost.Decoding.cs" />
     <Compile Include="NativeEditorHost.Serialization.cs" />
     <Compile Include="NativeEditorHost.cs" />
+    <Compile Include="Settings.cs" />
     <Compile Include="Undo.cs" />
     <Compile Include="Viewports.cs" />
     <Compile Include="Windows.cs" />

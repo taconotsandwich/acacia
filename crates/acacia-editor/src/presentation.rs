@@ -57,6 +57,9 @@ impl TreeView {
 pub struct InspectorView {
     pub field_feedback: inspector::FieldFeedback,
     pub component_filter: String,
+    /// The project-settings search: only the settings sections that match it
+    /// show.
+    pub settings_search: String,
     pub reference: ReferencePicker,
     pub ui_document: UiDocumentView,
 }

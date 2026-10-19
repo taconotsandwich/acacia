@@ -67,6 +67,7 @@ fn rejects_unknown_node_dimension() {
         inspector_editors: Vec::new(),
         build_processors: Vec::new(),
         hooks: Vec::new(),
+        settings_pages: Vec::new(),
         loaded_plugin_assemblies: Vec::new(),
     };
 

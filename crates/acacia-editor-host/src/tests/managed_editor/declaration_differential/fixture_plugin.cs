@@ -2,6 +2,7 @@ using Acacia.Editor;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
@@ -10,7 +11,7 @@ namespace AcaciaEditorHostFixture;
 
 /// <summary>
 /// The C# half of the declaration differential: one declaration of each of the
-/// twelve kinds, carrying the same ids, titles, categories, paths, orders and
+/// thirteen kinds, carrying the same ids, titles, categories, paths, orders and
 /// shortcut strings as the Rust fixture plugin in
 /// <c>src/tests/managed_editor/rust_producer</c>.
 /// </summary>
@@ -89,6 +90,11 @@ public sealed class FixtureWindow : EditorWindow
 
 [Overlay("fixture.overlay.stats", Title = "Fixture Stats", DefaultDisplay = true)]
 public sealed class FixtureOverlay : EditorOverlay
+{
+}
+
+[SettingsPage("Project/Fixture", Scope = SettingsScope.User, Keywords = new[] { "fixture", "notes" })]
+public sealed class FixtureSettings : SettingsPage
 {
 }
 

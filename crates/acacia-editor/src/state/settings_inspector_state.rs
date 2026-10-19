@@ -1,14 +1,97 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use super::inspector::InspectorField;
-use super::value_format::{format_settings_value, read_settings_table, settings_csv_slots};
+use acacia_app::SettingsScope;
+
+use super::inspector::{group_fields_into_sections, InspectorField, InspectorSection, SectionKind};
+use super::value_format::{format_settings_value, read_settings_file, settings_csv_slots};
 use super::EditorState;
+use crate::settings_fields::SettingsPage;
 
 impl EditorState {
+    /// Install the settings pages the loaded plugins declare. The settings
+    /// target lists them in path order after the categories.
+    pub fn set_settings_pages(&mut self, mut pages: Vec<SettingsPage>) {
+        pages.sort_by(|left, right| left.path.cmp(&right.path));
+        self.settings_pages = pages;
+    }
+
+    pub fn settings_pages(&self) -> &[SettingsPage] {
+        &self.settings_pages
+    }
+
+    /// Set the current user's editor directories, which hold user-scope
+    /// settings.
+    pub fn set_user_paths(&mut self, paths: Option<acacia_paths::AcaciaPaths>) {
+        self.user_paths = paths;
+    }
+
+    pub fn user_paths(&self) -> Option<&acacia_paths::AcaciaPaths> {
+        self.user_paths.as_ref()
+    }
+
+    /// The file that stores the open project's `key` settings of `scope`.
+    /// User settings live outside the project, in the user's settings
+    /// directory for this project, so they are neither shared nor committed.
+    /// `None` without an open project, or for user settings without user
+    /// directories.
+    pub(crate) fn settings_file(&self, scope: SettingsScope, key: &str) -> Option<PathBuf> {
+        let project_dir = Path::new(&self.project_path);
+        if project_dir.as_os_str().is_empty() {
+            return None;
+        }
+        match scope {
+            SettingsScope::User => self.user_paths.as_ref().map(|paths| {
+                paths
+                    .project_settings_dir(project_dir)
+                    .join(format!("{key}.acaciadata"))
+            }),
+            scope => Some(scope.file(project_dir, key)),
+        }
+    }
+
+    /// The project-settings target's sections: one per category, then a
+    /// header per declared settings page under its path.
+    pub(super) fn settings_inspector_sections(&self) -> Vec<InspectorSection> {
+        let mut sections =
+            group_fields_into_sections(self.settings_inspector_fields(), &self.collapsed_sections);
+        sections.extend(self.settings_pages.iter().map(|page| {
+            let fold_key = page.fold_key();
+            InspectorSection {
+                title: page.path.clone(),
+                component: String::new(),
+                collapsed: self.collapsed_sections.contains(&fold_key),
+                fold_key,
+                kind: SectionKind::Intrinsic,
+                fields: Vec::new(),
+                is_modified: false,
+                is_removable: false,
+                enabled: true,
+                enableable: false,
+                icon: None,
+                help_url: None,
+            }
+        }));
+        sections
+    }
+
+    /// Whether a project-settings `section` matches the settings search
+    /// `query`, ignoring case: by its title, a row's label, or for a settings
+    /// page one of its keywords.
+    pub fn settings_section_matches(&self, section: &InspectorSection, query: &str) -> bool {
+        let query = query.to_lowercase();
+        let matches = |text: &str| text.to_lowercase().contains(&query);
+        matches(&section.title)
+            || section.fields.iter().any(|field| matches(&field.name))
+            || self.settings_pages.iter().any(|page| {
+                page.fold_key() == section.fold_key
+                    && page.keywords.iter().any(|word| matches(word))
+            })
+    }
+
     /// Build the inspector rows for the project-settings target: one section per
     /// injected settings category (group label = the category's display name),
-    /// one editable row per schema field. Values come from the project's
-    /// `settings/<scope>/<key>.acaciadata` file, falling back to an empty value
+    /// one editable row per schema field. Values come from the category's
+    /// settings file ([`Self::settings_file`]), falling back to an empty value
     /// when the file or key is absent (the schema carries no defaults). Fixed-size
     /// CSV array fields (e.g. the 32 layer-name slots) expand into one indexed
     /// row per slot.
@@ -22,7 +105,9 @@ impl EditorState {
         let mut fields = Vec::new();
 
         for category in &self.settings_categories {
-            let table = read_settings_table(project_dir, category.scope, &category.key);
+            let table = self
+                .settings_file(category.scope, &category.key)
+                .and_then(|path| read_settings_file(&path));
             if category.key == "collision" {
                 let presets = table
                     .as_ref()

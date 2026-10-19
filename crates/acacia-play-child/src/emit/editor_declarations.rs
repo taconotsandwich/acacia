@@ -1,16 +1,16 @@
 use acacia_script_rs::editor::{
     EditorAssetAction, EditorAssetPreviewProvider, EditorBuildProcessor, EditorCommand,
     EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorHook,
-    EditorInspectorEditor, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorShortcut,
-    EditorTool, EditorWindow, EDITOR_DECLARATIONS,
+    EditorInspectorEditor, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorSettingsPage,
+    EditorShortcut, EditorTool, EditorWindow, EDITOR_DECLARATIONS,
 };
 
 use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
     ComponentTypeDeclaration, EditorHookDeclaration, EditorOverlayDeclaration,
-    EditorToolDeclaration, EditorWindowDeclaration, InspectorEditorDeclaration,
-    ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
-    NodeCreationDeclaration, ShortcutDeclaration, EDITOR_HOOK_KINDS,
+    EditorSettingsPageDeclaration, EditorToolDeclaration, EditorWindowDeclaration,
+    InspectorEditorDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration,
+    MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration, EDITOR_HOOK_KINDS,
 };
 
 /// Render the editor extensions linked into this project image.
@@ -25,7 +25,7 @@ pub(crate) fn declarations_json(
     serde_json::to_string(&declarations_from(entries))
 }
 
-/// Group `entries` into the twelve declaration lists, in a stable order.
+/// Group `entries` into the thirteen declaration lists, in a stable order.
 ///
 /// The entries are sorted once, by [`ordering_key`], and then appended in that
 /// order; because the key leads with the kind, each list comes out sorted by
@@ -68,6 +68,9 @@ pub(crate) fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorD
                     .push(build_processor_of(processor));
             }
             EditorDeclarationKind::Hook(hook) => document.hooks.push(hook_of(hook)),
+            EditorDeclarationKind::SettingsPage(page) => {
+                document.settings_pages.push(settings_page_of(page));
+            }
         }
     }
 
@@ -98,6 +101,7 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, &'static str, &'static str, &
         EditorDeclarationKind::InspectorEditor(editor) => (9, editor.id, ""),
         EditorDeclarationKind::BuildProcessor(processor) => (10, processor.type_name, ""),
         EditorDeclarationKind::Hook(hook) => (11, hook.type_name, hook.method),
+        EditorDeclarationKind::SettingsPage(page) => (12, page.path, ""),
     };
     (kind, primary, secondary, entry.plugin)
 }
@@ -210,6 +214,14 @@ fn hook_of(hook: &EditorHook) -> EditorHookDeclaration {
         type_name: hook.type_name.to_string(),
         method: hook.method.to_string(),
         order: hook.order,
+    }
+}
+
+fn settings_page_of(page: &EditorSettingsPage) -> EditorSettingsPageDeclaration {
+    EditorSettingsPageDeclaration {
+        path: page.path.to_string(),
+        scope: page.scope.to_string(),
+        keywords: strings_of(page.keywords),
     }
 }
 

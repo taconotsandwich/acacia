@@ -83,6 +83,10 @@ public partial class SourceGeneratorTests
                     where TOverlay : Acacia.Editor.Viewports.EditorOverlay =>
                     Entries.Add($"overlay {id}|{title}|{defaultDisplay}|{create().GetType().FullName}");
 
+                public void SettingsPage<TPage>(string path, Acacia.Editor.Settings.SettingsScope scope, string[] keywords, Func<TPage> create)
+                    where TPage : Acacia.Editor.Settings.SettingsPage =>
+                    Entries.Add($"settings {path}|{scope}|{string.Join(",", keywords)}|{create().GetType().FullName}");
+
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
@@ -102,6 +106,22 @@ public partial class SourceGeneratorTests
             }
 
             public abstract class EditorOverlay { }
+        }
+
+        namespace Acacia.Editor.Settings
+        {
+            public enum SettingsScope { Project, User }
+
+            [AttributeUsage(AttributeTargets.Class)]
+            public sealed class SettingsPageAttribute : Attribute
+            {
+                public SettingsPageAttribute(string path) { Path = path; }
+                public string Path { get; }
+                public SettingsScope Scope { get; set; }
+                public string[] Keywords { get; set; } = new string[0];
+            }
+
+            public abstract class SettingsPage { }
         }
         """;
 
@@ -299,6 +319,78 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message => message.Contains("[Overlay] class 'NeedsArgument' must have a public or internal parameterless constructor"));
         Assert.Contains(messages, message => message.Contains("the overlay id must not be empty"));
         Assert.Contains(messages, message => message.Contains("overlay id 'twice' is already declared in this assembly"));
+    }
+
+    [Fact]
+    public void SettingsPageClasses_AreDeclaredThroughTheTableByPath()
+    {
+        const string source = """
+            using Acacia.Editor.Settings;
+
+            namespace Studio
+            {
+                [SettingsPage("Project/Acme", Keywords = new[] { "acme", "physics" })]
+                public sealed class AcmeSettings : SettingsPage { }
+
+                [SettingsPage("Preferences/Grid", Scope = SettingsScope.User)]
+                internal sealed class GridPreferences : SettingsPage { }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        Assert.Contains("EditorDeclarations.g.cs", fixture.GeneratedFiles);
+        fixture.Run(declared => Assert.Equal(
+            new[]
+            {
+                "settings Preferences/Grid|User||Studio.GridPreferences",
+                "settings Project/Acme|Project|acme,physics|Studio.AcmeSettings",
+            },
+            declared.Entries));
+    }
+
+    [Fact]
+    public void InvalidSettingsPageClass_IsCompileError()
+    {
+        const string source = """
+            using Acacia.Editor.Settings;
+
+            [SettingsPage("Project/Plain")]
+            public sealed class NotAPage { }
+
+            [SettingsPage("Project/Abstract")]
+            public abstract class AbstractPage : SettingsPage { }
+
+            [SettingsPage("Project//Gap")]
+            public sealed class EmptySegment : SettingsPage { }
+
+            [SettingsPage("Project/Blank Keyword", Keywords = new[] { "ok", " " })]
+            public sealed class BlankKeyword : SettingsPage { }
+
+            [SettingsPage("Project/Odd", Scope = (SettingsScope)7)]
+            public sealed class UnknownScope : SettingsPage { }
+
+            [SettingsPage("Project/Twice")]
+            public sealed class First : SettingsPage { }
+
+            [SettingsPage("Project/Twice")]
+            public sealed class Second : SettingsPage { }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        string[] messages = fixture.Errors
+            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .ToArray();
+        Assert.Equal(6, messages.Length);
+        Assert.Contains(messages, message => message.Contains("[SettingsPage] class 'NotAPage' must inherit Acacia.Editor.Settings.SettingsPage"));
+        Assert.Contains(messages, message => message.Contains("[SettingsPage] class 'AbstractPage' must not be abstract"));
+        Assert.Contains(messages, message => message.Contains("settings path 'Project//Gap' must not contain empty segments"));
+        Assert.Contains(messages, message => message.Contains("[SettingsPage] class 'BlankKeyword': a keyword must not be empty"));
+        Assert.Contains(messages, message => message.Contains("the scope must be SettingsScope.Project or SettingsScope.User"));
+        Assert.Contains(messages, message => message.Contains("settings path 'Project/Twice' is already declared in this assembly"));
     }
 
     [Fact]

@@ -9,6 +9,7 @@
 //!
 //! This module owns:
 //! * [`SettingsCategory`] — the injected `(key, label, schema)` triple.
+//! * [`SettingsPage`] — a page a plugin declares for the settings window.
 //! * the mapping from a [`SettingsFieldType`] onto an inspector widget kind.
 //! * the small set of *fixed-size CSV array* fields whose single schema field is
 //!   expanded into one indexed inspector row per slot (currently only the 32
@@ -61,6 +62,24 @@ impl SettingsCategory {
     pub fn with_type_name(mut self, type_name: impl Into<String>) -> Self {
         self.type_name = Some(type_name.into());
         self
+    }
+}
+
+/// A page a plugin declares for the settings window. The window lists it under
+/// its slash-separated `path`, and its search matches the path and `keywords`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettingsPage {
+    pub path: String,
+    /// Where the page's values are stored: [`SettingsScope::Project`] or
+    /// [`SettingsScope::User`].
+    pub scope: SettingsScope,
+    pub keywords: Vec<String>,
+}
+
+impl SettingsPage {
+    /// The page's inspector section fold key, apart from every category's.
+    pub fn fold_key(&self) -> String {
+        format!("settings-page:{}", self.path)
     }
 }
 

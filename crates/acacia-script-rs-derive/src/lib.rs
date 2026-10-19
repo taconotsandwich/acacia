@@ -45,8 +45,8 @@
 //! `#[on_code_loaded]` and the other hook attributes, and `#[menu_item(..)]`,
 //! go on a function that takes nothing and returns nothing. They append
 //! `'static` entries to `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
-//! `#[overlay(..)]` goes on a non-generic type and appends its viewport
-//! overlay the same way.
+//! `#[overlay(..)]` and `#[settings_page(..)]` go on a non-generic type and
+//! append its viewport overlay or settings page the same way.
 
 extern crate proc_macro;
 
@@ -159,4 +159,13 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor_types::overlay(attr.into(), item.into()).into()
+}
+
+/// Declare a settings page: `#[settings_page("Project/Acme", scope = "user",
+/// keywords = ["acme", "physics"])]` on a non-generic type. The settings window
+/// lists it under its path and matches its search against the keywords; the
+/// scope defaults to `"project"`.
+#[proc_macro_attribute]
+pub fn settings_page(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_types::settings_page(attr.into(), item.into()).into()
 }

@@ -31,7 +31,7 @@ use super::*;
 const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
 
 /// The C# fixture plugin, kept beside this module as real C# so it reads and
-/// diffs as C#. It declares the same twelve declarations as the Rust fixture in
+/// diffs as C#. It declares the same thirteen declarations as the Rust fixture in
 /// [`super::rust_producer`].
 const FIXTURE_PLUGIN_SOURCE: &str = include_str!("fixture_plugin.cs");
 
@@ -77,7 +77,7 @@ fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
     );
 }
 
-/// The twelve kinds, each with exactly one entry, so an empty or partial
+/// The thirteen kinds, each with exactly one entry, so an empty or partial
 /// difference can never pass the byte comparison by being empty on both sides.
 fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
     for (kind, count) in [
@@ -93,6 +93,7 @@ fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
         ("inspectorEditors", added.inspector_editors.len()),
         ("buildProcessors", added.build_processors.len()),
         ("hooks", added.hooks.len()),
+        ("settingsPages", added.settings_pages.len()),
     ] {
         assert_eq!(
             count, 1,
@@ -164,6 +165,11 @@ fn added_declarations(
                 entry.method.clone(),
             )
         }),
+        settings_pages: added(
+            &with_fixture.settings_pages,
+            &builtin.settings_pages,
+            |entry| entry.path.clone(),
+        ),
         loaded_plugin_assemblies: added(
             &with_fixture.loaded_plugin_assemblies,
             &builtin.loaded_plugin_assemblies,

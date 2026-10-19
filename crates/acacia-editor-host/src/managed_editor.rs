@@ -24,15 +24,17 @@ mod rust_producer;
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
-    EditorWindowDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
-    ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
+    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration,
+    EditorToolDeclaration, EditorWindowDeclaration, InspectorEditorDeclaration,
+    ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
+    NodeCreationDeclaration, ShortcutDeclaration,
 };
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
 pub use project::{
-    apply_startup_inspector_editors, load_builtin_editor_declarations,
-    load_project_editor_declarations, load_project_startup_declarations,
+    apply_startup_inspector_editors, apply_startup_settings_pages,
+    load_builtin_editor_declarations, load_project_editor_declarations,
+    load_project_startup_declarations,
 };
 pub use rust_producer::RustDeclarationProducer;
 

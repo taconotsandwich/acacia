@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 
@@ -102,6 +103,7 @@ public sealed class EditorDeclarationTable
     private readonly List<MenuItemDescriptor> menuItems = new();
     private readonly List<Func<EditorPlugin>> plugins = new();
     private readonly List<Action> overlays = new();
+    private readonly List<SettingsPageEntry> settingsPages = new();
 
     private EditorDeclarationTable()
     {
@@ -110,6 +112,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
     internal IReadOnlyList<Func<EditorPlugin>> Plugins => plugins;
+
+    internal IReadOnlyList<SettingsPageEntry> SettingsPages => settingsPages;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -125,6 +129,10 @@ public sealed class EditorDeclarationTable
     public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
         where TOverlay : EditorOverlay =>
         overlays.Add(() => EditorOverlayRegistry.Register(new EditorOverlayDescriptor(id, title, defaultDisplay), create));
+
+    public void SettingsPage<TPage>(string path, SettingsScope scope, string[] keywords, Func<TPage> create)
+        where TPage : SettingsPage =>
+        settingsPages.Add(new SettingsPageEntry(new SettingsPageDescriptor(path, scope, keywords), create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)
@@ -181,3 +189,5 @@ public sealed class EditorDeclarationTable
 internal sealed record EditorHookEntry(EditorHook Hook, string TypeName, string MethodName, int Order, Action Run);
 
 internal sealed record EditorCommandEntry(CommandDescriptor Descriptor, Action Run);
+
+internal sealed record SettingsPageEntry(SettingsPageDescriptor Descriptor, Func<SettingsPage> Create);

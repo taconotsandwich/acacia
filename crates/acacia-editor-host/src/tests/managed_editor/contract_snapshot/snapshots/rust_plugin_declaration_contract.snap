@@ -114,6 +114,16 @@ expression: document
       "order": 0
     }
   ],
+  "settingsPages": [
+    {
+      "path": "Project/Fixture",
+      "scope": "user",
+      "keywords": [
+        "fixture",
+        "notes"
+      ]
+    }
+  ],
   "loadedPluginAssemblies": [
     "acacia_editor_host_fixture"
   ]

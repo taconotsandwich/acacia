@@ -1,12 +1,12 @@
-//! The editor declaration attributes: each hook, `#[menu_item]` and
-//! `#[overlay]` lands in the editor declaration slice as the data a
+//! The editor declaration attributes: each hook, `#[menu_item]`, `#[overlay]`
+//! and `#[settings_page]` lands in the editor declaration slice as the data a
 //! hand-written declaration would be.
 
 use acacia_script_rs::editor::{
     menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded, on_code_unloading,
-    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, EditorCommand,
-    EditorDeclaration, EditorDeclarationKind, EditorHook, EditorMenuItem, EditorOverlay,
-    EDITOR_DECLARATIONS,
+    on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page,
+    EditorCommand, EditorDeclaration, EditorDeclarationKind, EditorHook, EditorMenuItem,
+    EditorOverlay, EditorSettingsPage, EDITOR_DECLARATIONS,
 };
 
 use super::crate_name;
@@ -44,6 +44,14 @@ struct StatsOverlay;
 struct GridOverlay {
     cells: u32,
 }
+
+#[settings_page("Project/Acme", keywords = ["acme", "physics"])]
+#[allow(dead_code)]
+struct AcmeSettings;
+
+#[settings_page("Preferences/Grid", scope = "user")]
+#[allow(dead_code)]
+struct GridPreferences;
 
 fn declared(kind: EditorDeclarationKind) -> EditorDeclaration {
     EditorDeclaration {
@@ -120,6 +128,27 @@ fn overlay_declares_the_type_as_a_viewport_overlay() {
 }
 
 #[test]
+fn settings_page_declares_the_type_under_its_path_with_scope_and_keywords() {
+    for expected in [
+        EditorSettingsPage {
+            path: "Project/Acme",
+            scope: "project",
+            keywords: &["acme", "physics"],
+        },
+        EditorSettingsPage {
+            path: "Preferences/Grid",
+            scope: "user",
+            keywords: &[],
+        },
+    ] {
+        assert!(
+            EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::SettingsPage(expected))),
+            "missing {expected:?}"
+        );
+    }
+}
+
+#[test]
 fn the_attributes_declare_nothing_else() {
-    assert_eq!(EDITOR_DECLARATIONS.len(), 11);
+    assert_eq!(EDITOR_DECLARATIONS.len(), 13);
 }

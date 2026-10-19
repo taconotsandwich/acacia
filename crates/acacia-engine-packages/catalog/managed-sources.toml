@@ -864,6 +864,7 @@ files = [
   "NativeEditorHost.Decoding.cs",
   "NativeEditorHost.Serialization.cs",
   "NativeEditorHost.cs",
+  "Settings.cs",
   "Undo.cs",
   "Viewports.cs",
   "Windows.cs",

@@ -426,7 +426,7 @@ fn settings_inspector_rows_are_split_from_inspector_state() {
         "settings inspector module must own project-settings row construction"
     );
     assert!(
-        settings_inspector_src.contains("read_settings_table"),
+        settings_inspector_src.contains("read_settings_file"),
         "settings inspector module must own settings file value reads"
     );
 }

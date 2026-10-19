@@ -210,10 +210,7 @@ impl EditorState {
 
     fn inspector_sections_for_target(&self, target: &SelectionState) -> Vec<InspectorSection> {
         if self.project_settings_target {
-            return group_fields_into_sections(
-                self.settings_inspector_fields(),
-                &self.collapsed_sections,
-            );
+            return self.settings_inspector_sections();
         }
 
         if let Some(node) = self
@@ -274,8 +271,7 @@ impl EditorState {
                         section.icon.clone_from(&descriptor.icon);
                         section.help_url.clone_from(&descriptor.help_url);
                     }
-                    section.enableable =
-                        descriptor.is_some_and(|descriptor| descriptor.enableable);
+                    section.enableable = descriptor.is_some_and(|descriptor| descriptor.enableable);
                     section.enabled = node
                         .components
                         .get(&section.component)

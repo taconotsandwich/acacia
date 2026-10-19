@@ -229,6 +229,11 @@ pub struct EditorState {
     /// settings provider. editor-core renders one inspector section per category
     /// when the project-settings target is active. Empty by default.
     settings_categories: Vec<crate::settings_fields::SettingsCategory>,
+    /// The settings pages the loaded plugins declare, in path order.
+    settings_pages: Vec<crate::settings_fields::SettingsPage>,
+    /// The current user's editor directories. User-scope settings are stored
+    /// under them, outside the project; `None` leaves user settings unstored.
+    user_paths: Option<acacia_paths::AcaciaPaths>,
     inspector_debug: bool,
     asset_browser_folder: String,
     active_tool: EditorTool,
@@ -276,6 +281,8 @@ impl Default for EditorState {
             inspector_locked_target: None,
             project_settings_target: false,
             settings_categories: Vec::new(),
+            settings_pages: Vec::new(),
+            user_paths: None,
             inspector_debug: false,
             asset_browser_folder: String::new(),
             active_tool: EditorTool::Select,

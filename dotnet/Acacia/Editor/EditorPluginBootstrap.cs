@@ -5,6 +5,7 @@ using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
@@ -178,7 +179,8 @@ public static partial class EditorPluginBootstrap
 
     private static EditorStartupDeclarations CreateDeclarations(
         IReadOnlyList<Assembly> pluginAssemblies,
-        IReadOnlyList<EditorHookEntry> hooks) =>
+        IReadOnlyList<EditorHookEntry> hooks,
+        IReadOnlyList<SettingsPageEntry> settingsPages) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -192,6 +194,7 @@ public static partial class EditorPluginBootstrap
             InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
             BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
             hooks.OrderBy(hook => hook.Hook).ThenBy(hook => hook.Order).Select(ToDto).ToArray(),
+            settingsPages.Select(page => ToDto(page.Descriptor)).ToArray(),
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
@@ -281,6 +284,12 @@ public static partial class EditorPluginBootstrap
     private static EditorHookDeclaration ToDto(EditorHookEntry hook) =>
         new(JsonNamingPolicy.CamelCase.ConvertName(hook.Hook.ToString()), hook.TypeName, hook.MethodName, hook.Order);
 
+    private static SettingsPageDeclaration ToDto(SettingsPageDescriptor descriptor) =>
+        new(
+            descriptor.Path,
+            JsonNamingPolicy.CamelCase.ConvertName(descriptor.Scope.ToString()),
+            descriptor.Keywords);
+
     private static string DimensionKey(NodeDimension dimension) => dimension switch
     {
         NodeDimension.General => "general",
@@ -342,6 +351,7 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<InspectorEditorDeclaration> InspectorEditors,
     IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
     IReadOnlyList<EditorHookDeclaration> Hooks,
+    IReadOnlyList<SettingsPageDeclaration> SettingsPages,
     IReadOnlyList<string> LoadedPluginAssemblies);
 
 internal sealed record EditorWindowDeclaration(
@@ -419,3 +429,8 @@ internal sealed record EditorHookDeclaration(
     string TypeName,
     string Method,
     int Order);
+
+internal sealed record SettingsPageDeclaration(
+    string Path,
+    string Scope,
+    IReadOnlyList<string> Keywords);
