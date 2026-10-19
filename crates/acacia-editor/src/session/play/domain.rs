@@ -479,7 +479,7 @@ impl PlayDomain {
             .as_mut()
             .expect("active backend checked above")
             .apply_node(node, edit)
-            .map_err(|error| format!("Live edit skipped: {error}"))?;
+            .map_err(|error| error.to_string())?;
         self.world_may_change();
         Ok(())
     }

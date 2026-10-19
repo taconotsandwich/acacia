@@ -25,6 +25,8 @@ struct Game {
     asked: usize,
     /// The live edits the editor sent, with the node it sent each with.
     applied: Vec<(NodeData, LiveNodeEdit)>,
+    /// Whether the game refuses the live edits it gets.
+    refuses: bool,
 }
 
 type SharedGame = Arc<Mutex<Game>>;
@@ -98,6 +100,9 @@ impl PlayModeBackend for RunningGame {
 
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
         let mut game = self.game.lock().unwrap();
+        if game.refuses {
+            return Err(PlayError::backend("the game refused the edit"));
+        }
         game.applied.push((node.clone(), edit.clone()));
         if let Some(held) = game.nodes.iter_mut().find(|held| held.id == node.id) {
             *held = node.clone();
@@ -488,4 +493,22 @@ fn undoing_a_selection_made_off_a_node_the_game_created_does_not_warn() {
         .filter(|entry| entry.message.contains("no longer exists"))
         .collect::<Vec<_>>();
     assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+/// An edit the game refuses on a node it created fails with the reason once.
+#[test]
+fn an_edit_the_game_refuses_on_a_node_it_created_says_why_once() {
+    let (mut session, game) = playing();
+    inspect_spawned(&mut session, &game, "Bullet");
+    game.lock().unwrap().refuses = true;
+
+    let target = inspector(&session).target.stamp;
+    let result = session.act_on_inspector_node(&target, InspectorNodeAction::SetActive(false));
+
+    assert!(!result.is_success());
+    assert_eq!(
+        result.message,
+        "Running node edit blocked: the game refused the edit"
+    );
+    session.exit_play_mode().unwrap();
 }

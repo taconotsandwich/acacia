@@ -315,10 +315,11 @@ impl EditorSession {
         if !self.play_backend_active() {
             return Ok(false);
         }
+        let skipped = |error: String| format!("Live edit skipped: {error}");
         let node = self
             .node_data_for_live_edit(node_id)
-            .map_err(|error| format!("Live edit skipped: {error}"))?;
-        self.play.apply_node(&node, edit)?;
+            .map_err(|error| skipped(error.to_string()))?;
+        self.play.apply_node(&node, edit).map_err(skipped)?;
         Ok(true)
     }
 
