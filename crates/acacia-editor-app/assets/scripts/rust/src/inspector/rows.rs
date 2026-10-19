@@ -29,6 +29,16 @@ impl RowContext {
     }
 }
 
+/// The class that indents a field row by the `Group` foldouts it sits in,
+/// or a foldout's header by those around it and its own; four deep and more
+/// share the deepest indent.
+fn foldout_depth(depth: usize) -> String {
+    match depth.min(4) {
+        0 => String::new(),
+        depth => format!("foldout-depth-{depth}"),
+    }
+}
+
 pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -> UiCollectionRow {
     let kind = row.editor_kind.as_str();
     let channels = match kind {
@@ -76,10 +86,16 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 "actions"
             } else if ui_element {
                 "ui-element"
-            } else if !row.hints.foldout.is_empty() {
-                "in-foldout"
             } else {
                 ""
+            },
+        )
+        .text(
+            "foldout-depth",
+            if field || foldout {
+                foldout_depth(row.hints.foldout.len())
+            } else {
+                String::new()
             },
         )
         .text("header", header_class(removable, check, help))

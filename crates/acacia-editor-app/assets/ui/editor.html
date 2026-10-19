@@ -100,10 +100,10 @@
         <label class="ui-section-title" data-bind-text="$item.section-title"></label>
         <ui-use component="bound-tooltip" text="$item.fold-tooltip" align="start" offset="3" variant="section-tip"></ui-use>
       </button>
-      <button id="field-foldout" class="field-foldout" data-action="inspector-section" data-bind-visible="$item.foldout" focusable="false" context-menu="none">
+      <button id="field-foldout" class="field-foldout" data-action="inspector-section" data-bind-visible="$item.foldout" data-bind-class="$item.foldout-depth" focusable="false" context-menu="none">
         <img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
         <img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded">
-        <label class="field-foldout-title" data-bind-text="$item.section-title"></label>
+        <label id="field-foldout-title" class="field-foldout-title" data-bind-text="$item.section-title"></label>
         <ui-use component="bound-tooltip" text="$item.fold-tooltip" align="start" offset="3"></ui-use>
       </button>
       <div class="ui-style-section" data-bind-visible="$item.style-section">
@@ -130,7 +130,7 @@
         <label class="ui-element-tag" data-bind-text="$item.x"></label>
       </button>
       <div class="inspector-field" data-bind-visible="$item.field" data-bind-class="$item.field-state">
-        <label id="field-name" class="field-name" data-bind-text="$item.name"></label>
+        <label id="field-name" class="field-name" data-bind-class="$item.foldout-depth" data-bind-text="$item.name"></label>
         <ui-use component="bound-tooltip" text="$item.name-tooltip" anchor="field-name" align="start"></ui-use>
         <div id="field-swatch" class="field-swatch" data-bind-class="$item.swatch-class" data-bind-visible="$item.color"></div>
         <slider id="field-range" class="flat-slider field-range" min="0" max="1" data-bind-value="$item.range-value" data-bind-visible="$item.range" data-bind-enabled="$item.editable" accessibility-label="Value within its range"><div class="slider-track"><div id="field-range-fill" class="slider-fill"></div><div id="field-range-knob" class="slider-knob"></div></div></slider>

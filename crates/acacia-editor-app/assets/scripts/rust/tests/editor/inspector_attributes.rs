@@ -283,3 +283,76 @@ fn a_group_folds_its_fields_under_a_foldout() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// A `Group` inside a nested table heads the table's rows after it with a
+/// foldout inside the table's own, its header and rows a step deeper than
+/// the outer one's, and a click on it folds its rows alone.
+#[test]
+fn a_group_inside_a_table_folds_a_step_deeper() {
+    let group = |label: &str| ("Group", serde_json::json!({ "label": label }));
+    let limits = FieldType::Table {
+        fields: vec![
+            field("low", FieldType::F32, &[]),
+            field("high", FieldType::F32, &[group("Upper")]),
+            field("cap", FieldType::F32, &[]),
+        ],
+    };
+    let (mut app, thread, entity) = attributes_fixture(vec![
+        field("hp", FieldType::I64, &[]),
+        field(
+            "limits",
+            limits,
+            &[group("Bounds"), ("EndGroup", serde_json::Value::Null)],
+        ),
+        field("armor", FieldType::F32, &[]),
+    ]);
+    run_until_idle(&mut app);
+    let open = ["hp", "[Bounds]", "low", "[Upper]", "high", "cap", "armor"];
+    assert_eq!(shown(&thread), open);
+    let name = |app: &mut App, name| {
+        let found = row(app, &thread, entity, name);
+        rect(
+            app,
+            entity,
+            fields::element(app, entity, &found, "field-name"),
+        )[0]
+    };
+    let [hp, low, high, cap, armor] =
+        ["hp", "low", "high", "cap", "armor"].map(|label| name(&mut app, label));
+    assert!(low > hp + 8.0, "{hp} {low}");
+    assert!(high > low + 8.0, "{low} {high}");
+    assert_eq!(cap, high);
+    assert_eq!(armor, hp);
+    let header = |label: &str| {
+        fields::panel(&thread)
+            .rows
+            .into_iter()
+            .find(|row| row.editor_kind == "group-header" && row.group == label)
+            .unwrap()
+    };
+    let title = |app: &App, label: &str| {
+        rect(
+            app,
+            entity,
+            fields::element(app, entity, &header(label), "field-foldout-title"),
+        )[0]
+    };
+    let (bounds, upper) = (title(&app, "Bounds"), title(&app, "Upper"));
+    assert!(upper > bounds + 8.0, "{bounds} {upper}");
+    assert_eq!(bounds, low);
+    assert_eq!(upper, high);
+    for expected in [
+        vec!["hp", "[Bounds]", "low", "[Upper]", "armor"],
+        open.to_vec(),
+    ] {
+        let band = rect(
+            &app,
+            entity,
+            fields::element(&app, entity, &header("Upper"), "field-foldout"),
+        );
+        click_at(&mut app, [band[0] + band[2] / 2.0, band[1] + band[3] / 2.0]);
+        assert_eq!(shown(&thread), expected);
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

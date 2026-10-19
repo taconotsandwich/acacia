@@ -308,7 +308,7 @@ fn group_folds_its_rows_under_a_header() {
     for owner in OWNERS {
         let foldouts = rows(&state, owner)
             .into_iter()
-            .map(|row| row.hints.foldout)
+            .map(|row| row.hints.foldout.join("/"))
             .collect::<Vec<_>>();
         assert_eq!(
             foldouts,
@@ -332,5 +332,58 @@ fn group_folds_its_rows_under_a_header() {
         .any(|row| row.editor_kind == "group-header" && row.collapsed));
     assert_eq!(shown(&state, "Game.Mover"), open);
     state.toggle_section_fold(&motion.field_key);
+    assert_eq!(shown(&state, "Health"), open);
+}
+
+/// A `Group` inside a nested table opens a foldout within the foldout the
+/// table sits in, which holds the table's fields after it until the table
+/// ends; collapsing either foldout hides the rows under it, and the inner
+/// header with the outer one's rows.
+#[test]
+fn a_group_inside_a_table_folds_under_the_tables_foldout() {
+    let group = |label: &str| ("Group", serde_json::json!({ "label": label }));
+    let limits = FieldType::Table {
+        fields: vec![
+            field("low", FieldType::F32, &[]),
+            field("high", FieldType::F32, &[group("Upper")]),
+            field("cap", FieldType::F32, &[]),
+        ],
+    };
+    let mut state = hinted_state(vec![
+        field("hp", FieldType::I64, &[]),
+        field(
+            "limits",
+            limits,
+            &[group("Bounds"), ("EndGroup", serde_json::Value::Null)],
+        ),
+        field("armor", FieldType::F32, &[]),
+    ]);
+    let foldouts = rows(&state, "Health")
+        .into_iter()
+        .map(|row| row.hints.foldout.join("/"))
+        .collect::<Vec<_>>();
+    assert_eq!(foldouts, ["", "Bounds", "Bounds/Upper", "Bounds/Upper", ""]);
+    let open = ["HP", "[Bounds]", "LOW", "[Upper]", "HIGH", "CAP", "ARMOR"];
+    assert_eq!(shown(&state, "Health"), open);
+    let header = |state: &EditorState, label: &str| {
+        section_rows(state, "Health")
+            .into_iter()
+            .find(|row| row.editor_kind == "group-header" && row.group == label)
+            .unwrap()
+    };
+    let (bounds, upper) = (header(&state, "Bounds"), header(&state, "Upper"));
+    assert_ne!(bounds.field_key, upper.field_key);
+    state.toggle_section_fold(&upper.field_key);
+    assert!(header(&state, "Upper").collapsed);
+    assert!(!header(&state, "Bounds").collapsed);
+    assert_eq!(
+        shown(&state, "Health"),
+        ["HP", "[Bounds]", "LOW", "[Upper]", "ARMOR"]
+    );
+    state.toggle_section_fold(&bounds.field_key);
+    assert_eq!(shown(&state, "Health"), ["HP", "[Bounds]", "ARMOR"]);
+    state.toggle_section_fold(&upper.field_key);
+    assert_eq!(shown(&state, "Health"), ["HP", "[Bounds]", "ARMOR"]);
+    state.toggle_section_fold(&bounds.field_key);
     assert_eq!(shown(&state, "Health"), open);
 }

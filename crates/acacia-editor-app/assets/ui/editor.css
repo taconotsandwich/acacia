@@ -277,7 +277,8 @@ input::selection { background-color: #0078d4; }
 .field-foldout:hover { background-color: #ffffff0a; }
 .field-foldout img { position: absolute; left: 6px; top: 7px; width: 12px; height: 12px; pointer-events: none; }
 .field-foldout-title { position: absolute; left: 22px; right: 8px; top: 0; height: 100%; align-content: center; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; pointer-events: none; }
-.inspector-row.in-foldout .field-name { margin-left: 22px; }
+.field-foldout.foldout-depth-2 img { left: 28px; } .field-foldout.foldout-depth-3 img { left: 50px; } .field-foldout.foldout-depth-4 img { left: 72px; }
+.field-foldout.foldout-depth-2 .field-foldout-title { left: 44px; } .field-foldout.foldout-depth-3 .field-foldout-title { left: 66px; } .field-foldout.foldout-depth-4 .field-foldout-title { left: 88px; }
 .ui-style-section { position: relative; width: 100%; height: 100%; background-color: #0a0a0a; }
 .ui-style-section::after { content: ""; position: absolute; left: 14px; right: 10px; bottom: 0; height: 1px; background-color: #202020; }
 .ui-style-section > label { position: absolute; top: 0; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -296,6 +297,7 @@ input::selection { background-color: #0078d4; }
 .inspector-field { position: relative; width: 100%; padding: 3px 0; height: 26px; align-items: center; font-size: 11px; }
 .inspector-field.overridden::before { content: ""; position: absolute; left: 2px; top: 4px; width: 2px; height: 18px; background-color: #ffffff; }
 .field-name { width: 30%; min-width: 72px; max-width: 128px; flex-shrink: 0; margin-left: 6px; margin-right: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9a9a9a; }
+.field-name.foldout-depth-1 { margin-left: 22px; } .field-name.foldout-depth-2 { margin-left: 44px; } .field-name.foldout-depth-3 { margin-left: 66px; } .field-name.foldout-depth-4 { margin-left: 88px; }
 .inspector-field.overridden .field-name { color: #eeeeee; font-weight: 700; }
 .field-value, .field-channels { flex-grow: 1; min-width: 0; }
 .field-range { flex-grow: 1; width: 0; min-width: 0; height: 20px; margin-right: 4px; }

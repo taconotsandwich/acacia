@@ -20,8 +20,10 @@ pub struct FieldHints {
     /// The field's `Range`, which its row slides between, or each element's
     /// row of an array of numbers.
     pub range: Option<FieldRange>,
-    /// The label of the `Group` foldout the row sits in; empty outside one.
-    pub foldout: String,
+    /// The labels of the `Group` foldouts the row sits in, the outermost
+    /// first: a `Group` inside a nested table opens within the table's own.
+    /// Empty outside a foldout.
+    pub foldout: Vec<String>,
 }
 
 impl FieldHints {
@@ -33,7 +35,7 @@ impl FieldHints {
                 .unwrap_or_default()
                 .to_owned(),
             range: FieldRange::of(field),
-            foldout: String::new(),
+            foldout: Vec::new(),
         }
     }
 }
@@ -157,38 +159,74 @@ pub(crate) fn ordered<'a>(
     fields
 }
 
-/// Places each of `rows` in the `Group` foldout its field sits in among
+/// Places each of `rows` in the `Group` foldouts its field sits in among
 /// `fields`, the fields in the order their rows show. A `Group` opens a
 /// foldout that holds the fields after it until one marked `EndGroup`, which
-/// it still holds, or the next `Group`. A row of a nested table sits where
-/// its outer field does.
+/// it still holds, or the next `Group`. A row of a nested table sits in the
+/// foldout its table does, and in one a `Group` among the table's fields
+/// opens, which the table's end closes.
 pub(crate) fn place_in_foldouts(rows: &mut [InspectorField], fields: &[&FieldDescriptor]) {
-    let mut open = "";
     let mut foldouts = HashMap::new();
+    map_foldouts(&mut foldouts, "", &[], fields);
+    for row in rows {
+        let mut key = row.field_key.as_str();
+        loop {
+            if let Some(path) = foldouts.get(key) {
+                row.hints.foldout.clone_from(path);
+                break;
+            }
+            match key.rfind(['.', '[']) {
+                Some(end) => key = &key[..end],
+                None => break,
+            }
+        }
+    }
+}
+
+/// Maps the key of each of `fields`, the fields of the table at `table`
+/// (empty for the top level) that sits in the foldouts `outer`, and of each
+/// field of a table among them, to the foldouts its rows sit in.
+fn map_foldouts(
+    foldouts: &mut HashMap<String, Vec<String>>,
+    table: &str,
+    outer: &[String],
+    fields: &[&FieldDescriptor],
+) {
+    let mut open = None;
     for field in fields {
         if let Some(label) = argument(field, "Group", "label").and_then(serde_json::Value::as_str) {
-            open = label;
+            open = Some(label);
         }
-        foldouts.insert(field.name.as_str(), open);
+        let mut path = outer.to_vec();
+        path.extend(open.map(str::to_owned));
+        let key = if table.is_empty() {
+            field.name.clone()
+        } else {
+            format!("{table}.{}", field.name)
+        };
+        if let FieldType::Table { fields: children } = &field.ty {
+            let children = ordered(
+                children
+                    .iter()
+                    .filter(|child| child.visibility.editor_visible),
+            );
+            map_foldouts(foldouts, &key, &path, &children);
+        }
+        foldouts.insert(key, path);
         if field
             .attributes
             .iter()
             .any(|attribute| attribute.name == "EndGroup")
         {
-            open = "";
-        }
-    }
-    for row in rows {
-        let root = row.field_key.split(['.', '[']).next().unwrap_or_default();
-        if let Some(foldout) = foldouts.get(root) {
-            (*foldout).clone_into(&mut row.hints.foldout);
+            open = None;
         }
     }
 }
 
-/// The fold key of the foldout `label` in the section `section` folds by.
-pub(crate) fn foldout_key(section: &str, label: &str) -> String {
-    format!("{section}/{label}")
+/// The fold key of the foldout at `path`, its label and those of the
+/// foldouts it sits in, in the section `section` folds by.
+pub(crate) fn foldout_key(section: &str, path: &[String]) -> String {
+    format!("{section}/{}", path.join("/"))
 }
 
 fn argument<'a>(
