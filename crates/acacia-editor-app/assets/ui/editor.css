@@ -231,6 +231,12 @@ input::selection { background-color: #0078d4; }
 .field-fold { position: absolute; left: 18px; right: 0; top: 0; height: 100%; cursor: pointer; pointer-events: box-only; }
 .field-title { position: absolute; left: 0; right: 78px; top: 0; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; pointer-events: none; }
 .field-title.dim { color: #9a9a9a; }
+.field-fold.has-icon .field-title { left: 22px; }
+.field-icon { position: absolute; left: 0; top: 5px; width: 16px; height: 16px; pointer-events: none; }
+.field-icon > .field-icon-default, .field-icon > .field-icon-image { position: absolute; left: 0; top: 0; width: 16px; height: 16px; background-size: 16px 16px; object-fit: contain; pointer-events: none; }
+.field-icon-image { visibility: hidden; }
+.field-icon.has-thumbnail .field-icon-image { visibility: visible; }
+.field-icon.has-thumbnail .field-icon-default { visibility: hidden; }
 .field-badge { position: absolute; right: 12px; top: 8px; height: 16px; padding: 0 5px; align-content: center; background-color: #151515; border-width: 1px; border-color: #343434; border-radius: 2px; font-size: 10px; white-space: nowrap; pointer-events: none; }
 .field-modified { position: absolute; right: 14px; top: 7px; width: 68px; height: 20px; align-content: center; text-align: right; color: #9a9a9a; font-size: 10px; white-space: nowrap; pointer-events: none; }
 #field-section-enabled { position: absolute; right: 6px; top: 0; width: 18px; height: 32px; }

@@ -77,8 +77,9 @@
     <div class="inspector-row" data-item-key="$key" data-bind-class="$item.kind" focusable="false">
       <div id="field-header" class="inspector-section" data-bind-visible="$item.section" data-bind-class="$item.header">
         <div class="field-accent" data-bind-visible="$item.accent"></div>
-        <div id="field-fold" class="field-fold" data-action="inspector-section">
-          <label class="field-title" data-bind-class="$item.title-tone" data-bind-text="$item.section-title"></label>
+        <div id="field-fold" class="field-fold" data-action="inspector-section" data-bind-class="$item.fold-class">
+          <div id="field-icon" class="field-icon" data-bind-visible="$item.icon-visible"><div id="field-icon-default" class="asset-icon field-icon-default" data-bind-class="$item.default-icon"></div><img id="field-icon-image" class="field-icon-image"></div>
+          <label id="field-title" class="field-title" data-bind-class="$item.title-tone" data-bind-text="$item.section-title"></label>
         </div>
         <button id="field-section" class="field-chevron" data-action="inspector-section" focusable="false" context-menu="none">
           <img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">

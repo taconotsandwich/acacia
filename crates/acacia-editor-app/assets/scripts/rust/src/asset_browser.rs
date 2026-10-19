@@ -60,13 +60,7 @@ impl AssetBrowser {
         elements: &Elements,
         project: &str,
     ) -> Vec<crate::thumbnails::ThumbnailTarget> {
-        let Some(view) = elements
-            .get("asset-scroll")
-            .and_then(|id| snapshot.element(id))
-        else {
-            return Vec::new();
-        };
-        let Some(clip) = view.rect.get().filter(|_| view.visible.get()) else {
+        let Some(clip) = crate::thumbnails::clip(snapshot, elements.get("asset-scroll")) else {
             return Vec::new();
         };
         self.items
@@ -74,21 +68,15 @@ impl AssetBrowser {
             .filter_map(|(slot, image)| {
                 let asset = slot.strip_prefix("image:asset:")?;
                 let container = self.items.get(&format!("preview:asset:{asset}"))?;
-                let record = snapshot.element(container)?;
-                let rect = record.rect.get().filter(|_| record.visible.get())?;
-                (rect.width.get() > 0.0
-                    && rect.height.get() > 0.0
-                    && rect.x < clip.x + clip.width.get()
-                    && rect.x + rect.width.get() > clip.x
-                    && rect.y < clip.y + clip.height.get()
-                    && rect.y + rect.height.get() > clip.y)
-                    .then(|| crate::thumbnails::ThumbnailTarget {
+                crate::thumbnails::shown(snapshot, &clip, container).then(|| {
+                    crate::thumbnails::ThumbnailTarget {
                         canvas,
                         image,
                         container,
                         project: project.into(),
                         asset: asset.into(),
-                    })
+                    }
+                })
             })
             .collect()
     }

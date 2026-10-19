@@ -53,6 +53,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
     let removable = section && cx.node && row.is_removable && !cx.multi;
     let check = section && cx.node && row.enableable;
+    let icon = section && cx.node;
     let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
     UiCollectionRow::new(&row.key)
         .text(
@@ -108,6 +109,18 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         )
         .text("value", &row.value)
         .text("section-title", &row.group)
+        // A node's section shows its component's icon before the title, or
+        // the icon the Add Component picker shows for its kind.
+        .flag("icon-visible", icon)
+        .text("fold-class", if icon { "has-icon" } else { "" })
+        .text(
+            "default-icon",
+            if row.script {
+                "document-text"
+            } else {
+                "document"
+            },
+        )
         .text(
             "title-tone",
             if section && !row.enabled { "dim" } else { "" },

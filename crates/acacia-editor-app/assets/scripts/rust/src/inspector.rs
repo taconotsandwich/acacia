@@ -253,6 +253,7 @@ impl Inspector {
             document,
             &panel,
             &snapshot.presentation.inspector.field_feedback,
+            &snapshot.assets,
             collections,
             elements,
             cx,

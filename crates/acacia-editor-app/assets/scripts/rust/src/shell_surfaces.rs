@@ -57,12 +57,17 @@ impl EditorShell {
         let targets = cx
             .resource::<UiPresentationSnapshot>()
             .map(|snapshot| {
-                self.assets.thumbnails(
+                let project = session.read().snapshot.project_path.clone();
+                let mut targets =
+                    self.assets
+                        .thumbnails(canvas, &snapshot, &self.elements, &project);
+                targets.extend(self.inspector.fields.thumbnails(
                     canvas,
                     &snapshot,
                     &self.elements,
-                    &session.read().snapshot.project_path,
-                )
+                    &project,
+                ));
+                targets
             })
             .unwrap_or_default();
         if let Some(mut thumbnails) = cx.resource_mut::<thumbnails::EditorThumbnails>() {

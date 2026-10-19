@@ -1,9 +1,13 @@
+use std::collections::BTreeMap;
+
 use super::rows::{field_row, RowContext};
 use crate::{
     collection_elements::{CollectionElements, SetStyle},
     elements::Elements,
+    thumbnails::{self, ThumbnailTarget},
 };
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel};
+use acacia_editor::state::AssetEntry;
 use acacia_ui::script::{UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiStyleValue, UiStyleValueData};
 
@@ -14,6 +18,10 @@ const ADD: &str = "inspector-add";
 pub struct Fields {
     swatches: CollectionElements,
     anchors: CollectionElements,
+    /// Each section header's icon image and the box it sits in, by row key.
+    icons: CollectionElements,
+    /// The project image each section header's icon draws, by row key.
+    icon_assets: BTreeMap<String, String>,
     viewport: Option<[f32; 2]>,
     refresh: bool,
 }
@@ -22,12 +30,44 @@ impl Fields {
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
         let mut found = self.swatches.poll(snapshot);
         found.extend(self.anchors.poll(snapshot));
+        found.extend(self.icons.poll(snapshot));
         found
     }
 
     pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
         self.swatches.clear(commands);
         self.anchors.clear(commands);
+        self.icons.clear(commands);
+        self.icon_assets.clear();
+    }
+
+    /// The section header icons shown now, for the thumbnail pipeline to
+    /// draw their images into.
+    pub fn thumbnails(
+        &self,
+        canvas: acacia_core::Entity,
+        snapshot: &UiPresentationSnapshot,
+        elements: &Elements,
+        project: &str,
+    ) -> Vec<ThumbnailTarget> {
+        let Some(clip) = thumbnails::clip(snapshot, elements.get("inspector-fields")) else {
+            return Vec::new();
+        };
+        self.icons
+            .iter()
+            .filter_map(|(slot, image)| {
+                let key = slot.strip_prefix("image:")?;
+                let container = self.icons.get(&format!("icon:{key}"))?;
+                let asset = self.icon_assets.get(key)?;
+                thumbnails::shown(snapshot, &clip, container).then(|| ThumbnailTarget {
+                    canvas,
+                    image,
+                    container,
+                    project: project.into(),
+                    asset: asset.clone(),
+                })
+            })
+            .collect()
     }
 
     /// The Add Component button in the action band, once it is mounted.
@@ -59,6 +99,7 @@ impl Fields {
         document: UiDocumentInstanceId,
         panel: &InspectorPanel,
         feedback: &FieldFeedback,
+        assets: &[AssetEntry],
         collections: &mut UiCollectionRows,
         elements: &Elements,
         cx: RowContext,
@@ -89,6 +130,39 @@ impl Fields {
         }
         self.anchors
             .retain(commands, |_, _, _| add.is_some() && view.is_some());
+        // A component names its icon by project path; one the project does
+        // not hold as an image asset leaves the default icon showing.
+        self.icon_assets = rows
+            .iter()
+            .filter(|row| {
+                cx.node && row.editor_kind == "section-header" && !row.icon_path.is_empty()
+            })
+            .filter_map(|row| {
+                let asset = assets.iter().find(|asset| asset.path == row.icon_path)?;
+                Some((row.key.clone(), asset.id.clone()))
+            })
+            .collect();
+        if let Some(view) = view {
+            for key in self.icon_assets.keys() {
+                for (slot, local) in [("image", "field-icon-image"), ("icon", "field-icon")] {
+                    self.icons.request(
+                        commands,
+                        view,
+                        format!("{slot}:{key}"),
+                        key,
+                        local,
+                        refresh,
+                    );
+                }
+            }
+        }
+        let icon_assets = &self.icon_assets;
+        self.icons.retain(commands, |slot, _, _| {
+            view.is_some()
+                && slot
+                    .split_once(':')
+                    .is_some_and(|(_, key)| icon_assets.contains_key(key))
+        });
         let mut visible = Vec::new();
         if let (Some(view), Some([scroll, height])) = (view, self.viewport) {
             // Unmeasured rows use the 26px estimate; rows measure 24 to 34px.
