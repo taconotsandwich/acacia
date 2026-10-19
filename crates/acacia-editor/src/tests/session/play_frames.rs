@@ -1,7 +1,9 @@
 //! A play session that draws its own frames presents them into a ring the
 //! session makes for the Game View's size and scale, and the ring goes with
 //! the session. A ring's file goes as soon as the session maps it, so a crash
-//! leaves none behind.
+//! leaves none behind. With textures the Game View shares, the ring keeps
+//! its frames on the GPU, and a session that cannot draw into them is
+//! presented through memory instead, which the console says once.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -10,11 +12,12 @@ use acacia_editor_protocol::EditorHostRequest;
 use acacia_node::NodeFile;
 
 use crate::host::EditorHost;
-use crate::play::frame_ring::{ring_directory, FrameRing};
+use crate::play::frame_ring::{ring_directory, FrameRing, FrameStorage};
 use crate::play::{
     PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult,
+    ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,
 };
+use crate::session::{ExportedFrameSlots, FrameSlotExporter};
 
 use super::EditorSession;
 
@@ -23,6 +26,13 @@ type Targets = Arc<Mutex<Vec<PresentTarget>>>;
 
 /// Every size a backend was asked to render a frame at, oldest first.
 type Rendered = Arc<Mutex<Vec<(u32, u32)>>>;
+
+/// The generation of every ring whose slot textures a backend took, oldest
+/// first.
+type Shared = Arc<Mutex<Vec<u64>>>;
+
+/// Every size an exporter made slot textures at, oldest first.
+type Exports = Arc<Mutex<Vec<(u32, u32)>>>;
 
 /// A backend that draws its own frames, as the play child does: every step
 /// presents a frame into the ring it was last told to present into.
@@ -34,6 +44,13 @@ struct PresentingBackend {
     rendered: Rendered,
     fail_enter: bool,
     scripts: bool,
+    shared: Shared,
+    /// Refuse the slot textures the editor shares, as a session that cannot
+    /// map them does.
+    refuse_slots: bool,
+    /// Fail entering a ring on the GPU as unable to draw into its textures,
+    /// as a session on another adapter does.
+    refuse_gpu_enter: bool,
 }
 
 impl PlayModeBackend for PresentingBackend {
@@ -44,14 +61,37 @@ impl PlayModeBackend for PresentingBackend {
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let ring = FrameRing::open(&present.ring_path, present.generation)
             .map_err(|error| PlayError::backend(error.to_string()))?;
+        let shared = self.shared.lock().unwrap().contains(&present.generation);
+        if ring.storage() == FrameStorage::Gpu && !shared {
+            return Err(PlayError::backend(
+                "told to present on the GPU before the ring's textures were shared",
+            ));
+        }
         self.ring = Some(ring);
         self.targets.lock().unwrap().push(present);
         Ok(())
     }
 
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        if self.refuse_slots {
+            return Err(PlayError::FramesNotShared(
+                "the session cannot map the textures".to_owned(),
+            ));
+        }
+        self.shared.lock().unwrap().push(slots.generation);
+        Ok(())
+    }
+
     fn enter(&mut self, world: &NodeFile, _root: &Path) -> Result<PlayStepResult, PlayError> {
-        if self.ring.is_none() {
+        let storage = self.ring.as_ref().map(FrameRing::storage);
+        if storage.is_none() {
             return Err(PlayError::backend("entered without a ring to present into"));
+        }
+        if self.refuse_gpu_enter && storage == Some(FrameStorage::Gpu) {
+            self.ring = None;
+            return Err(PlayError::FramesNotShared(
+                "the textures are on another adapter".to_owned(),
+            ));
         }
         if self.fail_enter {
             self.ring = None;
@@ -131,6 +171,32 @@ impl PlayModeBackend for PresentingBackend {
     }
 }
 
+/// Stands in for the textures the Game View makes: the size they were made
+/// at.
+#[derive(Debug, PartialEq)]
+struct Textures(u32, u32);
+
+/// Makes slot textures as the Game View does, or fails to as a device that
+/// cannot export memory does.
+#[derive(Debug, Default)]
+struct Exporter {
+    exports: Exports,
+    fail: bool,
+}
+
+impl FrameSlotExporter for Exporter {
+    fn export(&self, width: u32, height: u32) -> Result<ExportedFrameSlots, String> {
+        self.exports.lock().unwrap().push((width, height));
+        if self.fail {
+            return Err("the device cannot export memory".to_owned());
+        }
+        Ok(ExportedFrameSlots {
+            memories: Vec::new(),
+            textures: Arc::new(Textures(width, height)),
+        })
+    }
+}
+
 fn presenting_session(backend: PresentingBackend) -> (tempfile::TempDir, EditorSession) {
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) =
@@ -151,6 +217,26 @@ fn viewport(width: u32, height: u32, scale_factor: f64) -> PlayViewport {
 /// The generation of the ring the Game View shows.
 fn shown(session: &EditorSession) -> Option<u64> {
     session.play_frames().map(FrameRing::generation)
+}
+
+/// Where the ring the Game View shows keeps its frames.
+fn storage(session: &EditorSession) -> Option<FrameStorage> {
+    session.play_frames().map(FrameRing::storage)
+}
+
+/// The textures behind the ring the Game View shows.
+fn textures(session: &EditorSession) -> Option<&Textures> {
+    session.play_frame_textures()?.downcast_ref()
+}
+
+/// How often the console said frames go through memory.
+fn memory_reports(session: &EditorSession) -> usize {
+    session
+        .snapshot()
+        .console_entries
+        .iter()
+        .filter(|entry| entry.message.contains("through memory"))
+        .count()
 }
 
 fn target(targets: &Targets, index: usize) -> PresentTarget {
@@ -307,4 +393,126 @@ fn a_frame_rendered_in_play_is_drawn_at_the_size_play_presents_at() {
         [(64, 32), (96, 48), (640, 360)],
         "in Play the frame is drawn at the Game View's size, and outside it at the default"
     );
+}
+
+#[test]
+fn with_textures_to_share_play_presents_into_them_on_the_gpu() {
+    let (targets, shared, exports) = (Targets::default(), Shared::default(), Exports::default());
+    let (_temp, mut session) = presenting_session(PresentingBackend {
+        targets: Arc::clone(&targets),
+        shared: Arc::clone(&shared),
+        ..PresentingBackend::default()
+    });
+    session.set_play_frame_exporter(Arc::new(Exporter {
+        exports: Arc::clone(&exports),
+        fail: false,
+    }));
+    session.set_play_viewport(viewport(64, 32, 1.0)).unwrap();
+    session.enter_play_mode().unwrap();
+    session.step_play_mode(1).unwrap();
+
+    assert_eq!(storage(&session), Some(FrameStorage::Gpu));
+    assert_eq!(textures(&session), Some(&Textures(64, 32)));
+    session.set_play_viewport(viewport(96, 48, 1.0)).unwrap();
+    assert_eq!(
+        textures(&session),
+        Some(&Textures(64, 32)),
+        "the textures shown so far went before the session presented into the new ones"
+    );
+    session.step_play_mode(1).unwrap();
+    assert_eq!(textures(&session), Some(&Textures(96, 48)));
+    assert_eq!(*exports.lock().unwrap(), [(64, 32), (96, 48)]);
+    assert_eq!(
+        *shared.lock().unwrap(),
+        [
+            target(&targets, 0).generation,
+            target(&targets, 1).generation
+        ],
+        "every ring's textures were shared with the session presenting into it"
+    );
+    assert_eq!(memory_reports(&session), 0);
+
+    session.exit_play_mode().unwrap();
+    assert!(
+        session.play_frame_textures().is_none(),
+        "the textures stayed behind the session"
+    );
+}
+
+#[test]
+fn textures_that_cannot_be_made_leave_play_in_memory_and_the_console_says_so_once() {
+    let exports = Exports::default();
+    let (_temp, mut session) = presenting_session(PresentingBackend::default());
+    session.set_console_clear_on_play(false);
+    session.set_play_frame_exporter(Arc::new(Exporter {
+        exports: Arc::clone(&exports),
+        fail: true,
+    }));
+    session.set_play_viewport(viewport(64, 32, 1.0)).unwrap();
+    session.enter_play_mode().unwrap();
+
+    assert_eq!(storage(&session), Some(FrameStorage::Memory));
+    assert!(session.play_frame_textures().is_none());
+    assert_eq!(memory_reports(&session), 1);
+
+    session.exit_play_mode().unwrap();
+    session.enter_play_mode().unwrap();
+    session.set_play_viewport(viewport(96, 48, 1.0)).unwrap();
+    session.step_play_mode(1).unwrap();
+    assert_eq!(storage(&session), Some(FrameStorage::Memory));
+    assert_eq!(
+        *exports.lock().unwrap(),
+        [(64, 32)],
+        "the editor made textures again after they failed once"
+    );
+    assert_eq!(memory_reports(&session), 1, "the console said it twice");
+}
+
+#[test]
+fn a_session_that_cannot_draw_into_the_textures_enters_through_memory() {
+    let (targets, shared) = (Targets::default(), Shared::default());
+    let (_temp, mut session) = presenting_session(PresentingBackend {
+        targets: Arc::clone(&targets),
+        shared: Arc::clone(&shared),
+        refuse_gpu_enter: true,
+        ..PresentingBackend::default()
+    });
+    session.set_play_frame_exporter(Arc::new(Exporter::default()));
+    session.set_play_viewport(viewport(64, 32, 1.0)).unwrap();
+    session.enter_play_mode().unwrap();
+    session.step_play_mode(1).unwrap();
+
+    let (on_gpu, in_memory) = (target(&targets, 0), target(&targets, 1));
+    assert_eq!(*shared.lock().unwrap(), [on_gpu.generation]);
+    assert!(
+        !on_gpu.ring_path.exists(),
+        "the ring the session refused left its file behind"
+    );
+    assert_eq!(storage(&session), Some(FrameStorage::Memory));
+    assert_eq!(shown(&session), Some(in_memory.generation));
+    assert!(session.play_frame_textures().is_none());
+    assert_eq!(memory_reports(&session), 1);
+}
+
+#[test]
+fn a_session_that_refuses_the_textures_is_told_to_present_through_memory() {
+    let (targets, shared) = (Targets::default(), Shared::default());
+    let (_temp, mut session) = presenting_session(PresentingBackend {
+        targets: Arc::clone(&targets),
+        shared: Arc::clone(&shared),
+        refuse_slots: true,
+        ..PresentingBackend::default()
+    });
+    session.set_play_frame_exporter(Arc::new(Exporter::default()));
+    session.set_play_viewport(viewport(64, 32, 1.0)).unwrap();
+    session.enter_play_mode().unwrap();
+
+    assert_eq!(
+        targets.lock().unwrap().len(),
+        1,
+        "the session was told to present into a ring whose textures it refused"
+    );
+    assert!(shared.lock().unwrap().is_empty());
+    assert_eq!(storage(&session), Some(FrameStorage::Memory));
+    assert_eq!(memory_reports(&session), 1);
 }

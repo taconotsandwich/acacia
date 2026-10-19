@@ -80,6 +80,8 @@ pub(super) struct DeviceOwner {
     // loader without paying a proc-address lookup per command.
     dynamic_rendering: Option<ash::khr::dynamic_rendering::Device>,
     draw_indirect_count: Option<ash::khr::draw_indirect_count::Device>,
+    #[cfg(unix)]
+    external_memory_fd: Option<ash::khr::external_memory_fd::Device>,
     instance: Arc<VulkanInstance>,
 }
 
@@ -246,6 +248,10 @@ impl VulkanDevice {
         let draw_indirect_count = extension_names
             .contains(&ash::khr::draw_indirect_count::NAME)
             .then(|| ash::khr::draw_indirect_count::Device::new(instance.raw(), &device));
+        #[cfg(unix)]
+        let external_memory_fd = extension_names
+            .contains(&ash::khr::external_memory_fd::NAME)
+            .then(|| ash::khr::external_memory_fd::Device::new(instance.raw(), &device));
 
         let owner = Arc::new(DeviceOwner {
             device,
@@ -267,6 +273,8 @@ impl VulkanDevice {
             swapchain_mutable_format_enabled,
             dynamic_rendering,
             draw_indirect_count,
+            #[cfg(unix)]
+            external_memory_fd,
             instance,
         });
 
@@ -413,6 +421,11 @@ impl DeviceOwner {
 
     pub(super) fn draw_indirect_count(&self) -> Option<&ash::khr::draw_indirect_count::Device> {
         self.draw_indirect_count.as_ref()
+    }
+
+    #[cfg(unix)]
+    pub(super) fn external_memory_fd(&self) -> Option<&ash::khr::external_memory_fd::Device> {
+        self.external_memory_fd.as_ref()
     }
 
     pub(super) fn independent_blend(&self) -> bool {

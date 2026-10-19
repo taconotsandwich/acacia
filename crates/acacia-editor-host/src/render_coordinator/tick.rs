@@ -80,7 +80,7 @@ impl RenderCoordinator {
             game_view_surface_metrics(metrics.game_view, metrics.world, session.game_view_size());
         let mut step_error = None;
         let mut play_world_changed = false;
-        session.set_play_world_view(play_world_view(session, published, dock));
+        session.set_play_world_view(play_world_view(published, dock));
         if stepping && (viewport_visible || game_view_visible) {
             let current = session.play_viewport();
             let viewport = shared_game_view_surface.map(|surface| surface.play_viewport(current));
@@ -134,8 +134,6 @@ impl RenderCoordinator {
                     None,
                     session.game_view_size(),
                 ),
-                stepping,
-                live_frame: live_frame.as_ref(),
                 playing,
             },
         });
@@ -162,16 +160,11 @@ impl RenderCoordinator {
 }
 
 /// What the panels shown read of the running world: the Hierarchy its tree,
-/// the Inspector the node it targets, and a view that draws the world its
-/// transforms and UI canvases. A session that draws its own frames shows
-/// them in the Game View, so only a scene view draws its world then.
-fn play_world_view(
-    session: &EditorSession,
-    published: &EditorPanelSnapshot,
-    dock: &DockState,
-) -> Option<PlayWorldView> {
-    let draws_world = dock.is_viewport_visible()
-        || (dock.is_game_view_visible() && session.play_frames().is_none());
+/// the Inspector the node it targets, and the scene view its transforms and
+/// UI canvases. The Game View shows the frames the session draws, and reads
+/// nothing of the world.
+fn play_world_view(published: &EditorPanelSnapshot, dock: &DockState) -> Option<PlayWorldView> {
+    let draws_world = dock.is_viewport_visible();
     let inspect = (dock.is_panel_visible(INSPECTOR) && published.inspector_target_type == "node")
         .then(|| uuid::Uuid::parse_str(&published.inspector_target_id).ok())
         .flatten();

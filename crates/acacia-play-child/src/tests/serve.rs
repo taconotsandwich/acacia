@@ -1,7 +1,6 @@
 //! Service-loop cases: every trait method must survive a full round trip
-//! through `serve::run` over in-memory pipes, and the loop must stay alive
-//! through input it cannot read. The game's own loop is covered in
-//! `play_loop`.
+//! through `serve::run` over in-memory pipes. Input the loop cannot read is
+//! covered in `input`, and the game's own loop in `play_loop`.
 
 use std::io::Cursor;
 
@@ -15,6 +14,8 @@ use acacia_editor_play::{
 use crate::serve;
 
 use super::{DefaultOnlyBackend, RecordingBackend};
+
+mod input;
 
 const PROJECT_ROOT: &str = "/projects/demo";
 
@@ -35,8 +36,13 @@ fn drive(requests: Vec<Request>, backend: &mut dyn PlayModeBackend) -> Vec<Respo
 /// Serve raw input, so a case can hand the loop something that is not a frame.
 fn drive_lines(input: &str, backend: &mut dyn PlayModeBackend) -> Vec<ResponseEnvelope> {
     let mut output = Vec::new();
-    serve::run(Cursor::new(input.as_bytes().to_vec()), &mut output, backend)
-        .expect("the service loop must not fail on in-memory pipes");
+    serve::run(
+        Cursor::new(input.as_bytes().to_vec()),
+        &mut output,
+        backend,
+        None,
+    )
+    .expect("the service loop must not fail on in-memory pipes");
     let output = String::from_utf8(output).expect("the loop must write utf-8 frames");
     output
         .lines()
@@ -416,6 +422,39 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
     }
 }
 
+#[test]
+fn frame_slots_are_refused_on_the_wire_by_a_child_without_a_frame_channel() {
+    let mut backend = RecordingBackend {
+        active: true,
+        ..RecordingBackend::default()
+    };
+
+    let envelopes = drive(
+        vec![
+            Request::ShareFrameSlots { generation: 3 },
+            Request::IsActive,
+        ],
+        &mut backend,
+    );
+
+    match &envelopes[0].response {
+        Response::Ack(Err(PlayError::FramesNotShared(message))) => assert!(
+            message.contains("no frame handle channel"),
+            "the refusal must say why the slots cannot arrive, got {message:?}"
+        ),
+        other => panic!("expected a sharing refusal, got {other:?}"),
+    }
+    match &envelopes[1].response {
+        Response::Flag(active) => assert!(*active, "the loop must keep serving"),
+        other => panic!("expected the active flag, got {other:?}"),
+    }
+    assert!(
+        backend.calls.is_empty(),
+        "no slots reached the backend, so it must not be asked to use them: {:?}",
+        backend.calls
+    );
+}
+
 /// Frame `envelopes` as they are, one-way messages included.
 fn frames(envelopes: Vec<RequestEnvelope>) -> String {
     envelopes
@@ -506,89 +545,6 @@ fn a_refused_one_way_input_is_reported_by_the_next_answer_with_logs() {
         ),
         other => panic!("expected the step result, got {other:?}"),
     }
-}
-
-#[test]
-fn a_line_that_is_not_a_request_is_answered_and_the_loop_keeps_serving() {
-    let mut backend = RecordingBackend::default();
-
-    let valid = ipc::encode(&RequestEnvelope::call(7, Request::Step { frames: 2 }))
-        .expect("a request must encode");
-    let input = format!("not json\n\n{{\"id\":1}}\n{valid}");
-
-    let envelopes = drive_lines(&input, &mut backend);
-
-    assert_eq!(envelopes.len(), 4, "every line must be answered");
-    for envelope in &envelopes[..3] {
-        assert!(
-            envelope.id.is_none(),
-            "an unreadable frame carries no id to echo, got {:?}",
-            envelope.id
-        );
-        match &envelope.response {
-            Response::Invalid(message) => assert!(
-                !message.is_empty(),
-                "an unreadable frame must be answered with a reason"
-            ),
-            other => panic!("expected an invalid-frame answer, got {other:?}"),
-        }
-    }
-    assert_eq!(envelopes[3].id, Some(7));
-    match &envelopes[3].response {
-        Response::Step(Ok(result)) => assert_eq!(result.frame, 20),
-        other => panic!("expected the step after the bad lines, got {other:?}"),
-    }
-    assert_eq!(
-        backend.calls,
-        ["step(2)"],
-        "only the readable frame may reach the backend"
-    );
-}
-
-#[test]
-fn bytes_that_are_not_text_are_answered_and_the_loop_keeps_serving() {
-    let mut backend = RecordingBackend::default();
-    let valid =
-        ipc::encode(&RequestEnvelope::call(5, Request::IsActive)).expect("a request must encode");
-
-    let mut input = b"\xff\xfe\n".to_vec();
-    input.extend_from_slice(valid.as_bytes());
-    let mut output = Vec::new();
-    serve::run(Cursor::new(input), &mut output, &mut backend)
-        .expect("bytes that are not text must not end the session");
-
-    let output = String::from_utf8(output).expect("the loop must write utf-8 frames");
-    let envelopes: Vec<ResponseEnvelope> = output
-        .lines()
-        .map(|line| ipc::decode(line).expect("every answer must decode"))
-        .collect();
-    assert_eq!(envelopes.len(), 2, "both lines must be answered");
-    assert!(envelopes[0].id.is_none());
-    assert!(matches!(envelopes[0].response, Response::Invalid(_)));
-    assert_eq!(envelopes[1].id, Some(5));
-    assert!(matches!(envelopes[1].response, Response::Flag(false)));
-}
-
-#[test]
-fn end_of_input_ends_the_loop_without_an_answer() {
-    let mut backend = RecordingBackend::default();
-
-    assert!(drive_lines("", &mut backend).is_empty());
-    assert!(backend.calls.is_empty());
-}
-
-#[test]
-fn a_final_frame_without_its_newline_is_still_served() {
-    let mut backend = RecordingBackend::default();
-
-    let frame = ipc::encode(&RequestEnvelope::call(3, Request::Step { frames: 1 }))
-        .expect("a request must encode");
-
-    let envelopes = drive_lines(frame.trim_end(), &mut backend);
-
-    assert_eq!(envelopes.len(), 1);
-    assert_eq!(envelopes[0].id, Some(3));
-    assert_eq!(backend.calls, ["step(1)"]);
 }
 
 #[test]

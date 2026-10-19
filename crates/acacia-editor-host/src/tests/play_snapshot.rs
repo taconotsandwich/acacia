@@ -4,7 +4,7 @@ use std::rc::Rc;
 use crate::play_presentation::PlayPresentation;
 use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use crate::test_play_backend::{session, Backend};
-use crate::viewport::{gpu_ready_or_skip, ViewportRenderer};
+use crate::viewport::ViewportRenderer;
 use acacia_ecs::LocalTransform2D;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::play::PlaySessionState;
@@ -26,7 +26,7 @@ fn render() -> RenderCoordinator {
 }
 
 /// A world of 2D nodes, each at its position.
-fn world_2d(nodes: &[(Uuid, [f32; 2])]) -> NodeFile {
+pub(super) fn world_2d(nodes: &[(Uuid, [f32; 2])]) -> NodeFile {
     NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
@@ -59,7 +59,7 @@ fn world_2d(nodes: &[(Uuid, [f32; 2])]) -> NodeFile {
 }
 
 /// Where the renderer's world puts the node.
-fn position(renderer: &ViewportRenderer, id: Uuid) -> Vec2 {
+pub(super) fn position(renderer: &ViewportRenderer, id: Uuid) -> Vec2 {
     let world = &renderer.app.world;
     let entity = world.lookup_by_id(id).unwrap();
     let transform = world.get_component::<LocalTransform2D>(entity).unwrap();
@@ -76,53 +76,9 @@ fn reports(session: &EditorSession, id: Uuid) -> usize {
         .count()
 }
 
-#[test]
-fn a_game_view_capture_shows_the_known_nodes_and_reports_an_unknown_one_once() {
-    let known = Uuid::new_v4();
-    let unknown = Uuid::new_v4();
-    let mut session = session(Backend {
-        live: Some(world_2d(&[(unknown, [1.0, 1.0]), (known, [4.0, 5.0])])),
-        ..Backend::default()
-    });
-    session.enter_play_mode().unwrap();
-    let render = render();
-    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
-        render.shutdown();
-        return;
-    }
-    render
-        .seed_play_world(&world_2d(&[(known, [0.0, 0.0])]))
-        .unwrap();
-
-    let (_, width, height) = render
-        .capture_session_game_view(&mut session, Some(64), Some(36))
-        .expect("a node the view cannot show does not fail the capture");
-    assert_eq!((width, height), (64, 36));
-    assert_eq!(
-        position(&render.state().game_view, known),
-        Vec2::new(4.0, 5.0)
-    );
-    assert_eq!(
-        reports(&session, unknown),
-        1,
-        "the skipped node is reported"
-    );
-    render
-        .capture_session_game_view(&mut session, Some(64), Some(36))
-        .expect("the next capture succeeds too");
-    assert_eq!(
-        reports(&session, unknown),
-        1,
-        "the skipped node is reported once"
-    );
-
-    session.exit_play_mode().unwrap();
-    render.shutdown();
-}
-
 /// A step, as StepFrame and the toolbar's Step take one, shows the running
-/// game's frame on both play surfaces and reports a node they cannot show
-/// once, as a tick does, rather than failing the step.
+/// game's frame in the scene view and reports a node it cannot show once,
+/// as a tick does, rather than failing the step.
 #[test]
 fn a_step_shows_the_known_nodes_and_reports_an_unknown_one_once() {
     let known = Uuid::new_v4();
@@ -146,10 +102,6 @@ fn a_step_shows_the_known_nodes_and_reports_an_unknown_one_once() {
     assert_eq!(status.state, PlaySessionState::Paused);
     assert_eq!(
         position(&render.state().viewport, known),
-        Vec2::new(4.0, 5.0)
-    );
-    assert_eq!(
-        position(&render.state().game_view, known),
         Vec2::new(4.0, 5.0)
     );
     assert_eq!(

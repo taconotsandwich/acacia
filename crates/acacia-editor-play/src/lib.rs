@@ -26,6 +26,10 @@ pub mod ipc;
 // neither side waits on the other.
 pub mod frame_ring;
 
+// When both processes share one adapter, the ring's slots are GPU textures, and
+// their memory reaches the child over a channel beside the wire too.
+pub mod frame_handles;
+
 // The host side of that wire: a backend that answers every trait call by asking
 // a child process. It sits beside the trait, not behind a feature, so a host
 // installs an out-of-process backend exactly the way it installs an in-process
@@ -46,6 +50,7 @@ mod cursor;
 mod world_diff;
 
 pub use cursor::{PlayCursor, PlayCursorLock};
+pub use frame_handles::SharedFrameSlots;
 pub use play_child::PlayChild;
 pub use world_diff::{
     PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView,
@@ -381,6 +386,11 @@ pub enum PlayError {
         project_root: PathBuf,
         reason: String,
     },
+    /// The session cannot use the GPU textures a ring's slots live in: the
+    /// processes run on different adapters, or a driver refused the memory.
+    /// A host shows the session's frames through a ring in memory instead.
+    #[error("the play session cannot share frame textures: {0}")]
+    FramesNotShared(String),
     #[error("{0}")]
     Backend(String),
 }
@@ -569,6 +579,17 @@ pub trait PlayModeBackend: std::fmt::Debug {
         let _ = present;
         Err(PlayError::backend(
             "this play backend does not present frames",
+        ))
+    }
+
+    /// Take the memory of the GPU textures behind the slots of the ring
+    /// `slots.generation` names, before that ring is presented into. A backend
+    /// that cannot use them answers [`PlayError::FramesNotShared`], here or
+    /// when the ring is presented into.
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        let _ = slots;
+        Err(PlayError::FramesNotShared(
+            "this play backend does not take frame textures".to_string(),
         ))
     }
 

@@ -5,9 +5,8 @@ use acacia_editor::session::EditorSession;
 
 use crate::viewport_contract::Presentation;
 
-/// How long a capture waits for a session that draws its own frames to
-/// present one at the capture's size: as long as the session's own answers
-/// may take.
+/// How long a capture waits for the play session to present a frame at the
+/// capture's size: as long as the session's own answers may take.
 const PRESENTED_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
 
 impl super::RenderCoordinator {
@@ -17,36 +16,28 @@ impl super::RenderCoordinator {
         width: Option<u32>,
         height: Option<u32>,
     ) -> Result<(Vec<u8>, u32, u32), String> {
-        let (capture_width, capture_height) = capture_size(width, height, self.game_view_size());
+        let (capture_width, capture_height) =
+            capture_size(width, height, self.game_view_frame_size(session));
         if session.play_session_state().is_active() {
             session.set_play_viewport(acacia_editor::play::PlayViewport {
                 width: capture_width,
                 height: capture_height,
                 ..session.play_viewport()
             })?;
-            if session.play_frames().is_some() {
-                return self.capture_presented_game_view(session, capture_width, capture_height);
+            if session.play_frames().is_none() {
+                return Err("the play session draws no frames for the Game View to show".into());
             }
-            let frame = session.play_frame()?;
-            let mut report = |error: String| {
-                session
-                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "play"));
-            };
-            self.capture_game_view(
-                width,
-                height,
-                super::GameViewCapture::Play(&frame, &mut report),
-            )
+            self.capture_presented_game_view(session, capture_width, capture_height)
         } else {
             let world = session
                 .to_node_file()
                 .map_err(|err| format!("game view serialize failed: {err}"))?;
-            self.capture_game_view(width, height, super::GameViewCapture::Authoring(&world))
+            self.capture_game_view(width, height, &world)
         }
     }
 
-    /// The frame a session that draws its own frames presented at the
-    /// capture's size, read back as the Game View shows it.
+    /// The frame the session presented at the capture's size, read back as
+    /// the Game View shows it.
     fn capture_presented_game_view(
         &self,
         session: &mut EditorSession,
@@ -69,7 +60,10 @@ impl super::RenderCoordinator {
                 return Err("play stopped before it presented a frame".to_string());
             };
             if at_size(ring) {
-                match state.game_view.present_ring_frame(ring) {
+                match state
+                    .game_view
+                    .present_ring_frame(ring, session.play_frame_textures())
+                {
                     Presentation::Published(_) => break,
                     Presentation::Unavailable if state.game_view.shows_ring_frame(ring) => break,
                     Presentation::Unavailable => {

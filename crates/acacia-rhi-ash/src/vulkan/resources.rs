@@ -18,6 +18,7 @@ use super::{
     error::resource_error,
     formats::native_texture_format,
     image, mappings,
+    sharing::SharedImageMemory,
 };
 
 pub(super) struct NativeBuffer {
@@ -39,6 +40,8 @@ pub(super) struct NativeTexture {
     // this tracked requirement and owns the transition; presentation must not inject it.
     pub required_final_layout: Option<vk::ImageLayout>,
     pub destroy_image: bool,
+    /// The memory of a texture another process maps, bound outside the allocator.
+    pub shared: Option<SharedImageMemory>,
     pub(super) owner: Arc<DeviceOwner>,
 }
 
@@ -191,6 +194,7 @@ impl VulkanDevice {
             surface_frame: Mutex::new(None),
             required_final_layout: None,
             destroy_image: true,
+            shared: None,
             owner: Arc::clone(&self.owner),
         };
         // SAFETY: value was created by this logical device and remains alive in native.
@@ -397,7 +401,7 @@ impl VulkanDevice {
     }
 }
 
-fn native_format(
+pub(super) fn native_format(
     owner: &DeviceOwner,
     format: TextureFormat,
     object: &'static str,

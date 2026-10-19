@@ -37,7 +37,7 @@ pub(super) fn handle(
                 let render = services.render();
                 let size = match view {
                     View::World => render.viewport_size(),
-                    View::Game => render.game_view_size(),
+                    View::Game => render.game_view_frame_size(&services.session().borrow()),
                 };
                 let (x, y) = panel_point_to_buffer_px(
                     rect.width.get(),

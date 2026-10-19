@@ -1,4 +1,6 @@
+use std::any::Any;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::{
     play::{
@@ -10,7 +12,7 @@ use crate::{
     state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot},
 };
 
-use super::{PlayFrame, PlayStatus};
+use super::{FrameSlotExporter, PlayFrame, PlayStatus};
 
 impl EditorSession {
     pub fn install_play_backend<B>(&mut self, backend: B) -> Result<(), String>
@@ -173,16 +175,31 @@ impl EditorSession {
         }
     }
 
-    /// The ring holding the newest frame a session that draws its own frames
-    /// presented, which the Game View shows in place of drawing the game. It
-    /// is `None` while the editor draws the game itself.
+    /// The ring holding the newest frame the play session presented, which
+    /// is what the Game View shows of Play. It is `None` while no session
+    /// presents frames, and the Game View then shows none.
     pub fn play_frames(&self) -> Option<&FrameRing> {
         self.play.frames()
     }
 
-    /// The size a session that draws its own frames draws them at, which a
-    /// frame rendered in Play is drawn at too. It is `None` while the editor
-    /// draws the game itself.
+    /// The textures behind the slots of the ring [`Self::play_frames`]
+    /// returns, as the exporter made them, when that ring keeps its frames on
+    /// the GPU.
+    pub fn play_frame_textures(&self) -> Option<&(dyn Any + Send + Sync)> {
+        self.play.frame_textures()
+    }
+
+    /// Let the rings Play presents into keep their frames in GPU textures
+    /// `exporter` makes on the device the Game View samples them with, so no
+    /// frame goes through memory. The first session that cannot use them
+    /// turns this off for as long as the editor runs.
+    pub fn set_play_frame_exporter(&mut self, exporter: Arc<dyn FrameSlotExporter>) {
+        self.play.set_frame_exporter(exporter);
+    }
+
+    /// The size the play session draws its frames at, which a frame rendered
+    /// in Play is drawn at too. It is `None` while no session presents
+    /// frames.
     pub fn play_frame_size(&self) -> Option<(u32, u32)> {
         self.play.frame_size()
     }

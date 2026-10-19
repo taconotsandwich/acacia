@@ -21,6 +21,7 @@ pub mod runtime_texture;
 pub mod sampler_cache;
 mod selection;
 pub mod shader_module_store;
+mod shared_texture;
 pub(crate) mod slot_map;
 pub mod surface;
 #[doc(hidden)]
@@ -30,11 +31,14 @@ pub mod texture_pool;
 pub mod texture_store;
 pub mod timestamp_query;
 
+#[cfg(target_os = "macos")]
+pub use acacia_rhi::MachSendRight;
 pub use acacia_rhi::{
     AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
     FactQuality, GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId,
-    PowerClass, QueueCapabilities, QueueInfo, SoftwareAdapterPolicy, SubmissionId, SurfaceIssue,
-    TimestampResults, TransferStatistics, VideoDecodeProfile,
+    PowerClass, QueueCapabilities, QueueInfo, SharedMemoryHandle, SharedTextureMemory,
+    SoftwareAdapterPolicy, SubmissionId, SurfaceIssue, TimestampResults, TransferStatistics,
+    VideoDecodeProfile,
 };
 
 #[cfg(any(
@@ -105,8 +109,8 @@ pub use selection::{
 pub use shader_module_store::ShaderModuleStore;
 pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};
 pub use texture_exchange::{
-    texture_exchange, ExchangeFrame, ExchangeSlot, TextureConsumer, TextureExchangeDescriptor,
-    TextureProducer, MAX_TEXTURE_EXCHANGE_SLOTS,
+    texture_exchange, texture_exchange_over, ExchangeFrame, ExchangeSlot, TextureConsumer,
+    TextureExchangeDescriptor, TextureProducer, MAX_TEXTURE_EXCHANGE_SLOTS,
 };
 pub use texture_pool::TexturePool;
 pub use texture_store::{TextureDescriptor, TextureStore};

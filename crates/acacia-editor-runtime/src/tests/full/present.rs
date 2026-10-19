@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor_play::frame_ring::FrameRing;
+use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::PresentTarget;
 use acacia_gpu::test_helpers::{gpu_requirement, gpu_test_adapter_policy, GpuRequirement};
 
@@ -29,7 +29,8 @@ fn present_target(
     scale: f64,
 ) -> (FrameRing, PresentTarget) {
     let ring_path = root.join(format!("game-{generation}.ring"));
-    let ring = FrameRing::create(&ring_path, generation, width, height).unwrap();
+    let ring =
+        FrameRing::create(&ring_path, generation, width, height, FrameStorage::Memory).unwrap();
     (
         ring,
         PresentTarget {

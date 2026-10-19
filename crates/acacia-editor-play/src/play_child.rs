@@ -14,6 +14,7 @@ use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
     PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    SharedFrameSlots,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -24,6 +25,9 @@ pub struct PlayChild {
     /// Where the session shows its frames. A session restarted for a Rust
     /// script reload keeps it; only an exit ends it.
     present: Option<PresentTarget>,
+    /// The memory of the GPU slots of a ring, which a restarted child gets
+    /// again ahead of the target naming that ring.
+    frame_slots: Option<SharedFrameSlots>,
     project_root: Option<PathBuf>,
     /// The mode the host last set, so a session restarted under it -- a Rust
     /// script reload -- keeps running the way the host left it.
@@ -51,6 +55,9 @@ impl PlayChild {
         let mut child = IpcPlayBackend::spawn(&executable)?;
         if let Some(viewport) = self.viewport {
             child.set_viewport(viewport)?;
+        }
+        if let Some(slots) = &self.frame_slots {
+            child.share_frame_slots(clone_slots(slots)?)?;
         }
         if let Some(present) = &self.present {
             child.set_present(present.clone())?;
@@ -103,6 +110,7 @@ impl PlayModeBackend for PlayChild {
 
     fn exit(&mut self) -> Result<(), PlayError> {
         self.present = None;
+        self.frame_slots = None;
         self.stop_child()
     }
 
@@ -188,6 +196,14 @@ impl PlayModeBackend for PlayChild {
             child.set_present(present.clone())?;
         }
         self.present = Some(present);
+        Ok(())
+    }
+
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        if let Some(child) = &mut self.child {
+            child.share_frame_slots(clone_slots(&slots)?)?;
+        }
+        self.frame_slots = Some(slots);
         Ok(())
     }
 
@@ -295,4 +311,10 @@ fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
         return Ok(PathBuf::from(path));
     }
     installed_child()
+}
+
+fn clone_slots(slots: &SharedFrameSlots) -> Result<SharedFrameSlots, PlayError> {
+    slots.try_clone().map_err(|error| {
+        PlayError::FramesNotShared(format!("the frame slot handles cannot be copied: {error}"))
+    })
 }

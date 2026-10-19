@@ -32,11 +32,13 @@ use std::time::{Duration, Instant};
 use acacia_node::{NodeData, NodeFile};
 use acacia_process_supervisor::LineChannel;
 
+use crate::frame_handles::FrameHandleSender;
 use crate::ipc::{Request, Response};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
     PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    SharedFrameSlots,
 };
 
 use channel::Channel;
@@ -73,6 +75,10 @@ pub struct IpcPlayBackend {
     /// to write a request, so the pipes live behind a cell. Nothing reenters a
     /// call, so the borrow is never contended.
     channel: RefCell<Channel>,
+    /// The channel the child takes frame slot memory over, when this platform
+    /// has one and the child was spawned with it.
+    frames: Option<FrameHandleSender>,
+    timeout: Duration,
 }
 
 impl IpcPlayBackend {
@@ -99,9 +105,26 @@ impl IpcPlayBackend {
         command: &mut Command,
         timeout: Duration,
     ) -> Result<Self, PlayError> {
-        let channel = LineChannel::spawn(command, timeout).map_err(PlayError::backend)?;
+        // Without the channel, Play shows its frames through the ring's CPU
+        // copy.
+        let mut frames = match FrameHandleSender::for_child(command) {
+            Ok(frames) => Some(frames),
+            Err(error) => {
+                if error.kind() != std::io::ErrorKind::Unsupported {
+                    tracing::warn!("the play child gets no frame handle channel: {error}");
+                }
+                None
+            }
+        };
+        let channel =
+            Channel::new(LineChannel::spawn(command, timeout).map_err(PlayError::backend)?);
+        if let (Some(frames), Some(pid)) = (frames.as_mut(), channel.child_id()) {
+            frames.spawned(pid);
+        }
         Ok(Self {
-            channel: RefCell::new(Channel::new(channel)),
+            channel: RefCell::new(channel),
+            frames,
+            timeout,
         })
     }
 
@@ -126,6 +149,8 @@ impl IpcPlayBackend {
             channel: RefCell::new(Channel::new(LineChannel::over_transport(
                 answers, requests, timeout,
             ))),
+            frames: None,
+            timeout,
         }
     }
 
@@ -342,6 +367,24 @@ impl PlayModeBackend for IpcPlayBackend {
 
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         self.ack(Request::SetPresent { present })
+    }
+
+    /// The memories go over the frame handle channel, and the request that
+    /// follows them tells the child to take them.
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        let Some(frames) = self.frames.as_mut() else {
+            return Err(PlayError::FramesNotShared(
+                "the play child has no frame handle channel".to_string(),
+            ));
+        };
+        frames.send(&slots, self.timeout).map_err(|error| {
+            PlayError::FramesNotShared(format!(
+                "the frame slots did not reach the play child: {error}"
+            ))
+        })?;
+        self.ack(Request::ShareFrameSlots {
+            generation: slots.generation,
+        })
     }
 
     fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {

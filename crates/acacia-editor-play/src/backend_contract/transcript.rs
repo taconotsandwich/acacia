@@ -23,6 +23,7 @@ use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,
     PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    SharedFrameSlots,
 };
 
 /// The step a fresh backend is recorded as, so a transcript shows where one
@@ -270,6 +271,17 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        let call = format!(
+            "share_frame_slots({} slots @ generation {})",
+            slots.memories.len(),
+            slots.generation
+        );
+        let result = self.backend.share_frame_slots(slots);
+        self.note(call, ack(&result));
+        result
+    }
+
     fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
         let result = self.backend.set_run_mode(mode);
         self.note(format!("set_run_mode({mode:?})"), ack(&result));
@@ -376,6 +388,7 @@ fn failure(error: &PlayError) -> String {
         PlayError::AlreadyActive => "already-active",
         PlayError::NativePluginNotBuilt { .. } => "native-plugin-not-built",
         PlayError::NativeScriptsNotBuilt { .. } => "native-scripts-not-built",
+        PlayError::FramesNotShared(_) => "frames-not-shared",
         PlayError::Backend(_) => "backend",
     };
     format!("error {kind}: {error}")

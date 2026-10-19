@@ -3,7 +3,7 @@ use std::path::Path;
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
     PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
+    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_node::{load_node_file_into_world, NodeComponentRegistry, NodeData, NodeFile};
 use acacia_paths::AcaciaPaths;
@@ -266,7 +266,7 @@ impl RuntimePlayBackend {
             }
             #[cfg(feature = "editor-package-acacia-rendering")]
             if let Some(present) = self.present.as_ref() {
-                super::present::open(&mut app.world, present)?;
+                super::present::open(&mut app.world, present, &mut self.frame_slots)?;
             }
 
             let entity_count = load.all_entities.len();
@@ -375,6 +375,24 @@ impl PlayModeBackend for RuntimePlayBackend {
         }
     }
 
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        self.ensure_drivable()?;
+        #[cfg(not(feature = "editor-package-acacia-rendering"))]
+        {
+            let _ = slots;
+            Err(PlayError::FramesNotShared(
+                "this play backend was built without rendering, so it draws no frames to share"
+                    .to_string(),
+            ))
+        }
+
+        #[cfg(feature = "editor-package-acacia-rendering")]
+        {
+            self.frame_slots = Some(slots);
+            Ok(())
+        }
+    }
+
     fn enter(
         &mut self,
         node_file: &NodeFile,
@@ -426,6 +444,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn exit(&mut self) -> Result<(), PlayError> {
         self.present = None;
+        self.frame_slots = None;
         if self.cleanup_pending.is_some() {
             return self.retry_pending_cleanup();
         }

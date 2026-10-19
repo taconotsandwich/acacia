@@ -82,8 +82,6 @@ pub struct GameViewSurfaceDrive<'a> {
     pub session: &'a EditorSession,
     pub visible: bool,
     pub render_surface: Option<RenderBufferMetrics>,
-    pub stepping: bool,
-    pub live_frame: Option<&'a PlayFrame>,
     pub playing: bool,
 }
 
@@ -124,7 +122,6 @@ impl RenderCoordinator {
             active_asset_preview,
             timeline_scrub,
             viewport_play_generation,
-            game_view_play_generation,
             extension_gizmos,
             ..
         } = &mut *state;
@@ -151,7 +148,6 @@ impl RenderCoordinator {
             game_view,
             game_view_requests,
             game_view_measured,
-            game_view_play_generation,
             timeline_scrub.is_active(),
         );
         VisibleSurfaceTick {
@@ -492,23 +488,37 @@ fn drive_game_view_surface(
     renderer: &mut ViewportRenderer,
     frame_requests: &mut u8,
     measured: &mut bool,
-    drawn_generation: &mut Option<u64>,
     scrubbing: bool,
 ) -> GameViewSurfaceTick {
     let GameViewSurfaceDrive {
         session,
         visible,
         render_surface,
-        stepping,
-        live_frame,
         playing,
     } = input;
-    let content_pending = visible && viewport_needs_startup_render(&renderer.startup_stats());
-    let drive_continuously = (stepping && visible) || content_pending;
-    let live_frame = live_frame.filter(|frame| Some(frame.generation) != *drawn_generation);
-    let live_frame_available = live_frame.is_some();
-    let mut size_changed = false;
 
+    // Play is shown as the session drew it, and the editor's own copy of the
+    // game neither runs, draws nor follows the running world. A hidden view
+    // leaves the newest frame in the ring for when it is shown again, and a
+    // session that presents no frames leaves the view without one.
+    if playing {
+        let frame = match session.play_frames().filter(|_| visible) {
+            Some(ring) => match renderer.present_ring_frame(ring, session.play_frame_textures()) {
+                Presentation::Published(surface) => Some(surface),
+                Presentation::Busy | Presentation::Unavailable => None,
+            },
+            None => keep_presentation(renderer, visible),
+        };
+        return GameViewSurfaceTick {
+            advanced: frame.is_some(),
+            frame,
+            camera_status: session.play_camera_status().map(str::to_owned),
+            play_error: None,
+        };
+    }
+
+    let drive_continuously = visible && viewport_needs_startup_render(&renderer.startup_stats());
+    let mut size_changed = false;
     if let Some(metrics) = render_surface.filter(|_| visible) {
         *measured = true;
         let (width, height) = metrics.size();
@@ -520,26 +530,6 @@ fn drive_game_view_surface(
         }
     }
 
-    // A session that draws its own frames is shown as it drew them, and the
-    // renderer draws no game of its own. A hidden view leaves the newest
-    // frame in the ring for when it is shown again.
-    if let Some(ring) = session.play_frames() {
-        let frame = if visible {
-            match renderer.present_ring_frame(ring) {
-                Presentation::Published(surface) => Some(surface),
-                Presentation::Busy | Presentation::Unavailable => None,
-            }
-        } else {
-            keep_presentation(renderer, visible)
-        };
-        return GameViewSurfaceTick {
-            advanced: frame.is_some(),
-            frame,
-            camera_status: session.play_camera_status().map(str::to_owned),
-            play_error: None,
-        };
-    }
-
     let requested_frames = *frame_requests;
     let should_render = *measured
         && editor_surface_should_render(
@@ -547,7 +537,7 @@ fn drive_game_view_surface(
             visible,
             requested_frames,
             size_changed,
-            live_frame_available,
+            false,
         );
     if !should_render {
         let frame = keep_presentation(renderer, visible);
@@ -560,12 +550,7 @@ fn drive_game_view_surface(
     }
 
     let mut play_error = None;
-    if let Some(frame) = live_frame {
-        *drawn_generation = Some(frame.generation);
-        if let Err(err) = renderer.apply_runtime_snapshot(&frame.live, &frame.ui_canvases) {
-            play_error = Some(format!("game view snapshot apply failed: {err}"));
-        }
-    } else if !playing && !scrubbing {
+    if !scrubbing {
         match session.to_node_file() {
             Ok(world) => {
                 if let Err(err) = renderer.reload_runtime_world(&world) {

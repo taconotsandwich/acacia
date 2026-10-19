@@ -19,7 +19,7 @@ const REQUEST_ID: u64 = 41;
 
 /// Each error the trait can report, as a constructor so a case can build a fresh
 /// instance for the wire and another to compare against.
-const ERROR_CASES: [fn() -> PlayError; 5] = [
+const ERROR_CASES: [fn() -> PlayError; 6] = [
     || PlayError::NotActive,
     || PlayError::AlreadyActive,
     || PlayError::NativePluginNotBuilt {
@@ -32,6 +32,7 @@ const ERROR_CASES: [fn() -> PlayError; 5] = [
         project_root: PathBuf::from("/game"),
         reason: "project Play image is missing".to_owned(),
     },
+    || PlayError::FramesNotShared("the slots are on another adapter".to_owned()),
 ];
 
 /// Every response variant that carries a `Result`, so one loop can drive each
@@ -104,6 +105,9 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
         | (PlayError::AlreadyActive, PlayError::AlreadyActive) => {}
         (PlayError::Backend(decoded), PlayError::Backend(expected)) => {
             assert_eq!(decoded, expected, "a backend message must survive framing");
+        }
+        (PlayError::FramesNotShared(decoded), PlayError::FramesNotShared(expected)) => {
+            assert_eq!(decoded, expected, "a sharing refusal must survive framing");
         }
         (
             PlayError::NativeScriptsNotBuilt {
@@ -190,6 +194,11 @@ fn sizing_and_stepping_requests_round_trip() {
     match round_trip_request(Request::Step { frames: 12 }) {
         Request::Step { frames } => assert_eq!(frames, 12),
         other => panic!("expected a step request, got {other:?}"),
+    }
+
+    match round_trip_request(Request::ShareFrameSlots { generation: 7 }) {
+        Request::ShareFrameSlots { generation } => assert_eq!(generation, 7),
+        other => panic!("expected a frame slot request, got {other:?}"),
     }
 }
 

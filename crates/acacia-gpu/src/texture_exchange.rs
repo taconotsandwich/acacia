@@ -33,19 +33,58 @@ pub fn texture_exchange(
     gpu: &GpuDevice,
     descriptor: TextureExchangeDescriptor,
 ) -> (TextureProducer, TextureConsumer) {
+    exchange(
+        gpu,
+        (0..descriptor.slots).map(|_| Slot::default()).collect(),
+        Some(descriptor),
+    )
+}
+
+/// Creates an exchange over `textures`, one slot each, for frames written
+/// into them elsewhere, such as by another process. No texture is ever
+/// allocated or freed: the producer names the slot it publishes with
+/// [`TextureProducer::acquire_slot`], once the frame in it is complete, and
+/// asks [`TextureProducer::is_spare`] before letting a slot be written again.
+#[must_use]
+pub fn texture_exchange_over(
+    gpu: &GpuDevice,
+    textures: Vec<Texture>,
+) -> (TextureProducer, TextureConsumer) {
+    let slots = textures
+        .into_iter()
+        .map(|texture| {
+            assert!(
+                texture.usage().contains(TextureUsages::TEXTURE_BINDING),
+                "consumers sample every slot of a texture exchange"
+            );
+            let view = texture.create_view(&TextureViewDescriptor::default());
+            Slot {
+                target: Some(SlotTarget { texture, view }),
+                ..Slot::default()
+            }
+        })
+        .collect();
+    exchange(gpu, slots, None)
+}
+
+fn exchange(
+    gpu: &GpuDevice,
+    slots: Vec<Slot>,
+    allocation: Option<TextureExchangeDescriptor>,
+) -> (TextureProducer, TextureConsumer) {
     assert!(
-        (2..=MAX_TEXTURE_EXCHANGE_SLOTS).contains(&descriptor.slots),
+        (2..=MAX_TEXTURE_EXCHANGE_SLOTS).contains(&slots.len()),
         "a texture exchange needs two or three slots, not {}",
-        descriptor.slots
+        slots.len()
     );
     let shared = Arc::new(Mutex::new(Exchange {
-        slots: (0..descriptor.slots).map(|_| Slot::default()).collect(),
+        slots,
         latest: None,
         generation: 0,
     }));
     let producer = TextureProducer {
         gpu: gpu.clone(),
-        descriptor,
+        allocation,
         shared: Arc::clone(&shared),
         writing: None,
         tickets: 0,
@@ -117,10 +156,12 @@ impl Exchange {
 /// The side that renders frames. There is one producer per exchange.
 pub struct TextureProducer {
     gpu: GpuDevice,
-    descriptor: TextureExchangeDescriptor,
+    /// How slot textures are made, or `None` for an exchange over textures
+    /// it was given.
+    allocation: Option<TextureExchangeDescriptor>,
     shared: Arc<Mutex<Exchange>>,
-    /// The ticket of the slot acquired last, until it is published.
-    writing: Option<u64>,
+    /// The ticket and slot acquired last, until it is published.
+    writing: Option<(u64, usize)>,
     tickets: u64,
 }
 
@@ -132,6 +173,11 @@ pub struct ExchangeSlot {
 }
 
 impl ExchangeSlot {
+    #[must_use]
+    pub fn index(&self) -> usize {
+        self.index
+    }
+
     #[must_use]
     pub fn texture(&self) -> &Texture {
         &self.target.texture
@@ -146,7 +192,8 @@ impl ExchangeSlot {
 impl TextureProducer {
     /// Acquires a slot to render a `width` by `height` frame into, or `None`
     /// when the frame should be skipped: the size is empty or every spare
-    /// slot is still shown or sampled. A slot acquired earlier and never
+    /// slot is still shown or sampled. An exchange over given textures only
+    /// offers a slot of that size. A slot acquired earlier and never
     /// published is given up.
     pub fn acquire(&mut self, width: u32, height: u32) -> Result<Option<ExchangeSlot>, GpuError> {
         let completed = self.gpu.poll()?.latest_completed;
@@ -168,22 +215,66 @@ impl TextureProducer {
             return Ok(None);
         };
         let slot = &mut exchange.slots[index];
-        let target = match &slot.target {
-            Some(target) if target.has_size(width, height) => target.clone(),
-            _ => {
-                let target = self.create_target(width, height)?;
+        let target = match (&slot.target, self.allocation) {
+            (Some(target), _) if target.has_size(width, height) => target.clone(),
+            (_, Some(descriptor)) => {
+                let target = self.create_target(descriptor, width, height)?;
                 slot.target = Some(target.clone());
                 target
             }
+            (_, None) => return Ok(None),
         };
         slot.sampled = None;
+        drop(exchange);
+        Ok(Some(self.lend(index, target)))
+    }
+
+    /// Acquires slot `index`, whose texture holds a complete frame, to
+    /// publish that frame, or `None` while the slot is shown, sampled or
+    /// has no texture. A slot acquired earlier and never published is given
+    /// up.
+    pub fn acquire_slot(&mut self, index: usize) -> Result<Option<ExchangeSlot>, GpuError> {
+        let completed = self.gpu.poll()?.latest_completed;
+        Ok(self.acquire_slot_at(index, completed))
+    }
+
+    fn acquire_slot_at(
+        &mut self,
+        index: usize,
+        completed: Option<SubmissionId>,
+    ) -> Option<ExchangeSlot> {
+        self.writing = None;
+        let mut exchange = self.shared.lock().unwrap();
+        if !exchange.is_spare(index, completed) {
+            return None;
+        }
+        let slot = &mut exchange.slots[index];
+        let target = slot.target.clone()?;
+        slot.sampled = None;
+        drop(exchange);
+        Some(self.lend(index, target))
+    }
+
+    /// Whether slot `index` may take a new frame: it is not shown, no
+    /// sampling of it is pending and it is not acquired for writing.
+    pub fn is_spare(&self, index: usize) -> Result<bool, GpuError> {
+        let completed = self.gpu.poll()?.latest_completed;
+        Ok(self.is_spare_at(index, completed))
+    }
+
+    fn is_spare_at(&self, index: usize, completed: Option<SubmissionId>) -> bool {
+        self.writing.is_none_or(|(_, writing)| writing != index)
+            && self.shared.lock().unwrap().is_spare(index, completed)
+    }
+
+    fn lend(&mut self, index: usize, target: SlotTarget) -> ExchangeSlot {
         self.tickets += 1;
-        self.writing = Some(self.tickets);
-        Ok(Some(ExchangeSlot {
+        self.writing = Some((self.tickets, index));
+        ExchangeSlot {
             index,
             ticket: self.tickets,
             target,
-        }))
+        }
     }
 
     /// Shows the frame rendered into `slot`. Call it once the render is
@@ -191,7 +282,7 @@ impl TextureProducer {
     pub fn publish(&mut self, slot: ExchangeSlot) {
         assert_eq!(
             self.writing.take(),
-            Some(slot.ticket),
+            Some((slot.ticket, slot.index)),
             "only the slot acquired last can be published"
         );
         let mut exchange = self.shared.lock().unwrap();
@@ -204,8 +295,11 @@ impl TextureProducer {
     }
 
     /// Frees every texture except the one shown, for a producer that will not
-    /// render for a while.
+    /// render for a while. An exchange over given textures keeps them all.
     pub fn trim(&mut self) {
+        if self.allocation.is_none() {
+            return;
+        }
         let mut exchange = self.shared.lock().unwrap();
         let latest = exchange.latest;
         for (index, slot) in exchange.slots.iter_mut().enumerate() {
@@ -215,10 +309,15 @@ impl TextureProducer {
         }
     }
 
-    fn create_target(&self, width: u32, height: u32) -> Result<SlotTarget, GpuError> {
+    fn create_target(
+        &self,
+        descriptor: TextureExchangeDescriptor,
+        width: u32,
+        height: u32,
+    ) -> Result<SlotTarget, GpuError> {
         let texture = self.gpu.create_texture_with_memory(
             &TextureDescriptor {
-                label: Some(self.descriptor.label),
+                label: Some(descriptor.label),
                 size: Extent3d {
                     width,
                     height,
@@ -227,8 +326,8 @@ impl TextureProducer {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: TextureDimension::D2,
-                format: self.descriptor.format,
-                usage: self.descriptor.usage | TextureUsages::TEXTURE_BINDING,
+                format: descriptor.format,
+                usage: descriptor.usage | TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             },
             MemoryIntent::GpuOnly,

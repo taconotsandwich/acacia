@@ -1,27 +1,41 @@
 //! A play session that draws its own frames shows them in the Game View as
 //! it presented them, and the Game View reads nothing else of the game to
-//! show them.
+//! show them, whether it presents them through memory or into textures
+//! the Game View shares with it.
 
+use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
+use acacia_ecs::LocalTransform2D;
 use acacia_editor::dock::controller::DockState;
-use acacia_editor::play::frame_ring::FrameRing;
+use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
+use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::play::{
     PlayError, PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget,
-    RenderedFrame,
+    RenderedFrame, SharedFrameSlots,
 };
 use acacia_editor::session::EditorSession;
 use acacia_node::NodeFile;
+use glam::Vec2;
+use uuid::Uuid;
 
 use crate::game_view_metrics::RenderBufferMetrics;
+use crate::play_presentation::PlayPresentation;
+use crate::render_coordinator::play_snapshot_tests::{position, world_2d};
 use crate::render_coordinator::tick::{EditorFrameUpdate, EditorSurfaceMetrics};
 use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
-use crate::test_play_backend::session;
+use crate::test_play_backend::{session, Backend};
 use crate::viewport::{gpu_ready_or_skip, ViewportRenderer};
 use crate::viewport_input::ViewportInput;
+
+#[path = "presented_game_view/shared_frames.rs"]
+mod shared_frames;
+
+use shared_frames::SessionGpu;
 
 /// 70 pixels make 280-byte rows, which the ring pads to 512, so a frame
 /// that reaches the view row for row was not read as one tight block.
@@ -34,10 +48,15 @@ const HEIGHT: u32 = 36;
 #[derive(Debug, Default)]
 struct PresentingBackend {
     world: Option<NodeFile>,
+    /// What the running game reports in place of the world it entered with.
+    live: Option<NodeFile>,
     ring: Option<FrameRing>,
     frame: u8,
     /// How often the editor read the game's UI canvases.
     canvas_reads: Arc<AtomicUsize>,
+    /// The device the session draws on when it takes the Game View's
+    /// textures; without one it presents through memory.
+    gpu: Option<SessionGpu>,
 }
 
 /// The frame the game draws on `frame`: every pixel names where it is.
@@ -55,7 +74,18 @@ impl PlayModeBackend for PresentingBackend {
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let ring = FrameRing::open(&present.ring_path, present.generation)
             .map_err(|error| PlayError::backend(error.to_string()))?;
+        if let Some(gpu) = self.gpu.as_mut() {
+            gpu.import(&ring)?;
+        }
         self.ring = Some(ring);
+        Ok(())
+    }
+
+    fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
+        let gpu = self.gpu.as_mut().ok_or_else(|| {
+            PlayError::FramesNotShared("this session presents through memory".to_owned())
+        })?;
+        gpu.share(slots);
         Ok(())
     }
 
@@ -67,13 +97,22 @@ impl PlayModeBackend for PresentingBackend {
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         self.frame = self.frame.wrapping_add(frames as u8);
         if let Some(ring) = self.ring.as_ref().filter(|_| frames > 0) {
-            if let Some(mut slot) = ring.begin_write() {
-                let (row, stride) = (ring.width() as usize * 4, ring.row_stride() as usize);
-                let frame = drawn(ring.width(), ring.height(), self.frame);
-                for (y, pixels) in frame.chunks(row).enumerate() {
-                    slot.bytes_mut()[y * stride..y * stride + row].copy_from_slice(pixels);
+            let frame = drawn(ring.width(), ring.height(), self.frame);
+            match self
+                .gpu
+                .as_ref()
+                .filter(|_| ring.storage() == FrameStorage::Gpu)
+            {
+                Some(gpu) => gpu.present(ring, &frame)?,
+                None => {
+                    if let Some(mut slot) = ring.begin_write() {
+                        let (row, stride) = (ring.width() as usize * 4, ring.row_stride() as usize);
+                        for (y, pixels) in frame.chunks(row).enumerate() {
+                            slot.bytes_mut()[y * stride..y * stride + row].copy_from_slice(pixels);
+                        }
+                        slot.commit();
+                    }
                 }
-                slot.commit();
             }
         }
         Ok(PlayStepResult {
@@ -89,7 +128,8 @@ impl PlayModeBackend for PresentingBackend {
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
-        self.world.clone().ok_or(PlayError::NotActive)
+        let world = self.world.as_ref().ok_or(PlayError::NotActive)?;
+        Ok(self.live.as_ref().unwrap_or(world).clone())
     }
 
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
@@ -169,6 +209,16 @@ fn tick_game_view(
     session: &mut EditorSession,
     dock: &DockState,
 ) -> EditorFrameUpdate {
+    tick_game_view_at(render, session, dock, (WIDTH, HEIGHT))
+}
+
+/// One tick with only the Game View shown, measured at `size`.
+fn tick_game_view_at(
+    render: &RenderCoordinator,
+    session: &mut EditorSession,
+    dock: &DockState,
+    (width, height): (u32, u32),
+) -> EditorFrameUpdate {
     let published = session.publish_snapshot();
     render.tick_visible(
         session,
@@ -178,10 +228,151 @@ fn tick_game_view(
         EditorSurfaceMetrics {
             world: None,
             asset_preview: None,
+            game_view: Some(RenderBufferMetrics::new(width, height, 1.0)),
+        },
+        Instant::now(),
+    )
+}
+
+/// One tick with the scene view and the Game View both shown, each at its
+/// own measured size.
+fn tick_both_views(
+    render: &RenderCoordinator,
+    session: &mut EditorSession,
+    dock: &DockState,
+) -> EditorFrameUpdate {
+    assert!(dock.is_viewport_visible() && dock.is_game_view_visible());
+    let published = session.publish_snapshot();
+    render.tick_visible(
+        session,
+        &published,
+        dock,
+        &ViewportInput::default(),
+        EditorSurfaceMetrics {
+            world: Some(RenderBufferMetrics::new(64, 64, 1.0)),
+            asset_preview: None,
             game_view: Some(RenderBufferMetrics::new(WIDTH, HEIGHT, 1.0)),
         },
         Instant::now(),
     )
+}
+
+/// What a renderer has done: the engine frames it ran, the size and scale
+/// it draws at, and where its world puts `node`.
+#[derive(Debug, PartialEq)]
+struct RendererWork {
+    frames: u64,
+    size: (u32, u32),
+    scale_factor: f64,
+    node: Option<Vec2>,
+}
+
+fn work(renderer: &ViewportRenderer, node: Uuid) -> RendererWork {
+    let world = &renderer.app.world;
+    RendererWork {
+        frames: world
+            .get_resource::<acacia_app::Time>()
+            .map_or(0, |time| time.frame_count()),
+        size: (renderer.width(), renderer.height()),
+        scale_factor: renderer.scale_factor(),
+        node: world
+            .lookup_by_id(node)
+            .and_then(|entity| world.get_component::<LocalTransform2D>(entity))
+            .map(|transform| transform.position),
+    }
+}
+
+/// Play shows the frames the session draws in the Game View, and the
+/// editor's own copy of the game behind it neither runs, draws, resizes nor
+/// follows the running world, through ticks, a step and a capture. The
+/// scene view still shows the running world's transforms.
+#[test]
+fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
+    let render = render();
+    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+        render.shutdown();
+        return;
+    }
+    let node = Uuid::new_v4();
+    let authored = world_2d(&[(node, [0.0, 0.0])]);
+    let session = Rc::new(RefCell::new(session(PresentingBackend {
+        live: Some(world_2d(&[(node, [4.0, 5.0])])),
+        ..PresentingBackend::default()
+    })));
+    session
+        .borrow_mut()
+        .presentation_mut()
+        .game_view
+        .profile_index = 0;
+    // The Game View holds the authored world, as edit mode leaves it.
+    render
+        .state_mut()
+        .game_view
+        .reload_runtime_world(&authored)
+        .unwrap();
+    let idle = work(&render.state().game_view, node);
+    let dock = Rc::new(RefCell::new(DockState::new()));
+    let play = PlayPresentation::new(&session, &render, &dock);
+    play.enter(None).unwrap();
+    render.seed_play_world(&authored).unwrap();
+    assert!(dock.borrow_mut().float_panel(GAME_VIEW));
+    dock.borrow_mut().select_panel(VIEWPORT);
+
+    let mut shown = None;
+    for _ in 0..3 {
+        let update = tick_both_views(&render, &mut session.borrow_mut(), &dock.borrow());
+        assert_eq!(update.surfaces.play_error, None);
+        shown = update.surfaces.game_view_frame.or(shown);
+    }
+    assert_eq!(
+        position(&render.state().viewport, node),
+        Vec2::new(4.0, 5.0),
+        "the scene view shows the running world's transforms"
+    );
+    let shown = shown.expect("the Game View showed the session's frames");
+    assert_eq!((shown.width, shown.height), (WIDTH, HEIGHT));
+    play.pause().unwrap();
+    play.step(None, 1).unwrap();
+    let (_, width, height) = render
+        .capture_session_game_view(&mut session.borrow_mut(), None, None)
+        .unwrap_or_else(|error| panic!("the Game View captured no frame: {error}"));
+    assert_eq!(
+        (width, height),
+        (WIDTH, HEIGHT),
+        "a capture in Play is at the size Play draws at"
+    );
+
+    assert_eq!(
+        work(&render.state().game_view, node),
+        idle,
+        "the editor's Game View renderer worked during Play"
+    );
+    play.exit().unwrap();
+    render.shutdown();
+}
+
+/// Without the session's frames the Game View shows nothing of Play, and a
+/// capture of it says so rather than drawing the editor's own copy.
+#[test]
+fn a_game_view_capture_in_play_without_the_sessions_frames_fails() {
+    let render = render();
+    if !gpu_ready_or_skip(render.state().game_view.gpu_ready()) {
+        render.shutdown();
+        return;
+    }
+    let mut session = session(Backend::default());
+    session.enter_play_mode().unwrap();
+    assert!(session.play_frames().is_none());
+
+    let error = render
+        .capture_session_game_view(&mut session, Some(WIDTH), Some(HEIGHT))
+        .expect_err("the Game View has no frame of Play to capture");
+    assert!(
+        error.contains("frames"),
+        "the error names the missing frames: {error}"
+    );
+    session.exit_play_mode().unwrap();
+    render.shutdown();
 }
 
 #[test]

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use acacia_console::CommandResult;
 use acacia_core::AssetId;
-use acacia_editor::session::PlayFrame;
+use acacia_editor::session::{EditorSession, PlayFrame};
 use acacia_editor::state::ToolId;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_node::NodeFile;
@@ -31,13 +31,6 @@ pub mod surfaces;
 pub mod tick;
 mod timeline;
 pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
-
-pub enum GameViewCapture<'a> {
-    /// The running game's frame. What of it the view cannot show goes to the
-    /// report, and the capture shows the rest, as a tick does.
-    Play(&'a PlayFrame, &'a mut dyn FnMut(String)),
-    Authoring(&'a NodeFile),
-}
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct TimelineScrubState {
@@ -87,11 +80,10 @@ struct RenderState {
     active_viewport_preview: Option<ViewportPreviewKey>,
     active_asset_preview: Option<ViewportPreviewKey>,
     timeline_scrub: TimelineScrubState,
-    /// The generation of the running world the Viewport and the Game View
-    /// last drew, so a surface draws a world it has drawn only once, and one
-    /// shown again draws what changed while it was hidden.
+    /// The generation of the running world the Viewport last drew, so it
+    /// draws a world it has drawn only once, and shown again draws what
+    /// changed while it was hidden.
     viewport_play_generation: Option<u64>,
-    game_view_play_generation: Option<u64>,
     /// The loaded editor code's gizmo drawers, run for each edit-mode frame
     /// the Viewport renders.
     extension_gizmos: Option<gizmos::ExtensionGizmos>,
@@ -120,7 +112,6 @@ impl RenderCoordinator {
                 active_asset_preview: None,
                 timeline_scrub: TimelineScrubState::default(),
                 viewport_play_generation: None,
-                game_view_play_generation: None,
                 extension_gizmos: None,
             }))),
         }
@@ -383,42 +374,30 @@ impl RenderCoordinator {
         self.state_mut().viewport.set_selection(selection);
     }
 
-    /// Apply a stepped frame to both play surfaces. Each shows what it can, and
-    /// the error names what either could not.
+    /// Apply a stepped frame to the scene view. It shows what it can, and the
+    /// error names what it could not. The Game View shows the frames the
+    /// session draws, so the frame does not reach it.
     pub fn apply_play_snapshot(&self, frame: &PlayFrame) -> Result<(), String> {
         let mut state = self.state_mut();
-        let viewport = state
+        let applied = state
             .viewport
             .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
             .map_err(|error| format!("step viewport snapshot apply failed: {error}"));
-        let game_view = state
-            .game_view
-            .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-            .map_err(|error| format!("step game view snapshot apply failed: {error}"));
         state.viewport_play_generation = Some(frame.generation);
-        state.game_view_play_generation = Some(frame.generation);
         request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
-        request_frames(&mut state.game_view_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
-        match (viewport, game_view) {
-            (Err(viewport), Err(game_view)) => Err(format!("{viewport}; {game_view}")),
-            (viewport, game_view) => viewport.and(game_view),
-        }
+        applied
     }
 
+    /// Load the world Play enters with into the scene view, which shows the
+    /// running world over it.
     pub fn seed_play_world(&self, world: &NodeFile) -> Result<(), String> {
         let mut state = self.state_mut();
         state
             .viewport
             .reload_world(world)
             .map_err(|error| format!("enter-play viewport seed failed: {error}"))?;
-        state
-            .game_view
-            .reload_runtime_world(world)
-            .map_err(|error| format!("enter-play game view seed failed: {error}"))?;
         state.viewport_play_generation = None;
-        state.game_view_play_generation = None;
         request_frames(&mut state.viewport_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
-        request_frames(&mut state.game_view_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         Ok(())
     }
 
@@ -433,7 +412,6 @@ impl RenderCoordinator {
             .reload_runtime_world(world)
             .map_err(|error| format!("exit-play game view reload failed: {error}"))?;
         state.viewport_play_generation = None;
-        state.game_view_play_generation = None;
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(
             &mut state.game_view_requests,
@@ -509,16 +487,27 @@ impl RenderCoordinator {
         (state.game_view.width(), state.game_view.height())
     }
 
+    /// The size, in pixels, of the frame the Game View shows: the size Play
+    /// draws at while it runs, and the size the editor draws at otherwise.
+    pub fn game_view_frame_size(&self, session: &EditorSession) -> (u32, u32) {
+        if session.play_session_state().is_active() {
+            let viewport = session.play_viewport();
+            return (viewport.width, viewport.height);
+        }
+        self.game_view_size()
+    }
+
     pub fn viewport_size(&self) -> (u32, u32) {
         let state = self.state();
         (state.viewport.width(), state.viewport.height())
     }
 
+    /// Draw the authored `world` as the Game View shows it outside Play.
     pub fn capture_game_view(
         &self,
         width: Option<u32>,
         height: Option<u32>,
-        content: GameViewCapture<'_>,
+        world: &NodeFile,
     ) -> Result<(Vec<u8>, u32, u32), String> {
         let mut state = self.state_mut();
         let renderer = &mut state.game_view;
@@ -528,18 +517,9 @@ impl RenderCoordinator {
         if let (Some(width), Some(height)) = (width, height) {
             renderer.resize(width.clamp(1, 4096), height.clamp(1, 4096));
         }
-        let load_result = match content {
-            GameViewCapture::Play(frame, report) => {
-                if let Err(error) = renderer.apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-                {
-                    report(format!("game view snapshot apply failed: {error}"));
-                }
-                Ok(())
-            }
-            GameViewCapture::Authoring(world) => renderer
-                .reload_runtime_world(world)
-                .map_err(|error| format!("game view reload failed: {error}")),
-        };
+        let load_result = renderer
+            .reload_runtime_world(world)
+            .map_err(|error| format!("game view reload failed: {error}"));
         if let Err(error) = load_result {
             if resized_for_capture {
                 renderer.resize_display(original_size.0, original_size.1, original_scale);

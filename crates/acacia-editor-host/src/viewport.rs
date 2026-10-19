@@ -27,6 +27,8 @@ mod display;
 mod drawing;
 #[path = "viewport/extension_gizmos.rs"]
 mod extension_gizmos;
+#[path = "viewport/frame_slots.rs"]
+mod frame_slots;
 #[path = "viewport/gizmo.rs"]
 mod gizmo;
 #[cfg(feature = "editor-package-acacia-rendering2d")]

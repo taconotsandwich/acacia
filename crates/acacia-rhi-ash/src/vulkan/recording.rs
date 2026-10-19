@@ -7,7 +7,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
-    barriers::{render_operation_flags, BarrierBatch, BarrierSchedule},
+    barriers::{render_operation_flags, BarrierBatch, BarrierSchedule, SharedReleases},
     compute::ComputeRecorder,
     device::VulkanDevice,
     error::backend_error,
@@ -171,6 +171,7 @@ pub(super) fn record_submission(
     if let Some(staging) = writes.into_staging() {
         resources.stage(staging);
     }
+    record_shared_releases(device, command_buffer, &schedule.shared, &mut resources)?;
     for presentation in &schedule.presentations {
         resources.retain_texture(device, presentation.texture)?;
         // SAFETY: final transitions follow all rendering/copy commands; the texture is retained
@@ -257,6 +258,24 @@ pub(super) fn barrier_recording_position(
 }
 
 fn record_barrier(device: &VulkanDevice, command_buffer: vk::CommandBuffer, batch: &BarrierBatch) {
+    if !batch.acquires.is_empty() {
+        // SAFETY: each acquire names a live shared image retained by the command that uses it,
+        // and it precedes that first use as an ownership transfer must.
+        unsafe {
+            device.owner.raw().cmd_pipeline_barrier(
+                command_buffer,
+                vk::PipelineStageFlags::TOP_OF_PIPE,
+                vk::PipelineStageFlags::ALL_COMMANDS,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &batch.acquires,
+            );
+        }
+    }
+    if batch.buffers.is_empty() && batch.images.is_empty() {
+        return;
+    }
     // SAFETY: every barrier contains live native handles resolved while api_gate prevents resource
     // destruction, and source/destination stages are merged from the validated access plan.
     unsafe {
@@ -270,6 +289,46 @@ fn record_barrier(device: &VulkanDevice, command_buffer: vk::CommandBuffer, batc
             &batch.images,
         );
     }
+}
+
+/// Returns the shared images this submission used to their resting layouts, then to the external
+/// queue family, after its last command.
+fn record_shared_releases(
+    device: &VulkanDevice,
+    command_buffer: vk::CommandBuffer,
+    shared: &SharedReleases,
+    resources: &mut RecordingResources,
+) -> RhiResult<()> {
+    for texture in &shared.textures {
+        resources.retain_texture(device, *texture)?;
+    }
+    // SAFETY: every image is retained until the submission completes, the transitions follow all
+    // of its commands, and each release follows its transition in a later barrier.
+    unsafe {
+        if !shared.transitions.is_empty() {
+            device.owner.raw().cmd_pipeline_barrier(
+                command_buffer,
+                shared.transition_stages,
+                vk::PipelineStageFlags::ALL_COMMANDS,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &shared.transitions,
+            );
+        }
+        if !shared.releases.is_empty() {
+            device.owner.raw().cmd_pipeline_barrier(
+                command_buffer,
+                vk::PipelineStageFlags::ALL_COMMANDS,
+                vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &shared.releases,
+            );
+        }
+    }
+    Ok(())
 }
 
 fn compare_positions(left: CommandPosition, right: CommandPosition) -> Ordering {
