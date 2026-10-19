@@ -4,10 +4,11 @@ use acacia_app::App;
 use acacia_ecs::hierarchy::Parent;
 use acacia_gpu::GpuDevice;
 use acacia_render::RenderPipeline;
+use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{
     HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
-    TerrainRenderPlugin, TerrainTile, TileData, TileState,
+    TerrainRenderPlugin, TerrainTile, TileData, TileState, MAX_BASE_RESOLUTION,
 };
 use glam::{UVec2, Vec2};
 
@@ -25,12 +26,22 @@ const RESOLUTION: u32 = 4;
 /// A flat terrain 50 units below the camera of a [`world_space_app`], one
 /// tile centred under it. The camera sees the terrain on the rows below the
 /// middle one.
-pub(crate) const TERRAIN: Extra = Extra {
-    registries: &[("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS)],
-    setup: add_terrain,
+const TERRAIN: Extra = Extra {
+    registries: TERRAIN_REGISTRIES,
+    setup: |app| add_terrain(app, 64),
 };
 
-fn add_terrain(app: &mut App) {
+/// The [`TERRAIN`] with a clipmap base resolution past the largest one it
+/// renders with.
+const OVERSIZED_TERRAIN: Extra = Extra {
+    registries: TERRAIN_REGISTRIES,
+    setup: |app| add_terrain(app, 2 * MAX_BASE_RESOLUTION),
+};
+
+const TERRAIN_REGISTRIES: &[(&str, &[ShaderVariantSet])] =
+    &[("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS)];
+
+fn add_terrain(app: &mut App, clipmap_base_resolution: u32) {
     app.add_plugin(TerrainRenderPlugin);
     app.world.register_component::<Terrain3D>("Terrain3D");
     app.world.register_component::<TerrainTile>("TerrainTile");
@@ -71,7 +82,7 @@ fn add_terrain(app: &mut App) {
             tile_world_size: TILE_SIZE,
             world_origin_xz: Vec2::splat(-TILE_SIZE / 2.0),
             clipmap_levels: 1,
-            clipmap_base_resolution: 64,
+            clipmap_base_resolution,
             collision_resolution: 0,
             streaming_config: StreamingConfig::default(),
         },
@@ -92,11 +103,11 @@ fn add_terrain(app: &mut App) {
     app.world.add_component(tile_entity, Parent(terrain));
 }
 
-/// The image the camera of a [`world_space_app`] with the [`TERRAIN`] draws
+/// The image the camera of a [`world_space_app`] with the `terrain` draws
 /// with the terrain's LOD overlay on and its G-buffer pass off, over a
 /// target filled with green.
-fn overlay_image(gpu: &GpuDevice) -> Vec<u8> {
-    let (mut app, target, _, _) = world_space_app(gpu, 1, glowing_blue(), TERRAIN);
+fn overlay_image(gpu: &GpuDevice, terrain: Extra) -> Vec<u8> {
+    let (mut app, target, _, _) = world_space_app(gpu, 1, glowing_blue(), terrain);
     app.world.resource_mut::<TerrainDebugSettings>().lod_overlay = true;
     app.world
         .resource_mut::<RenderPipeline>()
@@ -110,7 +121,7 @@ fn the_terrain_lod_overlay_draws_over_the_image_of_the_camera() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let pixels = overlay_image(&gpu);
+    let pixels = overlay_image(&gpu, TERRAIN);
     // The middle row, where the camera sees no terrain.
     let got = [8, 24, 40].map(|x| pixel(&pixels, x));
     let want = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
@@ -120,18 +131,29 @@ fn the_terrain_lod_overlay_draws_over_the_image_of_the_camera() {
     );
 }
 
-#[test]
-fn a_terrain_draws_its_lod_overlay() {
+/// Checks the camera sees the finest band of the `terrain`'s LOD overlay on
+/// the terrain below it.
+fn check_lod_overlay(terrain: Extra) {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let pixels = overlay_image(&gpu);
+    let pixels = overlay_image(&gpu, terrain);
     // The middle of a row well below the middle one.
     let start = ((56 * SIZE + SIZE / 2) * 4) as usize;
     let got: [u8; 4] = pixels[start..start + 4].try_into().unwrap();
     // The finest band of the overlay, in the target's sRGB.
     let want = Pixel::Is([249, 149, 149, 255]);
     assert!(want.matches(got), "got {got:?}, want {want:?}");
+}
+
+#[test]
+fn a_terrain_draws_its_lod_overlay() {
+    check_lod_overlay(TERRAIN);
+}
+
+#[test]
+fn a_terrain_past_the_largest_base_resolution_draws_at_the_largest() {
+    check_lod_overlay(OVERSIZED_TERRAIN);
 }
 
 #[test]

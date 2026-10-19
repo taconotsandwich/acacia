@@ -50,6 +50,7 @@ use crate::components::Terrain3D;
 use crate::data::TerrainData;
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::TerrainGpuStorage;
+use crate::grid_mesh::rendered_base_resolution;
 use crate::pipeline::{
     GBufferTargets, LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform,
 };
@@ -252,13 +253,16 @@ fn draw_terrain_passes(
         let Some(terrain_data) = terrain.terrain_data.get() else {
             continue;
         };
-        let Some(grid_mesh) = resources.grid_meshes.get(&terrain.clipmap_base_resolution) else {
+        // The grid mesh is cached at the rendered resolution, which the
+        // rings and the shader lay their vertices out on.
+        let base_resolution = rendered_base_resolution(terrain.clipmap_base_resolution);
+        let Some(grid_mesh) = resources.grid_meshes.get(&base_resolution) else {
             // No grid mesh cached for this resolution — prepare
             // system should have populated it. Skip rather than
             // crashing.
             tracing::trace!(
                 "terrain render: no grid mesh cached for resolution {}; skipping",
-                terrain.clipmap_base_resolution,
+                base_resolution,
             );
             continue;
         };
@@ -266,8 +270,8 @@ fn draw_terrain_passes(
         let state = compute_clipmap_state(
             camera_xz,
             terrain.clipmap_levels,
-            terrain.clipmap_base_resolution,
-            terrain.tile_world_size / terrain.clipmap_base_resolution as f32,
+            base_resolution,
+            terrain.tile_world_size / base_resolution as f32,
         );
         if state.rings.is_empty() {
             continue;
@@ -309,7 +313,7 @@ fn draw_terrain_passes(
                 lod_level: ring.lod_level,
                 heightmap_uv_offset: ring.heightmap_uv_offset.to_array(),
                 heightmap_uv_scale: ring.heightmap_uv_scale.to_array(),
-                base_resolution: terrain.clipmap_base_resolution,
+                base_resolution,
                 is_outermost: if i == last_ring_index { 1 } else { 0 },
                 _padding: [0, 0],
             };
@@ -533,7 +537,7 @@ fn draw_terrain_passes(
             // ring's XZ extent + the height-range half-extent so
             // even tall terrain near a ring corner stays inside.
             if let Some(ref frustum) = frustum {
-                let extent = ring.cell_scale * terrain.clipmap_base_resolution as f32;
+                let extent = ring.cell_scale * base_resolution as f32;
                 let centre_x = terrain.world_origin_xz.x + ring.world_offset.x + extent * 0.5;
                 let centre_z = terrain.world_origin_xz.y + ring.world_offset.y + extent * 0.5;
                 let half_height = (terrain_data.height_range.1 - terrain_data.height_range.0) * 0.5;

@@ -42,6 +42,15 @@ use acacia_gpu::{GpuDevice, GpuError};
 
 use crate::{MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
 
+/// The base resolution a terrain renders its clipmap with: its authored
+/// `base_resolution` clamped to `MIN_BASE_RESOLUTION ..=
+/// MAX_BASE_RESOLUTION`. Its grid mesh is built and cached at this
+/// resolution, so its rings and the vertex shader lay their vertices out
+/// on it too.
+pub(crate) fn rendered_base_resolution(base_resolution: u32) -> u32 {
+    base_resolution.clamp(MIN_BASE_RESOLUTION, MAX_BASE_RESOLUTION)
+}
+
 /// Threshold below which a `u16` index buffer is sufficient. Values
 /// at-or-below this resolution keep every index in `[0, 0xFFFF]`.
 /// `N = 256` gives `N * N = 65_536` vertices (indices `0..65535`)
@@ -71,7 +80,7 @@ impl ClipmapGridMesh {
     /// `base_resolution` is clamped to `MIN_BASE_RESOLUTION ..=
     /// MAX_BASE_RESOLUTION` — out-of-range inputs do not panic.
     pub fn build(gpu: &GpuDevice, base_resolution: u32) -> Result<Self, GpuError> {
-        let resolution = base_resolution.clamp(MIN_BASE_RESOLUTION, MAX_BASE_RESOLUTION);
+        let resolution = rendered_base_resolution(base_resolution);
         let cells_per_edge = resolution - 1;
         let index_count = cells_per_edge * cells_per_edge * 6;
 
