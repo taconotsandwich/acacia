@@ -93,6 +93,11 @@ pub(crate) fn authoring_screen_camera_target(
     state: &MountedUiInstance,
     preview: Option<&UiScreenCameraAuthoringPreview>,
 ) -> Option<UiScreenCameraAuthoringTarget> {
+    // A mounted canvas is framed by its element, never by a camera or a
+    // preview of one.
+    if state.mount.is_some() {
+        return None;
+    }
     match state.render_mode {
         crate::canvas::RenderMode::ScreenSpaceOverlay => {
             preview.and_then(|preview| preview.main_target)
@@ -115,7 +120,7 @@ pub(crate) fn screen_camera_viewport_for_state(
     state: &MountedUiInstance,
     viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
 ) -> Option<[f32; 4]> {
-    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
+    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera || state.mount.is_some() {
         return None;
     }
     state.target_camera.and_then(|target| {
@@ -132,6 +137,11 @@ pub(crate) fn canvas_viewport_size(
     preview: Option<&UiScreenCameraAuthoringPreview>,
     camera_viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
 ) -> Option<(f32, f32)> {
+    if let Some(mount) = &state.mount {
+        return mount
+            .placement
+            .map(|placement| (placement.size[0], placement.size[1]));
+    }
     if let Some(target) = authoring_screen_camera_target(state, preview) {
         return Some(target.logical_target_size());
     }
@@ -153,12 +163,22 @@ pub(crate) fn canvas_viewport_size(
 ///
 /// A world-space canvas is not a rectangle on any window and reports nothing,
 /// the same answer the pointer path gives it.
+///
+/// A mounted canvas sits where its element's content box is on its host's
+/// window, and reports nothing while that box is not on one.
 pub(crate) fn canvas_window_placement(
     state: &MountedUiInstance,
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UiScreenCameraAuthoringPreview>,
     camera_viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
 ) -> Option<([f32; 4], (f32, f32))> {
+    if let Some(mount) = &state.mount {
+        let placement = mount.placement?;
+        return Some((
+            placement.window_rect?,
+            (placement.size[0], placement.size[1]),
+        ));
+    }
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;
     }
@@ -194,6 +214,11 @@ pub(crate) fn canvas_layout_size(
     viewport_width: f32,
     viewport_height: f32,
 ) -> (f32, f32) {
+    // A mounted canvas is laid out in its element at the size of the box,
+    // whatever it would scale itself to on a window of its own.
+    if state.mount.is_some() {
+        return (viewport_width, viewport_height);
+    }
     match state.render_mode {
         crate::canvas::RenderMode::WorldSpace => (
             (state.world_size[0] * state.pixels_per_unit).max(1.0),

@@ -20,6 +20,7 @@ mod input;
 pub(crate) use input::{collection_focus_step, SplitGrab};
 mod layout;
 mod motion;
+pub(crate) mod mount;
 mod paint;
 pub(crate) use paint::image_values::ui_object_image_layout;
 mod focus_actions;

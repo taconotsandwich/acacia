@@ -426,6 +426,11 @@ pub(super) fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::En
     };
     let mut windows: BTreeMap<WindowId, Vec<(i32, acacia_core::Entity)>> = BTreeMap::new();
     for (&entity, state) in store.iter() {
+        // A mounted canvas holds no part of a window of its own: what it is
+        // under is decided where its host is.
+        if state.mount.is_some() {
+            continue;
+        }
         windows
             .entry(state.target_window)
             .or_default()

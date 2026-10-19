@@ -50,6 +50,11 @@ pub fn ui_paint_system(world: &mut World) {
     let mut next_view_index = 0u32;
 
     for (entity, state) in store.iter_mut() {
+        // A mounted canvas is never drawn as an entry of its own over a whole
+        // window: it belongs inside its host's paint, at its element.
+        if state.mount.is_some() {
+            continue;
+        }
         overlay_builder.begin_canvas(acacia_ui_paint::UiDrawEntryId {
             entity: *entity,
             view_index: next_view_index,

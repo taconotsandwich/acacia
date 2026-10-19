@@ -3,6 +3,7 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use acacia_window::WindowId;
 
+use acacia_ui_api::UiElementId;
 use acacia_ui_core::CompiledUiDocument;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,4 +47,25 @@ pub struct UICanvas {
     pub world_size: [f32; 2],
     pub depth_test: bool,
     pub face_camera: bool,
+}
+
+/// Mounts a canvas at an element of another canvas, the way a component
+/// container embeds a component inside a host.
+///
+/// A canvas carrying this is laid out in the content box of `element`, an
+/// element of the canvas on `host`: that box is its viewport, its viewport
+/// units are hundredths of it, and it follows the box as the host lays out,
+/// scrolls and resizes. It is drawn on the window its host is drawn on, in
+/// the host's paint order at that element, so whatever the host paints later
+/// stays above it. While mounted, the canvas's own window, render mode, scale
+/// mode and sort order are not read.
+///
+/// An element that is not shown, a handle that no longer names an element of
+/// the host, or a host that is not placed itself leaves the canvas laid out in
+/// nothing, drawing nothing. Element handles are runtime identities, so a
+/// mount is not saved with a scene.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct UICanvasMount {
+    pub host: Entity,
+    pub element: UiElementId,
 }
