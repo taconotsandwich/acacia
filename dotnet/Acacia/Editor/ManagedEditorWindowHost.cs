@@ -1,11 +1,12 @@
 using Acacia.Editor.Windows;
+using Acacia.Engine.UI;
 
 namespace Acacia.Editor;
 
 internal sealed class ManagedEditorWindowHost
 {
     private readonly Dictionary<string, ManagedWindowRegistration> registrations = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, EditorWindow> openWindows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, OpenWindowState> openWindows = new(StringComparer.Ordinal);
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -18,6 +19,7 @@ internal sealed class ManagedEditorWindowHost
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN => Open(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => Close(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE => CloseInstance(request),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT => Repaint(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(GetOpenWindows()),
                 _ => EditorHostResponse.Success(),
             };
@@ -38,7 +40,29 @@ internal sealed class ManagedEditorWindowHost
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE
+            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT
             or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
+    }
+
+    /// <summary>What each open window presents: its document and how many repaints it asked for.</summary>
+    public IReadOnlyDictionary<string, EditorWindowContent> GetOpenWindowContents() =>
+        openWindows
+            .OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .ToDictionary(
+                entry => entry.Key,
+                entry => new EditorWindowContent(entry.Value.Gui.DocumentPath, entry.Value.Repaints),
+                StringComparer.Ordinal);
+
+    /// <summary>Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.</summary>
+    public bool DispatchAction(string id, UiActionEvent action)
+    {
+        if (!openWindows.TryGetValue(id, out var open))
+        {
+            return false;
+        }
+
+        open.Gui.Dispatch(action);
+        return true;
     }
 
     private IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
@@ -105,7 +129,7 @@ internal sealed class ManagedEditorWindowHost
     }
 
     /// <summary>The open window with <paramref name="id"/>, or null.</summary>
-    internal EditorWindow? OpenWindow(string id) => openWindows.GetValueOrDefault(id);
+    internal EditorWindow? OpenWindow(string id) => openWindows.GetValueOrDefault(id)?.Window;
 
     /// <summary>The ids of the windows registered with type <paramref name="windowType"/>.</summary>
     internal IEnumerable<string> WindowIds(Type windowType) =>
@@ -120,7 +144,8 @@ internal sealed class ManagedEditorWindowHost
     /// </summary>
     internal IReadOnlyList<KeyValuePair<string, EditorWindow>> CloseAll()
     {
-        var closed = openWindows.OrderBy(entry => entry.Key, StringComparer.Ordinal).ToArray();
+        var closed = openWindows.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry => new KeyValuePair<string, EditorWindow>(entry.Key, entry.Value.Window)).ToArray();
         openWindows.Clear();
         foreach (var (id, window) in closed)
         {
@@ -175,16 +200,17 @@ internal sealed class ManagedEditorWindowHost
     // failure closes it again and is reported to the caller.
     private void Show(string id, EditorWindow window)
     {
-        openWindows[id] = window;
+        var open = new OpenWindowState(window);
+        openWindows[id] = open;
         try
         {
             window.OnEnable();
-            if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, window))
-                window.CreateGUI();
+            if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open))
+                window.BuildGUI(open.Gui);
         }
         catch (Exception error)
         {
-            if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, window))
+            if (openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open))
             {
                 openWindows.Remove(id);
                 try { window.OnDisable(); }
@@ -197,21 +223,32 @@ internal sealed class ManagedEditorWindowHost
     private EditorHostResponse CloseInstance(EditorHostRequest request)
     {
         var window = RequiredArgument<EditorWindow>(request, "window");
-        var id = openWindows.FirstOrDefault(entry => ReferenceEquals(entry.Value, window)).Key;
+        var id = openWindows.FirstOrDefault(entry => ReferenceEquals(entry.Value.Window, window)).Key;
         if (id is not null && openWindows.Remove(id))
             window.OnDisable();
+        return EditorHostResponse.Success();
+    }
+
+    private EditorHostResponse Repaint(EditorHostRequest request)
+    {
+        var window = RequiredArgument<EditorWindow>(request, "window");
+        foreach (var open in openWindows.Values)
+        {
+            if (ReferenceEquals(open.Window, window))
+                open.Repaints++;
+        }
         return EditorHostResponse.Success();
     }
 
     private EditorHostResponse Close(EditorHostRequest request)
     {
         var id = RequiredArgument<string>(request, "id");
-        if (!openWindows.Remove(id, out var window))
+        if (!openWindows.Remove(id, out var open))
         {
             return EditorHostResponse.Success();
         }
 
-        window.OnDisable();
+        open.Window.OnDisable();
         return EditorHostResponse.Success();
     }
 
@@ -245,8 +282,20 @@ internal sealed class ManagedEditorWindowHost
             $"Editor host route '{request.Api}' expected argument '{name}' to be {typeof(T).FullName}.");
     }
 
+    private sealed class OpenWindowState(EditorWindow window)
+    {
+        public EditorWindow Window { get; } = window;
+
+        public EditorGui Gui { get; } = new(window.Repaint);
+
+        public ulong Repaints { get; set; }
+    }
+
     private sealed record ManagedWindowRegistration(
         Type WindowType,
         EditorWindowDescriptor Descriptor,
         Delegate Factory);
 }
+
+/// <summary>The document an open editor window presents, and the number of repaints it requested.</summary>
+internal sealed record EditorWindowContent(string? Document, ulong Repaints);

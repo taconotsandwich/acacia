@@ -36,6 +36,7 @@
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="EditorDeclarations.cs" />
+    <Compile Include="EditorGui.cs" />
     <Compile Include="EditorPluginBootstrap.ComponentEditors.cs" />
     <Compile Include="EditorPluginBootstrap.Menus.cs" />
     <Compile Include="EditorPluginBootstrap.Tools.cs" />

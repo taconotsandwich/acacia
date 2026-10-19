@@ -29,7 +29,7 @@ public sealed class FixtureWindow(string id) : EditorWindow
         if (id == "main") Main = this;
         if (id == "self-close") Close();
     }
-    public override void CreateGUI()
+    protected override void CreateGUI(EditorGui gui)
     {
         WindowFixture.Log(id + ":gui");
         if (id == "failure" && !failed)

@@ -435,7 +435,7 @@ public sealed partial class EditorApiSurfaceTests
             EnabledCalled = true;
         }
 
-        public override void CreateGUI()
+        protected override void CreateGUI(EditorGui gui)
         {
             CreatedCalled = true;
         }

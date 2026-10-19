@@ -863,6 +863,7 @@ files = [
   "EditorAssets.cs",
   "EditorCodeUnloadWatch.cs",
   "EditorDeclarations.cs",
+  "EditorGui.cs",
   "EditorPluginBootstrap.ComponentEditors.cs",
   "EditorPluginBootstrap.Menus.cs",
   "EditorPluginBootstrap.Tools.cs",
