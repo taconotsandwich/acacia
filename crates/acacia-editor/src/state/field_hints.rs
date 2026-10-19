@@ -2,7 +2,10 @@
 //! attribute and the matching Rust `#[field(..)]` argument lower to the same
 //! attribute name and arguments, so component and script fields read alike.
 
-use acacia_api_desc::FieldDescriptor;
+use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_binary::Value;
+
+use super::field_path::FieldPathSeg;
 
 /// What a field's descriptor attributes ask of its Inspector rows beyond
 /// their label and place.
@@ -11,6 +14,8 @@ pub struct FieldHints {
     /// The field's `Tooltip`, shown while the pointer rests on its label;
     /// empty when it has none.
     pub tooltip: String,
+    /// The field's `Range`, which its row slides between.
+    pub range: Option<FieldRange>,
 }
 
 impl FieldHints {
@@ -21,8 +26,95 @@ impl FieldHints {
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or_default()
                 .to_owned(),
+            range: FieldRange::of(field),
         }
     }
+}
+
+/// A number field's `Range`: its row slides between the bounds, and a value
+/// set outside them is clamped to them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FieldRange {
+    pub min: f64,
+    pub max: f64,
+    /// The field holds whole numbers, which its slider steps between.
+    pub whole: bool,
+}
+
+// `FieldRange::of` only builds finite bounds, so every range equals itself.
+impl Eq for FieldRange {}
+
+impl FieldRange {
+    /// The range `field`'s `Range` attribute gives it: a single number with
+    /// finite bounds, the lower first.
+    fn of(field: &FieldDescriptor) -> Option<Self> {
+        let whole = matches!(
+            field.ty,
+            FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64
+        );
+        let number = whole || matches!(field.ty, FieldType::F32 | FieldType::F64);
+        let bound = |name| {
+            argument(field, "Range", name)?
+                .as_f64()
+                .filter(|bound| bound.is_finite())
+        };
+        let (min, max) = (bound("min")?, bound("max")?);
+        (number && min <= max).then_some(Self { min, max, whole })
+    }
+
+    /// `value` clamped into the range; an integer into the whole numbers in
+    /// it, and left as it is when the range holds none.
+    fn clamp(self, value: Value) -> Value {
+        match value {
+            Value::Float(value) => Value::Float(value.clamp(self.min, self.max)),
+            Value::Integer(value) => {
+                let (low, high) = (self.min.ceil(), self.max.floor());
+                if low > high {
+                    Value::Integer(value)
+                } else {
+                    Value::Integer(value.clamp(low as i64, high as i64))
+                }
+            }
+            value => value,
+        }
+    }
+}
+
+/// `value` clamped into the `Range` of the field `path` ends at among
+/// `fields`, when that field is a ranged number.
+pub(super) fn clamp_to_range(
+    fields: &[FieldDescriptor],
+    path: &[FieldPathSeg],
+    value: Value,
+) -> Value {
+    match field_at(fields, path).and_then(FieldRange::of) {
+        Some(range) => range.clamp(value),
+        None => value,
+    }
+}
+
+/// The field `path` ends at among `fields`: the last field it names, where
+/// an index steps into an array's elements.
+fn field_at<'a>(
+    fields: &'a [FieldDescriptor],
+    path: &[FieldPathSeg],
+) -> Option<&'a FieldDescriptor> {
+    let (FieldPathSeg::Key(root), rest) = path.split_first()? else {
+        return None;
+    };
+    let mut field = fields.iter().find(|field| &field.name == root)?;
+    let mut ty = &field.ty;
+    for segment in rest {
+        match (segment, ty) {
+            (FieldPathSeg::Key(key), FieldType::Table { fields }) => {
+                field = fields.iter().find(|field| &field.name == key)?;
+                ty = &field.ty;
+            }
+            (FieldPathSeg::Index(_), FieldType::Array { element }) => ty = element,
+            _ => return None,
+        }
+    }
+    Some(field)
 }
 
 /// The label a field's row shows: its `InspectorName`, else its display

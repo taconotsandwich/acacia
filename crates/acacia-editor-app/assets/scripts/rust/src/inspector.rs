@@ -23,6 +23,7 @@ mod fields;
 mod menus;
 mod park;
 mod picker;
+mod range;
 mod rows;
 
 #[derive(Clone, Default)]
@@ -368,6 +369,24 @@ impl Inspector {
             .and_then(|panel| self.menus.handle(event, panel, session, elements, commands))
         {
             return Some(result);
+        }
+        if event.authored_id() == range::ID {
+            let row = self.row(event).cloned();
+            let value = self.fields.ranges.handle(event, row.as_ref(), commands);
+            return Some(match value.zip(row) {
+                Some((value, row)) => commit(
+                    session,
+                    Draft::new(
+                        Edit::Field {
+                            stamp: row.stamp,
+                            channel: None,
+                        },
+                        value,
+                        String::new(),
+                    ),
+                ),
+                None => Ok(()),
+            });
         }
         let id = event.authored_id();
         let text_field = matches!(id, "inspector-name" | "inspector-labels" | "field-value")

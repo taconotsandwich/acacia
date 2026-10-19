@@ -17,6 +17,8 @@ const ADD: &str = "inspector-add";
 #[derive(Clone, Default)]
 pub struct Fields {
     swatches: CollectionElements,
+    /// The sliders of the shown fields a `Range` bounds.
+    pub(super) ranges: super::range::Ranges,
     anchors: CollectionElements,
     /// Each section header's icon image and the box it sits in, by row key.
     icons: CollectionElements,
@@ -31,6 +33,7 @@ impl Fields {
         let mut found = self.swatches.poll(snapshot);
         found.extend(self.anchors.poll(snapshot));
         found.extend(self.icons.poll(snapshot));
+        found.extend(self.ranges.poll(snapshot));
         found
     }
 
@@ -38,6 +41,7 @@ impl Fields {
         self.swatches.clear(commands);
         self.anchors.clear(commands);
         self.icons.clear(commands);
+        self.ranges.clear(commands);
         self.icon_assets.clear();
     }
 
@@ -86,6 +90,7 @@ impl Fields {
                     .get()
                     .map(|rect| [record.scroll_y, rect.height.get()])
             });
+        self.ranges.measure(snapshot);
         let changed = self.viewport != viewport;
         self.viewport = viewport;
         self.refresh |= changed;
@@ -164,15 +169,15 @@ impl Fields {
                     .is_some_and(|(_, key)| icon_assets.contains_key(key))
         });
         let mut visible = Vec::new();
+        let mut shown = Vec::new();
         if let (Some(view), Some([scroll, height])) = (view, self.viewport) {
             // Unmeasured rows use the 26px estimate; rows measure 24 to 34px.
             // Cover either bound while virtualization settles its cache.
             let first = (scroll.max(0.0) / 34.0).floor() as usize;
             let end = ((scroll.max(0.0) + height) / 24.0).ceil() as usize + 3;
-            for row in rows
+            shown.extend(rows.iter().copied().take(end).skip(first.saturating_sub(3)));
+            for row in shown
                 .iter()
-                .take(end)
-                .skip(first.saturating_sub(3))
                 .filter(|row| matches!(row.editor_kind.as_str(), "rgba" | "ui-style-color"))
             {
                 visible.push(*row);
@@ -186,6 +191,7 @@ impl Fields {
                 );
             }
         }
+        self.ranges.publish(commands, view, &shown, refresh);
         self.swatches.retain(commands, |key, element, commands| {
             let Some(row) = visible.iter().find(|row| row.key == key) else {
                 return false;

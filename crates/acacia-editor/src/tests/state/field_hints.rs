@@ -146,3 +146,44 @@ fn tooltip_rides_the_row() {
         assert_eq!(tooltips, ["Health left", ""], "{owner}");
     }
 }
+
+/// `Range` bounds a number field's rows and clamps a value set outside it;
+/// an integer field clamps to the whole numbers inside it.
+#[test]
+fn range_bounds_the_row_and_clamps_its_values() {
+    let range = |min: f64, max: f64| [("Range", serde_json::json!({ "min": min, "max": max }))];
+    let mut state = hinted_state(vec![
+        field("hp", FieldType::I64, &range(0.5, 100.5)),
+        field("speed", FieldType::F32, &range(0.5, 2.5)),
+        field("title", FieldType::String, &range(0.0, 1.0)),
+    ]);
+    let bounds = |min, max, whole| Some(FieldRange { min, max, whole });
+    for owner in OWNERS {
+        let ranges = rows(&state, owner)
+            .into_iter()
+            .map(|row| row.hints.range)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            ranges,
+            [bounds(0.5, 100.5, true), bounds(0.5, 2.5, false), None],
+            "{owner}"
+        );
+    }
+    let id = Uuid::from_u128(0x7).to_string();
+    for (field, value, clamped) in [
+        ("hp", "150", acacia_binary::Value::Integer(100)),
+        ("hp", "-4", acacia_binary::Value::Integer(1)),
+        ("speed", "-3", acacia_binary::Value::Float(0.5)),
+        ("speed", "1.25", acacia_binary::Value::Float(1.25)),
+    ] {
+        state
+            .set_node_component_field(&id, "Health", field, value)
+            .unwrap();
+        state
+            .set_node_script_field(&id, "Game.Mover", field, value)
+            .unwrap();
+        let node = &state.nodes[0];
+        assert_eq!(node.components["Health"][field], clamped, "Health {value}");
+        assert_eq!(node.scripts["Game.Mover"][field], clamped, "Mover {value}");
+    }
+}

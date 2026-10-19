@@ -55,6 +55,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let check = section && cx.node && row.enableable;
     let icon = section && cx.node;
     let help = section && !row.help_url.is_empty();
+    let ranged = super::range::shows(row);
     let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
     UiCollectionRow::new(&row.key)
         .text(
@@ -136,7 +137,17 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("w", &row.value_w)
         .flag("editable", row.editable)
         .flag("readonly", !row.editable)
-        .text("value-tone", if !row.editable { "readonly" } else { "" })
+        .text(
+            "value-tone",
+            match (row.editable, ranged) {
+                (true, false) => "",
+                (false, false) => "readonly",
+                (true, true) => "ranged",
+                (false, true) => "ranged-readonly",
+            },
+        )
+        .flag("range", ranged)
+        .number("range-value", super::range::fraction(row).into())
         .text(
             "value-tooltip",
             if kind == "none" {

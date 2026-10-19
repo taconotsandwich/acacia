@@ -95,3 +95,56 @@ fn a_fields_tooltip_shows_on_its_label() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
+    let store = app.world.resource::<UiDocumentStore>();
+    let rect =
+        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+            .unwrap();
+    [rect.x, rect.y, rect.width.get(), rect.height.get()]
+}
+
+/// A number field's `Range` shows a slider beside its value: a press on the
+/// track sets the value there when it ends and the knob moves to it, while a
+/// press on the knob leaves the value as it was.
+#[test]
+fn a_ranged_fields_slider_sets_its_value() {
+    let (mut app, thread, entity) = attributes_fixture(vec![field(
+        "hp",
+        FieldType::I64,
+        &[("Range", serde_json::json!({ "min": 0, "max": 200 }))],
+    )]);
+    run_until_idle(&mut app);
+    let value = |thread: &SessionThread| -> i64 {
+        let rows = fields::panel(thread).rows;
+        let row = rows
+            .iter()
+            .find(|row| row.component == "Health" && row.field_key == "hp");
+        row.unwrap().value.parse().unwrap()
+    };
+    let hp = row(&mut app, &thread, entity, "hp");
+    let slider = rect(
+        &app,
+        entity,
+        fields::element(&app, entity, &hp, "field-range"),
+    );
+    // The track runs inside the slider's 6px padding.
+    let track = [slider[0] + 6.0, slider[2] - 12.0];
+    let middle = slider[1] + slider[3] / 2.0;
+    click_at(&mut app, [track[0] + track[1] * 0.75, middle]);
+    let set = value(&thread);
+    assert!((140..=160).contains(&set), "{set}");
+    let hp = row(&mut app, &thread, entity, "hp");
+    let knob = rect(
+        &app,
+        entity,
+        fields::element(&app, entity, &hp, "field-range-knob"),
+    );
+    let centre = knob[0] + knob[2] / 2.0;
+    let expected = track[0] + track[1] * set as f32 / 200.0;
+    assert!((centre - expected).abs() < 1.5, "{centre} {expected}");
+    click_at(&mut app, [centre + 2.0, middle]);
+    assert_eq!(value(&thread), set);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

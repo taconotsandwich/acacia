@@ -3,6 +3,7 @@ use acacia_api_desc::FieldType;
 use super::command_state::EditorCommand;
 use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
+use super::field_hints::clamp_to_range;
 use super::field_path::{
     array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value, ComponentArrayOp, FieldPathSeg,
@@ -71,7 +72,7 @@ impl EditorState {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
-        let leaf_ty = {
+        let parsed = {
             let descriptor = self
                 .find_component_descriptor(component)
                 .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
@@ -84,18 +85,17 @@ impl EditorState {
                     field: root_field.clone(),
                 })?
                 .ty;
-            resolve_leaf_type(root_ty, &segments[1..])
-                .ok_or_else(|| {
-                    invalid_component_input(
-                        component,
-                        field,
-                        value,
-                        "field path does not match the component's shape",
-                    )
-                })?
-                .clone()
+            let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
+                invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "field path does not match the component's shape",
+                )
+            })?;
+            let parsed = parse_component_field_value(leaf_ty, value, component, field)?;
+            clamp_to_range(&descriptor.fields, &segments, parsed)
         };
-        let parsed = parse_component_field_value(&leaf_ty, value, component, field)?;
 
         let mut next_node = self.nodes[index].clone();
         {
