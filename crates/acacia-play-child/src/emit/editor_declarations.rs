@@ -1,14 +1,15 @@
 use acacia_script_rs::editor::{
     EditorAssetAction, EditorAssetPreviewProvider, EditorBuildProcessor, EditorCommand,
     EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook,
-    EditorInspectorEditor, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorShortcut,
-    EditorTool, EditorWindow, EDITOR_DECLARATIONS,
+    EditorInspectorEditor, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorSettingsPage,
+    EditorShortcut, EditorTool, EditorWindow, EDITOR_DECLARATIONS,
 };
 
 use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
     ComponentTypeDeclaration, EditorHookDeclaration, EditorOverlayDeclaration,
-    EditorToolDeclaration, EditorWindowDeclaration, GizmoDrawerDeclaration,
+    EditorSettingsPageDeclaration, EditorToolDeclaration, EditorWindowDeclaration,
+    GizmoDrawerDeclaration,
     InspectorEditorDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration,
     MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration, EDITOR_HOOK_KINDS,
 };
@@ -69,6 +70,9 @@ pub(crate) fn declarations_from(entries: &[EditorDeclaration]) -> ManagedEditorD
             }
             EditorDeclarationKind::Hook(hook) => document.hooks.push(hook_of(hook)),
             EditorDeclarationKind::GizmoDrawer(drawer) => document.gizmos.push(gizmo_of(drawer)),
+            EditorDeclarationKind::SettingsPage(page) => {
+                document.settings_pages.push(settings_page_of(page));
+            }
         }
     }
 
@@ -100,6 +104,7 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, &'static str, &'static str, &
         EditorDeclarationKind::BuildProcessor(processor) => (10, processor.type_name, ""),
         EditorDeclarationKind::Hook(hook) => (11, hook.type_name, hook.method),
         EditorDeclarationKind::GizmoDrawer(drawer) => (12, drawer.type_name, drawer.method),
+        EditorDeclarationKind::SettingsPage(page) => (13, page.path, ""),
     };
     (kind, primary, secondary, entry.plugin)
 }
@@ -187,8 +192,7 @@ fn overlay_of(overlay: &EditorOverlay) -> EditorOverlayDeclaration {
     EditorOverlayDeclaration {
         id: overlay.id.to_string(),
         title: overlay.title.to_string(),
-        mode: overlay.mode.to_string(),
-        order: overlay.order,
+        default_display: overlay.default_display,
     }
 }
 
@@ -223,6 +227,14 @@ fn gizmo_of(drawer: &EditorGizmoDrawer) -> GizmoDrawerDeclaration {
         method: drawer.method.to_string(),
         selected: drawer.selected,
         not_selected: drawer.not_selected,
+    }
+}
+
+fn settings_page_of(page: &EditorSettingsPage) -> EditorSettingsPageDeclaration {
+    EditorSettingsPageDeclaration {
+        path: page.path.to_string(),
+        scope: page.scope.to_string(),
+        keywords: strings_of(page.keywords),
     }
 }
 

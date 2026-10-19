@@ -1,0 +1,23 @@
+error: #[overlay] on `Blank`: the overlay id must not be empty
+ --> tests/fixtures/scripting/fail/editor_overlay_declaration.rs:3:16
+  |
+3 | #[overlay(id = " ")]
+  |                ^^^
+
+error: #[overlay] type `Generic` must not be generic
+ --> tests/fixtures/scripting/fail/editor_overlay_declaration.rs:7:15
+  |
+7 | struct Generic<T>(T);
+  |               ^^^
+
+error: #[overlay] takes `id = ".."`, then optional `title = ".."` and `default_display = <bool>`, as in #[overlay(id = "studio.stats", title = "Stats", default_display = true)]
+ --> tests/fixtures/scripting/fail/editor_overlay_declaration.rs:9:11
+  |
+9 | #[overlay(title = "No Id")]
+  |           ^^^^^^^^^^^^^^^
+
+error: #[overlay] takes `id = ".."`, then optional `title = ".."` and `default_display = <bool>`, as in #[overlay(id = "studio.stats", title = "Stats", default_display = true)]
+  --> tests/fixtures/scripting/fail/editor_overlay_declaration.rs:12:24
+   |
+12 | #[overlay(id = "mode", mode = "World")]
+   |                        ^^^^^^^^^^^^^^

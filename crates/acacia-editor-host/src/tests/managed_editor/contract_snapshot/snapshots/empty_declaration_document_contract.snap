@@ -16,5 +16,6 @@ expression: document
   "buildProcessors": [],
   "hooks": [],
   "gizmos": [],
+  "settingsPages": [],
   "loadedPluginAssemblies": []
 }

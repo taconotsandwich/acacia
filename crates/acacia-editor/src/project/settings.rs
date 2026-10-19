@@ -35,7 +35,8 @@ pub(crate) fn player_window_size(file: Option<&Path>) -> (u32, u32) {
 /// `field_key` is the qualified inspector key the settings rows report:
 /// `<category>/<field>` (e.g. `player/default_width`), optionally suffixed `[i]`
 /// for an indexed CSV slot (e.g. `layers/layer_names[3]`). The category resolves
-/// the `settings/<scope>/<category>.acaciadata` file and the schema; the schema's
+/// its settings file (`settings/<scope>/<category>.acaciadata` in the project, or
+/// for user scope in the user's settings directory) and the schema; the schema's
 /// [`SettingsFieldDef`](acacia_app::SettingsFieldDef) drives validation and
 /// numeric clamping. The TOML is rewritten in place via `toml_edit` so unrelated
 /// keys, comments, and ordering survive, written atomically, and the file (and
@@ -119,7 +120,9 @@ pub fn set_project_setting_journaled(
     let category_key = category_key.to_string();
     let indexed_len = slot_index.and_then(|_| indexed_csv_len(&category_key, &base_field_key));
 
-    let settings_path = category_scope.file(&project_dir, &category_key);
+    let settings_path = state
+        .settings_file(category_scope, &category_key)
+        .ok_or_else(|| EditorProjectError::UserSettingsUnavailable(category_key.clone()))?;
     let (before_bytes, created) = match std::fs::read(&settings_path) {
         Ok(bytes) => (bytes, false),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => (Vec::new(), true),

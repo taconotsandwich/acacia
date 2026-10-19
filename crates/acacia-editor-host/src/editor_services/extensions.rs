@@ -1,8 +1,8 @@
 use super::*;
 use crate::managed_editor::{
-    apply_startup_inspector_editors, load_builtin_editor_declarations,
-    load_project_editor_declarations, ExtensionProvider, LoadedEditorDeclarations,
-    ManagedEditorLoadError,
+    apply_startup_inspector_editors, apply_startup_settings_pages,
+    load_builtin_editor_declarations, load_project_editor_declarations, ExtensionProvider,
+    LoadedEditorDeclarations, ManagedEditorLoadError,
 };
 
 impl EditorServices {
@@ -85,6 +85,7 @@ impl EditorServices {
         if !result.is_success() {
             return Err(result.message);
         }
+        apply_startup_settings_pages(&mut self.session.borrow_mut(), &declarations);
         {
             let mut dock = self.dock.borrow_mut();
             for id in dock.mounted_extension_panels() {
@@ -106,6 +107,7 @@ impl EditorServices {
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
         *self.extension_windows.borrow_mut() = Default::default();
+        self.viewport_overlays.borrow_mut().reset_session();
         self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
         Ok(())

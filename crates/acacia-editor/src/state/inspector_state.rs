@@ -210,10 +210,7 @@ impl EditorState {
 
     fn inspector_sections_for_target(&self, target: &SelectionState) -> Vec<InspectorSection> {
         if self.project_settings_target {
-            return group_fields_into_sections(
-                self.settings_inspector_fields(),
-                &self.collapsed_sections,
-            );
+            return self.settings_inspector_sections();
         }
 
         if let Some(node) = self

@@ -25,6 +25,7 @@ mod park;
 mod picker;
 mod range;
 mod rows;
+mod settings_search;
 
 #[derive(Clone, Default)]
 pub struct Inspector {
@@ -271,6 +272,7 @@ impl Inspector {
         ] {
             flag(commands, document, name, value);
         }
+        settings_search::publish(commands, document, snapshot);
         self.fields.publish(
             commands,
             document,
@@ -367,6 +369,7 @@ impl Inspector {
             .panel
             .as_ref()
             .and_then(|panel| self.menus.handle(event, panel, session, elements, commands))
+            .or_else(|| settings_search::handle(event, session, &mut self.clear_focus))
         {
             return Some(result);
         }

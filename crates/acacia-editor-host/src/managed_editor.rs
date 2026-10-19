@@ -8,9 +8,9 @@ mod bootstrap;
 mod declarations;
 mod gizmos;
 mod invocations;
-mod windows;
+mod snapshots;
 pub use gizmos::ManagedGizmoDrawing;
-pub use windows::open_windows;
+pub use snapshots::{open_windows, viewport_overlays, ViewportOverlayState};
 pub(crate) mod live_host;
 mod node_creation;
 #[path = "managed_editor/paths.rs"]
@@ -26,15 +26,17 @@ mod rust_producer;
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
-    EditorWindowDeclaration, InspectorEditorDeclaration, ManagedEditorDeclarations,
-    ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
+    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration,
+    EditorToolDeclaration, EditorWindowDeclaration, InspectorEditorDeclaration,
+    ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
+    NodeCreationDeclaration, ShortcutDeclaration,
 };
 
 pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
 pub use project::{
-    apply_startup_inspector_editors, load_builtin_editor_declarations,
-    load_project_editor_declarations, load_project_startup_declarations,
+    apply_startup_inspector_editors, apply_startup_settings_pages,
+    load_builtin_editor_declarations, load_project_editor_declarations,
+    load_project_startup_declarations,
 };
 pub use rust_producer::RustDeclarationProducer;
 
@@ -128,6 +130,16 @@ pub fn open_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
 
 pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("CloseStartupWindow", window_id)
+}
+
+/// Create the declared overlays of viewport `viewport_id` in the managed session.
+pub fn open_viewport(viewport_id: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("OpenStartupViewport", viewport_id)
+}
+
+/// Destroy the overlays viewport `viewport_id` holds in the managed session.
+pub fn close_viewport(viewport_id: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("CloseStartupViewport", viewport_id)
 }
 
 pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {

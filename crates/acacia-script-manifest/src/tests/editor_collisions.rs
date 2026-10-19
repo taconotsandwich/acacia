@@ -113,7 +113,7 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
         (
             "overlays",
             "overlay",
-            json!({"id":"same","title":"Overlay","mode":"Scene","order":0}),
+            json!({"id":"same","title":"Overlay","defaultDisplay":false}),
         ),
         (
             "inspectorEditors",
@@ -124,6 +124,11 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
             "buildProcessors",
             "build processor",
             json!({"typeName":"same"}),
+        ),
+        (
+            "settingsPages",
+            "settings page",
+            json!({"path":"same","scope":"project","keywords":[]}),
         ),
     ];
     for (field, kind, declaration) in cases {
@@ -273,5 +278,23 @@ fn gizmo_drawers_parse_append_in_order_and_need_a_component_and_a_state() {
         };
         let error = validate_declarations(&invalid).unwrap_err().to_string();
         assert!(error.contains("Game.TurretGizmos.Draw"), "{error}");
+    }
+}
+
+#[test]
+fn settings_page_scope_must_be_project_or_user() {
+    for (scope, accepted) in [("project", true), ("user", true), ("player", false)] {
+        let document =
+            json!({"settingsPages": [{"path":"Project/Acme","scope":scope,"keywords":["acme"]}]})
+                .to_string();
+
+        let result = parse_declarations(&document);
+
+        assert_eq!(result.is_ok(), accepted, "{scope}: {result:?}");
+        if let Err(error) = result {
+            let message = error.to_string();
+            assert!(message.contains("Project/Acme"), "{message}");
+            assert!(message.contains("player"), "{message}");
+        }
     }
 }

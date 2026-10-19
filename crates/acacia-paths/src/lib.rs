@@ -177,10 +177,16 @@ impl AcaciaPaths {
             .join("scene-view.toml")
     }
 
-    pub fn package_overrides_file(&self, project_root: &Path) -> PathBuf {
+    /// The current user's settings for the project at `project_root`, kept
+    /// outside the project.
+    pub fn project_settings_dir(&self, project_root: &Path) -> PathBuf {
         self.settings_dir
             .join("projects")
             .join(project_path_key(project_root))
+    }
+
+    pub fn package_overrides_file(&self, project_root: &Path) -> PathBuf {
+        self.project_settings_dir(project_root)
             .join("package-overrides.toml")
     }
 

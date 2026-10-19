@@ -47,12 +47,15 @@
 //! `#[draw_gizmo(T, selected)]` goes on a function that takes a
 //! `GizmoTarget<T>` and a `GizmoType`. They append `'static` entries to
 //! `acacia_script_rs::editor::EDITOR_DECLARATIONS`.
+//! `#[overlay(..)]` and `#[settings_page(..)]` go on a non-generic type and
+//! append its viewport overlay or settings page the same way.
 
 extern crate proc_macro;
 
 use proc_macro::TokenStream;
 
 mod editor;
+mod editor_types;
 mod emit;
 mod parse;
 
@@ -159,4 +162,21 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor::draw_gizmo(attr.into(), item.into()).into()
+}
+
+/// Declare a viewport overlay: `#[overlay(id = "studio.stats", title = "Stats",
+/// default_display = true)]` on a non-generic type. The title defaults to the
+/// type's name and `default_display` to `false`.
+#[proc_macro_attribute]
+pub fn overlay(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_types::overlay(attr.into(), item.into()).into()
+}
+
+/// Declare a settings page: `#[settings_page("Project/Acme", scope = "user",
+/// keywords = ["acme", "physics"])]` on a non-generic type. The settings window
+/// lists it under its path and matches its search against the keywords; the
+/// scope defaults to `"project"`.
+#[proc_macro_attribute]
+pub fn settings_page(attr: TokenStream, item: TokenStream) -> TokenStream {
+    editor_types::settings_page(attr.into(), item.into()).into()
 }

@@ -61,7 +61,6 @@ internal sealed partial class ManagedEditorDeclarationHost
     private readonly Dictionary<string, EditorToolDescriptor> tools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AssetActionRegistration> assetActions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AssetPreviewProviderRegistration> previewProviders = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, OverlayRegistration> overlays = new(StringComparer.Ordinal);
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -86,8 +85,6 @@ internal sealed partial class ManagedEditorDeclarationHost
                 EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(AssetActions()),
                 EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER => RegisterPreviewProvider(request),
                 EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS => EditorHostResponse.Success(PreviewProviders()),
-                EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER => RegisterOverlay(request),
-                EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS => EditorHostResponse.Success(Overlays()),
                 _ => null,
             } ?? EditorHostResponse.Success();
         }
@@ -118,9 +115,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE
             or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
             or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER
-            or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS
-            or EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER
-            or EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS;
+            or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
     }
 
     private EditorHostResponse RegisterCommand(EditorHostRequest request)

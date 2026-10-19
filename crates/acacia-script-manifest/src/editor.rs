@@ -40,6 +40,8 @@ pub struct ManagedEditorDeclarations {
     #[serde(default)]
     pub gizmos: Vec<GizmoDrawerDeclaration>,
     #[serde(default)]
+    pub settings_pages: Vec<EditorSettingsPageDeclaration>,
+    #[serde(default)]
     pub loaded_plugin_assemblies: Vec<String>,
 }
 
@@ -67,6 +69,7 @@ impl ManagedEditorDeclarations {
         self.build_processors.extend(other.build_processors);
         self.hooks.extend(other.hooks);
         self.gizmos.extend(other.gizmos);
+        self.settings_pages.extend(other.settings_pages);
         self.loaded_plugin_assemblies
             .extend(other.loaded_plugin_assemblies);
         self.loaded_plugin_assemblies.sort();
@@ -226,8 +229,23 @@ pub struct GizmoDrawerDeclaration {
 pub struct EditorOverlayDeclaration {
     pub id: String,
     pub title: String,
-    pub mode: String,
-    pub order: i32,
+    /// Whether the viewport displays the overlay until the user hides it.
+    pub default_display: bool,
+}
+
+/// The scopes a settings page stores its values in.
+pub const EDITOR_SETTINGS_SCOPES: [&str; 2] = ["project", "user"];
+
+/// A page of the settings window, listed under its path.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorSettingsPageDeclaration {
+    /// Slash-separated path the settings window lists the page under.
+    pub path: String,
+    /// One of [`EDITOR_SETTINGS_SCOPES`].
+    pub scope: String,
+    /// Words the settings search matches besides the path.
+    pub keywords: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -280,6 +298,14 @@ fn validate_declaration_values(
             return Err(DeclarationError::UnsupportedGizmoDrawer {
                 type_name: declaration.type_name.clone(),
                 method: declaration.method.clone(),
+            });
+        }
+    }
+    for declaration in &declarations.settings_pages {
+        if !EDITOR_SETTINGS_SCOPES.contains(&declaration.scope.as_str()) {
+            return Err(DeclarationError::UnsupportedSettingsScope {
+                path: declaration.path.clone(),
+                scope: declaration.scope.clone(),
             });
         }
     }
@@ -389,6 +415,12 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("build processor", entry.type_name.as_str())),
         )
+        .chain(
+            declarations
+                .settings_pages
+                .iter()
+                .map(|entry| ("settings page", entry.path.as_str())),
+        )
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -409,6 +441,8 @@ pub enum DeclarationError {
         "gizmo drawer '{type_name}.{method}' must name a component and draw when selected, not selected or both"
     )]
     UnsupportedGizmoDrawer { type_name: String, method: String },
+    #[error("editor settings page '{path}' has unsupported scope '{scope}'")]
+    UnsupportedSettingsScope { path: String, scope: String },
     #[error("duplicate editor {kind} identity '{id}' declared by '{first_producer}' and '{second_producer}'")]
     DuplicateIdentity {
         kind: &'static str,

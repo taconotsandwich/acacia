@@ -135,6 +135,7 @@ fn per_project_user_files_are_outside_the_project() {
     std::fs::create_dir(&project).unwrap();
     let paths = AcaciaPaths::from_root(&user_root);
 
+    let settings = paths.project_settings_dir(&project);
     let overrides = paths.package_overrides_file(&project);
     let state = paths.project_state_dir(&project);
 
@@ -142,6 +143,9 @@ fn per_project_user_files_are_outside_the_project() {
     assert!(state.starts_with(user_root.join("state/projects")));
     assert!(!overrides.starts_with(&project));
     assert!(!state.starts_with(&project));
+    assert!(settings.starts_with(user_root.join("settings/projects")));
+    assert!(!settings.starts_with(&project));
+    assert_eq!(overrides.parent(), Some(settings.as_path()));
 }
 
 /// The three machine-local roots are siblings under one ignorable directory,

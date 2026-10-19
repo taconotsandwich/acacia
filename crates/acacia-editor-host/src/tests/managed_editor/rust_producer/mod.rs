@@ -16,6 +16,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(document.inspector_editors.len(), 1);
     assert_eq!(document.build_processors.len(), 1);
     assert_eq!(document.hooks.len(), 1);
+    assert_eq!(document.settings_pages.len(), 1);
     assert_eq!(
         document.loaded_plugin_assemblies,
         vec!["acacia_editor_host_fixture".to_string()]
@@ -56,7 +57,8 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     assert_eq!(provider.id, "fixture.preview.png");
 
     let overlay = document.overlays.first().unwrap();
-    assert_eq!(overlay.mode, "World");
+    assert_eq!(overlay.title, "Fixture Stats");
+    assert!(overlay.default_display);
 
     let inspector = document.inspector_editors.first().unwrap();
     assert_eq!(inspector.component_type.stable_id, "FixtureSprite");
@@ -68,6 +70,14 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     let hook = document.hooks.first().unwrap();
     assert_eq!(hook.kind, "codeInitializing");
     assert_eq!(hook.method, "Initialize");
+
+    let page = document.settings_pages.first().unwrap();
+    assert_eq!(page.path, "Project/Fixture");
+    assert_eq!(page.scope, "user");
+    assert_eq!(
+        page.keywords,
+        vec!["fixture".to_string(), "notes".to_string()]
+    );
 }
 
 #[test]
@@ -95,6 +105,7 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "inspectorEditors",
         "buildProcessors",
         "hooks",
+        "settingsPages",
         "loadedPluginAssemblies",
     ] {
         let field = format!("\"{key}\":");

@@ -17,6 +17,7 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly IEditorHostTransport transport;
     private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
+    private readonly ManagedEditorOverlayHost editorOverlays = new();
     private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
     private readonly ManagedBuildProcessorRegistry buildProcessors = new();
     private readonly NativeEditorHostEntityMap entities = new();
@@ -29,6 +30,8 @@ internal sealed class NativeEditorHost : IEditorHost
     }
 
     internal ManagedEditorWindowHost Windows => editorWindows;
+    /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
+    internal ManagedEditorOverlayHost Overlays => editorOverlays;
 
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
@@ -52,6 +55,11 @@ internal sealed class NativeEditorHost : IEditorHost
         if (editorWindows.TryDispatch(request, out var editorWindowResponse))
         {
             return editorWindowResponse;
+        }
+
+        if (editorOverlays.TryDispatch(request, out var editorOverlayResponse))
+        {
+            return editorOverlayResponse;
         }
 
         if (inspectorEditors.TryDispatch(request, out var inspectorEditorResponse))

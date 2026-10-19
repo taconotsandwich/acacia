@@ -208,6 +208,12 @@ impl SessionState {
                 }
             }
         }
+        // A viewport that opened or closed has its overlays created or
+        // destroyed here, which runs their managed OnCreated or OnWillBeDestroyed.
+        if !services.viewport_overlays_settled() {
+            changed = true;
+            services.sync_viewport_overlays();
+        }
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
             published,

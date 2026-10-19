@@ -256,6 +256,15 @@ pub fn service_fixture() -> (App, SessionThread, acacia_core::Entity) {
 pub fn service_fixture_with(
     session: acacia_editor::session::EditorSession,
 ) -> (App, SessionThread, acacia_core::Entity) {
+    service_fixture_in(session, acacia_editor::dock::controller::DockState::new())
+}
+
+/// The editor over live services whose dock is `dock`, as the shell builds
+/// it, with the user's directories it was given.
+pub fn service_fixture_in(
+    session: acacia_editor::session::EditorSession,
+    dock: acacia_editor::dock::controller::DockState,
+) -> (App, SessionThread, acacia_core::Entity) {
     use acacia_editor_host::{
         editor_services::{EditorServiceInputs, EditorServices},
         render_coordinator::VisibleRenderers,
@@ -266,7 +275,7 @@ pub fn service_fixture_with(
         EditorServices::new(EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(session)),
             managed_editor: Default::default(),
-            dock: acacia_editor::dock::controller::DockState::new(),
+            dock,
             renderers: VisibleRenderers {
                 viewport: ViewportRenderer::new(1, 1),
                 asset_preview: ViewportRenderer::new(1, 1),

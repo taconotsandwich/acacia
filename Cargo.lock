@@ -1031,6 +1031,7 @@ dependencies = [
  "acacia-input",
  "acacia-loader",
  "acacia-node",
+ "acacia-paths",
  "acacia-profiler",
  "acacia-project",
  "acacia-runtime",

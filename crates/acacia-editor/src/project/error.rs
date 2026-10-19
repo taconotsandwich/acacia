@@ -159,6 +159,9 @@ pub enum EditorProjectError {
     #[error("invalid value for settings field '{field}': {message}")]
     InvalidSettingsFieldValue { field: String, message: String },
 
+    #[error("user settings '{0}' cannot be saved without a user settings directory")]
+    UserSettingsUnavailable(String),
+
     #[error("script file already exists: {0}")]
     ScriptExists(String),
 

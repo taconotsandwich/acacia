@@ -5,6 +5,7 @@ using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
@@ -127,6 +128,14 @@ public static partial class EditorPluginBootstrap
     public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
         InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupViewport))]
+    public static unsafe int OpenStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
+        InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId => startupSession!.Overlays.OpenViewport(viewportId));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupViewport))]
+    public static unsafe int CloseStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
+        InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId => startupSession!.Overlays.CloseViewport(viewportId));
+
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static void ShutdownStartupSession()
     {
@@ -208,7 +217,8 @@ public static partial class EditorPluginBootstrap
     private static EditorStartupDeclarations CreateDeclarations(
         IReadOnlyList<Assembly> pluginAssemblies,
         IReadOnlyList<EditorHookEntry> hooks,
-        IReadOnlyList<GizmoDrawerEntry> gizmos) =>
+        IReadOnlyList<GizmoDrawerEntry> gizmos,
+        IReadOnlyList<SettingsPageEntry> settingsPages) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -223,6 +233,7 @@ public static partial class EditorPluginBootstrap
             BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
             hooks.Select(ToDto).ToArray(),
             gizmos.Select(ToDto).ToArray(),
+            settingsPages.Select(page => ToDto(page.Descriptor)).ToArray(),
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
@@ -298,7 +309,7 @@ public static partial class EditorPluginBootstrap
         new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Order);
 
     private static EditorOverlayDeclaration ToDto(EditorOverlayDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.Title, descriptor.Mode.ToString(), descriptor.Order);
+        new(descriptor.Id, descriptor.Title, descriptor.DefaultDisplay);
 
     private static InspectorEditorDeclaration ToDto(InspectorEditorDescriptor descriptor) =>
         new(descriptor.Id, ToDto(descriptor.ComponentType), descriptor.DisplayName, descriptor.Priority);
@@ -319,6 +330,12 @@ public static partial class EditorPluginBootstrap
             drawer.MethodName,
             drawer.Type.HasFlag(GizmoType.Selected),
             drawer.Type.HasFlag(GizmoType.NotSelected));
+
+    private static SettingsPageDeclaration ToDto(SettingsPageDescriptor descriptor) =>
+        new(
+            descriptor.Path,
+            JsonNamingPolicy.CamelCase.ConvertName(descriptor.Scope.ToString()),
+            descriptor.Keywords);
 
     private static string DimensionKey(NodeDimension dimension) => dimension switch
     {
@@ -396,6 +413,7 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
     IReadOnlyList<EditorHookDeclaration> Hooks,
     IReadOnlyList<GizmoDrawerDeclaration> Gizmos,
+    IReadOnlyList<SettingsPageDeclaration> SettingsPages,
     IReadOnlyList<string> LoadedPluginAssemblies);
 
 internal sealed record EditorWindowDeclaration(
@@ -454,8 +472,7 @@ internal sealed record AssetPreviewProviderDeclaration(
 internal sealed record EditorOverlayDeclaration(
     string Id,
     string Title,
-    string Mode,
-    int Order);
+    bool DefaultDisplay);
 
 internal sealed record InspectorEditorDeclaration(
     string Id,
@@ -481,3 +498,8 @@ internal sealed record GizmoDrawerDeclaration(
     string Method,
     bool Selected,
     bool NotSelected);
+
+internal sealed record SettingsPageDeclaration(
+    string Path,
+    string Scope,
+    IReadOnlyList<string> Keywords);

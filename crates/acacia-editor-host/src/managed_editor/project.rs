@@ -71,6 +71,29 @@ pub fn apply_startup_inspector_editors(
     )
 }
 
+/// List the declared settings pages in the session's settings target. The
+/// shared validator has already limited each scope to `project` or `user`.
+pub fn apply_startup_settings_pages(
+    session: &mut acacia_editor::session::EditorSession,
+    declarations: &ManagedEditorDeclarations,
+) {
+    session.set_settings_pages(
+        declarations
+            .settings_pages
+            .iter()
+            .map(|page| acacia_editor::settings_fields::SettingsPage {
+                path: page.path.clone(),
+                scope: if page.scope == "user" {
+                    acacia_app::SettingsScope::User
+                } else {
+                    acacia_app::SettingsScope::Project
+                },
+                keywords: page.keywords.clone(),
+            })
+            .collect(),
+    );
+}
+
 pub fn load_project_editor_declarations(
     project_root: &Path,
     extra_plugin_assembly: Option<&Path>,

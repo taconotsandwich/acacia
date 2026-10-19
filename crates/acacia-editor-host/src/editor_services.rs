@@ -21,7 +21,10 @@ use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
 mod extensions;
+mod overlays;
 mod windows;
+
+pub use overlays::PresentedOverlay;
 
 /// The frontend supplies its renderer contexts and panel composition. Services
 /// own the shared editor session and the workers that operate on it.
@@ -52,6 +55,7 @@ pub struct EditorServices {
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
     extension_windows: RefCell<windows::ExtensionWindows>,
+    viewport_overlays: RefCell<overlays::ViewportOverlays>,
     shut_down: Cell<bool>,
 }
 
@@ -64,6 +68,12 @@ impl EditorServices {
             .session
             .borrow_mut()
             .install_play_backend(PlayChild::new())?;
+        // User-scope settings are stored under the same user directories as
+        // the dock layout.
+        inputs
+            .session
+            .borrow_mut()
+            .set_user_paths(inputs.dock.user_paths().cloned());
         let render = RenderCoordinator::new(inputs.renderers, VIEWPORT_SETTLE_FRAME_REQUESTS);
         let background = BackgroundWorkCoordinator::new(
             inputs.logs,
@@ -91,6 +101,7 @@ impl EditorServices {
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
             extension_windows: RefCell::default(),
+            viewport_overlays: RefCell::default(),
             shut_down: Cell::new(false),
         };
         // Nothing holds input yet, so Play starts in an unfocused window.

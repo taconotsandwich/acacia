@@ -3,6 +3,7 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
@@ -11,11 +12,11 @@ namespace AcaciaEditorHostFixture;
 
 /// <summary>
 /// The C# half of the declaration differential: one declaration of each of the
-/// thirteen kinds, carrying the same ids, titles, categories, paths, orders and
+/// fourteen kinds, carrying the same ids, titles, categories, paths, orders and
 /// shortcut strings as the Rust fixture plugin in
 /// <c>src/tests/managed_editor/rust_producer</c>. The hook is the hooks kind's
-/// declaration and registers eleven of the others; the gizmo drawer is
-/// declared by its attribute.
+/// declaration and registers ten of the others; the gizmo drawer, the overlay
+/// and the settings page are declared by their attributes.
 /// </summary>
 public static class FixtureHooks
 {
@@ -64,9 +65,6 @@ public static class FixtureHooks
                 40),
             _ => { });
         AssetPreviewProviderRegistry.Register(() => new FixturePreviewProvider());
-        EditorOverlayRegistry.Register(
-            new EditorOverlayDescriptor("fixture.overlay.stats", "Fixture Stats", ViewportMode.World, 60),
-            () => new FixtureOverlay());
         InspectorEditorRegistry.Register(
             new InspectorEditorDescriptor(
                 "fixture.inspector.sprite",
@@ -92,7 +90,13 @@ public sealed class FixtureWindow : EditorWindow
 {
 }
 
+[Overlay("fixture.overlay.stats", Title = "Fixture Stats", DefaultDisplay = true)]
 public sealed class FixtureOverlay : EditorOverlay
+{
+}
+
+[SettingsPage("Project/Fixture", Scope = SettingsScope.User, Keywords = new[] { "fixture", "notes" })]
+public sealed class FixtureSettings : SettingsPage
 {
 }
 

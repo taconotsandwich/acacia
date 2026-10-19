@@ -9,6 +9,7 @@ mod declared_menu_items;
 ))]
 mod live_lifecycle;
 mod managed_reload;
+mod overlays;
 #[cfg(all(
     feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-ui"
@@ -93,6 +94,7 @@ fn assert_one_declaration_of_each_kind(added: &ManagedEditorDeclarations) {
         ("buildProcessors", added.build_processors.len()),
         ("hooks", added.hooks.len()),
         ("gizmos", added.gizmos.len()),
+        ("settingsPages", added.settings_pages.len()),
     ] {
         assert_eq!(
             count, 1,
@@ -171,6 +173,11 @@ fn added_declarations(
                 entry.method.clone(),
             )
         }),
+        settings_pages: added(
+            &with_fixture.settings_pages,
+            &builtin.settings_pages,
+            |entry| entry.path.clone(),
+        ),
         loaded_plugin_assemblies: added(
             &with_fixture.loaded_plugin_assemblies,
             &builtin.loaded_plugin_assemblies,

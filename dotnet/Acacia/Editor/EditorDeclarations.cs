@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
@@ -103,6 +104,8 @@ public sealed class EditorDeclarationTable
     private readonly List<MenuItemDescriptor> menuItems = new();
     private readonly List<EditorWindowEntry> windows = new();
     private readonly List<GizmoDrawerEntry> gizmos = new();
+    private readonly List<Action> overlays = new();
+    private readonly List<SettingsPageEntry> settingsPages = new();
 
     private EditorDeclarationTable()
     {
@@ -113,6 +116,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorWindowEntry> Windows => windows;
 
     internal IReadOnlyList<GizmoDrawerEntry> Gizmos => gizmos;
+
+    internal IReadOnlyList<SettingsPageEntry> SettingsPages => settingsPages;
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
@@ -157,6 +162,14 @@ public sealed class EditorDeclarationTable
         return method.CreateDelegate<Action<GizmoTarget<T>, GizmoType>>();
     }
 
+    public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
+        where TOverlay : EditorOverlay =>
+        overlays.Add(() => EditorOverlayRegistry.Register(new EditorOverlayDescriptor(id, title, defaultDisplay), create));
+
+    public void SettingsPage<TPage>(string path, SettingsScope scope, string[] keywords, Func<TPage> create)
+        where TPage : SettingsPage =>
+        settingsPages.Add(new SettingsPageEntry(new SettingsPageDescriptor(path, scope, keywords), create));
+
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName)
     {
@@ -188,7 +201,7 @@ public sealed class EditorDeclarationTable
         return table;
     }
 
-    /// <summary>Register the table's commands and menu items with the session's registries.</summary>
+    /// <summary>Register the table's commands, menu items and overlays with the session's registries.</summary>
     internal void Register()
     {
         foreach (var command in commands)
@@ -200,6 +213,11 @@ public sealed class EditorDeclarationTable
         foreach (var item in menuItems)
         {
             EditorCommands.RegisterMenuItem(item);
+        }
+
+        foreach (var register in overlays)
+        {
+            register();
         }
     }
 }
@@ -228,3 +246,4 @@ public sealed class EditorWindowField
     /// <summary>The name a captured value is matched by in the reloaded type.</summary>
     internal string Key { get; }
 }
+internal sealed record SettingsPageEntry(SettingsPageDescriptor Descriptor, Func<SettingsPage> Create);

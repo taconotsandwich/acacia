@@ -25,6 +25,7 @@ public static partial class EditorPluginBootstrap
         private EditorHookEntry[] hooks = Array.Empty<EditorHookEntry>();
         private EditorWindowEntry[] windowTypes = Array.Empty<EditorWindowEntry>();
         private GizmoDrawerEntry[] gizmos = Array.Empty<GizmoDrawerEntry>();
+        private SettingsPageEntry[] settingsPages = Array.Empty<SettingsPageEntry>();
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
@@ -38,6 +39,9 @@ public static partial class EditorPluginBootstrap
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
 
         internal ManagedEditorWindowHost Windows => host.Windows;
+
+        /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
+        internal ManagedEditorOverlayHost Overlays => host.Overlays;
 
         public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
         {
@@ -69,7 +73,12 @@ public static partial class EditorPluginBootstrap
                         .ToArray();
                     session.windowTypes = tables.SelectMany(table => table.Windows).ToArray();
                     session.gizmos = tables.SelectMany(table => table.Gizmos).ToArray();
-                    session.Declarations = CreateDeclarations(session.assemblies, session.hooks, session.gizmos);
+                    session.settingsPages = tables.SelectMany(table => table.SettingsPages).ToArray();
+                    session.Declarations = CreateDeclarations(
+                        session.assemblies,
+                        session.hooks,
+                        session.gizmos,
+                        session.settingsPages);
                 });
                 return session;
             }
@@ -105,7 +114,7 @@ public static partial class EditorPluginBootstrap
                     }
                 }
 
-                Declarations = CreateDeclarations(assemblies, hooks, gizmos);
+                Declarations = CreateDeclarations(assemblies, hooks, gizmos, settingsPages);
             });
         }
 
@@ -149,6 +158,18 @@ public static partial class EditorPluginBootstrap
                             captured = closed.Select(entry => Capture(entry.Key, entry.Value)).ToArray();
                         }
 
+                        foreach (var viewport in host.Overlays.OpenViewports)
+                        {
+                            try
+                            {
+                                host.Overlays.CloseViewport(viewport);
+                            }
+                            catch (Exception error)
+                            {
+                                Console.Error.WriteLine("Acacia editor overlay shutdown failed: " + error);
+                            }
+                        }
+
                         RunHooks(EditorHook.CodeUnloading);
                     });
                 }
@@ -159,6 +180,7 @@ public static partial class EditorPluginBootstrap
                 hooks = Array.Empty<EditorHookEntry>();
                 windowTypes = Array.Empty<EditorWindowEntry>();
                 gizmos = Array.Empty<GizmoDrawerEntry>();
+                settingsPages = Array.Empty<SettingsPageEntry>();
                 assemblies = Array.Empty<Assembly>();
                 loadContext?.Unload();
                 loadContext = null;

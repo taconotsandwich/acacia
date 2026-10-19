@@ -87,8 +87,7 @@ expression: document
     {
       "id": "fixture.overlay.stats",
       "title": "Fixture Stats",
-      "mode": "World",
-      "order": 60
+      "defaultDisplay": true
     }
   ],
   "inspectorEditors": [
@@ -122,6 +121,16 @@ expression: document
       "method": "DrawRange",
       "selected": true,
       "notSelected": true
+    }
+  ],
+  "settingsPages": [
+    {
+      "path": "Project/Fixture",
+      "scope": "user",
+      "keywords": [
+        "fixture",
+        "notes"
+      ]
     }
   ],
   "loadedPluginAssemblies": [

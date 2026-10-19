@@ -1,12 +1,14 @@
-//! The editor declaration attributes: each hook, `#[menu_item]` and
-//! `#[draw_gizmo]` lands in the editor declaration slice as the data a
+//! The editor declaration attributes: each hook, `#[menu_item]`,
+//! `#[draw_gizmo]`, `#[overlay]` and `#[settings_page]` lands in the editor
+//! declaration slice as the data a
 //! hand-written declaration would be.
 
 use acacia_script_rs::editor::{
     draw_gizmo, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
-    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode,
-    EditorCommand, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook,
-    EditorMenuItem, GizmoTarget, GizmoType, EDITOR_DECLARATIONS,
+    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
+    settings_page, EditorCommand, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer,
+    EditorHook, EditorMenuItem, EditorOverlay, EditorSettingsPage, GizmoTarget, GizmoType,
+    EDITOR_DECLARATIONS,
 };
 
 use super::crate_name;
@@ -42,6 +44,23 @@ fn draw_reach(target: GizmoTarget<super::Full>, state: GizmoType) {
 
 #[draw_gizmo(super::Full, selected)]
 fn draw_aim(_target: GizmoTarget<super::Full>, _state: GizmoType) {}
+#[overlay(id = "tests.overlay.stats", title = "Stats", default_display = true)]
+#[allow(dead_code)]
+struct StatsOverlay;
+
+#[overlay(id = "tests.overlay.grid")]
+#[allow(dead_code)]
+struct GridOverlay {
+    cells: u32,
+}
+
+#[settings_page("Project/Acme", keywords = ["acme", "physics"])]
+#[allow(dead_code)]
+struct AcmeSettings;
+
+#[settings_page("Preferences/Grid", scope = "user")]
+#[allow(dead_code)]
+struct GridPreferences;
 
 fn declared(kind: EditorDeclarationKind) -> EditorDeclaration {
     EditorDeclaration {
@@ -94,7 +113,6 @@ fn menu_item_declares_a_command_and_the_entry_that_invokes_it() {
             order: 20,
         })))
     );
-    assert_eq!(EDITOR_DECLARATIONS.len(), 11);
 }
 
 #[test]
@@ -115,4 +133,51 @@ fn draw_gizmo_declares_a_drawer_for_the_script_in_the_states_it_names() {
     }
     assert!((GizmoType::SELECTED | GizmoType::NOT_SELECTED).contains(GizmoType::NOT_SELECTED));
     assert!(!GizmoType::SELECTED.contains(GizmoType::NOT_SELECTED));
+}
+
+#[test]
+fn overlay_declares_the_type_as_a_viewport_overlay() {
+    for expected in [
+        EditorOverlay {
+            id: "tests.overlay.stats",
+            title: "Stats",
+            default_display: true,
+        },
+        EditorOverlay {
+            id: "tests.overlay.grid",
+            title: "GridOverlay",
+            default_display: false,
+        },
+    ] {
+        assert!(
+            EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::Overlay(expected))),
+            "missing {expected:?}"
+        );
+    }
+}
+
+#[test]
+fn settings_page_declares_the_type_under_its_path_with_scope_and_keywords() {
+    for expected in [
+        EditorSettingsPage {
+            path: "Project/Acme",
+            scope: "project",
+            keywords: &["acme", "physics"],
+        },
+        EditorSettingsPage {
+            path: "Preferences/Grid",
+            scope: "user",
+            keywords: &[],
+        },
+    ] {
+        assert!(
+            EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::SettingsPage(expected))),
+            "missing {expected:?}"
+        );
+    }
+}
+
+#[test]
+fn the_attributes_declare_nothing_else() {
+    assert_eq!(EDITOR_DECLARATIONS.len(), 15);
 }

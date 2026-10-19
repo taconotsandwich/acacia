@@ -255,6 +255,8 @@ impl EditorSession {
     ) -> Result<PreparedProjectReplacement, ProjectReplacementError> {
         candidate_state
             .set_settings_categories(self.workspace.state.settings_categories().to_vec());
+        candidate_state.set_settings_pages(self.workspace.state.settings_pages().to_vec());
+        candidate_state.set_user_paths(self.workspace.state.user_paths().cloned());
         let candidate_manifest = self
             .resolved_component_manifest(&project.project_dir)
             .map_err(ProjectReplacementError::ComponentManifest)?;
@@ -510,6 +512,18 @@ impl EditorSession {
         SNAPSHOT_BUILDS.with(|builds| builds.set(builds.get() + 1));
         let mut snapshot = self.workspace.state.snapshot();
         snapshot.presentation = self.presentation.clone();
+        let search = self.presentation.inspector.settings_search.trim();
+        if snapshot.inspector_target_type == "project-settings" && !search.is_empty() {
+            let state = &self.workspace.state;
+            snapshot
+                .inspector_sections
+                .retain(|section| state.settings_section_matches(section, search));
+            snapshot.inspector_fields = snapshot
+                .inspector_sections
+                .iter()
+                .flat_map(|section| section.fields.iter().cloned())
+                .collect();
+        }
         // The state snapshot defaults `jobs` empty; the session owns the queue, so
         // override it here. The shell's Jobs refresh hint reads this to feed the
         // Tasks panel without poking the private job list directly.

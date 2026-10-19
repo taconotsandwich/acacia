@@ -48,8 +48,16 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorMenuItemModel> MenuItems = new List<EditorMenuItemModel>();
             public readonly List<EditorWindowModel> Windows = new List<EditorWindowModel>();
             public readonly List<EditorGizmoModel> Gizmos = new List<EditorGizmoModel>();
+            public readonly List<EditorOverlayModel> Overlays = new List<EditorOverlayModel>();
+            public readonly List<EditorSettingsPageModel> SettingsPages = new List<EditorSettingsPageModel>();
 
-            public bool IsEmpty => Hooks.Count == 0 && MenuItems.Count == 0 && Windows.Count == 0 && Gizmos.Count == 0;
+            public bool IsEmpty =>
+                Hooks.Count == 0
+                && MenuItems.Count == 0
+                && Windows.Count == 0
+                && Gizmos.Count == 0
+                && Overlays.Count == 0
+                && SettingsPages.Count == 0;
         }
 
         private sealed class EditorHookModel
@@ -130,14 +138,21 @@ namespace Acacia.SourceGenerator
             }
 
             INamedTypeSymbol? windowBase = compilation.GetTypeByMetadataName(EditorNamespace + ".Windows.EditorWindow");
+            INamedTypeSymbol? overlayBase = compilation.GetTypeByMetadataName(EditorViewportsNamespace + ".EditorOverlay");
+            INamedTypeSymbol? settingsPageBase = compilation.GetTypeByMetadataName(EditorSettingsNamespace + ".SettingsPage");
             var scan = new EditorDeclarationScan();
             var menuPaths = new HashSet<string>(StringComparer.Ordinal);
+            var overlayIds = new HashSet<string>(StringComparer.Ordinal);
+            var settingsPaths = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
                 if (windowBase is not null && InheritsFrom(type, windowBase))
                 {
                     AddEditorWindow(compilation, scan, type, windowBase);
                 }
+
+                AddEditorOverlay(compilation, scan, overlayIds, overlayBase, type);
+                AddEditorSettingsPage(compilation, scan, settingsPaths, settingsPageBase, type);
 
                 foreach (ISymbol member in type.GetMembers())
                 {
@@ -164,6 +179,8 @@ namespace Acacia.SourceGenerator
             scan.MenuItems.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
             SortEditorGizmos(scan.Gizmos);
+            scan.Overlays.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
+            scan.SettingsPages.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
             return scan;
         }
 
@@ -458,6 +475,8 @@ namespace Acacia.SourceGenerator
             }
 
             AppendEditorGizmos(sb, scan);
+            AppendEditorOverlays(sb, scan);
+            AppendEditorSettingsPages(sb, scan);
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");
