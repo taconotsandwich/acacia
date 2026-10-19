@@ -212,8 +212,9 @@ pub fn data(input: &DataInput) -> TokenStream {
 }
 
 /// The record's `presentation`: where `#[script(menu = ..., menu_order = ...,
-/// hide_in_menu)]` places the script in the editor's Add Component menu, and
-/// the `help_url` and `icon` its inspector header shows.
+/// hide_in_menu)]` places the script in the editor's Add Component menu, the
+/// `help_url` and `icon` its inspector header shows, and whether it is a
+/// `selection_base`.
 fn presentation(presentation: &Presentation) -> TokenStream {
     let optional = |text: &Option<syn::LitStr>| match text {
         Some(text) => quote!(::core::option::Option::Some(#text)),
@@ -224,6 +225,7 @@ fn presentation(presentation: &Presentation) -> TokenStream {
     let icon = optional(&presentation.icon);
     let order = presentation.menu_order;
     let hidden = presentation.hide_in_menu;
+    let selection_base = presentation.selection_base;
     quote! {
         ::acacia_script_rs::__private::ScriptPresentation {
             menu: #menu,
@@ -231,6 +233,7 @@ fn presentation(presentation: &Presentation) -> TokenStream {
             hide_in_menu: #hidden,
             help_url: #help_url,
             icon: #icon,
+            selection_base: #selection_base,
         }
     }
 }

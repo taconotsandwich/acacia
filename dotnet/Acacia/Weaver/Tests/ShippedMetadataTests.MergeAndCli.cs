@@ -125,6 +125,27 @@ public sealed partial class ShippedMetadataTests
     }
 
     [Fact]
+    public void Merge_accepts_a_script_selection_base_and_rejects_a_non_boolean_one()
+    {
+        const string fullName = "DescriptorSelection.Script";
+        JsonObject descriptor = ValidDescriptorManifest(fullName);
+        JsonObject component = descriptor["components"]![0]!.AsObject();
+        component["selectionBase"] = true;
+        ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+            fullName.Replace('.', '_'),
+            ScriptManifest(fullName, 1),
+            descriptorManifest: descriptor.ToJsonString()))]);
+
+        component["selectionBase"] = "yes";
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(CreateAssembly(
+                fullName.Replace('.', '_') + "_Text",
+                ScriptManifest(fullName, 1),
+                descriptorManifest: descriptor.ToJsonString()))]));
+        Assert.Contains("has an invalid selectionBase", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Merge_rejects_cross_assembly_data_conflicts_and_malformed_descriptors()
     {
         string data =

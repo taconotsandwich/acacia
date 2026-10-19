@@ -489,6 +489,35 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
+    public void SelectionBase_ReachesTheDescriptor()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [SelectionBase]
+                public class Cart : AcaciaScript { }
+                public class Plain : AcaciaScript { }
+                public class DerivedCart : Cart { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Dictionary<string, JsonElement> components = DescriptorComponents(result);
+        Assert.True(components["Cart"].GetProperty("selectionBase").GetBoolean());
+        Assert.False(components["Plain"].TryGetProperty("selectionBase", out _));
+        // The attribute is not inherited.
+        Assert.False(components["DerivedCart"].TryGetProperty("selectionBase", out _));
+    }
+
+    [Fact]
     public void Icon_WithNonAssetPath_IsCompileError()
     {
         const string userCode = """

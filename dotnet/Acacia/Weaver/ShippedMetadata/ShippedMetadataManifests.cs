@@ -152,7 +152,7 @@ public static partial class ShippedMetadataCompiler
                     "id", "key", "name", "displayName", "category", "classification",
                     "dimension", "required", "fields",
                 ],
-                ["menuOrder", "helpUrl", "icon"],
+                ["menuOrder", "helpUrl", "icon", "selectionBase"],
                 "descriptor component");
             string key = RequireManifestKey(
                 component,
@@ -194,6 +194,7 @@ public static partial class ShippedMetadataCompiler
             }
             ValidateDescriptorPlacement(component, ownerName);
             ValidateDescriptorHelpAndIcon(component, ownerName);
+            ValidateDescriptorSelectionBase(component, ownerName);
             ValidateDescriptorClassification(component, ownerName);
             JsonElement dimension = component.GetProperty("dimension");
             if (dimension.ValueKind != JsonValueKind.String ||

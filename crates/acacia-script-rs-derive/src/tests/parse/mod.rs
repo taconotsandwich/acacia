@@ -238,6 +238,44 @@ fn script_help_url_and_icon_parse() {
 }
 
 #[test]
+fn script_selection_base_parses() {
+    let script = |attr: TokenStream| {
+        ScriptInput::parse(
+            attr,
+            quote!(
+                struct Cart;
+            ),
+        )
+    };
+
+    let base = script(quote!(selection_base, menu = "Vehicles/Cart")).unwrap();
+    assert!(base.presentation.selection_base);
+    assert!(
+        !script(TokenStream::new())
+            .unwrap()
+            .presentation
+            .selection_base
+    );
+
+    for (attr, message) in [
+        (
+            quote!(selection_base, selection_base),
+            "duplicate `selection_base`",
+        ),
+        (
+            quote!(selection_base = true),
+            "unknown `#[script]` argument",
+        ),
+    ] {
+        let error = match script(attr.clone()) {
+            Err(error) => error.to_string(),
+            Ok(_) => panic!("`{attr}` must fail"),
+        };
+        assert!(error.contains(message), "`{attr}`: {error}");
+    }
+}
+
+#[test]
 fn script_requires_parses() {
     let script = |attr: TokenStream| {
         ScriptInput::parse(

@@ -183,6 +183,7 @@ fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
         hide_in_menu: entry.presentation().hide_in_menu,
         help_url: entry.presentation().help_url.map(str::to_owned),
         icon: entry.presentation().icon.map(str::to_owned),
+        selection_base: entry.presentation().selection_base,
         requires: entry.requires().to_vec(),
     }
 }

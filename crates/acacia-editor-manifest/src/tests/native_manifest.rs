@@ -82,6 +82,7 @@ fn mover() -> ScriptJson {
         hide_in_menu: false,
         help_url: None,
         icon: None,
+        selection_base: false,
         requires: Vec::new(),
     }
 }
@@ -183,6 +184,18 @@ fn native_script_help_url_and_icon_reach_the_descriptor() {
     })
     .unwrap_err();
     assert!(error.contains("assets/"), "{error}");
+}
+
+#[test]
+fn native_script_selection_base_reaches_the_descriptor() {
+    let base = behavior_descriptor(ScriptJson {
+        selection_base: true,
+        ..mover()
+    })
+    .unwrap();
+    assert_eq!(base["selectionBase"], true);
+    let plain = behavior_descriptor(mover()).unwrap();
+    assert!(plain.get("selectionBase").is_none());
 }
 
 #[test]

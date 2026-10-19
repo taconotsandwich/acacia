@@ -261,7 +261,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<ScriptArgs> {
                     other,
                     "unknown `#[script]` argument; expected `access(..)`, \
                      `execution_order(..)`, `network_contract`, `menu`, `menu_order`, \
-                     `hide_in_menu`, `help_url`, `icon` or `requires(..)`",
+                     `hide_in_menu`, `help_url`, `icon`, `selection_base` or `requires(..)`",
                 ));
             }
         }

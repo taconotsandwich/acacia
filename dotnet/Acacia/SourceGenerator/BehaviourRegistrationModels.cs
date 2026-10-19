@@ -272,12 +272,13 @@ namespace Acacia.SourceGenerator
     /// <summary>
     /// What a script's class attributes say about how the editor presents it:
     /// its Add Component menu path and order, whether it is left out of the
-    /// menu, its documentation page and its icon.
+    /// menu, its documentation page, its icon and whether it is a selection
+    /// base.
     /// </summary>
     internal sealed class ScriptPresentationInfo
     {
         public static readonly ScriptPresentationInfo Default =
-            new ScriptPresentationInfo(null, 0, false, null, null);
+            new ScriptPresentationInfo(null, 0, false, null, null, false);
 
         /// <summary>The <c>[AddComponentMenu]</c> path, or null for none.</summary>
         public string? MenuPath { get; }
@@ -287,19 +288,26 @@ namespace Acacia.SourceGenerator
         public string? HelpUrl { get; }
         /// <summary>The <c>[Icon]</c> project asset path, or null for the default icon.</summary>
         public string? Icon { get; }
+        /// <summary>
+        /// <c>[SelectionBase]</c>: a viewport click under the script's node
+        /// selects that node first.
+        /// </summary>
+        public bool SelectionBase { get; }
 
         public ScriptPresentationInfo(
             string? menuPath,
             int menuOrder,
             bool hideInMenu,
             string? helpUrl,
-            string? icon)
+            string? icon,
+            bool selectionBase)
         {
             MenuPath = menuPath;
             MenuOrder = menuOrder;
             HideInMenu = hideInMenu;
             HelpUrl = helpUrl;
             Icon = icon;
+            SelectionBase = selectionBase;
         }
     }
 

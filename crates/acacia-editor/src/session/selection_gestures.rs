@@ -38,11 +38,17 @@ impl EditorSession {
         self.select_active_first(next, id)
     }
 
+    /// Select what a viewport click on `picked` reaches: the nearest selection
+    /// base above it first, then `picked` itself on a second click (see
+    /// [`crate::state::EditorState::viewport_pick_target`]). An additive click
+    /// toggles that node in the selection.
     pub fn select_viewport_pick(
         &mut self,
         picked: Option<&str>,
         additive: bool,
     ) -> EditorCommandResult {
+        let target = picked.map(|id| self.workspace.state.viewport_pick_target(id));
+        let picked = target.as_deref();
         if !additive {
             return match picked {
                 Some(id) => self.select_node(id),

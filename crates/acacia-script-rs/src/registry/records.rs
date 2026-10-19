@@ -8,7 +8,7 @@ use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x5C1A_7E93;
+pub const SCRIPT_ABI_REVISION: u32 = 0x5E1E_C7BA;
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -211,9 +211,9 @@ pub struct LayoutClaim {
 }
 
 /// How the editor presents a script: where it sits in the Add Component menu,
-/// and the documentation page and icon its inspector header shows. Nothing at
-/// runtime reads it; the editor lowers it into the script's component
-/// descriptor.
+/// the documentation page and icon its inspector header shows, and whether a
+/// viewport click on a descendant selects its node first. Nothing at runtime
+/// reads it; the editor lowers it into the script's component descriptor.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScriptPresentation {
     /// The authored `menu` path, `Group/Name` (a group may itself hold `/`);
@@ -230,17 +230,21 @@ pub struct ScriptPresentation {
     /// The script's icon, a project asset path under `assets/`; `None` keeps
     /// the default icon.
     pub icon: Option<&'static str>,
+    /// A viewport click on a node under the script's node selects the
+    /// script's node first; a second click selects the node clicked.
+    pub selection_base: bool,
 }
 
 impl ScriptPresentation {
     /// The default presentation: the type name in the Scripting group, order
-    /// `0`, no documentation page and the default icon.
+    /// `0`, no documentation page, the default icon and no selection base.
     pub const NONE: Self = Self {
         menu: None,
         menu_order: 0,
         hide_in_menu: false,
         help_url: None,
         icon: None,
+        selection_base: false,
     };
 }
 

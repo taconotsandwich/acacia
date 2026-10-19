@@ -366,6 +366,8 @@ namespace Acacia.SourceGenerator
                     sb.Append(',');
                     AppendJsonProperty(sb, "icon", presentation.Icon);
                 }
+                if (presentation.SelectionBase)
+                    sb.Append(",\"selectionBase\":true");
                 sb.Append(',');
                 AppendJsonProperty(sb, "dimension", Acacia.Tooling.ScriptDimensionContract.DescriptorDimension(behaviour.Dimension));
                 // A script left out of the Add Component menu is not offered

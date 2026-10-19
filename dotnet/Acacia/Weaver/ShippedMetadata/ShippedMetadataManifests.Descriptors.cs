@@ -73,6 +73,20 @@ public static partial class ShippedMetadataCompiler
         }
     }
 
+    /// <summary>
+    /// Checks a script descriptor's [SelectionBase] flag: a boolean when
+    /// present.
+    /// </summary>
+    private static void ValidateDescriptorSelectionBase(JsonElement component, string ownerName)
+    {
+        if (component.TryGetProperty("selectionBase", out JsonElement selectionBase) &&
+            selectionBase.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            throw new WeaverException(
+                $"descriptor script owner '{ownerName}' has an invalid selectionBase.");
+        }
+    }
+
     private static void ValidateDescriptorRequirements(JsonElement component, string ownerName)
     {
         if (!component.TryGetProperty("required", out JsonElement required) ||

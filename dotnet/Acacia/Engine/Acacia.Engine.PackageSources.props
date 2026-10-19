@@ -191,6 +191,7 @@
     <Compile Include="ScriptRuntime.cs" />
     <Compile Include="ScriptThread.cs" />
     <Compile Include="ScriptContinuationScope.cs" />
+    <Compile Include="SelectionBaseAttribute.cs" />
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.CanonicalEncoding.cs" />
     <Compile Include="Serialization/AcaciaReferencePayloadWriter.cs" />
     <Compile Include="Serialization/BinaryValueReader.cs" />

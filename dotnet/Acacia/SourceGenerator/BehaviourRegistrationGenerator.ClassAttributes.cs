@@ -36,8 +36,8 @@ namespace Acacia.SourceGenerator
 
         /// <summary>
         /// Reads the script's own <c>[AddComponentMenu]</c>,
-        /// <c>[HideInAddComponentMenu]</c>, <c>[HelpURL]</c> and <c>[Icon]</c>;
-        /// none is inherited. An argument the script cannot carry is recorded in
+        /// <c>[HideInAddComponentMenu]</c>, <c>[HelpURL]</c>, <c>[Icon]</c> and
+        /// <c>[SelectionBase]</c>; none is inherited. An argument the script cannot carry is recorded in
         /// <paramref name="violations"/> and left out of the presentation, so
         /// emission stays well formed.
         /// </summary>
@@ -50,6 +50,7 @@ namespace Acacia.SourceGenerator
             AttributeData? hide = null;
             string? helpUrl = null;
             string? icon = null;
+            bool selectionBase = false;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
                 if (IsExactEngineType(attr.AttributeClass, "AddComponentMenuAttribute") &&
@@ -76,6 +77,10 @@ namespace Acacia.SourceGenerator
                 else if (IsExactEngineType(attr.AttributeClass, "HideInAddComponentMenuAttribute"))
                 {
                     hide = attr;
+                }
+                else if (IsExactEngineType(attr.AttributeClass, "SelectionBaseAttribute"))
+                {
+                    selectionBase = true;
                 }
                 else if (IsExactEngineType(attr.AttributeClass, "HelpURLAttribute") &&
                     attr.ConstructorArguments.Length == 1)
@@ -118,7 +123,7 @@ namespace Acacia.SourceGenerator
                     AttributeLocation(hide)));
                 menuPath = null;
             }
-            return new ScriptPresentationInfo(menuPath, menuOrder, hide != null, helpUrl, icon);
+            return new ScriptPresentationInfo(menuPath, menuOrder, hide != null, helpUrl, icon, selectionBase);
         }
 
         /// <summary>

@@ -1,9 +1,10 @@
 //! The `#[script]` arguments that say how the editor presents a script: where
 //! it sits in the Add Component menu (`menu`, `menu_order`, `hide_in_menu`),
-//! its documentation page (`help_url`) and its icon (`icon`). Nothing at
-//! runtime reads them; the editor lowers them into the script's component
+//! its documentation page (`help_url`), its icon (`icon`) and whether a
+//! viewport click on a descendant selects it first (`selection_base`). Nothing
+//! at runtime reads them; the editor lowers them into the script's component
 //! descriptor. The C# generator applies the same rules to `[AddComponentMenu]`,
-//! `[HideInAddComponentMenu]`, `[HelpURL]` and `[Icon]`.
+//! `[HideInAddComponentMenu]`, `[HelpURL]`, `[Icon]` and `[SelectionBase]`.
 
 use quote::ToTokens;
 use syn::{Meta, Path};
@@ -27,6 +28,9 @@ pub struct Presentation {
     /// The authored `icon`, a project asset path; `None` keeps the default
     /// icon.
     pub icon: Option<syn::LitStr>,
+    /// `selection_base`: a viewport click on a node under the script's node
+    /// selects that node first.
+    pub selection_base: bool,
 }
 
 /// The presentation arguments of one `#[script(...)]`, gathered in any order.
@@ -101,6 +105,12 @@ impl PresentationArgs {
                     ));
                 }
                 presentation.icon = Some(path);
+            }
+            Meta::Path(path) if path.is_ident("selection_base") => {
+                if presentation.selection_base {
+                    return Err(duplicate(path));
+                }
+                presentation.selection_base = true;
             }
             _ => return Ok(false),
         }

@@ -86,6 +86,10 @@ pub struct ScriptJson {
     /// the default icon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// Whether a viewport click on a node under the script's node selects
+    /// the script's node first.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub selection_base: bool,
     /// The names of the scripts and engine components the script requires on
     /// its entity, in declaration order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

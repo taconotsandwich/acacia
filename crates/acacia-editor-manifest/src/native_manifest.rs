@@ -160,6 +160,7 @@ fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescrip
     descriptor.menu_order = script.menu_order;
     descriptor.help_url = script.help_url.clone();
     descriptor.icon = script.icon.clone();
+    descriptor.selection_base = script.selection_base;
     descriptor.required = script
         .requires
         .iter()

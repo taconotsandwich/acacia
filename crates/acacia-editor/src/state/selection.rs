@@ -189,6 +189,44 @@ impl EditorState {
         &self.selected_node_ids
     }
 
+    /// The node a viewport click on `picked` selects: the nearest of `picked`
+    /// and its ancestors that a script or component marks as a selection
+    /// base, so a click on a part selects the whole object. Once that base or
+    /// a node between it and `picked` is selected, the click selects `picked`
+    /// itself, so a second click reaches the part. With no base above it,
+    /// `picked` selects itself.
+    pub fn viewport_pick_target(&self, picked: &str) -> String {
+        let mut chain = Vec::new();
+        let mut next = Some(picked);
+        while let Some(id) = next {
+            let Some(node) = self.expanded_nodes.iter().find(|node| node.id == id) else {
+                break;
+            };
+            chain.push(id);
+            if self.is_selection_base(node) {
+                let reached = chain
+                    .iter()
+                    .any(|id| self.selected_node_ids.iter().any(|selected| selected == id));
+                return if reached { picked } else { id }.to_owned();
+            }
+            if chain.len() > self.expanded_nodes.len() {
+                break;
+            }
+            next = node.parent_id.as_deref();
+        }
+        picked.to_owned()
+    }
+
+    fn is_selection_base(&self, node: &Node) -> bool {
+        node.scripts.keys().any(|key| {
+            self.find_script_behavior(key)
+                .is_some_and(|behavior| behavior.descriptor.selection_base)
+        }) || node.components.keys().any(|key| {
+            self.find_component_descriptor(key)
+                .is_some_and(|descriptor| descriptor.selection_base)
+        })
+    }
+
     /// The active world node selection, resolved against the expanded world
     /// tree. Returns `None` when the selection is empty or stale.
     pub fn selected_node(&self) -> Option<&Node> {
