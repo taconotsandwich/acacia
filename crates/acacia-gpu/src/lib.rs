@@ -109,8 +109,8 @@ pub use selection::{
 pub use shader_module_store::ShaderModuleStore;
 pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};
 pub use texture_exchange::{
-    texture_exchange, ExchangeFrame, ExchangeSlot, TextureConsumer, TextureExchangeDescriptor,
-    TextureProducer, MAX_TEXTURE_EXCHANGE_SLOTS,
+    texture_exchange, texture_exchange_over, ExchangeFrame, ExchangeSlot, TextureConsumer,
+    TextureExchangeDescriptor, TextureProducer, MAX_TEXTURE_EXCHANGE_SLOTS,
 };
 pub use texture_pool::TexturePool;
 pub use texture_store::{TextureDescriptor, TextureStore};

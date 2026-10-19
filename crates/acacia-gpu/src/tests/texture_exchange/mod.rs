@@ -285,3 +285,128 @@ fn a_slot_is_written_again_once_the_device_completes_its_sampling() {
         .expect("the sampled slot is spare once its sampling completed");
     assert_eq!(slot.index, first);
 }
+
+fn given_textures(gpu: &GpuDevice, count: usize) -> Vec<Texture> {
+    (0..count)
+        .map(|_| {
+            gpu.create_texture(&TextureDescriptor {
+                label: Some("texture exchange given slot"),
+                size: Extent3d {
+                    width: 4,
+                    height: 4,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba8Unorm,
+                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                view_formats: &[],
+            })
+            .expect("create a given slot texture")
+        })
+        .collect()
+}
+
+#[test]
+fn an_exchange_over_given_textures_publishes_the_slot_it_is_told() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let textures = given_textures(&gpu, 3);
+    let (mut producer, consumer) = texture_exchange_over(&gpu, textures.clone());
+
+    let slot = producer
+        .acquire_slot_at(2, None)
+        .expect("every given slot is spare at first");
+    assert_eq!(slot.index(), 2);
+    producer.publish(slot);
+
+    let frame = consumer.latest().expect("the published frame");
+    assert_eq!(frame.texture.raw(), textures[2].raw());
+    assert_eq!((frame.width, frame.height, frame.generation), (4, 4, 1));
+}
+
+#[test]
+fn an_exchange_over_given_textures_never_makes_or_frees_one() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let textures = given_textures(&gpu, 3);
+    let (mut producer, _consumer) = texture_exchange_over(&gpu, textures.clone());
+
+    assert!(
+        producer.acquire_at(8, 8, None).unwrap().is_none(),
+        "no slot of another size is made"
+    );
+    let slot = producer
+        .acquire_at(4, 4, None)
+        .unwrap()
+        .expect("a given slot of that size");
+    producer.publish(slot);
+    producer.trim();
+
+    let exchange = producer.shared.lock().unwrap();
+    for (slot, texture) in exchange.slots.iter().zip(&textures) {
+        let target = slot
+            .target
+            .as_ref()
+            .expect("a given slot keeps its texture");
+        assert_eq!(target.texture.raw(), texture.raw());
+    }
+}
+
+#[test]
+fn a_given_slot_is_spare_once_it_is_neither_shown_nor_sampled() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let (mut producer, consumer) = texture_exchange_over(&gpu, given_textures(&gpu, 3));
+    let slot = producer.acquire_slot_at(0, None).expect("a spare slot");
+    assert!(
+        !producer.is_spare_at(0, None),
+        "a slot acquired and not yet published is not spare"
+    );
+    producer.publish(slot);
+    assert!(
+        !producer.is_spare_at(0, None),
+        "the shown slot is not spare"
+    );
+    let frame = consumer.latest().expect("the published frame");
+    let slot = producer.acquire_slot_at(1, None).expect("a spare slot");
+    producer.publish(slot);
+
+    assert!(
+        !producer.is_spare_at(0, submission(u64::MAX)),
+        "a frame the consumer may still be recording is not spare"
+    );
+    assert!(producer.acquire_slot_at(0, submission(u64::MAX)).is_none());
+    consumer.mark_sampled(frame.generation, submission(5).unwrap());
+    assert!(!producer.is_spare_at(0, submission(4)));
+    assert!(producer.is_spare_at(0, submission(5)));
+    assert!(producer.is_spare_at(2, None));
+    assert!(!producer.is_spare_at(1, submission(u64::MAX)));
+}
+
+#[test]
+fn a_given_slot_is_spare_once_the_device_completes_its_sampling() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let (mut producer, consumer) = texture_exchange_over(&gpu, given_textures(&gpu, 2));
+    let slot = producer.acquire_slot(0).unwrap().expect("a spare slot");
+    producer.publish(slot);
+    let frame = consumer.latest().expect("the published frame");
+    let slot = producer.acquire_slot(1).unwrap().expect("a spare slot");
+    producer.publish(slot);
+    let sampling = gpu
+        .submit(
+            gpu.create_command_encoder(&CommandEncoderDescriptor {
+                label: Some("texture exchange sampling"),
+            })
+            .finish(),
+        )
+        .unwrap();
+    consumer.mark_sampled(frame.generation, sampling);
+
+    let progress = gpu.wait_for(sampling).unwrap();
+    assert!(progress.latest_completed >= Some(sampling));
+
+    assert!(producer.is_spare(0).unwrap());
+    assert!(
+        !producer.is_spare(1).unwrap(),
+        "the shown slot is not spare"
+    );
+}

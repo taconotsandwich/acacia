@@ -410,6 +410,11 @@ impl GpuDevice {
         self.checked(self.raw.poll(PollMode::Poll))
     }
 
+    /// Blocks until `submission` has completed.
+    pub fn wait_for(&self, submission: SubmissionId) -> Result<SubmissionProgress, GpuError> {
+        self.checked(self.raw.poll(PollMode::WaitFor(submission)))
+    }
+
     pub fn poll_wait(&self) -> Result<SubmissionProgress, GpuError> {
         let latest = *self.latest_submission.lock().unwrap();
         match latest {
