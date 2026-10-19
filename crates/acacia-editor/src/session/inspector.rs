@@ -46,17 +46,8 @@ impl EditorSession {
         if self.is_running_only_node(node) {
             return self.act_on_running_node(node, action);
         }
-        let live_edit = match action {
-            InspectorNodeAction::SetActive(_) => Some(LiveNodeEdit::Active),
-            InspectorNodeAction::SetSectionEnabled { section, .. } => {
-                Some(if section.starts_with("script:") {
-                    LiveNodeEdit::Scripts
-                } else {
-                    LiveNodeEdit::ComponentEnabled(section.to_string())
-                })
-            }
-            _ => None,
-        };
+        let named = named_live_edit(&action);
+        let before = self.world_before_action();
         let mut result = match action {
             InspectorNodeAction::AttachComponent(component) => {
                 self.presentation.inspector.component_filter.clear();
@@ -84,12 +75,7 @@ impl EditorSession {
             InspectorNodeAction::ApplyNodeAsset => self.apply_node_asset_overrides(node),
             InspectorNodeAction::UnpackNodeAsset => self.unpack_node_instance(node),
         };
-        if let Some(edit) = live_edit.filter(|_| result.is_success()) {
-            if let Err(error) = self.apply_live_node_edit(node, &edit) {
-                self.push_console_entry(ConsoleEntry::warn(error, "play"));
-                result.extend_refresh([EditorRefreshHint::Console]);
-            }
-        }
+        self.push_action_to_game(before, node, named, &mut result);
         result
     }
 
@@ -104,7 +90,15 @@ impl EditorSession {
         }
         match panel.target.target_type.as_str() {
             "node" if snapshot.inspector_selection_count <= 1 => {
-                self.rename_node(&panel.target.id, name)
+                let before = self.world_before_action();
+                let mut result = self.rename_node(&panel.target.id, name);
+                self.push_action_to_game(
+                    before,
+                    &panel.target.id,
+                    Some(LiveNodeEdit::Name),
+                    &mut result,
+                );
+                result
             }
             "asset" => self.rename_asset(&panel.target.id, name),
             _ => rejected("This inspector target cannot be renamed."),
@@ -278,12 +272,7 @@ impl EditorSession {
                 })
             }
             InspectorNodeAction::SetSectionEnabled { section, enabled } => {
-                let edit = if section.starts_with("script:") {
-                    LiveNodeEdit::Scripts
-                } else {
-                    LiveNodeEdit::ComponentEnabled(section.to_string())
-                };
-                self.edit_running_node(node, &edit, |state| {
+                self.edit_running_node(node, &section_live_edit(section), |state| {
                     state.set_section_enabled_on_node(node, section, enabled)
                 })
             }
@@ -416,6 +405,29 @@ impl<'a> RowWrite<'a> {
             }
             Self::Array { path, op } => state.mutate_node_component_array(id, owner, path, op),
         }
+    }
+}
+
+/// The part of the node `action` names. The game gets it even where the
+/// authored node already held what the action writes, since the game may
+/// have changed that part itself.
+fn named_live_edit(action: &InspectorNodeAction<'_>) -> Option<LiveNodeEdit> {
+    match action {
+        InspectorNodeAction::SetActive(_) => Some(LiveNodeEdit::Active),
+        InspectorNodeAction::SetSectionEnabled { section, .. } => Some(section_live_edit(section)),
+        InspectorNodeAction::ResetComponent(component) => {
+            Some(LiveNodeEdit::ComponentFields(component.to_string()))
+        }
+        _ => None,
+    }
+}
+
+/// The part of a node that turning `section` on or off writes.
+fn section_live_edit(section: &str) -> LiveNodeEdit {
+    if section.starts_with("script:") {
+        LiveNodeEdit::Scripts
+    } else {
+        LiveNodeEdit::ComponentEnabled(section.to_string())
     }
 }
 

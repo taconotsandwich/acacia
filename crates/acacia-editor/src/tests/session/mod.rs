@@ -44,6 +44,8 @@ mod jobs_build;
 mod play;
 #[path = "play_frames.rs"]
 mod play_frames;
+#[path = "play_node_actions.rs"]
+mod play_node_actions;
 #[path = "play_world.rs"]
 mod play_world;
 #[path = "presets.rs"]

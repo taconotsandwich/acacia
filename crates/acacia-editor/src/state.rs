@@ -18,7 +18,7 @@ use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const MAX_NODE_NAME_LEN: usize = acacia_node::name::MAX_BYTES;
-const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
+pub(crate) const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
 
 #[path = "state/asset_model.rs"]
 mod asset_model;
@@ -306,4 +306,4 @@ impl EditorState {
 
 #[cfg(test)]
 #[path = "tests/state/mod.rs"]
-mod tests;
+pub(crate) mod tests;
