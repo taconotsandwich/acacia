@@ -440,3 +440,25 @@ fn a_node_the_game_created_is_renamed_in_the_running_game() {
     assert_eq!(session.snapshot().undo_label, undo, "nothing is recorded");
     session.exit_play_mode().unwrap();
 }
+
+/// The Inspector locked on a node the game created keeps showing it while
+/// the selection moves on, as Unity's does, until Play ends and the node
+/// with it.
+#[test]
+fn an_inspector_locked_on_a_node_the_game_created_keeps_it() {
+    let (mut session, game) = playing();
+    inspect_spawned(&mut session, &game, "Bullet");
+    session.set_inspector_locked(true);
+    let lamp = session.snapshot().nodes[0].id.clone();
+    session.select_node(&lamp);
+    session.step_play_mode(1).unwrap();
+
+    assert!(session.snapshot().inspector_locked);
+    assert_eq!(inspector(&session).target.name, "Bullet");
+    session.exit_play_mode().unwrap();
+    assert!(
+        !session.snapshot().inspector_locked,
+        "the lock leaves with the node the game created"
+    );
+    assert_eq!(inspector(&session).target.name, "Lamp");
+}

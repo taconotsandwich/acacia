@@ -222,6 +222,10 @@ pub struct EditorState {
     /// primary). Collapses to the active on any single-selection change.
     selected_node_ids: Vec<String>,
     selected_asset_id: String,
+    /// The nodes only the running game holds that a selection named while
+    /// Play runs. The selection and the Inspector lock may name them until
+    /// Play ends.
+    running_node_ids: HashSet<String>,
     inspector_locked_target: Option<SelectionState>,
     /// When set, the Inspector targets the project's settings (schema-driven rows
     /// from [`Self::settings_categories`]) instead of a node or asset. This is a
@@ -277,6 +281,7 @@ impl Default for EditorState {
             selected_node_id: String::new(),
             selected_node_ids: Vec::new(),
             selected_asset_id: String::new(),
+            running_node_ids: HashSet::new(),
             inspector_locked_target: None,
             project_settings_target: false,
             settings_categories: Vec::new(),
