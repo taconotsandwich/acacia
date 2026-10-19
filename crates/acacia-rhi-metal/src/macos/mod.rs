@@ -15,6 +15,7 @@ mod resolver;
 mod resource_creation;
 mod resource_validation;
 mod resources;
+mod sharing;
 mod submission;
 mod surface;
 mod transfer;

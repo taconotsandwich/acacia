@@ -185,6 +185,12 @@ pub(super) fn device_extensions(
     {
         extensions.push(ash::khr::separate_depth_stencil_layouts::NAME);
     }
+    // Shared textures export and import their memory as opaque file descriptors; enabling the
+    // extension costs nothing when nothing is shared.
+    #[cfg(unix)]
+    if has_extension(available, ash::khr::external_memory_fd::NAME) {
+        extensions.push(ash::khr::external_memory_fd::NAME);
+    }
 
     extensions
 }

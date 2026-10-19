@@ -38,6 +38,7 @@ mod resources;
 pub(crate) mod shader_interfaces;
 pub(crate) mod shader_reflection;
 mod shaders;
+mod sharing;
 mod staging;
 mod submission;
 mod submission_lifetime;

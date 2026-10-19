@@ -7,10 +7,18 @@ use ash::vk::{self, Handle as _};
 use super::{
     mapping::{buffer_mapping, texture_mapping},
     state::ImageAspect,
-    BarrierImage, BarrierResourceCatalog, BarrierSchedule, BarrierStateStore,
+    BarrierImage, BarrierResourceCatalog, BarrierSchedule, BarrierStateStore, SharedImage,
 };
 
+#[path = "sharing.rs"]
+mod sharing;
+
 const DEPTH_STENCIL_TEXTURE_INDEX: u32 = 99;
+const SHARED_TEXTURE_INDEX: u32 = 77;
+const SHARED_IMAGE: SharedImage = SharedImage {
+    resting: vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+    queue_family: 3,
+};
 
 struct FakeResources;
 
@@ -28,6 +36,7 @@ impl BarrierResourceCatalog for FakeResources {
         Ok(BarrierImage {
             value: vk::Image::from_raw(handle.to_bits()),
             aspects,
+            shared: (handle.index() == SHARED_TEXTURE_INDEX).then_some(SHARED_IMAGE),
         })
     }
 }

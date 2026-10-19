@@ -466,6 +466,7 @@ impl VulkanDevice {
                     surface_frame: Mutex::new(None),
                     required_final_layout: Some(vk::ImageLayout::PRESENT_SRC_KHR),
                     destroy_image: false,
+                    shared: None,
                     owner: Arc::clone(&self.owner),
                 }))
             })

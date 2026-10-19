@@ -16,6 +16,7 @@ pub mod pipeline;
 pub mod requirements;
 pub mod resource;
 pub mod shader;
+pub mod sharing;
 pub mod surface;
 #[doc(hidden)]
 pub mod table;
@@ -80,6 +81,9 @@ pub use shader::{
     ArtifactFormatId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError,
     ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
 };
+#[cfg(target_os = "macos")]
+pub use sharing::MachSendRight;
+pub use sharing::{validate_shared_texture_descriptor, SharedMemoryHandle, SharedTextureMemory};
 pub use surface::{
     CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, WindowSurfaceTarget,

@@ -180,6 +180,33 @@ pub trait RhiDevice: Send + Sync {
         })
     }
 
+    /// Creates a texture whose memory another process can import, and exports that memory.
+    ///
+    /// The descriptor must pass [`crate::validate_shared_texture_descriptor`]. Between
+    /// submissions the texture rests in a state every device sharing it expects, so each process
+    /// orders only its own use of it. A backend that cannot share textures answers
+    /// [`crate::RhiError::Unsupported`].
+    fn create_shared_texture(
+        &self,
+        _descriptor: &TextureDescriptor,
+    ) -> RhiResult<(TextureHandle, crate::SharedTextureMemory)> {
+        Err(crate::RhiError::Unsupported {
+            operation: "shared textures",
+        })
+    }
+
+    /// Imports memory another device exported with [`RhiDevice::create_shared_texture`] for the
+    /// same descriptor. Fails when the memory came from another adapter or driver.
+    fn import_shared_texture(
+        &self,
+        _descriptor: &TextureDescriptor,
+        _memory: crate::SharedTextureMemory,
+    ) -> RhiResult<TextureHandle> {
+        Err(crate::RhiError::Unsupported {
+            operation: "shared textures",
+        })
+    }
+
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle>;
     fn surface_capabilities(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities>;
     fn configure_surface(

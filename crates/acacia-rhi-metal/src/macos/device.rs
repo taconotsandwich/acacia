@@ -128,6 +128,21 @@ impl RhiDevice for MetalDevice {
         self.serialized(|| self.create_texture_impl(descriptor))
     }
 
+    fn create_shared_texture(
+        &self,
+        descriptor: &TextureDescriptor,
+    ) -> RhiResult<(TextureHandle, acacia_rhi::SharedTextureMemory)> {
+        self.serialized(|| self.create_shared_texture_impl(descriptor))
+    }
+
+    fn import_shared_texture(
+        &self,
+        descriptor: &TextureDescriptor,
+        memory: acacia_rhi::SharedTextureMemory,
+    ) -> RhiResult<TextureHandle> {
+        self.serialized(|| self.import_shared_texture_impl(descriptor, memory))
+    }
+
     fn create_texture_view(
         &self,
         texture: TextureHandle,

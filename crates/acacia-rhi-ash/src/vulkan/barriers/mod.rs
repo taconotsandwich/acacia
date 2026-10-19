@@ -1,9 +1,11 @@
 mod mapping;
 mod presentation;
+mod sharing;
 mod state;
 mod validation;
 
 pub(super) use presentation::PresentationBarrier;
+pub(super) use sharing::{initial_barrier, release_barrier, SharedImage, SharedReleases};
 pub(super) use validation::{render_operation_flags, validate_render_pass_hazards};
 
 use std::{cmp::Ordering, sync::Mutex};
@@ -27,12 +29,15 @@ use super::{
 pub(super) struct BarrierSchedule {
     pub batches: Vec<BarrierBatch>,
     pub presentations: Vec<PresentationBarrier>,
+    pub shared: SharedReleases,
 }
 
 #[derive(Debug)]
 pub(super) struct BarrierBatch {
     pub position: CommandPosition,
     pub source_stages: vk::PipelineStageFlags,
+    /// Shared images taken from the external queue family, recorded before the batch.
+    pub acquires: Vec<vk::ImageMemoryBarrier<'static>>,
     pub destination_stages: vk::PipelineStageFlags,
     pub buffers: Vec<vk::BufferMemoryBarrier<'static>>,
     pub images: Vec<vk::ImageMemoryBarrier<'static>>,
@@ -83,6 +88,7 @@ impl BarrierStateStore {
 pub(super) struct BarrierImage {
     value: vk::Image,
     aspects: vk::ImageAspectFlags,
+    shared: Option<SharedImage>,
 }
 
 pub(super) trait BarrierResourceCatalog {
@@ -101,6 +107,10 @@ impl BarrierResourceCatalog for VulkanDevice {
         Ok(BarrierImage {
             value: texture.value,
             aspects: mappings::image_aspects(texture.descriptor.format, TextureAspect::All),
+            shared: texture.shared.as_ref().map(|shared| SharedImage {
+                resting: shared.resting,
+                queue_family: self.owner.queue_family_index(),
+            }),
         })
     }
 }
@@ -118,6 +128,7 @@ struct ImageRequest {
     subresource: ImageSubresource,
     value: vk::Image,
     mapping: TextureMapping,
+    shared: Option<SharedImage>,
 }
 
 fn lower_access_plan(
@@ -126,6 +137,7 @@ fn lower_access_plan(
     state: &mut BarrierState,
 ) -> RhiResult<BarrierSchedule> {
     let mut schedule = BarrierSchedule::default();
+    let mut shared_uses = Vec::new();
     let mut buffer_index = 0;
     let mut texture_index = 0;
     while buffer_index < plan.buffers.len() || texture_index < plan.textures.len() {
@@ -142,12 +154,14 @@ fn lower_access_plan(
             &plan.textures[texture_index..texture_end],
             resources,
             state,
+            &mut shared_uses,
         )? {
             schedule.batches.push(batch);
         }
         buffer_index = buffer_end;
         texture_index = texture_end;
     }
+    schedule.shared = sharing::release_all(&shared_uses, state);
     Ok(schedule)
 }
 
@@ -188,6 +202,7 @@ fn lower_position(
     textures: &[TextureAccess],
     resources: &dyn BarrierResourceCatalog,
     state: &mut BarrierState,
+    shared_uses: &mut Vec<sharing::SharedUse>,
 ) -> RhiResult<Option<BarrierBatch>> {
     let buffer_requests = collect_buffer_requests(buffers, resources)?;
     let image_requests = collect_image_requests(position, textures, resources)?;
@@ -211,7 +226,17 @@ fn lower_position(
     }
 
     for request in &image_requests {
-        let previous = state.image(request.subresource);
+        let mut previous = state.image(request.subresource);
+        if let (None, Some(shared)) = (previous, request.shared) {
+            previous = Some(sharing::acquire_first_use(
+                request.subresource.texture,
+                request.value,
+                shared,
+                &mut batch.acquires,
+                shared_uses,
+                state,
+            ));
+        }
         let needs_barrier = previous.is_none_or(|previous| {
             previous.layout != request.mapping.layout
                 || previous.access.conflicts_with(request.mapping.access)
@@ -233,7 +258,10 @@ fn lower_position(
         );
     }
 
-    Ok((!batch.buffers.is_empty() || !batch.images.is_empty()).then_some(batch))
+    Ok(
+        (!batch.buffers.is_empty() || !batch.images.is_empty() || !batch.acquires.is_empty())
+            .then_some(batch),
+    )
 }
 
 fn collect_buffer_requests(
@@ -303,6 +331,7 @@ fn collect_image_requests(
                             },
                             value: image.value,
                             mapping: texture_mapping(access.usage, aspect),
+                            shared: image.shared,
                         },
                     )?;
                 }
@@ -364,6 +393,7 @@ impl BarrierBatch {
             destination_stages: vk::PipelineStageFlags::empty(),
             buffers: Vec::new(),
             images: Vec::new(),
+            acquires: Vec::new(),
         }
     }
 
