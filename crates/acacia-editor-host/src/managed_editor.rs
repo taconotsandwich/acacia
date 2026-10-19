@@ -128,6 +128,17 @@ pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("CloseStartupWindow", window_id)
 }
 
+/// Run one kind of play-mode hook, by its declaration name (`exitingEditMode`,
+/// `exitingPlayMode` or `enteringEditMode`), in the loaded editor code.
+pub fn run_play_mode_hooks(hook: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("RunStartupHooks", hook)
+}
+
+/// Run the loaded editor code's `EditorEvents` handlers for one event.
+pub fn raise_editor_event(event_json: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("RaiseStartupEvent", event_json)
+}
+
 pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     let _load = bootstrap::STARTUP_LOAD_GATE
         .lock()

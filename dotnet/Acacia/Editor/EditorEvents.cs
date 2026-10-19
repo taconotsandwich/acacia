@@ -1,0 +1,72 @@
+using Acacia.Editor.World;
+
+namespace Acacia.Editor;
+
+/// <summary>
+/// Editor notifications for editor code. Subscribe from an
+/// <c>[OnCodeInitializing]</c> hook. The subscriptions belong to the editor
+/// session that loaded the code and are dropped when that code unloads, so
+/// a handler never runs after a reload and never keeps the unloaded code
+/// alive. Handlers run on the editor thread, in the order they subscribed,
+/// once the change is complete.
+/// </summary>
+public static class EditorEvents
+{
+    /// <summary>Play mode changed to Edit, Playing or Paused.</summary>
+    public static event Action<PlayModeState>? PlayModeChanged
+    {
+        add => Subscribe(EditorEventKind.PlayModeChanged, value);
+        remove => Unsubscribe(EditorEventKind.PlayModeChanged, value);
+    }
+
+    /// <summary>The world-node selection changed.</summary>
+    public static event Action<SelectionChangedEvent>? SelectionChanged
+    {
+        add => Subscribe(EditorEventKind.SelectionChanged, value);
+        remove => Unsubscribe(EditorEventKind.SelectionChanged, value);
+    }
+
+    /// <summary>Another world became the open one; the path is empty when none is open.</summary>
+    public static event Action<string>? WorldChanged
+    {
+        add => Subscribe(EditorEventKind.WorldChanged, value);
+        remove => Unsubscribe(EditorEventKind.WorldChanged, value);
+    }
+
+    /// <summary>The undo history changed: a change was recorded, undone or redone.</summary>
+    public static event Action? UndoChanged
+    {
+        add => Subscribe(EditorEventKind.UndoChanged, value);
+        remove => Unsubscribe(EditorEventKind.UndoChanged, value);
+    }
+
+    private static void Subscribe(EditorEventKind kind, Delegate? handler)
+    {
+        if (handler is not null)
+        {
+            EditorApi.Invoke(
+                EditorRoutes.EDITOR_EVENTS_SUBSCRIBE,
+                EditorApi.Arg("kind", kind),
+                EditorApi.Arg("handler", handler));
+        }
+    }
+
+    private static void Unsubscribe(EditorEventKind kind, Delegate? handler)
+    {
+        if (handler is not null)
+        {
+            EditorApi.Invoke(
+                EditorRoutes.EDITOR_EVENTS_UNSUBSCRIBE,
+                EditorApi.Arg("kind", kind),
+                EditorApi.Arg("handler", handler));
+        }
+    }
+}
+
+internal enum EditorEventKind
+{
+    PlayModeChanged,
+    SelectionChanged,
+    WorldChanged,
+    UndoChanged,
+}

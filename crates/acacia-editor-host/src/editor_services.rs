@@ -10,6 +10,7 @@ use acacia_editor::state::ConsoleEntry;
 
 use crate::background_work::BackgroundWorkCoordinator;
 use crate::document_workflow::DocumentWorkflow;
+use crate::editor_events::EditorEvents;
 use crate::managed_editor::ManagedEditorDeclarations;
 use crate::play_presentation::PlayPresentation;
 use crate::project_window::ProjectWindowCoordinator;
@@ -41,6 +42,7 @@ pub struct EditorServices {
     render: RenderCoordinator,
     background: BackgroundWorkCoordinator,
     play_presentation: PlayPresentation,
+    editor_events: Rc<EditorEvents>,
     viewport_input: Rc<RefCell<ViewportInput>>,
     documents: RefCell<DocumentWorkflow>,
     input_focus: RefCell<crate::input_focus::InputFocus>,
@@ -70,7 +72,9 @@ impl EditorServices {
             Rc::clone(&project_windows),
         );
         let dock = Rc::new(RefCell::new(inputs.dock));
-        let play_presentation = PlayPresentation::new(&inputs.session, &render, &dock);
+        let editor_events = Rc::new(EditorEvents::default());
+        let play_presentation =
+            PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
         let services = Self {
             session: inputs.session,
             managed_editor: inputs.managed_editor,
@@ -79,6 +83,7 @@ impl EditorServices {
             render,
             background,
             play_presentation,
+            editor_events,
             viewport_input: Rc::default(),
             documents: RefCell::default(),
             input_focus: RefCell::default(),
@@ -97,6 +102,12 @@ impl EditorServices {
 
     pub fn session(&self) -> &Rc<RefCell<EditorSession>> {
         &self.session
+    }
+
+    /// Tell the loaded editor code what changed since it last heard. Call
+    /// with no session borrow held and the live host entered.
+    pub fn deliver_editor_events(&self) {
+        self.editor_events.deliver(&self.session);
     }
 
     pub fn dispatch(

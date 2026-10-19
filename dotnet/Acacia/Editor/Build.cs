@@ -83,10 +83,6 @@ public abstract class BuildProcessor
 
 public static class BuildPipeline
 {
-    public static event Action<BuildProfile>? BuildStarted;
-    public static event Action<BuildProgressEvent>? BuildProgress;
-    public static event Action<BuildReport>? BuildFinished;
-
     public static IReadOnlyList<BuildProfile> GetProfiles() =>
         EditorApi.Invoke<IReadOnlyList<BuildProfile>>(EditorRoutes.BUILD_BUILD_PIPELINE_GET_PROFILES);
 
@@ -129,10 +125,4 @@ public static class BuildPipeline
 
     public static void RunPostprocessProcessors(BuildReport report) =>
         EditorApi.Invoke(EditorRoutes.BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS, EditorApi.Arg("report", report));
-
-    internal static void RaiseBuildStarted(BuildProfile profile) => BuildStarted?.Invoke(profile);
-
-    internal static void RaiseBuildProgress(BuildProgressEvent progress) => BuildProgress?.Invoke(progress);
-
-    internal static void RaiseBuildFinished(BuildReport report) => BuildFinished?.Invoke(report);
 }

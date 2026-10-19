@@ -46,6 +46,13 @@ impl SessionState {
         }
     }
 
+    /// Tell the editor code what the last tick or message changed.
+    pub fn deliver_editor_events(&self) {
+        if let Some(services) = self.services() {
+            services.deliver_editor_events();
+        }
+    }
+
     pub fn services(&self) -> Option<&std::rc::Rc<EditorServices>> {
         match self {
             Self::Session(_) => None,

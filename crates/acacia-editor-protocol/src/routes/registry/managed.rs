@@ -35,6 +35,8 @@ managed_routes! {
     BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS => "Acacia.Editor.Build.BuildPipeline.GetRegisteredProcessors";
     BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS => "Acacia.Editor.Build.BuildPipeline.RunPreprocessProcessors";
     BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS => "Acacia.Editor.Build.BuildPipeline.RunPostprocessProcessors";
+    EDITOR_EVENTS_SUBSCRIBE => "Acacia.Editor.EditorEvents.Subscribe";
+    EDITOR_EVENTS_UNSUBSCRIBE => "Acacia.Editor.EditorEvents.Unsubscribe";
     DIAGNOSTICS_EDITOR_PROFILER_CONFIG => "Acacia.Editor.Diagnostics.EditorProfiler.Config";
     DIAGNOSTICS_EDITOR_PROFILER_GET_FRAME => "Acacia.Editor.Diagnostics.EditorProfiler.GetFrame";
     DIAGNOSTICS_EDITOR_PROFILER_GET_FRAMES => "Acacia.Editor.Diagnostics.EditorProfiler.GetFrames";

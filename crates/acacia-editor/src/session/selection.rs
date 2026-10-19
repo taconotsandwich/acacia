@@ -1,6 +1,11 @@
 use super::{EditorCommandResult, EditorRefreshHint, EditorSession};
 
 impl EditorSession {
+    /// The selected world nodes; the first is the active one.
+    pub fn selected_node_ids(&self) -> &[String] {
+        self.workspace.state.selected_node_ids()
+    }
+
     pub fn select_node(&mut self, id: &str) -> EditorCommandResult {
         self.workspace.state.select_node(id);
         self.reconcile_presentation_selection();

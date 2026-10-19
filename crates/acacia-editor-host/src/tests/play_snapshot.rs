@@ -133,7 +133,7 @@ fn a_step_shows_the_known_nodes_and_reports_an_unknown_one_once() {
     })));
     let render = render();
     let dock = Rc::new(RefCell::new(DockState::new()));
-    let play = PlayPresentation::new(&session, &render, &dock);
+    let play = PlayPresentation::new(&session, &render, &dock, &Rc::default());
     play.enter(None).unwrap();
     render
         .seed_play_world(&world_2d(&[(known, [0.0, 0.0])]))

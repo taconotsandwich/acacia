@@ -7,11 +7,13 @@
     <Compile Include="Build.cs" />
     <Compile Include="Diagnostics.cs" />
     <Compile Include="EditorApi.cs" />
+    <Compile Include="EditorEvents.cs" />
     <Compile Include="EditorHostBridge.cs" />
     <Compile Include="EditorRoutes.g.cs" />
     <Compile Include="Inspection.cs" />
     <Compile Include="Launcher.cs" />
     <Compile Include="ManagedBuildProcessors.cs" />
+    <Compile Include="ManagedEditorEvents.cs" />
     <Compile Include="Packages.cs" />
     <Compile Include="ProjectTestEditorHost.cs" />
     <Compile Include="Properties/AssemblyInfo.cs" />

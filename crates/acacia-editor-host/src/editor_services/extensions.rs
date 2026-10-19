@@ -99,6 +99,7 @@ impl EditorServices {
         }
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
+        self.connect_editor_events();
         *self.extension_windows.borrow_mut() = Default::default();
         self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
@@ -127,9 +128,6 @@ impl EditorServices {
 
     pub fn execute_extension_command(self: &Rc<Self>, id: &str) -> Result<(), String> {
         self.extension_command_availability(id)?;
-        if self.session.borrow().play_session_state().is_active() {
-            return Err("Stop Play before running editor extension commands.".into());
-        }
         let _host = self.extension_scope();
         let result = crate::managed_editor::execute_command(id).map_err(|error| error.to_string());
         let windows = self.refresh_managed_windows();
@@ -142,6 +140,7 @@ impl EditorServices {
     }
 
     pub(super) fn shutdown_extensions(&self) {
+        self.editor_events.disconnect();
         if self.extensions_active.replace(false)
             && self.extension_invocations.borrow().uses_coreclr()
         {
@@ -170,6 +169,31 @@ impl EditorServices {
         feature = "editor-package-acacia-ui"
     )))]
     fn shutdown_managed_session(&self) {}
+
+    /// Hooks and events go to the CoreCLR session when the extensions run
+    /// there; Rust extensions are metadata only and hear nothing.
+    #[cfg(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn connect_editor_events(&self) {
+        if self.extension_invocations.borrow().uses_coreclr() {
+            self.editor_events.connect(
+                Rc::new(crate::editor_events::ManagedEditorCode),
+                &self.session.borrow(),
+            );
+        } else {
+            self.editor_events.disconnect();
+        }
+    }
+
+    #[cfg(not(all(
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-ui"
+    )))]
+    fn connect_editor_events(&self) {
+        self.editor_events.disconnect();
+    }
 }
 
 #[cfg(test)]

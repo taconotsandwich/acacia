@@ -37,6 +37,8 @@ public static partial class EditorPluginBootstrap
 
         internal ManagedEditorWindowHost Windows => host.Windows;
 
+        internal ManagedEditorEventHost Events => host.Events;
+
         public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
         {
             var session = new EditorPluginStartupSession(pluginPaths);
@@ -144,6 +146,9 @@ public static partial class EditorPluginBootstrap
             }
             finally
             {
+                // Before the unload: no handler may run once the code is
+                // going, and none may keep the load context alive.
+                host.Events.Close();
                 bridge = null;
                 hooks = Array.Empty<EditorHookEntry>();
                 windowTypes = Array.Empty<EditorWindowEntry>();
@@ -154,6 +159,20 @@ public static partial class EditorPluginBootstrap
 
             return captured;
         }
+
+        /// <summary>Run the <c>[OnExitingEditMode]</c>, <c>[OnExitingPlayMode]</c> or <c>[OnEnteringEditMode]</c> hooks.</summary>
+        public void RunPlayModeHooks(EditorHook hook)
+        {
+            if (hook is not (EditorHook.ExitingEditMode or EditorHook.ExitingPlayMode or EditorHook.EnteringEditMode))
+            {
+                throw new ArgumentException($"{hook} is not a play-mode hook.", nameof(hook));
+            }
+
+            Invoke(() => RunHooks(hook));
+        }
+
+        /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>
+        public void RaiseEvent(string eventJson) => Invoke(() => host.Events.Raise(eventJson));
 
         internal void Invoke(Action callback)
         {

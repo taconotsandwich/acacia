@@ -151,6 +151,20 @@ impl EditorSession {
         )
     }
 
+    /// The commands the next undo and redo would replay. Recording, undoing
+    /// or redoing a change, or clearing the history, changes them.
+    pub fn undo_history_head(
+        &self,
+    ) -> (
+        Option<crate::EditorTransactionId>,
+        Option<crate::EditorTransactionId>,
+    ) {
+        (
+            self.workspace.state.next_undo_transaction_id(),
+            self.workspace.state.next_redo_transaction_id(),
+        )
+    }
+
     pub fn undo(&mut self) -> EditorCommandResult {
         let transaction_id = self.workspace.state.next_undo_transaction_id();
         let filesystem_replays = match self.workspace.undo_operation(transaction_id) {

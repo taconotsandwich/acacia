@@ -15,6 +15,7 @@ internal interface IEditorHostTransport
 internal sealed class NativeEditorHost : IEditorHost
 {
     private readonly IEditorHostTransport transport;
+    private readonly ManagedEditorEventHost events = new();
     private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
     private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
@@ -30,6 +31,8 @@ internal sealed class NativeEditorHost : IEditorHost
 
     internal ManagedEditorWindowHost Windows => editorWindows;
 
+    internal ManagedEditorEventHost Events => events;
+
     public EditorHostResponse Dispatch(EditorHostRequest request)
     {
         if (!presentWindows && request.Api is
@@ -44,6 +47,12 @@ internal sealed class NativeEditorHost : IEditorHost
             return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute,
                 $"{request.Api} requires an editor shell capability unavailable in the authoring test host.");
         }
+
+        if (events.TryDispatch(request, out var eventResponse))
+        {
+            return eventResponse;
+        }
+
         if (editorDeclarations.TryDispatch(request, out var declarationResponse))
         {
             return declarationResponse;

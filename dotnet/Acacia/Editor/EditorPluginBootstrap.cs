@@ -127,6 +127,15 @@ public static partial class EditorPluginBootstrap
     public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
         InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupHooks))]
+    public static unsafe int RunStartupHooks(byte* hookPtr, int hookLen) =>
+        WithStartupSession(hookPtr, hookLen, (session, hook) =>
+            session.RunPlayModeHooks(Enum.Parse<EditorHook>(hook, ignoreCase: true)));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(RaiseStartupEvent))]
+    public static unsafe int RaiseStartupEvent(byte* eventJsonPtr, int eventJsonLen) =>
+        WithStartupSession(eventJsonPtr, eventJsonLen, (session, eventJson) => session.RaiseEvent(eventJson));
+
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static void ShutdownStartupSession()
     {
@@ -178,7 +187,13 @@ public static partial class EditorPluginBootstrap
     private static unsafe int InvokeStartupString(
         byte* valuePtr,
         int valueLen,
-        Action<string> callback)
+        Action<string> callback) =>
+        WithStartupSession(valuePtr, valueLen, (session, value) => session.Invoke(() => callback(value)));
+
+    private static unsafe int WithStartupSession(
+        byte* valuePtr,
+        int valueLen,
+        Action<EditorPluginStartupSession, string> callback)
     {
         try
         {
@@ -191,7 +206,7 @@ public static partial class EditorPluginBootstrap
                     throw new InvalidOperationException("No managed editor startup session is loaded.");
                 }
 
-                startupSession.Invoke(() => callback(value));
+                callback(startupSession, value);
             }
 
             return 0;

@@ -453,7 +453,9 @@ fn serve<F>(
         if pump.tick_due() {
             let tick = {
                 let _managed_host = session.managed_scope();
-                session.tick(&snapshots.read().snapshot)
+                let tick = session.tick(&snapshots.read().snapshot);
+                session.deliver_editor_events();
+                tick
             };
             pump.ticked(tick, session.dock_view());
             pump.make_thumbnails(|wanted| session.thumbnails(wanted, &snapshots.read().snapshot));
@@ -470,7 +472,9 @@ fn serve<F>(
             Some(SessionMessage::Run(job, reply)) => {
                 let response = {
                     let _managed_host = session.managed_scope();
-                    job(&mut session)
+                    let response = job(&mut session);
+                    session.deliver_editor_events();
+                    response
                 };
                 // The caller hears back only once the frontend was told, so a
                 // revision read after the reply already covers this message.
@@ -484,6 +488,7 @@ fn serve<F>(
                 {
                     let _managed_host = session.managed_scope();
                     job(&mut session);
+                    session.deliver_editor_events();
                 }
                 pump.submitted(session.dock_view());
             }
