@@ -308,6 +308,7 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
     app.add_resource(Time::new());
     app.world.register_event::<acacia_loader::AssetEvent>();
     app.add_plugin(UiPlugin);
+    app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, receive_session_presentation);
     acacia_editor_ui::managed_windows::install(&mut app);
     let primary = WindowState {
         width: 1280,
@@ -425,4 +426,13 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
     frame.splitters = dock.layout().splitters.clone();
     run_until_idle(&mut app);
     (app, thread, entity)
+}
+
+/// Receive the ordinary transport before layout, as the app's surfaces
+/// receiver does. Tests supply the dock and declaration views themselves;
+/// the rendering payloads require no consumer in this headless fixture.
+fn receive_session_presentation(world: &mut acacia_ecs::World) {
+    if let Some(frame) = world.resource::<SessionHandle>().take_frame() {
+        acacia_ui::script::apply_presentation_messages(world, &frame.presentation);
+    }
 }

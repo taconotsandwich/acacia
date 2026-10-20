@@ -478,6 +478,8 @@ mod dock_gestures;
 mod dock_view;
 #[path = "editor/managed_windows.rs"]
 mod managed_windows;
+#[path = "editor/session_presentation.rs"]
+mod session_presentation;
 
 #[path = "editor/activity.rs"]
 mod activity;
