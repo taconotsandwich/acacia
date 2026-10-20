@@ -23,6 +23,7 @@ use crate::viewport_input::ViewportInput;
 
 mod extensions;
 mod overlays;
+mod player_build;
 mod tools;
 mod windows;
 

@@ -293,3 +293,68 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
         .is_panel_visible(acacia_editor::panels::PROFILER));
     services.shutdown();
 }
+
+#[test]
+fn build_player_route_runs_processors_before_launch_and_after_failure() {
+    use crate::editor_events::tests::Recorder;
+    use acacia_editor_protocol::{routes::api, EditorHostRequest};
+
+    let project = tempfile::tempdir().unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("Build", project.path().display().to_string(), "Loaded");
+    let services = crate::startup::tests::services_for_session(EditorSession::from_state(state));
+    let code = Recorder::new(services.session());
+    services
+        .editor_events
+        .connect(code.clone(), &services.session().borrow());
+    let host = acacia_editor::host::EditorHost::new();
+    let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+    let request =
+        EditorHostRequest::new(api::BUILD_BUILD_PLAYER).with_argument("target", "web".into());
+    let refusal = "Build preprocessor Studio.Sign failed: no key";
+    code.fail_builds(&[refusal]);
+
+    let refused = services.dispatch(&host, metrics, &request);
+    services.deliver_editor_events();
+
+    assert!(!refused.is_success());
+    assert_eq!(refused.error.as_ref().unwrap().message, refusal);
+    let heard: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    assert_eq!(heard.len(), 1, "a refused build has only preprocessing");
+    assert_eq!(heard[0]["stage"], "preprocess");
+    assert_eq!(heard[0]["jobs"], 0, "callbacks can borrow the session");
+
+    code.fail_builds(&[]);
+    // The project has no manifest, so even an available CLI fails before a build.
+    let failed = services.dispatch(&host, metrics, &request);
+    services.deliver_editor_events();
+
+    assert!(!failed.is_success());
+    let heard: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    let names: Vec<_> = heard
+        .iter()
+        .map(|json| json.get("kind").unwrap_or(&json["stage"]).as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        ["preprocess", "postprocess", "buildStarted", "buildFinished"]
+    );
+    assert_eq!(heard[1]["result"], "failed");
+    assert_eq!(heard[1]["jobs"], 0, "postprocessors can borrow the session");
+    assert_eq!(heard[1]["build"], heard[0]["build"]);
+    assert_eq!(heard[1]["build"], heard[3]["build"]);
+    assert!(!heard[1]["errors"].as_array().unwrap().is_empty());
+    services.shutdown_with_host();
+}

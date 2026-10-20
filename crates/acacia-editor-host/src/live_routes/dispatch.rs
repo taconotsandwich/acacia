@@ -4,7 +4,7 @@ use crate::game_view_metrics::game_view_surface_metrics;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
 use acacia_editor::{host::EditorHost, protocol};
 use acacia_editor_protocol::{
-    routes::{HostRoute, LauncherRoute},
+    routes::{BuildRoute, HostRoute, LauncherRoute},
     EditorHostErrorKind, EditorHostResponse,
 };
 
@@ -96,6 +96,9 @@ fn dispatch_host(
         Err(response) => return response,
     };
     match route {
+        HostRoute::Build(BuildRoute::BuildBuildPlayer) => {
+            services.build_player_route(host, spec, request)
+        }
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),
