@@ -4,10 +4,17 @@ const SOURCE: &str = "node_asset://script-fields";
 const SCRIPT: &str = "Game.Mover";
 
 pub(crate) fn instance_state() -> (EditorState, String, String) {
+    instance_state_for_script(SCRIPT, "script://GameAssembly/Game.Mover")
+}
+
+pub(crate) fn instance_state_for_script(
+    script: &str,
+    descriptor_key: &str,
+) -> (EditorState, String, String) {
     let mut source = typed_node_asset_file_with_child(100.0);
     for node in &mut source.nodes {
         node.scripts.insert(
-            SCRIPT.to_string(),
+            script.to_string(),
             acacia_binary::Value::Table(acacia_binary::Table::from_iter([
                 ("speed".to_string(), acacia_binary::Value::Float(3.5)),
                 ("loops".to_string(), acacia_binary::Value::Integer(2)),
@@ -43,7 +50,8 @@ pub(crate) fn instance_state() -> (EditorState, String, String) {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
     state.set_component_manifest(typed_component_manifest());
-    let mut behavior = script_behavior(SCRIPT);
+    let mut behavior = script_behavior(script);
+    behavior.descriptor.key = acacia_api_desc::DescriptorKey::new(descriptor_key).unwrap();
     behavior.descriptor.fields = vec![
         field_with_default("speed", FieldType::F32, 3.5),
         field_with_default("loops", FieldType::I32, 2),

@@ -4,6 +4,8 @@ use crate::presentation::inspector::{component_gui_row_key, InspectorPanel};
 use crate::session::{
     ComponentEditorGui, ComponentEditorSection, ComponentFrameBounds, DefaultFields,
 };
+use std::sync::{Arc, Mutex};
+use uuid::Uuid;
 
 const TURRET: &str = "script://GameAssembly/Game.Turret";
 
@@ -467,4 +469,164 @@ fn rust_component_hooks_and_sections_use_the_declared_descriptor_key() {
         *calls.lock().unwrap(),
         ["added 1", "validate Count 3", "changed Count 3", "frame 3"]
     );
+}
+
+#[derive(Debug)]
+struct MemberEditor {
+    key: &'static str,
+    calls: Arc<Mutex<Vec<String>>>,
+}
+
+impl ComponentEditorHooks for MemberEditor {
+    fn run(
+        &mut self,
+        hook: ComponentEditorHook<'_>,
+        target: &ComponentEditorTarget<'_>,
+    ) -> Result<ComponentEditorOutcome, String> {
+        assert_eq!(target.component_type, self.key);
+        let gain = target.values["settings"]["gain"].as_float().unwrap();
+        let mut outcome = ComponentEditorOutcome::default();
+        let call = match hook {
+            ComponentEditorHook::Validate { changed } => {
+                if gain < 0.0 {
+                    outcome.refusal = Some(ComponentEditorRefusal {
+                        message: "Gain must not be negative.".to_string(),
+                        fixed: false,
+                    });
+                } else if gain > 10.0 {
+                    outcome.edits.push(ComponentFieldEdit {
+                        path: "settings.gain".to_string(),
+                        value: "10".to_string(),
+                    });
+                    outcome.refusal = Some(ComponentEditorRefusal {
+                        message: "Gain is at most 10.".to_string(),
+                        fixed: true,
+                    });
+                }
+                format!("validate {changed} {gain}")
+            }
+            ComponentEditorHook::Changed { changed } => {
+                outcome.edits.push(ComponentFieldEdit {
+                    path: "loops".to_string(),
+                    value: ((gain * 2.0) as i64).to_string(),
+                });
+                format!("changed {changed} {gain}")
+            }
+            _ => panic!("unexpected member hook: {hook:?}"),
+        };
+        self.calls.lock().unwrap().push(call);
+        Ok(outcome)
+    }
+}
+
+fn check_member_callbacks(script: &str, key: &'static str) {
+    let (mut state, root, member) =
+        crate::state::tests::instance_script_fields::instance_state_for_script(script, key);
+    state
+        .set_node_script_field(&root, script, "speed", "9")
+        .unwrap();
+    state.select_node(&member);
+    let mut session = EditorSession::from_state(state);
+    let before = session.to_node_file().unwrap();
+    let history = session.undo_history_head();
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    session.replace_component_editors(
+        [key.to_string()],
+        Some(Box::new(MemberEditor {
+            key,
+            calls: calls.clone(),
+        })),
+    );
+    let edit = |session: &mut EditorSession, value: &str| {
+        let snapshot = session.snapshot();
+        let panel = InspectorPanel::from_snapshot(
+            &snapshot,
+            &AssetStructurePanel::from_snapshot(&snapshot),
+        );
+        let row = panel
+            .rows
+            .iter()
+            .find(|row| row.script && row.component == script && row.field_key == "settings.gain")
+            .unwrap();
+        session.edit_inspector_field(&row.stamp, InspectorFieldEdit::Value(value))
+    };
+    let values = |session: &EditorSession| {
+        let snapshot = session.snapshot();
+        let node = snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == member)
+            .unwrap();
+        (
+            node.scripts[script]["settings"]["gain"].as_float(),
+            node.scripts[script]["loops"].as_integer(),
+        )
+    };
+    let before_values = values(&session);
+    let check_override = |session: &EditorSession, gain: f64, loops: i64| {
+        let saved = session.to_node_file().unwrap();
+        assert_eq!(saved.nodes.len(), 1);
+        assert!(saved.nodes[0].scripts.is_empty());
+        let overrides = saved.nodes[0].overrides.as_ref().unwrap();
+        assert_eq!(overrides["scripts"][script]["speed"].as_float(), Some(9.0));
+        let table =
+            &overrides["nodes"][Uuid::from_u128(0x702).to_string().as_str()]["scripts"][script];
+        assert_eq!(table["settings"]["gain"].as_float(), Some(gain));
+        assert_eq!(table["loops"].as_integer(), Some(loops));
+        assert_eq!(values(session), (Some(gain), Some(loops)));
+    };
+
+    let result = edit(&mut session, "3");
+    assert!(result.is_success(), "{}", result.message);
+    assert_eq!(
+        *calls.lock().unwrap(),
+        ["validate settings.gain 3", "changed settings.gain 3"]
+    );
+    check_override(&session, 3.0, 6);
+    assert!(session.undo().is_success());
+    assert_eq!(session.to_node_file().unwrap(), before);
+    assert_eq!(values(&session), before_values);
+    assert_eq!(session.undo_history_head().0, history.0);
+    assert!(session.redo().is_success());
+    check_override(&session, 3.0, 6);
+    assert!(session.undo().is_success());
+
+    let result = edit(&mut session, "50");
+    assert!(result.is_success(), "{}", result.message);
+    check_override(&session, 10.0, 20);
+    assert_eq!(
+        calls.lock().unwrap()[2..],
+        ["validate settings.gain 50", "changed settings.gain 10"]
+    );
+    assert!(session
+        .snapshot()
+        .console_entries
+        .iter()
+        .any(|entry| entry.message == "Gain is at most 10."));
+    assert!(session.undo().is_success());
+    assert_eq!(session.to_node_file().unwrap(), before);
+    assert_eq!(values(&session), before_values);
+    assert_eq!(session.undo_history_head().0, history.0);
+
+    let result = edit(&mut session, "-1");
+    assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Validation));
+    assert_eq!(calls.lock().unwrap()[4..], ["validate settings.gain -1"]);
+    assert!(session
+        .snapshot()
+        .console_entries
+        .iter()
+        .any(|entry| entry.message == "Gain must not be negative."));
+    assert_eq!(session.to_node_file().unwrap(), before);
+    assert_eq!(values(&session), before_values);
+    assert_eq!(session.undo_history_head().0, history.0);
+}
+
+#[test]
+fn managed_instance_member_inspector_callbacks_share_the_edit_undo_step() {
+    check_member_callbacks("Game.Mover", "script://GameAssembly/Game.Mover");
+}
+
+#[test]
+fn rust_instance_member_inspector_callbacks_share_the_edit_undo_step() {
+    check_member_callbacks("game::Mover", "script://Rust/game::Mover");
 }
