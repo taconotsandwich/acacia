@@ -39,7 +39,11 @@ pub(crate) fn fixture_worker_path() -> std::path::PathBuf {
     })
 }
 
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(all(
+    feature = "import-worker-fixtures",
+    feature = "acacia-animation2d",
+    feature = "acacia-animation3d"
+))]
 pub(crate) fn fixture_importer_registry(
     target: ImportTarget,
     engine_packages: &[&str],

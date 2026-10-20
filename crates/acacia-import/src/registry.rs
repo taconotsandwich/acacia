@@ -67,7 +67,12 @@ impl ImporterRegistry {
         })
     }
 
-    #[cfg(all(test, feature = "import-worker-fixtures"))]
+    #[cfg(all(
+        test,
+        feature = "import-worker-fixtures",
+        feature = "acacia-animation2d",
+        feature = "acacia-animation3d"
+    ))]
     pub(crate) fn resolve(
         &self,
         path: &Path,
@@ -111,7 +116,12 @@ impl ImporterRegistry {
             })
     }
 
-    #[cfg(all(test, feature = "import-worker-fixtures"))]
+    #[cfg(all(
+        test,
+        feature = "import-worker-fixtures",
+        feature = "acacia-animation2d",
+        feature = "acacia-animation3d"
+    ))]
     pub(crate) fn resolve_by_id(
         &self,
         id: &str,
