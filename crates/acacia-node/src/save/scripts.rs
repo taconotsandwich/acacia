@@ -147,6 +147,8 @@ pub(super) fn collect_script_tables(
         }
     }
 
+    super::native_scripts::collect_native_script_tables(world, entity, node_id, &mut scripts)?;
+
     if let Some(pending) = world.get_component::<PendingScriptFields>(entity) {
         let field_map = world.get_resource::<FieldMapResource>();
         let mut pending_entries = pending.scripts.iter().collect::<Vec<_>>();

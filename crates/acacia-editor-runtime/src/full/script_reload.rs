@@ -108,6 +108,9 @@ fn stage_reload_pending_script_fields(
 
         let mut scripts = Vec::with_capacity(node.scripts.len());
         for (script_name, value) in &node.scripts {
+            if acacia_node::is_native_script_name(script_name) {
+                continue;
+            }
             let (bytes, enabled) = match value.as_table() {
                 Some(script_table) => {
                     let fields = component_fields_without_metadata(script_table);

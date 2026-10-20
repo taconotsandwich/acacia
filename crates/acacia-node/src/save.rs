@@ -1,3 +1,8 @@
+#[cfg(all(test, feature = "managed-scripting", feature = "dimension-3d"))]
+#[path = "tests/save/native_scripts.rs"]
+mod native_script_tests;
+#[cfg(feature = "managed-scripting")]
+mod native_scripts;
 mod output;
 mod scripts;
 mod writer;

@@ -50,6 +50,10 @@ fn collect_script_roots(
     roots: &mut Vec<ReferenceRoot>,
 ) -> Result<(), String> {
     for (script_name, value) in scripts {
+        // Rust script references are inline UUIDs, not managed reference IDs.
+        if crate::is_native_script_name(script_name) {
+            continue;
+        }
         let layout = field_map.get_by_name(script_name).ok_or_else(|| {
             format!(
                 "script owner {script_name:?} has no authoritative field-map layout; reference reachability is unknown"
