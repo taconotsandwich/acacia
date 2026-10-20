@@ -1,5 +1,16 @@
 mod buffer_readback;
+mod completion;
 mod initialization;
+
+#[cfg(test)]
+thread_local! {
+    static POLL_CALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn poll_calls_on_this_thread() -> u64 {
+    POLL_CALLS.with(std::cell::Cell::get)
+}
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
@@ -43,6 +54,7 @@ pub struct GpuDevice {
     backend: LinkedBackend,
     diagnostics: Arc<SelectionDiagnostics>,
     latest_submission: Arc<Mutex<Option<SubmissionId>>>,
+    completion: Arc<completion::SubmissionCompletions>,
     device_lost: Arc<AtomicBool>,
     surface_presentations: SurfacePresentationRegistry,
 }
@@ -407,18 +419,24 @@ impl GpuDevice {
     }
 
     pub fn poll(&self) -> Result<SubmissionProgress, GpuError> {
-        self.checked(self.raw.poll(PollMode::Poll))
+        #[cfg(test)]
+        POLL_CALLS.with(|calls| calls.set(calls.get() + 1));
+        let progress = self.checked(self.raw.poll(PollMode::Poll))?;
+        self.completion.record(progress.latest_completed);
+        Ok(progress)
     }
 
     /// Blocks until `submission` has completed.
     pub fn wait_for(&self, submission: SubmissionId) -> Result<SubmissionProgress, GpuError> {
-        self.checked(self.raw.poll(PollMode::WaitFor(submission)))
+        let progress = self.checked(self.raw.poll(PollMode::WaitFor(submission)))?;
+        self.completion.record(progress.latest_completed);
+        Ok(progress)
     }
 
     pub fn poll_wait(&self) -> Result<SubmissionProgress, GpuError> {
         let latest = *self.latest_submission.lock().unwrap();
         match latest {
-            Some(submission) => self.checked(self.raw.poll(PollMode::WaitFor(submission))),
+            Some(submission) => self.wait_for(submission),
             None => self.poll(),
         }
     }
