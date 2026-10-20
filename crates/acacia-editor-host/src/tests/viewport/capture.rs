@@ -244,6 +244,57 @@ fn editor_frame_renders_only_the_editor_camera() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+fn counter_atlas(renderer: &mut ViewportRenderer) -> Handle<acacia_render2d::TextureAtlas> {
+    use acacia_gpu::{
+        Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages,
+    };
+    let gpu = renderer
+        .app
+        .world
+        .get_resource::<acacia_gpu::GpuDevice>()
+        .unwrap()
+        .clone();
+    let texture = renderer.app.world.resource_mut::<TextureStore>().create(
+        &gpu,
+        &TextureDescriptor {
+            label: "profiler counter atlas",
+            size: Extent3d {
+                width: 256,
+                height: 256,
+                depth_or_array_layers: 1,
+            },
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::TEXTURE_BINDING,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+        },
+    );
+    let atlas = Handle::new(AssetId::new());
+    atlas.set_loading();
+    atlas.set_loaded(acacia_render2d::TextureAtlas {
+        width: 256,
+        height: 256,
+        gpu_texture: Some(texture),
+        ..Default::default()
+    });
+    atlas
+}
+
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::SpriteRenderer {
+    let sprite = Handle::new(AssetId::new());
+    sprite.set_loading();
+    sprite.set_loaded(acacia_render2d::Sprite::from_atlas(
+        counter_atlas(renderer),
+        acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+        Vec2::splat(0.5),
+        100.0,
+    ));
+    acacia_render2d::SpriteRenderer::new(sprite)
+}
+
 /// The prepared sprite count is the frame's, as the profiler's timings are:
 /// each output the frame renders prepares the sprites its camera sees, and
 /// the count sums them rather than keeping the output prepared last.
@@ -257,12 +308,15 @@ fn prepared_sprites_sum_every_output_of_the_frame() {
     let sprite =
         || acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     let second_layer = acacia_ecs::RenderLayers(1 << 1);
-    spawn_sprite_node(&mut renderer, "near", Vec2::ZERO, sprite());
-    spawn_sprite_node(&mut renderer, "beside", Vec2::new(0.05, 0.0), sprite());
+    let near = counter_sprite(&mut renderer);
+    let beside = sprite();
+    spawn_sprite_node(&mut renderer, "near", Vec2::ZERO, near);
+    spawn_sprite_node(&mut renderer, "beside", Vec2::new(0.05, 0.0), beside);
     let apart = spawn_sprite_node(&mut renderer, "apart", Vec2::ZERO, sprite());
     renderer.app.world.add_component(apart, second_layer);
     // The first camera sees the two sprites on the default layer; the second,
     // drawn last, sees the one on the second layer.
+    let mut cameras = Vec::new();
     for (priority, layers) in [(0, acacia_ecs::RenderLayers::DEFAULT), (1, second_layer)] {
         let camera = renderer.app.world.spawn();
         renderer.app.world.add_component(
@@ -277,9 +331,135 @@ fn prepared_sprites_sum_every_output_of_the_frame() {
             .app
             .world
             .add_component(camera, GlobalTransform3D::default());
+        cameras.push(camera);
     }
 
+    for _ in 0..2 {
+        renderer.render_runtime();
+        let stats = renderer.debug_stats();
+        assert_eq!(stats.prepared_sprites, 3);
+        assert_eq!(stats.prepared_atlases, 3);
+        assert_eq!(stats.prepared_placeholder_atlases, 2);
+        assert_eq!(stats.prepared_viewable_atlases, 1);
+    }
+    renderer
+        .app
+        .world
+        .get_component_mut::<Camera3D>(cameras[1])
+        .unwrap()
+        .culling_mask = acacia_ecs::RenderLayers::DEFAULT.0 | second_layer.0;
     renderer.render_runtime();
+    let stats = renderer.debug_stats();
+    assert_eq!(stats.prepared_sprites, 5);
+    assert_eq!(stats.prepared_atlases, 5);
+    assert_eq!(stats.prepared_placeholder_atlases, 3);
+    assert_eq!(stats.prepared_viewable_atlases, 2);
+}
 
-    assert_eq!(renderer.debug_stats().prepared_sprites, 3);
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-tilemap"
+))]
+#[test]
+fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
+    use acacia_tilemap::{TileCell, TileData, TileDef, Tilemap2D, Tileset};
+    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    let mut renderer = ViewportRenderer::new_with_gpu(32, 32, gpu);
+    renderer
+        .app
+        .add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
+    let atlas = counter_atlas(&mut renderer);
+    let tileset = Handle::new(AssetId::new());
+    tileset.set_loading();
+    tileset.set_loaded(Tileset {
+        atlas,
+        tile_size: glam::UVec2::splat(16),
+        tiles: vec![TileDef::from_rect(acacia_render2d::Rect2::new(
+            Vec2::ZERO,
+            Vec2::splat(16.0),
+        ))],
+    });
+    let second_layer = acacia_ecs::RenderLayers(1 << 1);
+    let mut maps = Vec::new();
+    for layers in [
+        acacia_ecs::RenderLayers::DEFAULT,
+        acacia_ecs::RenderLayers::DEFAULT,
+        second_layer,
+    ] {
+        let mut tilemap = Tilemap2D::empty(
+            tileset.clone(),
+            Handle::<TileData>::new(AssetId::new()),
+            glam::UVec2::ONE,
+            0,
+            0,
+        );
+        tilemap.set_tile(0, 0, TileCell::new(0)).unwrap();
+        let entity = renderer.app.world.spawn();
+        renderer
+            .app
+            .world
+            .add_component(entity, GlobalTransform2D::default());
+        renderer.app.world.add_component(entity, layers);
+        renderer.app.world.add_component(entity, tilemap);
+        maps.push(entity);
+    }
+    let mut cameras = Vec::new();
+    for (priority, layers) in [(0, acacia_ecs::RenderLayers::DEFAULT), (1, second_layer)] {
+        let camera = renderer.app.world.spawn();
+        renderer.app.world.add_component(
+            camera,
+            acacia_render2d::Camera2D {
+                priority,
+                culling_mask: layers.0,
+                ..Default::default()
+            },
+        );
+        renderer
+            .app
+            .world
+            .add_component(camera, GlobalTransform2D::default());
+        cameras.push(camera);
+    }
+    // A 3D output does not draw tile contributions. Its prepared tile data
+    // is left over from the last 2D output and must not be counted again.
+    let camera = renderer.app.world.spawn();
+    renderer.app.world.add_component(
+        camera,
+        Camera3D {
+            priority: 2,
+            ..Default::default()
+        },
+    );
+    renderer
+        .app
+        .world
+        .add_component(camera, GlobalTransform3D::default());
+    let counters = |stats: crate::viewport_contract::ViewportDebugStats| {
+        [
+            stats.prepared_tilemaps,
+            stats.prepared_tile_cells,
+            stats.prepared_nonzero_tiles,
+            stats.prepared_tile_atlases,
+            stats.prepared_tile_viewable_atlases,
+        ]
+    };
+    for _ in 0..2 {
+        renderer.render_runtime();
+        assert_eq!(counters(renderer.debug_stats()), [3; 5]);
+    }
+    renderer
+        .app
+        .world
+        .get_component_mut::<acacia_render2d::Camera2D>(cameras[1])
+        .unwrap()
+        .culling_mask = acacia_ecs::RenderLayers::DEFAULT.0 | second_layer.0;
+    renderer.render_runtime();
+    assert_eq!(counters(renderer.debug_stats()), [5; 5]);
+    for entity in maps {
+        renderer.app.world.despawn(entity);
+    }
+    renderer.render_runtime();
+    assert_eq!(counters(renderer.debug_stats()), [0; 5]);
 }

@@ -1,7 +1,5 @@
 use acacia_app::{ProfilerConfigRes, ProfilerStateRes};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
-use acacia_gpu::TextureHandle;
-#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_gpu::TextureStore;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_loader::AssetServer;
@@ -10,6 +8,15 @@ use acacia_profiler::{trace_export::export_chrome_trace, ProfilerSnapshot};
 use super::ViewportRenderer;
 use crate::viewport_contract::ViewportDebugStats;
 use acacia_ecs::IncludeInactive;
+
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[path = "profiler/outputs.rs"]
+mod outputs;
+
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+pub(super) fn install_output_counters(app: &mut acacia_app::App) {
+    outputs::install(app);
+}
 
 /// How many recent frames the profiler panel's timeline graph displays. The
 /// underlying ring buffer keeps far more (`ProfilerConfig::ring_buffer_capacity`);
@@ -92,10 +99,6 @@ impl ViewportRenderer {
                 .is_some();
             #[cfg(feature = "editor-package-acacia-tilemap")]
             {
-                stats.prepared_tilemaps = world
-                    .get_resource::<acacia_tilemap::TilemapPreparedFrame>()
-                    .map(|frame| frame.len())
-                    .unwrap_or_default();
                 stats.tilemap_render_resources = world
                     .get_resource::<acacia_tilemap::TilemapRenderResources>()
                     .is_some();
@@ -105,12 +108,6 @@ impl ViewportRenderer {
         {
             if let Some(frame) = world.get_resource::<acacia_render2d::SpritePreparedFrame>() {
                 stats.prepared_sprites = frame.frame_sprites;
-                stats.prepared_atlases = frame.atlases.len();
-                stats.prepared_placeholder_atlases = frame
-                    .atlases
-                    .iter()
-                    .filter(|atlas| atlas.texture == TextureHandle::PLACEHOLDER)
-                    .count();
                 stats.prepared_alpha_max = frame
                     .sprites
                     .iter()
@@ -121,29 +118,9 @@ impl ViewportRenderer {
                     stats.first_sprite_x = sprite.instance.affine2_row0[2];
                     stats.first_sprite_y = sprite.instance.affine2_row1[2];
                 }
-                stats.prepared_viewable_atlases = viewable_sprite_atlases(world);
             }
-            #[cfg(feature = "editor-package-acacia-tilemap")]
-            {
-                if let Some(frame) = world.get_resource::<acacia_tilemap::TilemapPreparedFrame>() {
-                    stats.prepared_tile_cells = frame
-                        .tilemaps
-                        .iter()
-                        .map(|tilemap| tilemap.visible_cell_count())
-                        .sum();
-                    stats.prepared_nonzero_tiles = frame
-                        .tilemaps
-                        .iter()
-                        .flat_map(|tilemap| tilemap.tile_buffer.iter())
-                        .filter(|tile| tile[1] != 0)
-                        .count();
-                    stats.prepared_tile_atlases = frame
-                        .tilemaps
-                        .iter()
-                        .filter(|tilemap| tilemap.atlas_texture.is_some())
-                        .count();
-                    stats.prepared_tile_viewable_atlases = viewable_tile_atlases(world);
-                }
+            if let Some(counters) = world.get_resource::<outputs::OutputCounters>() {
+                counters.apply(&mut stats);
             }
 
             world.for_each_instance::<acacia_render2d::SpriteRenderer>(
@@ -226,10 +203,12 @@ impl ViewportRenderer {
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         {
             let world = &self.app.world;
-            stats.prepared_viewable_atlases = viewable_sprite_atlases(world);
-            #[cfg(feature = "editor-package-acacia-tilemap")]
-            {
-                stats.prepared_tile_viewable_atlases = viewable_tile_atlases(world);
+            if let Some(counters) = world.get_resource::<outputs::OutputCounters>() {
+                stats.prepared_viewable_atlases = counters.prepared_viewable_atlases;
+                #[cfg(feature = "editor-package-acacia-tilemap")]
+                {
+                    stats.prepared_tile_viewable_atlases = counters.prepared_tile_viewable_atlases;
+                }
             }
             if stats.prepared_viewable_atlases > 0 || stats.prepared_tile_viewable_atlases > 0 {
                 return stats;

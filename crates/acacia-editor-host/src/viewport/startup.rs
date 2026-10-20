@@ -46,6 +46,8 @@ impl ViewportRenderer {
         // profiler panel reads `ProfilerStateRes` back each tick, the same way
         // `render()` reads `GpuDevice`/`TextureStore` after `app.update()`.
         app.add_plugin(ProfilerPlugin);
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        super::profiler::install_output_counters(&mut app);
         // Camera3D is registered by RenderPlugin3D and GlobalTransform3D by the
         // preview app; both registrations are idempotent.
         app.world.register_component::<Camera3D>("Camera3D");
