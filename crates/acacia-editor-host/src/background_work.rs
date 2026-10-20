@@ -281,15 +281,16 @@ impl BackgroundWorkCoordinator {
         update
     }
 
-    pub fn shutdown(&self) {
+    pub fn shutdown(&self) -> Vec<crate::builds::PlayerBuildReport> {
         let Some(mut state) = self.state.borrow_mut().take() else {
-            return;
+            return Vec::new();
         };
         state.builds.shutdown();
         if let Some(watcher) = state.import_watcher.as_mut() {
             watcher.shutdown();
         }
         state.project_windows.reap_finished();
+        state.builds.take_player_builds()
     }
 }
 

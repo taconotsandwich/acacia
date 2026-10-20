@@ -326,13 +326,24 @@ impl BuildService {
 
     pub fn shutdown(&mut self) {
         self.follow_up = None;
-        self.player = None;
         if let Some(mut active) = self.active.take() {
             active.cancel.cancel();
             if let Some(worker) = active.worker.take() {
                 let _ = worker.join();
             }
         }
+        if let Some((_, build, started)) = self.player.take() {
+            self.player_builds.push(PlayerBuildReport {
+                build,
+                result: PlayerBuildResult::Cancelled,
+                duration: started.elapsed(),
+                errors: Vec::new(),
+            });
+        }
+    }
+
+    pub(crate) fn take_player_builds(&mut self) -> Vec<PlayerBuildReport> {
+        std::mem::take(&mut self.player_builds)
     }
 
     fn owns(&self, job_id: EditorJobId, kind: BuildKind) -> bool {

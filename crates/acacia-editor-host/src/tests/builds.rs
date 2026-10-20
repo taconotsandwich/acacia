@@ -152,6 +152,35 @@ fn running_player_build(session: &mut EditorSession, work: &mut BuildService) ->
 }
 
 #[test]
+fn shutdown_keeps_a_cancelled_player_report_for_postprocessing() {
+    let mut session = EditorSession::new();
+    let mut work = BuildService::new();
+    let job_id = running_player_build(&mut session, &mut work);
+    let cancel = work.active.as_ref().unwrap().cancel.clone();
+    let tx = work.platform_tx.clone();
+    work.active.as_mut().unwrap().worker = Some(std::thread::spawn(move || {
+        while !cancel.is_cancelled() {
+            std::thread::yield_now();
+        }
+        tx.send(PlatformBuildMessage::Done {
+            job_id,
+            result: Err(project::PlatformBuildError::Cancelled),
+        })
+        .unwrap();
+    }));
+
+    work.shutdown();
+
+    assert!(!work.is_building());
+    let reports = std::mem::take(&mut work.player_builds);
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].build, web_build());
+    assert_eq!(reports[0].result, PlayerBuildResult::Cancelled);
+    work.shutdown();
+    assert!(work.player_builds.is_empty());
+}
+
+#[test]
 fn an_ended_player_build_reports_how_it_ended() {
     let mut session = EditorSession::new();
     let mut work = BuildService::new();

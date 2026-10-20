@@ -314,9 +314,13 @@ impl EditorServices {
         if self.shut_down.replace(true) {
             return;
         }
-        self.shutdown_extensions();
         self.play_presentation.cancel_build_check();
-        self.background.shutdown();
+        let reports = self.background.shutdown();
+        for report in reports {
+            self.postprocess_player_build(report);
+        }
+        self.deliver_editor_events();
+        self.shutdown_extensions();
         let mut session = self.session.borrow_mut();
         if session.play_session_state().can_stop() || session.play_backend_active() {
             if let Err(error) = session.exit_play_mode() {
