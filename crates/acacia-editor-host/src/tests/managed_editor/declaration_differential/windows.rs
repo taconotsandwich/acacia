@@ -7,7 +7,10 @@ fn window_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
         viewport_contract::ViewportRenderer,
     };
     let (_, logs) = acacia_console::LogCollector::channel();
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     let renderer = || ViewportRenderer::new_without_gpu(1, 1);
+    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+    let renderer = || ViewportRenderer::new(1, 1);
     std::rc::Rc::new(
         EditorServices::new(EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(
