@@ -175,6 +175,68 @@ fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool
     acacia_ui::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
+#[test]
+fn section_headers_stay_inside_the_fields_list() {
+    let (_temp, mut app, thread, entity) = header_fixture();
+    run_until_idle(&mut app);
+    let fields = app
+        .world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .unwrap()
+        .element_handle("inspector-fields")
+        .unwrap();
+    let snapshot = app
+        .world
+        .resource::<acacia_ui::script::UiPresentationSnapshot>();
+    assert_eq!(
+        snapshot.element(fields).unwrap().scroll_extent_x.get(),
+        0.0,
+        "section headers must not create a horizontal scrollbar"
+    );
+    drop(snapshot);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn the_bottom_of_a_section_header_receives_clicks() {
+    let (_temp, mut app, thread, entity) = header_fixture();
+    {
+        let store = app.world.resource_mut::<UiDocumentStore>();
+        let document = store.get_mut(entity).unwrap();
+        let fields = document.element_handle("inspector-fields").unwrap();
+        document
+            .write_style(
+                fields,
+                acacia_ui::longhand_id("max-height").unwrap(),
+                &acacia_ui::UiStyleValue::new(acacia_ui::UiStyleValueData::LengthPercentage(
+                    acacia_ui_api::UiLengthPercentage::px(26.0),
+                )),
+                &[],
+            )
+            .unwrap();
+    }
+    run_until_idle(&mut app);
+    let (_, header) = headers(&thread);
+    let index = fields::panel(&thread)
+        .rows
+        .iter()
+        .position(|row| row.key == header.key)
+        .unwrap();
+    fields::scroll(&mut app, entity, index as f32 * 26.0);
+    let fold = rect(
+        &app,
+        entity,
+        fields::element(&app, entity, &header, "field-fold"),
+    );
+    click_at(&mut app, [fold.x + 30.0, fold.y + fold.height.get() - 2.0]);
+    let (_, after) = headers(&thread);
+    assert_ne!(after.collapsed, header.collapsed);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// A component with a help page shows a help button in its section header,
 /// beside its other buttons and clear of the title; pressing it asks the
 /// platform to open the page and leaves the section as it was.
