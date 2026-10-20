@@ -75,4 +75,5 @@ pub mod __private {
 extern crate self as acacia_editor_rs;
 
 #[cfg(all(test, feature = "plugin"))]
+#[path = "tests/mod.rs"]
 mod tests;

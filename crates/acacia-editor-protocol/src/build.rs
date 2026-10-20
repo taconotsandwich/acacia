@@ -201,4 +201,5 @@ impl BuildRequest {
 }
 
 #[cfg(test)]
+#[path = "tests/build/mod.rs"]
 mod tests;
