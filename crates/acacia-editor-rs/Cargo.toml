@@ -10,6 +10,8 @@ plugin = ["dep:acacia-script-rs", "acacia-script-rs/plugin"]
 host = ["dep:acacia-dylib", "acacia-dylib/library"]
 
 [dependencies]
+acacia-script-manifest = { path = "../acacia-script-manifest" }
+acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }

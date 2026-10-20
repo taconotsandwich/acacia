@@ -13,7 +13,7 @@ pub use component_editors::ManagedComponentEditors;
 pub mod fixture;
 mod invocations;
 mod snapshots;
-pub(crate) use snapshots::window_snapshot;
+pub(crate) use snapshots::{window_snapshot, ManagedWindowSnapshot};
 mod tools;
 pub use gizmos::EditorGizmoDrawing;
 pub use snapshots::{

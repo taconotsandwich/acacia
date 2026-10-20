@@ -91,15 +91,16 @@ impl LoadedEditorDeclarations {
 }
 
 impl ExtensionInvocations {
-    pub(crate) fn register_managed_windows(
+    pub(crate) fn register_windows(
         &mut self,
         windows: &[super::EditorWindowDeclaration],
+        owner: ExtensionProvider,
     ) -> Result<(), String> {
         for window in windows {
             if self
                 .windows
                 .get(&window.id)
-                .is_some_and(|provider| !matches!(provider, Ok(ExtensionProvider::CoreClr)))
+                .is_some_and(|provider| *provider != Ok(owner))
             {
                 return Err(format!(
                     "Editor window '{}' is already owned by another provider.",
@@ -108,10 +109,9 @@ impl ExtensionInvocations {
             }
         }
         for window in windows {
-            self.windows
-                .insert(window.id.clone(), Ok(ExtensionProvider::CoreClr));
+            self.windows.insert(window.id.clone(), Ok(owner));
         }
-        self.coreclr |= !windows.is_empty();
+        self.coreclr |= owner == ExtensionProvider::CoreClr && !windows.is_empty();
         Ok(())
     }
 

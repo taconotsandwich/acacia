@@ -54,9 +54,9 @@ impl EditorServices {
     pub fn initialize_extensions(self: &Rc<Self>, strict: bool) -> Result<(), String> {
         let _host = self.extension_scope();
         let loaded = match self.project_root() {
-            Some(project) => {
-                load_project_editor_declarations(&project, None, &|| self.shutdown_rust_editor())
-            }
+            Some(project) => load_project_editor_declarations(&project, None, &|| {
+                self.retire_rust_editor_for_reload()
+            }),
             None => load_builtin_editor_declarations(),
         };
         let declarations = match loaded {
@@ -113,8 +113,9 @@ impl EditorServices {
             .project_root()
             .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
         let _host = self.extension_scope();
-        let declarations =
-            load_project_editor_declarations(&project, assembly, &|| self.shutdown_rust_editor())?;
+        let declarations = load_project_editor_declarations(&project, assembly, &|| {
+            self.retire_rust_editor_for_reload()
+        })?;
         self.install_extensions(declarations)
             .map_err(ManagedEditorLoadError::Project)?;
         Ok(Some(manifest))
@@ -135,6 +136,8 @@ impl EditorServices {
 
     pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), String> {
         let rust_editor = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
+        self.retire_rust_editor_for_reload()
+            .map_err(|error| error.to_string())?;
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
@@ -267,6 +270,7 @@ impl EditorServices {
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();
         self.shutdown_rust_editor();
+        self.rust_window_reload.borrow_mut().take();
         if self.extensions_active.replace(false)
             && self.extension_invocations.borrow().uses_coreclr()
         {

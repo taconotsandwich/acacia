@@ -123,9 +123,8 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
             if session().is_some() {
                 return Err("The Rust editor session is already initialized".into());
             }
-            let session = Rc::new(EditorPluginSession::new(move |api, arguments| {
-                let request = serde_json::to_vec(&json!({"api": api, "arguments": arguments}))
-                    .map_err(|error| error.to_string())?;
+            let session = Rc::new(EditorPluginSession::with_transport(move |request| {
+                let request = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
                 let dispatch = |request, length, output, capacity| {
                     // SAFETY: Exchange supplies valid, separate buffers to
                     // the loader's host callback for the duration of this call.
@@ -144,9 +143,25 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
                 }
                 Ok(response["value"].clone())
             }));
+            session.call("windowStage", &request["arguments"])?;
             SESSION.with(|current| current.set(Rc::into_raw(Rc::clone(&session))));
             let mut failures = session.run_hooks("codeLoaded");
+            let restored = session.call("windowRestore", &Value::Null);
+            match restored {
+                Ok(value) => failures.extend(
+                    serde_json::from_value::<Vec<String>>(value)
+                        .unwrap_or_else(|error| vec![error.to_string()]),
+                ),
+                Err(error) => failures.push(error),
+            }
             failures.extend(session.run_hooks("codeInitializing"));
+            match session.call("windowResume", &Value::Null) {
+                Ok(value) => failures.extend(
+                    serde_json::from_value::<Vec<String>>(value)
+                        .unwrap_or_else(|error| vec![error.to_string()]),
+                ),
+                Err(error) => failures.push(error),
+            }
             failures.extend(session.enable_tools());
             Ok(json!(failures))
         }
@@ -165,6 +180,20 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn malformed_window_capture_does_not_leave_an_initialized_image() {
+        unsafe extern "C" fn unused_host(_: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {
+            -1
+        }
+        let error = handle(
+            json!({"operation": "initialize", "arguments": {"windows": false}}),
+            Some(unused_host),
+        )
+        .unwrap_err();
+        assert!(error.contains("sequence"), "{error}");
+        assert!(session().is_none());
+    }
 
     #[test]
     fn responses_survive_a_size_query_and_are_freed_after_copy() {

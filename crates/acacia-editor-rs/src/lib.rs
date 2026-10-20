@@ -1,6 +1,20 @@
 mod build;
 mod context;
 #[cfg(feature = "plugin")]
+mod gui;
+#[cfg(feature = "plugin")]
+mod window;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::editor::editor_window;
+pub use acacia_ui_api as ui;
+#[cfg(feature = "plugin")]
+pub use gui::{EditorGui, UiAction, UiPresentation};
+#[cfg(feature = "plugin")]
+pub use window::{
+    DeclaredEditorWindow, EditorWindow, EditorWindowDescriptor, EditorWindowInstances,
+    EditorWindowRegistry, EditorWindows, WindowHandle, WindowProperties,
+};
+#[cfg(feature = "plugin")]
 mod gizmos;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{draw_gizmo, GizmoType};
@@ -53,6 +67,8 @@ pub mod __private {
     pub use crate::assets::run_asset_postprocessor;
     pub use crate::build::{run_postprocessor, run_preprocessor};
     pub use crate::tool::{ToolFactory, EDITOR_TOOL_FACTORIES};
+    pub use crate::window::{create_window, WindowFactory, EDITOR_WINDOW_FACTORIES};
+    pub use serde_json;
 }
 
 #[cfg(all(test, feature = "plugin"))]

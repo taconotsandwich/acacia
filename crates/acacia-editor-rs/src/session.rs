@@ -14,12 +14,36 @@ pub struct EditorPluginSession {
     active: Cell<bool>,
     stopping: Cell<bool>,
     tools: tools::Tools,
+    pub(crate) windows: Rc<crate::window::Windows>,
 }
 
 impl EditorPluginSession {
     pub fn new(host: impl Fn(&str, Value) -> Result<Value, String> + 'static) -> Self {
+        Self::with_transport(move |request| match request {
+            crate::native::HostRequest::Editor { api, arguments } => host(&api, arguments),
+            crate::native::HostRequest::ClaimToken => {
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                Ok(serde_json::json!(NEXT
+                    .try_update(
+                        std::sync::atomic::Ordering::Relaxed,
+                        std::sync::atomic::Ordering::Relaxed,
+                        |id| id.checked_add(1)
+                    )
+                    .map_err(|_| "Window token space exhausted")?))
+            }
+            _ => Err("No presentation transport is bound".into()),
+        })
+    }
+
+    pub(crate) fn with_transport(
+        host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
+    ) -> Self {
+        let context = EditorContext::new(Rc::new(host));
+        let windows = Rc::new(crate::window::Windows::new(context.clone()));
+        context.set_windows(Rc::downgrade(&windows));
         Self {
-            context: EditorContext::new(Rc::new(host)),
+            context,
+            windows,
             active: Cell::new(true),
             stopping: Cell::new(false),
             tools: tools::Tools::default(),
@@ -75,6 +99,7 @@ impl EditorPluginSession {
             return Vec::new();
         }
         let mut failures = self.run_hooks("codeDeinitializing");
+        failures.extend(self.context.with(|| self.windows.retire()));
         failures.extend(self.context.with(|| self.tools.disable()));
         failures.extend(self.run_hooks("codeUnloading"));
         failures.extend(self.context.events.clear());
@@ -87,14 +112,17 @@ impl EditorPluginSession {
             return Err("The Rust editor session has unloaded".into());
         }
         self.context.with(|| match operation {
+            operation if operation.starts_with("window") => self.windows.call(operation, arguments),
             "gizmos" => crate::gizmos::draw_batch(arguments),
             "hooks" => Ok(serde_json::json!(
                 self.run_hooks(arguments.as_str().ok_or("Missing hook kind")?)
             )),
             "event" => {
+                let mut failures = self.windows.event(arguments);
                 let kind = match arguments["kind"].as_str() {
                     Some("playModeChanged") => EditorEventKind::PlayModeChanged,
                     Some("selectionChanged") => EditorEventKind::SelectionChanged,
+                    Some("hierarchyChanged") => EditorEventKind::HierarchyChanged,
                     Some("worldChanged") => EditorEventKind::WorldChanged,
                     Some("undoChanged") => EditorEventKind::UndoChanged,
                     Some("buildStarted") => EditorEventKind::BuildStarted,
@@ -102,10 +130,11 @@ impl EditorPluginSession {
                     Some("assetsChanged") => EditorEventKind::AssetsChanged,
                     _ => return Err("Unknown editor event kind".into()),
                 };
-                Ok(serde_json::json!(self.context.events.raise(&EditorEvent {
+                failures.extend(self.context.events.raise(&EditorEvent {
                     kind,
-                    data: arguments.clone()
-                })))
+                    data: arguments.clone(),
+                }));
+                Ok(serde_json::json!(failures))
             }
             "hasCommand" => Ok(serde_json::json!(
                 self.has_command(arguments.as_str().ok_or("Missing command id")?)

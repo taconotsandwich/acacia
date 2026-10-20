@@ -4,6 +4,8 @@ use std::time::Instant;
 
 use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider, ManagedWindowContent, WindowClosePrompt};
+mod provider;
+mod snapshot;
 
 #[derive(Default)]
 pub(super) struct ExtensionWindows {
@@ -30,8 +32,8 @@ impl EditorServices {
             && self.extension_window_content(panel).is_some()
         {
             let _scope = self.extension_scope();
-            if let Err(error) = managed_editor::retire_window(panel) {
-                self.report_window_error(error.to_string());
+            if let Err(error) = self.window_operation(panel, "retire") {
+                self.report_window_error(error);
             }
             if let Err(error) = self.refresh_managed_windows() {
                 self.report_window_error(error);
@@ -51,7 +53,7 @@ impl EditorServices {
         }
         self.extension_window_provider(id)?;
         let _scope = self.extension_scope();
-        managed_editor::close_window(id).map_err(|error| error.to_string())?;
+        self.window_operation(id, "close")?;
         self.refresh_managed_windows()?;
         Ok(true)
     }
@@ -70,16 +72,13 @@ impl EditorServices {
             return Ok(());
         }
         let _scope = self.extension_scope();
-        let result = managed_editor::complete_window_close(prompt, decision)
-            .map_err(|error| error.to_string());
+        let result = self.complete_provider_window_close(prompt, decision);
         let refreshed = self.refresh_managed_windows();
         result.and(refreshed)
     }
 
     pub(crate) fn update_extension_windows(self: &Rc<Self>, now: Instant) -> bool {
-        if !self.extension_invocations.borrow().uses_coreclr()
-            || self.extension_windows.borrow().visible.is_empty()
-        {
+        if self.extension_windows.borrow().visible.is_empty() {
             return false;
         }
         let millis = {
@@ -88,7 +87,7 @@ impl EditorServices {
             now.saturating_duration_since(origin).as_secs_f64() * 1000.0
         };
         let _scope = self.extension_scope();
-        match managed_editor::update_windows(millis) {
+        match self.update_provider_windows(millis) {
             Ok(updated) => {
                 if updated {
                     if let Err(error) = self.refresh_managed_windows() {
@@ -173,7 +172,7 @@ impl EditorServices {
         ids
     }
 
-    fn extension_window_provider(&self, id: &str) -> Result<(), String> {
+    fn extension_window_provider(&self, id: &str) -> Result<ExtensionProvider, String> {
         let declaration_id = self
             .extension_window_content(id)
             .map(|content| content.declaration_id)
@@ -190,16 +189,7 @@ impl EditorServices {
                 "Editor window '{id}' is not registered in this session."
             ));
         }
-        match self
-            .extension_invocations
-            .borrow()
-            .window(&declaration_id)?
-        {
-            ExtensionProvider::CoreClr => Ok(()),
-            ExtensionProvider::Rust => Err(format!(
-                "Editor window '{id}' has Rust metadata but no executable Rust window handler."
-            )),
-        }
+        self.extension_invocations.borrow().window(&declaration_id)
     }
 
     /// Whether every mounted extension panel's window was opened, or failed to
@@ -231,12 +221,9 @@ impl EditorServices {
         current: Option<&str>,
     ) -> Result<(), String> {
         self.sync_extension_windows();
-        if !self.extension_invocations.borrow().uses_coreclr() {
-            return Ok(());
-        }
         let current = current.filter(|id| self.extension_window_provider(id).is_ok());
         let _scope = self.extension_scope();
-        managed_editor::focus_window(previous, current).map_err(|error| error.to_string())?;
+        self.focus_provider_windows(previous, current)?;
         self.refresh_managed_windows()
     }
 
@@ -265,7 +252,7 @@ impl EditorServices {
                 && self.extension_window_provider(&id).is_ok()
             {
                 let _scope = self.extension_scope();
-                if let Err(error) = managed_editor::close_window(&id) {
+                if let Err(error) = self.window_operation(&id, "close") {
                     self.report_window_error(format!(
                         "Editor window '{id}' could not close: {error}"
                     ));
@@ -280,7 +267,7 @@ impl EditorServices {
             let result = self.extension_window_provider(&id).and_then(|_| {
                 invoked = true;
                 let _scope = self.extension_scope();
-                managed_editor::open_window(&id).map_err(|error| error.to_string())
+                self.window_operation(&id, "open")
             });
             if let Err(error) = &result {
                 self.report_window_error(format!("Editor window '{id}' could not open: {error}"));
@@ -307,117 +294,16 @@ impl EditorServices {
         let visible = self.visible_windows(&self.extension_windows.borrow());
         if self.extension_windows.borrow().visible != visible {
             self.extension_windows.borrow_mut().visible = visible.clone();
-            if self.extension_invocations.borrow().uses_coreclr() {
-                let ids = visible.into_keys().collect::<Vec<_>>();
-                let _scope = self.extension_scope();
-                if let Err(error) = managed_editor::set_window_visibility(&ids) {
-                    self.report_window_error(error.to_string());
-                }
-                if let Err(error) = self.refresh_managed_windows() {
-                    self.report_window_error(error);
-                }
+            let ids = visible.into_keys().collect::<Vec<_>>();
+            let _scope = self.extension_scope();
+            if let Err(error) = self.visibility_provider_windows(&ids) {
+                self.report_window_error(error);
+            }
+            if let Err(error) = self.refresh_managed_windows() {
+                self.report_window_error(error);
             }
         }
         before != self.dock.borrow().mounted_extension_panels()
-    }
-
-    pub(crate) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), String> {
-        if !self.extension_invocations.borrow().uses_coreclr() {
-            self.extension_windows.borrow_mut().managed_open = Some(BTreeMap::new());
-            return Ok(());
-        }
-        let _scope = self.extension_scope();
-        let snapshot = managed_editor::window_snapshot().map_err(|error| error.to_string())?;
-        for prompt in &snapshot.close_prompts {
-            if !snapshot
-                .open
-                .get(&prompt.id)
-                .is_some_and(|window| window.instance == prompt.instance)
-            {
-                return Err(format!(
-                    "Close prompt for '{}' does not name its open window instance.",
-                    prompt.id
-                ));
-            }
-        }
-        let mut invocations = self.extension_invocations.borrow().clone();
-        invocations.register_managed_windows(&snapshot.registered)?;
-        let mut declarations = self.managed_editor.borrow().clone();
-        for registered in snapshot.registered {
-            if let Some(existing) = declarations
-                .windows
-                .iter_mut()
-                .find(|window| window.id == registered.id)
-            {
-                *existing = registered;
-            } else {
-                declarations.windows.push(registered);
-            }
-        }
-        acacia_script_manifest::editor::validate_declarations(&declarations)
-            .map_err(|error| error.to_string())?;
-        *self.managed_editor.borrow_mut() = declarations;
-        *self.extension_invocations.borrow_mut() = invocations;
-        {
-            let mut windows = self.extension_windows.borrow_mut();
-            let key =
-                |prompt: &WindowClosePrompt| (prompt.id.clone(), prompt.instance, prompt.request);
-            let live: BTreeSet<_> = snapshot.close_prompts.iter().map(key).collect();
-            windows
-                .close_requests
-                .retain(|request| live.contains(request));
-            windows
-                .close_prompts
-                .retain(|prompt| live.contains(&key(prompt)));
-            for prompt in snapshot.close_prompts {
-                if windows.close_requests.insert(key(&prompt)) {
-                    windows.close_prompts.push(prompt);
-                }
-            }
-        }
-        let open = snapshot.open;
-        let previous = self
-            .extension_windows
-            .borrow_mut()
-            .managed_open
-            .replace(open.clone())
-            .unwrap_or_default();
-        let mut dock = self.dock.borrow_mut();
-        let mut panels = crate::managed_editor::presentation::managed_window_panels(
-            &self.managed_editor.borrow(),
-        );
-        for (id, content) in &open {
-            if id != &content.declaration_id {
-                if let Some(template) = panels
-                    .iter()
-                    .find(|panel| panel.id == content.declaration_id)
-                    .cloned()
-                {
-                    panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
-                        id: id.clone(),
-                        ..template
-                    });
-                }
-            }
-        }
-        dock.set_managed_panels(panels);
-        for id in open.keys() {
-            if !dock.is_panel_mounted(id) && self.extension_window_provider(id).is_ok() {
-                dock.open_or_select_panel(id);
-                self.extension_windows
-                    .borrow_mut()
-                    .attempted
-                    .insert(id.clone(), Ok(()));
-            }
-        }
-        for id in previous.keys().filter(|id| !open.contains_key(*id)) {
-            if dock.is_panel_mounted(id) {
-                dock.toggle_panel(id);
-            }
-            self.extension_windows.borrow_mut().attempted.remove(id);
-        }
-        dock.resolve();
-        Ok(())
     }
 
     pub(super) fn report_window_error(&self, error: String) {

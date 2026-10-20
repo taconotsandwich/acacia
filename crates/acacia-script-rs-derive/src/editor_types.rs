@@ -15,67 +15,77 @@ use crate::editor::{declaration, Args};
 
 /// Declare a window's identity, dock defaults and instance policy.
 pub fn editor_window(attr: TokenStream, item: TokenStream) -> TokenStream {
+    if syn::parse2::<syn::ItemImpl>(item.clone()).is_ok() {
+        return crate::editor_windows::expand(attr, item);
+    }
+    expand("#[editor_window]", attr.clone(), item, |args, input| {
+        window_declaration(args, &input.ident, &attr)
+    })
+}
+
+pub(crate) fn window_declaration(
+    args: Args,
+    name: &syn::Ident,
+    call_site: &TokenStream,
+) -> syn::Result<TokenStream> {
     const USAGE: &str = "#[editor_window] takes `id = \"..\"`, optional `title`, `category`, \
                          `dock = \"Left\" | \"Right\" | \"Top\" | \"Bottom\" | \"Center\" | \"Floating\"` \
                          and `instances = \"Single\" | \"Multiple\"`";
-    let call_site = attr.clone();
-    expand("#[editor_window]", attr, item, |args, input| {
-        let mut values = std::collections::BTreeMap::new();
-        for arg in &args {
-            let Some((key, Lit::Str(value))) = named_argument(arg) else {
-                return Err(syn::Error::new_spanned(arg, USAGE));
-            };
-            if !matches!(
-                key.as_str(),
-                "id" | "title" | "category" | "dock" | "instances"
-            ) || values.insert(key, value.clone()).is_some()
-            {
-                return Err(syn::Error::new_spanned(arg, USAGE));
-            }
-        }
-        let id = values
-            .remove("id")
-            .ok_or_else(|| syn::Error::new_spanned(call_site, USAGE))?;
-        if let Some(error) = id_error(&id.value(), "window id") {
-            return Err(syn::Error::new_spanned(id, error));
-        }
-        let id = id.value();
-        let title = values
-            .remove("title")
-            .map(|value| value.value())
-            .filter(|value| !value.trim().is_empty())
-            .unwrap_or_else(|| input.ident.to_string());
-        let category = values
-            .remove("category")
-            .map(|value| value.value())
-            .unwrap_or_else(|| "General".to_owned());
-        let dock = values
-            .remove("dock")
-            .unwrap_or_else(|| LitStr::new("Right", input.ident.span()));
-        if !matches!(
-            dock.value().as_str(),
-            "Left" | "Right" | "Top" | "Bottom" | "Center" | "Floating"
-        ) {
-            return Err(syn::Error::new_spanned(dock, USAGE));
-        }
-        let policy = values
-            .remove("instances")
-            .unwrap_or_else(|| LitStr::new("Single", input.ident.span()));
-        let policy = match policy.value().as_str() {
-            "Single" => quote!(Single),
-            "Multiple" => quote!(Multiple),
-            _ => return Err(syn::Error::new_spanned(policy, USAGE)),
+    let mut values = std::collections::BTreeMap::new();
+    for arg in &args {
+        let Some((key, Lit::Str(value))) = named_argument(arg) else {
+            return Err(syn::Error::new_spanned(arg, USAGE));
         };
-        Ok(declaration(quote! {
-            Window(::acacia_script_rs::editor::EditorWindow {
-                id: #id,
-                title: #title,
-                category: #category,
-                default_dock_area: #dock,
-                instances: ::acacia_script_rs::editor::EditorWindowInstances::#policy,
-            })
-        }))
-    })
+        if !matches!(
+            key.as_str(),
+            "id" | "title" | "category" | "dock" | "instances"
+        ) || values.insert(key, value.clone()).is_some()
+        {
+            return Err(syn::Error::new_spanned(arg, USAGE));
+        }
+    }
+    let id = values
+        .remove("id")
+        .ok_or_else(|| syn::Error::new_spanned(call_site, USAGE))?;
+    if let Some(error) = id_error(&id.value(), "window id") {
+        return Err(syn::Error::new_spanned(id, error));
+    }
+    let id = id.value();
+    let title = values
+        .remove("title")
+        .map(|value| value.value())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| name.to_string());
+    let category = values
+        .remove("category")
+        .map(|value| value.value())
+        .unwrap_or_else(|| "General".to_owned());
+    let dock = values
+        .remove("dock")
+        .unwrap_or_else(|| LitStr::new("Right", name.span()));
+    if !matches!(
+        dock.value().as_str(),
+        "Left" | "Right" | "Top" | "Bottom" | "Center" | "Floating"
+    ) {
+        return Err(syn::Error::new_spanned(dock, USAGE));
+    }
+    let policy = values
+        .remove("instances")
+        .unwrap_or_else(|| LitStr::new("Single", name.span()));
+    let policy = match policy.value().as_str() {
+        "Single" => quote!(Single),
+        "Multiple" => quote!(Multiple),
+        _ => return Err(syn::Error::new_spanned(policy, USAGE)),
+    };
+    Ok(declaration(quote! {
+        Window(::acacia_script_rs::editor::EditorWindow {
+            id: #id,
+            title: #title,
+            category: #category,
+            default_dock_area: #dock,
+            instances: ::acacia_script_rs::editor::EditorWindowInstances::#policy,
+        })
+    }))
 }
 
 /// Expand `#[overlay(id = "..", title = "..", default_display = true)]` on a

@@ -7,6 +7,8 @@ use std::{
 use crate::{editor_services::EditorServices, render_coordinator::tick::EditorSurfaceMetrics};
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::{callback::CallbackResponse, EditorHostErrorKind, EditorHostResponse};
+mod rust;
+pub(crate) use rust::dispatch as rust_dispatch;
 
 #[derive(Clone)]
 struct HostContext {
@@ -118,21 +120,27 @@ pub(crate) unsafe extern "C" fn dispatch(
     capacity: i32,
 ) -> i32 {
     RESPONSE.with(|response| unsafe {
-        response.exchange(request, length, output, capacity, |request| {
-            let context = HOST.with(|host| host.borrow().clone());
-            let Some((services, metrics)) = context.and_then(|context| {
-                context
-                    .services
-                    .upgrade()
-                    .map(|services| (services, context.metrics.get()))
-            }) else {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::MissingRoute,
-                    "The editor host is not available on this thread.",
-                );
-            };
-            services.dispatch(&EditorHost, metrics, &request)
-        })
+        response.exchange::<acacia_editor_protocol::EditorHostRequest>(
+            request,
+            length,
+            output,
+            capacity,
+            |request| {
+                let context = HOST.with(|host| host.borrow().clone());
+                let Some((services, metrics)) = context.and_then(|context| {
+                    context
+                        .services
+                        .upgrade()
+                        .map(|services| (services, context.metrics.get()))
+                }) else {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::MissingRoute,
+                        "The editor host is not available on this thread.",
+                    );
+                };
+                services.dispatch(&EditorHost, metrics, &request)
+            },
+        )
     })
 }
 

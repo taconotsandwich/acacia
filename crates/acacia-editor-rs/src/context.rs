@@ -9,6 +9,7 @@ use serde_json::Value;
 pub enum EditorEventKind {
     PlayModeChanged,
     SelectionChanged,
+    HierarchyChanged,
     WorldChanged,
     UndoChanged,
     BuildStarted,
@@ -117,12 +118,14 @@ impl EditorEvents {
     }
 }
 
-type Host = Rc<dyn Fn(&str, Value) -> Result<Value, String>>;
+pub(crate) type Host = Rc<dyn Fn(crate::native::HostRequest) -> Result<Value, String>>;
 
 #[derive(Clone)]
 pub struct EditorContext {
     pub events: EditorEvents,
     host: Host,
+    #[cfg(feature = "plugin")]
+    windows: Rc<RefCell<std::rc::Weak<crate::window::Windows>>>,
 }
 
 thread_local! {
@@ -149,7 +152,19 @@ impl EditorContext {
         if let Some(result) = crate::session::commands::dispatch(route, &arguments) {
             return result;
         }
-        (self.host)(route, arguments)
+        #[cfg(feature = "plugin")]
+        if let Some(result) = crate::window::dispatch(route, &arguments) {
+            return result;
+        }
+        self.transport(crate::native::HostRequest::Editor {
+            api: route.into(),
+            arguments,
+        })
+    }
+
+    pub(crate) fn transport(&self, request: crate::native::HostRequest) -> Result<Value, String> {
+        self.check_active()?;
+        (self.host)(request)
     }
 
     pub(crate) fn check_active(&self) -> Result<(), String> {
@@ -167,7 +182,22 @@ impl EditorContext {
         Self {
             events: EditorEvents::new(),
             host,
+            windows: Default::default(),
         }
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn set_windows(&self, windows: std::rc::Weak<crate::window::Windows>) {
+        *self.windows.borrow_mut() = windows;
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn windows(&self) -> Result<Rc<crate::window::Windows>, String> {
+        self.check_active()?;
+        self.windows
+            .borrow()
+            .upgrade()
+            .ok_or_else(|| "The Rust window session is unavailable".into())
     }
 
     #[cfg(feature = "plugin")]

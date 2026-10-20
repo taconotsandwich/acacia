@@ -77,12 +77,9 @@ impl super::SessionHandle {
                     presentation.receive(forward);
                 }
                 if !canvases.is_empty() {
-                    if let Err(error) = crate::managed_editor::present_windows(&canvases) {
-                        tracing::error!(%error, "managed window presentation failed");
-                    }
                     if let Some(services) = state.services() {
-                        if let Err(error) = services.refresh_managed_windows() {
-                            tracing::error!(%error, "managed window state refresh failed");
+                        if let Err(error) = services.present_extension_windows(&canvases) {
+                            tracing::error!(%error, "editor window presentation failed");
                         }
                     }
                 }

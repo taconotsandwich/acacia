@@ -1,6 +1,35 @@
 use std::ptr;
 
-pub const ABI_VERSION: u32 = 2;
+pub const ABI_VERSION: u32 = 3;
+
+use serde_json::Value;
+
+/// The Rust image's host transport. Presentation carries canonical UI bytes;
+/// editor requests keep the common editor route envelope unchanged.
+#[doc(hidden)]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum HostRequest {
+    Editor {
+        api: String,
+        arguments: Value,
+    },
+    ClaimToken,
+    Presentation {
+        window: String,
+        instance: u64,
+        canvas: u64,
+        operation: PresentationOperation,
+    },
+}
+
+#[doc(hidden)]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum PresentationOperation {
+    Execute { message: Vec<u8> },
+    ReadActions { cursor: u64 },
+}
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 
 pub type HostDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;

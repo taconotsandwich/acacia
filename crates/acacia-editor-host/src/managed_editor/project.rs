@@ -27,7 +27,7 @@ pub fn load_project_startup_declarations(
     project_root: &Path,
     managed: Option<&dyn DeclarationProducer>,
     extra_plugin_assembly: Option<&Path>,
-    retire_rust: &dyn Fn(),
+    retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
     let mut rust = match RustDeclarationProducer::for_project(project_root)? {
         Some(producer) => producer.startup_declarations(None, &|_| Ok(()))?,
@@ -61,7 +61,7 @@ pub fn load_project_startup_declarations(
                 let mut composed = candidate.clone();
                 composed.append(rust.clone(), "managed editor", "Rust editor")?;
                 if !retired.replace(true) {
-                    retire_rust();
+                    retire_rust()?;
                 }
                 Ok(())
             })?,
@@ -76,7 +76,7 @@ pub fn load_project_startup_declarations(
     )?;
     declarations.rust_image = rust_image;
     if !retired.replace(true) {
-        retire_rust();
+        retire_rust()?;
     }
     Ok(declarations)
 }
@@ -148,7 +148,7 @@ pub fn apply_declared_tools(
 pub fn load_project_editor_declarations(
     project_root: &Path,
     extra_plugin_assembly: Option<&Path>,
-    retire_rust: &dyn Fn(),
+    retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
 ) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
     let assembly = match extra_plugin_assembly {
         Some(path) => Some(path.to_path_buf()),

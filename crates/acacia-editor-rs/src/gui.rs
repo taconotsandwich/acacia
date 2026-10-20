@@ -1,0 +1,301 @@
+use crate::{
+    native::{HostRequest, PresentationOperation},
+    EditorContext, EditorWindow, WindowHandle,
+};
+use acacia_ui_api::{
+    UiActionBatch, UiActionCursor, UiActionEvent, UiCommandCanvas, UiCommandError,
+    UiCommandFindElement, UiCommandId, UiCommandResultValueData, UiCommandTargetText,
+    UiDirectResult, UiElementId, UiMessage, UiMessageRootKind, UiMessageWriter,
+    UiPresentationCommand, UiPresentationCommandData,
+};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+type ClearActions = Rc<dyn Fn() -> Vec<String>>;
+
+#[doc(hidden)]
+#[derive(Default)]
+pub struct GuiState {
+    pub(crate) document: RefCell<Option<String>>,
+    pub(crate) canvas: Cell<u64>,
+    pub(crate) cursor: Cell<u64>,
+    clear: RefCell<Option<ClearActions>>,
+}
+impl GuiState {
+    pub(crate) fn clear(&self) -> Vec<String> {
+        let clear = self.clear.borrow_mut().take();
+        self.canvas.set(0);
+        clear.map_or_else(Vec::new, |clear| clear())
+    }
+}
+
+/// The action and its validated arena, borrowed for this callback.
+#[derive(Clone, Copy)]
+pub struct UiAction<'a> {
+    pub event: UiActionEvent,
+    pub message: UiMessage<'a>,
+}
+impl UiAction<'_> {
+    pub fn authored_id(&self) -> Result<&str, String> {
+        self.message
+            .string(self.event.authored_id)
+            .map_err(|error| error.to_string())
+    }
+}
+
+type ActionHandler<T> = Rc<dyn Fn(&mut T, &EditorGui<T>, UiAction<'_>) -> Result<(), String>>;
+type Handlers<T> = Rc<RefCell<Vec<(String, ActionHandler<T>)>>>;
+
+pub struct EditorGui<T: EditorWindow> {
+    window: WindowHandle,
+    state: Rc<GuiState>,
+    handlers: Handlers<T>,
+}
+impl<T: EditorWindow> Clone for EditorGui<T> {
+    fn clone(&self) -> Self {
+        Self {
+            window: self.window.clone(),
+            state: self.state.clone(),
+            handlers: self.handlers.clone(),
+        }
+    }
+}
+impl<T: EditorWindow> EditorGui<T> {
+    pub(crate) fn new(window: WindowHandle, state: Rc<GuiState>) -> Self {
+        let handlers: Handlers<T> = Default::default();
+        let weak = Rc::downgrade(&handlers);
+        *state.clear.borrow_mut() = Some(Rc::new(move || {
+            let Some(handlers) = weak.upgrade() else {
+                return vec![];
+            };
+            let old = std::mem::take(&mut *handlers.borrow_mut());
+            old.into_iter()
+                .filter_map(|handler| {
+                    crate::session::catch_callback(|| {
+                        drop(handler);
+                        Ok(())
+                    })
+                    .err()
+                })
+                .collect()
+        }));
+        Self {
+            window,
+            state,
+            handlers,
+        }
+    }
+    pub fn window(&self) -> &WindowHandle {
+        &self.window
+    }
+    pub fn presentation(&self) -> Result<UiPresentation, String> {
+        self.window.check()?;
+        let canvas = self.state.canvas.get();
+        if canvas == 0 {
+            return Err("The editor UI canvas has not been mounted yet".into());
+        }
+        Ok(UiPresentation {
+            window: self.window.clone(),
+            state: self.state.clone(),
+            canvas,
+            last_error: Rc::new(Cell::new(None)),
+        })
+    }
+    pub fn load(&self, path: &str) -> Result<(), String> {
+        self.window.check()?;
+        if path.trim().is_empty()
+            || path.starts_with('/')
+            || path.contains('\\')
+            || path.split('/').any(|part| matches!(part, "" | "." | ".."))
+        {
+            return Err(
+                "Editor UI documents must use a project-relative path separated by '/'".into(),
+            );
+        }
+        *self.state.document.borrow_mut() = Some(path.into());
+        Ok(())
+    }
+    pub fn on_action(
+        &self,
+        element: &str,
+        handler: impl Fn(&mut T, &EditorGui<T>, UiAction<'_>) -> Result<(), String> + 'static,
+    ) -> Result<(), String> {
+        self.window.check()?;
+        if element.trim().is_empty() {
+            return Err("An action element id must not be empty".into());
+        }
+        self.handlers
+            .borrow_mut()
+            .push((element.into(), Rc::new(handler)));
+        Ok(())
+    }
+    pub fn request_repaint(&self) -> Result<(), String> {
+        self.window.repaint()
+    }
+    pub(crate) fn dispatch(&self, window: &mut T, action: UiAction<'_>) -> Result<(), String> {
+        self.window.check()?;
+        let id = action.authored_id()?;
+        let handlers: Vec<_> = self
+            .handlers
+            .borrow()
+            .iter()
+            .filter(|(element, _)| element == id)
+            .map(|(_, handler)| handler.clone())
+            .collect();
+        for handler in handlers {
+            self.window.check()?;
+            let result = crate::session::catch_callback(|| handler(window, self, action));
+            let dropped = crate::session::catch_callback(|| {
+                drop(handler);
+                Ok(())
+            });
+            result?;
+            dropped?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
+pub struct UiPresentation {
+    window: WindowHandle,
+    state: Rc<GuiState>,
+    canvas: u64,
+    last_error: Rc<Cell<Option<UiCommandError>>>,
+}
+
+impl UiPresentation {
+    fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, String> {
+        self.window.check()?;
+        if self.state.canvas.get() != self.canvas {
+            return Err("The editor UI presentation has been remounted".into());
+        }
+        EditorContext::current()?.transport(HostRequest::Presentation {
+            window: self.window.id().into(),
+            instance: self.window.instance(),
+            canvas: self.canvas,
+            operation,
+        })
+    }
+    pub fn last_command_error(&self) -> Option<UiCommandError> {
+        self.last_error.get()
+    }
+    /// Execute the canonical UI command surface. The existing proxy answers
+    /// forwarded lookups, records writes, and refuses live reads whole.
+    pub fn execute(&self, message: &[u8]) -> Result<Vec<u8>, String> {
+        UiMessage::parse(message)
+            .and_then(|message| message.presentation_commands())
+            .map_err(|error| error.to_string())?;
+        serde_json::from_value(self.reach(PresentationOperation::Execute {
+            message: message.to_vec(),
+        })?)
+        .map_err(|error| error.to_string())
+    }
+    pub fn read_actions(&self, cursor: UiActionCursor) -> Result<Vec<u8>, String> {
+        serde_json::from_value(self.reach(PresentationOperation::ReadActions {
+            cursor: cursor.get(),
+        })?)
+        .map_err(|error| error.to_string())
+    }
+    fn command(
+        &self,
+        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, String>,
+    ) -> Result<Option<UiCommandResultValueData>, String> {
+        let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+        let command = UiPresentationCommand::new(build(&mut writer)?);
+        let commands = writer
+            .push_list(&[command])
+            .map_err(|error| error.to_string())?;
+        let bytes = writer
+            .finish(&acacia_ui_api::UiPresentationCommands {
+                producing_frame: 0,
+                commands,
+            })
+            .map_err(|error| error.to_string())?;
+        let result = self.execute(&bytes)?;
+        let message = UiMessage::parse(&result).map_err(|error| error.to_string())?;
+        let root = message
+            .root::<UiDirectResult>()
+            .map_err(|error| error.to_string())?;
+        let results = message
+            .list(root.results)
+            .map_err(|error| error.to_string())?;
+        let result = results.first().ok_or("Missing UI command result")?;
+        self.last_error.set(result.error.get());
+        if result.error.get().is_some() {
+            return Ok(None);
+        }
+        result
+            .value
+            .data()
+            .map(Some)
+            .map_err(|error| error.to_string())
+    }
+    pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UiDocumentInstanceId>, String> {
+        match self.command(|_| {
+            Ok(UiPresentationCommandData::TryGetDocumentInstance(
+                UiCommandCanvas {
+                    command: UiCommandId::new(1),
+                    canvas: self.canvas,
+                },
+            ))
+        })? {
+            Some(UiCommandResultValueData::DocumentInstance(instance)) => Ok(Some(instance)),
+            None => Ok(None),
+            _ => Err("Invalid document instance result".into()),
+        }
+    }
+    pub fn is_mounted(&self) -> Result<bool, String> {
+        Ok(self.document_instance()?.is_some())
+    }
+    pub fn find_element(&self, id: &str) -> Result<Option<UiElementId>, String> {
+        if id.trim().is_empty() {
+            return Err("An element id must not be empty".into());
+        }
+        let Some(document_instance) = self.document_instance()? else {
+            return Ok(None);
+        };
+        match self.command(|writer| {
+            Ok(UiPresentationCommandData::TryFindElement(
+                UiCommandFindElement {
+                    command: UiCommandId::new(1),
+                    document_instance,
+                    authored_id: writer.push_str(id).map_err(|error| error.to_string())?,
+                },
+            ))
+        })? {
+            Some(UiCommandResultValueData::Element(element)) => Ok(Some(element)),
+            None => Ok(None),
+            _ => Err("Invalid element result".into()),
+        }
+    }
+    pub fn set_text(&self, element: UiElementId, text: &str) -> Result<bool, String> {
+        self.command(|writer| {
+            Ok(UiPresentationCommandData::TrySetText(UiCommandTargetText {
+                command: UiCommandId::new(1),
+                element,
+                text: writer.push_str(text).map_err(|error| error.to_string())?,
+            }))
+        })
+        .map(|value| value.is_some())
+    }
+}
+
+pub(crate) fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiAction<'_>>), String> {
+    let message = UiMessage::parse(bytes).map_err(|error| error.to_string())?;
+    if message.header().root_kind != UiMessageRootKind::ActionBatch {
+        return Err("Expected an action batch".into());
+    }
+    let batch = message
+        .root::<UiActionBatch>()
+        .map_err(|error| error.to_string())?;
+    let events = message
+        .list(batch.events)
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .map(|event| UiAction { event, message })
+        .collect();
+    Ok((batch.next_cursor.get(), events))
+}

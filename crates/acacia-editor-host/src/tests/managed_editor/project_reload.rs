@@ -97,7 +97,7 @@ fn main() {
 }
 
 fn load(project: &Path) -> ManagedEditorDeclarations {
-    load_project_startup_declarations(project, None, None, &|| {})
+    load_project_startup_declarations(project, None, None, &|| Ok(()))
         .unwrap()
         .document
 }
@@ -153,7 +153,7 @@ fn removed_plugins_and_other_projects_do_not_reuse_a_previous_declaration_set() 
     let root = image_root(project.path());
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("current.json"), "stale previous image").unwrap();
-    assert!(load_project_startup_declarations(project.path(), None, None, &|| {}).is_err());
+    assert!(load_project_startup_declarations(project.path(), None, None, &|| Ok(())).is_err());
     std::fs::write(project.path().join("acacia.toml"), project_manifest(false)).unwrap();
     assert_eq!(load(project.path()), ManagedEditorDeclarations::default());
     assert_eq!(load(other.path()), ManagedEditorDeclarations::default());

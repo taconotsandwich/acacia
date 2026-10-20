@@ -18,14 +18,26 @@ fn runtime_window_ownership_preserves_other_providers_and_rejects_conflicts_atom
     )
     .invocations;
     routes
-        .register_managed_windows(&[window("managed")])
+        .register_windows(&[window("rust.runtime")], ExtensionProvider::Rust)
+        .unwrap();
+    assert!(!routes.uses_coreclr());
+    assert_eq!(routes.window("rust.runtime"), Ok(ExtensionProvider::Rust));
+    routes
+        .register_windows(&[window("managed")], ExtensionProvider::CoreClr)
         .unwrap();
     assert!(routes.uses_coreclr());
     assert_eq!(routes.window("managed"), Ok(ExtensionProvider::CoreClr));
     assert_eq!(routes.window("rust"), Ok(ExtensionProvider::Rust));
     let before = routes.clone();
     assert!(routes
-        .register_managed_windows(&[window("new"), window("rust")])
+        .register_windows(&[window("new"), window("rust")], ExtensionProvider::CoreClr)
+        .is_err());
+    assert_eq!(routes, before);
+    assert!(routes
+        .register_windows(
+            &[window("another"), window("managed")],
+            ExtensionProvider::Rust
+        )
         .is_err());
     assert_eq!(routes, before);
 }

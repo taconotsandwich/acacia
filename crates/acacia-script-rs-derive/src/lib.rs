@@ -57,6 +57,7 @@ use proc_macro::TokenStream;
 mod editor;
 mod editor_runtime;
 mod editor_types;
+mod editor_windows;
 mod emit;
 mod parse;
 

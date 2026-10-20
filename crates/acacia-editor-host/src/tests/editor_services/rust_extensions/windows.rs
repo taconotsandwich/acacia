@@ -1,0 +1,270 @@
+use super::*;
+use crate::document_workflow::SaveDecision;
+use std::{
+    io::Write,
+    time::{Duration, Instant},
+};
+
+fn source(fixture: &Fixture, revision: &str) {
+    fixture.write_source(revision);
+    let extra = include_str!("../rust_window_fixture.rs").replace(
+        "__CONTROL_PATH__",
+        &format!("{:?}", fixture.project.path().join("window-control")),
+    );
+    writeln!(
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(&fixture.source)
+            .unwrap(),
+        "{extra}"
+    )
+    .unwrap();
+}
+
+#[test]
+fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() {
+    let fixture = Fixture::new();
+    source(&fixture, "first");
+    let first_image = fixture.build();
+    let control = fixture.project.path().join("window-control");
+    let services = fixture.services();
+    fixture.install(&services);
+    services
+        .dock()
+        .borrow_mut()
+        .open_or_select_panel("fixture.window");
+    services.sync_extension_windows();
+    let first = services.extension_window_content("fixture.window").unwrap();
+    assert_eq!(
+        first.document.as_deref(),
+        Some("assets/editor/Palette.html")
+    );
+    assert!(services.extension_window_error("fixture.window").is_none());
+    let initial = fixture.calls();
+    assert!(initial.ends_with(&[
+        "first:window.construct:0".into(),
+        "first:window.enable:0".into(),
+        "first:window.gui:0".into(),
+        "first:window.visible:0".into()
+    ]));
+    services.dock().borrow_mut().float_panel("fixture.window");
+    services.sync_extension_windows();
+    services
+        .dock()
+        .borrow_mut()
+        .dock_floating_panel("fixture.window");
+    services.sync_extension_windows();
+    assert_eq!(
+        services
+            .extension_window_content("fixture.window")
+            .unwrap()
+            .instance,
+        first.instance
+    );
+    assert_eq!(fixture.calls(), initial);
+    let sidecar = std::fs::read(&first_image.declarations).unwrap();
+    std::fs::write(&first_image.declarations, "invalid declarations").unwrap();
+    {
+        let _scope = services.extension_scope();
+        assert!(crate::managed_editor::load_project_startup_declarations(
+            fixture.project.path(),
+            None,
+            None,
+            &|| panic!("invalid declarations retired the window")
+        )
+        .is_err());
+    }
+    std::fs::write(&first_image.declarations, sidecar).unwrap();
+    assert_eq!(
+        services
+            .extension_window_content("fixture.window")
+            .unwrap()
+            .instance,
+        first.instance
+    );
+    assert_eq!(fixture.calls(), initial);
+    services
+        .focus_extension_window(None, Some("fixture.window"))
+        .unwrap();
+    services
+        .focus_extension_window(None, Some("fixture.window"))
+        .unwrap();
+    let now = Instant::now();
+    {
+        let _scope = services.extension_scope();
+        assert!(!services.update_extension_windows(now));
+        assert!(!services.update_extension_windows(now + Duration::from_millis(24)));
+        assert!(services.update_extension_windows(now + Duration::from_millis(25)));
+        services.session().borrow_mut().create_node();
+        services.deliver_editor_events();
+        services.postprocess_assets(crate::import_watcher::ImportedAssetChanges {
+            events: vec![crate::import_watcher::AssetChangeEvent::imported(
+                acacia_core::AssetId::new(),
+                "assets/test.asset",
+            )],
+        });
+        services.deliver_editor_events();
+    }
+    let calls = fixture.calls();
+    for event in ["focus", "update", "hierarchy", "selection", "project"] {
+        assert!(
+            calls
+                .iter()
+                .any(|call| call.starts_with(&format!("first:window.{event}:"))),
+            "{calls:?}"
+        );
+    }
+    services
+        .execute_extension_command("menu:Fixture/New Window")
+        .unwrap();
+    let ids = services.extension_window_ids();
+    let other = ids
+        .iter()
+        .find(|id| id.starts_with("fixture.window:"))
+        .unwrap()
+        .clone();
+    assert!(services.dock().borrow_mut().float_panel(&other));
+    services.sync_extension_windows();
+    services
+        .execute_extension_command("menu:Fixture/Dirty Window")
+        .unwrap();
+    assert!(services
+        .request_extension_window_close("fixture.window")
+        .unwrap());
+    let prompt = services.take_window_close_prompts().pop().unwrap();
+    services
+        .complete_window_close(&prompt, SaveDecision::Cancel)
+        .unwrap();
+    services
+        .complete_window_close(&prompt, SaveDecision::Discard)
+        .unwrap();
+    assert!(services
+        .extension_window_content("fixture.window")
+        .is_some());
+    std::fs::write(&control, "save").unwrap();
+    services
+        .request_extension_window_close("fixture.window")
+        .unwrap();
+    let prompt = services.take_window_close_prompts().pop().unwrap();
+    assert!(services
+        .complete_window_close(&prompt, SaveDecision::Save)
+        .unwrap_err()
+        .contains("fixture save failed"));
+    services
+        .request_extension_window_close("fixture.window")
+        .unwrap();
+    let prompt = services.take_window_close_prompts().pop().unwrap();
+    services
+        .complete_window_close(&prompt, SaveDecision::Discard)
+        .unwrap();
+    assert!(services
+        .extension_window_content("fixture.window")
+        .is_none());
+    assert!(fixture
+        .calls()
+        .iter()
+        .any(|call| call.starts_with("first:window.closed:")));
+    std::fs::write(&control, "").unwrap();
+    services
+        .dock()
+        .borrow_mut()
+        .open_or_select_panel("fixture.window");
+    services.sync_extension_windows();
+    {
+        let _scope = services.extension_scope();
+        services.update_extension_windows(now + Duration::from_millis(1000));
+        services.update_extension_windows(now + Duration::from_millis(1025));
+    }
+    services
+        .dock()
+        .borrow_mut()
+        .open_or_select_panel("fixture.capture");
+    services.sync_extension_windows();
+    let before_reload = fixture.calls().len();
+    let old_instance = services
+        .extension_window_content("fixture.window")
+        .unwrap()
+        .instance;
+    std::fs::write(&fixture.source, "not valid Rust").unwrap();
+    let manifest = acacia_project::manifest::ProjectManifest::load(fixture.project.path()).unwrap();
+    assert!(editor_image::build(fixture.project.path(), &manifest, &|| false).is_err());
+    assert_eq!(
+        services
+            .extension_window_content("fixture.window")
+            .unwrap()
+            .instance,
+        old_instance
+    );
+    assert_eq!(fixture.calls().len(), before_reload);
+    source(&fixture, "second");
+    fixture.build();
+    std::fs::write(&control, "capture").unwrap();
+    {
+        let _scope = services.extension_scope();
+        let rejected = crate::managed_editor::load_project_startup_declarations(
+            fixture.project.path(),
+            None,
+            None,
+            &|| services.retire_rust_editor_for_reload(),
+        );
+        assert!(rejected
+            .unwrap_err()
+            .to_string()
+            .contains("fixture capture refused"));
+    }
+    assert_eq!(
+        fixture.calls().len(),
+        before_reload,
+        "failed capture retired the old session"
+    );
+    assert_eq!(
+        services
+            .extension_window_content("fixture.window")
+            .unwrap()
+            .instance,
+        old_instance
+    );
+    std::fs::write(&control, "").unwrap();
+    fixture.install(&services);
+    services.sync_extension_windows();
+    assert_ne!(
+        services
+            .extension_window_content("fixture.window")
+            .unwrap()
+            .instance,
+        old_instance
+    );
+    assert!(services.dock().borrow().is_floating(&other));
+    let reloaded = &fixture.calls()[before_reload..];
+    assert!(
+        reloaded.iter().any(|call| call == "first:window.disable:1"),
+        "{reloaded:?}"
+    );
+    assert!(
+        reloaded.iter().any(|call| call == "second:window.enable:1"),
+        "{reloaded:?}"
+    );
+    let disabled = reloaded
+        .iter()
+        .position(|call| call.starts_with("first:window.disable:"))
+        .unwrap();
+    let unloading = reloaded
+        .iter()
+        .position(|call| call == "first:unloading")
+        .unwrap();
+    let loaded = reloaded
+        .iter()
+        .position(|call| call == "second:loaded")
+        .unwrap();
+    let enabled = reloaded
+        .iter()
+        .position(|call| call.starts_with("second:window.enable:"))
+        .unwrap();
+    assert!(disabled < unloading && unloading < loaded && loaded < enabled);
+    assert!(!reloaded.iter().any(|call| call.contains("window.closed")));
+    let stopped_at = fixture.calls().len();
+    services.shutdown_with_host();
+    assert!(!fixture.calls()[stopped_at..]
+        .iter()
+        .any(|call| call.contains("window.closed")));
+}

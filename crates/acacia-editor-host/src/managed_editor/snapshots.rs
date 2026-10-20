@@ -42,12 +42,14 @@ pub fn open_windows() -> Result<BTreeMap<String, ManagedWindowContent>, ManagedE
     window_snapshot().map(|snapshot| snapshot.open)
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ManagedWindowSnapshot {
     pub registered: Vec<super::EditorWindowDeclaration>,
     pub open: BTreeMap<String, ManagedWindowContent>,
     pub close_prompts: Vec<WindowClosePrompt>,
+    #[serde(default)]
+    pub failures: Vec<String>,
 }
 
 pub(crate) fn window_snapshot() -> Result<ManagedWindowSnapshot, ManagedEditorInvokeError> {

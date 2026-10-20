@@ -1,4 +1,4 @@
-//! A C# editor window's document in its dock panel, and the actions of that
+//! An editor window's document in its dock panel, and the actions of that
 //! document reaching the window's handlers.
 
 use super::*;
@@ -19,9 +19,17 @@ const PALETTE_WINDOW: &str = include_str!("managed_windows/palette_window.cs");
 /// The palette document, in the project's Editor folder.
 const PALETTE_MARKUP: &str = include_str!("managed_windows/Palette.html");
 
-/// An editor on a project whose C# editor plugin registers the palette
+#[derive(Clone, Copy)]
+enum Backend {
+    CoreClr,
+    Rust,
+}
+
+/// An editor on a project whose editor plugin registers the palette
 /// window, with the plugin's extensions loaded.
-fn palette_editor() -> (
+fn palette_editor(
+    backend: Backend,
+) -> (
     [tempfile::TempDir; 2],
     App,
     SessionThread,
@@ -49,11 +57,40 @@ fn palette_editor() -> (
     imports.import_all().unwrap();
     imports.shutdown().unwrap();
     let build = tempfile::tempdir().unwrap();
-    let assembly = build_fixture_assembly(
-        &managed_editor_dir(),
-        build.path(),
-        &[("PaletteWindow.cs", PALETTE_WINDOW)],
-    );
+    let assembly = match backend {
+        Backend::CoreClr => Some(build_fixture_assembly(
+            &managed_editor_dir(),
+            build.path(),
+            &[("PaletteWindow.cs", PALETTE_WINDOW)],
+        )),
+        Backend::Rust => {
+            let _managed_editor = managed_editor_dir();
+            let editor = project.path().join("editor");
+            std::fs::create_dir_all(editor.join("src")).unwrap();
+            let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .ancestors()
+                .nth(4)
+                .unwrap();
+            std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"rust-palette\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-editor-rs = {{ path = {:?} }}\nacacia-script-rs = {{ path = {:?} }}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
+            std::fs::write(
+                editor.join("src/lib.rs"),
+                include_str!("managed_windows/palette_window.rs"),
+            )
+            .unwrap();
+            let manifest = project.path().join("acacia.toml");
+            let contents = std::fs::read_to_string(&manifest).unwrap()
+                + "\n[editor_plugins]\npalette = { path = \"editor\" }\n";
+            std::fs::write(manifest, contents).unwrap();
+            acacia_editor::project::run_build_scripts_blocking(
+                &acacia_editor::project::BuildScriptsParams {
+                    project_dir: project.path().into(),
+                },
+                &acacia_editor::project::BuildCancelHandle::new(),
+            )
+            .unwrap();
+            None
+        }
+    };
     let mut editor = EditorState::default();
     editor.set_project("Palette", project.path().display().to_string(), "Loaded");
     let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
@@ -61,7 +98,7 @@ fn palette_editor() -> (
         .handle()
         .with_services(move |services| {
             services
-                .reload_extensions(Some(&assembly))
+                .reload_extensions(assembly.as_deref())
                 .map(|_| ())
                 .map_err(|error| error.to_string())
         })
@@ -117,7 +154,16 @@ fn open_palette(app: &mut App, thread: &SessionThread) -> [f32; 4] {
 /// that raised it: what the handler presents shows in that same frame.
 #[test]
 fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_same_frame() {
-    let (dirs, mut app, thread, entity) = palette_editor();
+    window_document_in_the_same_frame(Backend::CoreClr);
+}
+
+#[test]
+fn rust_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_same_frame() {
+    window_document_in_the_same_frame(Backend::Rust);
+}
+
+fn window_document_in_the_same_frame(backend: Backend) {
+    let (dirs, mut app, thread, entity) = palette_editor(backend);
     let panel = open_palette(&mut app, &thread);
     let view = app
         .world
@@ -229,7 +275,12 @@ fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_s
     let declarations = thread
         .handle()
         .with_services(move |services| {
-            services.reload_extensions(Some(&assembly)).unwrap();
+            services
+                .reload_extensions(match backend {
+                    Backend::CoreClr => Some(assembly.as_path()),
+                    Backend::Rust => None,
+                })
+                .unwrap();
             services.sync_extension_windows();
             EditorDeclarationSnapshot::from_services(services)
         })
@@ -243,7 +294,7 @@ fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_s
         .unwrap();
     assert_ne!(
         *reloaded_canvas, canvas,
-        "new managed instances own new canvases"
+        "new window instances own new canvases"
     );
     assert_eq!(
         acacia_ui::presentation_text(reloaded, reloaded.element_handle("palette-status").unwrap())
@@ -260,7 +311,35 @@ fn managed_window_document_shows_in_its_panel_and_click_reaches_handler_in_the_s
         new.x + new.width.get() / 2.0,
         new.y + new.height.get() / 2.0,
     ];
+    let reloaded_canvas = *reloaded_canvas;
+    let reloaded_status = reloaded.element_handle("palette-status").unwrap();
+    let apply = acacia_ui::presentation_element_rect(
+        &app.world,
+        reloaded,
+        reloaded.element_handle("palette-apply").unwrap(),
+    )
+    .unwrap();
+    let apply_center = [
+        apply.x + apply.width.get() / 2.0,
+        apply.y + apply.height.get() / 2.0,
+    ];
     drop(store);
+    if matches!(backend, Backend::Rust) {
+        pointer_frame(&mut app, apply_center, true);
+        pointer_frame(&mut app, apply_center, false);
+        assert_eq!(
+            acacia_ui::presentation_text(
+                app.world
+                    .resource::<UiDocumentStore>()
+                    .get(reloaded_canvas)
+                    .unwrap(),
+                reloaded_status
+            )
+            .as_deref(),
+            Ok("applied:2"),
+            "reload restores fields and dispatches only the new action subscription"
+        );
+    }
     pointer_frame(&mut app, center, true);
     pointer_frame(&mut app, center, false);
     let declarations = thread

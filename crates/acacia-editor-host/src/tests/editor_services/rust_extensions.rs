@@ -13,6 +13,8 @@ mod gizmos;
 mod processors;
 #[path = "rust_extensions/tools.rs"]
 mod tools;
+#[path = "rust_extensions/windows.rs"]
+mod windows;
 
 struct Fixture {
     project: tempfile::TempDir,
@@ -90,7 +92,7 @@ impl Fixture {
             self.project.path(),
             None,
             None,
-            &|| services.shutdown_rust_editor(),
+            &|| services.retire_rust_editor_for_reload(),
         )
         .unwrap();
         services.install_extensions(loaded).unwrap();
@@ -109,7 +111,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
         fixture.project.path(),
         None,
         None,
-        &|| {},
+        &|| Ok(()),
     )
     .unwrap();
     assert_eq!(probe.rust_image.as_ref(), Some(&first));

@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 
-use crate::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+use crate::{EditorHostErrorKind, EditorHostResponse};
+use serde::de::DeserializeOwned;
 
 const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 
@@ -17,13 +18,13 @@ impl CallbackResponse {
     /// # Safety
     /// A non-null request must reference `length` readable bytes, and a non-null
     /// output must reference `capacity` writable bytes. The buffers must not overlap.
-    pub unsafe fn exchange(
+    pub unsafe fn exchange<T: DeserializeOwned>(
         &self,
         request: *const u8,
         length: i32,
         output: *mut u8,
         capacity: i32,
-        dispatch: impl FnOnce(EditorHostRequest) -> EditorHostResponse,
+        dispatch: impl FnOnce(T) -> EditorHostResponse,
     ) -> i32 {
         if length < 0
             || capacity < 0
@@ -36,8 +37,9 @@ impl CallbackResponse {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if length > 0 {
                 self.clear();
+                // SAFETY: The caller provides the checked readable range.
                 let bytes = unsafe { std::slice::from_raw_parts(request, length as usize) };
-                let response = match serde_json::from_slice::<EditorHostRequest>(bytes) {
+                let response = match serde_json::from_slice::<T>(bytes) {
                     Ok(request) => dispatch(request),
                     Err(error) => EditorHostResponse::error(
                         EditorHostErrorKind::InvalidArguments,
@@ -57,6 +59,8 @@ impl CallbackResponse {
             }
             let required = response.len() as i32;
             if capacity >= required {
+                // SAFETY: The caller provides a separate writable range of
+                // capacity bytes, and it holds the entire owned response.
                 unsafe { std::ptr::copy_nonoverlapping(response.as_ptr(), output, response.len()) };
             }
             required

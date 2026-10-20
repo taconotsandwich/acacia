@@ -62,16 +62,17 @@ impl EditorServices {
         image: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
     ) {
         self.shutdown_rust_editor();
+        let state = self.rust_window_reload.borrow_mut().take();
         if let Some(image) = image {
             *self.rust_editor.borrow_mut() = Some(Rc::clone(&image));
             // SAFETY: The process owns this callback for the entire editor
             // lifetime; it validates buffers and catches panics at the boundary.
             let host = unsafe {
                 acacia_editor_rs::EditorHostCallback::new(
-                    crate::managed_editor::live_host::dispatch,
+                    crate::managed_editor::live_host::rust_dispatch,
                 )
             };
-            let result = image.call("initialize", Value::Null, Some(host));
+            let result = image.call("initialize", state, Some(host));
             self.report_rust_result(result);
         }
     }
@@ -82,6 +83,23 @@ impl EditorServices {
             self.report_rust_result(old.call("shutdown", Value::Null, None));
         }
         self.rust_editor.borrow_mut().take();
+    }
+
+    pub(super) fn retire_rust_editor_for_reload(
+        &self,
+    ) -> Result<(), crate::managed_editor::ManagedEditorLoadError> {
+        let old = self.rust_editor.borrow().clone();
+        if let Some(old) = old {
+            let state = old
+                .call("windowCapture", Value::Null, None)
+                .map_err(crate::managed_editor::ManagedEditorLoadError::Project)?;
+            self.report_rust_result(Ok(state["failures"].clone()));
+            *self.rust_window_reload.borrow_mut() = state;
+            self.editor_events.disconnect();
+            self.render.set_extension_gizmos(None);
+            self.shutdown_rust_editor();
+        }
+        Ok(())
     }
 
     fn report_rust_result(&self, result: Result<Value, String>) {
