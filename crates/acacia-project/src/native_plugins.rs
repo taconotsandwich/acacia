@@ -10,6 +10,7 @@ use acacia_asset::{hash_file, Sha256Digest};
 use crate::manifest::ProjectManifest;
 
 mod cargo_graph;
+pub mod editor_image;
 mod engine_source;
 mod image_manifest;
 pub mod play_image;

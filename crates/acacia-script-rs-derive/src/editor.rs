@@ -1,11 +1,8 @@
 //! The editor declaration attributes: the code and play-mode hooks,
 //! `#[menu_item]`, `#[shortcut]` and `#[draw_gizmo]`.
 //!
-//! Each attribute leaves its function untouched and appends `'static`
-//! declarations to `::acacia_script_rs::editor::EDITOR_DECLARATIONS`, the same
-//! slice a hand-written declaration joins. The function itself is only named
-//! by a signature check: the editor reads a Rust plugin's declarations from
-//! its emitted document and never calls into the plugin.
+//! Attributes emit one declaration and its executable registration. Function
+//! pointers stay in the editor image; hosts consume only declaration JSON.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -35,17 +32,25 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
         }
         let order = order.unwrap_or(0);
         let method = function.sig.ident.to_string();
-        Ok((
-            quote!(fn()),
-            declaration(quote! {
-                Hook(::acacia_script_rs::editor::EditorHook {
-                    kind: #kind,
-                    type_name: ::core::module_path!(),
-                    method: #method,
-                    order: #order,
-                })
+        let ident = &function.sig.ident;
+        let callback = callback(
+            kind,
+            quote!(::core::module_path!()),
+            &method,
+            quote!(|_| {
+                #ident();
+                ::core::result::Result::Ok(::core::default::Default::default())
             }),
-        ))
+        );
+        let declaration = declaration(quote! {
+            Hook(::acacia_script_rs::editor::EditorHook {
+                kind: #kind,
+                type_name: ::core::module_path!(),
+                method: #method,
+                order: #order,
+            })
+        });
+        Ok((quote!(fn()), quote!(#declaration #callback)))
     })
 }
 
@@ -297,6 +302,29 @@ pub(crate) fn declaration(kind: TokenStream) -> TokenStream {
                 ::acacia_script_rs::editor::EditorDeclaration {
                     plugin: ::core::env!("CARGO_CRATE_NAME"),
                     kind: ::acacia_script_rs::editor::EditorDeclarationKind::#kind,
+                };
+        };
+    }
+}
+
+pub(crate) fn callback(
+    kind: &str,
+    type_name: TokenStream,
+    method: &str,
+    invoke: TokenStream,
+) -> TokenStream {
+    quote! {
+        const _: () = {
+            #[::acacia_script_rs::editor::linkme::distributed_slice(
+                ::acacia_script_rs::editor::EDITOR_CALLBACKS
+            )]
+            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            static __ACACIA_EDITOR_CALLBACK: ::acacia_script_rs::editor::EditorCallback =
+                ::acacia_script_rs::editor::EditorCallback {
+                    kind: #kind,
+                    type_name: #type_name,
+                    method: #method,
+                    invoke: #invoke,
                 };
         };
     }

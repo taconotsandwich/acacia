@@ -65,6 +65,7 @@ editor-package-acacia-compute = [
     "acacia-editor-manifest?/editor-package-acacia-compute",
 ]
 editor-package-acacia-editor = [
+    "dep:acacia-editor-rs",
     "dep:acacia-editor",
     "dep:acacia-editor-protocol",
     "dep:acacia-editor-manifest",
@@ -172,6 +173,7 @@ route-samples = ["editor-package-acacia-editor"]
 test-support = ["dep:acacia-gpu-test-support", "acacia-editor?/test-support"]
 
 [dependencies]
+acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"], optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }

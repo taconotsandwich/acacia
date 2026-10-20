@@ -1,0 +1,256 @@
+use std::rc::Rc;
+
+use serde_json::Value;
+
+use super::EditorServices;
+use crate::{
+    builds::BuildStage,
+    editor_events::{EditorCode, EditorEvent, PlayModeHook},
+    import_watcher::ImportedAssetChanges,
+    managed_editor::ManagedEditorDeclarations,
+};
+
+impl EditorServices {
+    pub(super) fn prepare_rust_editor(
+        &self,
+        image: Option<&acacia_project::native_plugins::editor_image::EditorImage>,
+        document: &ManagedEditorDeclarations,
+    ) -> Result<Option<Rc<acacia_editor_rs::LoadedEditorImage>>, String> {
+        let Some(image) = image else {
+            return Ok(None);
+        };
+        // SAFETY: The editor builder publishes these immutable images with
+        // the generated C ABI, excluding project game crates.
+        let loaded = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }?;
+        let declarations = loaded.call("declarations", Value::Null, None)?;
+        let declarations: ManagedEditorDeclarations =
+            serde_json::from_value(declarations).map_err(|error| error.to_string())?;
+        for hook in &declarations.hooks {
+            if !document.hooks.contains(hook) {
+                return Err("The Rust editor image does not match its declaration artifact".into());
+            }
+        }
+        let sidecar =
+            std::fs::read_to_string(&image.declarations).map_err(|error| error.to_string())?;
+        if declarations
+            != acacia_script_manifest::editor::parse_declarations(&sidecar)
+                .map_err(|error| error.to_string())?
+        {
+            return Err("The Rust editor image does not match its declaration artifact".into());
+        }
+        Ok(Some(Rc::new(loaded)))
+    }
+
+    pub(super) fn replace_rust_editor(
+        &self,
+        image: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
+    ) {
+        self.shutdown_rust_editor();
+        if let Some(image) = image {
+            *self.rust_editor.borrow_mut() = Some(Rc::clone(&image));
+            // SAFETY: The process owns this callback for the entire editor
+            // lifetime; it validates buffers and catches panics at the boundary.
+            let host = unsafe {
+                acacia_editor_rs::EditorHostCallback::new(
+                    crate::managed_editor::live_host::dispatch,
+                )
+            };
+            let result = image.call("initialize", Value::Null, Some(host));
+            self.report_rust_result(result);
+        }
+    }
+
+    pub(super) fn shutdown_rust_editor(&self) {
+        let old = self.rust_editor.borrow().clone();
+        if let Some(old) = old {
+            self.report_rust_result(old.call("shutdown", Value::Null, None));
+        }
+        self.rust_editor.borrow_mut().take();
+    }
+
+    fn report_rust_result(&self, result: Result<Value, String>) {
+        let failures = strings(result).unwrap_or_else(|error| vec![error]);
+        for failure in failures {
+            self.session.borrow_mut().push_console_entry(
+                acacia_editor::state::ConsoleEntry::error(failure, "Rust editor extensions"),
+            );
+        }
+    }
+
+    pub(super) fn connect_extension_events(&self) {
+        let code = ExtensionEditorCode {
+            coreclr: self.extension_invocations.borrow().uses_coreclr(),
+            rust: self.rust_editor.borrow().clone(),
+        };
+        if code.coreclr || code.rust.is_some() {
+            self.editor_events
+                .connect(Rc::new(code), &self.session.borrow());
+        } else {
+            self.editor_events.disconnect();
+        }
+    }
+}
+
+struct ExtensionEditorCode {
+    coreclr: bool,
+    rust: Option<Rc<acacia_editor_rs::LoadedEditorImage>>,
+}
+
+fn strings(value: Result<Value, String>) -> Result<Vec<String>, String> {
+    serde_json::from_value(value?).map_err(|error| error.to_string())
+}
+
+impl ExtensionEditorCode {
+    fn rust(&self, operation: &str, arguments: Value) -> Result<Vec<String>, String> {
+        self.rust.as_ref().map_or_else(
+            || Ok(Vec::new()),
+            |image| strings(image.call(operation, arguments, None)),
+        )
+    }
+
+    fn collect(
+        &self,
+        managed: impl FnOnce() -> Result<Vec<String>, String>,
+        operation: &str,
+        arguments: Value,
+    ) -> Result<Vec<String>, String> {
+        let mut values = Vec::new();
+        #[cfg(all(
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        ))]
+        if self.coreclr {
+            values.extend(managed().unwrap_or_else(|error| vec![error]));
+        }
+        #[cfg(not(all(
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        )))]
+        let _ = managed;
+        values.extend(
+            self.rust(operation, arguments)
+                .unwrap_or_else(|error| vec![error]),
+        );
+        Ok(values)
+    }
+}
+
+impl EditorCode for ExtensionEditorCode {
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String> {
+        let failures = self.collect(
+            || {
+                #[cfg(all(
+                    feature = "editor-package-acacia-rendering",
+                    feature = "editor-package-acacia-ui"
+                ))]
+                {
+                    crate::editor_events::ManagedEditorCode
+                        .run_hooks(hook)
+                        .map(|()| Vec::new())
+                }
+                #[cfg(not(all(
+                    feature = "editor-package-acacia-rendering",
+                    feature = "editor-package-acacia-ui"
+                )))]
+                Ok(Vec::new())
+            },
+            "hooks",
+            hook.name().into(),
+        )?;
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("\n"))
+        }
+    }
+
+    fn raise(&self, event: &EditorEvent) -> Result<(), String> {
+        let failures = self.collect(
+            || {
+                #[cfg(all(
+                    feature = "editor-package-acacia-rendering",
+                    feature = "editor-package-acacia-ui"
+                ))]
+                {
+                    crate::editor_events::ManagedEditorCode
+                        .raise(event)
+                        .map(|()| Vec::new())
+                }
+                #[cfg(not(all(
+                    feature = "editor-package-acacia-rendering",
+                    feature = "editor-package-acacia-ui"
+                )))]
+                Ok(Vec::new())
+            },
+            "event",
+            serde_json::from_str(&event.to_json()).map_err(|error| error.to_string())?,
+        )?;
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("\n"))
+        }
+    }
+
+    fn disabled_commands(&self) -> Result<Vec<String>, String> {
+        let mut disabled = Vec::new();
+        #[cfg(all(
+            feature = "editor-package-acacia-rendering",
+            feature = "editor-package-acacia-ui"
+        ))]
+        if self.coreclr {
+            disabled.extend(crate::editor_events::ManagedEditorCode.disabled_commands()?);
+        }
+        disabled.extend(self.rust("disabledCommands", Value::Null)?);
+        Ok(disabled)
+    }
+
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
+        self.collect(
+            || {
+                #[cfg(all(
+                    feature = "editor-package-acacia-rendering",
+                    feature = "editor-package-acacia-ui"
+                ))]
+                {
+                    crate::editor_events::ManagedEditorCode.run_build_processors(stage)
+                }
+                #[cfg(not(all(
+                    feature = "editor-package-acacia-rendering",
+                    feature = "editor-package-acacia-ui"
+                )))]
+                Ok(Vec::new())
+            },
+            "buildProcessors",
+            serde_json::from_str(&stage.to_json()).map_err(|error| error.to_string())?,
+        )
+    }
+
+    fn run_asset_postprocessors(
+        &self,
+        changes: &ImportedAssetChanges,
+    ) -> Result<Vec<String>, String> {
+        self.collect(
+            || {
+                #[cfg(all(
+                    feature = "editor-package-acacia-rendering",
+                    feature = "editor-package-acacia-ui"
+                ))]
+                {
+                    crate::editor_events::ManagedEditorCode.run_asset_postprocessors(changes)
+                }
+                #[cfg(not(all(
+                    feature = "editor-package-acacia-rendering",
+                    feature = "editor-package-acacia-ui"
+                )))]
+                Ok(Vec::new())
+            },
+            "assetPostprocessors",
+            crate::editor_events::asset_changes_json(changes),
+        )
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/editor_services/rust_extensions.rs"]
+mod tests;

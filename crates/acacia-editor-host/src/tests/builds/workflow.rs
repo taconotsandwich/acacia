@@ -45,7 +45,7 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
                     info_message: "Built scripts".into(),
                     descriptor_warning: Some("Missing field descriptors".into()),
                     descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),
-                    script_assembly_path: "/tmp/workflow-output/GameAssembly.dll".into(),
+                    script_assembly_path: Some("/tmp/workflow-output/GameAssembly.dll".into()),
                 },
             })
             .unwrap();

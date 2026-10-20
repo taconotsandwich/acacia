@@ -23,6 +23,7 @@ use crate::viewport_input::ViewportInput;
 
 mod extensions;
 mod overlays;
+mod rust_extensions;
 mod tools;
 mod windows;
 
@@ -57,6 +58,7 @@ pub struct EditorServices {
     graph_surface: crate::graph_surface::GraphSurfaceState,
     extensions_active: Cell<bool>,
     extension_invocations: RefCell<crate::managed_editor::ExtensionInvocations>,
+    rust_editor: RefCell<Option<Rc<acacia_editor_rs::LoadedEditorImage>>>,
     extension_windows: RefCell<windows::ExtensionWindows>,
     viewport_overlays: RefCell<overlays::ViewportOverlays>,
     extension_tool: RefCell<tools::ExtensionTool>,
@@ -114,6 +116,7 @@ impl EditorServices {
             graph_surface: crate::graph_surface::GraphSurfaceState::new(),
             extensions_active: Cell::new(false),
             extension_invocations: RefCell::default(),
+            rust_editor: RefCell::default(),
             extension_windows: RefCell::default(),
             viewport_overlays: RefCell::default(),
             extension_tool: RefCell::default(),

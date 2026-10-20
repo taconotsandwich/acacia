@@ -155,8 +155,9 @@ pub struct BuildOutcome {
     /// resolved from the same csproj the build just compiled. Lets a caller treat the
     /// project's own compiled scripts as a Managed-editor plugin assembly (editor
     /// extensions authored in the project can only be loaded once their assembly
-    /// is on disk) without re-deriving the assembly name convention.
-    pub script_assembly_path: PathBuf,
+    /// is on disk) without re-deriving the assembly name convention. Rust-only
+    /// editor builds have no managed assembly.
+    pub script_assembly_path: Option<PathBuf>,
 }
 
 impl BuildOutcome {
@@ -214,6 +215,19 @@ pub fn run_build_scripts_blocking(
         return Err(EditorProjectError::BuildCancelled);
     }
     let manifest = ProjectManifest::load(project_dir)?;
+    if !manifest
+        .resolve_engine_packages()?
+        .contains("acacia-script-cs")
+        && !manifest.editor_plugins.is_empty()
+    {
+        build_editor_plugins(project_dir, &manifest, cancel)?;
+        return script_build_outcome(
+            project_dir,
+            acacia_project::native_plugins::editor_image::image_root(project_dir),
+            None,
+            "Rust editor plugins",
+        );
+    }
     require_csharp_scripting_package(&manifest)?;
     // On every build, not only when scaffolding a csproj: a pin an older
     // engine wrote must move to this engine's SDK before `dotnet` reads it.
@@ -323,17 +337,57 @@ pub fn run_build_scripts_blocking(
         cancel,
     )?;
 
-    let (behaviors, descriptor_status) = load_script_behavior_manifest(project_dir)?;
-    let reference_metadata = load_reference_editor_metadata(project_dir)?;
-    // Metadata extraction just ran and would have failed the build above on a hard
-    // descriptor-load error, but a behaviour-without-descriptor mismatch can still
-    // slip through (e.g. a partial/older output). Surface it on the success line so
-    // the user knows why the freshly built scripts show no inspector fields.
-    let descriptor_report = descriptor_status_console(&descriptor_status, !behaviors.is_empty());
+    build_editor_plugins(project_dir, &manifest, cancel)?;
+    script_build_outcome(
+        project_dir,
+        output_dir,
+        Some(script_assembly_path),
+        "C# scripts",
+    )
+}
+
+fn build_editor_plugins(
+    project_dir: &std::path::Path,
+    manifest: &ProjectManifest,
+    cancel: &BuildCancelHandle,
+) -> Result<(), EditorProjectError> {
+    acacia_project::native_plugins::editor_image::build(project_dir, manifest, &|| {
+        cancel.is_cancelled()
+    })
+    .map(|_| ())
+    .map_err(|error| {
+        if cancel.is_cancelled() {
+            EditorProjectError::BuildCancelled
+        } else {
+            EditorProjectError::RustEditorBuildFailed(error)
+        }
+    })
+}
+
+fn script_build_outcome(
+    project_dir: &std::path::Path,
+    output_dir: PathBuf,
+    script_assembly_path: Option<PathBuf>,
+    label: &str,
+) -> Result<BuildOutcome, EditorProjectError> {
+    let (behaviors, reference_metadata, descriptor_report) = if script_assembly_path.is_some() {
+        let (behaviors, descriptor_status) = load_script_behavior_manifest(project_dir)?;
+        let reference_metadata = load_reference_editor_metadata(project_dir)?;
+        let report = descriptor_status_console(&descriptor_status, !behaviors.is_empty());
+        (behaviors, reference_metadata, report)
+    } else {
+        (
+            Vec::new(),
+            crate::state::SerializedReferenceEditorMetadata::from_field_map(
+                &acacia_scripting_core::field_map::FieldMapResource::new(),
+            ),
+            None,
+        )
+    };
     let descriptor_level = descriptor_report.as_ref().map(|(level, _)| *level);
     let descriptor_warning = descriptor_report.map(|(_, message)| message);
     Ok(BuildOutcome {
-        info_message: format!("C# scripts built to {}.", output_dir.display()),
+        info_message: format!("{label} built to {}.", output_dir.display()),
         output_dir,
         behaviors,
         reference_metadata,

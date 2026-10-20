@@ -1,0 +1,132 @@
+use std::{cell::Cell, rc::Rc};
+
+use acacia_script_rs::editor::{EditorDeclarationKind, EDITOR_CALLBACKS, EDITOR_DECLARATIONS};
+use serde_json::Value;
+
+use crate::{EditorContext, EditorEvent, EditorEventKind};
+
+pub struct EditorPluginSession {
+    context: EditorContext,
+    active: Cell<bool>,
+}
+
+impl EditorPluginSession {
+    pub fn new(host: impl Fn(&str, Value) -> Result<Value, String> + 'static) -> Self {
+        Self {
+            context: EditorContext::new(Rc::new(host)),
+            active: Cell::new(true),
+        }
+    }
+
+    pub fn run_hooks(&self, kind: &str) -> Vec<String> {
+        if !self.active.get() {
+            return vec!["The Rust editor session has unloaded".into()];
+        }
+        self.context.with(|| {
+            let mut hooks: Vec<_> = EDITOR_DECLARATIONS
+                .iter()
+                .filter_map(|entry| match entry.kind {
+                    EditorDeclarationKind::Hook(hook) if hook.kind == kind => {
+                        Some((entry.plugin, hook))
+                    }
+                    _ => None,
+                })
+                .collect();
+            hooks.sort_by_key(|(plugin, hook)| (hook.order, *plugin, hook.type_name, hook.method));
+            hooks
+                .into_iter()
+                .filter_map(|(_, hook)| {
+                    self.invoke(hook.kind, hook.type_name, hook.method, "")
+                        .err()
+                        .map(|error| {
+                            format!(
+                                "Rust editor {} hook '{}::{}' failed: {error}",
+                                kind, hook.type_name, hook.method
+                            )
+                        })
+                })
+                .collect()
+        })
+    }
+
+    pub(crate) fn invoke(
+        &self,
+        kind: &str,
+        type_name: &str,
+        method: &str,
+        arguments: &str,
+    ) -> Result<String, String> {
+        if !self.active.get() {
+            return Err("The Rust editor session has unloaded".into());
+        }
+        let mut callbacks = EDITOR_CALLBACKS.iter().filter(|callback| {
+            callback.kind == kind && callback.type_name == type_name && callback.method == method
+        });
+        let callback = callbacks.next().ok_or_else(|| {
+            format!("No executable Rust {kind} handler for '{type_name}::{method}'")
+        })?;
+        if callbacks.next().is_some() {
+            return Err(format!(
+                "More than one Rust {kind} handler for '{type_name}::{method}'"
+            ));
+        }
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            (callback.invoke)(arguments)
+        }))
+        .map_err(|panic| {
+            panic
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| panic.downcast_ref::<&str>().map(|text| (*text).to_owned()))
+                .unwrap_or_else(|| "The callback panicked".to_owned())
+        })?
+    }
+
+    pub fn shutdown(&self) -> Vec<String> {
+        if !self.active.get() {
+            return Vec::new();
+        }
+        let mut failures = self.run_hooks("codeDeinitializing");
+        failures.extend(self.run_hooks("codeUnloading"));
+        failures.extend(self.context.events.clear());
+        self.active.set(false);
+        failures
+    }
+
+    pub fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+        if !self.active.get() {
+            return Err("The Rust editor session has unloaded".into());
+        }
+        self.context.with(|| match operation {
+            "hooks" => Ok(serde_json::json!(
+                self.run_hooks(arguments.as_str().ok_or("Missing hook kind")?)
+            )),
+            "event" => {
+                let kind = match arguments["kind"].as_str() {
+                    Some("playModeChanged") => EditorEventKind::PlayModeChanged,
+                    Some("selectionChanged") => EditorEventKind::SelectionChanged,
+                    Some("worldChanged") => EditorEventKind::WorldChanged,
+                    Some("undoChanged") => EditorEventKind::UndoChanged,
+                    Some("buildStarted") => EditorEventKind::BuildStarted,
+                    Some("buildFinished") => EditorEventKind::BuildFinished,
+                    Some("assetsChanged") => EditorEventKind::AssetsChanged,
+                    _ => return Err("Unknown editor event kind".into()),
+                };
+                Ok(serde_json::json!(self.context.events.raise(&EditorEvent {
+                    kind,
+                    data: arguments.clone()
+                })))
+            }
+            "disabledCommands" | "buildProcessors" | "assetPostprocessors" => {
+                Ok(serde_json::json!([]))
+            }
+            _ => Err(format!("Unknown Rust editor operation '{operation}'")),
+        })
+    }
+}
+
+impl Drop for EditorPluginSession {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}

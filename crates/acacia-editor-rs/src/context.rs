@@ -1,0 +1,191 @@
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+use serde_json::Value;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorEventKind {
+    PlayModeChanged,
+    SelectionChanged,
+    WorldChanged,
+    UndoChanged,
+    BuildStarted,
+    BuildFinished,
+    AssetsChanged,
+}
+
+pub struct EditorEvent {
+    pub kind: EditorEventKind,
+    pub data: Value,
+}
+
+type Handler = Rc<dyn Fn(&EditorEvent)>;
+
+struct EventState {
+    active: bool,
+    next_id: u64,
+    handlers: Vec<(u64, EditorEventKind, Handler)>,
+}
+
+#[derive(Clone)]
+pub struct EditorEvents(Rc<RefCell<EventState>>);
+
+impl EditorEvents {
+    #[cfg(feature = "plugin")]
+    pub(crate) fn new() -> Self {
+        Self(Rc::new(RefCell::new(EventState {
+            active: true,
+            next_id: 0,
+            handlers: Vec::new(),
+        })))
+    }
+}
+
+impl EditorEvents {
+    pub fn subscribe(
+        &self,
+        kind: EditorEventKind,
+        handler: impl Fn(&EditorEvent) + 'static,
+    ) -> Result<u64, String> {
+        let mut state = self.0.borrow_mut();
+        if !state.active {
+            return Err("The Rust editor session has unloaded".into());
+        }
+        let id = state.next_id;
+        state.next_id = id
+            .checked_add(1)
+            .ok_or("Too many editor event subscriptions")?;
+        state.handlers.push((id, kind, Rc::new(handler)));
+        Ok(id)
+    }
+
+    pub fn unsubscribe(&self, id: u64) {
+        let removed = {
+            let mut state = self.0.borrow_mut();
+            state
+                .handlers
+                .iter()
+                .position(|(candidate, _, _)| *candidate == id)
+                .map(|index| state.handlers.remove(index))
+        };
+        drop(removed);
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn raise(&self, event: &EditorEvent) -> Vec<String> {
+        let handlers: Vec<_> = self
+            .0
+            .borrow()
+            .handlers
+            .iter()
+            .filter(|(_, kind, _)| *kind == event.kind)
+            .map(|(_, _, handler)| Rc::clone(handler))
+            .collect();
+        handlers
+            .into_iter()
+            .filter_map(|handler| {
+                let active = self.0.borrow().active;
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    if active {
+                        handler(event);
+                    }
+                    drop(handler);
+                }))
+                .err()
+                .map(|_| "Rust editor event handler panicked".to_owned())
+            })
+            .collect()
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn clear(&self) -> Vec<String> {
+        let handlers = {
+            let mut state = self.0.borrow_mut();
+            state.active = false;
+            std::mem::take(&mut state.handlers)
+        };
+        handlers
+            .into_iter()
+            .filter_map(|handler| {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(handler)))
+                    .err()
+                    .map(|_| "Dropping a Rust editor event handler panicked".to_owned())
+            })
+            .collect()
+    }
+}
+
+type Host = Rc<dyn Fn(&str, Value) -> Result<Value, String>>;
+
+#[derive(Clone)]
+pub struct EditorContext {
+    pub events: EditorEvents,
+    host: Host,
+}
+
+thread_local! {
+    // Destructor-free TLS lets a retired editor image unload before this
+    // thread exits. The active scope owns the pointed-to box.
+    static CURRENT: Cell<*const EditorContext> = const { Cell::new(std::ptr::null()) };
+}
+
+impl EditorContext {
+    pub fn current() -> Result<Self, String> {
+        CURRENT
+            .with(|current| {
+                let pointer = current.get();
+                // SAFETY: ContextScope owns this box until it restores the
+                // previous pointer, on this same thread. Null means no scope.
+                unsafe { pointer.as_ref() }.cloned()
+            })
+            .ok_or_else(|| "The editor context is unavailable on this thread".to_owned())
+    }
+
+    pub fn invoke(&self, route: &str, arguments: Value) -> Result<Value, String> {
+        let active = Self::current()
+            .ok()
+            .is_some_and(|context| Rc::ptr_eq(&context.events.0, &self.events.0));
+        if !active || !self.events.0.borrow().active {
+            return Err("The editor context is unavailable outside its callback".into());
+        }
+        (self.host)(route, arguments)
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn new(host: Host) -> Self {
+        Self {
+            events: EditorEvents::new(),
+            host,
+        }
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn with<R>(&self, callback: impl FnOnce() -> R) -> R {
+        let context = Box::new(self.clone());
+        let previous = CURRENT.with(|current| current.replace(&*context));
+        let _scope = ContextScope {
+            previous,
+            _context: context,
+        };
+        callback()
+    }
+}
+
+#[cfg(feature = "plugin")]
+// Only with() creates this private guard, so nested scopes are always dropped
+// in call-stack order. Callers cannot retain or reorder the guards.
+struct ContextScope {
+    previous: *const EditorContext,
+    _context: Box<EditorContext>,
+}
+
+#[cfg(feature = "plugin")]
+impl Drop for ContextScope {
+    fn drop(&mut self) {
+        // Restore before dropping our box. An outer scope still owns its
+        // previous context; no pointer escapes this thread.
+        CURRENT.with(|current| current.set(self.previous));
+    }
+}

@@ -3,16 +3,14 @@
 //! A project's plugin crate declares its editor surface the way it declares
 //! scripts: as plain `'static` data appended to a linkme distributed slice.
 //! [`EDITOR_DECLARATIONS`] is the editor twin of
-//! [`crate::__private::SCRIPT_RECORD_BUILDERS`] - a plugin compiled into the
-//! same cargo graph as the host contributes `'static` entries, and the host
-//! walks the slice once at startup.
+//! [`crate::__private::SCRIPT_RECORD_BUILDERS`]. The image's renderer exports
+//! the declarations as the same document the C# editor emits.
 //!
-//! Nothing here knows about the editor, serde, or JSON. A declaration is
-//! `&'static str`, `i32`, `bool` and `&'static [_]` fields only, so this module stays
-//! `no_std`, allocates nothing, and keeps a plugin free of any dependency on an
-//! editor crate. The editor host owns the translation: it turns the slice into
-//! the same declaration document the C# editor emits, so a Rust plugin and a
-//! C# plugin reach the editor through one shape and one decoder.
+//! Declarations remain plain data, available without std or editor engine
+//! dependencies. The optional std renderer owns JSON translation. Attributes
+//! also emit executable registrations in [`EDITOR_CALLBACKS`]; these run only
+//! in an editor-only image, through acacia-editor-rs's session context. A game's
+//! Play image supplies metadata, never executable editor callbacks.
 //!
 //! A declaration is one `static` element of the slice. `linkme` is re-exported
 //! below so the plugin needs a dependency on this crate only, and
@@ -43,6 +41,9 @@
 
 use ::linkme::distributed_slice;
 
+#[cfg(feature = "std")]
+pub mod document;
+
 /// The linkme re-export a plugin's `#[linkme(crate = ...)]` names, so declaring
 /// an editor extension needs a dependency on this crate only.
 pub use ::linkme;
@@ -59,8 +60,8 @@ pub use acacia_script_rs_derive::{
 /// One editor extension, declared by one plugin.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorDeclaration {
-    /// The declaring plugin's name. A Rust plugin is compiled into the host
-    /// binary and has no assembly file, so this name is what the host reports
+    /// The declaring plugin's name. A Rust plugin has no managed assembly
+    /// file, so this name is what the host reports
     /// in place of the managed side's loaded assembly name.
     pub plugin: &'static str,
     /// What the plugin declares.
@@ -374,3 +375,17 @@ pub struct EditorSettingsPage {
 /// order-sensitive.
 #[distributed_slice]
 pub static EDITOR_DECLARATIONS: [EditorDeclaration] = [..];
+
+/// Executable registration emitted beside its declaration by an attribute.
+/// The host never reads function pointers from a game image.
+#[doc(hidden)]
+pub struct EditorCallback {
+    pub kind: &'static str,
+    pub type_name: &'static str,
+    pub method: &'static str,
+    pub invoke: fn(&str) -> Result<alloc::string::String, alloc::string::String>,
+}
+
+#[distributed_slice]
+#[doc(hidden)]
+pub static EDITOR_CALLBACKS: [EditorCallback] = [..];

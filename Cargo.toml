@@ -86,6 +86,7 @@ members = [
     "crates/acacia-editor-mcp",
     "crates/acacia-editor-runtime",
     "crates/acacia-editor-host",
+    "crates/acacia-editor-rs",
     "crates/acacia-editor-app",
     "crates/acacia-launcher",
     "crates/acacia-launcher-app",

@@ -27,16 +27,42 @@ pub fn load_project_startup_declarations(
     project_root: &Path,
     managed: Option<&dyn DeclarationProducer>,
     extra_plugin_assembly: Option<&Path>,
+    retire_rust: &dyn Fn(),
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
-    let rust = match RustDeclarationProducer::for_project(project_root)? {
+    let mut rust = match RustDeclarationProducer::for_project(project_root)? {
         Some(producer) => producer.startup_declarations(None, &|_| Ok(()))?,
         None => ManagedEditorDeclarations::default(),
     };
+    let rust_image = acacia_project::native_plugins::editor_image::EditorImage::load(project_root)
+        .map_err(ManagedEditorLoadError::Project)?;
+    if let Some(image) = &rust_image {
+        let editor = RustDeclarationProducer::new(image.declarations.clone())
+            .startup_declarations(None, &|_| Ok(()))?;
+        // SAFETY: The separate editor builder publishes this image and its
+        // generated C ABI. Validate its document before retiring old code.
+        let executable = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }
+            .map_err(ManagedEditorLoadError::Project)?;
+        let actual = executable
+            .call("declarations", serde_json::Value::Null, None)
+            .map_err(ManagedEditorLoadError::Project)?;
+        let actual: ManagedEditorDeclarations = serde_json::from_value(actual)
+            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
+        if actual != editor {
+            return Err(ManagedEditorLoadError::Project(
+                "The Rust editor image does not match its declaration artifact".into(),
+            ));
+        }
+        rust.append(editor, "Rust game metadata", "Rust editor code")?;
+    }
+    let retired = std::cell::Cell::new(false);
     let mut declarations = match managed {
         Some(producer) => LoadedEditorDeclarations::from_provider(
             producer.startup_declarations(extra_plugin_assembly, &|candidate| {
                 let mut composed = candidate.clone();
                 composed.append(rust.clone(), "managed editor", "Rust editor")?;
+                if !retired.replace(true) {
+                    retire_rust();
+                }
                 Ok(())
             })?,
             ExtensionProvider::CoreClr,
@@ -48,6 +74,10 @@ pub fn load_project_startup_declarations(
         "managed editor",
         "Rust editor",
     )?;
+    declarations.rust_image = rust_image;
+    if !retired.replace(true) {
+        retire_rust();
+    }
     Ok(declarations)
 }
 
@@ -117,6 +147,7 @@ pub fn apply_declared_tools(
 pub fn load_project_editor_declarations(
     project_root: &Path,
     extra_plugin_assembly: Option<&Path>,
+    retire_rust: &dyn Fn(),
 ) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
     let assembly = match extra_plugin_assembly {
         Some(path) => Some(path.to_path_buf()),
@@ -133,5 +164,10 @@ pub fn load_project_editor_declarations(
         feature = "editor-package-acacia-ui"
     )))]
     let managed = None;
-    super::load_project_startup_declarations(project_root, managed, assembly.as_deref())
+    super::load_project_startup_declarations(
+        project_root,
+        managed,
+        assembly.as_deref(),
+        retire_rust,
+    )
 }

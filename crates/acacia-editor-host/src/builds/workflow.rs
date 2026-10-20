@@ -55,9 +55,7 @@ impl BuildService {
                     update.extend_hints(&result.refresh_hints);
                     if result.is_success() {
                         session.complete_job(job_id, result.message);
-                        update.extension_reload = Some(EditorExtensionReload {
-                            assembly: Some(assembly),
-                        });
+                        update.extension_reload = Some(EditorExtensionReload { assembly });
                         update.warnings.extend(warning);
                         true
                     } else {
