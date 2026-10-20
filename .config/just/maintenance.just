@@ -83,6 +83,7 @@ warnings-runtime:
         -p acacia-editor-manifest \
         -p acacia-editor-play \
         -p acacia-editor-protocol \
+        -p acacia-editor-rs \
         -p acacia-editor-test-support \
         -p acacia-engine-identity \
         -p acacia-engine-packages \

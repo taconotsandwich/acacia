@@ -22,6 +22,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-editor-mcp"
         | "acacia-editor-play"
         | "acacia-editor-protocol"
+        | "acacia-editor-rs"
         | "acacia-editor-runtime"
         | "acacia-editor-app"
         | "acacia-editor-test-support"
