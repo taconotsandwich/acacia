@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::time::Instant;
 
 use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider, ManagedWindowContent};
@@ -9,9 +10,38 @@ pub(super) struct ExtensionWindows {
     attempted: BTreeMap<String, Result<(), String>>,
     managed_open: Option<BTreeMap<String, ManagedWindowContent>>,
     visible: BTreeMap<String, u64>,
+    clock_origin: Option<Instant>,
 }
 
 impl EditorServices {
+    pub(crate) fn update_extension_windows(self: &Rc<Self>, now: Instant) -> bool {
+        if !self.extension_invocations.borrow().uses_coreclr()
+            || self.extension_windows.borrow().visible.is_empty()
+        {
+            return false;
+        }
+        let millis = {
+            let mut windows = self.extension_windows.borrow_mut();
+            let origin = *windows.clock_origin.get_or_insert(now);
+            now.saturating_duration_since(origin).as_secs_f64() * 1000.0
+        };
+        let _scope = self.extension_scope();
+        match managed_editor::update_windows(millis) {
+            Ok(updated) => {
+                if updated {
+                    if let Err(error) = self.refresh_managed_windows() {
+                        self.report_window_error(error);
+                    }
+                }
+                updated
+            }
+            Err(error) => {
+                self.report_window_error(error.to_string());
+                false
+            }
+        }
+    }
+
     pub fn load_window_document(
         &self,
         path: &str,

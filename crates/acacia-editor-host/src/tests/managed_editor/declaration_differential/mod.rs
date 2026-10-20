@@ -32,12 +32,11 @@ mod snapshot_errors;
 mod undo_scope;
 mod windows;
 
-pub(crate) static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 use super::*;
 
 pub(crate) use crate::managed_editor::fixture::{
     self, dotnet_build, fixture_project, managed_editor_dir, write, FIXTURE_ASSEMBLY,
+    MANAGED_TEST_LOCK,
 };
 
 /// The C# fixture plugin, kept beside this module as real C# so it reads and

@@ -35,6 +35,15 @@ public static partial class EditorPluginBootstrap
     [ThreadStatic]
     private static byte[]? overlaySnapshot;
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(UpdateStartupWindows))]
+    public static unsafe int UpdateStartupWindows(byte* input, int length)
+    {
+        var updated = false;
+        var result = WithStartupSession(input, length, (session, json) =>
+            session.Invoke(() => updated = session.Windows.UpdateWindows(JsonSerializer.Deserialize<double>(json, JsonOptions))));
+        return result == 0 && updated ? 1 : result;
+    }
+
     [UnmanagedCallersOnly(EntryPoint = nameof(SetStartupWindowVisibility))]
     public static unsafe int SetStartupWindowVisibility(byte* input, int length) =>
         InvokeStartupString(input, length, json => startupSession!.Windows.SetVisibility(

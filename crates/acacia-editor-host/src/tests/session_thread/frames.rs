@@ -21,6 +21,11 @@ use crate::{
 mod files;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod presentation;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui"
+))]
+mod window_updates;
 
 /// How often the session ticks in these tests: fast, so waiting out a few
 /// dozen ticks stays short.
@@ -161,6 +166,7 @@ fn tick(frame: SessionFrame) -> Option<Tick> {
     Some(Tick {
         frame,
         refreshed: false,
+        windows_updated: false,
     })
 }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -10,6 +11,28 @@ namespace Acacia.SourceGenerator
         private const string EditorWindowsNamespace = EditorNamespace + ".Windows";
         private static readonly string[] EditorDockAreas = { "Left", "Right", "Top", "Bottom", "Center", "Floating" };
         private static readonly string[] EditorWindowPolicies = { "Single", "Multiple" };
+
+        private static bool OverridesWindowUpdate(INamedTypeSymbol type, INamedTypeSymbol windowBase)
+        {
+            for (INamedTypeSymbol? current = type;
+                 current is not null && !SymbolEqualityComparer.Default.Equals(current, windowBase);
+                 current = current.BaseType)
+            {
+                foreach (IMethodSymbol method in current.GetMembers("OnUpdate").OfType<IMethodSymbol>())
+                {
+                    if (method.IsAbstract)
+                        continue;
+                    for (IMethodSymbol? overridden = method.OverriddenMethod;
+                         overridden is not null;
+                         overridden = overridden.OverriddenMethod)
+                    {
+                        if (SymbolEqualityComparer.Default.Equals(overridden.ContainingType, windowBase))
+                            return true;
+                    }
+                }
+            }
+            return false;
+        }
 
         private static string? DeclaredWindowDescriptor(
             Compilation compilation,

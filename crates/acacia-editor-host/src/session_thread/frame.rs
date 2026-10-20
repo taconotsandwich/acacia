@@ -93,6 +93,8 @@ pub enum AssetPreviewPicture {
 pub(super) struct Tick {
     pub(super) frame: SessionFrame,
     pub(super) refreshed: bool,
+    /// A visible overriding window reached its requested update interval.
+    pub(super) windows_updated: bool,
 }
 
 /// The state a [`SessionFrame`] reports, comparable between ticks.
@@ -177,6 +179,14 @@ impl SessionState {
     /// session publishes before its message is answered, and a tick
     /// publishes only when one of its steps reports a change.
     pub(super) fn tick(&mut self, published: &EditorPanelSnapshot) -> Option<Tick> {
+        self.tick_at(published, Instant::now())
+    }
+
+    pub(super) fn tick_at(
+        &mut self,
+        published: &EditorPanelSnapshot,
+        now: Instant,
+    ) -> Option<Tick> {
         let Self::Live {
             services,
             metrics,
@@ -187,7 +197,6 @@ impl SessionState {
             return None;
         };
         let metrics = metrics.get();
-        let now = Instant::now();
         // Play advances the session on every tick it steps; otherwise the render
         // tick writes to the session only to read the running world for a
         // panel that came to show it.
@@ -208,6 +217,8 @@ impl SessionState {
                 }
             }
         }
+        let windows_updated = services.update_extension_windows(now);
+        changed |= windows_updated;
         // A viewport that opened or closed has its overlays created or
         // destroyed here, which runs their managed OnCreated or OnWillBeDestroyed.
         if !services.viewport_overlays_settled() {
@@ -329,6 +340,7 @@ impl SessionState {
         };
         Some(Tick {
             refreshed: !background.refresh_hints.is_empty(),
+            windows_updated,
             frame: SessionFrame {
                 viewport_view: services.render().viewport_view_state(),
                 declarations: EditorDeclarationSnapshot::from_services(services),

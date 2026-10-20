@@ -5,6 +5,47 @@ namespace Acacia.Engine.Tests;
 public partial class SourceGeneratorTests
 {
     [Fact]
+    public void WindowUpdates_RecordInheritedOverridesAndPrivateRuntimeTypesOnly()
+    {
+        EditorFixture fixture = RunEditorGenerator("""
+            using Acacia.Editor.Windows;
+
+            public abstract class UpdatingBase : EditorWindow
+            {
+                protected override void OnUpdate() { }
+            }
+            public sealed class Inherited : UpdatingBase { }
+            public sealed class Generic<T> : UpdatingBase { }
+            public sealed class Quiet : EditorWindow { }
+            public abstract class HidingBase : EditorWindow
+            {
+                protected new virtual void OnUpdate() { }
+            }
+            public sealed class Hiding : HidingBase
+            {
+                protected override void OnUpdate() { }
+            }
+            public sealed class Updating : EditorWindow
+            {
+                protected override void OnUpdate() { }
+            }
+            public static class Runtime
+            {
+                private sealed class Hidden : UpdatingBase { }
+            }
+            """);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared => Assert.Equal(new[]
+        {
+            "updates Generic`1",
+            "updates Inherited",
+            "updates Runtime+Hidden",
+            "updates Updating",
+        }, declared.Entries.Where(entry => entry.StartsWith("updates ", StringComparison.Ordinal))));
+    }
+
+    [Fact]
     public void EditorWindowAttribute_DeclaresTheWindowWithoutRunningItsConstructor()
     {
         EditorFixture fixture = RunEditorGenerator("""

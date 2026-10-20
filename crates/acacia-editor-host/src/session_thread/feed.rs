@@ -169,6 +169,7 @@ impl Pump {
         if let Some(Tick {
             mut frame,
             refreshed,
+            windows_updated,
         }) = tick
         {
             let facts = frame.facts();
@@ -187,6 +188,7 @@ impl Pump {
             // which the frontend's UI world lays out itself.
             redraw = frame.carries_images()
                 || frame.profiler.is_some()
+                || windows_updated
                 || !frame.presentation.is_empty();
             self.facts = Some(facts);
             if news || redraw {

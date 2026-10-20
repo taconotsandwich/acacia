@@ -57,6 +57,8 @@ public sealed record MenuItemDescriptor(
 /// <summary>Base class for C# editor windows rendered by the editor declaration UI.</summary>
 public abstract class EditorWindow
 {
+    private TimeSpan updateInterval = TimeSpan.FromMilliseconds(100);
+
     public string Title { get; protected set; } = string.Empty;
 
     public Vector2 MinSize { get; protected set; } = new(240.0f, 120.0f);
@@ -64,6 +66,14 @@ public abstract class EditorWindow
     public Vector2 MaxSize { get; protected set; } = new(float.PositiveInfinity, float.PositiveInfinity);
 
     public bool HasUnsavedChanges { get; protected set; }
+
+    public TimeSpan UpdateInterval
+    {
+        get => updateInterval;
+        set => updateInterval = value > TimeSpan.Zero
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Window update intervals must be positive.");
+    }
 
     public virtual void OnEnable()
     {
@@ -79,6 +89,10 @@ public abstract class EditorWindow
     }
 
     internal void BuildGUI(EditorGui gui) => CreateGUI(gui);
+
+    protected virtual void OnUpdate() { }
+
+    internal void Update() => OnUpdate();
 
     public virtual void OnFocus()
     {

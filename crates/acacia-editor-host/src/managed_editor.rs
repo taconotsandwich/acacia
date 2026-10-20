@@ -149,6 +149,19 @@ pub(crate) fn set_window_visibility(ids: &[String]) -> Result<(), ManagedEditorI
     invoke_startup_string("SetStartupWindowVisibility", &json)
 }
 
+pub(crate) fn update_windows(now_millis: f64) -> Result<bool, ManagedEditorInvokeError> {
+    let json =
+        serde_json::to_string(&now_millis).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    match invoke_startup_code("UpdateStartupWindows", &json)? {
+        0 => Ok(false),
+        1 => Ok(true),
+        code => Err(ManagedEditorInvokeError::BootstrapFailed {
+            code,
+            detail: "Unexpected window update result.".into(),
+        }),
+    }
+}
+
 pub(crate) fn focus_window(
     previous: Option<&str>,
     current: Option<&str>,
@@ -280,20 +293,30 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
 }
 
 fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorInvokeError> {
+    match invoke_startup_code(method, value)? {
+        0 => Ok(()),
+        code => Err(ManagedEditorInvokeError::BootstrapFailed {
+            code,
+            detail: format!("Unexpected result from {method}."),
+        }),
+    }
+}
+
+fn invoke_startup_code(method: &str, value: &str) -> Result<i32, ManagedEditorInvokeError> {
     let bytes = value.as_bytes();
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let (host, editor_dll) = bound_editor_host()?;
     let invoke = resolve_callback::<StartupStringFn>(host.runtime(), &editor_dll, method)?;
     let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
-    if rc != 0 {
+    if rc < 0 {
         return Err(ManagedEditorInvokeError::BootstrapFailed {
             code: rc,
             detail: bootstrap::read_error(host.runtime(), &editor_dll),
         });
     }
 
-    Ok(())
+    Ok(rc)
 }
 
 /// The shared editor runtime, with the live host bound, and the editor

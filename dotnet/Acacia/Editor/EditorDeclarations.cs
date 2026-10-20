@@ -150,6 +150,7 @@ public sealed class EditorDeclarationTable
     private readonly List<AssetActionDescriptor> assetActions = new();
     private readonly List<NodeCreationDescriptor> nodeCreations = new();
     private readonly List<EditorWindowEntry> windows = new();
+    private readonly HashSet<string> windowUpdates = new(StringComparer.Ordinal);
     private readonly List<GizmoDrawerEntry> gizmos = new();
     private readonly List<Action> overlays = new();
     private readonly List<SettingsPageEntry> settingsPages = new();
@@ -166,6 +167,7 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
     internal IReadOnlyList<EditorWindowEntry> Windows => windows;
+    internal IReadOnlySet<string> UpdatingWindows => windowUpdates;
 
     internal IReadOnlyList<GizmoDrawerEntry> Gizmos => gizmos;
 
@@ -235,6 +237,9 @@ public sealed class EditorDeclarationTable
     /// </summary>
     public void Window(Type windowType, Func<EditorWindow>? create, EditorWindowField[] fields, EditorWindowDescriptor? descriptor = null) =>
         windows.Add(new EditorWindowEntry(windowType, create, fields, descriptor));
+
+    /// <summary>A window type with a generated, possibly inherited, OnUpdate override.</summary>
+    public void WindowUpdates(string typeName) => windowUpdates.Add(typeName);
 
     /// <summary>
     /// A <c>[DrawGizmo]</c> method: it draws for the nodes carrying the script

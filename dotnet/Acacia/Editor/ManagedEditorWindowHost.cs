@@ -8,7 +8,41 @@ internal sealed class ManagedEditorWindowHost
     private static long nextInstance;
     private readonly Dictionary<string, ManagedWindowRegistration> registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> openWindows = new(StringComparer.Ordinal);
+    private readonly Dictionary<Type, bool> updateOverrides = new();
     private string? focusedWindow;
+
+    internal bool UpdateWindows(double now)
+    {
+        var updated = false;
+        foreach (var (id, open) in openWindows.ToArray())
+        {
+            if (!open.Visible || !open.HasUpdate || !openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
+                continue;
+            if (open.NextUpdate is null)
+            {
+                open.NextUpdate = now + open.Window.UpdateInterval.TotalMilliseconds;
+                continue;
+            }
+            if (now < open.NextUpdate.Value)
+                continue;
+            updated = true;
+            RunCallback(id, open.Window, window => window.Update());
+            open.NextUpdate = now + open.Window.UpdateInterval.TotalMilliseconds;
+        }
+        return updated;
+    }
+
+    private bool OverridesUpdate(Type type)
+    {
+        if (!updateOverrides.TryGetValue(type, out var updates))
+        {
+            var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+            updates = EditorDeclarationTable.Read(definition.Assembly)?.UpdatingWindows.Contains(
+                definition.FullName ?? definition.Name) == true;
+            updateOverrides.Add(type, updates);
+        }
+        return updates;
+    }
 
     internal void OnEditorEvent(EditorEventKind kind)
     {
@@ -39,6 +73,7 @@ internal sealed class ManagedEditorWindowHost
             if (open.Visible == isVisible)
                 continue;
             open.Visible = isVisible;
+            open.NextUpdate = null;
             if (!isVisible && focusedWindow == id)
                 SetFocus(id, null);
             if (openWindows.TryGetValue(id, out current) && ReferenceEquals(open, current))
@@ -257,6 +292,7 @@ internal sealed class ManagedEditorWindowHost
         var closed = openWindows.OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .Select(entry => new ClosedEditorWindow(entry.Key, entry.Value.DeclarationId, entry.Value.Window)).ToArray();
         openWindows.Clear();
+        updateOverrides.Clear();
         focusedWindow = null;
         foreach (var (id, _, window) in closed)
         {
@@ -346,7 +382,7 @@ internal sealed class ManagedEditorWindowHost
     // failure closes it again and is reported to the caller.
     private void Show(string id, string declarationId, EditorWindow window)
     {
-        var open = new OpenWindowState(declarationId, window);
+        var open = new OpenWindowState(declarationId, window, OverridesUpdate(window.GetType()));
         openWindows[id] = open;
         try
         {
@@ -440,8 +476,10 @@ internal sealed class ManagedEditorWindowHost
             $"Editor host route '{request.Api}' expected argument '{name}' to be {typeof(T).FullName}.");
     }
 
-    private sealed class OpenWindowState(string declarationId, EditorWindow window)
+    private sealed class OpenWindowState(string declarationId, EditorWindow window, bool hasUpdate)
     {
+        public bool HasUpdate { get; } = hasUpdate;
+        public double? NextUpdate { get; set; }
         public bool Visible { get; set; }
         public string DeclarationId { get; } = declarationId;
         public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);

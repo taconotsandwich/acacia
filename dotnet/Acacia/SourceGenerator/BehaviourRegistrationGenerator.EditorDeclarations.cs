@@ -49,6 +49,7 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorMenuValidatorModel> MenuValidators = new List<EditorMenuValidatorModel>();
             public readonly List<EditorShortcutModel> Shortcuts = new List<EditorShortcutModel>();
             public readonly List<EditorWindowModel> Windows = new List<EditorWindowModel>();
+            public readonly List<string> WindowUpdates = new List<string>();
             public readonly List<EditorGizmoModel> Gizmos = new List<EditorGizmoModel>();
             public readonly List<EditorOverlayModel> Overlays = new List<EditorOverlayModel>();
             public readonly List<EditorSettingsPageModel> SettingsPages = new List<EditorSettingsPageModel>();
@@ -65,6 +66,7 @@ namespace Acacia.SourceGenerator
                 && MenuItems.Count == 0
                 && Shortcuts.Count == 0
                 && Windows.Count == 0
+                && WindowUpdates.Count == 0
                 && Gizmos.Count == 0
                 && Overlays.Count == 0
                 && SettingsPages.Count == 0
@@ -206,6 +208,7 @@ namespace Acacia.SourceGenerator
             });
             ResolveEditorMenuValidators(scan, menus);
             scan.Windows.Sort((left, right) => string.CompareOrdinal(left.TypeName, right.TypeName));
+            scan.WindowUpdates.Sort(StringComparer.Ordinal);
             SortEditorGizmos(scan.Gizmos);
             scan.Overlays.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
             scan.SettingsPages.Sort((left, right) => string.CompareOrdinal(left.Path, right.Path));
@@ -264,8 +267,11 @@ namespace Acacia.SourceGenerator
             string? descriptor = DeclaredWindowDescriptor(compilation, scan, ids, type, windowBase);
             if (windowBase is null || !InheritsFrom(type, windowBase))
                 return;
-            if (type.IsAbstract || IsInGenericType(type) ||
-                !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
+            if (type.IsAbstract)
+                return;
+            if (OverridesWindowUpdate(type, windowBase))
+                scan.WindowUpdates.Add(MetadataFullName(type));
+            if (IsInGenericType(type) || !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 return;
 
             var fields = new List<KeyValuePair<string, string>>();
@@ -415,6 +421,9 @@ namespace Acacia.SourceGenerator
             }
 
             AppendEditorMenus(sb, scan);
+            foreach (string typeName in scan.WindowUpdates)
+                sb.Append("            table.WindowUpdates(")
+                    .Append(SymbolDisplay.FormatLiteral(typeName, true)).AppendLine(");");
             foreach (EditorWindowModel window in scan.Windows)
             {
                 sb.Append("            table.Window(typeof(").Append(window.CodeName).Append("), ")

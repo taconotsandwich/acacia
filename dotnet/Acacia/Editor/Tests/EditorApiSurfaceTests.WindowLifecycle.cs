@@ -6,6 +6,17 @@ namespace Acacia.Editor.Tests;
 public sealed partial class EditorApiSurfaceTests
 {
     [Fact]
+    public void WindowUpdates_RequirePositiveIntervalsAndDefaultTo100Milliseconds()
+    {
+        var window = new CallbackWindow();
+        Assert.Equal(TimeSpan.FromMilliseconds(100), window.UpdateInterval);
+        window.UpdateInterval = TimeSpan.FromMilliseconds(25);
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.UpdateInterval = TimeSpan.Zero);
+        Assert.Throws<ArgumentOutOfRangeException>(() => window.UpdateInterval = TimeSpan.FromTicks(-1));
+        Assert.Equal(TimeSpan.FromMilliseconds(25), window.UpdateInterval);
+    }
+
+    [Fact]
     public void OpenWindows_ReceiveSelectionChangesFromEditorEvents()
     {
         var host = new NativeEditorHost(new RecordingTransport());

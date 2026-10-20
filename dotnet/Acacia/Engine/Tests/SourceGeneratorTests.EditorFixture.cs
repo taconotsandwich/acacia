@@ -87,6 +87,8 @@ public partial class SourceGeneratorTests
                 public readonly List<Action> Runs = new List<Action>();
                 public readonly List<Func<bool>> Validators = new List<Func<bool>>();
 
+                public void WindowUpdates(string typeName) => Entries.Add($"updates {typeName}");
+
                 public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run)
                 {
                     Entries.Add($"hook {hook} {typeName} {methodName} {order}");
@@ -197,7 +199,10 @@ public partial class SourceGeneratorTests
 
         namespace Acacia.Editor.Windows
         {
-            public abstract class EditorWindow { }
+            public abstract class EditorWindow
+            {
+                protected virtual void OnUpdate() { }
+            }
             public enum DockArea { Left, Right, Top, Bottom, Center, Floating }
             public enum EditorWindowInstances { Single, Multiple }
             public sealed record EditorWindowDescriptor(string Id, string Title, string Category, DockArea DefaultDockArea, EditorWindowInstances Instances);
