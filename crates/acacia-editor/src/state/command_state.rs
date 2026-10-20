@@ -72,7 +72,11 @@ impl CommandHistory {
 
     /// Leave `nodes` out of every selection undo and redo restore.
     pub(super) fn forget_nodes(&mut self, nodes: &HashSet<String>) {
-        let commands = self.undo_stack.iter_mut().chain(&mut self.redo_stack);
+        let commands = self
+            .undo_stack
+            .iter_mut()
+            .chain(&mut self.redo_stack)
+            .chain(self.scopes.recorded_commands_mut());
         for selection in commands.flat_map(EditorCommand::selections_mut) {
             if nodes.contains(&selection.node_id) {
                 selection.node_id.clear();

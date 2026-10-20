@@ -117,6 +117,10 @@ impl OperationScopes {
         self.recorded.clear();
     }
 
+    pub(super) fn recorded_commands_mut(&mut self) -> impl Iterator<Item = &mut EditorCommand> {
+        self.recorded.iter_mut()
+    }
+
     /// The open scopes without what they recorded, for a history that
     /// replaces this one.
     pub(super) fn carried_over(&self) -> Self {
@@ -127,3 +131,7 @@ impl OperationScopes {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/state/scoped_selection.rs"]
+mod tests;
