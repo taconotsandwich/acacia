@@ -17,7 +17,7 @@ use crate::managed_editor::{
     shutdown_startup_session, CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider,
     LoadedEditorDeclarations, ToolModifiers,
 };
-use crate::viewport_contract::ToolLine;
+use crate::viewport_contract::GizmoLine;
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
 
 /// The editor services with the tools of `tool_fixture.cs` installed, and
@@ -112,6 +112,44 @@ fn select_tool() -> ToolId {
 }
 
 #[test]
+fn active_tool_property_refuses_unavailable_tools_without_deactivating_the_current_tool() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let tools = Tools::install();
+    assert!(tools.activate("fixture.tool.drag").is_success());
+    assert!(tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "drag:activated\n");
+    let _scope = tools.services.extension_scope();
+    let response = tools.services.dispatch(
+        &acacia_editor::host::EditorHost::new(),
+        crate::render_coordinator::tick::EditorSurfaceMetrics {
+            world: None,
+            asset_preview: None,
+            game_view: None,
+        },
+        &acacia_editor_protocol::EditorHostRequest::new(
+            "Acacia.Editor.Viewports.Viewport.ActiveTool",
+        )
+        .with_argument("id", "world".into())
+        .with_argument("value", "fixture.tool.unavailable".into()),
+    );
+    assert!(!response.is_success(), "{response:?}");
+    assert!(
+        response
+            .error
+            .as_ref()
+            .unwrap()
+            .message
+            .contains("is not available"),
+        "{response:?}"
+    );
+    assert_eq!(tools.active_tool().as_str(), "fixture.tool.drag");
+    assert!(!tools.services.sync_active_tool());
+    assert_eq!(tools.drain(), "");
+}
+
+#[test]
 fn extension_tool_drag_changes_world_in_the_routed_frame() {
     let _lock = MANAGED_TEST_LOCK
         .lock()
@@ -164,7 +202,7 @@ fn extension_tool_drag_changes_world_in_the_routed_frame() {
     assert!(!tools.services.draw_extension_tool());
     assert_eq!(
         tools.services.extension_tool_lines(),
-        vec![ToolLine {
+        vec![GizmoLine {
             from: [0.0, 0.0, 0.0],
             to: [1.0, 0.0, 0.0],
             rgba: [255, 0, 0, 255],

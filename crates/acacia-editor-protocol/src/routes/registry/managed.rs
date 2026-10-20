@@ -77,7 +77,6 @@ managed_routes! {
     VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS => "Acacia.Editor.Viewports.EditorOverlayRegistry.GetRegisteredOverlays";
     VIEWPORTS_VIEWPORT_MODE => "Acacia.Editor.Viewports.Viewport.Mode";
     VIEWPORTS_VIEWPORT_CAMERA => "Acacia.Editor.Viewports.Viewport.Camera";
-    VIEWPORTS_VIEWPORT_ACTIVE_TOOL => "Acacia.Editor.Viewports.Viewport.ActiveTool";
     VIEWPORTS_VIEWPORT_TRANSFORM_SPACE => "Acacia.Editor.Viewports.Viewport.TransformSpace";
     VIEWPORTS_VIEWPORT_SNAP_SETTINGS => "Acacia.Editor.Viewports.Viewport.SnapSettings";
     VIEWPORTS_VIEWPORT_OPTIONS => "Acacia.Editor.Viewports.Viewport.Options";

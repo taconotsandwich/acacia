@@ -28,14 +28,6 @@ pub struct TransformValues {
     pub scale: [f32; 3],
 }
 
-/// A world-space line an editor tool draws over the viewport.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ToolLine {
-    pub from: [f32; 3],
-    pub to: [f32; 3],
-    pub rgba: [u8; 4],
-}
-
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ViewportDebugStats {
     pub cameras_2d: usize,
@@ -85,8 +77,7 @@ pub struct AuthoringOverlay {
     pub pixels: std::sync::Arc<Vec<u8>>,
 }
 
-/// One segment of an edit-mode gizmo drawer's shapes, in world space, drawn
-/// over the scene view's frame.
+/// A world-space segment an editor tool or gizmo drawer paints over the viewport.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GizmoLine {
     pub from: [f32; 3],

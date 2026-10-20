@@ -4,8 +4,8 @@ use crate::game_view_metrics::game_view_surface_metrics;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
 use acacia_editor::{host::EditorHost, protocol};
 use acacia_editor_protocol::{
-    routes::{HostRoute, LauncherRoute},
-    EditorHostErrorKind, EditorHostResponse,
+    routes::{viewport_active_tool_value, AuthoringRoute, HostRoute, LauncherRoute},
+    EditorHostErrorKind, EditorHostResponse, EditorHostValue,
 };
 
 pub struct LiveOutcome {
@@ -95,7 +95,40 @@ fn dispatch_host(
         Ok(route) => route,
         Err(response) => return response,
     };
+    let recovering_authoring = matches!(route, HostRoute::Authoring(_))
+        && services
+            .session()
+            .borrow()
+            .package_refresh_recovery_pending();
+    if recovering_authoring {
+        return host.dispatch_spec(&mut services.session().borrow_mut(), spec, request);
+    }
     match route {
+        HostRoute::Authoring(AuthoringRoute::AuthoringEditorToolsSetActive) => {
+            match request
+                .arguments
+                .get("tool")
+                .and_then(EditorHostValue::as_str)
+            {
+                Some(tool) => {
+                    acacia_editor::host::command_response(services.activate_tool(tool), None)
+                }
+                None => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
+            }
+        }
+        HostRoute::Authoring(AuthoringRoute::ViewportsViewportActiveTool)
+            if request.arguments.contains_key("value") =>
+        {
+            match viewport_active_tool_value(&request.arguments) {
+                Ok(Some(tool)) => {
+                    acacia_editor::host::command_response(services.activate_tool(tool), None)
+                }
+                Ok(None) => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
+                Err(message) => {
+                    EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+                }
+            }
+        }
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),

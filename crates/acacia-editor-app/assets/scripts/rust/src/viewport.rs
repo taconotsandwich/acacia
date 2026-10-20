@@ -6,6 +6,7 @@ use acacia_ui_api::{UiActionKind, UiElementId};
 use crate::elements::Elements;
 
 mod cursor;
+mod declared;
 pub(crate) mod game_view;
 mod keyboard;
 mod pointer;
@@ -49,6 +50,7 @@ pub(crate) struct Viewport {
     hovered: Option<(View, u64, UiElementId)>,
     cursor: cursor::GameCursor,
     pub game: game_view::GameView,
+    pub tools: declared::DeclaredTools,
 }
 
 impl Viewport {

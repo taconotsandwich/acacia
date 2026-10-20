@@ -1,10 +1,11 @@
 ---
 source: crates/acacia-editor/tests/integration/ux_snapshots.rs
+assertion_line: 32
 expression: value
 ---
 {
-  "describedRouteCount": 165,
-  "registeredRouteCount": 165,
+  "describedRouteCount": 166,
+  "registeredRouteCount": 166,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -552,6 +553,31 @@ expression: value
       ],
       "requirements": [],
       "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Viewports.Viewport.ActiveTool",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "viewport",
+        "history"
+      ],
+      "requirements": [],
+      "result": "string: active tool id, or command result when setting",
       "surfaces": [
         "host"
       ]

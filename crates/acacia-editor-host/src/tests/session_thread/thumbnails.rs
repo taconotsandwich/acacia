@@ -8,6 +8,37 @@ use acacia_editor::session::EditorCommandResult;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
+#[test]
+fn declared_tool_icons_decode_before_asset_registration() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = "assets/icon.png";
+    std::fs::create_dir_all(temp.path().join("assets")).unwrap();
+    let pixels = image::RgbaImage::from_pixel(64, 64, image::Rgba([19, 37, 83, 255]));
+    pixels.save(temp.path().join(path)).unwrap();
+    let project = temp.path().display().to_string();
+    let mut editor = acacia_editor::state::EditorState::default();
+    editor.set_project("Icons", &project, "Loaded");
+    editor.replace_declared_tools(vec![acacia_editor::state::ToolEntry::declared(
+        "paint", "Paint", path, 0,
+    )]);
+    let session = EditorSession::from_state(editor);
+    let snapshot = session.snapshot();
+    assert!(snapshot.assets.is_empty());
+    let services = crate::startup::tests::services_for_session(session);
+    let state = SessionState::live(
+        Rc::try_unwrap(services).unwrap_or_else(|_| panic!("services are shared")),
+    );
+    let wanted = wanted(&[(&project, &[path])]);
+    let first = state.thumbnails(&wanted, &snapshot);
+    let key = (project, path.to_owned());
+    let image = first
+        .get(&key)
+        .expect("the declared project icon was decoded");
+    assert_eq!(image.as_raw(), pixels.as_raw());
+    let again = state.thumbnails(&wanted, &snapshot);
+    assert!(Arc::ptr_eq(image, &again[&key]));
+}
+
 /// A live session on a project with the image assets `first` (red, 200 by
 /// 100) and `second` (blue), its project path and their ids. It ticks, so it
 /// makes the thumbnails it is asked for.

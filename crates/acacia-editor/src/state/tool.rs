@@ -1,6 +1,16 @@
 //! The editor's tool set: the built-in transform tools and the tools editor
 //! plugins declare, each known by its id.
 
+impl super::EditorPanelSnapshot {
+    pub fn tool_dimension(&self, view: i32) -> &'static str {
+        self.nodes
+            .iter()
+            .find(|node| node.id == self.selected_node_id)
+            .map(|node| node.dimension.as_serialized_key())
+            .unwrap_or(if view == 1 { "2d" } else { "3d" })
+    }
+}
+
 /// A tool the editor always has. Its id is also its built-in icon id.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BuiltinTool {
@@ -88,6 +98,7 @@ pub struct ToolEntry {
     pub display_name: String,
     pub icon: ToolIcon,
     pub order: i32,
+    pub dimensions: Vec<String>,
     /// The descriptor key of the component or script a selected node must
     /// hold while the tool is active, such as `acacia.render3d.Camera3D`.
     pub component_target: Option<String>,
@@ -106,6 +117,7 @@ impl ToolEntry {
             display_name: display_name.into(),
             icon: ToolIcon::Asset(icon.into()),
             order,
+            dimensions: Vec::new(),
             component_target: None,
         }
     }
@@ -116,12 +128,22 @@ impl ToolEntry {
         self
     }
 
+    pub fn with_dimensions(mut self, dimensions: Vec<String>) -> Self {
+        self.dimensions = dimensions;
+        self
+    }
+
+    pub fn supports_dimension(&self, dimension: &str) -> bool {
+        self.dimensions.is_empty() || self.dimensions.iter().any(|entry| entry == dimension)
+    }
+
     fn builtin(tool: BuiltinTool) -> Self {
         Self {
             id: tool.into(),
             display_name: tool.display_name().to_string(),
             icon: ToolIcon::Builtin(tool.id()),
             order: tool.order(),
+            dimensions: Vec::new(),
             component_target: None,
         }
     }
@@ -145,6 +167,14 @@ impl Default for ToolSet {
 }
 
 impl ToolSet {
+    pub(super) fn for_selection(&self, holds: impl Fn(&str) -> bool) -> Self {
+        let mut tools = self.clone();
+        tools
+            .entries
+            .retain(|tool| tool.component_target.as_deref().is_none_or(&holds));
+        tools
+    }
+
     pub fn entries(&self) -> &[ToolEntry] {
         &self.entries
     }

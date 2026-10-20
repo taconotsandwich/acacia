@@ -65,4 +65,18 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Viewport, crate::routes::RefreshTarget::History],
         notes: ["Fails without changing the active tool when the id is unknown, or when the tool targets a component no selected node holds. A declared tool's OnActivated runs on the next editor frame."],
     }
+    VIEWPORTS_VIEWPORT_ACTIVE_TOOL => ViewportsViewportActiveTool {
+        api: "Acacia.Editor.Viewports.Viewport.ActiveTool",
+        kind: CommandValue,
+        binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Authoring(AuthoringRoute::ViewportsViewportActiveTool)),
+        description: "Read or set the session's active viewport tool.",
+        arguments: [
+            ("id", "string", true, "Viewport id."),
+            ("value", "string", false, "Tool id to activate; omitted reads the active tool."),
+        ],
+        result: "string: active tool id, or command result when setting",
+        requirements: [],
+        refresh: [crate::routes::RefreshTarget::Viewport, crate::routes::RefreshTarget::History],
+        notes: ["Refuses unknown tools and tools unavailable for the current selection. Live activation also checks dimensions and IsAvailable before changing tools."],
+    }
 }

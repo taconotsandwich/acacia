@@ -7,6 +7,7 @@ using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Launcher;
 using Acacia.Editor.World;
+using Acacia.Editor.Viewports;
 using Acacia.Engine;
 
 namespace Acacia.Editor;
@@ -121,6 +122,8 @@ internal static partial class NativeEditorHostWire
                     ["displayName"] = EditorHostWireValue.String(typed.DisplayName ?? string.Empty),
                 }),
             PropertyPath typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
+            ViewportId typed => EditorHostWireValue.String(typed.Value ?? string.Empty),
+            ViewportTool typed => EditorHostWireValue.String(typed.Id ?? string.Empty),
             PropertyValue typed => PropertyValueWireValue(typed, entities),
             EditorTransform3D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)

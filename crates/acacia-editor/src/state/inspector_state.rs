@@ -134,7 +134,9 @@ impl EditorState {
             inspector_debug: self.inspector_debug,
             asset_browser_folder: self.asset_browser_folder.clone(),
             active_tool: self.active_tool.clone(),
-            tools: self.tools.clone(),
+            tools: self
+                .tools
+                .for_selection(|target| self.selection_holds(target)),
             viewport_status: self.viewport_status.clone(),
             is_world_dirty: dirty_state.world,
             is_asset_registry_dirty: dirty_state.asset_registry,

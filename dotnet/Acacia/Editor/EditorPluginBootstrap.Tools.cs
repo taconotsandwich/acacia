@@ -18,6 +18,10 @@ public static partial class EditorPluginBootstrap
     public static unsafe int ActivateStartupTool(byte* idPtr, int idLen) =>
         InvokeStartupTool(idPtr, idLen, (tools, id) => tools.Activate(id) ? 1 : 0);
 
+    [UnmanagedCallersOnly(EntryPoint = nameof(IsStartupToolAvailable))]
+    public static unsafe int IsStartupToolAvailable(byte* idPtr, int idLen) =>
+        InvokeStartupTool(idPtr, idLen, (tools, id) => tools.IsAvailable(id) ? 1 : 0);
+
     /// <summary>
     /// Offer a pointer event to the active tool. <paramref name="values"/> holds
     /// the panel position, then the ray origin and direction. Returns the

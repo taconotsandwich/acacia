@@ -241,7 +241,7 @@ pub struct ViewportRenderer {
     /// The segments edit-mode gizmo drawers drew for the current world.
     extension_gizmos: Vec<crate::viewport_contract::GizmoLine>,
     /// The world lines the active editor tool drew for the next frames.
-    tool_lines: Vec<crate::viewport_contract::ToolLine>,
+    tool_lines: Vec<crate::viewport_contract::GizmoLine>,
     /// Made on the first frame presented as a texture.
     presentation: Option<texture_presentation::TexturePresentation>,
     scale_factor: f64,

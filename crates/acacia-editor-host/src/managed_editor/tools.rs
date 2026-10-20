@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
-use crate::viewport_contract::ToolLine;
+use crate::viewport_contract::GizmoLine;
 
 /// What a tool did with an event. A captured pointer goes to the tool alone
 /// until it is released.
@@ -61,9 +61,16 @@ const LINE_FLOATS: usize = 10;
 /// tool that was active is told it will be deactivated first. `Ok(false)`
 /// means the tool said it is not available, and none is active.
 pub fn activate_tool(id: &str) -> Result<bool, ManagedEditorInvokeError> {
+    tool_bool("ActivateStartupTool", id)
+}
+
+pub fn tool_available(id: &str) -> Result<bool, ManagedEditorInvokeError> {
+    tool_bool("IsStartupToolAvailable", id)
+}
+
+fn tool_bool(method: &str, id: &str) -> Result<bool, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
-    let activate =
-        editor.callback::<unsafe extern "C" fn(*const u8, i32) -> i32>("ActivateStartupTool")?;
+    let activate = editor.callback::<unsafe extern "C" fn(*const u8, i32) -> i32>(method)?;
     let bytes = id.as_bytes();
     let length = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     match unsafe { activate(bytes.as_ptr(), length) } {
@@ -108,7 +115,7 @@ pub fn tool_key(
 }
 
 /// Run the active tool's draw callback and return the lines it drew.
-pub fn draw_tool() -> Result<Vec<ToolLine>, ManagedEditorInvokeError> {
+pub fn draw_tool() -> Result<Vec<GizmoLine>, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
     let draw = editor.callback::<unsafe extern "C" fn(*mut f32, i32) -> i32>("DrawStartupTool")?;
     let count = unsafe { draw(std::ptr::null_mut(), 0) };
@@ -126,7 +133,7 @@ pub fn draw_tool() -> Result<Vec<ToolLine>, ManagedEditorInvokeError> {
     let (lines, _) = values.as_chunks::<LINE_FLOATS>();
     Ok(lines
         .iter()
-        .map(|&[fx, fy, fz, tx, ty, tz, r, g, b, a]| ToolLine {
+        .map(|&[fx, fy, fz, tx, ty, tz, r, g, b, a]| GizmoLine {
             from: [fx, fy, fz],
             to: [tx, ty, tz],
             rgba: [r, g, b, a].map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8),

@@ -8,7 +8,7 @@ use super::{state::SessionState, SessionHandle};
 /// Asset thumbnails by project path and asset id.
 pub type AssetThumbnails = BTreeMap<(String, String), Arc<image::RgbaImage>>;
 
-/// Asset ids by project path.
+/// Asset ids or declared tool icon paths by project path.
 pub type WantedThumbnails = BTreeMap<String, BTreeSet<String>>;
 
 /// The thumbnails the frontend wants and the ones the session thread made of
@@ -91,7 +91,7 @@ impl SessionState {
         let Some(ids) = wanted.get(project) else {
             return AssetThumbnails::new();
         };
-        published
+        let mut images: AssetThumbnails = published
             .assets
             .iter()
             .filter(|asset| ids.contains(&asset.id) && thumbnails.has_thumbnail(asset))
@@ -101,6 +101,31 @@ impl SessionState {
                     thumbnails.thumbnail_for(asset, project),
                 )
             })
-            .collect()
+            .collect();
+        for tool in published.tools.entries() {
+            let acacia_editor::state::ToolIcon::Asset(path) = &tool.icon else {
+                continue;
+            };
+            if !ids.contains(path) {
+                continue;
+            }
+            let Ok(modified) = std::fs::metadata(std::path::Path::new(project).join(path))
+                .and_then(|metadata| metadata.modified())
+            else {
+                continue;
+            };
+            let asset = acacia_editor::state::AssetEntry::new(
+                format!("{project}/{path}"),
+                path,
+                "Image",
+                path,
+            )
+            .with_import_action_sha256(format!("{modified:?}"));
+            images.insert(
+                (project.clone(), path.clone()),
+                thumbnails.thumbnail_for(&asset, project),
+            );
+        }
+        images
     }
 }

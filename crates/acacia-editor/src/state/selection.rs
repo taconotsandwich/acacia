@@ -486,7 +486,7 @@ impl EditorState {
     }
 
     /// Whether a selected node holds the component or script `key` names.
-    fn selection_holds(&self, key: &str) -> bool {
+    pub(super) fn selection_holds(&self, key: &str) -> bool {
         let Ok(key) = DescriptorKey::new(key) else {
             return false;
         };
